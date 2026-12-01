@@ -6,7 +6,7 @@ name: kuutti
 
 services:
   postgres:
-    image: postgres:17.10
+    image: postgres:17.11
     environment:
       POSTGRES_USER: kuutti
       POSTGRES_PASSWORD: kuutti
@@ -30,7 +30,7 @@ services:
   # bucket is a directory under /data, so the media bucket is a mkdir at start
   # and needs no init container (one image fewer to pull in CI).
   s3:
-    image: versity/versitygw:v1.10.0
+    image: versity/versitygw:v1.11.0
     entrypoint: ["/bin/sh", "-c"]
     command:
       - >-
