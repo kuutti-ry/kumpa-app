@@ -15,9 +15,9 @@ autoInstallPeers: false
 # react-native and typescript; everything else follows those.
 catalog:
   typescript: ~6.0.3
-  vitest: ^5.0.5
+  vitest: ^5.1.1
   # Its peer is the exact vitest version: the two move together.
-  "@vitest/coverage-v8": ^5.0.5
+  "@vitest/coverage-v8": ^5.1.1
   react: 19.3.1
   react-dom: 19.3.1
   "@types/react": ~19.3.0
