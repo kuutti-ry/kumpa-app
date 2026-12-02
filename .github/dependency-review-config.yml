@@ -30,6 +30,11 @@ allow-dependencies-licenses:
   - pkg:npm/%40sentry/cli-darwin
   - pkg:npm/%40sentry/cli-linux-arm64
   - pkg:npm/%40sentry/cli-linux-x64
+  - pkg:npm/%40sentry/cli-linux-arm
+  - pkg:npm/%40sentry/cli-linux-i686
+  - pkg:npm/%40sentry/cli-win32-arm64
+  - pkg:npm/%40sentry/cli-win32-i686
+  - pkg:npm/%40sentry/cli-win32-x64
   - pkg:npm/caniuse-lite
   - pkg:npm/%40segment/loosely-validate-event
   - pkg:npm/golden-fleece

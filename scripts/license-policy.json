@@ -61,6 +61,31 @@
       "reason": "Platform binary of @sentry/cli on the x64 CI runners; see @sentry/cli."
     },
     {
+      "name": "@sentry/cli-linux-arm",
+      "license": "FSL-1.1-MIT",
+      "reason": "Platform binary of @sentry/cli for 32-bit Arm Linux: in the lockfile, which names every platform, and installed on none of our machines (the maintainer, 02/12/2026); see @sentry/cli."
+    },
+    {
+      "name": "@sentry/cli-linux-i686",
+      "license": "FSL-1.1-MIT",
+      "reason": "Platform binary of @sentry/cli for 32-bit x86 Linux: in the lockfile, which names every platform, and installed on none of our machines (the maintainer, 02/12/2026); see @sentry/cli."
+    },
+    {
+      "name": "@sentry/cli-win32-arm64",
+      "license": "FSL-1.1-MIT",
+      "reason": "Platform binary of @sentry/cli for Arm Windows: in the lockfile, which names every platform, and installed on none of our machines (the maintainer, 02/12/2026); see @sentry/cli."
+    },
+    {
+      "name": "@sentry/cli-win32-i686",
+      "license": "FSL-1.1-MIT",
+      "reason": "Platform binary of @sentry/cli for 32-bit Windows: in the lockfile, which names every platform, and installed on none of our machines (the maintainer, 02/12/2026); see @sentry/cli."
+    },
+    {
+      "name": "@sentry/cli-win32-x64",
+      "license": "FSL-1.1-MIT",
+      "reason": "Platform binary of @sentry/cli for Windows: in the lockfile, which names every platform, and installed on none of our machines (the maintainer, 02/12/2026); see @sentry/cli."
+    },
+    {
       "name": "caniuse-lite",
       "license": "CC-BY-4.0",
       "reason": "Browser support data read by browserslist at build time. Data, not code that ships; attribution is kept by the package itself."

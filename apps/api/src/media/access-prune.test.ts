@@ -62,8 +62,20 @@ describe("the night's prune of the fetch log", () => {
   });
 
   test("finds the old rows by their time alone, through photo_access_at_idx", async ({ ctx }) => {
-    // The table is a few rows here, so the planner would scan it; with the scan
-    // made dear, the plan shows which index serves a delete by time alone.
+    // On an empty table the two indexes cost the planner the same, and which it
+    // names turns on what the database last counted there: the test passed or
+    // failed by the state another run left (found 02/12/2026, on a database
+    // autovacuum had been over). So the table gets a log's worth of rows, a
+    // few of them old, and its statistics; with the scan of the whole table made
+    // dear, the plan shows which index serves a delete by time alone.
+    const me = await signedInAccount(ctx.client);
+    await ctx.client.query(
+      `INSERT INTO photo_access (account_id, photo_id, variant, at)
+       SELECT $1, gen_random_uuid(), 'card', $2::timestamptz - make_interval(hours => n)
+       FROM generate_series(1, 9000) AS n`,
+      [me.accountId, NIGHT],
+    );
+    await ctx.client.query("ANALYZE photo_access");
     await ctx.client.query("SET LOCAL enable_seqscan = off");
     const { rows } = await ctx.client.query<{ "QUERY PLAN": string }>(
       "EXPLAIN DELETE FROM photo_access WHERE at < $1",
