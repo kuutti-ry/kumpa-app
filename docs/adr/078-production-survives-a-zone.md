@@ -44,6 +44,8 @@ The API already survives a database that changes hosts. A failover breaks every 
 - **The budget** (§2): the maintainer's.
 - **How long the app may be down at the opening**: the maintainer's, on #741. It decides whether the box gets more than §4 and §5.
 - **Whether the apply role may create an alarm with an EC2 action.** The first such alarm in an account has CloudWatch make a service-linked role; the apply role may create service-linked roles (`infra/bootstrap`). Staging's apply at the merge is the test, and a refusal there is fixed before any tag.
+- **Whether the reboot alarm can fire during a first boot.** The security review of the change (2026-12-02) could not confirm what EC2's instance check reports while a new box is still initialising. Three failing minutes there would reboot it under the Dokploy installer, which first boot does not run again. The rebuild trial on staging watches `-instance-rebooted` for it; a failing datapoint there gives the alarm a longer wait before this reaches a rebuild that matters.
+- **The mail says "rebooted" whether or not the action ran.** In the staging trial the alarm's history is read for the action's result (`aws cloudwatch describe-alarm-history`).
 
 ## Left out on purpose, and what would make it needed
 
@@ -56,4 +58,4 @@ The API already survives a database that changes hosts. A failover breaks every 
 ## History
 
 - 2026-11-21: #741 opened, on an outside engineer's suggestion that production have some redundancy.
-- 2026-12-02: the engineer's review of #741; the maintainer's word in chat to build §1, §4 and §5. Declared as written here.
+- 2026-12-02: the engineer's review of #741; the maintainer's word in chat to build §1, §4 and §5. Declared as written here. The security review of the diff found nothing that widens reach or enters state, and named the two open points on the reboot alarm.
