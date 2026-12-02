@@ -35,7 +35,7 @@
   },
   "dependencies": {
     "@formatjs/icu-messageformat-parser": "3.5.23",
-    "i18next": "27.2.7",
+    "i18next": "27.2.9",
     "i18next-icu": "2.7.1",
     "intl-messageformat": "11.2.15",
     "react-i18next": "17.1.9"
