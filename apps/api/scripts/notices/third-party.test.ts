@@ -480,20 +480,26 @@ describe("the table of upstream licences, against the API's install (#416)", () 
     ...rows.flatMap((row) => ("like" in row ? [row.like] : [])),
   ]);
 
-  it("names packages that are installed, the ones with rows shipping no licence file of their own", () => {
+  /** The licence files a package ships at its top. */
+  const shipped = (name: string) => shippedFilesOf(dirOf(name) as string).licences.length;
+
+  it("names packages that are installed, and gives an upstream text only to one shipping no licence file of its own", () => {
     expect(named.filter((name) => !dirOf(name))).toEqual([]);
     expect(
-      Object.keys(UPSTREAM).filter(
-        (name) => shippedFilesOf(dirOf(name) as string).licences.length > 0,
-      ),
+      Object.entries(UPSTREAM)
+        .filter(([name, rows]) => shipped(name) > 0 && rows.some((row) => "like" in row))
+        .map(([name]) => name),
     ).toEqual([]);
   });
 
-  it("gives every row a text: its file, or the one licence of the package it names under the same licence", () => {
+  it("gives every row a text, beside the package's own licence files: its file, or the one licence of the package it names under the same licence", () => {
     const notices = collectNotices(new Set(named.map((name) => dirOf(name) as string)), UPSTREAM);
     for (const name of Object.keys(UPSTREAM)) {
       const own = notices.packages.find((p) => p.name === name);
-      expect([name, own?.licences.length]).toEqual([name, UPSTREAM[name]?.length]);
+      expect([name, own?.licences.length]).toEqual([
+        name,
+        shipped(name) + (UPSTREAM[name]?.length ?? 0),
+      ]);
       for (const licence of own?.licences ?? [])
         expect(notices.texts[licence.text]?.length).toBeGreaterThan(100);
     }

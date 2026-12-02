@@ -211,7 +211,8 @@ export function textKey(text: string): string {
  * upstream copyright lines and the address they were read at, with the text
  * of a shipped package whose licence file is upstream's (`like`, by name);
  * or a file deeper in the package itself (a bundler's list of the code it
- * vendored), whole.
+ * vendored), whole. A package that does ship a licence file takes rows of
+ * the second kind alone, beside its own.
  */
 export type Upstream = { copyright: string[]; like: string; from: string } | { file: string };
 
@@ -278,32 +279,49 @@ export function collectNotices(
     if (!texts.has(key)) texts.set(key, text);
     return key;
   };
+  // A file deeper in a package, which its row names, whole.
+  const deeper = (pkg: Found, file: string): Licence => {
+    const path = join(pkg.dir, file);
+    if (!existsSync(path)) {
+      throw new Error(`${pkg.name}@${pkg.version} has no ${file}, which its row names`);
+    }
+    return { file, copyright: [], text: keep(normaliseText(readFileSync(path, "utf8"))) };
+  };
+  // A map, so a package named like an Object.prototype member is no row.
+  const table = new Map(Object.entries(upstream));
   const packages: PackageNotices[] = [];
   // A package with no licence file of its own, with the NOTICE files it ships all the same.
   const without: Array<Found & { notices: string[] }> = [];
+  // A package with its own licence file whose rows are all files deeper in it: those it still needs.
+  const extended = new Set<string>();
   for (const pkg of [...found.values()].sort(byNameAndVersion)) {
     const { licences, notices } = shippedFilesOf(pkg.dir);
     if (licences.length === 0) {
       without.push({ ...pkg, notices: notices.map(({ text }) => keep(text)) });
       continue;
     }
+    const rows = table.get(pkg.name) ?? [];
+    const files = rows.flatMap((row) => ("file" in row ? [row.file] : []));
+    const extra = files.length === rows.length ? files : [];
+    if (extra.length > 0) extended.add(pkg.name);
     packages.push({
       name: pkg.name,
       version: pkg.version,
       license: pkg.license,
       provider: pkg.provider,
-      licences: licences.map(({ file, text }) => {
-        const split = splitNotice(text);
-        return split
-          ? { file, copyright: split.copyright, text: keep(split.body) }
-          : { file, copyright: [], text: keep(text) };
-      }),
+      licences: [
+        ...licences.map(({ file, text }) => {
+          const split = splitNotice(text);
+          return split
+            ? { file, copyright: split.copyright, text: keep(split.body) }
+            : { file, copyright: [], text: keep(text) };
+        }),
+        ...extra.map((file) => deeper(pkg, file)),
+      ],
       notices: notices.map(({ text }) => keep(text)),
     });
   }
 
-  // A map, so a package named like an Object.prototype member is no row.
-  const table = new Map(Object.entries(upstream));
   const owed = without.map((pkg) => ({ pkg, rows: table.get(pkg.name) ?? [] }));
   const unlisted = owed.filter(({ rows }) => rows.length === 0);
   if (unlisted.length > 0) {
@@ -312,7 +330,9 @@ export function collectNotices(
       `no licence text for ${names}: the package ships no licence file and the table of upstream licences has no row for it`,
     );
   }
-  const unused = [...table.keys()].filter((name) => !without.some((pkg) => pkg.name === name));
+  const unused = [...table.keys()].filter(
+    (name) => !extended.has(name) && !without.some((pkg) => pkg.name === name),
+  );
   if (unused.length > 0) {
     throw new Error(
       `the table of upstream licences has a row nothing needs: ${unused.join(", ")} ships its own licence file now, or no longer ships`,
@@ -322,15 +342,7 @@ export function collectNotices(
   for (const { pkg, rows } of owed) {
     const at = `${pkg.name}@${pkg.version}`;
     const licences = rows.map((row): Licence => {
-      if ("file" in row) {
-        const path = join(pkg.dir, row.file);
-        if (!existsSync(path)) throw new Error(`${at} has no ${row.file}, which its row names`);
-        return {
-          file: row.file,
-          copyright: [],
-          text: keep(normaliseText(readFileSync(path, "utf8"))),
-        };
-      }
+      if ("file" in row) return deeper(pkg, row.file);
       const like = fromFiles.get(row.like);
       const only =
         like?.licences.length === 1 && like.license === pkg.license ? like.licences[0] : undefined;

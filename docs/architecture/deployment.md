@@ -22,7 +22,7 @@ flowchart TB
   subgraph dev["A developer's machine"]
     n1["pnpm env:up: the database, migrate and seed, then the three apps"]
     subgraph compose["docker compose, every port on the loopback address"]
-      n2["Postgres 17.10 on 5432: kuutti and kuutti_test"]
+      n2["Postgres 17.11 on 5432: kuutti and kuutti_test"]
       n3["versitygw on 9000: the S3 stand-in"]
       n4["The mock bank on 8080: navikt mock-oauth2-server, the personas' page"]
     end
@@ -53,7 +53,7 @@ flowchart TB
 ### Steps
 
 1. `pnpm env:up` starts the whole local environment. It brings up the database with `docker compose up -d --wait` when Docker is there, and Homebrew PostgreSQL otherwise. It frees a port held by a stale copy of one of our own processes and stops at anything else, migrates and seeds the database for development, then starts the API, Metro and the panel and waits until each answers. `pnpm env:down` stops the compose database; it leaves a shared Homebrew PostgreSQL running. A database already holding the compose port is named and left alone.
-2. Postgres 17.10 in compose, published on port 5432 of the loopback address only, with the databases `kuutti` and `kuutti_test` (the second made once, when the volume is new).
+2. Postgres 17.11 in compose, published on port 5432 of the loopback address only, with the databases `kuutti` and `kuutti_test` (the second made once, when the volume is new).
 3. versitygw, the S3 stand-in, on port 9000 of the loopback address, with the media bucket as a directory. Locally the API presigns its own GETs on it, where a deployed API signs CloudFront URLs.
 4. The mock bank, `navikt/mock-oauth2-server`, on port 8080 of the loopback address, with the issuer `/ftn`. Its login page is ours: a button for each persona and a form for arbitrary claims shaped like Telia's (ADR-014).
 5. Homebrew PostgreSQL: the fallback when docker compose is not available. The S3 stand-in and the mock bank stay down then.

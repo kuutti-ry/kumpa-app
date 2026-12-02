@@ -1,3 +1,4 @@
+import { IntlMessageFormat } from "intl-messageformat";
 import { describe, expect, it } from "vitest";
 import {
   argumentsOf,
@@ -237,5 +238,29 @@ describe("the pseudo-locale", () => {
     expect(pseudoLocalise("{n, plural, one {# day} other {# days}}")).toBe(
       "［{n,plural,one{# dááýý} other{# dááýýš}}］",
     );
+  });
+
+  // The parser's printer writes an apostrophe doubled since 3.5.23: ICU reads
+  // two as one wherever they stand, and one alone only when no brace follows.
+  it.each([
+    ["in a word", "We can't find it", {}, "［Wéé çááñ't fííñd íít］"],
+    ["before an argument", "Today's {n}", { n: 3 }, "［Tóódááýý'š 3］"],
+    ["at the end", "The phones'", {}, "［Théé phóóñééš'］"],
+    ["already doubled", "It''s {n}", { n: 3 }, "［ÍÍt'š 3］"],
+    [
+      "inside a plural branch",
+      "{n, plural, one {# day's work} other {# days' work}}",
+      { n: 2 },
+      "［2 dááýýš' wóórk］",
+    ],
+  ])("shows an apostrophe %s once", (_, message, values, shown) => {
+    expect(new IntlMessageFormat(pseudoLocalise(message), "en").format(values)).toBe(shown);
+  });
+
+  it("keeps a quoted brace as text, not as an argument", () => {
+    const pseudo = pseudoLocalise("Write '{name}' as it is");
+
+    expect(argumentsOf(pseudo)).toEqual({});
+    expect(new IntlMessageFormat(pseudo, "en").format()).toBe("［Wríítéé {ñááméé} ááš íít ííš］");
   });
 });
