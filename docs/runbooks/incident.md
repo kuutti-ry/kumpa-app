@@ -315,6 +315,10 @@ The four steps of `infra/README.md`, "Backups and rebuilding the box", on stagin
 
    Each shows one e-mail subscription with an ARN, not `PendingConfirmation`. Then run the delivery test of `alerts.md`.
 
+### A failover is not a restore
+
+Production's database has a standby in the second zone (ADR-078 §1), which takes over under the same endpoint when the primary's host or zone fails: the API's connections break and come back by themselves, the chat's sockets close and the phones resume. It repeats every write, a mistaken delete and a bad migration included, so it replaces nothing in this drill. To try it, once and timed, from a phone in a conversation: `aws rds reboot-db-instance --db-instance-identifier kuutti-prod --force-failover`, then `aws rds describe-events --source-identifier kuutti-prod --source-type db-instance --duration 30` for the failover's start and end. The conversation resumes, an acknowledged message is still there, and a new one reaches the other person.
+
 ### Bringing a restored database into service
 
 Not exercised, and not part of the drill until the maintainer adds it. What the code says a real recovery has to handle:
