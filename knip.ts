@@ -10,10 +10,10 @@ import type { KnipConfig } from "knip";
  * export kept on purpose is marked in its own file, never ignored here.
  */
 const config: KnipConfig = {
-  // scripts/e2e.ts shells out to the first three, which come from Homebrew or
+  // scripts/e2e.ts shells out to the first two, which come from Homebrew or
   // Android Studio (adb), not from npm; scripts/logo/icons.mjs to sips, macOS's
-  // own image tool.
-  ignoreBinaries: ["adb", "brew", "maestro", "sips"],
+  // own image tool. (maestro, which it runs too, knip 6.48 no longer asks about.)
+  ignoreBinaries: ["adb", "brew", "sips"],
   // infra/modules/media/origin-proof.js is a CloudFront Function (ADR-066):
   // `cloudfront` is its runtime's own module, in no registry.
   ignoreDependencies: ["cloudfront"],
@@ -43,15 +43,19 @@ const config: KnipConfig = {
       // decode-uri-component and query-string come under expo-router and are
       // never listed: src/decode-uri-component.test.ts holds the copy the app
       // ships to its patch (GHSA-qr28-fpjm-wq7f, pnpm-workspace.yaml), and goes
-      // with it. xcode comes under Expo's config plugins, and @expo/cli under
-      // expo, the same way: plugins/xcode-uuid.test.js holds what uuid's override
-      // hands the one, plugins/expo-cli-zod.test.js what zod's hands the other.
+      // with it. xcode comes under Expo's config plugins the same way:
+      // plugins/xcode-uuid.test.js holds what uuid's override hands it. tar
+      // comes under the root's eas-cli: plugins/eas-cli-tar.test.js finds it from
+      // there and holds what its override hands eas-cli.
+      // babel-preset-expo comes with expo, which is how Expo has babel.config.js
+      // name it; knip reads that file since 6.48.
       ignoreDependencies: [
         "@expo/app-integrity",
+        "babel-preset-expo",
         "decode-uri-component",
         "query-string",
+        "tar",
         "xcode",
-        "@expo/cli",
       ],
     },
     "packages/schema": {

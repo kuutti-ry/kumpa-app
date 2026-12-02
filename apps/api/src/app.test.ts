@@ -523,7 +523,7 @@ describe("no web surface", () => {
     expect(page.status).toBe(200);
     expect(page.headers.get("content-type")).toMatch(/^text\/html/);
     const body = await page.text();
-    expect(body).toContain("url: '/openapi.json'");
+    expect(body).toContain('url: "/openapi.json"');
     expect(body).toContain("https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.33.1/");
 
     for (const deployed of [

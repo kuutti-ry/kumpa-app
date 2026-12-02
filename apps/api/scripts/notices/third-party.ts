@@ -48,34 +48,25 @@ const AWS = {
   like: "@aws-sdk/core",
   from: "https://github.com/aws/aws-sdk-js-v3/blob/663046d58796f32069e5198f95a3070b2f5ef969/LICENSE",
 };
-// The root licence's MIT part. Its last paragraph is about the Sentry CLI,
-// which the bundle does not carry.
-const SENTRY = {
-  copyright: ["Copyright (c) 2012 Functional Software, Inc. dba Sentry"],
-  like: "@sentry/core",
-  from: "https://github.com/getsentry/sentry-javascript/blob/5779ab0b88db83adb1157a9881f554403e652018/LICENSE",
-};
-
 /**
  * The bundled packages that carry no licence file of their own (#416), each
  * with the upstream licences that cover what it ships: the copyright lines,
  * the address they were read at, pinned to the commit or tag of the version
  * read (22/10/2026), and the bundled package whose file has upstream's text.
  * A monorepo's packages fall under its root licence; pg-types and pgpass
- * keep theirs in the README. @sentry/server-runtime-injection inlines the
- * code of the packages it vendored, whose texts and one NOTICE it lists in
- * a file of its own. A row nothing needs fails the build, as does a package
- * missing from here.
+ * keep theirs in the README. @sentry/server-runtime-injection ships its own
+ * licence file since 11.17 and inlines the code of the packages it vendored,
+ * whose texts and one NOTICE it lists in a file deeper in it: a row of files
+ * alone adds them to a package's own. A row nothing needs fails the build, as
+ * does a package missing from here.
  */
 export const UPSTREAM: Readonly<Record<string, readonly Upstream[]>> = {
   "@aws-sdk/credential-provider-http": [AWS],
   "@aws-sdk/credential-provider-login": [AWS],
   "@aws-sdk/nested-clients": [AWS],
-  "@hono/swagger-ui": [HONO],
   "@hono/zod-openapi": [HONO],
   "@hono/zod-validator": [HONO],
-  "@sentry/server-runtime-injection": [SENTRY, { file: "build/THIRD-PARTY-LICENSES.txt" }],
-  "@sentry/server-utils": [SENTRY],
+  "@sentry/server-runtime-injection": [{ file: "build/THIRD-PARTY-LICENSES.txt" }],
   blurhash: [
     {
       copyright: ["Copyright (c) 2018 Wolt Enterprises"],

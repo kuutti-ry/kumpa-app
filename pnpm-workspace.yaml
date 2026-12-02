@@ -15,9 +15,9 @@ autoInstallPeers: false
 # react-native and typescript; everything else follows those.
 catalog:
   typescript: ~6.0.3
-  vitest: ^5.0.5
+  vitest: ^5.1.1
   # Its peer is the exact vitest version: the two move together.
-  "@vitest/coverage-v8": ^5.0.5
+  "@vitest/coverage-v8": ^5.1.1
   react: 19.3.1
   react-dom: 19.3.1
   "@types/react": ~19.3.0
@@ -43,7 +43,7 @@ allowBuilds:
 # dependabot/dependabot-core#16375): packageManager stays past them.
 minimumReleaseAge: 1440
 
-# Patched transitive versions the audit gate requires. The first three and joi
+# Patched transitive versions the audit gate requires. The first two and joi
 # sit under eas-cli (a CLI run only in CI), which still ships older ranges;
 # brace-expansion sits under the globbing of eas-cli, the Expo tooling and jest
 # (GHSA-6j4f-fj2g-mc7p and GHSA-qhr7-859c-m2p7, 2026-09-29). The majors are
@@ -52,7 +52,6 @@ minimumReleaseAge: 1440
 overrides:
   "minimatch@5": ">=5.1.8 <6"
   "nanoid@3": ">=3.3.18 <4"
-  "tar@7": ">=7.5.21 <8"
   "brace-expansion@1": ">=1.1.20 <2"
   "brace-expansion@2": ">=2.1.6 <3"
   "brace-expansion@5": ">=5.0.11 <6"
@@ -87,12 +86,6 @@ overrides:
   # for 11.1.1 or later.
   "uuid@7": ">=11.1.1 <12"
   "uuid@8": ">=11.1.1 <12"
-  # zod 3 under @expo/cli, GHSA-mrhx-c7xc-m3w5 again (#586), and across a major
-  # for the same reason: zod 3 has no fixed release. The CLI's one use of it is
-  # the schemas of its DevTools plugins, and zod 4 has everything they call
-  # (apps/mobile/plugins/expo-cli-zod.test.js). Remove this when @expo/cli stops
-  # asking for zod 3, which SDK 58's does.
-  "zod@3": ">=4.6.7 <5"
   # Not installed at all. drizzle-kit lists @esbuild-kit/esm-loader and none of
   # its files import it. Its core-utils, deprecated upstream, pinned ~0.18.20, the
   # one copy of esbuild below GHSA-67mh-4wv8-2f99's fix (#586). Remove this when
@@ -107,6 +100,23 @@ overrides:
   # would find the copy of an older major that @sentry/react-native brings.
   # Remove this when the plugins are an optional peer.
   "@sentry/node>@sentry/bundler-plugins": "-"
+  # cross-spawn under React Native's debugger shell, the Expo tooling, jest and
+  # eas-cli (GHSA-ghv9-86vm-4v8m), and ws 7 and 8 under Metro, React Native's
+  # developer tooling and eas-cli (GHSA-37g9-w4hg-h9qr): failing the audit gate
+  # since 2026-12-01. All are patched within their major; the API's own ws
+  # asks for 8.23.0.
+  "cross-spawn@7": ">=7.1.0 <8"
+  "ws@7": ">=7.5.14 <8"
+  "ws@8": ">=8.23.0 <9"
+  # tar under eas-cli (a CLI run only in CI and by hand), which pins 7.5.22,
+  # across a major: the nineteen advisories of 2026-12-01 and 02
+  # (GHSA-25mm-r35j-6hgm and the rest, symlink escapes and header forgery at
+  # extraction) are fixed in 8 alone. It replaces the "tar@7" entry that kept
+  # it patched within 7. tar 8 answers what `eas build` and `eas build:download`
+  # call (apps/mobile/plugins/eas-cli-tar.test.js) and not two calls of
+  # `eas new` and `eas upload`, which nothing here runs. Remove this when
+  # eas-cli asks for tar 8.
+  "tar@7": ">=8.0.4 <9"
 
 # pnpm audit: two advisories set aside, each with its reason. The first has no
 # fixed release, and no copy of it is in the API's image, the panel's bundle or
