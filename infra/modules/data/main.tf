@@ -1,4 +1,6 @@
-# RDS for PostgreSQL, single AZ, one instance per environment (TD-19). The
+# RDS for PostgreSQL, one instance per environment (TD-19): single AZ on
+# staging, with a standby in the second zone in production (multi_az,
+# ADR-078 §1, departing from TD-19 there). The
 # master password is generated and held by AWS (manage_master_user_password),
 # which is the one sanctioned use of Secrets Manager (ADR-001); the application
 # connects as its own role whose password lives in SSM as
@@ -62,7 +64,10 @@ resource "aws_db_instance" "this" {
   vpc_security_group_ids = [var.db_security_group_id]
   parameter_group_name   = aws_db_parameter_group.this.name
   publicly_accessible    = false
-  multi_az               = false
+  # A synchronous standby in the subnet group's other zone, which takes over
+  # under the same endpoint (ADR-078 §1). Turning it on waits for the
+  # maintenance window like every other change here (apply_immediately).
+  multi_az = var.multi_az
 
   # Free tier of Performance Insights; enhanced monitoring stays off (costs).
   performance_insights_enabled          = true

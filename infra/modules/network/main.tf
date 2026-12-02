@@ -1,7 +1,10 @@
 # One VPC per environment (TD-4, TD-19): a public subnet for the single API
-# box and two private subnets for RDS, which needs a subnet group across two
-# availability zones even for a single-AZ instance. No NAT gateway: the box is
-# public and RDS makes no outbound connections, so nothing private needs egress.
+# box, a second one in the other zone that stays empty until the box has to be
+# rebuilt there (ADR-078 §4), and two private subnets for RDS, which needs a
+# subnet group across two availability zones even for a single-AZ instance and
+# puts production's standby in the second (ADR-078 §1). No NAT gateway: the
+# box is public and RDS makes no outbound connections, so nothing private
+# needs egress.
 
 data "aws_availability_zones" "available" {
   state = "available"
@@ -16,8 +19,9 @@ locals {
   name = "${var.project}-${var.environment}"
   azs  = slice(sort(data.aws_availability_zones.available.names), 0, 2)
 
-  public_cidr   = cidrsubnet(var.vpc_cidr, 8, 0)
-  private_cidrs = [cidrsubnet(var.vpc_cidr, 8, 10), cidrsubnet(var.vpc_cidr, 8, 11)]
+  public_cidr        = cidrsubnet(var.vpc_cidr, 8, 0)
+  public_second_cidr = cidrsubnet(var.vpc_cidr, 8, 1)
+  private_cidrs      = [cidrsubnet(var.vpc_cidr, 8, 10), cidrsubnet(var.vpc_cidr, 8, 11)]
 }
 
 resource "aws_vpc" "this" {
@@ -46,6 +50,19 @@ resource "aws_subnet" "public" {
   tags = { Name = "${local.name}-public", Tier = "public" }
 }
 
+# Where the box is rebuilt when the first zone is out (ADR-078 §4): empty
+# otherwise, and free. A resource of its own beside the first, not a count
+# over both, so the subnet the box lives in keeps its address in the state.
+resource "aws_subnet" "public_second" {
+  vpc_id            = aws_vpc.this.id
+  cidr_block        = local.public_second_cidr
+  availability_zone = local.azs[1]
+
+  map_public_ip_on_launch = false
+
+  tags = { Name = "${local.name}-public-${local.azs[1]}", Tier = "public" }
+}
+
 resource "aws_subnet" "private" {
   count = 2
 
@@ -69,6 +86,11 @@ resource "aws_route_table" "public" {
 
 resource "aws_route_table_association" "public" {
   subnet_id      = aws_subnet.public.id
+  route_table_id = aws_route_table.public.id
+}
+
+resource "aws_route_table_association" "public_second" {
+  subnet_id      = aws_subnet.public_second.id
   route_table_id = aws_route_table.public.id
 }
 

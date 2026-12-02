@@ -29,6 +29,10 @@ module "data" {
   db_subnet_group_name = module.network.db_subnet_group_name
   db_security_group_id = module.network.db_security_group_id
   deletion_protection  = var.db_deletion_protection
+
+  # A standby in the second zone (ADR-078 §1, #741): the database is the one
+  # part a rebuild cannot recreate. Staging stays single-AZ.
+  multi_az = true
 }
 
 module "compute" {

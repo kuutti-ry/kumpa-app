@@ -30,6 +30,12 @@ variable "deletion_protection" {
   type        = bool
 }
 
+variable "multi_az" {
+  description = "A standby in the second zone that takes over by itself (ADR-078 §1): on for prod, off for staging. It doubles the instance's and the storage's price."
+  type        = bool
+  default     = false
+}
+
 variable "allocated_storage_gb" {
   type    = number
   default = 20

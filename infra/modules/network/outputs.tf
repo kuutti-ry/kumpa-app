@@ -7,6 +7,11 @@ output "public_subnet_id" {
   value       = aws_subnet.public.id
 }
 
+output "public_second_subnet_id" {
+  description = "The empty public subnet in the second zone: the compute module's subnet_id when the box is rebuilt there (ADR-078 §4, infra/README.md)."
+  value       = aws_subnet.public_second.id
+}
+
 output "private_subnet_ids" {
   value = aws_subnet.private[*].id
 }

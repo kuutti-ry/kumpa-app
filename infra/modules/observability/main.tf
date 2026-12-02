@@ -20,6 +20,7 @@
 # ---------------------------------------------------------------------------
 
 data "aws_caller_identity" "current" {}
+data "aws_region" "current" {}
 
 locals {
   name      = "${var.project}-${var.environment}"
@@ -83,6 +84,33 @@ resource "aws_cloudwatch_metric_alarm" "instance_status" {
   treat_missing_data  = "breaching" # a stopped or terminated instance reports nothing
   alarm_actions       = [aws_sns_topic.alerts.arn]
   ok_actions          = [aws_sns_topic.alerts.arn]
+}
+
+# A hung operating system is rebooted without waiting for anybody (ADR-078
+# §5, #741). An alarm of its own, not an action on the one above: that one
+# counts a stopped box as failing, and a reboot of a box somebody stopped
+# would be wrong; this one says nothing while the box reports nothing. Only
+# the instance check: a failure of the host under the box is EC2's automatic
+# recovery's, which moves it. The action runs once, on the way into ALARM, so
+# a box that stays hung is not rebooted in a loop; the mail says it happened.
+# It does nothing for a box whose system is up and whose API is not (the
+# memory loops of #77): the probe and the memory alarm still only mail.
+resource "aws_cloudwatch_metric_alarm" "instance_reboot" {
+  alarm_name          = "${local.name}-instance-rebooted"
+  alarm_description   = "The API instance failed EC2's instance status check for three minutes and was rebooted by this alarm (ADR-078). First steps: docs/runbooks/alerts.md."
+  namespace           = "AWS/EC2"
+  metric_name         = "StatusCheckFailed_Instance"
+  dimensions          = { InstanceId = var.instance_id }
+  statistic           = "Maximum"
+  period              = 60
+  evaluation_periods  = 3
+  threshold           = 0
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions = [
+    "arn:aws:automate:${data.aws_region.current.region}:ec2:reboot",
+    aws_sns_topic.alerts.arn,
+  ]
 }
 
 # t4g burst credits: the box slows to baseline when they are gone (TD-19), and
