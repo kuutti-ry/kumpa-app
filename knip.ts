@@ -46,12 +46,15 @@ const config: KnipConfig = {
       // with it. xcode comes under Expo's config plugins, and @expo/cli under
       // expo, the same way: plugins/xcode-uuid.test.js holds what uuid's override
       // hands the one, plugins/expo-cli-zod.test.js what zod's hands the other.
+      // tar comes under the root's eas-cli: plugins/eas-cli-tar.test.js finds it
+      // from there and holds what its override hands eas-cli.
       ignoreDependencies: [
         "@expo/app-integrity",
         "decode-uri-component",
         "query-string",
         "xcode",
         "@expo/cli",
+        "tar",
       ],
     },
     "packages/schema": {

@@ -1,6 +1,6 @@
 {
   "name": "@kuutti/api",
-  "version": "0.139.0",
+  "version": "0.139.1",
   "private": true,
   "type": "module",
   "description": "Hono on Node. One process: HTTP routes, WebSockets, nightly jobs.",
@@ -40,7 +40,7 @@
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "sharp": "^0.35.5",
-    "ws": "8.22.0",
+    "ws": "8.23.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
