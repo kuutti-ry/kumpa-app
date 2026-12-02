@@ -1277,7 +1277,7 @@
     },
     {
       "name": "i18next",
-      "version": "27.2.7",
+      "version": "27.2.9",
       "license": "MIT",
       "provider": "Jan Mühlemann",
       "licences": [
@@ -1376,7 +1376,7 @@
     },
     {
       "name": "lucide-react-native",
-      "version": "1.79.0",
+      "version": "1.80.0",
       "license": "ISC",
       "provider": "Eric Fennis",
       "licences": [
