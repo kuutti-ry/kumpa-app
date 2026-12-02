@@ -13,6 +13,7 @@ import {
   shippedPackageDirs,
   splitNotice,
   textKey,
+  type Upstream,
 } from "./index.ts";
 
 const MIT_BODY = [
@@ -590,6 +591,72 @@ describe("the notices of a bundle's packages (#416)", () => {
     ]);
     expect(notices.texts[textKey(vendored)]).toBe(vendored);
   });
+
+  it("adds a file deeper in a package to the licence file it ships itself", () => {
+    const vendored = "Name: debug\nLicense: MIT\n\nCopyright (c) 2014 TJ Holowaychuk";
+    const dir = pkg(
+      "m/node_modules/injection",
+      { name: "injection", version: "11.17.0", license: "MIT" },
+      { LICENSE: `Copyright Sentry\n\n${MIT_BODY}` },
+    );
+    mkdirSync(join(dir, "build"));
+    writeFileSync(join(dir, "build", "THIRD-PARTY-LICENSES.txt"), vendored);
+    const notices = collectNotices([dir], {
+      injection: [{ file: "build/THIRD-PARTY-LICENSES.txt" }],
+    });
+    expect(notices.packages).toEqual([
+      {
+        name: "injection",
+        version: "11.17.0",
+        license: "MIT",
+        provider: null,
+        licences: [
+          { file: "LICENSE", copyright: ["Copyright Sentry"], text: textKey(MIT_BODY) },
+          { file: "build/THIRD-PARTY-LICENSES.txt", copyright: [], text: textKey(vendored) },
+        ],
+        notices: [],
+      },
+    ]);
+    expect(notices.texts[textKey(vendored)]).toBe(vendored);
+  });
+
+  it("refuses a deeper file that a package with its own licence file does not have", () => {
+    const dirs = [
+      pkg(
+        "n/node_modules/own",
+        { name: "own", version: "1.0.0", license: "MIT" },
+        { LICENSE: `Copyright Own\n\n${MIT_BODY}` },
+      ),
+    ];
+    expect(() => collectNotices(dirs, { own: [{ file: "build/NONE.txt" }] })).toThrow(
+      "own@1.0.0 has no build/NONE.txt, which its row names",
+    );
+  });
+
+  it.each([
+    [
+      "an upstream text beside a deeper file",
+      [
+        { copyright: ["Copyright Own"], like: "own", from: "https://example.invalid" },
+        { file: "build/LIST.txt" },
+      ],
+    ],
+    ["an entry with no row in it", []],
+  ] satisfies Array<[string, Upstream[]]>)(
+    "refuses, for a package with its own licence file, %s",
+    (_, rows) => {
+      const dir = pkg(
+        "o/node_modules/own",
+        { name: "own", version: "1.0.0", license: "MIT" },
+        { LICENSE: `Copyright Own\n\n${MIT_BODY}` },
+      );
+      mkdirSync(join(dir, "build"), { recursive: true });
+      writeFileSync(join(dir, "build", "LIST.txt"), "A list");
+      expect(() => collectNotices([dir], { own: rows })).toThrow(
+        "the table of upstream licences has a row nothing needs: own ships its own licence file now, or no longer ships",
+      );
+    },
+  );
 
   it("keeps the NOTICE of a package that takes its licence from the table", () => {
     const notice = "Smithy Typescript\nCopyright 2019 Amazon.com, Inc. or its affiliates.";
