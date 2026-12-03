@@ -117,6 +117,22 @@ overrides:
   # `eas new` and `eas upload`, which nothing here runs. Remove this when
   # eas-cli asks for tar 8.
   "tar@7": ">=8.0.4 <9"
+  # glob 10 and 13 and minimatch 10, each across a major: GHSA-3g3m-2fjr-6pw4
+  # and GHSA-qxr8-q827-836c (glob), GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4
+  # (minimatch), moderate, so below the audit gate but on Dependabot's page
+  # (alerts 14, 27 and 30), and fixed in glob 14 and minimatch 11 alone. glob
+  # 10 and 13 are asked for by eas-cli's own copies of @expo/config and
+  # @expo/config-plugins (they look for the native projects' files), by
+  # sucrase's command line beside them and by the @sentry/bundler-plugins of
+  # @sentry/react-native; minimatch 10 by both copies of @expo/fingerprint and
+  # by @oclif/core under eas-cli. minimatch 9 is asked for by glob 10 alone and
+  # leaves with it. minimatch 11 no longer exports `AST` and `makeRe`, which
+  # none of them reads; apps/mobile/plugins/glob-minimatch.test.js holds every
+  # call they do make to its answer. Remove an entry when whoever asks for the
+  # package asks for glob 14 or minimatch 11.
+  "glob@10": ">=14.0.6 <15"
+  "glob@13": ">=14.0.6 <15"
+  "minimatch@10": ">=11.0.8 <12"
 
 # pnpm audit: two advisories set aside, each with its reason. The first has no
 # fixed release, and no copy of it is in the API's image, the panel's bundle or
