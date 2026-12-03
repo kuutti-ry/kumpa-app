@@ -68,7 +68,7 @@ const FILL: Record<Tint["token"], string> = {
  * A glass bubble, Glass's: a circle of `token`, clearer towards its edge, lit
  * from its upper left in the card's colour and ringed in it. Decoration only.
  */
-export function Bubble({
+function Bubble({
   size,
   token,
   alpha = 1,
@@ -107,7 +107,7 @@ export function Bubble({
 }
 
 /** A block of colour, Bold Contrast's: a rounded square or a round, tilted. Decoration only. */
-export function Block({
+function Block({
   width,
   height,
   token,

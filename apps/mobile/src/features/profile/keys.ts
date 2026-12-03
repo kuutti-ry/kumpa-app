@@ -45,7 +45,7 @@ export const guildWords = (t: ReturnType<typeof useT>["t"], option: GuildOption)
   guildName(option) ?? t("profile.guild.other");
 
 /** An answer both people gave, in words (#463): a guild by its own name, any other in the reader's. */
-export const sharedWords = (
+const sharedWords = (
   t: ReturnType<typeof useT>["t"],
   field: SharedField,
   option: string,

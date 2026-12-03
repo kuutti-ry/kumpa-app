@@ -129,7 +129,7 @@ const YOUR_TURN_LIMIT_KEY = "your_turn_limit";
 const FILL_TRIES = 3;
 
 /** An entry `e` of queue `r` whose candidate can still be shown to the queue's owner. */
-export const SERVABLE = `EXISTS (SELECT 1 FROM account c WHERE c.id = e.candidate_id AND c.state = 'active')
+const SERVABLE = `EXISTS (SELECT 1 FROM account c WHERE c.id = e.candidate_id AND c.state = 'active')
   AND NOT blocked_between(r.account_id, e.candidate_id)`;
 
 /**
@@ -162,7 +162,7 @@ export const ENTRY_COLUMNS = `e.position, e.candidate_id, e.reason, e.decision, 
  * a match past its own check (ADR-038 §2). Then the queue's row. `notFound`
  * when the card or the queue is not there.
  */
-export async function lockCard(
+async function lockCard(
   tx: Queryable,
   input: { accountId: string; today: string; position: number },
 ): Promise<{ candidateId: string; queueDayId: string }> {
@@ -578,7 +578,7 @@ export async function readQueue(
 }
 
 /** The day named, checked against today before anything is read: an ended day's queue answers day_ended, a later one is nobody's yet. */
-export function todayOrRefuse(deps: QueueDeps, day: string): { at: Date; today: string } {
+function todayOrRefuse(deps: QueueDeps, day: string): { at: Date; today: string } {
   const at = deps.now();
   const today = finnishDay(at);
   if (day < today) {
