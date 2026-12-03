@@ -11,7 +11,6 @@ export {
   anchorOf,
   type CardParts,
   exportedAnchor,
-  type PartsOf,
   partOn,
 } from "./anchor.ts";
 // The queue's builder reads every person's deal-breakers as the person's own read does (#87).

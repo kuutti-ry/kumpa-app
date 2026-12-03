@@ -16,7 +16,7 @@ import * as repo from "./repo.ts";
 // make, changes nothing and is answered 405. The request line names the
 // route, never the secret (lib/logger.ts).
 
-export const UNSUBSCRIBE_PATH = "/mail/unsubscribe";
+const UNSUBSCRIBE_PATH = "/mail/unsubscribe";
 
 /** 32 random bytes as base64url, unpadded. */
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
