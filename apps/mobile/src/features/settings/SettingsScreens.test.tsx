@@ -186,14 +186,23 @@ describe("the legal texts under their rows", () => {
   });
 
   it("show the privacy text, and lead to the full policy at its version", async () => {
-    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    // On an iPhone, as here, in Safari's sheet inside the app (ADR-080).
+    const { openBrowserAsync: sheet } = jest.requireMock("expo-web-browser") as {
+      openBrowserAsync: jest.Mock;
+    };
+    sheet.mockClear();
+    const outside = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
     await renderWithTheme(<LegalSummary kind="privacy" />);
     expect(screen.getByText(/^Kuutti ry is the controller of the personal data/)).toBeTruthy();
     await fireEvent.press(screen.getByRole("link", { name: /^Read the full text/ }));
-    expect(open).toHaveBeenCalledWith(
-      `${apiBaseUrl()}/legal/privacy#privacy-${CONSENT_VERSIONS.privacy}`,
-    );
-    open.mockRestore();
+    expect(sheet.mock.calls).toEqual([
+      [
+        `${apiBaseUrl()}/legal/privacy#privacy-${CONSENT_VERSIONS.privacy}`,
+        { dismissButtonStyle: "done" },
+      ],
+    ]);
+    expect(outside).not.toHaveBeenCalled();
+    outside.mockRestore();
   });
 
   it("open under their rows for a signed-out device too", async () => {

@@ -152,7 +152,12 @@ describe("ConsentSwitch", () => {
 
   it("links to its full text at the version a yes here is given to (#208)", async () => {
     consentsApi({ given: false });
-    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    // On an iPhone, as here, in Safari's sheet inside the app (ADR-080).
+    const { openBrowserAsync: sheet } = jest.requireMock("expo-web-browser") as {
+      openBrowserAsync: jest.Mock;
+    };
+    sheet.mockClear();
+    const outside = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
     await show(<ConsentSwitch kind="special_category" />);
     await screen.findByLabelText(LABEL);
     await fireEvent.press(
@@ -160,10 +165,14 @@ describe("ConsentSwitch", () => {
         name: `Read the full text on the website (version ${SENSITIVE})`,
       }),
     );
-    expect(open).toHaveBeenCalledWith(
-      `${apiBaseUrl()}/legal/privacy#special_category-${SENSITIVE}`,
-    );
-    open.mockRestore();
+    expect(sheet.mock.calls).toEqual([
+      [
+        `${apiBaseUrl()}/legal/privacy#special_category-${SENSITIVE}`,
+        { dismissButtonStyle: "done" },
+      ],
+    ]);
+    expect(outside).not.toHaveBeenCalled();
+    outside.mockRestore();
   });
 
   it.each([

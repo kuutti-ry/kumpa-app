@@ -30,6 +30,20 @@ jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }
 jest.mock("expo-application", () => ({
   getInstallReferrerAsync: jest.fn(async () => "utm_source=google-play&utm_medium=organic"),
 }));
+// Safari's sheet inside the app, an iPhone's browser for the bank login and
+// the legal texts (#796, ADR-080), is native: one the person closes at once,
+// and one closed from the app, unless a test says otherwise through these mocks.
+jest.mock("expo-web-browser", () => ({
+  openBrowserAsync: jest.fn(async () => ({ type: "cancel" })),
+  dismissBrowser: jest.fn(async () => ({ type: "dismiss" })),
+  // The module's own words for how a sheet ended, or that it never opened.
+  WebBrowserResultType: {
+    CANCEL: "cancel",
+    DISMISS: "dismiss",
+    OPENED: "opened",
+    LOCKED: "locked",
+  },
+}));
 // The phone's face and fingerprint (#418) are native: a phone with neither
 // enrolled, unless a test says otherwise through these mocks.
 jest.mock("expo-local-authentication", () => ({

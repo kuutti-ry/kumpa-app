@@ -1,7 +1,7 @@
 import { CONSENT_VERSIONS } from "@kuutti/i18n";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
-import { AppState, BackHandler, Linking, Platform } from "react-native";
+import { AppState, BackHandler, Platform } from "react-native";
 import { clearSession, currentSession, markLoginStarted } from "@/lib/session";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
 import { renderWithTheme, underProviders } from "@/test/render";
@@ -21,6 +21,10 @@ const { __router: router, __focus: focus } = jest.requireMock("expo-router") as 
 };
 const { __store: store } = jest.requireMock("expo-secure-store") as {
   __store: Map<string, string>;
+};
+// Safari's sheet inside the app, where an iPhone opens the bank (browser.ts, ADR-080).
+const { openBrowserAsync: sheet } = jest.requireMock("expo-web-browser") as {
+  openBrowserAsync: jest.Mock;
 };
 const HELD = "kuutti.heldAnswers";
 const AGREED = "kuutti.preference.agreedVersions";
@@ -182,14 +186,13 @@ async function walkTheQuestions() {
   await screen.findByRole("heading", { name: "Accept terms of use" });
 }
 
-/** From the terms to the bank's browser: the attempt this phone started; its challenge. */
+/** From the terms to the bank's browser, on an iPhone Safari's sheet inside the app: the attempt this phone started; its challenge. */
 async function toTheBrowser(): Promise<string> {
-  const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
-  const before = openURL.mock.calls.length;
+  const before = sheet.mock.calls.length;
   await press("Agree and continue");
   await press("Sign in with your bank");
-  await waitFor(() => expect(openURL).toHaveBeenCalledTimes(before + 1));
-  return String(openURL.mock.calls.at(-1)?.[0]).split("&code_challenge=")[1] ?? "";
+  await waitFor(() => expect(sheet).toHaveBeenCalledTimes(before + 1));
+  return String(sheet.mock.calls.at(-1)?.[0]).split("&code_challenge=")[1] ?? "";
 }
 
 /** The answers the walk holds, as the store keeps them: the consent is never there. */
@@ -240,7 +243,7 @@ beforeEach(async () => {
   store.delete(AGREED);
   await dropHeldAnswers();
   dropAgreements();
-  jest.spyOn(Linking, "openURL").mockClear();
+  sheet.mockReset().mockResolvedValue({ type: "cancel" });
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -683,9 +686,8 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
     const { order } = serve();
     const view = await renderWithTheme(<SignInScreen />);
     await press("I already have an account");
-    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
     await press("Sign in with your bank");
-    await waitFor(() => expect(openURL).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(sheet).toHaveBeenCalledTimes(1));
     // Not carried into this attempt: they are somebody's who never signed in.
     expect(held()).not.toHaveProperty("attempt");
     await view.rerender(underProviders(<SignInScreen code={CODE} />));

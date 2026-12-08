@@ -1,7 +1,7 @@
 import { CONSENT_VERSIONS } from "@kuutti/i18n";
 import { fireEvent, screen } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
-import { Linking } from "react-native";
+import { Linking, Platform } from "react-native";
 import { apiBaseUrl } from "@/lib/api-url";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
 import { renderWithTheme } from "@/test/render";
@@ -9,8 +9,18 @@ import { LegalTextLink } from "./LegalTextLink";
 
 // The line under a legal summary (#208, ADR-010 §4): the version this app
 // carries, as a link to the full text at that version's anchor, through the
-// API's page, which sends the browser on to the website.
+// API's page, which sends the browser on to the website. On an iPhone, as
+// these tests run unless one says Android, the browser is Safari's sheet
+// inside the app, since the texts are read while registering (ADR-080).
 
+const { openBrowserAsync: sheet } = jest.requireMock("expo-web-browser") as {
+  openBrowserAsync: jest.Mock;
+};
+
+beforeEach(() => {
+  sheet.mockReset().mockResolvedValue({ type: "cancel" });
+  jest.spyOn(Linking, "openURL").mockClear();
+});
 afterEach(() => {
   jest.restoreAllMocks();
   (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
@@ -24,7 +34,6 @@ describe("LegalTextLink", () => {
   ] as const)(
     "opens the full text of %s at the anchor of the version it names",
     async (kind, page) => {
-      const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
       const version = CONSENT_VERSIONS[kind];
       await renderWithTheme(<LegalTextLink kind={kind} />);
       const link = screen.getByRole("link", {
@@ -32,9 +41,52 @@ describe("LegalTextLink", () => {
       });
       expect(pressables(screen.toJSON() as HostNode).flatMap((n) => a11yProblems(n))).toEqual([]);
       await fireEvent.press(link);
-      expect(open).toHaveBeenCalledWith(`${apiBaseUrl()}${page}${version}`);
+      // In the sheet, which Done closes, and never in the phone's browser.
+      expect(sheet.mock.calls).toEqual([
+        [`${apiBaseUrl()}${page}${version}`, { dismissButtonStyle: "done" }],
+      ]);
+      expect(Linking.openURL).not.toHaveBeenCalled();
     },
   );
+
+  it("opens the full text in the phone's own browser on Android, and no sheet", async () => {
+    jest.replaceProperty(Platform, "OS", "android");
+    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    await renderWithTheme(<LegalTextLink kind="terms" />);
+    await fireEvent.press(screen.getByRole("link"));
+    expect(open.mock.calls).toEqual([
+      [`${apiBaseUrl()}/legal/terms#terms-${CONSENT_VERSIONS.terms}`],
+    ]);
+    expect(sheet).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      "an iPhone's sheet cannot be opened",
+      "ios",
+      () => sheet.mockRejectedValue(new Error("no sheet")),
+    ],
+    [
+      "an iPhone's sheet never opened behind another",
+      "ios",
+      () => sheet.mockResolvedValue({ type: "locked" }),
+    ],
+    [
+      "Android's browser cannot be opened",
+      "android",
+      () => jest.spyOn(Linking, "openURL").mockRejectedValue(new Error("no browser")),
+    ],
+  ] as const)("says nothing when %s, and leaves no failure behind", async (_what, os, fail) => {
+    jest.replaceProperty(Platform, "OS", os);
+    fail();
+    await renderWithTheme(<LegalTextLink kind="terms" />);
+    const before = JSON.stringify(screen.toJSON());
+    await fireEvent.press(screen.getByRole("link"));
+    // A failure that nobody caught is heard once what is queued has run, and
+    // ends the test it happens in.
+    await new Promise<void>((done) => setImmediate(done));
+    expect(JSON.stringify(screen.toJSON())).toEqual(before);
+  });
 
   it.each([
     ["fi-FI", "Lue koko teksti verkkosivuilta (versio "],

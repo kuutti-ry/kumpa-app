@@ -3,7 +3,7 @@ import { SanctionReason } from "@kuutti/schema";
 import { useFocusEffect, useRouter } from "expo-router";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, BackHandler, Linking, Platform, ScrollView, View } from "react-native";
+import { AppState, BackHandler, Platform, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Backdrop } from "@/components/backdrop";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ import {
   recordAgreements,
   takeAgreements,
 } from "./agreements";
+import { closeBrowser, openBrowser } from "./browser";
 import { FirstQuestions } from "./FirstQuestions";
 import {
   answeredAll,
@@ -108,9 +109,13 @@ const LASTING_REFUSALS: ReadonlySet<string> = new Set([
  * coming back open on the bank's screen.
  *
  * The bank login's two halves on the phone (#36, rules/mobile.md Auth): the
- * button opens the API's /auth/start in the system browser (never a WebView:
- * the bank's cookies stay out of the app), and the return through the deep
- * link lands here with a one-time code that becomes this device's session.
+ * button opens the API's /auth/start in a browser that is not the app's own
+ * (never a WebView: what is typed at the bank and its cookies stay out of the
+ * app), on an iPhone Safari's sheet inside the app and elsewhere the phone's
+ * browser (`browser.ts`, ADR-080), and the return through the deep link lands
+ * here with a one-time code that becomes this device's session. The sheet is
+ * closed when that link arrives; a person who closes it themselves is on this
+ * screen as they left it, with nothing said.
  * Only a code for a login this device started is exchanged, and never over a
  * session that exists: a link someone else minted is refused (login CSRF).
  * The code is bound to this phone too: the start carries the SHA-256 of a
@@ -206,6 +211,13 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     return () => subscription.remove();
   }, [recheck]);
 
+  // The return has arrived as a link, and on an iPhone the bank's sheet is
+  // still over the screen: it has done its part, and what the person should
+  // see is "Signing you in…" or the refusal.
+  useEffect(() => {
+    if (code !== undefined || error !== undefined) void closeBrowser();
+  }, [code, error]);
+
   // A refusal can arrive while this screen is shown: the button opens the
   // browser from here, and the link comes back to the same screen with its
   // answer, which the first state alone would miss.
@@ -284,7 +296,22 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     setStage(heldAgreements() !== null || (await agreedOnThisPhone()) ? "identify" : "terms");
   };
 
+  // One start at a time. On an iPhone the sheet rises a moment after the
+  // press, and another press in that moment would replace the verifier of the
+  // attempt the sheet carries, whose code would then be refused (ADR-027 §1).
+  // It holds while the sheet is up; in the phone's browser, until that has
+  // the page.
+  const starting = useRef(false);
   const open = async () => {
+    if (starting.current) return;
+    starting.current = true;
+    try {
+      await start();
+    } finally {
+      starting.current = false;
+    }
+  };
+  const start = async () => {
     tap();
     // Never past the terms: accepted in this run, or for somebody with an
     // account recorded by this phone before; otherwise back to them.
@@ -321,8 +348,11 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
       // phone's and so from the browser's (#55); en-XA asks for English, Stadi
       // for Finnish.
       const bankLocale = realLocale(locale);
-      await Linking.openURL(
+      // Cancel on the sheet: leaving it is giving the attempt up, and the
+      // screen under it is as it was, with no error and the button there.
+      await openBrowser(
         `${apiBaseUrl()}/auth/start?platform=${Platform.OS}&locale=${bankLocale}&code_challenge=${challengeOf(verifier)}`,
+        "cancel",
       );
     } catch {
       setPhase({ kind: "error", code: "generic" });
