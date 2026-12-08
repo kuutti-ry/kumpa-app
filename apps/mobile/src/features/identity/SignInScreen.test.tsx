@@ -9,6 +9,7 @@ import { apiBaseUrl } from "@/lib/api";
 import { LocaleProvider } from "@/lib/locale";
 import { clearSession, currentSession, markLoginStarted, saveSession } from "@/lib/session";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
+import { deferred } from "@/test/deferred";
 import { renderWithTheme, underProviders } from "@/test/render";
 import { dropAgreements, heldAgreements, holdAgreements } from "./agreements";
 import { SignInScreen } from "./SignInScreen";
@@ -17,6 +18,13 @@ import { SessionProvider, useSession } from "./session";
 const { __router: router } = jest.requireMock("expo-router") as {
   __router: { push: jest.Mock; replace: jest.Mock; setParams: jest.Mock };
 };
+// Safari's sheet inside the app, where an iPhone opens the bank (browser.ts,
+// ADR-080); these tests run as an iPhone unless one says Android.
+const { openBrowserAsync: sheet, dismissBrowser: closeSheet } = jest.requireMock(
+  "expo-web-browser",
+) as { openBrowserAsync: jest.Mock; dismissBrowser: jest.Mock };
+/** What opened the bank: the sheet, or on Android the phone's browser. */
+type Opened = { mock: { calls: unknown[][] } };
 
 /** Every text on the screen, in order. */
 const drawn = () => screen.queryAllByText(/./).map((node) => node.props.children as unknown);
@@ -71,17 +79,17 @@ const json = (body: unknown, status = 200) =>
 const fetchMock = jest.fn<Promise<Response>, [Request | string]>();
 
 /** The /auth/start URL the button opened last, with its challenge taken apart (ADR-027). */
-function lastStart(openURL: jest.SpyInstance): { url: string; challenge: string | undefined } {
-  const [url = "", challenge] = String(openURL.mock.calls.at(-1)?.[0]).split("&code_challenge=");
+function lastStart(opened: Opened = sheet): { url: string; challenge: string | undefined } {
+  const [url = "", challenge] = String(opened.mock.calls.at(-1)?.[0]).split("&code_challenge=");
   return { url, challenge };
 }
 
 /** Presses the sign-in button and answers the challenge of the start it opened. */
-async function pressStart(openURL: jest.SpyInstance): Promise<string | undefined> {
-  const before = openURL.mock.calls.length;
+async function pressStart(opened: Opened = sheet): Promise<string | undefined> {
+  const before = opened.mock.calls.length;
   await fireEvent.press(screen.getByRole("button", { name: "Sign in with your bank" }));
-  await waitFor(() => expect(openURL).toHaveBeenCalledTimes(before + 1));
-  return lastStart(openURL).challenge;
+  await waitFor(() => expect(opened).toHaveBeenCalledTimes(before + 1));
+  return lastStart(opened).challenge;
 }
 
 const { __store: store } = jest.requireMock("expo-secure-store") as {
@@ -106,6 +114,9 @@ beforeEach(async () => {
   // restoreAllMocks leaves alone: their calls are counted per test from here.
   jest.spyOn(Linking, "openURL").mockClear();
   (SecureStore.getItemAsync as jest.Mock).mockClear();
+  // A sheet the person closes at once, and one that closes when the app says so.
+  sheet.mockReset().mockResolvedValue({ type: "cancel" });
+  closeSheet.mockReset().mockResolvedValue({ type: "dismiss" });
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -243,25 +254,118 @@ describe("SignInScreen", () => {
     }
   });
 
-  it("opens the system browser at the API's /auth/start for this platform", async () => {
-    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+  it("opens Safari's sheet inside the app at the API's /auth/start on an iPhone, and never the phone's browser", async () => {
     await atTheBank(<SignInScreen />);
     await fireEvent.press(screen.getByRole("button", { name: "Sign in with your bank" }));
-    expect(lastStart(openURL)).toEqual({
+    expect(lastStart()).toEqual({
       url: `${apiBaseUrl()}/auth/start?platform=ios&locale=en`,
       challenge: expect.stringMatching(HEX_64),
     });
+    // Cancel is the sheet's way out, and nothing else of it is set: its address bar stays whole.
+    expect(sheet).toHaveBeenCalledTimes(1);
+    expect(sheet.mock.calls[0]?.[1]).toEqual({ dismissButtonStyle: "cancel" });
+    expect(Linking.openURL).not.toHaveBeenCalled();
     // The browser covers the screen as it opens: no line goes stale under it, and the button is there on the way back (#581).
     expect(drawn()).toEqual(READY);
   });
 
-  it("starts with the SHA-256 of a fresh verifier each time, and exchanges the code with the latest one", async () => {
+  it("opens the phone's own browser at the API's /auth/start on Android, and no sheet", async () => {
+    jest.replaceProperty(Platform, "OS", "android");
     const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    await atTheBank(<SignInScreen />);
+    await fireEvent.press(screen.getByRole("button", { name: "Sign in with your bank" }));
+    await waitFor(() => expect(openURL).toHaveBeenCalledTimes(1));
+    expect(lastStart(openURL)).toEqual({
+      url: `${apiBaseUrl()}/auth/start?platform=android&locale=en`,
+      challenge: expect.stringMatching(HEX_64),
+    });
+    expect(openURL.mock.calls[0]).toHaveLength(1);
+    expect(sheet).not.toHaveBeenCalled();
+    expect(drawn()).toEqual(READY);
+  });
+
+  it("is as it was, with no error, when the person closes the sheet, and starts afresh on the next press", async () => {
+    const up = deferred<{ type: string }>();
+    sheet.mockReturnValueOnce(up.promise);
+    await atTheBank(<SignInScreen />);
+    const first = await pressStart();
+    await act(async () => up.resolve({ type: "cancel" }));
+    // Nothing is said of a sheet closed: the screen under it, its button there.
+    expect(drawn()).toEqual(READY);
+    expect(closeSheet).not.toHaveBeenCalled();
+    const second = await pressStart();
+    expect(second).toMatch(HEX_64);
+    expect(second).not.toBe(first);
+  });
+
+  it("starts nothing more while the sheet is up, so the attempt in it keeps its verifier (ADR-027)", async () => {
+    const up = deferred<{ type: string }>();
+    sheet.mockReturnValueOnce(up.promise);
+    await atTheBank(<SignInScreen />);
+    const first = await pressStart();
+    // A second press in the moment before the sheet covers the button, and a third.
+    await fireEvent.press(screen.getByRole("button", { name: "Sign in with your bank" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Sign in with your bank" }));
+    // Everything a start does has had its turn by the next turn of the loop.
+    await act(async () => new Promise<void>((done) => setImmediate(done)));
+    expect(sheet).toHaveBeenCalledTimes(1);
+    const { takeLoginStarted } = jest.requireActual(
+      "@/lib/session",
+    ) as typeof import("@/lib/session");
+    expect(sha256(String(await takeLoginStarted()))).toBe(first);
+    await act(async () => up.resolve({ type: "cancel" }));
+  });
+
+  it.each([
+    ["a code", { code: CODE }],
+    ["a refusal", { error: "auth_cancelled" }],
+  ])("closes the sheet when the return arrives with %s on an iPhone", async (_what, params) => {
+    const up = deferred<{ type: string }>();
+    sheet.mockReturnValueOnce(up.promise);
     fetchMock.mockResolvedValueOnce(json(tokens));
     const view = await atTheBank(<SignInScreen />);
-    const first = await pressStart(openURL);
+    await pressStart();
+    expect(closeSheet).not.toHaveBeenCalled();
+    await view.rerender(underProviders(<SignInScreen {...params} />));
+    await waitFor(() => expect(closeSheet).toHaveBeenCalledTimes(1));
+    // The sheet goes as the app asked: that is no failure and no second start.
+    await act(async () => up.resolve({ type: "dismiss" }));
+    if ("code" in params) {
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      expect(screen.queryByText(REFUSED)).toBeNull();
+    } else {
+      expect(await screen.findByText("Nothing was saved.")).toBeTruthy();
+    }
+    expect(sheet).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes nothing on a screen no link came to", async () => {
+    await renderWithTheme(<SignInScreen />);
+    await screen.findByRole("button", { name: HAVE_ACCOUNT });
+    expect(closeSheet).not.toHaveBeenCalled();
+  });
+
+  it("closes nothing when the return arrives on Android, where there is no sheet", async () => {
+    jest.replaceProperty(Platform, "OS", "android");
+    await renderWithTheme(<SignInScreen error="auth_under_18" />);
+    expect(await screen.findByText(UNDER_18)).toBeTruthy();
+    expect(closeSheet).not.toHaveBeenCalled();
+  });
+
+  it("goes on with the return when there was no sheet to close", async () => {
+    // A return that ended outside the sheet, or a link somebody wrote: the module refuses the close.
+    closeSheet.mockRejectedValue(new Error("no sheet"));
+    await renderWithTheme(<SignInScreen error="auth_under_18" />);
+    expect(await screen.findByText(UNDER_18)).toBeTruthy();
+    expect(closeSheet).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts with the SHA-256 of a fresh verifier each time, and exchanges the code with the latest one", async () => {
+    fetchMock.mockResolvedValueOnce(json(tokens));
+    const view = await atTheBank(<SignInScreen />);
+    const first = await pressStart();
     // A second tap, as when the first browser tab was lost: a new attempt.
-    const second = await pressStart(openURL);
+    const second = await pressStart();
     expect(first).toMatch(HEX_64);
     expect(second).toMatch(HEX_64);
     expect(second).not.toBe(first);
@@ -279,11 +383,10 @@ describe("SignInScreen", () => {
   it("says the sign-in did not complete when the API refuses the code for its verifier", async () => {
     // The API binds each code to its attempt's challenge: here the code came
     // back from the first of two starts, so the latest verifier does not fit.
-    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
     const view = await atTheBank(<SignInScreen />);
-    const first = await pressStart(openURL);
+    const first = await pressStart();
     expect(first).toMatch(HEX_64);
-    await pressStart(openURL);
+    await pressStart();
     fetchMock.mockImplementationOnce(async (request) => {
       const { verifier } = JSON.parse(await (request as Request).text());
       return sha256(verifier) === first
@@ -398,7 +501,6 @@ describe("SignInScreen", () => {
   });
 
   it("shows a refusal that arrives while the screen is shown, after another try", async () => {
-    jest.spyOn(Linking, "openURL").mockResolvedValue(true);
     const view = await renderWithTheme(<SignInScreen error="auth_under_18" />);
     expect(await screen.findByText(UNDER_18)).toBeTruthy();
 
@@ -547,13 +649,12 @@ describe("SignInScreen", () => {
     });
 
     it("keeps the bank one press away after a cooldown: the phone may be somebody else's", async () => {
-      const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
       await renderWithTheme(
         <SignInScreen error="auth_cooldown" until="2026-10-22T10:00:00.000Z" />,
       );
       expect(await screen.findByRole("button", { name: "Sign in with your bank" })).toBeTruthy();
-      await pressStart(openURL);
-      expect(lastStart(openURL).url).toBe(`${apiBaseUrl()}/auth/start?platform=ios&locale=en`);
+      await pressStart();
+      expect(lastStart().url).toBe(`${apiBaseUrl()}/auth/start?platform=ios&locale=en`);
       await waitFor(() => expect(drawn()).toEqual(READY));
     });
 
@@ -787,17 +888,16 @@ describe("SignInScreen", () => {
   });
 
   it("marks the login as started, with its verifier, when the button is pressed", async () => {
-    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
     await atTheBank(<SignInScreen />);
     await fireEvent.press(await screen.findByRole("button", { name: "Sign in with your bank" }));
     // The mark is written before the browser opens.
-    await waitFor(() => expect(openURL).toHaveBeenCalled());
+    await waitFor(() => expect(sheet).toHaveBeenCalled());
     const { takeLoginStarted } = jest.requireActual(
       "@/lib/session",
     ) as typeof import("@/lib/session");
     const verifier = await takeLoginStarted();
     expect(verifier).toMatch(HEX_64);
-    expect(sha256(String(verifier))).toBe(lastStart(openURL).challenge);
+    expect(sha256(String(verifier))).toBe(lastStart().challenge);
     expect(await takeLoginStarted()).toBeNull(); // once
   });
 
@@ -812,45 +912,58 @@ describe("SignInScreen", () => {
 
   it("asks for the bank's chooser in the app's language", async () => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag: "sv-FI" }]);
-    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
     try {
       await atTheBank(<SignInScreen />, "Jag har redan ett konto");
       await fireEvent.press(await screen.findByRole("button", { name: "Logga in med din bank" }));
-      expect(lastStart(openURL)).toEqual({
+      expect(lastStart()).toEqual({
         url: `${apiBaseUrl()}/auth/start?platform=ios&locale=sv`,
         challenge: expect.stringMatching(HEX_64),
       });
     } finally {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
-      openURL.mockRestore();
     }
   });
 
   it("asks for the bank's chooser in Finnish in Stadi, which no bank speaks (#521)", async () => {
     store.set("kuutti.preference.locale", "fi-x-stadi");
-    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
     try {
       await atTheBank(<SignInScreen />, "Minulla on jo tili");
       await fireEvent.press(
         await screen.findByRole("button", { name: "Kirjaudu pankkitunnuksilla" }),
       );
-      expect(lastStart(openURL).url).toBe(`${apiBaseUrl()}/auth/start?platform=ios&locale=fi`);
+      expect(lastStart().url).toBe(`${apiBaseUrl()}/auth/start?platform=ios&locale=fi`);
     } finally {
       store.delete("kuutti.preference.locale");
-      openURL.mockRestore();
     }
   });
 
-  it("says the sign-in did not complete when the browser cannot be opened, and offers to try again", async () => {
-    const openURL = jest.spyOn(Linking, "openURL").mockRejectedValue(new Error("no browser"));
-    try {
+  it.each([
+    ["cannot be opened", () => sheet.mockRejectedValueOnce(new Error("no sheet"))],
+    // The module's answer while another sheet is still rising: none opened for the bank.
+    ["never opened behind another", () => sheet.mockResolvedValueOnce({ type: "locked" })],
+  ])(
+    "says the sign-in did not complete when the sheet %s, and opens it on Try again",
+    async (_why, fail) => {
+      fail();
       await atTheBank(<SignInScreen />);
       await fireEvent.press(screen.getByRole("button", { name: "Sign in with your bank" }));
-      expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
+      const again = await screen.findByRole("button", { name: "Try again" });
       expect(drawn()).toEqual(BARE_REFUSAL);
-    } finally {
-      openURL.mockRestore();
-    }
+      // The failed start holds nothing back: the next press is a start of its own.
+      await fireEvent.press(again);
+      await waitFor(() => expect(sheet).toHaveBeenCalledTimes(2));
+      expect(drawn()).toEqual(READY);
+    },
+  );
+
+  it("says the sign-in did not complete when Android's browser cannot be opened", async () => {
+    jest.replaceProperty(Platform, "OS", "android");
+    jest.spyOn(Linking, "openURL").mockRejectedValueOnce(new Error("no browser"));
+    await atTheBank(<SignInScreen />);
+    await fireEvent.press(screen.getByRole("button", { name: "Sign in with your bank" }));
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(drawn()).toEqual(BARE_REFUSAL);
+    expect(sheet).not.toHaveBeenCalled();
   });
 
   it("names no day for a cooldown whose link carries none, or one that is not a date", async () => {
@@ -916,8 +1029,7 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
 
   /** From the bank button to the deep link's code: the attempt this phone started. */
   async function throughTheBank(view: Awaited<ReturnType<typeof renderWithTheme>>, code = CODE) {
-    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
-    await pressStart(openURL);
+    await pressStart();
     await view.rerender(underProviders(<SignInScreen code={code} />));
   }
 
@@ -940,7 +1052,6 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
   }
 
   it("The bank button is reached only after the terms and the privacy summary are accepted", async () => {
-    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
     await renderWithTheme(<SignInScreen />);
     // The first screen says what Kumpa is, with nothing to accept (#681).
     expect(screen.queryByRole("link")).toBeNull();
@@ -969,8 +1080,8 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
     const found = pressables(screen.toJSON() as HostNode);
     expect(found).toHaveLength(2);
     expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
-    await pressStart(openURL);
-    expect(lastStart(openURL).url).toBe(`${apiBaseUrl()}/auth/start?platform=ios&locale=en`);
+    await pressStart();
+    expect(lastStart().url).toBe(`${apiBaseUrl()}/auth/start?platform=ios&locale=en`);
     // Nothing is sent before there is an account to bind it to.
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -1082,12 +1193,11 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
       const { calls } = serve();
       const view = await atTheBank(<SignInScreen />, "Minulla on jo tili");
       await fireEvent.press(await screen.findByRole("button", { name: "Hyväksy ja jatka" }));
-      const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
       await fireEvent.press(
         await screen.findByRole("button", { name: "Kirjaudu pankkitunnuksilla" }),
       );
-      await waitFor(() => expect(openURL).toHaveBeenCalledTimes(1));
-      expect(lastStart(openURL).url).toBe(`${apiBaseUrl()}/auth/start?platform=ios&locale=fi`);
+      await waitFor(() => expect(sheet).toHaveBeenCalledTimes(1));
+      expect(lastStart().url).toBe(`${apiBaseUrl()}/auth/start?platform=ios&locale=fi`);
       await view.rerender(underProviders(<SignInScreen code={CODE} />));
       await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
       expect(posted(calls).map((call) => [call.kind, call.locale])).toEqual([
@@ -1175,14 +1285,13 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
   });
 
   it("asks again when a second bank attempt starts on answers carried into the first", async () => {
-    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
     await atTheBank(<SignInScreen />);
     await agree();
-    await pressStart(openURL);
+    await pressStart();
     // Back from a browser left without an answer; whoever taps now may be somebody else.
     await fireEvent.press(screen.getByRole("button", { name: "Sign in with your bank" }));
     expect(await screen.findByText(TERMS_TITLE)).toBeTruthy();
-    expect(openURL).toHaveBeenCalledTimes(1);
+    expect(sheet).toHaveBeenCalledTimes(1);
     expect(heldAgreements()).toBeNull();
   });
 
@@ -1203,29 +1312,26 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
     });
     expect(heldAgreements()).toBeNull();
     // Back in the app, the bank's button leads to the terms again, and opens no bank.
-    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
     await fireEvent.press(screen.getByRole("button", { name: "Sign in with your bank" }));
     expect(await screen.findByText(TERMS_TITLE)).toBeTruthy();
-    expect(openURL).not.toHaveBeenCalled();
+    expect(sheet).not.toHaveBeenCalled();
   });
 
   it("goes back to the screens before the bank when the answers grew stale before the bank was opened", async () => {
-    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
     await atTheBank(<SignInScreen />);
     const now = Date.now();
     await agree();
     jest.spyOn(Date, "now").mockReturnValue(now + 11 * 60 * 1000);
     await fireEvent.press(screen.getByRole("button", { name: "Sign in with your bank" }));
     expect(await screen.findByText(TERMS_TITLE)).toBeTruthy();
-    expect(openURL).not.toHaveBeenCalled();
+    expect(sheet).not.toHaveBeenCalled();
   });
 
   it("posts nothing for an exchange of another attempt than the one the answers went with", async () => {
     const { calls } = serve();
     const view = await atTheBank(<SignInScreen />);
     await agree();
-    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
-    await pressStart(openURL);
+    await pressStart();
     // Another attempt's mark, as if started elsewhere since: its code is exchanged, the answers are not its.
     await markLoginStarted("e".repeat(64));
     await view.rerender(underProviders(<SignInScreen code={CODE} />));
@@ -1248,7 +1354,6 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
   ])(
     "leads a refusal's %s back to the screens before the bank on a phone that never answered them",
     async (name, error) => {
-      const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
       await renderWithTheme(<SignInScreen error={error} />);
       expect(await screen.findByText("Sign-in did not complete")).toBeTruthy();
       const button = await screen.findByRole("button", { name });
@@ -1256,11 +1361,11 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
       expect(pressables(screen.toJSON() as HostNode)).toHaveLength(2);
       await fireEvent.press(button);
       expect(await screen.findByRole("heading", { name: TERMS_TITLE })).toBeTruthy();
-      expect(openURL).not.toHaveBeenCalled();
+      expect(sheet).not.toHaveBeenCalled();
       // Answered, the bank is one press away, with the refusal put behind.
       await agree();
       expect(screen.queryByText("Sign-in did not complete")).toBeNull();
-      await pressStart(openURL);
+      await pressStart();
     },
   );
 

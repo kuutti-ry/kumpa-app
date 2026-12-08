@@ -1,6 +1,6 @@
 {
   "name": "@kuutti/mobile",
-  "version": "0.140.3",
+  "version": "0.141.0",
   "private": true,
   "main": "expo-router/entry",
   "description": "Expo app. Routes under app/ stay thin; features live under src/features/<slice>/.",
@@ -65,6 +65,7 @@
     "expo-status-bar": "~57.0.1",
     "expo-system-ui": "~57.0.4",
     "expo-updates": "~57.0.29",
+    "expo-web-browser": "~57.0.3",
     "libphonenumber-js": "1.13.17",
     "lucide-react-native": "1.80.0",
     "nativewind": "4.2.7",

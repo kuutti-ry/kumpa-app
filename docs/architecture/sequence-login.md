@@ -12,6 +12,7 @@ apps/api/src/identity/codes.ts
 apps/api/src/identity/sessions.ts
 apps/api/src/identity/admin-session.ts
 apps/mobile/src/features/identity/verifier.ts
+apps/mobile/src/features/identity/browser.ts
 apps/mobile/src/features/identity/return-link.ts
 apps/mobile/src/features/identity/session.tsx
 apps/mobile/src/features/identity/SignedOutToStart.tsx
@@ -22,7 +23,7 @@ apps/mobile/app/_layout.tsx
 apps/admin/src/features/identity/session.tsx
 -->
 
-How the system signs a person in: the app, the phone's browser, the API, the database and Telia's broker, from the tap on "Sign in with your bank" to a session on the phone, and the staff's sign-in to the admin panel, which takes the same callback. It is written for a contributor or a reviewer who is about to touch the identity slice, the Telia kit or the sign-in screens, and wants the whole exchange before reading `login.ts`. The person's side of the same flow, with every screen and refusal text, is drawn in #395 (`docs/flows/sign-in.md` once it lands). It draws TD-1 and TD-7, ADR-016 (the bank every time), ADR-017 (the Telia kit), ADR-026 §4, §6 and §8 (the sign-in doors, the attempts table, a callback answered once), ADR-027 (the code bound to the phone), ADR-006 §5 (staff are identities with a role) and ADR-025 (the panel's host). What is drawn is staging's: production has run since 2026-10-24 with bank identification off (ADR-049).
+How the system signs a person in: the app, the browser, the API, the database and Telia's broker, from the tap on "Sign in with your bank" to a session on the phone, and the staff's sign-in to the admin panel, which takes the same callback. It is written for a contributor or a reviewer who is about to touch the identity slice, the Telia kit or the sign-in screens, and wants the whole exchange before reading `login.ts`. The person's side of the same flow, with every screen and refusal text, is drawn in #395 (`docs/flows/sign-in.md` once it lands). The browser is never the app's own: on an iPhone it is Safari's sheet inside the app, on Android the phone's browser (ADR-080). It draws TD-1 and TD-7, ADR-016 (the bank every time), ADR-017 (the Telia kit), ADR-026 §4, §6 and §8 (the sign-in doors, the attempts table, a callback answered once), ADR-027 (the code bound to the phone), ADR-006 §5 (staff are identities with a role) and ADR-025 (the panel's host). What is drawn is staging's: production has run since 2026-10-24 with bank identification off (ADR-049).
 
 In the sequences a solid arrow is a request or an action and a dotted arrow is an answer or a redirect. The numbers on the arrows are the steps under each part, and they run on from one part to the next.
 
@@ -31,17 +32,17 @@ In the sequences a solid arrow is a request or an action and a dotted arrow is a
 ```mermaid
 sequenceDiagram
   accTitle: The bank login, part 1: to the bank
-  accDescr: The app makes a verifier for the attempt, keeps it in the secure store and opens the API's sign-in start in the phone's browser with the verifier's hash. The API refuses too many starts from one network, or writes the attempt and sends the browser to Telia with a signed request object that asks for the bank every time. The person logs in at the bank or cancels, and Telia sends the browser to the API's callback.
+  accDescr: The app makes a verifier for the attempt, keeps it in the secure store and opens the API's sign-in start in the browser, Safari's sheet inside the app on an iPhone and the phone's own on Android, with the verifier's hash. The API refuses too many starts from one network, or writes the attempt and sends the browser to Telia with a signed request object that asks for the bank every time. The person logs in at the bank or cancels, and Telia sends the browser to the API's callback.
   autonumber
   participant person as The person
   participant app as The app
-  participant browser as The phone's browser
+  participant browser as The browser
   participant api as The API
   participant db as The database
   participant telia as Telia and the bank
   person->>app: Chooses Sign in with your bank
   app->>app: Makes a verifier for this attempt and keeps it with the pending mark in the secure store
-  app->>browser: Opens the API's sign-in start in the phone's own browser
+  app->>browser: Opens the API's sign-in start: Safari's sheet in the app on an iPhone, the phone's browser on Android
   browser->>api: GET /auth/start with platform, locale and code_challenge
   alt Too many sign-ins from this network, or every attempt row taken
     api-->>browser: 302 to fi.kumpa://auth?error=auth_rate_limited, with Retry-After
@@ -58,7 +59,7 @@ sequenceDiagram
 
 1. The person chooses "Sign in with your bank". The button stands only once this phone has recorded the terms and the privacy summary, or holds the answers to them for this attempt (ADR-010 §15).
 2. The app makes a new verifier for this attempt alone, 64 lowercase hex characters, and keeps it with the pending mark in the phone's secure store, readable on this device only. A second tap writes a new verifier, so a code that belongs to the first tap is refused later (ADR-027 §1). The verifier is 32 bytes of the system's generator, through `expo-crypto` (ADR-027 §5).
-3. The app opens the API's sign-in start in the phone's own browser, never a WebView, so the bank's cookies stay out of the app.
+3. The app opens the API's sign-in start in a browser that is not its own (`openBrowser`, `apps/mobile/src/features/identity/browser.ts`, ADR-080): on an iPhone Safari's sheet inside the app, `SFSafariViewController`, which shows the page's address, and on Android the phone's own browser. Never a WebView, so what is typed at the bank and the bank's cookies stay out of the app. The sign-in screen starts one attempt at a time: until the sheet has closed or the phone's browser has the page, another press starts nothing, since it would replace the verifier of step 2 under the attempt the sheet carries.
 4. The browser asks `GET /auth/start` with the platform (`ios` or `android`), the bank chooser's language (`fi`, `sv` or `en`) and `code_challenge`, the verifier's SHA-256 as lowercase hex. Without a well-formed challenge the API answers 400 before anything is written (ADR-027 §2). An API with no broker answers 503, which the 5xx alarm sees (ADR-070 §4).
 5. The sign-in doors run first. Too many starts from this network within the minute (an IPv6 client is counted by its /56), or an attempts table whose every row the bank has answered: the browser goes back to the app with `auth_rate_limited` and `Retry-After`, nothing is written and nothing is signed (ADR-026 §4, §6). The app says the refusal.
 6. Otherwise the API writes the attempt: a random state and nonce, the platform, the language, the challenge, and ten minutes to live. At the table's ceiling the expired attempts go first, then the two oldest the bank has not answered yet.
@@ -74,7 +75,7 @@ sequenceDiagram
   accTitle: The bank login, part 2: the callback
   accDescr: The API claims the attempt by its state, exchanges the code with Telia under a signed client assertion, and receives an ID token encrypted to Kuutti's key. It decrypts and verifies the token, turns the personal identity code into an HMAC, a year and month of birth and an age in memory, checks the login is fresh, and drops the code. It looks the identity up by the HMAC and resumes or creates the account, then sends the browser to the app with a one-time code. A refusal spends the attempt and sends the browser to the app with the refusal's code.
   autonumber 11
-  participant browser as The phone's browser
+  participant browser as The browser
   participant api as The API
   participant db as The database
   participant telia as Telia and the bank
@@ -115,14 +116,15 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   accTitle: The bank login, part 3: back in the app
-  accDescr: The deep link, a verified https link or the app's own scheme, brings the one-time code to the app, which takes its verifier from the pending mark and posts both to the API's exchange. A browser that follows the https link itself is sent on to the scheme. The API verifies an iPhone's attestation if one came, spends the code only with the matching verifier, within its minute, and opens a session for this device, keeping only hashes. The app keeps the tokens in the secure store and records the answers given before the bank.
+  accDescr: The deep link, a verified https link or the app's own scheme, brings the one-time code to the app, which takes its verifier from the pending mark and posts both to the API's exchange. A browser that follows the https link itself is sent on to the scheme, and on an iPhone the app closes Safari's sheet as the return arrives. The API verifies an iPhone's attestation if one came, spends the code only with the matching verifier, within its minute, and opens a session for this device, keeping only hashes. The app keeps the tokens in the secure store and records the answers given before the bank.
   autonumber 23
-  participant browser as The phone's browser
+  participant browser as The browser
   participant app as The app
   participant api as The API
   participant db as The database
   browser->>app: The phone hands over the return, the verified https link or fi.kumpa://auth?code=…
   Note over browser,api: A browser that follows the https link itself asks GET /auth/return, which looks nothing up and answers 302 to fi.kumpa://auth
+  Note over browser,app: On an iPhone the app closes Safari's sheet as the return arrives
   app->>app: Takes the pending mark and its verifier, once, or refuses the link
   app->>api: POST /auth/exchange with the code, the verifier and, where its build can, an iPhone's attestation
   api->>db: Verifies an iPhone's attestation if one came, then spends the code if its hash, the verifier's SHA-256 and its minute match
@@ -134,7 +136,7 @@ sequenceDiagram
 
 ### Steps
 
-23. The phone hands the return to the app. A verified `https://…/auth/return?code=…` reaches the app alone, and the app reads it as the scheme's `/auth?code=…` before its router sees it (`signInReturnPath`); `fi.kumpa://auth?code=…` opens the app through its scheme. Where the phone did not hand the https link over (a link that did not verify on this phone, a browser that keeps its own links), the browser asks `GET /auth/return` itself: it looks nothing up and answers 302 with `no-store`, to `fi.kumpa://auth?code=…` for a code that reads as one and to `fi.kumpa://auth?error=auth_code_used` for anything else (ADR-074 §3). Nothing of the address is logged.
+23. The phone hands the return to the app. A verified `https://…/auth/return?code=…` reaches the app alone, and the app reads it as the scheme's `/auth?code=…` before its router sees it (`signInReturnPath`); `fi.kumpa://auth?code=…` opens the app through its scheme. Where the phone did not hand the https link over (a link that did not verify on this phone, a browser that keeps its own links), the browser asks `GET /auth/return` itself: it looks nothing up and answers 302 with `no-store`, to `fi.kumpa://auth?code=…` for a code that reads as one and to `fi.kumpa://auth?error=auth_code_used` for anything else (ADR-074 §3). Nothing of the address is logged. On an iPhone Safari's sheet is still over the app when the return arrives, since it never closes by itself: the sign-in screen closes it (`closeBrowser`) for a code and for a refusal alike, and a sheet the person closed themselves leaves the screen as it was, with nothing said (ADR-080 §2).
 24. The app takes the pending mark and its verifier, once: reading the mark spends it. No mark, a mark older than ten minutes, or a phone already signed in: the link is refused as `unexpected_link`, and nothing is sent. A code somebody else sent as a link stops here.
 25. On an iPhone whose build holds Expo's App Attest module (a build since #184's native batch, ADR-074 §7), the app first makes a key in the Secure Enclave and has Apple attest it with the code as the challenge, waiting ten seconds at most (`attest`, `apps/mobile/src/lib/app-attest.ts`); a failure, or anything the exchange would not take, means none is sent. Then it posts the code and the verifier, and the attestation if it has one, to `POST /auth/exchange`. The verifier travels only in this body.
 26. The body may carry an iPhone's attestation (step 25, ADR-069 §2). When one comes and the environment has the team's id, the API verifies it by Apple's eleven steps before the code is touched; a refusal is 403 `attestation_refused` and the code stays unspent. Then one statement spends the code, and only when all hold: its hash matches, the attempt's `code_challenge` is the SHA-256 of the verifier, the attempt belongs to an account, the code is unused and within its minute. An attempt that said `ios` is spent without an attestation only where the environment does not require one, which none does yet, and an attempt that said `android` never with one. Anything else is 401 `auth_code_used`, and a wrong verifier leaves the code unspent (ADR-027 §3); an iPhone's good code refused for want of a required attestation is 403 `attestation_refused`. The exchange is no sign-in door, but the address's own limit can answer 429.
