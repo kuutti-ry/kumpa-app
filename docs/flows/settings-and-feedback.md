@@ -19,6 +19,7 @@ apps/mobile/src/features/settings/FeedbackForm.tsx
 apps/mobile/src/features/identity/ConsentSwitches.tsx
 apps/mobile/src/features/identity/LegalSummary.tsx
 apps/mobile/src/features/identity/LegalTextLink.tsx
+apps/mobile/src/features/identity/browser.ts
 apps/api/src/identity/onboarding-routes.ts
 apps/api/src/identity/onboarding.ts
 apps/api/src/safety/feedback-routes.ts
@@ -44,7 +45,7 @@ flowchart TB
     s5["Theme: Same as the phone, Light or Dark, and High contrast; the app changes at once"]
     s6(["Keeps the choice on this phone, still chosen after a restart"])
     s7["Terms of use or Privacy: the summary accepted, and Read the full text on the website"]
-    s8(["Opens the full text of that version in the phone's browser"])
+    s8(["Opens the full text of that version: in a browser sheet inside the app on an iPhone, in the phone's browser on Android"])
     s9(["Source code: the address of the running service's source, opened in the browser"])
     s10["Licences: each package with who provides it, its version and its licence, then the data, the images and the typeface the app carries"]
     s11(["Licence texts: each licence once with its packages' copyright lines, then the notices"])
@@ -79,7 +80,7 @@ flowchart TB
 5. Theme offers "Same as the phone", the default, "Light" and "Dark", the chosen one marked "✓", and the "High contrast" switch, a second set of colours for either, whose words turn it too. The app changes at once.
 6. The app keeps the choice on this phone only, never on the server, as it keeps the phone's other small choices, Photo descriptions and Like and Pass. The choice is still there after the app is closed and opened again, and so is the session: no bank login again. The consents and the notification choices are kept by the API instead, so every phone of the person's reads the same.
 7. Terms of use or Privacy opens the summary of the version the person accepted, as the app carries it and never machine-translated, and under it "Read the full text on the website (version …)". There is no switch: the terms and the privacy summary end only with the account, and a new version is asked of everybody again ([Onboarding](onboarding.md#part-2-after-the-bank-arriving-the-terms-and-a-friends-code)).
-8. The link opens the full text of that very version on the public website, kumpa.fi, in the phone's browser, by way of the API, which sends it on (ADR-010 §21); the site's English text is the one that binds.
+8. The link opens the full text of that very version on the public website, kumpa.fi, by way of the API, which sends it on (ADR-010 §21): on an iPhone in Safari's sheet inside the app, closed with the sheet's own button, and on Android in the phone's browser. The site's English text is the one that binds.
 9. Source code says "Kumpa is free software under the AGPL-3.0 licence, published at:" and the address of the running service's source, which the API names as the row opens; the address opens in the browser. While the API cannot say it, the words stand alone. It is there for everybody, signed in or not.
 10. Licences opens a screen of its own, "Licences of the packages": the packages whose code ships in this build, in families under headings a screen reader can jump between, each a row that opens nothing, with its name and then who provides it, its version and its licence, or its version and licence alone where it names nobody. Under "Data" stands "Postal areas": where the list of places the app carries comes from, on what terms and what Kuutti changed, in Finnish or English. Under "Images" stands "Star signs": who drew the star sign symbols, where they were found and their licence with its address, as one sentence (#405). Under "Typeface" stands "Saiga": who designed it and the foundry, as one sentence, only in a build that carries Saiga (#405). The last row, "Licence texts", opens 11.
 11. "Licence texts" shows each licence text once, under "Licence 1", "Licence 2" and on, with "Packages" under it naming each package and its copyright lines, then each "Notice" with the packages that ship it, all in English as written and every paragraph selectable. A package with no licence file of its own says from where upstream the lines and the text come.
@@ -235,3 +236,4 @@ flowchart TB
 - 2026-11-17 (#208): the link under the legal summaries says "on the website" and goes through the API, which sends the browser to the text at kumpa.fi.
 - 2026-11-18 (#405): Licences also credits the images whose licence asks for it, the star signs, with their author, where they were found and their licence.
 - 2026-11-23 (#405): Licences also credits the typeface, Saiga, with its designer, Teo Tuominen, and Spoke Type, in a build that carries it.
+- 2026-12-08 (#796): on an iPhone the full legal texts open in a browser sheet inside Kumpa; Android opens the phone's browser as before. The source code's address and the support page's lines still open outside the app.

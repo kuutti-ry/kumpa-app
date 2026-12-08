@@ -3736,7 +3736,7 @@ errors.media_unavailable:
 
 signIn.button:
   en: Sign in with your bank
-  description: Sign-in screen, the button that opens the bank chooser in the system browser. Also the button after a refusal that lasts (deletion cooldown, ban, suspension, under 18), where trying again would only repeat it, but the phone may be somebody else's (#466).
+  description: Sign-in screen, the button that opens the bank chooser in a browser, on an iPhone in Safari's sheet inside the app. Also the button after a refusal that lasts (deletion cooldown, ban, suspension, under 18), where trying again would only repeat it, but the phone may be somebody else's (#466).
   fi: Kirjaudu pankkitunnuksilla
   sv: Logga in med din bank
   machine: { fi: true, sv: true }
@@ -4517,7 +4517,7 @@ onboarding.consents.binding:
 
 onboarding.consents.fullText:
   en: "Read the full text on the website (version {version})"
-  description: "A link under each legal summary (the terms, the privacy summary, the sensitive answers; onboarding and Settings) to the full text on the website, at the anchor of {version}, the consent_version this app carries (#208, ADR-010 §4). Opens the browser. It names no address: the API sends the browser to wherever the texts are published (amendment of 2026-11-17)."
+  description: "A link under each legal summary (the terms, the privacy summary, the sensitive answers; onboarding and Settings) to the full text on the website, at the anchor of {version}, the consent_version this app carries (#208, ADR-010 §4). Opens the browser, on an iPhone in Safari's sheet inside the app (ADR-080). It names no address: the API sends the browser to wherever the texts are published (amendment of 2026-11-17)."
   fi: "Lue koko teksti verkkosivuilta (versio {version})"
   sv: "Läs hela texten på webbplatsen (version {version})"
   machine: { fi: true, sv: true }

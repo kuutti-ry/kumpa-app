@@ -24,3 +24,7 @@ Routes have their `app.request()` tests and the demo stories run through the rea
 - `apps/mobile/e2e/common/sign-in.yaml` and the first feature flow, `flows/language.yaml`; a README for the next flows; `pnpm e2e` in the root and in CLAUDE.md's commands.
 - The chart of manual checks of 10/10/2026 (#213, #146, #178) was the backlog; it and the cast's stories are now flows, one persona to each where it changes something, so the order does not matter (`apps/mobile/e2e/README.md` has the table). The workspace is `apps/mobile/e2e` (its `config.yaml` runs `flows/*`), so `common/` and the copy of the pictures `scripts/e2e.ts` makes for `addMedia` lie inside it.
 - Left for later, each its own change: the admin panel with Playwright (built since 2026-10-24, ADR-051); iOS in CI; a dev-only sign-in link that completes the mock IdP's login for a named persona, if the system browser proves flaky under Maestro (it touches identity: an ADR and the security reviewer); the storyboard's scenes as flows; a `--only <persona>` reset.
+
+## History
+
+- 2026-12-08 (#796, ADR-080): on iOS the flows sign in at the mock bank's page in Safari's sheet inside the app, which Maestro reads and taps as it does the app's screens; it has no first-use screens and asks nothing before the return (`apps/mobile/e2e/common/bank-login.yaml`). §2's system browser is Chrome on Android, as before. No point changes.
