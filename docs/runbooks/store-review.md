@@ -9,7 +9,7 @@ A reviewer is given two people, both at the test bank's Nordea, with a user ID a
 | `DEMOUSER4` | Sanna, a member with a history | in the app: a finished profile, people to decide about, likes waiting, four people on her Later list, conversations to open (`docs/demo/population.md`) |
 | `DEMOUSER1` | Onni, a member with a history | in the app, as Sanna does (#560) |
 
-Whichever test user of the bed a reviewer types instead, they land in the app too: every one that works is a member with a profile and, but for Helmi of the Mobiilivarmenne emulator, who has no photos yet, pictures, people to go through, likes and conversations (#560, the maintainer, 21/11/2026; `docs/vendors/telia.md` 1.4, `docs/demo/population.md`). Nobody who signs in through the bed lands in the sign-up steps, is refused as banned, or finds a deleted account; those states are shown on the mock bank alone. Until the night's reset after that change merged, `DEMOUSER1` was Onni in the sign-up steps, and both stores' texts as saved on 2026-11-18 still say so (What the forms say).
+Whichever test user of the bed a reviewer types instead, they land in the app too: every one that works is a member with a profile and, but for Helmi of the Mobiilivarmenne emulator, who has no photos yet, pictures, people to go through, likes and conversations (#560, the maintainer, 21/11/2026; `docs/vendors/telia.md` 1.4, `docs/demo/population.md`). Nobody who signs in through the bed lands in the sign-up steps, is refused as banned, or finds a deleted account; those states are shown on the mock bank alone. Until the night's reset after that change merged, `DEMOUSER1` was Onni in the sign-up steps; both stores' texts now call Onni a member (What the forms say).
 
 ## Who looks
 
@@ -42,24 +42,22 @@ The maintainer, on the day of the submission, or a member of the team he names. 
 
 ## What the forms say
 
-Apple's notes carry the steps (the notes' other parts: `docs/vendors/app-store.md`, The first review). Google's Sign in details carries the two sets and the same steps in its 500 characters.
+Apple's notes carry the steps (the notes' other parts: `docs/vendors/app-store.md`, The first review). Google's Sign in details carries them in two entries of at most 500 characters each, "Member with a history" with `DEMOUSER4` and "Second member" with `DEMOUSER1`, each closing with what the reviewer finds and that the account is restored every night.
 
-1. Open Kumpa, accept the terms and tap "Sign in with your bank". A browser page opens.
+1. Open Kumpa, accept the terms and tap "Sign in with your bank". A page opens, inside the app on an iPhone (ADR-080) and in the phone's browser on Android. Google's step 1 starts with "I already have an account" on the first screen.
 2. On the broker's page (Telia) choose Nordea.
 3. Enter the user ID `DEMOUSER4` and tap OK. No password is asked.
 4. If a page with the button VAHVISTA (confirm) appears, tap it.
 5. You return to Kumpa as Sanna.
 
-What a check on 2026-11-18 found, and the forms must keep true:
+What the checks of 2026-11-18 and 2026-12-09 found, and the forms must keep true:
 
-- **The reset's hour.** The reset is scheduled for 02:17 Helsinki time (`demo-reset.yml`, ADR-018), and GitHub started it between 08:39 and 10:00 Helsinki time on the four mornings of 15 to 18 November 2026. The notes say "once a day, in the Finnish morning (late evening Pacific time)", and that a person signed out at that moment signs in again.
+- **The reset's hour.** The reset is scheduled for 02:17 Helsinki time (`demo-reset.yml`, ADR-018). GitHub started it between 08:39 and 10:00 Helsinki time on the four mornings of 15 to 18 November 2026, and between 02:40 and 03:12 on the eight nights of 2 to 9 December. Apple's notes say "every night at 02:17 Finnish time (about 4:15 pm Pacific)", and that a person signed out then signs in again; Google's entries say that the account is restored every night.
 - **The wrench.** A staging build shows a wrench on the home screen, which opens the technical screen: the API's state, the build's version, a test error, the designers' switch between styles (#408). The notes describe it, since nothing in a build may be hidden from a reviewer (Apple's guideline 2.5.19). The production build has none.
 - **The bank's confirm page** did not appear in two recorded sign-ins, hence "if" in step 4.
 - **A member stands where the last person left them.** After a sign-in as any test user, what was decided, written or changed there stays until the next reset; a deleted account is refused until then.
-- **`DEMOUSER1` is no new member any more (#560).** Apple's notes still say "A second person: DEMOUSER1 at Nordea is a new member in the sign-up steps (the video shows this one)", and the video shows the sign-up. A reviewer who types it lands in the app as Onni. The line is reworded on the maintainer's yes, since it is a change to a record under review (`asc review details-update`); the video then shows what a reviewer no longer meets, which the notes say or the link leaves.
-- **A video.** The maintainer keeps an unlisted video of the sign-in on each platform; Apple's notes link the iPhone's.
-
-As saved on 2026-11-18, Google's steps still read "Tap VAHVISTA (confirm)" without the "if", and call `DEMOUSER1` a person "at the first step of sign-up", who since #560 is a member. They are reworded at the next change of that page, which is itself a change Google reviews.
+- **`DEMOUSER1` is a member (#560).** Apple's notes say "A second member: DEMOUSER1 at Nordea is Onni.", and Google's second entry is "Second member". A change to either text while a review runs is the maintainer's word: it changes a record under review (`asc review details-update`), and Google reviews a changed page again.
+- **A video.** The maintainer keeps an unlisted video of the sign-in on each platform. Neither form links one now.
 
 ## While a review runs
 
@@ -80,8 +78,9 @@ A refusal comes to the Account Holder by mail and shows in App Store Connect (Ap
 ## After the verdict
 
 - **Apple approves:** the version reads Pending Developer Release, and stays there. A staging build is never released; the release submission carries the production build (#193).
-- **Google approves:** the changes wait under "Changes ready to publish" while managed publishing is on. Publishing them reaches the closed test's testers alone.
+- **Google approves:** the changes wait under "Changes ready to publish" while managed publishing is on. Publishing is the maintainer's click, which takes every change waiting there (`docs/vendors/google-play.md`, The closed test), and reaches the closed test's testers alone.
 
 ## History
 
 - **2026-11-18.** The first submissions of Kumpa. Google approved the closed test the same day; nobody of the team watched its reviewers sign in. Apple's version 0.127.0 (build 4) went in that afternoon. The walk of step 4 by a stranger, on each store's build, has not been done yet (#560).
+- **2026-12-09.** Google's second review: the closed test's release 3 (version code 3, `main` at #797), the listing's eight screenshots, three of them labelled as made with AI, and Sign in details reworded to the steps above. Sent in the morning and approved the same morning; they wait for the maintainer's publishing. Nobody of the team has opened release 3 from Play yet.

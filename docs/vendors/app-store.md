@@ -78,22 +78,22 @@ What the record holds, in English (U.K.) alone (ADR-063, Open 5):
 | Field | What it holds |
 |---|---|
 | Version | 0.127.0, the build's own. A new record's first version reads 1.0, and a build attaches only to a version that reads what the build reads |
-| Name, subtitle | Kumpa; "Free dating, bank ID verified" |
-| Description | an opening line, five short points and a closing line, the text Play's listing carries too: a non-profit's app, nothing to buy and no ads, one bank-verified adult per account, people one at a time with buttons, photos checked and people reportable, the data yours to download or delete, open source, for people of 18 and over in Finland |
-| Promotional text | "Every account is verified with Finnish bank ID. Run by a non-profit association: free, no ads, nothing to buy. Open source." |
-| Keywords | dating, date, singles, relationship, love, meet, finland, finnish, bank id, verified, no ads, free, non-profit |
+| Name, subtitle | Kumpa; "Dating, bank ID verified". A word of the price, "free" too, stands in the description alone, never in the name, the subtitle, the keywords, the promotional text or a screenshot (guideline 2.3.7) |
+| Description | an opening line; a paragraph on the name, from kumppani (partner) and kumpi (which one), and on the Later list, which Kumpa shows two at a time once it grows long; five short points: one bank-verified adult per account, nothing to buy and no ads, one person at a time in one scroll with buttons, photos checked and people reportable, the data yours to download or delete; a closing line: open source, for people of 18 and over in Finland. Play's listing carries the text as first written, without the paragraph |
+| Promotional text | "New: can't choose between the people you saved? Kumpa shows two at a time and asks which one. Bank ID on every account. Non-profit: no ads, ever." |
+| Keywords | dating, date, singles, relationship, love, meet, finland, finnish, bank id, verified, no ads, non-profit |
 | Addresses | privacy policy `https://kumpa.fi/legal/privacy/`, support `https://kumpa.fi/help/`, marketing `https://kumpa.fi/` |
 | Categories | Lifestyle, then Social Networking (Apple has no Dating category) |
 | Age rating | the questionnaire answered as for Kuutti on 2026-11-02, with Apple's override at 18+ |
 | Content rights | third-party content the association may show: people's own photos and texts (the terms' section 5) |
 | Price and availability | free, with Finland as the base country; every country but China mainland, whose App Store asks for an ICP filing number: the bank login, not the country list, keeps Kumpa to Finland. Countries Apple adds later are off, which the website alone sets |
 | Copyright | 2026 Kuutti ry |
-| Screenshots | the iPhone 6.9" set, 1320 by 2868: five real screens of the staging app with a caption each, placeholders until #413. The first is the bank sign-in (#374's point 2) |
+| Screenshots | the iPhone 6.9" set, 1320 by 2868: seven plain screens of the staging app, without captions, placeholders until #413: Kumpa's choice between two people, the card in one scroll, the bank sign-in, the Later list, the card's facts and a second photo, a prompt between photos, the conversations |
 | App Privacy | published: nothing is used for tracking. Linked to the person: name, e-mail address, phone number, other contact info, sensitive info, coarse location, photos, other user content, customer support, user ID, device ID, product interaction, fitness, other data. Not linked: crash and performance data, since the app strips the person from every report it sends to Sentry |
 | Digital Services Act | the association's declaration, active since 2026-11-05 (App Store Connect, Business) |
 | App Review Information | a contact of the association with `hello@kumpa.fi`, the website's address (`hello@kuutti.app` when it was sent; changed on 2026-11-21); no demo account, since there are no passwords; the notes |
 
-The notes are plain text of at most 4,000 characters; these take 2,617. Their parts: Signing in (a link to an unlisted video of it, why bank identification is the only login, guideline 4.8, that this is the staging build, the five steps and a second person, `DEMOUSER1`, whom the notes call a new member in the sign-up steps and who since #560 lands in the app as a member; the line is reworded on the maintainer's yes, `docs/runbooks/store-review.md`); What is different (4.3(b)); User-generated content (1.2); Account deletion (5.1.1(v)); Age.
+The notes are plain text of at most 4,000 characters; these take 3,777. Their parts: What is new in this build (the bank sign-in inside the app, guideline 4 and ADR-080; the subtitle, guideline 2.3.7); Signing in (why bank identification is the only login, guideline 4.8, that this is the staging build, the steps of `docs/runbooks/store-review.md` and a second member, `DEMOUSER1`, whom to call or write when a step fails, the nightly reset, the wrench); Where to find the main features (Kumpa on the Later list, the card); About Kumpa; User-generated content (1.2); Account deletion (5.1.1(v)); Age.
 
 How it was written:
 

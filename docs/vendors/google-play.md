@@ -140,14 +140,14 @@ Internal testing needs none of this. A closed or public track does, and Google r
 |---|---|
 | Name | Kumpa |
 | Short description, at most 80 characters | "Dating for Finland, run by a non-profit. Every account verified by bank ID." |
-| Full description | an opening line, five short points and a closing line: the App Store's text (`docs/vendors/app-store.md`) |
+| Full description | an opening line, five short points and a closing line: the App Store's text as first written, which has since gained a paragraph on the name and the Later list (`docs/vendors/app-store.md`) |
 | Icon, 512 by 512 | the app's own icon, a placeholder |
 | Feature graphic, 1024 by 500 | a placeholder |
-| Phone screenshots, 1080 by 1920 | five real screens of the staging app with a caption each, placeholders until #413: the bank sign-in, what you seek, a conversation, your profile, settings |
+| Phone screenshots, eight | the App Store's first three, cut to 1320 by 2682: Kumpa's choice between two people, the card in one scroll, the bank sign-in; then five screens of the staging app at 1080 by 1920 with a caption each: the bank sign-in, what you seek, a conversation, your profile, settings. Placeholders until #413 |
 | Contact | `hello@kumpa.fi` (`hello@kuutti.app` until 2026-11-21, changed in the console), `https://kumpa.fi/` |
 | Category | Dating |
 
-The listing's last step, Review, asks for the AI asset declaration: "Don't label assets", or "Label assets as created or edited using AI", then asset by asset. One of the screenshots holds a generated picture.
+The listing's last step, Review, asks for the AI asset declaration: "Don't label assets", or "Label assets as created or edited using AI", then asset by asset ("This asset was generated or edited with AI", in each asset's details). A screenshot that shows a generated picture carries the label (the maintainer, 2026-12-09): the first two and the conversation.
 
 **App content.** The console keeps these pages under Monitor and improve, Policy and programs. As answered:
 
@@ -162,23 +162,23 @@ The listing's last step, Review, asks for the AI asset declaration: "Don't label
 | Financial features | None |
 | Health | No health features |
 | Advertising ID | No |
-| Sign in details | all or some functionality is restricted; two sets, each a user ID of the broker's test bank with an empty password: a member with a history (`DEMOUSER4`, Sanna) and, as saved, a new member (`DEMOUSER1`, Onni), who since #560 is a member with a history too, the form's wording waiting for the page's next change; with the steps in English (`docs/runbooks/store-review.md`) |
+| Sign in details | all or some functionality is restricted; two entries, each a user ID of the broker's test bank with an empty password and the steps in English in at most 500 characters, as reworded on 2026-12-09 (`docs/runbooks/store-review.md`, What the forms say): "Member with a history" (`DEMOUSER4`, Sanna) and "Second member" (`DEMOUSER1`, Onni) |
 | Child safety standards | the published standards at `https://kumpa.fi/child-safety/`, the in-app reporting, a named point of contact, and the self-certification (#188) |
 
 While a page is unsaved the app's setup is incomplete, and nothing is reviewed by itself (ADR-057 §6); the last pages were saved only when the review was wanted.
 
-**The track.** Test and release, Testing, Closed testing: the track the console calls "Closed testing - Alpha" (`alpha` in the API), Finland as its one country, one e-mail list of testers, and a release made from the bundle already on internal testing, "2 (0.127.0)", version code 2. Publishing overview then showed thirteen changes, which the maintainer sent for review. Google approved them the same day.
+**The track.** Test and release, Testing, Closed testing: the track the console calls "Closed testing - Alpha" (`alpha` in the API), Finland as its one country, one e-mail list of testers, and a release made from the bundle already on internal testing, "2 (0.127.0)", version code 2. Publishing overview then showed thirteen changes, which the maintainer sent for review. Google approved them the same day. On 2026-12-09 the release "3 (0.127.0)", version code 3, the bundle of `main` at #797, was promoted from internal testing the same way and sent with the listing's eight screenshots and the reworded Sign in details; Google approved them the same morning.
 
-**Managed publishing.** Before the first approval the console refused it ("You can't turn on managed publishing right now"). Once the review had passed it was on, the changes waited under "Changes ready to publish", and the maintainer published them. It stays on: an approved change reaches nobody until a person publishes it, which the production submission needs (ADR-057 §7). A later change of the listing, the five captioned screenshots, was saved in the console that afternoon and went the same way.
+**Managed publishing.** Before the first approval the console refused it ("You can't turn on managed publishing right now"). Once the review had passed it was on, the changes waited under "Changes ready to publish", and the maintainer published them. It stays on: an approved change reaches nobody until a person publishes it, which the production submission needs (ADR-057 §7). A later change of the listing, the five captioned screenshots, was saved in the console that afternoon and went the same way. Publish takes every change waiting there at once: on 2026-12-09 that was release 3 and the listing, and two changes of the open testing track's countries (Finland added, the list no longer synced with production's), which reach nobody while that track has no release. A change of App content, such as Sign in details, is not among them: it goes with the review, under "What you've told us".
 
 **The testers.** Closed testing, Testers has the opt-in link. Each tester opens it with a listed Google account, as in step 6.
 
-Not yet seen: whether a staging bundle that EAS submits to internal testing now waits for Google, or for a person to publish it, since the setup is complete and managed publishing is on (step 5, and the last paragraph of What the association sets up). The next start of the `staging` profile shows it, on the submission's page on expo.dev and in Publishing overview.
+A staging bundle that EAS submits to internal testing waits for nobody, with the setup complete and managed publishing on: on 2026-12-09 version code 3 was available to the internal testers as soon as EAS had submitted it (step 5, and the last paragraph of What the association sets up).
 
 ## Before production (#193)
 
 - the listing in Finnish, Swedish and English with the real screenshots and feature graphic (#413, #55);
-- Sign in details read again and reworded (`docs/runbooks/store-review.md`, What the forms say);
+- Sign in details written for the production build, which has no test bank (#560);
 - the production build itself (ADR-057 §7), with managed publishing on.
 
 ## When something goes wrong
