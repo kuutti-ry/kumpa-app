@@ -34,6 +34,8 @@ pnpm dev:admin                                           # moderation panel on 5
 
 The [attack-testing inventory](docs/attack-testing.md) records the negative cases, their controls and the completion decisions for #380.
 
+This project is tested with BrowserStack.
+
 ## Licence
 
 AGPL-3.0 with App Store exception.
