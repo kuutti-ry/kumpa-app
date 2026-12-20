@@ -685,7 +685,7 @@ describe.skipIf(!reachable)("the personas, through the mock bank", () => {
   });
 
   test("the histories leave each persona where the mock bank's page says", async ({ ctx }) => {
-    // The stories are given under the limits a reset meets: twenty-four sign-ins fit one
+    // The stories are given under the limits a reset meets: twenty-three sign-ins fit one
     // minute of its address (ADR-026), and a wait for the next would run this test out of
     // its time. The looks below sign in seventeen times more, as people's own phones would,
     // so they go to a second process of the same API, with the same key and windows of its own.
@@ -737,9 +737,11 @@ describe.skipIf(!reachable)("the personas, through the mock bank", () => {
     expect(await stateOf("emmi")).toEqual(["active"]);
     expect(await stateOf("aune")).toEqual(["active"]);
     // The members to explore (#560): whoever a person reaches through Telia's bed is a member.
-    for (const key of ["aino", "onni", "tapio", "ilona"]) {
+    for (const key of ["onni", "tapio", "ilona"]) {
       expect(await stateOf(key), key).toEqual(["active"]);
     }
+    // But the newcomer of the bed, of whom the stories write nothing.
+    expect(await stateOf("aino")).toEqual([]);
     // The states a flow needs are on people of this bank alone.
     expect(await stateOf("otto")).toEqual(["registered"]);
     expect(await stateOf("reijo")).toEqual(["banned"]);
@@ -774,7 +776,6 @@ describe.skipIf(!reachable)("the personas, through the mock bank", () => {
 
     // A member to explore signs in to a whole profile, in the language of their story.
     for (const [key, name] of [
-      ["aino", "Aino"],
       ["onni", "Onni"],
       ["tapio", "Tapio"],
       ["ilona", "Ilona"],
@@ -906,18 +907,18 @@ describe.skipIf(!reachable)("the personas, through the mock bank", () => {
     const count = async (sql: string) =>
       Number((await ctx.client.query<{ n: string }>(sql)).rows[0]?.n);
     const personas = `broker_subject = ANY(ARRAY[${DEMO_PERSONAS.map((p) => `'${p.key}'`).join(",")}])`;
-    // The twenty-four with a history, Sofia, and Sofia's name at the other bank.
+    // The twenty-three with a history, Sofia, and Sofia's name at the other bank.
     expect(await count(`SELECT count(*) AS n FROM identity WHERE ${personas}`)).toBe(
       PERSONA_HISTORIES.length + 2,
     );
-    expect(PERSONA_HISTORIES).toHaveLength(24);
+    expect(PERSONA_HISTORIES).toHaveLength(23);
     // Reijo's ban, which his erasure keeps on the identity (ADR-024 §8).
     expect(await count("SELECT count(*) AS n FROM sanction")).toBe(1);
 
     const result = await resetPersonas({ db: ctx.client, logger, now });
-    // Twenty-five identities of the mock bank; twenty-four accounts were live (Marjatta's was a
+    // Twenty-four identities of the mock bank; twenty-three accounts were live (Marjatta's was a
     // tombstone already, Reijo's was banned and is taken as it is).
-    expect(result).toEqual({ identities: 25, erased: 24, objects: 0, spared: [] });
+    expect(result).toEqual({ identities: 24, erased: 23, objects: 0, spared: [] });
     expect(await count(`SELECT count(*) AS n FROM identity WHERE ${personas}`)).toBe(1);
     expect(
       await count(

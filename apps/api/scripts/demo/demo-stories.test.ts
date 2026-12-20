@@ -181,8 +181,12 @@ describe("the stories through the services", () => {
 
     // What the callback decides on the bed, by the same hash: the story's ending.
     // Whoever a person reaches through the bed is let in (#560): no test user of Telia's
-    // that works ends at a refusal.
-    for (const persona of DEMO_PERSONAS.filter((p) => p.bank && p.key !== "mikael")) {
+    // that works ends at a refusal, and all but the newcomer are members already.
+    const members = DEMO_PERSONAS.filter(
+      (p) => p.bank && p.key !== "mikael" && p.group !== "walkthrough",
+    );
+    expect(members).toHaveLength(7);
+    for (const persona of members) {
       const { decision } = await loginWouldBe(ctx, hmacKey, persona.key);
       expect(decision.kind, persona.key).toBe("resume");
     }
@@ -199,8 +203,14 @@ describe("the stories through the services", () => {
         Math.round((marjatta.decision.until.getTime() - marjatta.now.getTime()) / DAY_MS),
       ).toBe(REREGISTER_COOLDOWN_DAYS);
     }
-    // Sofia has no history: nothing of her is written until she logs in herself.
-    expect((await loginWouldBe(ctx, hmacKey, "sofia")).identity).toBeNull();
+    // Sofia has no history: nothing of her is written until she logs in herself. Nor has Aino,
+    // the newcomer of the bed: whoever types Nordea's DEMOUSER2 on staging begins at the first
+    // screen (the maintainer, 20/12/2026).
+    for (const key of ["sofia", "aino"]) {
+      const newcomer = await loginWouldBe(ctx, hmacKey, key);
+      expect(newcomer.identity, key).toBeNull();
+      expect(newcomer.decision.kind, key).toBe("create_identity");
+    }
 
     const sanna = await loginWouldBe(ctx, hmacKey, "sanna");
     const { rows: accounts } = await ctx.client.query<{
@@ -254,7 +264,6 @@ describe("the stories through the services", () => {
     const second = await giveStories(writer);
     expect(second.map((r) => [r.key, r.login])).toEqual([
       ["sanna", "resumed"],
-      ["aino", "resumed"],
       ["onni", "resumed"],
       ["noa", "resumed"],
       ["kerttu", "resumed"],

@@ -17,15 +17,18 @@ import { checkCharacter } from "@kuutti-ry/tunnistus-oidc/hetu";
  * the display name the story gives.
  *
  * Whoever a person can reach through the bed is a member with a whole profile
- * (#560, the maintainer, 21/11/2026): a store's reviewer, a tester or a guest
- * of a demo types any working test user and finds photos, people to go
- * through, likes and a conversation. Sanna, Noa and Kerttu are that and the
- * flows' people too (`history`); Aino, Onni, Tapio, Ilona and Helmi are that
- * and nothing else (`members`), so no flow signs in as them and what somebody
- * leaves in their accounts breaks no run. The states a flow needs and a
- * person exploring does not (never onboarded, banned, deleted, without
- * photos, a newcomer whose account goes) belong to people of the mock bank
- * alone: Otto, Reijo, Marjatta, Aune and Sofia.
+ * (#560, the maintainer, 21/11/2026), but for one: a store's reviewer, a
+ * tester or a guest of a demo types a working test user and finds photos,
+ * people to go through, likes and a conversation. Sanna, Noa and Kerttu are
+ * that and the flows' people too (`history`); Onni, Tapio, Ilona and Helmi are
+ * that and nothing else (`members`), so no flow signs in as them and what
+ * somebody leaves in their accounts breaks no run. The one is Aino, Nordea's
+ * `DEMOUSER2`: a newcomer (the maintainer, 20/12/2026), so that the way in is
+ * there to walk on a store's build against staging, new again after every
+ * reset. Neither store's form names her, and no flow signs in as her. The
+ * states a flow needs and a person exploring does not (never onboarded,
+ * banned, deleted, without photos, a newcomer whose account goes) belong to
+ * people of the mock bank alone: Otto, Reijo, Marjatta, Aune and Sofia.
  *
  * Seventeen more are born on a fixed day and exist at the mock bank only: those
  * five; Antti
@@ -87,6 +90,7 @@ export type DemoPersona = {
   /** 900 to 999: artificial, not given to a person by the population register. */
   individual: number;
   /**
+   * `walkthrough`: newcomers, with no history; Aino is the one a person reaches through the bed.
    * `members`: the bed's test users no flow signs in as, whole profiles for a person to explore (#560);
    * last on the page's list of names. `cards`: people a queue shows, whom a demo does not sign in
    * as (#379); off that list.
@@ -105,8 +109,8 @@ export const DEMO_PERSONAS: readonly DemoPersona[] = [
     family: "Virtanen",
     born: { year: 1992, month: 12, day: 29 },
     individual: 918,
-    group: "members",
-    note: "A member to explore: a whole profile with five photos, people to go through, likes waiting and a conversation where the cast is written.",
+    group: "walkthrough",
+    note: "The newcomer of Telia's bed: begins at the first screen, on staging too, and every reset makes her new again. No flow signs in as her.",
     bank: { name: "Nordea", user: "DEMOUSER2" },
   },
   {
@@ -123,7 +127,8 @@ export const DEMO_PERSONAS: readonly DemoPersona[] = [
       note: "password 123456, code card 1234; S-Pankki returns the same person",
     },
   },
-  // The newcomer of the flows (#560): Aino's place, since Aino is a member now.
+  // The newcomer of the flows (#560): two of them end with her account deleted, so she is the
+  // mock bank's alone, and Aino, the bed's newcomer, is left to people.
   {
     key: "sofia",
     given: "Sofia",

@@ -38,11 +38,13 @@ describe("the stories of the personas", () => {
     }
   });
 
-  it("make a member with a whole profile of every test user of the bed a person can sign in as (#560)", () => {
+  it("make a member with a whole profile of every test user of the bed a person can sign in as, but the newcomer (#560)", () => {
     // Mikael's bank returns a code the parser refuses (docs/vendors/telia.md 1.4): nobody reaches him.
-    const reachable = DEMO_PERSONAS.filter((p) => p.bank && p.key !== "mikael");
+    // Aino, Nordea's DEMOUSER2, is the newcomer of the bed (the maintainer, 20/12/2026).
+    const reachable = DEMO_PERSONAS.filter(
+      (p) => p.bank && p.key !== "mikael" && p.group !== "walkthrough",
+    );
     expect(reachable.map((p) => p.key)).toEqual([
-      "aino",
       "sanna",
       "onni",
       "noa",
@@ -68,5 +70,29 @@ describe("the stories of the personas", () => {
         expect(personaOf(history).bank, history.key).toBeUndefined();
       }
     }
+  });
+
+  it("tell no story of a newcomer or of anybody of the ages, so the bed's DEMOUSER2 begins at the first screen", () => {
+    const told = new Set(PERSONA_HISTORIES.map((h) => h.key));
+    expect(told.size).toBe(PERSONA_HISTORIES.length);
+    expect(DEMO_PERSONAS.filter((p) => !told.has(p.key)).map((p) => p.key)).toEqual([
+      "aino",
+      "mikael",
+      "sofia",
+      "eetu",
+      "venla",
+      "lauri",
+      "siiri",
+    ]);
+    // The stores' forms name these two as members (docs/runbooks/store-review.md): whichever
+    // test user is the newcomer, it is neither of them.
+    for (const user of ["DEMOUSER4", "DEMOUSER1"]) {
+      const named = DEMO_PERSONAS.find((p) => p.bank?.user === user);
+      expect(told.has(named?.key ?? ""), user).toBe(true);
+    }
+    expect(DEMO_PERSONAS.find((p) => p.key === "aino")?.bank).toEqual({
+      name: "Nordea",
+      user: "DEMOUSER2",
+    });
   });
 });

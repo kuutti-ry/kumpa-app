@@ -174,7 +174,6 @@ describe("the cast", () => {
     ["noa", 20],
     // The members to explore (#560). Tapio's are the cast's four women of his years, less the
     // one he is talking to: Sanna, Ilona and Kerttu, who are personas, are his cards besides.
-    ["aino", 9],
     ["onni", 8],
     ["tapio", 3],
     ["ilona", 14],
@@ -210,7 +209,7 @@ describe("the cast", () => {
 
   it("give each member to explore the people they seek, and nobody else (#560)", () => {
     for (const at of MONTHS) {
-      for (const key of ["aino", "onni", "tapio", "ilona"]) {
+      for (const key of ["onni", "tapio", "ilona"]) {
         const member = memberOf(key, at);
         const genders = new Set(
           CAST.filter((person) => inEachOthersPool(member, cardOf(person, at))).map(
@@ -246,8 +245,11 @@ describe("the cast", () => {
   });
 
   it.each([
-    // The newcomers of the flows, who answer in the app. Eight for the part of each year in
-    // which the two of twenty-eight fall out of her window.
+    // The newcomers, who answer in the app: Aino, whom a person walks in as through the bed
+    // (Nordea's DEMOUSER2, #560), and Sofia and Otto of the flows. Eight for the part of each
+    // year in which the two of twenty-eight fall out of a window of thirty-three and five.
+    ["aino", "woman", "man", 8],
+    ["aino", "woman", "woman", 4],
     ["sofia", "woman", "man", 8],
     ["sofia", "woman", "woman", 4],
     ["otto", "man", "woman", 10],
@@ -294,10 +296,10 @@ describe("the cast", () => {
 });
 
 describe("what the cast gives the members", () => {
-  // Seven members' fish and likes, and their chats: the three of the flows, and the four to
+  // Six members' fish and likes, and their chats: the three of the flows, and three to
   // explore (#560). Sanna's part is three likes, two chats and four on her Later list (#681).
-  const LIKES = 19;
-  const CHATS = 12;
+  const LIKES = 16;
+  const CHATS = 10;
   const LATER = 4;
 
   test("nothing, where no cast has been written", async ({ ctx }) => {
@@ -400,13 +402,13 @@ describe("what the cast gives the members", () => {
       );
       return rows[0];
     };
-    expect(await conversations()).toEqual({ n: CHATS, erased: 0, messages: 36 });
+    expect(await conversations()).toEqual({ n: CHATS, erased: 0, messages: 30 });
 
     // Sanna leaves, as a reset forgets her: her two chats stay for the other side.
     const sanna = results.find((r) => r.key === "sanna")?.accountId;
     if (!sanna) throw new Error("Sanna has no account");
     await writer.deleteAccount(sanna);
-    expect(await conversations()).toEqual({ n: CHATS, erased: 2, messages: 36 });
+    expect(await conversations()).toEqual({ n: CHATS, erased: 2, messages: 30 });
 
     // Her account is gone, so her likes, her list and her chats are missing this time; the others' stand.
     const others = results.filter((r) => r.key !== "sanna");
@@ -417,7 +419,7 @@ describe("what the cast gives the members", () => {
       later: { listed: 0, already: 0, missing: LATER },
       conversations: { written: 0, already: CHATS - 2, missing: 2 },
     });
-    expect(await conversations()).toEqual({ n: CHATS - 2, erased: 0, messages: 30 });
+    expect(await conversations()).toEqual({ n: CHATS - 2, erased: 0, messages: 24 });
   });
 });
 
