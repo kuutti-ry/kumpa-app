@@ -2,7 +2,7 @@ import type { Gender, ProfileUpdate } from "@kuutti/schema";
 import { DEMO_PERSONAS, type DemoPersona } from "./personas.ts";
 
 /**
- * What the twenty-four personas with a story have done before the demo begins
+ * What the twenty-three personas with a story have done before the demo begins
  * (#73, ADR-014 §12). The ages follow the codes of Telia's test persons
  * (#140), and each age window holds its persona's own age (a test says so).
  * Data only: `pnpm demo:reset` gives a persona its history by logging it in
@@ -11,13 +11,16 @@ import { DEMO_PERSONAS, type DemoPersona } from "./personas.ts";
  * persona. What no route can do (an older wording of the terms, a
  * ban) is named in `afterwards` and done in the database.
  *
- * Every working test user of the bed is a member with a whole profile (#560,
- * the maintainer, 21/11/2026): whoever types one on staging finds a person to
- * be, not a state to look at. The states live on people of the mock bank
- * alone (Otto, Reijo, Marjatta, Aune).
+ * Every working test user of the bed but Aino is a member with a whole profile
+ * (#560, the maintainer, 21/11/2026): whoever types one on staging finds a
+ * person to be, not a state to look at. The states live on people of the mock
+ * bank alone (Otto, Reijo, Marjatta, Aune).
  *
- * The two newcomers and the four ages have no history: they begin as people
- * Kuutti has never seen.
+ * The three newcomers and the four ages have no history: they begin as people
+ * Kuutti has never seen. Aino, Nordea's `DEMOUSER2`, is the newcomer of the
+ * bed (the maintainer, 20/12/2026): a member with a story until then, she has
+ * none, so that the way in can be walked on staging, and every reset forgets
+ * whoever walked it.
  */
 export type PersonaHistory = {
   key: string;
@@ -87,58 +90,11 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
     photos: 5,
     afterwards: "nothing",
   },
-  // The members to explore (#560): Aino and Onni in each other's pool, both
-  // ways, and in no pair's and not in Iida's cast's (a test says so: she seeks
-  // no women and nobody as old as Jussi, he nobody as old as Elina). The
-  // younger half of the cast (cast.ts) is theirs. Their pictures are the camera
-  // rolls the release always had of them.
-  {
-    key: "aino",
-    locale: "fi",
-    onboarding: {
-      gender: "woman",
-      seeks: ["man", "non_binary"],
-      ageWindow: { min: 25, max: 38 },
-      home: "00180",
-    },
-    profile: {
-      displayName: "Aino",
-      bio: "Luokanopettaja, joka viettää kesäillat mökin portailla ja syksyt meren rannalla tuulessa. Leivon korvapuusteja useammin kuin myönnän, ja opettajainhuoneessa minua pidetään siksi hyvänä ihmisenä. Luen dekkareita bussissa ja kuuntelen metsäkävelyillä, mitä linnut kertovat. Kolmasluokkalaiset ovat opettaneet minulle kärsivällisyyttä ja sen, että hyvä vitsi kestää toistoa. Etsin jotakuta, jonka kanssa nauraa ääneen.",
-      bioPreset: null,
-      fields: {
-        languages: ["fi", "en", "sv"],
-        intent: "long_term",
-        monogamy: "monogamous",
-        hasKids: "no",
-        wantsKids: "want",
-        smoking: "never",
-        nicotine: ["none"],
-        drinking: "socially",
-        drugsAttitude: "not_my_thing",
-        education: "maisteri",
-        field: ["education"],
-        occupation: ["education"],
-        occupationTitle: "Luokanopettaja",
-        university: ["helsinki"],
-        hobbies: ["baking", "cottage", "reading", "forest_walks", "coffee"],
-        exercise: "weekly",
-        pets: ["none"],
-        height: 166,
-        zodiac: "virgo",
-      },
-      prompts: [
-        { key: "sunday", answer: "Pitkä kävely meren rannassa ja sen päälle pullakahvit." },
-        { key: "hidden_talent", answer: "Muistan jokaisen oppilaani lempieläimen." },
-        {
-          key: "ask_me",
-          answer:
-            "Mitä kolmasluokkalaiset ajattelevat aikuisista. Vastaus on aina yllättävän rehellinen.",
-        },
-      ],
-    },
-    photos: 5,
-    afterwards: "nothing",
-  },
+  // The members to explore (#560). Onni is in no pair's pool and not in Iida's
+  // cast's (a test says so: he seeks nobody as old as Elina). The younger half
+  // of the cast (cast.ts) is his, and a newcomer's: Aino, who was the other
+  // member of his years until 20/12/2026, has no story any more. His pictures
+  // are of the camera roll the release always had of him.
   {
     key: "onni",
     locale: "en",

@@ -106,7 +106,7 @@ What the bed returned when each test user logged in to staging (#139, the simula
 | bank, user | code returned | birth | Kuutti's answer |
 |---|---|---|---|
 | Nordea `DEMOUSER1` | Onni's | 1.2.2000 | completed (resumed: a member) |
-| Nordea `DEMOUSER2` | Aino's | 29.12.1992 | completed (resumed: a member) |
+| Nordea `DEMOUSER2` | Aino's | 29.12.1992 | completed (created: the newcomer, since 20/12/2026) |
 | Nordea `DEMOUSER3` | Noa's | 3.8.1983 | completed (resumed) |
 | Nordea `DEMOUSER4` | Sanna's | 17.6.1977 | completed (resumed) |
 | Säästöpankki `22222222` / `123456` | `010280-952L` (Kerttu's) | 1.2.1980 | completed (asked to accept the terms again) |
@@ -117,7 +117,7 @@ What the bed returned when each test user logged in to staging (#139, the simula
 | Danske `88888888` / `4545` | `010108-000Z` | 1.1.1908 | refused: not a valid code (individual number 000) |
 | Mobiilivarmenne emulator, `0401234567` | `010132-998W` | 1.1.1932 | completed (resumed: Helmi, a member still without photos) |
 
-The codes and the births are what the bed returned in October. The last column is what the personas' stories make of each since 21/11/2026 (#560, the maintainer): every test user whose code the parser accepts is a member with a profile, so a reviewer of a store or a tester lands in the app whichever of them they type, and nobody who signs in through the bed lands in the sign-up steps. Until then `DEMOUSER1` started onboarding from its first step, OP's user was refused as banned and Aktia's as deleted, by the stories of that time; those states are now on people of the mock bank alone (`services/mock-idp/README.md`). The new answers are the stories' tests', not yet a walk on the bed.
+The codes and the births are what the bed returned in October. The last column is what the personas' stories make of each since 21/11/2026 (#560, the maintainer): every test user whose code the parser accepts is a member with a profile, so a reviewer of a store or a tester lands in the app whichever of them they type, and nobody who signs in through the bed lands in the sign-up steps, but for one since 20/12/2026 (the maintainer): `DEMOUSER2`, Aino, is the bed's newcomer, so that the way in can be walked on staging, and neither store's form names it. Until 21/11/2026 `DEMOUSER1` started onboarding from its first step, OP's user was refused as banned and Aktia's as deleted, by the stories of that time; those states are now on people of the mock bank alone (`services/mock-idp/README.md`). The new answers are the stories' tests', not yet a walk on the bed.
 
 Two things changed on the bed since the published list: Danske now returns `010108-000Z` (not `280453-111A`), and Ålandsbanken and S-Pankki return codes with impossible days, so neither is Mikael (`010170-960x`) any more; the mock bank's Mikael has no working test user on staging. Every refusal of an invalid code reaches the person as the sign-in card's title, "Sign-in did not complete", over Try again (#581), which promises a retry that cannot help.
 

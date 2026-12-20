@@ -69,14 +69,15 @@ export function renderBankPage(personas: readonly DemoPersona[]): string {
   // without scrolling, so an end-to-end flow taps one where it is (#226). Scrolled to a card, a
   // flow could stop with the card's edge at the screen's edge, a sliver Maestro counts as wholly
   // visible, and its tap there missed.
-  // shortcut: two columns on a phone hold twenty-one names. Measured with twenty-one (#542), the
-  // last button ends 699 CSS px down the page at 375 to 411 px wide; an iPhone 17's Safari shows
-  // about 728 above its floating bar, a Pixel 7's Chrome about 780. The eleventh row took a shorter
-  // warning, less room above the list and a narrower gap between its rows. The people of Iida's
-  // queue are cards a demo does not sign in as, so they are not listed, and the members, as whom
-  // no flow signs in, come after everybody a flow taps (#560): a person scrolls to them. A
-  // twenty-second name a flow taps needs a third column, and every name must stay on one line,
-  // as Mikael Lindqvist's does.
+  // shortcut: two columns on a phone hold twenty-two names, in eleven rows. Measured with
+  // twenty-one (#542) and again with twenty-two, Aino's as the newcomer of the bed filling the
+  // eleventh row (#560, 20/12/2026): the last button ends 699 CSS px down the page at 375 to
+  // 411 px wide; an iPhone 17's Safari shows about 728 above its floating bar, a Pixel 7's Chrome
+  // about 780. The eleventh row took a shorter warning, less room above the list and a narrower
+  // gap between its rows. The people of Iida's queue are cards a demo does not sign in as, so
+  // they are not listed, and the members, as whom no flow signs in, come after everybody a flow
+  // taps (#560): a person scrolls to them. A twenty-third name before the members needs a third
+  // column, and every name must stay on one line, as Mikael Lindqvist's does.
   const names = [
     ...personas.filter((p) => p.group !== "cards" && p.group !== "members"),
     ...personas.filter((p) => p.group === "members"),

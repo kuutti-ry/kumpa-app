@@ -187,7 +187,6 @@ describe("the stories with their pictures", () => {
       const results = await giveStories(writer);
       expect(Object.fromEntries(results.map((r) => [r.key, r.photos]))).toEqual({
         sanna: 5,
-        aino: 5,
         onni: 4,
         noa: 6,
         kerttu: 4,

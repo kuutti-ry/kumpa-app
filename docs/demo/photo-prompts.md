@@ -17,7 +17,7 @@ Chosen 09/10/2026.
 
 | path | for | pictures | who |
 |---|---|---|---|
-| `faces/aino/1.jpg` … `5.jpg` | Aino's profile (complete; a member to explore, #560), and the camera roll of scene 2 of the storyboard, where the newcomer picks three or more, until a release carries Sofia's own | 5 | a woman of 33 |
+| `faces/aino/1.jpg` … `5.jpg` | the camera roll of scene 2 of the storyboard, where the newcomer picks three or more: Aino's own, the newcomer of the bed (#560), and Sofia's until a release carries hers. No story uploads them since 20/12/2026 | 5 | a woman of 33 |
 | `faces/mikael/1.jpg` … `4.jpg` | Mikael's camera roll: the walkthrough in Swedish | 4 | a man of 56, Swedish-speaking |
 | `faces/sanna/1.jpg` … `5.jpg` | Sanna's profile (complete) | 5 | a woman of 49, an architect who birdwatches |
 | `faces/onni/1.jpg` … `8.jpg` | Onni's profile (complete; a member to explore, #560): the first four; the last three are the camera roll of the onboarding flow, whose newcomer is Otto (`apps/mobile/e2e/flows/onboarding.yaml`) | 8 | a man of 26 |
