@@ -1,7 +1,7 @@
 /**
  * Returns the thirty personas to where they begin (#73, ADR-014 §12; on
  * staging #141, ADR-018): everybody erased through the erasure path and
- * forgotten, then the twenty-four with a history given it anew, with their
+ * forgotten, then the twenty-three with a history given it anew, with their
  * conversations (#348) and, once matching is open, Iida's queue for the day
  * (#379).
  *

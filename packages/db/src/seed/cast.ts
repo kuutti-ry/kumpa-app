@@ -20,8 +20,8 @@ import { DEMO_SUBJECT_PREFIX } from "./write-population.ts";
  * of their own in the release (`cast:<key>`, docs/demo/photo-prompts.md).
  *
  * A card never shows whom its person seeks or their age window, so these are wide:
- * one man fits Sanna, Kerttu, Noa and Ilona alike, and the younger half is Aino's
- * and Onni's. What sets the number is Sanna, who seeks only men. Nobody here fits
+ * one man fits Sanna, Kerttu, Noa and Ilona alike, and the younger half is Onni's
+ * and a newcomer's. What sets the number is Sanna, who seeks only men. Nobody here fits
  * Iida's window, so the queue's flow keeps its exact queue. A test holds all of it
  * against the product's own filters (apps/api/scripts/demo/demo-cast.test.ts).
  */
@@ -49,7 +49,7 @@ const NON_BINARY_PEOPLE: CastAnswers = {
   ageWindow: { min: 25, max: 55 },
   intent: "open_to_either",
 };
-/** Aino and Onni, whose own windows hold them (histories.ts), and a newcomer, whichever of the answers they give. */
+/** Onni, whose own window holds them (histories.ts), and a newcomer (Aino on the bed, Sofia and Otto at the mock bank), whichever of the answers they give. */
 const YOUNGER_PEOPLE: CastAnswers = {
   seeks: EVERYBODY,
   ageWindow: { min: 21, max: 45 },
@@ -2337,14 +2337,14 @@ export async function removeCastLeftovers(
 /**
  * What waits when a member opens People, the day after it was given: a fish comes
  * first in the queue, so Jere, the DJ, is the first card on Sanna's, Noa's and
- * Kerttu's accounts, and a like back makes a match (ADR-062 §2). The four members
- * to explore (#560) have a fish and likes of their own, from people of their ages.
+ * Kerttu's accounts, and a like back makes a match (ADR-062 §2). Onni, Tapio and
+ * Ilona, the members to explore who have pictures (#560), have a fish and likes of
+ * their own, from people of their ages.
  */
 export const CAST_LIKES: readonly WaitingLikes[] = [
   { of: "sanna", fishFrom: ["jere"], likedBy: ["risto", "karim"] },
   { of: "noa", fishFrom: ["jere"], likedBy: ["robin", "timo"] },
   { of: "kerttu", fishFrom: ["jere"], likedBy: ["tiina"] },
-  { of: "aino", fishFrom: ["niko"], likedBy: ["aleksi", "sasha"] },
   { of: "onni", fishFrom: ["nea"], likedBy: ["fanni", "emilia"] },
   { of: "tapio", fishFrom: ["paivi"], likedBy: ["tiina"] },
   { of: "ilona", fishFrom: ["antero"], likedBy: ["esa", "olavi"] },
@@ -2468,50 +2468,6 @@ export const CAST_CONVERSATIONS: readonly PersonaConversation[] = [
       },
     ],
     readUpTo: { a: 2, b: 2 },
-  },
-  {
-    between: ["aino", "elias"],
-    openedHoursAgo: 52,
-    messages: [
-      {
-        from: "b",
-        hoursAgo: 50,
-        body: "Moi Aino! Luokanopettaja siis. Osaatko pitää järjestystä myös kukolle? Meidän kukko ei tottele ketään.",
-      },
-      {
-        from: "a",
-        hoursAgo: 46,
-        body: "Kukot ovat helpompia kuin kolmasluokkalaiset maanantaiaamuna. Mitä vasikoille kuuluu?",
-      },
-      {
-        from: "b",
-        hoursAgo: 26,
-        body: "Hyvää. Yksi niistä söi lippikseni. Toisitko korvapuusteja, jos tulisit käymään?",
-      },
-    ],
-    readUpTo: { a: 2, b: 2 },
-  },
-  {
-    between: ["aino", "oskari"],
-    openedHoursAgo: 38,
-    messages: [
-      {
-        from: "a",
-        hoursAgo: 36,
-        body: "Hei Oskari! Pakko kysyä siitä etuhampaasta. Torjuitko sentään sen kiekon?",
-      },
-      {
-        from: "b",
-        hoursAgo: 33,
-        body: "Torjuin, naamalla. Maalia ei tullut, joten se kannatti. Melkein.",
-      },
-      {
-        from: "a",
-        hoursAgo: 19,
-        body: "Kuulostaa sankarilliselta. Mitä kissat sanoivat, kun tulit kotiin?",
-      },
-    ],
-    readUpTo: { a: 3, b: 2 },
   },
   {
     between: ["onni", "aada"],

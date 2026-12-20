@@ -50,9 +50,9 @@ const LONG_BIO = 300;
 const MANY_HOBBIES = 5;
 
 describe("the cast", () => {
-  it("fill a whole card each, as Aino, Onni and Tapio do", () => {
-    // Onni signs in for App Review, and Aino and Tapio are among those he and Sanna are shown.
-    const personas = ["aino", "onni", "tapio"].map(
+  it("fill a whole card each, as Onni and Tapio do", () => {
+    // Onni signs in for App Review, and Tapio is among those Sanna is shown.
+    const personas = ["onni", "tapio"].map(
       (key) => [key, PERSONA_HISTORIES.find((h) => h.key === key)?.profile] as const,
     );
     const profiles = [
@@ -182,9 +182,9 @@ describe("what the cast gives the members", () => {
     const pairs = CAST_CONVERSATIONS.map((told) => told.between.join("+"));
     expect(new Set(pairs).size).toBe(pairs.length);
     // Every member who can see people has a fish, likes and a chat waiting: the three
-    // of the flows, and the four to explore (#560). Helmi waits for her pictures.
+    // of the flows, and three to explore (#560). Helmi waits for her pictures, and
+    // Aino, the newcomer of the bed, has no story for anything to wait in.
     expect(CAST_LIKES.map((likes) => likes.of).sort()).toEqual([
-      "aino",
       "ilona",
       "kerttu",
       "noa",
@@ -193,7 +193,6 @@ describe("what the cast gives the members", () => {
       "tapio",
     ]);
     expect([...members].sort()).toEqual([
-      "aino",
       "henna",
       "iida",
       "ilona",

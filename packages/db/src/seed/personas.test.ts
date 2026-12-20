@@ -224,13 +224,13 @@ describe("the login page of the mock bank", () => {
       expect(page.indexOf(short(p))).toBeGreaterThan(names);
       expect(page.indexOf(short(p))).toBeLessThan(cards);
     }
-    // Two columns on a phone hold twenty-one names (bank-page.ts): those are the
-    // names a flow taps, and the members, as whom no flow signs in, come after
-    // every one of them (#560).
+    // Eleven rows of two on a phone hold twenty-two names (bank-page.ts): those are the
+    // names a flow taps and Aino's, the newcomer of the bed, and the members, as whom no
+    // flow signs in, come after every one of them (#560).
     const members = listed.filter((p) => p.group === "members");
     const tapped = listed.filter((p) => p.group !== "members");
-    expect(tapped.length).toBeLessThanOrEqual(21);
-    expect(members.map((p) => p.key)).toEqual(["aino", "onni", "tapio", "ilona", "helmi"]);
+    expect(tapped.length).toBeLessThanOrEqual(22);
+    expect(members.map((p) => p.key)).toEqual(["onni", "tapio", "ilona", "helmi"]);
     const lastTapped = Math.max(...tapped.map((p) => page.indexOf(short(p))));
     for (const p of members) expect(page.indexOf(short(p)), p.key).toBeGreaterThan(lastTapped);
   });
@@ -248,6 +248,30 @@ describe("the login page of the mock bank", () => {
     }
     // Nobody whose state a flow reads is offered for exploring.
     for (const key of ["sanna", "noa", "kerttu", "otto", "reijo", "marjatta", "aune", "sofia"]) {
+      expect(section, key).not.toContain(`data-persona="${key}"`);
+    }
+  });
+
+  it("offers the newcomer of the bed among the newcomers, with where she is on the bed, and no other newcomer the bed lets in (#560)", () => {
+    const theirs = page.indexOf('<section aria-labelledby="group-walkthrough">');
+    const next = page.indexOf('<section aria-labelledby="group-history">');
+    expect(theirs).toBeGreaterThan(-1);
+    expect(next).toBeGreaterThan(theirs);
+    const section = page.slice(theirs, next);
+    const newcomers = DEMO_PERSONAS.filter((p) => p.group === "walkthrough");
+    expect(newcomers.map((p) => p.key)).toEqual(["aino", "mikael", "sofia"]);
+    for (const p of newcomers) {
+      expect(section, p.key).toContain(`<span class="name">${p.given} ${p.family}</span>`);
+    }
+    expect(section).toContain("On staging: Nordea, DEMOUSER2");
+    // Mikael's bank returns a code the parser refuses (docs/vendors/telia.md 1.4), and Sofia
+    // is the mock bank's alone: Aino is the one newcomer a person reaches through the bed.
+    expect(newcomers.filter((p) => p.bank && p.key !== "mikael").map((p) => p.key)).toEqual([
+      "aino",
+    ]);
+    // The stores' forms name Sanna and Onni as members (docs/runbooks/store-review.md):
+    // neither is ever the newcomer.
+    for (const key of ["sanna", "onni"]) {
       expect(section, key).not.toContain(`data-persona="${key}"`);
     }
   });
