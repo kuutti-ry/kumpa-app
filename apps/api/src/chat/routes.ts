@@ -1,6 +1,7 @@
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
 import {
   ChatMessage,
+  ClientFrame,
   ContactKindParams,
   ConversationContacts,
   ConversationDetail,
@@ -13,6 +14,7 @@ import {
   ReadRequest,
   SendMessageRequest,
   SendPhotoRequest,
+  ServerFrame,
   StoredContact,
   StoredContacts,
 } from "@kuutti/schema";
@@ -328,6 +330,13 @@ export function chatRoutes(
   pushed?: (accountId: string, conversationId: string, seq: number) => void,
 ) {
   const app = new OpenAPIHono<AppEnv>();
+  // The socket's frames are no route's body, so the contract carries them as
+  // components by name, as it does the export's document (#237). There
+  // `pnpm check:contract` holds them to what an installed build reads and
+  // sends (ADR-082): a build drops a frame it cannot read, and the API closes
+  // the socket on one.
+  app.openAPIRegistry.register("ServerFrame", ServerFrame);
+  app.openAPIRegistry.register("ClientFrame", ClientFrame);
   const chat = (): ChatDeps => ({
     db: deps.db,
     logger: deps.logger,

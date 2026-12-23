@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { ClientFrame, ServerFrame } from "@kuutti/schema";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
 import { nullMembers } from "./lib/openapi.ts";
@@ -22,6 +23,31 @@ describe("OpenAPI document", () => {
       info: { ...committed.info, version: "x" },
     });
     expect(Object.keys(served.paths)).toContain("/health");
+  });
+
+  // ADR-082: `pnpm check:contract` holds the socket's frames by these two names, and
+  // tells the kinds of each apart by the one word a kind has for `type`.
+  test("carries the chat socket's frames by name, each kind under its word", async ({ ctx }) => {
+    type Kind = {
+      $ref?: string;
+      required?: string[];
+      properties?: { type?: { enum?: unknown[] } };
+    };
+    const res = await ctx.app.request("/openapi.json");
+    const { components } = (await res.json()) as {
+      components: { schemas: Record<string, Kind & { oneOf?: Kind[] }> };
+    };
+    const words = (name: string) =>
+      (components.schemas[name]?.oneOf ?? []).map((kind) => {
+        const written = kind.$ref ? components.schemas[kind.$ref.split("/").at(-1) ?? ""] : kind;
+        return written?.required?.includes("type") ? written.properties?.type?.enum : undefined;
+      });
+    expect(words("ServerFrame")).toEqual(
+      ServerFrame.options.map((kind) => [kind.shape.type.value]),
+    );
+    expect(words("ClientFrame")).toEqual(
+      ClientFrame.options.map((kind) => [kind.shape.type.value]),
+    );
   });
 
   it("writes a nullable union's null member as 3.1's null type, so the generated type is null and not unknown", () => {
