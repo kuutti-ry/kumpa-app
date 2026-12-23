@@ -57,3 +57,4 @@ This record is that draft: the shape, and what has to be decided before any of i
 ## History
 
 - 2026-12-02: the outside engineer's review of #741; the maintainer took the database's half (ADR-078) and asked for this half as a draft. Written as a design; nothing built.
+- 2026-12-23: merged as a design on the maintainer's word in chat, still proposed and still unbuilt; the opening has not moved what it waits on.
