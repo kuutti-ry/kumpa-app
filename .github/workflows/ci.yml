@@ -57,6 +57,12 @@ jobs:
       # scratch folder, never the network.
       - name: qr writes a channel's code and refuses what the link would drop
         run: node scripts/qr.ts --self-test
+      # The contract check over made-up contracts and a throwaway repository: each
+      # kind of break named with its route and its key, what is harmless let
+      # through, and a break that is meant passed only with its line and its
+      # reason (ADR-082, #745).
+      - name: check:contract names each kind of break and passes what is harmless
+        run: node scripts/check-contract.ts --self-test
       # The website's visitor count over made-up logs, never AWS or RIPEstat: whom
       # it counts, what it leaves out, and the answers it refuses.
       - name: site-traffic counts made-up logs and refuses what it should
@@ -264,6 +270,30 @@ jobs:
       # The bump itself is not checked here: Dependabot's pull requests never bump (ADR-028 §6).
       - name: The bump command's own logic (ADR-028)
         run: node scripts/bump-version.ts --self-test
+
+  contract:
+    name: contract
+    # An app build that is out reads and sends with the contracts of its own
+    # commit, so the contract a pull request leaves has to be one a build of its
+    # base can live with (ADR-082, #745): its openapi.json against the base as
+    # merged, the merge commit's first parent. A break that is meant passes with
+    # a `Contract-break:` line in a commit message. The ruleset does not require
+    # this check until the maintainer adds it there (infra/README.md).
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The base's own tree, which says how its build reads, and the pull
+          # request's commits, whose messages may say a break is meant.
+          fetch-depth: 0
+      # The checker has no dependencies, so there is nothing to install.
+      - uses: ./.github/actions/pnpm
+        with:
+          install: "false"
+      - name: A build of the base can live with this contract (ADR-082)
+        run: pnpm check:contract --base 'HEAD^1'
 
   compose:
     name: compose
