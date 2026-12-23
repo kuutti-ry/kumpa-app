@@ -34,6 +34,7 @@ There is no rotation calendar. Rotate when a value may have been seen by someone
 | `/kuutti/<env>/hetu-hmac-key` | SSM SecureString; the offline medium; production also on paper in the sealed envelope | the API at boot | **nobody: never rotated** | 6 |
 | `/kuutti/<env>/cloudfront-signing-key` | SSM SecureString; the offline medium; the public half in `infra/envs/<env>/` | the API at boot | maintainer | 7 |
 | `/kuutti/<env>/origin-secret`, and the key `origin-secret` of the store `kuutti-<env>-origin-proof` | SSM SecureString; a CloudFront key value store; the offline medium | the API at boot; the distribution's CloudFront Function on every request | maintainer | 17 |
+| `/kuutti/<env>/review-password` | SSM SecureString; the stores' own forms (App Store Connect's review notes, Play Console's Sign in details) | the API at boot | maintainer | 18 |
 | session and admin-session tokens, sign-in codes | hashes in the database | the API | nothing to rotate | 8 |
 | `DOKPLOY_TOKEN`, the Dokploy admin login | GitHub environments; Dokploy | `deploy.yml` | the Dokploy admin and a repository admin | 9 |
 | `EXPO_TOKEN` | GitHub environments `staging`, `prod` | `deploy.yml`, `eas-build.yml` | an Expo owner or Admin and a repository admin | 10 |
@@ -362,6 +363,51 @@ Then redeploy. Should SSM take the value and the store refuse it, do not run it 
 **What breaks meanwhile:** nothing, if the steps keep their order. If the API is left in `cloudfront` mode with a value the store no longer sends, every request has no address, and they share one bucket until the two agree again.
 
 **If it leaked:** anyone holding it can forge a viewer address through a CloudFront distribution of their own. Rotate at once. In `traefik` mode the value proves nothing to the limiter, so a leak has no effect where that mode holds, production before its cutover among them.
+
+## 18. The reviewers' password (ADR-081)
+
+What a store's reviewer types behind the lock of the sign-in screens. Each environment's API compares it with its own `/kuutti/<env>/review-password`: a production build asks production's, a staging build staging's. It signs nobody in and guards no data (ADR-081 §3), so it has no offline copy: a lost one is replaced. Besides the parameter store it is in the stores' own forms, where a reviewer reads it, and nowhere else: never in the repository, an issue, a pull request or a chat.
+
+**Its form.** At least 32 characters and no space, since the API keeps two values apart by one; never `env.example`'s placeholder, with which a deployed API refuses to start. The command below makes six groups of five characters joined by hyphens, which can be typed from a form. The same value goes to both environments, so that the one password of the notes opens the lock on a staging build too.
+
+**The first time.** One command makes the value and writes it to both environments; it prints two version numbers and never the value:
+
+```sh
+V=$(openssl rand -hex 15 | sed 's/.\{5\}/&-/g; s/-$//') && for env in staging prod; do aws ssm put-parameter --name /kuutti/$env/review-password --type SecureString --value "$V" --query Version; done; unset V
+```
+
+Then redeploy both APIs (Restart, above). For the stores' forms, read it in a terminal on the laptop, never in a Session Manager session, and clear the screen afterwards: `aws ssm get-parameter --name /kuutti/prod/review-password --with-decryption --query Parameter.Value --output text`.
+
+**Steps, to replace it.** Let the APIs take both the old and the new value, change the stores' forms, then let the APIs drop the old one:
+
+```sh
+new=$(openssl rand -hex 15 | sed 's/.\{5\}/&-/g; s/-$//')
+for env in staging prod; do
+  old=$(aws ssm get-parameter --name /kuutti/$env/review-password --with-decryption --query Parameter.Value --output text | awk '{print $NF}')
+  aws ssm put-parameter --name /kuutti/$env/review-password --type SecureString --overwrite --value "$old $new" --query Version
+done
+# Redeploy both APIs. Put the new value into App Store Connect's review notes
+# and Play Console's Sign in details (docs/runbooks/store-review.md): a changed
+# page is reviewed again, and a review that is running still holds the old one.
+# Once no review holds the old value:
+for env in staging prod; do
+  aws ssm put-parameter --name /kuutti/$env/review-password --type SecureString --overwrite --value "$new" --query Version
+done
+# Redeploy both APIs again.
+unset new old
+```
+
+**Check.** A wrong password is refused where a password is held, and the route is not there where none is:
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://api.<env>.kuutti.app/review/unlock -H 'content-type: application/json' -d '{"password":"not-it"}'   # prod: https://api.kuutti.app
+```
+
+`403` with a password held, `404` with none. The lock itself is the other check: on a build that names the test environment, the password of the notes turns the phone (`docs/runbooks/store-review.md`).
+
+**What breaks meanwhile:** nothing for members. A reviewer who holds only the old value is refused once it is dropped, which is why the forms change first.
+
+**If it leaked:** anybody with the released app can turn their own phone to the test environment and meet invented people, as anybody with a staging build can. Replace it by the steps above. To close the way in at once, delete the parameter and redeploy: the route answers 404 and the phone says that the test environment cannot be opened now.
 
 ## When someone with write access leaves
 

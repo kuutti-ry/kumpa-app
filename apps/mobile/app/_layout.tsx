@@ -8,6 +8,7 @@ import { LockProvider, SessionProvider, SignedOutToStart } from "@/features/iden
 import { LaterOrderAtSignOut } from "@/features/matching";
 import { PushNotifications, unregisterPush } from "@/features/notifications";
 import { ScreenReaderHint } from "@/features/settings";
+import { inReview } from "@/lib/api-url";
 import { DecisionButtonsProvider } from "@/lib/decision-buttons";
 import { LocaleProvider } from "@/lib/locale";
 import { PhotoDescriptionsProvider } from "@/lib/photo-descriptions";
@@ -16,7 +17,13 @@ import { ThemeProvider } from "@/theme/ThemeProvider";
 
 // Error reporting (#11): on exactly when EXPO_PUBLIC_SENTRY_DSN is set for the
 // build or update; options in src/lib/sentry.ts, asserted by its test.
-Sentry.init(sentryOptions({ dsn: process.env.EXPO_PUBLIC_SENTRY_DSN, channel: Updates.channel }));
+Sentry.init(
+  sentryOptions({
+    dsn: process.env.EXPO_PUBLIC_SENTRY_DSN,
+    channel: Updates.channel,
+    review: inReview(),
+  }),
+);
 
 // Routes stay thin and delegate to src/features/<slice>/ (rules/layout.md).
 function RootLayout() {

@@ -1,0 +1,124 @@
+# The reviewers' way in (#560, ADR-081): the lock in the corner of the
+# signed-out screens opens a screen that says whom it is for, refuses another
+# password in words, and with the right one turns this phone to the test
+# environment. The app then starts again by itself, says where it is on both
+# signed-out screens with the lock gone, signs a person in there, and after
+# the logout leaves on a tap, with the lock back.
+# On a developer's machine and in CI the test environment is the local API
+# itself, since a development build names no other (src/lib/api-url.ts), and
+# the password is env.example's placeholder, which a deployed API refuses to
+# hold. What the flow holds is what no jest test reaches: the restart, the
+# mark read at the next start, and a sign-in kept apart from the phone's own.
+# Sanna signs in and out, and nothing of hers changes.
+appId: fi.kumpa
+name: The reviewers' lock refuses another password, and the right one turns the phone to the test environment until it is left
+---
+- runFlow: ../common/open-app.yaml
+- runFlow: ../common/sign-out.yaml
+# The first screen: the lock, named for whom it is, and no word of a test
+# environment on a phone that was never turned.
+- extendedWaitUntil:
+    visible: "I already have an account|Minulla on jo tili|Jag har redan ett konto"
+    timeout: 15000
+- assertVisible: "For app reviewers|Sovelluksen tarkastajille|För appgranskare"
+- assertNotVisible: "Test environment|Testiympäristö|Testmiljö"
+
+# Its screen says what the password does, and the arrow leads back.
+- tapOn: "For app reviewers|Sovelluksen tarkastajille|För appgranskare"
+- extendedWaitUntil:
+    visible: "Open the test environment|Avaa testiympäristö|Öppna testmiljön"
+    timeout: 15000
+- assertVisible: "Not reviewing the app\\? Go back\\. Kumpa is used with your own bank ID\\.|Etkö ole tarkastamassa sovellusta\\? Palaa takaisin\\. Kumpa toimii omilla pankkitunnuksillasi\\.|Granskar du inte appen\\? Gå tillbaka\\. Kumpa används med ditt eget bank-ID\\."
+- assertVisible:
+    text: "Open the test environment|Avaa testiympäristö|Öppna testmiljön"
+    enabled: false
+- tapOn: "Back|Takaisin|Tillbaka"
+- extendedWaitUntil:
+    visible: "I already have an account|Minulla on jo tili|Jag har redan ett konto"
+    timeout: 15000
+
+# The same lock on the bank's screen, which opens the same screen.
+- runFlow: ../common/before-sign-in.yaml
+- assertVisible: "For app reviewers|Sovelluksen tarkastajille|För appgranskare"
+- tapOn: "For app reviewers|Sovelluksen tarkastajille|För appgranskare"
+- extendedWaitUntil:
+    visible: "Open the test environment|Avaa testiympäristö|Öppna testmiljön"
+    timeout: 15000
+- waitForAnimationToEnd
+
+# attack: another password. The field's name stands over it: the second of
+# the two is the field (README). Refused in words, and nothing has turned.
+- tapOn:
+    text: "Review password|Tarkastussalasana|Granskningslösenord"
+    index: 1
+- inputText: "not-the-reviewers-password"
+- tapOn: "Open the test environment|Avaa testiympäristö|Öppna testmiljön"
+- extendedWaitUntil:
+    visible: "That is not the review password\\. Check the review notes and try again\\.|Tämä ei ole tarkastussalasana\\. Tarkista se tarkastusohjeista ja yritä uudelleen\\.|Det där är inte granskningslösenordet\\. Kontrollera granskningsanteckningarna och försök igen\\."
+    timeout: 15000
+- assertNotVisible: "Test environment|Testiympäristö|Testmiljö"
+
+# control: env.example's password, into an empty field: out by the arrow and in
+# again, since a tap on a field that holds a long text leaves the cursor inside
+# it, and eraseText deletes backwards from there (README). The password has to
+# be exactly itself, and Maestro's typing on a loaded emulator can double a
+# letter (#681), which would be refused like any other: the whole try once
+# more then. Whether it landed is not asked of the screen, where Android's
+# keyboard shows the typed word in a strip of its own and would answer for
+# the field. It is shown as typed, not dotted.
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Back|Takaisin|Tillbaka"
+      - extendedWaitUntil:
+          visible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med din bank"
+          timeout: 15000
+      - tapOn: "For app reviewers|Sovelluksen tarkastajille|För appgranskare"
+      - extendedWaitUntil:
+          visible: "Open the test environment|Avaa testiympäristö|Öppna testmiljön"
+          timeout: 15000
+      - waitForAnimationToEnd
+      - tapOn:
+          text: "Review password|Tarkastussalasana|Granskningslösenord"
+          index: 1
+      - inputText: "development-only-reviewers-password"
+      - tapOn: "Open the test environment|Avaa testiympäristö|Öppna testmiljön"
+      # The app starts again by itself, on its first screen, turned: the card
+      # says where this phone is.
+      - extendedWaitUntil:
+          visible: "Leave the test environment|Poistu testiympäristöstä|Lämna testmiljön"
+          timeout: 120000
+
+# Turned: the card with its title, the first screen under it, and no lock.
+- assertVisible: "Test environment|Testiympäristö|Testmiljö"
+- assertVisible: "I already have an account|Minulla on jo tili|Jag har redan ett konto"
+- assertNotVisible: "For app reviewers|Sovelluksen tarkastajille|För appgranskare"
+
+# The bank's screen says it too, and a person signs in there.
+- runFlow: ../common/before-sign-in.yaml
+- assertVisible: "Leave the test environment|Poistu testiympäristöstä|Lämna testmiljön"
+- assertNotVisible: "For app reviewers|Sovelluksen tarkastajille|För appgranskare"
+- runFlow:
+    file: ../common/bank-login.yaml
+    env:
+      PERSONA: Sanna Korhonen
+- extendedWaitUntil:
+    visible: "Your profile|Profiilisi|Din profil"
+    timeout: 30000
+
+# Closed and opened again, the phone is still turned and still signed in:
+# the session it holds there is kept, under a name of its own.
+- stopApp
+- runFlow: ../common/open-app.yaml
+- assertVisible: "Your profile|Profiilisi|Din profil"
+
+# Logged out, the first screen has the card again, and sign-out.yaml leaves
+# the test environment by its button: the app starts again with the lock in
+# its corner and no card.
+- runFlow: ../common/sign-out.yaml
+- extendedWaitUntil:
+    visible: "For app reviewers|Sovelluksen tarkastajille|För appgranskare"
+    timeout: 60000
+- assertVisible: "I already have an account|Minulla on jo tili|Jag har redan ett konto"
+- assertNotVisible: "Test environment|Testiympäristö|Testmiljö"
+- assertNotVisible: "Leave the test environment|Poistu testiympäristöstä|Lämna testmiljön"

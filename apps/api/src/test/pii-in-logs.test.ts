@@ -663,6 +663,35 @@ describe("PII in logs", () => {
   // The sweep's fake session never reaches the home's handler (#514, ADR-061
   // §9): a code kept, one too small to keep, one the list lacks, something
   // that is no code, what the card shows, and the write interrupted by a fault.
+  test("no fixture reaches a log line through the reviewers' lock, the password right, wrong, refused by the validation or past the limit", async ({
+    ctx,
+  }) => {
+    const { logger, lines } = await captureLogger();
+    const app = createApp({
+      config: testConfig({
+        TRUSTED_PROXY: "traefik",
+        REVIEW_PASSWORD: FIXTURES.reviewPassword,
+        SIGN_IN_RATE_LIMIT_PER_MINUTE: "4",
+      }),
+      logger,
+      db: ctx.client,
+    });
+    const send = (body: string) =>
+      app.request("/review/unlock", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": FIXTURES.ipv4 },
+        body,
+      });
+    const password = FIXTURES.reviewPassword;
+    expect((await send(JSON.stringify({ password }))).status).toBe(204);
+    expect((await send(JSON.stringify({ password: `${password}x` }))).status).toBe(403);
+    expect((await send(JSON.stringify({ password, email: FIXTURES.email }))).status).toBe(400);
+    expect((await send(`{"password":"${password}"`)).status).toBe(400);
+    expect((await send(JSON.stringify({ password }))).status).toBe(429);
+    expect(lines().filter((l) => l.msg === "request")).toHaveLength(5);
+    expect(leakedFixtures(lines())).toEqual([]);
+  });
+
   test("A home reaches no log line and no error", async ({ ctx }) => {
     const reports: unknown[] = [];
     const { logger, lines } = await captureLogger();

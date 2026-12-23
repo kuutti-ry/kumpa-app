@@ -31,6 +31,8 @@ export { onboardingRoutes } from "./onboarding-routes.ts";
 export { decideRegistration, REREGISTER_COOLDOWN_DAYS } from "./registration.ts";
 // Read-only: what the callback would find for a hash (the demo's tests ask so).
 export { findIdentityByHmac, findLiveAccount } from "./repo.ts";
+// The reviewers' way in (#560, ADR-081): the lock's password, checked by the build's own API.
+export { reviewRoutes } from "./review.ts";
 // The app-wide address limit refuses a start the way the doors do (ADR-026 §4).
 export { authRoutes, isSignInStart, refuseSignInStart } from "./routes.ts";
 export { sessionStore } from "./session-store.ts";

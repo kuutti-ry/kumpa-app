@@ -103,7 +103,7 @@ How it was written:
 
 While the version waits for review, Apple lets "certain app information" be edited in place and refuses screenshots; a change to those, or another build, means Remove from review ("Developer Rejected"), the change, and a new submission.
 
-Left for the release submission (#193): the listing in Finnish and Swedish (#55), the real screenshots (#413), the notes written again for the production build (#560, #374), and the production build itself.
+Left for the release submission (#193): the listing in Finnish and Swedish (#55), the real screenshots (#413), the notes written again for the production build, with the lock of its sign-in screens and the review password (#560, ADR-081; `docs/runbooks/store-review.md`, The production build) and what is different (#374), and the production build itself.
 
 ## When something goes wrong
 

@@ -14,6 +14,31 @@ describe("sentry options", () => {
     expect(sentryOptions({ dsn: "", channel: null }).enabled).toBe(false);
   });
 
+  it("tags the errors of a phone turned to the test environment, under the build's own environment (ADR-081)", () => {
+    const turned = sentryOptions({
+      dsn: "https://k@o1.ingest.de.sentry.io/2",
+      channel: "production",
+      review: true,
+    });
+    // The JavaScript is the production build's, whichever API it met the error against.
+    expect(turned.environment).toBe("production");
+    expect(turned.initialScope).toEqual({ tags: { review: "yes" } });
+    expect(turned.sendDefaultPii).toBe(false);
+  });
+
+  it.each([
+    ["a phone never turned", false],
+    ["a caller that says nothing of it", undefined],
+  ])("sets no tag for %s", (_what, review) => {
+    const options = sentryOptions({
+      dsn: "https://k@o1.ingest.de.sentry.io/2",
+      channel: "production",
+      review,
+    });
+    expect(options.initialScope).toBeUndefined();
+    expect("initialScope" in options).toBe(false);
+  });
+
   it("sends no PII, no traces, no replays, no screenshots, no sessions", () => {
     expect(on.enabled).toBe(true);
     expect(on.sendDefaultPii).toBe(false);

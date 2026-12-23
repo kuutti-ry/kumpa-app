@@ -14,9 +14,13 @@ jest.mock("expo-secure-store", () => {
   return {
     __store: store,
     WHEN_UNLOCKED_THIS_DEVICE_ONLY: "WHEN_UNLOCKED_THIS_DEVICE_ONLY",
+    AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: "AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY",
     getItemAsync: jest.fn(async (key) => store.get(key) ?? null),
     setItemAsync: jest.fn(async (key, value) => void store.set(key, value)),
     deleteItemAsync: jest.fn(async (key) => void store.delete(key)),
+    // The read that does not wait, for what a module asks as it loads: whether
+    // the phone was turned to the test environment (lib/api-url.ts, ADR-081).
+    getItem: jest.fn((key) => store.get(key) ?? null),
   };
 });
 // The system's random bytes, the clipboard and Play's install referrer are

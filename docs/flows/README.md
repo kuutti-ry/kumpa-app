@@ -8,7 +8,7 @@ In the order a person meets them, then the moderators' side.
 
 | Flow | What it covers | Not built yet |
 |---|---|---|
-| [Signing in](sign-in.md) | The first screen, a newcomer's way and an account's way to the terms, the bank login every time, each refusal and what it offers, a known account or a new one; a session renewed while in use, Log out and Log out everywhere | nothing |
+| [Signing in](sign-in.md) | The first screen, a newcomer's way and an account's way to the terms, the bank login every time, each refusal and what it offers, a known account or a new one; a session renewed while in use, Log out and Log out everywhere; the lock that takes a store's reviewer to the test environment | nothing |
 | [Onboarding](onboarding.md) | From the first questions to a finished profile: the name, the gender, whom one seeks under the sensitive-answers consent and the home postal code held on the phone before the bank, then a friend's code, the ages, the intent and the photos, one question a step, the offer of a few words once, leaving midway, the terms asked again | nothing |
 | [People on Kumpa and the Matching switch](people-on-kuutti.md) | From a finished profile to the first people: what the matching card says, the number of finished profiles and the bar of whom they seek, an admin opening or closing matching for everybody, the night's count | nothing |
 | [People: the queue, likes, flowers, the Later list and the match](queue.md) | From See people on: the queue's order, like, pass and Later, the flower, the likes left, the inbox stop and the your-turn limit, the Later list and Kumpa?, the card down one scroll, a deal-breaker relaxed at the end, the match | nothing |

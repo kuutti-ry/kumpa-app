@@ -4,9 +4,9 @@
 # refusal, which is what the refusal flows assert on. The persona is named as the
 # mock bank's page names them (packages/db/src/seed/personas.ts, given + family).
 # No env header: a default there would override the PERSONA a caller passes.
-# The page opens in the phone's browser on Android, Chrome, and on iOS in
-# Safari's sheet inside the app (#796, ADR-080), where Maestro reads and taps
-# it as it does the app's own screens.
+# The page opens inside the app (ADR-080): on Android in a tab of the phone's
+# browser, Chrome (#560), and on iOS in Safari's sheet (#796). Maestro reads
+# and taps either as it does the app's own screens.
 appId: fi.kumpa
 ---
 # The sign-in button, or after a refusal that may pass the same button saying
@@ -82,9 +82,9 @@ appId: fi.kumpa
 # and the flow taps it where it is (#226). Scrolled to a card, a flow could stop
 # with the card's edge at the screen's edge, a sliver Maestro counts as wholly
 # visible, and the tap there missed.
-# Neither browser asks before handing the link back to the app: Chrome hands
-# it on, and Safari's sheet is the app's own, which closes it as the link
-# arrives (#796). A tap on a page that still moves is lost: tapped again while
+# Neither browser asks before handing the link back to the app: Chrome's tab
+# hands it on and goes as the app takes it (#560), and Safari's sheet is the
+# app's own, which closes it as the link arrives (#796). A tap on a page that still moves is lost: tapped again while
 # the button is there.
 # The people of Iida's queue have no short button: a caller who signs in as one
 # (short-pool.yaml) passes PERSONA_ON_CARD, and the card is brought to the middle

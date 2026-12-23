@@ -178,7 +178,7 @@ A staging bundle that EAS submits to internal testing waits for nobody, with the
 ## Before production (#193)
 
 - the listing in Finnish, Swedish and English with the real screenshots and feature graphic (#413, #55);
-- Sign in details written for the production build, which has no test bank (#560);
+- Sign in details written for the production build, whose reviewers reach the test bank through the lock of its sign-in screens (#560, ADR-081; `docs/runbooks/store-review.md`, The production build);
 - the production build itself (ADR-057 §7), with managed publishing on.
 
 ## When something goes wrong
