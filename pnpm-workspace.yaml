@@ -133,6 +133,39 @@ overrides:
   "glob@10": ">=14.0.6 <15"
   "glob@13": ">=14.0.6 <15"
   "minimatch@10": ">=11.0.8 <12"
+  # parse5 7 and 8: GHSA-wp8c-jm64-5g84 (two low surrogates in a row throw out
+  # of every way into the parser), failing the audit gate since 2026-12-22
+  # (alert 42) and fixed in 8.1.1 alone. parse5 8 is asked for by jsdom 30, the
+  # DOM of the panel's tests, whose own range takes 8.1.1. parse5 7 is asked
+  # for by jsdom 20 and its types under jest-environment-jsdom, which jest-expo
+  # lists for its web preset, and that one crosses a major: 8 is ES modules
+  # only, and still exports what jsdom 20 calls (parse, parseFragment,
+  # serialize and serializeOuter, with jsdom's own tree adapter). No test of
+  # the app runs under jsdom; apps/mobile/src/jsdom-parse5.test.ts is the one
+  # that does, and holds a document parsed and written back there. Remove
+  # "parse5@7" when jest-expo's jest-environment-jsdom brings a jsdom on
+  # parse5 8, and "parse5@8" when jsdom asks for 8.1.1 or later.
+  "parse5@7": ">=8.1.1 <9"
+  "parse5@8": ">=8.1.1 <9"
+  # css-select 5 under react-native-svg, across two majors, for what it brings
+  # with it: domutils 3 (GHSA-42h4-gpjh-8xhf and GHSA-67qx-9g9r-35qr, failing
+  # the audit gate since 2026-12-22, and GHSA-qx47-vpjg-465w,
+  # GHSA-f3vc-4w2g-4762, GHSA-5pwf-qwq7-cwxj and GHSA-pvqx-4ghw-x6gp, moderate)
+  # and css-what 6 (GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942 and
+  # GHSA-9j36-46c5-8qff, moderate, alerts 35 to 37). They are fixed in domutils
+  # 4.1.0 and css-what 8.1.0 alone, the majors css-select 7 asks for, and
+  # css-select 5 cannot run on them: domutils 4 dropped the isTag its default
+  # adapter calls. react-native-svg, whose newest release still asks for
+  # css-select 5, calls only its default export, with an adapter of its own,
+  # to apply a document's <style> rules (SvgCss and its kin), which nothing in
+  # the app renders: the code is in the bundle and is never run. css-select 7
+  # and what it brings are ES modules only, hence their names in the transform
+  # pattern of apps/mobile/jest.config.js;
+  # apps/mobile/src/react-native-svg-css.test.ts holds the selectors
+  # react-native-svg hands it to their answers. JavaScript only: the
+  # fingerprint does not move. Remove this when react-native-svg asks for
+  # css-select 7.
+  "css-select@5": ">=7.0.0 <8"
 
 # pnpm audit: two advisories set aside, each with its reason. The first has no
 # fixed release, and no copy of it is in the API's image, the panel's bundle or
