@@ -28,8 +28,11 @@ module.exports = {
   // The packages Babel transforms after all: they ship untranspiled modules.
   // @noble/hashes (the sign-in verifier's SHA-256, ADR-027) is ES modules only,
   // and so is standard-navigation, which the real expo-router loads where a
-  // test unmocks it to walk its stack (#491).
+  // test unmocks it to walk its stack (#491). So are css-select 7 and the eight
+  // packages it brings, which react-native-svg/css loads and one test alone
+  // reaches (src/react-native-svg-css.test.ts, with the override that put them
+  // there).
   transformIgnorePatterns: [
-    "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|lucide-react-native|nativewind|react-native-css-interop|@rn-primitives/.*|react-native-reanimated|react-native-worklets|i18next|i18next-icu|react-i18next|intl-messageformat|@formatjs/.*|@noble/.*|standard-navigation)",
+    "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|lucide-react-native|nativewind|react-native-css-interop|@rn-primitives/.*|react-native-reanimated|react-native-worklets|i18next|i18next-icu|react-i18next|intl-messageformat|@formatjs/.*|@noble/.*|standard-navigation|css-select|css-what|domutils|domhandler|dom-serializer|domelementtype|entities|nth-check|boolbase)",
   ],
 };
