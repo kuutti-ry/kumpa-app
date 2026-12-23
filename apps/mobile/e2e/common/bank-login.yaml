@@ -78,27 +78,34 @@ appId: fi.kumpa
             - tapOn: "Continue|Jatka|Fortsätt|Use without an account|Accept & continue|Don't allow|No thanks|Wait"
 # One button per persona, whose accessible name is the person's name followed by
 # the note under it, and above the cards a short one with the name alone, all of
-# them in view without scrolling: a selector by the name finds that one first,
-# and the flow taps it where it is (#226). Scrolled to a card, a flow could stop
-# with the card's edge at the screen's edge, a sliver Maestro counts as wholly
-# visible, and the tap there missed.
+# them in view without scrolling (#226). Each is asked for by a text the other
+# has not: the short one by the name alone, the card by the name with something
+# after it. A text both have took the card in three sign-ins of one run in CI,
+# once the page opened in Chrome's tab (#560): of several matches Maestro takes
+# a button before a text, and the tab now and then hands it the page with a
+# short button's name as a text inside the button, or with no short buttons at
+# all. The card lay below the fold, a box of no height at the screen's edge,
+# where no tap lands, and a second try read the same picture of the page.
+# So the short button is tapped only where the page shows it, which is asked
+# once, before the first try: asking for what is not there costs 7 s (README).
+# Otherwise the card is, brought to the middle of the page first, far from the
+# edge, and read again after each swipe. A try that did not get through is
+# followed by one at the card.
+# The people of Iida's queue have no short button: a caller who signs in as one
+# (short-pool.yaml) passes PERSONA_ON_CARD, a plain condition, which asks
+# nothing of the screen and costs the others no time (README).
 # Neither browser asks before handing the link back to the app: Chrome's tab
 # hands it on and goes as the app takes it (#560), and Safari's sheet is the
-# app's own, which closes it as the link arrives (#796). A tap on a page that still moves is lost: tapped again while
-# the button is there.
-# The people of Iida's queue have no short button: a caller who signs in as one
-# (short-pool.yaml) passes PERSONA_ON_CARD, and the card is brought to the middle
-# of the page first, far from the edge that made a card's tap miss. A plain
-# condition, which asks nothing of the screen and costs the others no time (README).
+# app's own, which closes it as the link arrives (#796). A tap on a page that
+# still moves is lost: tapped again while the page is there, known by its
+# heading or by the card.
+- evalScript: ${output.personaOnCard = true}
 - runFlow:
     when:
-      true: ${PERSONA_ON_CARD || false}
+      true: ${(PERSONA_ON_CARD || false) != 'true'}
+      visible: "${PERSONA}"
     commands:
-      - scrollUntilVisible:
-          element: ".*${PERSONA}.*"
-          direction: DOWN
-          centerElement: true
-          timeout: 60000
+      - evalScript: ${output.personaOnCard = false}
 # Back in the app: a refusal, home, or an onboarding step, known by its
 # heading, none numbered after the bank (#581, #681).
 - waitForAnimationToEnd
@@ -107,9 +114,23 @@ appId: fi.kumpa
     commands:
       - runFlow:
           when:
-            visible: ".*${PERSONA}.*"
+            true: ${!output.personaOnCard}
+            visible: "${PERSONA}"
           commands:
-            - tapOn: ".*${PERSONA}.*"
+            - tapOn: "${PERSONA}"
+      - runFlow:
+          when:
+            true: ${output.personaOnCard}
+            visible: "Mock bank|${PERSONA}.+"
+          commands:
+            - scrollUntilVisible:
+                element: "${PERSONA}.+"
+                direction: DOWN
+                centerElement: true
+                timeout: 60000
+            - waitForAnimationToEnd
+            - tapOn: "${PERSONA}.+"
+      - evalScript: ${output.personaOnCard = true}
       - extendedWaitUntil:
           visible: "Sign-in did not complete|Kirjautuminen ei onnistunut|Inloggningen slutfördes inte|Your profile|Profiilisi|Din profil|What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?|How do you describe yourself\\?|Miten kuvailet itseäsi\\?|Hur beskriver du dig själv\\?|Whom are you looking for\\?|Ketä etsit\\?|Vem söker du\\?|Where do you live\\?|Missä asut\\?|Var bor du\\?|What should your card show\\?|Mitä korttisi näyttää\\?|Vad ska ditt kort visa\\?|On your card: .*|Kortillasi: .*|På ditt kort: .*|What ages\\?|Minkä ikäisiä\\?|Vilka åldrar\\?|What are you here for\\?|Mitä etsit täältä\\?|Vad är du här för\\?|Two photos of you|Kaksi kuvaa sinusta|Två bilder på dig|Finish your profile|Viimeistele profiilisi|Gör klart din profil|Did a friend invite you\\?|Kutsuiko ystävä sinut\\?|Bjöd en vän in dig\\?|Accept terms of use|Hyväksy käyttöehdot|Godkänn användarvillkoren"
           timeout: 20000
