@@ -1,6 +1,6 @@
 # ADR-082: A change to the contract is held to the app builds that are out
 
-- Status: proposed (#745 and #560, built as written here on the maintainer's two answers of 2026-12-23 in chat: the baseline is the `main` a change merges into, and the check refuses with a way through; the job runs on every pull request and the ruleset does not require it, Open 1; accepting it is the maintainer's)
+- Status: accepted 2026-12-24 (#745 and #560, built as written here on the maintainer's two answers of 2026-12-23 in chat: the baseline is the `main` a change merges into, and the check refuses with a way through; accepted as written on his word of 2026-12-24 in chat, after #807 had merged; the job runs on every pull request and the ruleset does not require it, which is his to decide, Open 1)
 - Date: 2026-12-23
 - Follows: TD-2 (the zod contracts are the one description of what crosses between the app and the API, and EAS is the update channel, so a phone runs the JavaScript of the commit its build or its last update was cut from), ADR-003 (the types across the boundary are generated from the route contracts into `apps/api/openapi.json`; its consequence on installed builds, and its History of 2026-11-26, which left this check unchosen), ADR-021 (tests at every level, each shown able to fail), ADR-047 (the `Still-true:` line of a commit message, whose kind the `Contract-break:` line is), ADR-070 (staging follows `main` at every merge, and nothing of a pull request runs before it merges), CLAUDE.md's Git section (squash merges; the ruleset is never the agent's to touch); issues #745 and #560, pull requests #734, #746 and #760
 
@@ -55,7 +55,7 @@ Nothing held a pull request to this. `schema-drift` holds the document to the co
 ## Open, the maintainer's
 
 1. Whether `contract` joins the ruleset's required checks, as the fifteenth. Until then it informs and refuses nothing by itself.
-2. Accepting this record.
+2. Done on 2026-12-24. The maintainer accepted this record as written, in chat (History).
 
 ## Alternatives considered
 
@@ -67,3 +67,4 @@ Nothing held a pull request to this. `schema-drift` holds the document to the co
 ## History
 
 - 2026-12-23: written with the pull request that adds the check.
+- 2026-12-24: accepted as written, on the maintainer's word of this day in chat: "Accept it", his answer to whether the record stands as it is written, given after #807 had merged. No point changes. Open 1 is still his: the ruleset required its fourteen checks that day, and `contract` was not one of them.
