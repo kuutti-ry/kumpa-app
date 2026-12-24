@@ -170,9 +170,11 @@ resource "aws_ssm_parameter" "config" {
     # Mail through SES (#385, ADR-043 §4): the instance role sends as noreply@
     # through the domain's identity in infra/bootstrap.
     "mail" = "ses"
-    # No "push" here yet (#102, ADR-055 §8): production sends once its
-    # SecureString expo-access-token exists and EAS's enhanced push security is
-    # on, so nobody holding a stored token can send to its people's phones.
+    # Push through Expo (#102, ADR-055 §8), as staging: the API sends with the
+    # SecureString expo-access-token, never a resource (ADR-001), and refuses
+    # to start without it. EAS's enhanced push security is on, so nobody
+    # holding a stored token can send to its people's phones.
+    "push" = "expo"
     # The staff login's return and the panel's origin (#49): without them a
     # deployed box sends the one-time code to localhost and refuses the panel's preflight.
     "admin-app-url"        = var.admin_app_url
