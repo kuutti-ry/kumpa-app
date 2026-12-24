@@ -90,8 +90,12 @@ jobs:
           # prod declares no such variable and mails anybody.
           TF_VAR_mail_recipients: ${{ matrix.dir == 'envs/staging' && (vars.MAIL_TESTERS || '["noreply@kuutti.app","noreply@kumpa.fi"]') || '' }}
         run: |
+          # Two pull requests' plans of one environment can run at once (the
+          # concurrency group is per ref), and the second found the state locked
+          # and failed (#822, 24/12/2026). A plan holds the lock for half a
+          # minute, so this one waits up to two.
           set +e
-          tofu plan -input=false -no-color -out=plan.bin -detailed-exitcode
+          tofu plan -input=false -no-color -out=plan.bin -detailed-exitcode -lock-timeout=120s
           rc=$?
           set -e
           case "$rc" in
