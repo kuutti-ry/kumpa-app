@@ -1,0 +1,23 @@
+# What Scorecard's Vulnerabilities check sets aside, each with its reason.
+# Scorecard (.github/workflows/scorecard.yml) reads the lockfile beside this
+# file through OSV-Scanner, which reads this file with it and counts every
+# other advisory: one more than none opens a code-scanning alert (alert 20).
+#
+# An entry is for an advisory that the lockfile's version number has and the
+# installed code does not. Anything a release fixes is fixed by the release,
+# through an override in pnpm-workspace.yaml, and gets no entry here.
+
+# decode-uri-component 0.2.2 under query-string 7, which expo-router asks for:
+# patched in place with 0.5.1's decoder, one linear pass over the input
+# (patches/decode-uri-component@0.2.2.patch, with the reasoning in
+# pnpm-workspace.yaml, where `pnpm audit` sets the first of these aside too).
+# The one fixed release is an ES module that query-string 7 cannot require.
+# apps/mobile/src/decode-uri-component.test.ts holds the installed copy to
+# both fixes. Remove both entries with the patch.
+[[IgnoredVulns]]
+id = "GHSA-qr28-fpjm-wq7f"
+reason = "Patched in place: 0.2.2 carries 0.5.1's linear decoder (patches/decode-uri-component@0.2.2.patch), which a version check cannot see; apps/mobile/src/decode-uri-component.test.ts holds it."
+
+[[IgnoredVulns]]
+id = "GHSA-vcc3-ghjq-m6fr"
+reason = "Patched in place: 0.2.2 carries 0.5.1's linear decoder (patches/decode-uri-component@0.2.2.patch), which a version check cannot see; apps/mobile/src/decode-uri-component.test.ts holds it."
