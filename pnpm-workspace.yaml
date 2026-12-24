@@ -166,6 +166,36 @@ overrides:
   # fingerprint does not move. Remove this when react-native-svg asks for
   # css-select 7.
   "css-select@5": ">=7.0.0 <8"
+  # semver 6 and 7, within their majors: GHSA-rfgr-cjwv-66j6 (a range with a
+  # long row of `v` or `=` takes quadratic time to parse), moderate, so below
+  # the audit gate, but counted by Scorecard's Vulnerabilities check, which
+  # reads the lockfile through OSV (code-scanning alert 20), and fixed in 6.3.2
+  # and 7.8.6. semver 6 is asked for by Babel and istanbul. semver 7 is asked
+  # for by the Expo and React Native tooling, jest, sharp, and eas-cli with its
+  # @expo/eas-json, which pin 7.5.4 and 7.5.2; it ships in the app's bundle
+  # under NativeWind's react-native-css-interop, which holds its own version
+  # to its own ranges. No range that somebody sends reaches any of them.
+  # Remove an entry when everybody who asks for that major asks for the fixed
+  # release or later.
+  "semver@6": ">=6.3.2 <7"
+  "semver@7": ">=7.8.6 <8"
+  # diff 7 and ts-deepmerge 6 under eas-cli (a CLI run only in CI and by hand),
+  # each across a major: GHSA-73rr-hh4g-fpgx (diff's parsePatch never returns
+  # on a patch with a line break in a file name), low, and GHSA-87mf-gv2c-c62c
+  # (ts-deepmerge merges a key such as toString over the method), moderate,
+  # both below the audit gate, both counted by Scorecard (alert 20), and fixed
+  # in diff 8.0.3 and ts-deepmerge 8.0.0 alone; eas-cli's newest release still
+  # pins 7.0.0 and 6.2.0. eas-cli calls diff's diffLines and nothing else of
+  # it, for the diff that `eas fingerprint:compare` prints, and diff 8 answers
+  # it as 7 did. It calls ts-deepmerge in `eas new` alone, by the default
+  # export that 8 no longer has, so that command's merge of the app's config
+  # throws: nothing here runs `eas new`, which already cannot unpack its
+  # template on the tar above. apps/mobile/plugins/eas-cli-diff-deepmerge.test.js
+  # holds the diff eas-cli prints to its answer, and each package to the one
+  # file of eas-cli that asks for it. Remove an entry when eas-cli asks for
+  # diff 8.0.3 or ts-deepmerge 8 or later.
+  "diff@7": ">=8.0.3 <9"
+  "ts-deepmerge@6": ">=8.0.0 <9"
 
 # pnpm audit: two advisories set aside, each with its reason. The first has no
 # fixed release, and no copy of it is in the API's image, the panel's bundle or
@@ -192,8 +222,11 @@ overrides:
 # 7's require() would get its namespace, not the function it calls. The audit
 # reads the version alone and still counts it;
 # apps/mobile/src/decode-uri-component.test.ts holds the installed copy to the
-# fix. Remove this, and the patch, when query-string under expo-router asks for
-# 0.5.1 or later.
+# fix. Scorecard's Vulnerabilities check counts by the version too, and
+# osv-scanner.toml sets the advisory aside for it, with the same package's
+# GHSA-vcc3-ghjq-m6fr, moderate and so below this gate. Remove this, the patch
+# and those two entries when query-string under expo-router asks for 0.5.1 or
+# later.
 auditConfig:
   ignoreGhsas:
     - GHSA-fc5q-39xc-vjpf

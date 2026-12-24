@@ -9,10 +9,14 @@ import { readFileSync } from "node:fs";
 // it. The one fixed release, 0.5.1, is an ES module, whose namespace
 // query-string 7's require() cannot call, so 0.5.1's decoder is patched onto
 // 0.2.2 (patches/decode-uri-component@0.2.2.patch), and the audit, which reads
-// the version alone, sets the advisory aside (pnpm-workspace.yaml). This holds
-// the installed copy to the fix. The cases are those of the package's own tests
-// at 0.2.2 and at 0.5.1 (MIT, Sam Verschueren), the answers 0.5.1's with `+`
-// read as a space, as 0.2.2 reads it. Remove this file with the patch.
+// the version alone, sets the advisory aside (pnpm-workspace.yaml). The same
+// decoder answers GHSA-vcc3-ghjq-m6fr, fixed in 0.5.0: 0.2.2 decodes a run it
+// cannot read by trying it again piece by piece, about twice the square of
+// its bytes in calls. Scorecard's Vulnerabilities check counts both by the
+// version, and osv-scanner.toml sets both aside for it. This holds the
+// installed copy to the two fixes. The cases are those of the package's own
+// tests at 0.2.2 and at 0.5.1 (MIT, Sam Verschueren), the answers 0.5.1's with
+// `+` read as a space, as 0.2.2 reads it. Remove this file with the patch.
 const decode = require("decode-uri-component") as (encoded: unknown) => string;
 
 /** 0.2.2's own cases, answered as 0.2.2 answers them. */
@@ -189,6 +193,26 @@ describe("decode-uri-component, patched for GHSA-qr28-fpjm-wq7f", () => {
       replace.mockRestore();
     }
   });
+
+  it.each([
+    ["a lead byte and one of its two continuations", "%e4%b8"],
+    ["a continuation byte with no lead", "%80"],
+    ["a byte that begins nothing", "%ff"],
+  ])(
+    "leaves a long run of %s as it is, without trying it piece by piece (GHSA-vcc3-ghjq-m6fr)",
+    (_, piece) => {
+      // Two hundred pieces: 0.2.2 called the built-in decoder 318,804 times for
+      // the first of these, the patched copy once for the string and once for the run.
+      const input = piece.repeat(200);
+      const builtIn = jest.spyOn(globalThis, "decodeURIComponent");
+      try {
+        expect(decode(input)).toBe(input);
+        expect(builtIn).toHaveBeenCalledTimes(2);
+      } finally {
+        builtIn.mockRestore();
+      }
+    },
+  );
 
   it("is what query-string 7 decodes a query with", () => {
     const { parse } = require("query-string") as {
