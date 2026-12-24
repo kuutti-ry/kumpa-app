@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "573104944464",
+    "project_id": "kumpa-app",
+    "storage_bucket": "kumpa-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:573104944464:android:33b43a97371aa788c3e855",
+        "android_client_info": {
+          "package_name": "fi.kumpa"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCw_m4SzvEtYD4kBDsjg9S012B733Ue7YE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
