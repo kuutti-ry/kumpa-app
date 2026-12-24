@@ -47,6 +47,7 @@ executionOrder:
     - The session, the theme and the language survive closing and reopening the app
     - A passcode set in Settings locks the app at a cold start and back from the background, and the bank is the way out
     - A sign-in link not asked for is refused without touching the session, and a refusal has words only for a fact of its own
+    - The reviewers' lock refuses another password, and the right one turns the phone to the test environment until it is left
     - Links to the card, photos and conversations cannot restore data after logout
     - Log out everywhere ends this device's session, and reopening the app does not bring it back
     # Aune, who takes a break and comes back.

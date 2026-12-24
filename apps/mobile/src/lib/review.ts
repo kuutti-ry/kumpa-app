@@ -1,0 +1,49 @@
+import { reloadAppAsync } from "expo";
+import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
+import { REVIEW_MARK } from "./api-url";
+
+/**
+ * Turning a phone to the test environment and back (#560, ADR-081). A store's
+ * reviewer has no Finnish bank, so the reviewers' password, once the build's
+ * own API has said yes to it, marks the phone, and from then on everything
+ * that asks for the API's address gets the test environment's (`apiBaseUrl`).
+ *
+ * The mark and the JavaScript change together: every module took the address
+ * as it loaded, and nothing held in memory, a client, a cache, a socket,
+ * belongs to both environments, so each turn restarts the JavaScript. The
+ * mark is no secret and holds nothing of the password. It stays on this phone
+ * (never in a backup or a transfer), and a build that names no test
+ * environment ignores it.
+ */
+const THIS_DEVICE = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
+
+/** The app again from its first line. False when the phone would not, and the person has to do it. */
+async function restart(): Promise<boolean> {
+  try {
+    await reloadAppAsync("review");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Marks the phone and restarts into the test environment. Called only with
+ * no session on the phone: the lock that leads here draws itself for a
+ * signed-out phone alone (`features/identity/review/`). Fails when the mark
+ * could not be written; answers false when it was written and the restart
+ * was not, which the next start of the app makes good.
+ */
+export async function turnToReview(): Promise<boolean> {
+  if (Platform.OS === "web") globalThis.localStorage?.setItem(REVIEW_MARK, "1");
+  else await SecureStore.setItemAsync(REVIEW_MARK, "1", THIS_DEVICE);
+  return restart();
+}
+
+/** Removes the mark and restarts into the build's own environment. Called only with no session on the phone, as the turn is: the card draws itself for a signed-out phone alone. */
+export async function leaveReview(): Promise<boolean> {
+  if (Platform.OS === "web") globalThis.localStorage?.removeItem(REVIEW_MARK);
+  else await SecureStore.deleteItemAsync(REVIEW_MARK);
+  return restart();
+}

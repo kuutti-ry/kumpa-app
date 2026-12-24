@@ -155,6 +155,25 @@ export const AuthRefreshRequest = z
   .meta({ id: "AuthRefreshRequest" });
 export type AuthRefreshRequest = z.infer<typeof AuthRefreshRequest>;
 
+/** As long as a reviewers' password may be: a line of the stores' notes, typed or pasted. */
+export const REVIEW_PASSWORD_MAX = 200;
+
+/**
+ * The reviewers' password (#560, ADR-081): what a store's reviewer, who has no
+ * Finnish bank, types at the lock of the signed-out screens. The build's own
+ * API says whether it is the one its environment holds, and the app then
+ * works against the test environment. It names nobody and signs nobody in.
+ */
+export const ReviewUnlockRequest = z
+  .object({
+    password: z.string().min(1).max(REVIEW_PASSWORD_MAX).meta({
+      description: "The password from the store's review notes, as it was typed.",
+    }),
+  })
+  .strict()
+  .meta({ id: "ReviewUnlockRequest" });
+export type ReviewUnlockRequest = z.infer<typeof ReviewUnlockRequest>;
+
 /** What the app may know about its own session. Never another account's. */
 export const SessionResponse = z
   .object({

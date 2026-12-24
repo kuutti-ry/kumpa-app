@@ -28,6 +28,7 @@ import {
   legalTextRoutes,
   onboardingRoutes,
   refuseSignInStart,
+  reviewRoutes,
   sessionStore,
 } from "./identity/index.ts";
 import { isComplete, matchingStatusOf } from "./jobs/pool.ts";
@@ -170,6 +171,9 @@ export const PUBLIC_ROUTES = new Set([
   "GET /mail/unsubscribe/:token",
   "GET /admin/auth/start",
   "POST /admin/auth/exchange",
+  // The reviewers' password (#560, ADR-081): a yes or a no, under its own
+  // window per address; it signs nobody in.
+  "POST /review/unlock",
   // The chat's socket (#349): its first frame carries the session's token, checked
   // by the guard's own code (authenticate), so the token never sits in a URL.
   "GET /ws",
@@ -262,6 +266,7 @@ export function createApp(deps: Deps) {
 
   app.route("/", healthRoutes(deps));
   app.route("/", authRoutes(deps, guard, moderators));
+  app.route("/", reviewRoutes(deps));
   app.route("/", accountRoutes(deps, guard));
   app.route("/", appLinkRoutes(deps));
   app.route("/", legalTextRoutes());

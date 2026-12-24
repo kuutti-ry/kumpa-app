@@ -4280,6 +4280,90 @@ signIn.stage.back:
   sv: "Tillbaka"
   machine: { fi: true, sv: true }
 
+signIn.review.open:
+  en: "For app reviewers"
+  description: "The reviewers' way in (#560, ADR-081). Accessibility label of the lock in the top corner of the first signed-out screen and of the bank screen, and the heading of the screen it opens. Apple's and Google's reviewers have no Finnish bank, so the password of the store's review notes turns the phone to the test environment. Not the person's own lock of the app (that is lock.*)."
+  fi: "Sovelluksen tarkastajille"
+  sv: "För appgranskare"
+  machine: { fi: true, sv: true }
+
+signIn.review.why:
+  en: "Apple's and Google's reviewers have no Finnish bank ID. With the password from the review notes, this phone opens Kumpa's test environment, where every person is invented."
+  description: "The reviewers' screen (#560, ADR-081), first paragraph: what the screen is for and what the password does. Said in full, since the stores ask that nothing in an app is hidden or unexplained."
+  fi: "Applen ja Googlen tarkastajilla ei ole suomalaisia pankkitunnuksia. Tarkastusohjeiden salasanalla tämä puhelin avaa Kumpa-sovelluksen testiympäristön, jossa jokainen henkilö on keksitty."
+  sv: "Apples och Googles granskare har inget finskt bank-ID. Med lösenordet från granskningsanteckningarna öppnar den här telefonen Kumpas testmiljö, där alla personer är påhittade."
+  machine: { fi: true, sv: true }
+
+signIn.review.notYou:
+  en: "Not reviewing the app? Go back. Kumpa is used with your own bank ID."
+  description: "The reviewers' screen (#560, ADR-081), second paragraph: for a person who opened it out of curiosity. There is nothing here for them, and no other way in than the bank."
+  fi: "Etkö ole tarkastamassa sovellusta? Palaa takaisin. Kumpa toimii omilla pankkitunnuksillasi."
+  sv: "Granskar du inte appen? Gå tillbaka. Kumpa används med ditt eget bank-ID."
+  machine: { fi: true, sv: true }
+
+signIn.review.password:
+  en: "Review password"
+  description: "The reviewers' screen (#560, ADR-081): label of the one field, for the long password from the store's review notes. Drawn above the field and read as the field's name."
+  fi: "Tarkastussalasana"
+  sv: "Granskningslösenord"
+  machine: { fi: true, sv: true }
+
+signIn.review.submit:
+  en: "Open the test environment"
+  description: "The reviewers' screen (#560, ADR-081): the button under the password field. Dimmed while the field is empty and while the password is being checked."
+  fi: "Avaa testiympäristö"
+  sv: "Öppna testmiljön"
+  machine: { fi: true, sv: true }
+
+signIn.review.wrong:
+  en: "That is not the review password. Check the review notes and try again."
+  description: "The reviewers' screen (#560, ADR-081): the API refused the password. Describes, never blames."
+  fi: "Tämä ei ole tarkastussalasana. Tarkista se tarkastusohjeista ja yritä uudelleen."
+  sv: "Det där är inte granskningslösenordet. Kontrollera granskningsanteckningarna och försök igen."
+  machine: { fi: true, sv: true }
+
+signIn.review.tooMany:
+  en: "Too many tries. Wait a minute and try again."
+  description: "The reviewers' screen (#560, ADR-081): tries are counted per address for a minute (ADR-026 §4), and this one came past the limit, whatever was typed."
+  fi: "Liian monta yritystä. Odota minuutti ja yritä uudelleen."
+  sv: "För många försök. Vänta en minut och försök igen."
+  machine: { fi: true, sv: true }
+
+signIn.review.unavailable:
+  en: "The test environment cannot be opened right now. Try again in a while."
+  description: "The reviewers' screen (#560, ADR-081): the password could not be checked at all, with no network, no answer, or an API that holds no such password."
+  fi: "Testiympäristöä ei voi avata juuri nyt. Yritä hetken päästä uudelleen."
+  sv: "Testmiljön kan inte öppnas just nu. Försök igen om en stund."
+  machine: { fi: true, sv: true }
+
+signIn.review.restart:
+  en: "Close the app and open it again."
+  description: "The reviewers' screen and the test environment's notice (#560, ADR-081): the phone was turned, or turned back, and the app could not restart itself, so the person does it. Rare."
+  fi: "Sulje sovellus ja avaa se uudelleen."
+  sv: "Stäng appen och öppna den igen."
+  machine: { fi: true, sv: true }
+
+signIn.review.notice.title:
+  en: "Test environment"
+  description: "Signed-out screens on a phone the reviewers' password turned to the test environment (#560, ADR-081): title of the card that says so, on the first screen and on the bank screen."
+  fi: "Testiympäristö"
+  sv: "Testmiljö"
+  machine: { fi: true, sv: true }
+
+signIn.review.notice.body:
+  en: "This phone uses Kumpa's test environment. Every person here is invented, and nothing reaches Kumpa itself. Sign in with a test bank user from the review notes."
+  description: "Under the test environment card's title (#560, ADR-081): what it means and how to go on. The test bank users are the identification broker's published ones, named in the stores' review notes."
+  fi: "Tämä puhelin käyttää Kumpa-sovelluksen testiympäristöä. Jokainen henkilö täällä on keksitty, eikä mikään päädy varsinaiseen palveluun. Kirjaudu tarkastusohjeissa mainitulla testipankin käyttäjällä."
+  sv: "Den här telefonen använder Kumpas testmiljö. Alla personer här är påhittade, och ingenting når den riktiga tjänsten. Logga in med en testbanksanvändare från granskningsanteckningarna."
+  machine: { fi: true, sv: true }
+
+signIn.review.notice.leave:
+  en: "Leave the test environment"
+  description: "Button on the test environment card (#560, ADR-081): turns the phone back to Kumpa itself and restarts the app."
+  fi: "Poistu testiympäristöstä"
+  sv: "Lämna testmiljön"
+  machine: { fi: true, sv: true }
+
 settings.session.label:
   en: "Logging out"
   description: "Title of the row under Account in Settings with Log out and Log out everywhere (#35, #511); named for what it holds, it was This device."

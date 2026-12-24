@@ -653,6 +653,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/review/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the reviewers' password
+         * @description For the stores' reviewers, who have no Finnish bank (#560, ADR-081). The app's signed-out screens carry a labelled lock; what is typed there is checked here, by the API the build was made for, against the password this environment holds, and on a yes the app works against the test environment, among invented people, and says so. Nothing is created or looked up: no session, no account, no row. The bank login there is the same as anywhere.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ReviewUnlockRequest"];
+                };
+            };
+            responses: {
+                /** @description It is the password this environment holds. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Validation failed. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description review_refused: not the password this environment holds. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description not_found: this environment holds no reviewers' password. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description rate_limited: too many tries or too many requests from this address (ADR-026 §1, §4); Retry-After is the wait. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/account/email": {
         parameters: {
             query?: never;
@@ -8213,6 +8290,10 @@ export interface components {
             role: components["schemas"]["ModeratorRole"];
             /** Format: date-time */
             expiresAt: string;
+        };
+        ReviewUnlockRequest: {
+            /** @description The password from the store's review notes, as it was typed. */
+            password: string;
         };
         AccountEmailResponse: {
             email: string | null;

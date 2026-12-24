@@ -49,15 +49,16 @@ describe("LegalTextLink", () => {
     },
   );
 
-  it("opens the full text in the phone's own browser on Android, and no sheet", async () => {
+  it("opens the full text in a tab inside the app on Android, and never the phone's browser", async () => {
     jest.replaceProperty(Platform, "OS", "android");
-    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    const outside = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    sheet.mockResolvedValue({ type: "opened" });
     await renderWithTheme(<LegalTextLink kind="terms" />);
     await fireEvent.press(screen.getByRole("link"));
-    expect(open.mock.calls).toEqual([
-      [`${apiBaseUrl()}/legal/terms#terms-${CONSENT_VERSIONS.terms}`],
+    expect(sheet.mock.calls).toEqual([
+      [`${apiBaseUrl()}/legal/terms#terms-${CONSENT_VERSIONS.terms}`, { createTask: false }],
     ]);
-    expect(sheet).not.toHaveBeenCalled();
+    expect(outside).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -72,9 +73,12 @@ describe("LegalTextLink", () => {
       () => sheet.mockResolvedValue({ type: "locked" }),
     ],
     [
-      "Android's browser cannot be opened",
+      "neither Android's tab nor the phone's browser can be opened",
       "android",
-      () => jest.spyOn(Linking, "openURL").mockRejectedValue(new Error("no browser")),
+      () => {
+        sheet.mockRejectedValue(new Error("no tab"));
+        jest.spyOn(Linking, "openURL").mockRejectedValue(new Error("no browser"));
+      },
     ],
   ] as const)("says nothing when %s, and leaves no failure behind", async (_what, os, fail) => {
     jest.replaceProperty(Platform, "OS", os);

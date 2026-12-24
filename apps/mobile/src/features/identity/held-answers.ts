@@ -18,8 +18,9 @@ import { Platform } from "react-native";
  * keystore only, readable while it is unlocked, never in a backup or on
  * another phone, since whom one seeks is a sensitive answer (the maintainer,
  * 18/11/2026, reversing ADR-010 §13's choice of 10/10/2026). They go at the
- * save, at a refusal that lasts and on starting over; an hour after the last
- * answer they can no longer be read, and the next read removes them (the
+ * save, at a refusal that lasts, on starting over and when the phone is
+ * turned to the test environment or back (ADR-081 §4); an hour after the
+ * last answer they can no longer be read, and the next read removes them (the
  * maintainer, 19/11/2026). The web target keeps them in memory.
  *
  * The consent for sensitive answers is no answer to keep for whoever picks the
@@ -227,7 +228,7 @@ export async function takeHeldAnswers(
   return given === undefined ? answers : { ...answers, specialCategory: given };
 }
 
-/** Removes the answers and the consent: a refusal that lasts, starting over, or the save. */
+/** Removes the answers and the consent: a refusal that lasts, starting over, the save, or a turn to the test environment or back. */
 export async function dropHeldAnswers(): Promise<void> {
   consent = null;
   try {

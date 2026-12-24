@@ -265,7 +265,10 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
     // No legal text, no link, nothing asked and nothing sent.
     expect(screen.queryByRole("link")).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(pressables(screen.toJSON() as HostNode)).toHaveLength(2);
+    // The reviewers' lock in the top corner (review/, ADR-081), a label and no
+    // words, then the two ways on.
+    expect(pressables(screen.toJSON() as HostNode)).toHaveLength(3);
+    expect(screen.getByRole("button", { name: "For app reviewers" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Get started" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "I already have an account" })).toBeTruthy();
     noProblems();
