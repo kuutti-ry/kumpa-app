@@ -36,7 +36,7 @@ Bank identification in production is on hold (Telia's production metadata, the c
 ## Open, the maintainer's
 
 - **The button's two settings** (§7), on GitHub and so outside the repository. First, `prod` admits `v*` tags alone, so until `main` is among its refs the button reaches production only when it is started on a `v*` tag (`gh workflow run deploy-button.yml --ref <tag> -f environment=prod`), as the panel's deploy was; started on `main` it stops at the environment's own refusal, having deployed nothing. Second, `prod`'s reviewers: on 2026-12-24 the environment named three people (`superseacat`, `OlliKiljunen`, `juusohe`, read through the API) with self-review allowed, so any of the three could approve a run they had started. The maintainer's rule needs him as the one reviewer. Both are his to set (`infra/README.md`, After bootstrap: GitHub).
-- **The first run.** Made on 2026-12-24, to staging, started on `main` at 0d6a5a9 (run 51641109502): the check admitted the commit, Dokploy took the image by its digest, the first it had been given, and staging came up on it. The button has not run for production.
+- **The first run.** Made on 2026-12-24, to staging, started on `main` at 0d6a5a9 (run 51641109502): the check admitted the commit, Dokploy took the image by its digest and staging came up on it. The button has not run for production.
 - **Bank identification** when it resumes: Telia's production keys and the HMAC key onto the offline medium, `telia_client_id`, and the custody rows (the comment on #25).
 
 ## Alternatives considered

@@ -290,24 +290,28 @@ done
 # build.yml hands on is the digest this run pushed or the one the script
 # verified, and every job that is handed an image is handed that digest.
 build="$here/../workflows/build.yml"
-check "build.yml's image job answers with the digest it pushed or the one it verified" \
-  'grep -q "^      digest: \${{ steps\.push\.outputs\.digest || steps\.reuse\.outputs\.digest }}$" "$build"'
+check "build.yml's image job answers with the digest it pushed, or the one it verified once the retag has succeeded: none for a release the gate refused" \
+  'grep -q -x -F "      digest: \${{ steps.push.outputs.digest || (steps.retag.outcome == '"'success'"' && steps.reuse.outputs.digest) || '"''"' }}" "$build"'
 check "and reads no digest back from a tag" '! grep -q "imagetools" "$build"'
 # Where a line of build.yml stands: its number, or nothing a number matches
 # when it is there twice or not at all.
 line() { grep -n -- "$1" "$build" | cut -d: -f1; }
 asks=$(line '^        run: \.github/scripts/reuse-main-image\.sh check$')
+install=$(line '^      - uses: \./\.github/actions/pnpm$')
 gate=$(line '^        run: pnpm i18n:check --release$')
 login=$(line '^      - name: Log in to GHCR$')
 retags=$(line '^        run: \.github/scripts/reuse-main-image\.sh retag$')
 check "which image a release takes is asked before the release gate, so a rehearsal tag asks it too" \
   '[[ "$asks" =~ ^[0-9]+$ && "$gate" =~ ^[0-9]+$ ]] && [ "$asks" -lt "$gate" ]'
+check "and before the gate's install, so nothing the tag's dependencies run has a say in the answer" \
+  '[[ "$install" =~ ^[0-9]+$ ]] && [ "$asks" -lt "$install" ] && [ "$install" -lt "$gate" ]'
+check "no step of build.yml goes on after it fails: a refusal stays a refusal" '! grep -q "continue-on-error" "$build"'
 check "the registry login comes after the gate, so the check holds no login, and the retag after both" \
   '[[ "$login" =~ ^[0-9]+$ && "$retags" =~ ^[0-9]+$ ]] && [ "$gate" -lt "$login" ] && [ "$login" -lt "$retags" ]'
 check "the check is the step the digest is read from, on every release tag" \
   '[ "$(grep -B8 "^        run: \.github/scripts/reuse-main-image\.sh check$" "$build" | grep -c -F -e "        id: reuse" -e "        if: startsWith(github.ref, '"'refs/tags/v'"')")" -eq 2 ]'
-check "the retag runs only over an image the check took, and is handed the check's digest" \
-  '[ "$(grep -B5 "^        run: \.github/scripts/reuse-main-image\.sh retag$" "$build" | grep -c -F -e "        if: steps.reuse.outputs.reused == '"'true'"'" -e "          DIGEST: \${{ steps.reuse.outputs.digest }}")" -eq 2 ]'
+check "the retag runs only over an image the check took, is handed the check's digest, and is the step the job's answer waits for" \
+  '[ "$(grep -B6 "^        run: \.github/scripts/reuse-main-image\.sh retag$" "$build" | grep -c -x -F -e "        id: retag" -e "        if: steps.reuse.outputs.reused == '"'true'"'" -e "          DIGEST: \${{ steps.reuse.outputs.digest }}")" -eq 3 ]'
 check "staging, production and the release are each handed the image by that digest" \
   '[ "$(grep -c "^      image: ghcr\.io/kuutti-ry/kuutti-api@\${{ needs\.image\.outputs\.digest }}$" "$build")" -eq 3 ]'
 check "and no job of build.yml is handed an image any other way" \
@@ -318,6 +322,8 @@ check "the push is the step the digest is read from, and it does not run over a 
   '[ "$(grep -A2 "^      - name: Push with provenance and SBOM$" "$build" | grep -c -F -e "        id: push" -e "        if: github.event_name == '"'push'"' && steps.reuse.outputs.reused != '"'true'"'")" -eq 2 ]'
 check "a tag's own build does not take the commit's tag, which is main's name for its image" \
   'grep -q -F "            type=sha,prefix=,format=long,enable=\${{ !startsWith(github.ref, '"'refs/tags/'"') }}" "$build" && [ "$(grep -c "type=sha" "$build")" -eq 1 ]'
+check "nor latest, which the metadata action would add for a tag" \
+  '[ "$(grep -A1 -x -F "          flavor: |" "$build" | grep -c -x -F "            latest=false")" -eq 1 ]'
 
 if [ "$failed" -gt 0 ]; then
   echo "$failed failed"
