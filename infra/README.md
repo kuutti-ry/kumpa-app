@@ -396,7 +396,7 @@ Kuutti sends one kind of message, the code that confirms the optional e-mail add
 
 `kumpa.fi` is a second identity of the same shape in `bootstrap/mail.tf` (#703, ADR-072): Easy DKIM as `d=kumpa.fi`, the MAIL FROM `mail.kumpa.fi` with its MX and SPF, in the `kumpa.fi` zone. Since 2026-12-24 every message leaves through it: `MAIL_FROM` is `Kumpa <noreply@kumpa.fi>`, an alias at the Workspace as the first address is, so that a reply reaches a person. The `kuutti.app` identity stays until that name retires (ADR-072 §8).
 
-Staging and production are one account in one region, so they share the identities, the suppression list and the sandbox: production access is granted per account and region, and staging leaves the sandbox with production. SES bills 0.10 USD a thousand messages; the codes are a few a day.
+Staging and production are one account in one region, so they share the identities, the suppression list and production access: AWS grants it per account and region, and granted it on 2026-12-24 (50,000 messages a day, 14 a second), so staging left the sandbox with production. SES bills 0.10 USD a thousand messages; the codes are a few a day.
 
 In this order, maintainer only:
 
@@ -417,14 +417,14 @@ In this order, maintainer only:
 
 3. **The environments.** Merging applies `envs/staging` (the statement and the parameter), and the deploy after it reads `MAIL=ses` at boot; production follows at its next release tag. A send before step 2 is done answers 503 `mail_unavailable`, writes nothing, and logs `email code not sent` with the SDK's error name: `MessageRejected` while the domain is unverified, `MailFromDomainNotVerifiedException` while its MAIL FROM is.
 
-**The sandbox.** Until AWS grants production access, SES delivers only to verified identities (an address, or any address of a verified domain), at most 200 messages a day and one a second; a code for anybody else is refused (`MessageRejected`) and answered 503. To try it on staging, list an address of your own in `MAIL_TESTERS` (Staging's testers, below) and verify it for the while. It is a personal address, so it never enters the code; the identity is made and removed from your own session:
+**Out of the sandbox since 2026-12-24.** A new SES account delivers only to verified identities (an address, or any address of a verified domain), at most 200 messages a day and one a second, and refuses a code for anybody else (`MessageRejected`, answered 503). AWS granted this account production access on 2026-12-24, so SES delivers to any address, and whom an environment may mail is its role's. To try it on staging, list an address of your own in `MAIL_TESTERS` (Staging's testers, below); it needs no identity of its own any more. In a new account or region the sandbox stands again, and a tester's address is verified there for the while. It is a personal address, so it never enters the code; the identity is made and removed from your own session:
 
 ```sh
 aws sesv2 create-email-identity --email-identity <your address>   # SES mails a link: follow it
 aws sesv2 delete-email-identity --email-identity <your address>   # when done
 ```
 
-Then give the address in the app on staging and type the code. The message's `Authentication-Results` header shows `dkim=pass header.d=kumpa.fi`, `spf=pass smtp.mailfrom=mail.kumpa.fi` and `dmarc=pass`. In the sandbox SES can also check the sender's permission against the recipient's identity, which `SesSendAsNoreply` does not name: if the log line says `AccessDeniedException` although the address is verified and listed, that is the cause, and the identity's mail is proved from your own session instead until production access:
+Then give the address in the app on staging and type the code. The message's `Authentication-Results` header shows `dkim=pass header.d=kumpa.fi`, `spf=pass smtp.mailfrom=mail.kumpa.fi` and `dmarc=pass`. In the sandbox SES could also check the sender's permission against the recipient's identity, which `SesSendAsNoreply` does not name: a log line of `AccessDeniedException` for an address verified and listed was that, and production access ended it. An identity's mail can still be proved from your own session, apart from the API:
 
 ```sh
 aws sesv2 send-email --from-email-address noreply@kumpa.fi --destination ToAddresses=<your address> \
@@ -445,9 +445,9 @@ gh variable set MAIL_TESTERS --body '["you@example.fi", "*@example.fi"]'
 gh run rerun "$(gh run list --workflow infra.yml --branch main --event push --limit 1 --json databaseId --jq '.[0].databaseId')"
 ```
 
-It is a repository variable, not the `staging` environment's, because the plan job has no environment and must read the list the apply reads. IAM compares the addresses case for case, so list each as its tester types it in the app. The list is not secret: the repository is public, the plan and apply steps' logs show it, and so does a pull request's plan comment whenever the role's policy changes, so list only addresses their owners agree to show, or a pattern. A shorter list and the same re-run take a tester out; `gh variable delete MAIL_TESTERS` and the re-run close staging again. Before asking AWS for production access, read the list back (`gh variable get MAIL_TESTERS`): out of the sandbox, it is what keeps staging closed.
+It is a repository variable, not the `staging` environment's, because the plan job has no environment and must read the list the apply reads. IAM compares the addresses case for case, so list each as its tester types it in the app. The list is not secret: the repository is public, the plan and apply steps' logs show it, and so does a pull request's plan comment whenever the role's policy changes, so list only addresses their owners agree to show, or a pattern. A shorter list and the same re-run take a tester out; `gh variable delete MAIL_TESTERS` and the re-run close staging again. Since 2026-12-24 the account is out of the sandbox, so the list is what keeps staging closed: read it back (`gh variable get MAIL_TESTERS`) before changing it.
 
-**Production access**, once for the account and region, before the first release: the maintainer's request, which AWS reviews, usually within a day, and may ask more about in the support case it opens.
+**Production access** is asked once for an account and region: the maintainer's request, which AWS reviews, usually within a day, and may ask more about in the support case it opens. For this account it was asked and granted on 2026-12-24 (#196). The command and the answers stay here for a new account or region, and for a higher quota:
 
 ```sh
 aws sesv2 put-account-details --production-access-enabled --mail-type TRANSACTIONAL \

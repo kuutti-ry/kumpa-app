@@ -36,6 +36,16 @@ import { checkPhotoFetches, queueReadRule } from "./automatic.ts";
 // came before is written straight into the test's transaction, except the
 // queue's reads, which live in the app's memory and come through the route.
 
+// Thirty reads of the queue through the route take a second or less, here
+// and in CI. In PR #818's compose job (24/12/2026) every such read took about
+// 420 ms for a minute, where main's run an hour earlier took 25: four of these
+// tests ran 12 to 15 seconds and one ran out of the default 15, while every
+// other file but one ran as usual. The cause was not found: the job keeps the
+// last hundred lines of the database's log, and neither the suite under
+// coverage nor a burst of CREATE and DROP DATABASE beside these tests brought
+// it back on a laptop. So this file's tests have a minute.
+vi.setConfig({ testTimeout: 60_000 });
+
 /** 12:00 in Finland, one Friday. */
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
