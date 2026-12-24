@@ -9,10 +9,11 @@
 # - main's Build run for the commit ended green: staging runs these bytes and
 #   its /health said so.
 # - The image under the commit's tag is the one build.yml attested from
-#   refs/heads/main at this very commit. A pull request's own copy of build.yml
-#   can push any tag (docs/architecture/delivery.md, Open); its attestation
-#   names another ref and another commit. The answer is the attested digest,
-#   so a tag moved while the run waits for its approval changes nothing.
+#   refs/heads/main at this very commit (attested-digest.sh, which a release's
+#   retag asks too). A pull request's own copy of build.yml can push any tag
+#   (docs/architecture/delivery.md, Open); its attestation names another ref
+#   and another commit. The answer is the attested digest, so a tag moved
+#   while the run waits for its approval changes nothing.
 #
 # - It answers with the starter too. deploy-button.yml runs its later jobs
 #   only for that person, so a re-run of one job by somebody else, which
@@ -65,16 +66,8 @@ read -r state result url <<<"$run"
 [ "$state" = completed ] || refuse "Build is $state for $short, so staging does not run it yet: $url"
 [ "$result" = success ] || refuse "Build ended in $result for $short; a commit goes on from a green Build: $url"
 
-# --limit: gh reads thirty attestations of a digest unless told otherwise, and
-# anybody who can run a workflow here can attest main's digest from a branch
-# as often as they like; with main's own among the unread, this would refuse.
-digest=$(gh attestation verify "oci://$IMAGE:$COMMIT_SHA" --repo "$REPOSITORY" \
-  --signer-workflow "$REPOSITORY/.github/workflows/build.yml" \
-  --source-ref refs/heads/main --source-digest "$COMMIT_SHA" \
-  --limit 1000 --format json \
-  --jq '[.[].verificationResult.statement.subject[].digest.sha256] | unique | if length == 1 then .[0] else empty end') ||
-  refuse "no attestation says build.yml made $IMAGE:$COMMIT_SHA from this commit of main"
-[[ "$digest" =~ ^[0-9a-f]{64}$ ]] || refuse "the attestation of $IMAGE:$COMMIT_SHA does not name one digest"
+# It says why itself when it refuses.
+digest=$("$(dirname "$0")/attested-digest.sh") || exit 1
 
 {
   echo "image=$IMAGE@sha256:$digest"
