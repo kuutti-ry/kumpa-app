@@ -110,8 +110,15 @@ for path in WORKFLOWS:
                 problems.append(f"{name}/{job_id}: {uses} is not pinned to a commit SHA")
 
 # Saiga's fetch (scripts/fonts.ts, `pnpm fonts`), its token, its repository,
-# its cache. check-fonts.ts, the guard, is another script.
-SAIGA = re.compile(r"FONTS_TOKEN|kuutti-app-fonts|kuutti-fonts|pnpm (?:run )?fonts\b|(?<![\w-])fonts\.ts(?! --self-test)")
+# its cache. The repository is kumpa-app-fonts since the rename of 16/11/2026,
+# and GitHub still redirects the name it had before, so both are refused;
+# check-workflow-permissions.test.sh holds the first to scripts/saiga.json.
+# In any case of letters: GitHub reads a secret's name and a repository's
+# without regard to it. check-fonts.ts, the guard, is another script.
+SAIGA = re.compile(
+    r"FONTS_TOKEN|kumpa-app-fonts|kuutti-app-fonts|kuutti-fonts|pnpm (?:run )?fonts\b|(?<![\w-])fonts\.ts(?! --self-test)",
+    re.IGNORECASE,
+)
 for path in [*WORKFLOWS, *sorted((ROOT.parent / "actions").glob("*/action.yml"))]:
     for number, line in enumerate(path.read_text().splitlines(), 1):
         if SAIGA.search(line):
