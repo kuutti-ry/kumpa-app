@@ -84,6 +84,26 @@ jobs:
             echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           } >> "$GITHUB_OUTPUT"
 
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Which image a release takes: the one this workflow attested from main
+      # at this commit, by its digest. Any other image under the commit's tag
+      # stops the release, and so does none at all while main is still
+      # building it; only a commit main never built is built here. Asked
+      # before the release gate and changing nothing, so that a rehearsal tag,
+      # which the gate stops, has asked it too. It needs no login: the image
+      # is public, and so are a public repository's attestations and workflow
+      # runs (GitHub's REST reference, List attestations and List workflow
+      # runs for a workflow), so the job holds no scope for it.
+      - name: Which image a release takes
+        id: reuse
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_SHA: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: .github/scripts/reuse-main-image.sh check
+
       # A release carries no Finnish text that is still machine-translated (#13,
       # rules/i18n.md). Checked here, before anything is tagged: a refused
       # release must not leave a vX.Y.Z image behind, and the production deploy
@@ -94,8 +114,6 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         run: pnpm i18n:check --release
 
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
       - name: Log in to GHCR
         if: github.event_name == 'push'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -104,22 +122,15 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # A release tag on a commit that main built: retag, do not rebuild. Only
-      # the image this workflow attested from main at this commit, by its
-      # digest; any other image under the commit's tag stops the release, and
-      # so does none at all while main is still building it. Reading a public
-      # repository's attestations and workflow runs takes no scope (GitHub's
-      # REST reference, List attestations and List workflow runs for a
-      # workflow), so the job holds none for it.
+      # A release tag on a commit that main built: retag, do not rebuild. The
+      # image is the one the check above took, named by its digest, so a tag
+      # moved since then changes nothing.
       - name: Reuse the image main built for this commit
-        id: reuse
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.reuse.outputs.reused == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-          COMMIT_SHA: ${{ github.sha }}
-          REPOSITORY: ${{ github.repository }}
-        run: .github/scripts/reuse-main-image.sh
+          DIGEST: ${{ steps.reuse.outputs.digest }}
+        run: .github/scripts/reuse-main-image.sh retag
 
       - name: Image tags
         id: meta
