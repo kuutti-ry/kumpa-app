@@ -205,10 +205,12 @@ name: A newcomer answers four questions before the bank, keeps them over a resta
     timeout: 15000
 - assertVisible: "Kumpa does not keep your name or your identity code from the bank\\..*|Kumpa ei tallenna pankilta saatua nimeäsi eikä henkilötunnustasi\\..*|Kumpa sparar inte ditt namn eller din personbeteckning från banken\\..*"
 # The bank's button, with nothing before it left to tap (before-sign-in.yaml).
+# One attempt at the bank, which carries the consent given above.
 - runFlow:
     file: ../common/bank-login.yaml
     env:
       PERSONA: Otto Ahonen
+      KEEP_BANK_PAGE: "true"
 
 # After the bank the terms are recorded, so no welcome step comes; a friend's
 # invitation code, offered once and counting no step, is skipped (#107; using

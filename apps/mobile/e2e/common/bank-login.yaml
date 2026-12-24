@@ -4,78 +4,11 @@
 # refusal, which is what the refusal flows assert on. The persona is named as the
 # mock bank's page names them (packages/db/src/seed/personas.ts, given + family).
 # No env header: a default there would override the PERSONA a caller passes.
-# The page opens inside the app (ADR-080): on Android in a tab of the phone's
-# browser, Chrome (#560), and on iOS in Safari's sheet (#796). Maestro reads
-# and taps either as it does the app's own screens.
+# The page opens inside the app (open-bank-page.yaml), and Maestro reads and taps
+# it as it does the app's own screens.
 appId: fi.kumpa
 ---
-# The sign-in button, or after a refusal that may pass the same button saying
-# "Try again" (#466), or the first screen's I already have an account, or the
-# terms (#681, ADR-010 §22) on a phone that has not recorded the current wordings.
-- extendedWaitUntil:
-    visible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med din bank|Try again|Yritä uudelleen|Försök igen|I already have an account|Minulla on jo tili|Jag har redan ett konto|Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
-    timeout: 15000
-# The first screen and the terms when they come (before-sign-in.yaml), at the
-# top of each try. Then the button: a tap that lands while the screen still
-# settles is lost, so it is tapped again while the button is still there;
-# never once the browser is open. A fresh Chrome greets the first page with
-# its own screens, a moment after the page: wait for either, the page by its
-# heading. On a phone that has not recorded the wordings, the button after a
-# refusal leads back to the terms (#418, #681): they are tapped
-# through and the bank opened within the same try.
-- retry:
-    maxRetries: 2
-    commands:
-      - runFlow: before-sign-in.yaml
-      - runFlow:
-          when:
-            visible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med din bank|Try again|Yritä uudelleen|Försök igen"
-          commands:
-            - tapOn: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med din bank|Try again|Yritä uudelleen|Försök igen"
-      - extendedWaitUntil:
-          visible: "Mock bank|Continue|Jatka|Fortsätt|Use without an account|Accept & continue|Don't allow|No thanks|Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
-          timeout: 20000
-      - runFlow: before-sign-in.yaml
-      - runFlow:
-          when:
-            true: ${output.beforeSignIn}
-          commands:
-            - tapOn: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med din bank"
-            - extendedWaitUntil:
-                visible: "Mock bank|Continue|Jatka|Fortsätt|Use without an account|Accept & continue|Don't allow|No thanks"
-                timeout: 20000
-# Past Chrome's first-use screens, the most private answer each time: its
-# welcome (without an account) and its questions (notifications, sync); and a
-# busy emulator's "not responding", waited for (never closed: it may be ours).
-# A bounded loop, so our own Continue button can never trap it.
-# They come on a browser's first page only, and asking `visible` of what is not
-# there costs 7 s (README). Chrome's welcome comes before the page and its
-# questions after a tap in the loop, so on Android their absence is asked as
-# `notVisible`, in half a second. Safari's sheet inside the app has no such
-# screens, on a new simulator's first page either (#796), so on iOS nothing is
-# asked.
-- evalScript: ${output.browserFirstUse = true}
-- runFlow:
-    when:
-      platform: Android
-      notVisible: "Continue|Jatka|Fortsätt|Use without an account|Accept & continue|Don't allow|No thanks|Wait"
-    commands:
-      - evalScript: ${output.browserFirstUse = false}
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - evalScript: ${output.browserFirstUse = false}
-- runFlow:
-    when:
-      true: ${output.browserFirstUse}
-    commands:
-      - repeat:
-          times: 6
-          while:
-            visible: "Continue|Jatka|Fortsätt|Use without an account|Accept & continue|Don't allow|No thanks|Wait"
-          commands:
-            - tapOn: "Continue|Jatka|Fortsätt|Use without an account|Accept & continue|Don't allow|No thanks|Wait"
+- runFlow: open-bank-page.yaml
 # One button per persona, whose accessible name is the person's name followed by
 # the note under it, and above the cards a short one with the name alone, all of
 # them in view without scrolling (#226). Each is asked for by a text the other
@@ -90,7 +23,18 @@ appId: fi.kumpa
 # once, before the first try: asking for what is not there costs 7 s (README).
 # Otherwise the card is, brought to the middle of the page first, far from the
 # edge, and read again after each swipe. A try that did not get through is
-# followed by one at the card.
+# followed by one at the card, on Android on a page opened anew: the tab is
+# closed with Chrome's cross and the bank's button pressed again. The tab may
+# hand Maestro a page that lacks the card altogether, though it is drawn, and
+# goes on doing so: one sign-in in CI scrolled that page to its end and spent all
+# three tries on it (24/12/2026). The cross is Chrome's own, no part of the page,
+# and is known by its id, the same in every language. If it is not there, the app
+# has taken the tab and the try only waits. Safari's sheet has shown no such
+# page, so on iOS a later try stays on the one that is open. So does a newcomer's
+# on Android: a page opened anew is another attempt, and the consent for sensitive
+# answers given before the bank goes with one attempt alone (ADR-010 §22), so the
+# app would ask for it again after the bank. onboarding.yaml passes
+# KEEP_BANK_PAGE.
 # The people of Iida's queue have no short button: a caller who signs in as one
 # (short-pool.yaml) passes PERSONA_ON_CARD, a plain condition, which asks
 # nothing of the screen and costs the others no time (README).
@@ -109,9 +53,22 @@ appId: fi.kumpa
 # Back in the app: a refusal, home, or an onboarding step, known by its
 # heading, none numbered after the bank (#581, #681).
 - waitForAnimationToEnd
+- evalScript: ${output.bankTry = 0}
 - retry:
     maxRetries: 2
     commands:
+      - evalScript: ${output.bankTry = output.bankTry + 1}
+      - runFlow:
+          when:
+            platform: Android
+            true: ${output.bankTry > 1 && (KEEP_BANK_PAGE || false) != 'true'}
+            visible:
+              id: "com.android.chrome:id/close_button"
+          commands:
+            - tapOn:
+                id: "com.android.chrome:id/close_button"
+            - runFlow: open-bank-page.yaml
+            - waitForAnimationToEnd
       - runFlow:
           when:
             true: ${!output.personaOnCard}
