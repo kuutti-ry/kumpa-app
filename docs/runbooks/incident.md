@@ -45,7 +45,7 @@ If the maintainer cannot be reached, nobody can take the API down or rotate a ke
    - **The vulnerability**, if there is one: a draft security advisory through the form in `SECURITY.md`, which only the repository's admins see. It says what is broken and how it is fixed, never an account id, a log line or a key value: an advisory is published once the fix is out (`SECURITY.md`, Disclosure).
 
    For an outage with no personal data and no secret in it, an ordinary issue is the whole record. Account ids, key names and log lines never go into an issue.
-3. If an alarm started it, run its row in `alerts.md` (the photo-budget alarm: Scraping and floods, below), then `curl -sS https://api.<env>.kuutti.app/health` (prod: `https://api.kuutti.app/health`).
+3. If an alarm started it, run its row in `alerts.md` (the photo-budget alarm: Scraping and floods, below), then `curl -sS https://api.<env>.kuutti.app/health` (prod: `https://api.kumpa.fi/health`).
 4. Pick the severity. For S1, call the second person now and tell the chair.
 5. Ask: could personal data of real people be involved? Production only. If yes, the clock runs from step 1; see "The Data Protection Ombudsman".
 6. Keep the evidence before changing anything. Take a database snapshot before a repair touches the database (Evidence, below); never delete a log group or a session log.
@@ -55,7 +55,7 @@ If the maintainer cannot be reached, nobody can take the API down or rotate a ke
 
 ### One person
 
-From the person's page in the panel (`/accounts/<id>`, reached by account id only; `https://admin.staging.kuutti.app` on staging, `https://admin.kuutti.app` in production from #25): Sanctions. A suspension or a ban ends every app session of the identity's accounts and every panel session of the identity in the same transaction, and their photos stop being served to anybody at once; URLs already signed still work for up to fifteen minutes (ADR-024 §4 and §6). A suspension ends at the start of a day you pick, at most 366 days ahead; the night job `end-suspensions` lifts it. A ban, its lift and its review are an admin's; a review is by somebody other than who applied it. A member of staff cannot be sanctioned in the panel: the maintainer revokes the role first (Sessions, below).
+From the person's page in the panel (`/accounts/<id>`, reached by account id only; `https://admin.staging.kuutti.app` on staging, `https://admin.kumpa.fi` in production from #25): Sanctions. A suspension or a ban ends every app session of the identity's accounts and every panel session of the identity in the same transaction, and their photos stop being served to anybody at once; URLs already signed still work for up to fifteen minutes (ADR-024 §4 and §6). A suspension ends at the start of a day you pick, at most 366 days ahead; the night job `end-suspensions` lifts it. A ban, its lift and its review are an admin's; a review is by somebody other than who applied it. A member of staff cannot be sanctioned in the panel: the maintainer revokes the role first (Sessions, below).
 
 ### Sessions
 

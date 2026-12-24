@@ -32,15 +32,15 @@ variable "dokploy_version" {
 }
 
 variable "domain" {
-  description = "The project domain, the one the configuration names: the API's parameters, the bank's callback, the panel's API origin and the outputs. Its hosted zone is declared in infra/bootstrap. The hosts answer under extra_domains as well (ADR-072)."
+  description = "The project domain, the one the configuration names: the API's parameters, the bank's callback, the panel's API origin and the outputs. kumpa.fi, the app's name, since 2026-12-24 (ADR-072 §7, the maintainer's word); kuutti.app before it. Its hosted zone is declared in infra/bootstrap. The hosts answer under extra_domains as well."
   type        = string
-  default     = "kuutti.app"
+  default     = "kumpa.fi"
 }
 
 variable "extra_domains" {
-  description = "Domains every host also answers under, beside domain (#703, ADR-072): kumpa.fi, the app's name, until no installed build calls kuutti.app. Each one's hosted zone is declared in infra/bootstrap; each is also a domain the box may send mail from (modules/compute). Nothing in the configuration names them yet: the switch is its own change."
+  description = "Domains every host also answers under, beside domain (#703, ADR-072): kuutti.app, production's first name until 2026-12-24, until no installed build calls it (§8). Each one's hosted zone is declared in infra/bootstrap; each is also a domain the box may send mail from (modules/compute). Nothing in the configuration names them."
   type        = list(string)
-  default     = ["kumpa.fi"]
+  default     = ["kuutti.app"]
 }
 
 variable "alert_email" {
@@ -52,13 +52,13 @@ variable "alert_email" {
 variable "admin_app_url" {
   description = "Where the staff login returns to and the moderation panel lives (#49, ADR-006): /kuutti/prod/admin-app-url. The panel's own host, static behind CloudFront (CLAUDE.md); must be https in production."
   type        = string
-  default     = "https://admin.kuutti.app"
+  default     = "https://admin.kumpa.fi"
 }
 
 variable "cors_allowed_origins" {
   description = "Browser origins the API answers (rule 8: the admin panel and the public site only), comma separated: /kuutti/prod/cors-allowed-origins. The panel's origin must be here or its preflight fails: both of its names while it has two (ADR-072)."
   type        = string
-  default     = "https://admin.kuutti.app,https://admin.kumpa.fi"
+  default     = "https://admin.kumpa.fi,https://admin.kuutti.app"
 }
 
 variable "telia_client_id" {

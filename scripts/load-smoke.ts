@@ -125,7 +125,8 @@ import { PhotoList } from "../packages/schema/src/media.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const STAGING = "https://api.staging.kuutti.app";
-const PRODUCTION = "api.kuutti.app";
+/** Production's API, by the app's name and by the one before it (ADR-072). */
+const PRODUCTION = new Set(["api.kumpa.fi", "api.kuutti.app"]);
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /** Hard caps: a flag may ask for less, never for more. */
@@ -465,8 +466,8 @@ function targetOf(raw: string): { target: URL; kind: Kind } {
   if (target.pathname !== "/" || target.search || target.hash) {
     throw new Error("--target is the API's origin alone, with no path");
   }
-  if (target.hostname === PRODUCTION) {
-    throw new Error(`${PRODUCTION} is production: the load smoke never runs there`);
+  if (PRODUCTION.has(target.hostname)) {
+    throw new Error(`${target.hostname} is production: the load smoke never runs there`);
   }
   if (LOOPBACK.has(target.hostname) && /^https?:$/.test(target.protocol)) {
     return { target, kind: "local" };
@@ -1511,6 +1512,10 @@ async function selfTest(): Promise<never> {
     [
       ["--target", "https://API.kuutti.app/"],
       "api.kuutti.app is production: the load smoke never runs there",
+    ],
+    [
+      ["--target", "https://api.kumpa.fi", "--confirm-staging"],
+      "api.kumpa.fi is production: the load smoke never runs there",
     ],
     [
       ["--target", "http://api.staging.kuutti.app", "--confirm-staging"],

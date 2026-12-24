@@ -32,14 +32,15 @@ env="${1:?usage: dokploy-setup.sh <staging|prod>}"
 for tool in curl jq aws; do command -v "$tool" >/dev/null || { echo "$tool is not installed" >&2; exit 1; }; done
 
 case "$env" in
-  staging) app_env=staging; sub=staging. ;;
-  prod)    app_env=production; sub= ;;
+  staging) app_env=staging; sub=staging.; first=kuutti.app; second=kumpa.fi ;;
+  prod)    app_env=production; sub=; first=kumpa.fi; second=kuutti.app ;;
   *) echo "environment must be staging or prod" >&2; exit 2 ;;
 esac
-# kuutti.app first: it is the name the configuration and deploy.yml use until
-# the switch (ADR-072).
-api_hosts=("api.${sub}kuutti.app" "api.${sub}kumpa.fi")
-dokploy_hosts=("dokploy.${sub}kuutti.app" "dokploy.${sub}kumpa.fi")
+# The first name is the one the configuration and deploy.yml use (ADR-072
+# §7): kumpa.fi in production since its names moved on 2026-12-24, kuutti.app
+# on staging until its own switch.
+api_hosts=("api.${sub}${first}" "api.${sub}${second}")
+dokploy_hosts=("dokploy.${sub}${first}" "dokploy.${sub}${second}")
 dokploy_host=${dokploy_hosts[0]}
 
 # Staging and production share the account, so Run Command would take either

@@ -11,11 +11,11 @@ There is no rotation calendar. Rotate when a value may have been seen by someone
 - Sign in: `pnpm aws:login`. For `gh`, an owner's login (environment secrets need admin rights on the repository).
 - No merges to `main` while you rotate on staging. Every merge deploys staging (`build.yml` → `deploy.yml`) and so restarts the API with whatever SSM holds at that moment. Production deploys only from a `v*` tag.
 - The API reads its parameters once, at boot (`loadConfig` in `apps/api/src/lib/config.ts`). A changed parameter does nothing until the API restarts.
-- **Restart** means: redeploy the `api` application from Dokploy (`https://dokploy.staging.kuutti.app`, prod `https://dokploy.kuutti.app`; the admin login; `infra/README.md`, After the first apply). Re-running `main`'s latest `build.yml` run also redeploys staging (the `gh run rerun` command is in `infra/README.md`, Admin panel, step 4), but it rebuilds everything and publishes an update as well.
+- **Restart** means: redeploy the `api` application from Dokploy (`https://dokploy.staging.kuutti.app`, prod `https://dokploy.kumpa.fi`; the admin login; `infra/README.md`, After the first apply). Re-running `main`'s latest `build.yml` run also redeploys staging (the `gh run rerun` command is in `infra/README.md`, Admin panel, step 4), but it rebuilds everything and publishes an update as well.
 - **Check after a restart:**
 
   ```sh
-  curl -fsS https://api.<env>.kuutti.app/health | jq '{status, db, migrations, commit}'   # prod: https://api.kuutti.app
+  curl -fsS https://api.<env>.kuutti.app/health | jq '{status, db, migrations, commit}'   # prod: https://api.kumpa.fi
   aws logs tail /kuutti/<env>/api --since 10m | grep -E 'bank identification|"media"|error reporting'
   ```
 
@@ -212,7 +212,7 @@ UPDATE admin_session SET revoked_at = now() WHERE revoked_at IS NULL;
 
 One API key, `DOKPLOY_TOKEN`, the admin's, in the GitHub environments `staging` (and `prod`).
 
-**Steps.** In Dokploy (`https://dokploy.staging.kuutti.app`, prod `https://dokploy.kuutti.app`), signed in as the admin, Settings, Profile: generate a new API key. Then, as a repository admin (`gh secret set` prompts for the value; never paste it into a command line):
+**Steps.** In Dokploy (`https://dokploy.staging.kuutti.app`, prod `https://dokploy.kumpa.fi`), signed in as the admin, Settings, Profile: generate a new API key. Then, as a repository admin (`gh secret set` prompts for the value; never paste it into a command line):
 
 ```sh
 gh secret set DOKPLOY_TOKEN --env staging            # the admin's key
@@ -358,7 +358,7 @@ V=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n') && aws ssm put-paramet
 
 Then redeploy. Should SSM take the value and the store refuse it, do not run it again (SSM refuses a second first write): put SSM's value into the store with the `put-key` above, its `--value` read by `aws ssm get-parameter --name /kuutti/<env>/origin-secret --with-decryption --query Parameter.Value --output text`.
 
-**Check.** `curl -s https://api.<env>.kuutti.app/health` (production `https://api.kuutti.app/health`) says `"originProof":"valid"` after each step. `wrong` means the store and SSM disagree. `missing` means the function sent nothing: the store has no key, the function is not attached, or its read failed.
+**Check.** `curl -s https://api.<env>.kuutti.app/health` (production `https://api.kumpa.fi/health`) says `"originProof":"valid"` after each step. `wrong` means the store and SSM disagree. `missing` means the function sent nothing: the store has no key, the function is not attached, or its read failed.
 
 **What breaks meanwhile:** nothing, if the steps keep their order. If the API is left in `cloudfront` mode with a value the store no longer sends, every request has no address, and they share one bucket until the two agree again.
 
@@ -400,7 +400,7 @@ unset new old
 **Check.** A wrong password is refused where a password is held, and the route is not there where none is:
 
 ```sh
-curl -s -o /dev/null -w '%{http_code}\n' -X POST https://api.<env>.kuutti.app/review/unlock -H 'content-type: application/json' -d '{"password":"not-it"}'   # prod: https://api.kuutti.app
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://api.<env>.kuutti.app/review/unlock -H 'content-type: application/json' -d '{"password":"not-it"}'   # prod: https://api.kumpa.fi
 ```
 
 `403` with a password held, `404` with none. The lock itself is the other check: on a build that names the test environment, the password of the notes turns the phone (`docs/runbooks/store-review.md`).
