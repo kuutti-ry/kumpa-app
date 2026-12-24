@@ -169,6 +169,14 @@ JSON
 
 `actor_id` 5 is the built-in repository admin role. Check: a member with write access and no bypass is refused when pushing `v0.0.0-test`, with the rule named in the error.
 
+**Immutable releases.** Once a release is published, nobody adds, replaces or removes a file of it or moves its tag, an admin included, and GitHub signs a statement of its tag, its commit and its files' digests. On since 2026-12-24:
+
+```sh
+gh api -X PUT repos/kuutti-ry/kumpa-app/immutable-releases
+```
+
+Check: `gh api repos/kuutti-ry/kumpa-app/immutable-releases` shows `enabled` true, and `gh release verify <tag>` reads a release's statement. It takes hold when a release is published and a draft stays free, so a release from before is set to draft and published again (`gh release edit <tag> --draft`, then `--draft=false`; its page and files answer 404 in between). A published release's title and notes can still be edited and the release deleted, but its tag name is never free again: a `v*` release published by mistake costs that version, and a wrong file in a copy of libvips' sources costs that copy's name, which is why that one is looked at as a draft first (`apps/api/notices/README.md`). Scorecard's Signed-Releases check (`scorecard.yml`) looks at the last five releases, those with files alone, and counts an immutable one as it counts one with a provenance file; no file is signed with a key of ours.
+
 **Code scanning, secret scanning, Actions allow-list:**
 
 ```sh
