@@ -12,13 +12,16 @@ executionOrder:
   flowsOrder:
     # Refused at the bank, and the two it lets in: Siiri at 99, Eetu at 18.
     - The bank login refuses the banned, the recently deleted and those under 18, and lets in 18 and 99
+    # Kerttu: second, so that no cut of CI's puts her first on a fresh phone, where
+    # the terms come before the bank and not on the welcome step the flow is for.
+    # kids-labels right after her: it signs her in, her terms accepted by then.
+    - A person who accepted an older wording of the terms is asked for the current one, and nothing else is asked again
+    - Once there are kids, the future-kids answers read want more, no more, not sure anymore
+    # Siiri again, and a label after non-binary.
     - At 99 the age window starts at 94 to 99 and neither end can leave the bounds
     - A label chosen after non-binary shows on the card after the gender
     # Otto, new.
     - A newcomer answers four questions before the bank, keeps them over a restart, and is taken through the rest one question per screen
-    # Kerttu, and kids-labels on from her to Sanna.
-    - A person who accepted an older wording of the terms is asked for the current one, and nothing else is asked again
-    - Once there are kids, the future-kids answers read want more, no more, not sure anymore
     # Sanna: her profile and photos, the later fields, the deal-breakers, home,
     # Settings, the app's lock, the sign-in links, and logging out everywhere last.
     - The card reads down one scroll, its photos between her own words and the rest at its end, but nothing soft
