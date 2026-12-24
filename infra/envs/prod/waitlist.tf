@@ -93,6 +93,13 @@ data "archive_file" "waitlist" {
   }
 }
 
+# The function has no variables of its own, and never gets one (#819). Lambda
+# decrypts them with the caller's rights, and the role CI plans with may not
+# decrypt (bootstrap's ci_plan_deny_data, ADR-001): it reads none, so every
+# plan would offer to add them again and a real change would hide behind that
+# line. The code finds its tables by the function's name, which the runtime
+# gives it: the list under that name, the challenges under it with
+# "-challenges" (waitlist/test_tables.py holds both to this file).
 resource "aws_lambda_function" "waitlist" {
   function_name    = local.waitlist_name
   role             = aws_iam_role.waitlist.arn
@@ -102,13 +109,6 @@ resource "aws_lambda_function" "waitlist" {
   filename         = data.archive_file.waitlist.output_path
   source_code_hash = data.archive_file.waitlist.output_base64sha256
   timeout          = 8
-
-  environment {
-    variables = {
-      WAITLIST_TABLE      = aws_dynamodb_table.waitlist["signups"].name
-      WAITLIST_CHALLENGES = aws_dynamodb_table.waitlist["challenges"].name
-    }
-  }
 }
 
 resource "aws_apigatewayv2_api" "waitlist" {

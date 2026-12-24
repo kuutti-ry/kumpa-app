@@ -12,6 +12,13 @@ LIFETIME_SECONDS = 600
 MAX_NUMBER = 20_000
 
 
+def table():
+    # The challenges are in the table of the function's own name, which the
+    # runtime gives it, with this ending: the function has no variables
+    # (waitlist.tf).
+    return os.environ["AWS_LAMBDA_FUNCTION_NAME"] + "-challenges"
+
+
 def binding(token, email, locale, salt):
     data = "\0".join((email, locale, salt)).encode("utf-8")
     return hmac.new(token.encode("ascii"), data, hashlib.sha256).hexdigest()
@@ -27,7 +34,7 @@ def issue(client, email, locale):
     salt = secrets.token_hex(16)
     challenge = work_hash(salt, secrets.randbelow(MAX_NUMBER + 1))
     client.put_item(
-        TableName=os.environ["WAITLIST_CHALLENGES"],
+        TableName=table(),
         Item={
             "token": {"S": token},
             "binding": {"S": binding(token, email, locale, salt)},
@@ -56,7 +63,7 @@ def verify(client, encoded, email, locale):
 
     # Returning the deleted row makes even concurrent attempts single use.
     issued = client.delete_item(
-        TableName=os.environ["WAITLIST_CHALLENGES"],
+        TableName=table(),
         Key={"token": {"S": token}},
         ReturnValues="ALL_OLD",
     ).get("Attributes")

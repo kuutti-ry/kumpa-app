@@ -162,7 +162,9 @@ def save(client, email, locale):
     now = datetime.now(UTC).replace(microsecond=0)
     try:
         client.put_item(
-            TableName=os.environ["WAITLIST_TABLE"],
+            # The list is the table of the function's own name, which the
+            # runtime gives it: the function has no variables (waitlist.tf).
+            TableName=os.environ["AWS_LAMBDA_FUNCTION_NAME"],
             Item={
                 "email": {"S": email},
                 "locale": {"S": locale},
