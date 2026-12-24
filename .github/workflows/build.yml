@@ -3,11 +3,14 @@ name: Build
 # The API image (#8, TD-2): built once per commit on arm64, never under QEMU,
 # smoke-tested, and on main or a v* tag pushed to GHCR. A tag whose commit was
 # already built on main reuses that exact image, so production runs the bytes
-# staging ran. Deploys and the release draft are the reusable workflows this
-# one calls. A pull request's image is built and smoke-tested, never pushed:
-# nothing deploys a pull request (ADR-070). After each deploy,
-# admin-deploy.yml takes the moderation panel to its own host (#313,
-# ADR-025 §5).
+# staging ran: the image this workflow attested from main at that commit, and
+# no other. Only a tag on a commit main never built, such as a hotfix, builds
+# its own. Deploys and the release draft are the reusable workflows this one
+# calls, and each is told the image by its digest: a tag in the registry is a
+# name that a pull request's own copy of this file can move. A pull request's
+# image is built and smoke-tested, never pushed: nothing deploys a pull
+# request (ADR-070). After each deploy, admin-deploy.yml takes the moderation
+# panel to its own host (#313, ADR-025 §5).
 
 on:
   push:
@@ -34,7 +37,9 @@ jobs:
       packages: write
     outputs:
       short_sha: ${{ steps.identity.outputs.short_sha }}
-      digest: ${{ steps.digest.outputs.digest }}
+      # What this run pushed, or what it verified and retagged: never what a
+      # tag names by the time a later job reads it.
+      digest: ${{ steps.push.outputs.digest || steps.reuse.outputs.digest }}
     services:
       postgres:
         image: postgres:17
@@ -99,21 +104,22 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # A release tag on a commit that main already built: retag, do not rebuild.
+      # A release tag on a commit that main built: retag, do not rebuild. Only
+      # the image this workflow attested from main at this commit, by its
+      # digest; any other image under the commit's tag stops the release, and
+      # so does none at all while main is still building it. Reading a public
+      # repository's attestations and workflow runs takes no scope (GitHub's
+      # REST reference, List attestations and List workflow runs for a
+      # workflow), so the job holds none for it.
       - name: Reuse the image main built for this commit
         id: reuse
         if: startsWith(github.ref, 'refs/tags/v')
         env:
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: |
-          if docker buildx imagetools inspect "$IMAGE:$GITHUB_SHA" >/dev/null 2>&1; then
-            docker buildx imagetools create -t "$IMAGE:$TAG" "$IMAGE:$GITHUB_SHA"
-            echo "reused=true" >> "$GITHUB_OUTPUT"
-            echo "retagged $IMAGE:$GITHUB_SHA as $TAG"
-          else
-            echo "reused=false" >> "$GITHUB_OUTPUT"
-            echo "no image for $GITHUB_SHA (a tag off main, e.g. a hotfix): building"
-          fi
+          COMMIT_SHA: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: .github/scripts/reuse-main-image.sh
 
       - name: Image tags
         id: meta
@@ -121,8 +127,11 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE }}
+          # The commit's tag is main's name for its image, and the one the
+          # release and the deploy button read: a tag's own build, a hotfix,
+          # goes under its release tag alone.
           tags: |
-            type=sha,prefix=,format=long
+            type=sha,prefix=,format=long,enable=${{ !startsWith(github.ref, 'refs/tags/') }}
             type=ref,event=branch
             type=ref,event=tag
 
@@ -187,19 +196,6 @@ jobs:
             BUILT_AT=${{ steps.identity.outputs.built_at }}
           cache-from: type=gha
 
-      - name: Digest of what was pushed
-        id: digest
-        if: github.event_name == 'push'
-        env:
-          REF: ${{ github.ref_name }}
-          PUSHED: ${{ steps.push.outputs.digest }}
-        run: |
-          if [ -n "$PUSHED" ]; then digest="$PUSHED"; else
-            digest=$(docker buildx imagetools inspect "$IMAGE:$REF" --format '{{json .Manifest}}' | jq -r .digest)
-          fi
-          echo "digest=$digest" >> "$GITHUB_OUTPUT"
-          echo "$IMAGE@$digest"
-
   # A signed statement, kept by GitHub and next to the image, that this digest
   # was built by this workflow from this ref (#16 A.7). BuildKit's provenance in
   # the image job is unsigned metadata in the registry; this is what
@@ -207,7 +203,9 @@ jobs:
   # (infra/README.md). A job of its own: the deploys do not wait for Sigstore,
   # and the job that builds and runs a pull request's code holds neither the
   # OIDC token nor the right to attest. It runs for main and for tags, so a
-  # release that retags main's digest is attested under its tag as well.
+  # release that retags main's digest is attested under its tag as well. What
+  # it signs for a tag is the digest the image job verified as main's, or the
+  # one it built itself from a tag off main.
   attest:
     name: attest
     needs: image
@@ -239,7 +237,7 @@ jobs:
     uses: ./.github/workflows/deploy.yml
     with:
       environment: staging
-      image: ghcr.io/kuutti-ry/kuutti-api:${{ github.sha }}
+      image: ghcr.io/kuutti-ry/kuutti-api@${{ needs.image.outputs.digest }}
       commit: ${{ needs.image.outputs.short_sha }}
     # Environment-scoped secrets (DOKPLOY_TOKEN) only reach the called job
     # through inherit; an explicit pass would resolve at the caller, which
@@ -265,7 +263,7 @@ jobs:
     uses: ./.github/workflows/deploy.yml
     with:
       environment: prod
-      image: ghcr.io/kuutti-ry/kuutti-api:${{ github.ref_name }}
+      image: ghcr.io/kuutti-ry/kuutti-api@${{ needs.image.outputs.digest }}
       commit: ${{ needs.image.outputs.short_sha }}
     secrets: inherit # zizmor: ignore[secrets-inherit]
 
