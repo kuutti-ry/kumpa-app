@@ -132,6 +132,16 @@ for e in staging prod; do gh api "$R/environments/$e/deployment-branch-policies"
 
 `9991098` is the maintainer's user id (`gh api users/superseacat --jq .id`). `prevent_self_review` stays off while the maintainer is the only reviewer.
 
+**The deploy button** (`deploy-button.yml`, ADR-049 §7) rests on these two settings of `prod`, which no workflow can make for itself. The reviewer: the maintainer alone, as above, with self-review off, is the maintainer's rule of 2026-12-24, by which the backup's deploy waits for the maintainer and the maintainer's waits for nobody; with more reviewers and self-review allowed, each of them can approve a run they started. Read it back with the check above. The refs: `prod` admits `v*` tags, so the button reaches production from `main` only once `main` is admitted too:
+
+```sh
+gh api -X POST "$R/environments/prod/deployment-branch-policies" --input - <<'JSON'
+{"name":"main","type":"branch"}
+JSON
+```
+
+That lets every workflow on `main` that names `prod` ask for it (`eas-build.yml` with the profile `production`, `admin-deploy.yml`, `infra-oidc.yml`'s gate), each still behind the reviewer; what is on `main` got there through a pull request. Until then the button deploys production only when started on a `v*` tag (`gh workflow run deploy-button.yml --ref <tag> -f environment=prod`). Who may start a production deploy is the list in `deploy-button.yml` itself, changed by a pull request.
+
 ### Ruleset switch (#8, last)
 
 With the checks on `main`, the ruleset `23053522` carries a pull-request rule and the required checks, and direct pushes have ended. Code-owner review stays off: the only code owner is the maintainer, and an author cannot approve their own pull request, so requiring it would block every merge.
@@ -216,7 +226,7 @@ gh attestation verify oci://ghcr.io/kuutti-ry/kuutti-api:<sha> --repo kuutti-fi/
 
 `--repo` alone is not enough: a pull request from this repository runs its own copy of `build.yml` and could push and attest an image under any tag. Its certificate carries `refs/pull/<n>/merge`, so `--source-ref` refuses it, and `--signer-workflow` refuses any other workflow file. Images built before #16 landed have no attestation.
 
-**A deploy by hand, and a migration the database refuses (#722, ADR-075).** A rehearsal or a recovery deploys the verified image with `.github/scripts/dokploy-deploy.sh` (the environment's `DOKPLOY_URL`, `DOKPLOY_TOKEN` typed in with `read -rs DOKPLOY_TOKEN && export DOKPLOY_TOKEN` so it is never on a command line, `DOKPLOY_APPLICATION_ID`, and `IMAGE` at the verified tag). It is done only when `API_URL=<the environment's API> COMMIT=<short sha> .github/scripts/wait-healthy.sh` says so, the same check `deploy.yml` runs after it. Dokploy reports a deployment as finished once Swarm has the new task's spec, whether or not that task ever starts. On 2026-11-17 it said finished while the new image's boot had stopped in its migrations, and `/health` went on naming the old commit. The commit `/health` names is the proof, never Dokploy's word.
+**A deploy by hand, and a migration the database refuses (#722, ADR-075).** Between release tags production is deployed by the button (`deploy-button.yml`, ADR-049 §7), which makes the check above itself, with the source commit as well, and gives Dokploy the attested digest. By hand is for a recovery in which GitHub cannot deploy: it deploys the verified image with `.github/scripts/dokploy-deploy.sh` (the environment's `DOKPLOY_URL`, `DOKPLOY_TOKEN` typed in with `read -rs DOKPLOY_TOKEN && export DOKPLOY_TOKEN` so it is never on a command line, `DOKPLOY_APPLICATION_ID`, and `IMAGE` at the verified tag). It is done only when `API_URL=<the environment's API> COMMIT=<short sha> .github/scripts/wait-healthy.sh` says so, the same check `deploy.yml` runs after it. Dokploy reports a deployment as finished once Swarm has the new task's spec, whether or not that task ever starts. On 2026-11-17 it said finished while the new image's boot had stopped in its migrations, and `/health` went on naming the old commit. The commit `/health` names is the proof, never Dokploy's word.
 
 Before a release whose image carries migrations the database has not run, take the manual snapshot (`.claude/rules/db.md`): `aws rds create-db-snapshot --db-instance-identifier kuutti-prod --db-snapshot-identifier kuutti-prod-before-<the tag, dots as dashes>`, deleted within 35 days like every snapshot taken by hand (#190).
 

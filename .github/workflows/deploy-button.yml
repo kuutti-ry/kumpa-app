@@ -1,0 +1,106 @@
+name: Deploy button
+
+# A deploy that a person starts (ADR-049 §7, #192): the commit this run is
+# started on goes to one environment, the way build.yml's own deploy jobs take
+# it there. deploy.yml points Dokploy at the image, waits for /health and
+# publishes the commit's JavaScript to the environment's channel; then
+# admin-deploy.yml takes the panel. No app is built here and nothing goes to a
+# store: those are eas-build.yml's.
+#
+# It is production's way between release tags. A v* tag's image job stops at
+# the release gate while Finnish texts wait for their review (ADR-049 §2), and
+# until this existed the API went to production from a laptop, with a Dokploy
+# key generated for the purpose and typed into a terminal. Here the key is the
+# environment's secret and nobody holds it. The gate is a release's; this is
+# not one: no tag, no retag, no release draft.
+#
+# Who: the check job lets the people it names start a production deploy, and
+# the environment prod then waits for its reviewer, as for a tag. Which
+# reviewers prod has, whether a person may approve a run they started, and
+# which refs prod admits (v* tags; main once the maintainer adds it) are the
+# environment's settings on GitHub, not this file (infra/README.md, After
+# bootstrap: GitHub). The names below change by a pull request.
+#
+# What: only a commit whose Build on main ended green, so staging ran it, and
+# only the image build.yml attested from main at that commit, by its digest
+# (.github/scripts/deploy-check.sh).
+
+run-name: ${{ inputs.environment }} · ${{ github.sha }} · ${{ github.triggering_actor }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Where this commit goes
+        type: choice
+        options: [staging, prod]
+        required: true
+
+permissions:
+  contents: read
+
+# One at a time per environment, and never cut short: a deploy stopped half-way
+# leaves Dokploy on one commit and the channel on another. build.yml's own
+# deploys are in its group, not this one (docs/architecture/delivery.md, Open).
+concurrency:
+  group: deploy-button-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  # No environment and no secret: it reads public facts with the run's own
+  # token and answers with the image, or refuses.
+  # shortcut: a re-run of a later job alone re-uses this job's answer, whoever
+  # re-runs it: the same commit and digest a named person started, and prod's
+  # reviewer, who sees the re-runner, is still asked. The starter read inside
+  # deploy.yml's own job would lift it.
+  check:
+    name: may it go to ${{ inputs.environment }}?
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+    outputs:
+      image: ${{ steps.check.outputs.image }}
+      commit: ${{ steps.check.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Who starts it, what staging ran, and the attested image
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          # Whoever started this attempt: a re-run is its re-runner's.
+          STARTER: ${{ github.triggering_actor }}
+          DEPLOYERS: superseacat OlliKiljunen
+          COMMIT_SHA: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+          IMAGE: ghcr.io/kuutti-ry/kuutti-api
+        run: .github/scripts/deploy-check.sh
+
+  deploy:
+    name: deploy ${{ inputs.environment }}
+    needs: check
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: ${{ inputs.environment }}
+      image: ${{ needs.check.outputs.image }}
+      commit: ${{ needs.check.outputs.commit }}
+    # Environment-scoped secrets (DOKPLOY_TOKEN) only reach the called job
+    # through inherit, as in build.yml.
+    secrets: inherit # zizmor: ignore[secrets-inherit]
+
+  # The moderation panel follows the API it talks to (#313, ADR-025 §5).
+  # id-token is for the job that writes the bucket, in admin-deploy.yml.
+  admin:
+    name: admin ${{ inputs.environment }}
+    needs: deploy
+    uses: ./.github/workflows/admin-deploy.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      environment: ${{ inputs.environment }}
