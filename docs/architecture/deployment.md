@@ -185,7 +185,7 @@ flowchart TB
   n27 -->|"one SSE-KMS object a night"| n36
   n28 -->|"a shell or a port forward"| n26
   n26 -->|"a photo's bytes"| n37
-  n26 -->|"the e-mail code, as noreply@kuutti.app"| n38
+  n26 -->|"the e-mail code, as noreply@kumpa.fi"| n38
   n34 -->|"reads through origin access control"| n35
   classDef notbuilt stroke-dasharray: 5 5
 ```
@@ -204,7 +204,7 @@ flowchart TB
 35. The panel's bucket `kuutti-admin-staging-<account>`: private, SSE-S3, no versioning, read by the distribution alone. CI writes `main`'s build at its root, and nothing else. `fonts/saiga-<version>/` holds Saiga's faces, which the maintainer uploads by hand from a laptop (`pnpm fonts -- --upload <bucket>`) and no deploy touches (ADR-052).
 36. The state bucket `kuutti-tfstate-<account>`, made by the bootstrap: OpenTofu's state for the bootstrap, staging and production, the Dokploy backups and the weekly GitHub export. Versioned, encrypted, public access blocked.
 37. Rekognition: `DetectModerationLabels`, `DetectFaces` and `DetectLabels`, on because staging's `moderation` parameter says `rekognition`.
-38. SES: the role may send as `noreply@kuutti.app` or `noreply@kumpa.fi`, each through its own domain's identity (`mail_domains`), on staging only to what `MAIL_TESTERS` matches (`*@kuutti.app` since 2026-10-25; the two `noreply@` addresses alone while it is unset), and the parameter `mail` is `ses`. The identities are in `infra/bootstrap`, which only the maintainer applies. He applied `kuutti.app`'s on 2026-10-25, and SES verified the domain, its DKIM and the MAIL FROM `mail.kuutti.app` (#385, ADR-043). `kumpa.fi`'s, with the MAIL FROM `mail.kumpa.fi`, is declared for the move of ADR-072 and waits for his apply; nothing sends as it until `MAIL_FROM` names it (ADR-072 §7). SES is in its sandbox, which delivers only to verified identities, until production access is requested (#196).
+38. SES: the role may send as `noreply@kuutti.app` or `noreply@kumpa.fi`, each through its own domain's identity (`mail_domains`), on staging only to what `MAIL_TESTERS` matches (`*@kuutti.app` since 2026-10-25; the two `noreply@` addresses alone while it is unset), and the parameter `mail` is `ses`. The identities are in `infra/bootstrap`, which only the maintainer applies. He applied `kuutti.app`'s on 2026-10-25, and SES verified the domain, its DKIM and the MAIL FROM `mail.kuutti.app` (#385, ADR-043). `kumpa.fi`'s, with the MAIL FROM `mail.kumpa.fi`, he applied on 2026-11-17 for the move of ADR-072, and since 2026-12-24 the API's sender is `Kumpa <noreply@kumpa.fi>`, its default, which an environment takes at its next deploy (ADR-072 §7). SES is in its sandbox, which delivers only to verified identities, until production access is requested (#196).
 
 ## Part 4: no previews
 
