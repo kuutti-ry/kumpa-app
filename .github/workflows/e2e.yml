@@ -132,7 +132,7 @@ jobs:
     # Linux runners (free for a public repository), and docker compose runs as
     # on a laptop. The rest of CI is arm64.
     runs-on: ubuntu-latest
-    # About 18 minutes when it passes; a hung emulator or flow ends here.
+    # About 20 minutes when it passes; a hung emulator or flow ends here.
     timeout-minutes: 40
     env:
       MAESTRO_VERSION: 2.11.0

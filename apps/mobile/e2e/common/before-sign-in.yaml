@@ -9,7 +9,8 @@
 # button with nothing left to tap.
 # Each screen is asked as `notVisible`, in half a second, and tapped behind a
 # flag the condition clears (README). Ends at the bank's button, with
-# `output.beforeSignIn` saying whether a screen came. Runs from bank-login.yaml.
+# `output.beforeSignIn` saying whether a screen came. Runs from
+# open-bank-page.yaml.
 appId: fi.kumpa
 ---
 - evalScript: ${output.beforeSignIn = true}
