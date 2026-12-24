@@ -16,11 +16,11 @@ class ChallengeTests(unittest.TestCase):
         self.client = Mock()
         self.client.put_item.side_effect = self.put
         self.client.delete_item.side_effect = self.delete
-        self.enterContext(patch.dict("os.environ", {"WAITLIST_CHALLENGES": "test-challenges"}))
+        self.enterContext(patch.dict("os.environ", {"AWS_LAMBDA_FUNCTION_NAME": "test-list"}))
         self.now = self.enterContext(patch.object(captcha.time, "time", return_value=1000))
 
     def put(self, *, TableName, Item, ConditionExpression, ExpressionAttributeNames):
-        self.assertEqual("test-challenges", TableName)
+        self.assertEqual("test-list-challenges", TableName)
         self.assertEqual("attribute_not_exists(#token)", ConditionExpression)
         self.assertEqual({"#token": "token"}, ExpressionAttributeNames)
         token = Item["token"]["S"]
@@ -28,7 +28,7 @@ class ChallengeTests(unittest.TestCase):
         self.rows[token] = Item
 
     def delete(self, *, TableName, Key, ReturnValues):
-        self.assertEqual("test-challenges", TableName)
+        self.assertEqual("test-list-challenges", TableName)
         self.assertEqual("ALL_OLD", ReturnValues)
         row = self.rows.pop(Key["token"]["S"], None)
         return {"Attributes": row} if row else {}
