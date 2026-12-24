@@ -39,7 +39,7 @@ class WaitlistTests(unittest.TestCase):
         self.db = Mock()
         self.db.exceptions.ConditionalCheckFailedException = ConditionalCheckFailedException
         self.enterContext(patch.object(handler, "database", return_value=self.db))
-        self.enterContext(patch.dict("os.environ", {"WAITLIST_TABLE": "test-list"}))
+        self.enterContext(patch.dict("os.environ", {"AWS_LAMBDA_FUNCTION_NAME": "test-list"}))
         self.issue = self.enterContext(patch.object(handler.captcha, "issue", return_value={"algorithm": "SHA-256", "signature": "opaque"}))
         self.verify = self.enterContext(patch.object(handler.captcha, "verify", return_value=True))
 
