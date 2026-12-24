@@ -370,7 +370,8 @@ jobs:
     name: workflows
     # Static checks of the workflows themselves: zizmor for injection,
     # permissions and pinning, and the #8 invariants script; then the plan
-    # role's probes, against an aws that answers from a file.
+    # role's probes, against an aws that answers from a file, and the deploy
+    # button's check, against a gh that does.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -388,3 +389,5 @@ jobs:
         run: .github/scripts/check-workflow-permissions.test.sh
       - name: what the plan role's probes decide, against a stand-in aws
         run: .github/scripts/plan-role-denies.test.sh
+      - name: what the deploy button's check decides, against a stand-in gh
+        run: .github/scripts/deploy-check.test.sh

@@ -9,9 +9,9 @@ There is no rotation calendar. Rotate when a value may have been seen by someone
 ## Before any rotation
 
 - Sign in: `pnpm aws:login`. For `gh`, an owner's login (environment secrets need admin rights on the repository).
-- No merges to `main` while you rotate on staging. Every merge deploys staging (`build.yml` → `deploy.yml`) and so restarts the API with whatever SSM holds at that moment. Production deploys only from a `v*` tag.
+- No merges to `main` while you rotate on staging. Every merge deploys staging (`build.yml` → `deploy.yml`) and so restarts the API with whatever SSM holds at that moment. Production deploys from a `v*` tag that passes the release gate, or by the deploy button (`deploy-button.yml`, ADR-049 §7), which a named person starts.
 - The API reads its parameters once, at boot (`loadConfig` in `apps/api/src/lib/config.ts`). A changed parameter does nothing until the API restarts.
-- **Restart** means: redeploy the `api` application from Dokploy (`https://dokploy.staging.kuutti.app`, prod `https://dokploy.kumpa.fi`; the admin login; `infra/README.md`, After the first apply). Re-running `main`'s latest `build.yml` run also redeploys staging (the `gh run rerun` command is in `infra/README.md`, Admin panel, step 4), but it rebuilds everything and publishes an update as well.
+- **Restart** means: redeploy the `api` application from Dokploy (`https://dokploy.staging.kuutti.app`, prod `https://dokploy.kumpa.fi`; the admin login; `infra/README.md`, After the first apply). Re-running `main`'s latest `build.yml` run also redeploys staging (the `gh run rerun` command is in `infra/README.md`, Admin panel, step 4), but it rebuilds everything and publishes an update as well. The deploy button (`gh workflow run deploy-button.yml -f environment=<staging|prod>`, on a commit `main` built) restarts either environment's API on that commit without a Dokploy login, behind `prod`'s reviewer for production; it publishes that commit's update and the panel too, so for a restart alone on the commit already running, Dokploy's own redeploy is the smaller act.
 - **Check after a restart:**
 
   ```sh
@@ -212,7 +212,7 @@ UPDATE admin_session SET revoked_at = now() WHERE revoked_at IS NULL;
 
 ## 9. Dokploy key and the admin login
 
-One API key, `DOKPLOY_TOKEN`, the admin's, in the GitHub environments `staging` (and `prod`).
+One API key, `DOKPLOY_TOKEN`, the admin's, in the GitHub environments `staging` (and `prod`). It is the only key a deploy uses: since the deploy button (ADR-049 §7) nobody makes a key for a deploy by hand. A deploy of production by hand, the way from 2026-11-05 until the button, needed a key generated for the purpose and typed into a terminal, since GitHub gives a secret back to nobody; whichever of those the Settings, Profile page of production's Dokploy still lists are deleted there, leaving the one whose copy the environment `prod` holds.
 
 **Steps.** In Dokploy (`https://dokploy.staging.kuutti.app`, prod `https://dokploy.kumpa.fi`), signed in as the admin, Settings, Profile: generate a new API key. Then, as a repository admin (`gh secret set` prompts for the value; never paste it into a command line):
 
@@ -224,7 +224,7 @@ Then delete the old key on the same Dokploy page.
 
 The previews' member `ci-preview` had a key of its own, limited to the `previews` project. Its copy in GitHub went with the environment `preview-cleanup`, and the member was removed from staging's Dokploy on 2026-11-18, its key with it (ADR-070, Open, 4): the owner is the only member, and no second key is left to delete after a leak.
 
-**Check.** The next deploy's step "Point the Dokploy application at the image and deploy" passes.
+**Check.** The next deploy's step "Point the Dokploy application at the image and deploy" passes; the deploy button on the commit already running shows it without waiting for a merge.
 
 **What breaks meanwhile:** if the old key is deleted before the new one is set, deploys fail at that step.
 

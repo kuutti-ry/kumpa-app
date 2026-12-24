@@ -1,6 +1,7 @@
 name: Deploy
 
-# Called by build.yml: deploys an already-pushed image to one environment's
+# Called by build.yml, and by deploy-button.yml when a person starts a deploy
+# (ADR-049 §7): deploys an already-pushed image to one environment's
 # Dokploy, waits until /health runs that commit (#8), then publishes the same
 # commit's JavaScript as an EAS Update to the environment's channel (#10:
 # staging or production). The GitHub environment supplies DOKPLOY_URL,
