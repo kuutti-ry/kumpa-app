@@ -384,5 +384,7 @@ jobs:
           pip install --quiet --require-hashes -r .github/requirements.txt
           zizmor --no-progress --min-severity medium --min-confidence medium .github/workflows
           python .github/scripts/check-workflow-permissions.py
+      - name: what the invariants say of the typeface, against stand-in workflows
+        run: .github/scripts/check-workflow-permissions.test.sh
       - name: what the plan role's probes decide, against a stand-in aws
         run: .github/scripts/plan-role-denies.test.sh
