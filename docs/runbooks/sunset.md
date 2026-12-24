@@ -147,7 +147,7 @@ Dokploy and its configuration go with the box.
 
 ### 4.8 Vendors
 
-- **Expo:** revoke the robot token (done at T1), then delete the project and the organisation `kuutti` with the owner login (`custody.md`).
+- **Expo:** revoke the robots' tokens (CI's, done at T1; the push robot's, `rotation.md`, section 19), then delete the project and the organisation `kuutti` with the owner login (`custody.md`).
 - **GitHub Container Registry:** the images `ghcr.io/kuutti-ry/kuutti-api` hold code only; they may stay with the repository.
 - **Telia:** end the agreement on its terms (not in the repository). The technical contact asks Telia to remove the client and its keys. Telia keeps its own identification logs for five years; that is its obligation.
 - **Apple and Google:** the app records are removed or left delisted (section 3, step 3). Not in the repository.
