@@ -29,9 +29,9 @@
  * a like for the first while the day's likes last, a pass for the rest. Every card decided, that
  * account's next read finds none left and walks the pool, so each read of the stage is a walk,
  * which a run that decides nothing makes once a day. A decision writes the person's day, so only
- * synthetic people decide: the sessions file must carry the line the command that made it wrote
- * ("# synthetic population", docs/runbooks/capacity.md), which no file of the
- * test persons' sign-ins has.
+ * synthetic people decide: the sessions file must say that its sessions are theirs, in a line of
+ * its own ("# synthetic population", docs/runbooks/capacity.md), which no file of the test
+ * persons' sign-ins has.
  *
  * With --sockets, that many of the chat's sockets (GET /ws, #349) open round the accounts before
  * the first stage and are held, idle, through the run: each signs in with its first frame, sends
@@ -65,8 +65,9 @@
  *   one visit in Q, spread as the photos screen is. Three hundred different people's cards in ten
  *   minutes (auto_shadow_ban_cards_served), which only a run that decides nears: a page of ten
  *   every fifty seconds an account at most, so a walk a second takes fifty accounts. A run never
- *   shadow-bans the people it acts as. Nor does it send a like the day's budget would refuse: the
- *   likes left are read from each answer, and one account decides one page at a time.
+ *   shadow-bans the people it acts as. Nor does it send a like the day's budget would refuse: a
+ *   page's one like goes out only while its read says likes are left, and one account decides
+ *   one page at a time.
  * - ADR-026's budgets: never a sign-in start (the doors). The plan takes at most 40 % of the
  *   address's window and of each person's (from the RateLimit-Limit the API reports), a socket's
  *   upgrade counted on the address, which never gives it back (no guard admits it), and refuses
@@ -187,8 +188,8 @@ const SOCKETS_PER_ACCOUNT = 4;
 const ERROR_CODE = /^[a-z0-9_]{1,64}$/;
 const TARGET_LINE = /^# target (\S+)$/;
 /**
- * The line of a file whose sessions are synthetic people's: written by the command that gives
- * them sessions (docs/runbooks/capacity.md), and what --decide asks for.
+ * The line of a file whose sessions are all synthetic people's (docs/runbooks/capacity.md): the
+ * word of whoever made the file, and what --decide asks for.
  */
 const SYNTHETIC_LINE = "# synthetic population";
 // The self-test's stand-in's, up here: the self-test runs before the constants further down exist.
@@ -519,8 +520,8 @@ function planOf(
   const byCards = options.decide
     ? (each * CARDS_ALARM.seconds * QUEUE_PAGE) / (PLAN_SHARE * CARDS_ALARM.cards)
     : 0;
-  // Less a hair before rounding up, as percentile does: fifty accounts a walk a second is one
-  // visit in exactly one, which binary arithmetic may put a hair over.
+  // Less a hair before rounding up, as percentile does: three accounts at 2.1 visits a second
+  // are one visit in exactly 35, which binary arithmetic puts at 35.00000000000001.
   const queueEvery = Math.max(1, Math.ceil(Math.max(byReads, byCards) - 1e-9));
   const publicPerVisit = 1 / EXCHANGE_EVERY;
   // The queue's read, with a decision a card where the run decides; then the photos screen, which
@@ -859,9 +860,8 @@ async function decidePage(run: Run, account: Account, token: string | undefined)
         account,
         body: { decision },
       });
-    let likesLeft = page.likesLeft;
     for (const [nth, position] of page.positions.entries()) {
-      let like = nth === 0 && likesLeft > 0 && !account.passing;
+      let like = nth === 0 && page.likesLeft > 0 && !account.passing;
       let answer = await decide(position, like ? "like" : "pass");
       if (answer === null && like && !run.stop) {
         account.passing = true;
@@ -871,7 +871,6 @@ async function decidePage(run: Run, account: Account, token: string | undefined)
       if (answer === null) return;
       run.decided.cards += 1;
       if (like) run.decided.likes += 1;
-      likesLeft = likesLeftOf(answer) ?? 0;
     }
   } finally {
     account.deciding = false;
@@ -886,8 +885,8 @@ async function decidePage(run: Run, account: Account, token: string | undefined)
 function pageOf(json: unknown): { day: string; positions: number[]; likesLeft: number } | null {
   const answer = (typeof json === "object" && json !== null ? json : {}) as Record<string, unknown>;
   const day = QueueResponse.shape.day.safeParse(answer.day);
-  const likesLeft = likesLeftOf(answer);
-  if (!day.success || likesLeft === null || !Array.isArray(answer.entries)) return null;
+  const likesLeft = QueueResponse.shape.likesLeft.safeParse(answer.likesLeft);
+  if (!day.success || !likesLeft.success || !Array.isArray(answer.entries)) return null;
   const positions: number[] = [];
   for (const entry of answer.entries.slice(0, QUEUE_PAGE)) {
     const position = QueueEntry.shape.position.safeParse(
@@ -896,15 +895,7 @@ function pageOf(json: unknown): { day: string; positions: number[]; likesLeft: n
     if (!position.success) return null;
     positions.push(position.data);
   }
-  return { day: day.data, positions, likesLeft };
-}
-
-/** The caller's likes left today, as a read and a decision's answer both say it; null when absent. */
-function likesLeftOf(json: unknown): number | null {
-  const left = QueueResponse.shape.likesLeft.safeParse(
-    (json as { likesLeft?: unknown } | null)?.likesLeft,
-  );
-  return left.success ? left.data : null;
+  return { day: day.data, positions, likesLeft: likesLeft.data };
 }
 
 /** Sleeps until the moment, or until the run is stopped. */
@@ -1278,7 +1269,7 @@ async function execute(options: Options, io: Io, now: Date = new Date()): Promis
   if (typeof read === "string") return refuse(read);
   if (options.decide && !read?.synthetic) {
     return refuse(
-      `--decide is for synthetic people alone, and ${options.sessions} does not say its sessions are theirs: a decision writes the person's day, which for a test person is what the demo shows. The file the population's own command writes has the line "${SYNTHETIC_LINE}" (docs/runbooks/capacity.md)`,
+      `--decide is for synthetic people alone, and ${options.sessions} does not say its sessions are theirs: a decision writes the person's day, which for a test person is what the demo shows. A file of synthetic people says so in a line of its own, "${SYNTHETIC_LINE}" (docs/runbooks/capacity.md)`,
     );
   }
 
@@ -1820,8 +1811,8 @@ async function selfTest(): Promise<never> {
     ),
     [1, 1, "77.867", 305],
   );
-  // Fifty people are a walk a second: at one visit a second a page on every visit, and no hair
-  // of binary arithmetic makes it every second one; 50 * 400 / (23 * 60) of each person binds.
+  // Fifty people are a walk a second: at one visit a second a page on every visit; 50 * 400 /
+  // (23 * 60) of each person binds.
   expect(
     "plan of fifty people deciding at a visit a second",
     shape(
@@ -1843,6 +1834,19 @@ async function selfTest(): Promise<never> {
       ),
     ),
     [1, 2, "19.048", 115],
+  );
+  // Three people at 2.1 visits a second would be served 4,200 cards in ten minutes each, 35
+  // times the alarm's share exactly: a page on one visit in 35, and not in 36 for a hair of
+  // binary arithmetic; the photos screen on every fifth, 5 + 11 / 35 + 7 / 5 requests a visit.
+  expect(
+    "plan of three people deciding at 2.1 visits a second",
+    shape(
+      planOf(
+        { rates: [2.1], stageSeconds: 60, concurrency: 16, sockets: 0, decide: true },
+        { addressLimit: 1000, personLimit: 1000, accounts: 3, photosMax: 6 },
+      ),
+    ),
+    [5, 35, "2.979", 705],
   );
   // The same fifty deciding nothing read the queue on every visit: only the alarm on cards
   // spaces a run that decides.
@@ -1996,8 +2000,6 @@ async function selfTest(): Promise<never> {
       ?.positions.length,
     QUEUE_PAGE,
   );
-  expect("likesLeftOf a decision's answer", likesLeftOf({ match: null, likesLeft: 9 }), 9);
-  expect("likesLeftOf an answer without it", likesLeftOf({ match: null }), null);
   expect("a stage's p95 by route", summary.byRoute, [
     "GET /gate 10 ms",
     "GET /photos/{id}/thumb 10000 ms",
