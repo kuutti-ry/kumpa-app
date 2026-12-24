@@ -72,8 +72,11 @@ const Env = z.object({
   // the message to the log so its code can be typed; off sends nothing. Unset,
   // it is log in development and test and off everywhere else.
   MAIL: z.enum(["ses", "log", "off"]).optional(),
-  // The sender of every message: the SES identity kuutti.app (infra/bootstrap/mail.tf).
-  MAIL_FROM: z.string().min(1).default("Kumpa <noreply@kuutti.app>"),
+  // The sender of every message: the SES identity kumpa.fi since 24/12/2026
+  // (infra/bootstrap/mail.tf; ADR-072 §7, the mail's part of the switch). The
+  // instance role may still send as noreply@kuutti.app, the sender before it,
+  // until that name retires (ADR-072 §8).
+  MAIL_FROM: z.string().min(1).default("Kumpa <noreply@kumpa.fi>"),
   // Push (#102, ADR-055 §8): expo through Expo's push service (the SSM
   // parameter `push`); log on a developer's machine and in tests, which writes
   // the kind of each push to the log and sends nothing; off sends nothing.

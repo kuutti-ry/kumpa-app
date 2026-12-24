@@ -1,9 +1,9 @@
 # ---------------------------------------------------------------------------
-# Mail (#385, ADR-043 §5). Kuutti sends one kind of message, the code that
-# confirms an address, from noreply@kuutti.app through SES, and receives none.
-# kumpa.fi is a second identity of the same shape, below, so that the sender
-# can move to noreply@kumpa.fi once its Workspace alias exists (#703,
-# ADR-072). Each identity is the whole domain and belongs to no environment,
+# Mail (#385, ADR-043 §5). Kumpa's mail leaves through SES, which receives
+# none: from noreply@kuutti.app until 24/12/2026, and since then from
+# noreply@kumpa.fi, a second identity of the same shape, below (#703,
+# ADR-072 §7). The first stays until its name retires (ADR-072 §8). Each
+# identity is the whole domain and belongs to no environment,
 # like the zone's DMARC (dns.tf); each environment's instance role may send
 # through it from its noreply@ alone (modules/compute). SES identities are
 # regional: these live in var.region, which must stay the region the API's
@@ -87,9 +87,8 @@ resource "aws_sesv2_account_suppression_attributes" "main" {
 # ---------------------------------------------------------------------------
 # The second identity (#703, ADR-072): kumpa.fi, the app's name, in the same
 # shape as kuutti.app's above, its records in its own zone (dns.tf). The API
-# sends from it once MAIL_FROM says Kumpa <noreply@kumpa.fi>, after the
-# maintainer has made that address an alias at the Workspace, so that a reply
-# reaches a person; until then nothing sends through it. The suppression list
+# sends from it since 24/12/2026: MAIL_FROM is Kumpa <noreply@kumpa.fi>, an
+# alias at the Workspace, so that a reply reaches a person. The suppression list
 # above is the account's and covers both.
 # ---------------------------------------------------------------------------
 
