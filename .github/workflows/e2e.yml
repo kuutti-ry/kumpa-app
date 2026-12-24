@@ -7,10 +7,10 @@ name: E2E
 # serving the bundle. The emulator reaches them on its own 127.0.0.1 through
 # adb reverse, so nothing in the flows or the app names another host.
 #
-# In four jobs (ADR-020 §7, #226): each runs a stretch of config.yaml's order on
+# In eight jobs (ADR-020 §7, #226): each runs a stretch of config.yaml's order on
 # its own emulator and stack, so no flow shares a persona or a database with
 # another job, after one job that restores the dev client or builds it. Setting
-# up costs a job about three minutes, the flows close to forty in one job.
+# up costs a job about three minutes, the flows about an hour and a half in one.
 #
 # When (ADR-020 §6): every push to main, a pull request that carries the label
 # e2e (each push while it stays) and changes what the flows exercise, and by
@@ -50,11 +50,11 @@ jobs:
   # out, and Metro serves the config anyway). A pull request that leaves the
   # native side alone finds main's; one that changes it builds once, and its
   # later pushes find that. The key's tail names how it is built, so a change of
-  # the build changes the key. Built here once, not in each of the four jobs.
+  # the build changes the key. Built here once, not in each of the eight jobs.
   dev-client:
     name: e2e-dev-client
     # A pull request only with the label: put on now, or there already when a
-    # push comes. Another label put on is no reason to run. The four jobs need
+    # push comes. Another label put on is no reason to run. The eight jobs need
     # this one, so they are skipped with it.
     if: >-
       github.event_name != 'pull_request'
@@ -84,7 +84,7 @@ jobs:
           echo "android fingerprint $hash"
           echo "hash=$hash" >> "$GITHUB_OUTPUT"
 
-      # Only whether it is there: the four jobs restore it themselves.
+      # Only whether it is there: the eight jobs restore it themselves.
       - name: Look for the dev client
         id: dev-client
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -118,13 +118,13 @@ jobs:
           key: ${{ steps.dev-client.outputs.cache-primary-key }}
 
   e2e-android:
-    name: e2e-android (${{ matrix.shard }}/4)
+    name: e2e-android (${{ matrix.shard }}/8)
     needs: dev-client
     strategy:
       # Every stretch reports, whichever fails.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     concurrency:
       group: e2e-android-${{ github.ref }}-${{ matrix.shard }}
       cancel-in-progress: true
@@ -132,7 +132,7 @@ jobs:
     # Linux runners (free for a public repository), and docker compose runs as
     # on a laptop. The rest of CI is arm64.
     runs-on: ubuntu-latest
-    # About 15 minutes when it passes; a hung emulator or flow ends here.
+    # About 18 minutes when it passes; a hung emulator or flow ends here.
     timeout-minutes: 40
     env:
       MAESTRO_VERSION: 2.11.0
@@ -326,7 +326,7 @@ jobs:
           keep_forwards &
           watcher=$!
           trap 'kill "$watcher" 2> /dev/null || true' EXIT
-          node scripts/e2e.ts --device emulator-5554 --shard "$SHARD/4" --format junit --output e2e-report.xml
+          node scripts/e2e.ts --device emulator-5554 --shard "$SHARD/8" --format junit --output e2e-report.xml
 
       # Maestro keeps a flow's device log only once a flow runs; a failure
       # before the first (Android restarting as Maestro installed its driver,
