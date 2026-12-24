@@ -18,13 +18,16 @@ import { SessionProvider, useSession } from "./session";
 const { __router: router } = jest.requireMock("expo-router") as {
   __router: { push: jest.Mock; replace: jest.Mock; setParams: jest.Mock };
 };
-// Safari's sheet inside the app, where an iPhone opens the bank (browser.ts,
+// Safari's sheet inside the app, where an iPhone opens the bank, and on
+// Android the tab of the phone's browser, by the same call (browser.ts,
 // ADR-080); these tests run as an iPhone unless one says Android.
 const { openBrowserAsync: sheet, dismissBrowser: closeSheet } = jest.requireMock(
   "expo-web-browser",
 ) as { openBrowserAsync: jest.Mock; dismissBrowser: jest.Mock };
-/** What opened the bank: the sheet, or on Android the phone's browser. */
+/** What opened the bank: the sheet or the tab, or the phone's own browser. */
 type Opened = { mock: { calls: unknown[][] } };
+/** The lock in the top corner, the reviewers' way in (review/, ADR-081): no words drawn, a label alone. */
+const LOCK = "For app reviewers";
 
 /** Every text on the screen, in order. */
 const drawn = () => screen.queryAllByText(/./).map((node) => node.props.children as unknown);
@@ -149,13 +152,14 @@ describe("SignInScreen", () => {
   // The bank half of the sign-in, on a phone past the screens before it.
   beforeEach(remember);
 
-  it("has a heading, why the bank is asked, the way back and one labelled button, with no accessibility problems (#581, #681)", async () => {
+  it("has a heading, why the bank is asked, the way back, the reviewers' lock and one labelled button, with no accessibility problems (#581, #681)", async () => {
     await atTheBank(<SignInScreen />);
     expect(await screen.findByRole("heading", { name: "Identification" })).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Sign in with your bank" })).toBeTruthy();
     expect(drawn()).toEqual(READY);
     const found = pressables(screen.toJSON() as HostNode);
     expect(found.map((node) => node.props.accessibilityLabel)).toEqual([
+      LOCK,
       "Back",
       "Sign in with your bank",
     ]);
@@ -269,9 +273,27 @@ describe("SignInScreen", () => {
     expect(drawn()).toEqual(READY);
   });
 
-  it("opens the phone's own browser at the API's /auth/start on Android, and no sheet", async () => {
+  it("opens a tab inside the app at the API's /auth/start on Android, and never the phone's browser", async () => {
     jest.replaceProperty(Platform, "OS", "android");
     const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    sheet.mockResolvedValue({ type: "opened" });
+    await atTheBank(<SignInScreen />);
+    await fireEvent.press(screen.getByRole("button", { name: "Sign in with your bank" }));
+    await waitFor(() => expect(sheet).toHaveBeenCalledTimes(1));
+    expect(lastStart()).toEqual({
+      url: `${apiBaseUrl()}/auth/start?platform=android&locale=en`,
+      challenge: expect.stringMatching(HEX_64),
+    });
+    // In the app's own task, so the bank's return takes the tab away (browser.ts).
+    expect(sheet.mock.calls[0]?.[1]).toEqual({ createTask: false });
+    expect(openURL).not.toHaveBeenCalled();
+    expect(drawn()).toEqual(READY);
+  });
+
+  it("opens the phone's own browser on an Android phone whose browser draws no tab", async () => {
+    jest.replaceProperty(Platform, "OS", "android");
+    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    sheet.mockRejectedValue(new Error("No matching browser activity found"));
     await atTheBank(<SignInScreen />);
     await fireEvent.press(screen.getByRole("button", { name: "Sign in with your bank" }));
     await waitFor(() => expect(openURL).toHaveBeenCalledTimes(1));
@@ -279,9 +301,26 @@ describe("SignInScreen", () => {
       url: `${apiBaseUrl()}/auth/start?platform=android&locale=en`,
       challenge: expect.stringMatching(HEX_64),
     });
-    expect(openURL.mock.calls[0]).toHaveLength(1);
-    expect(sheet).not.toHaveBeenCalled();
+    // The same start, with the same challenge, as the tab was asked for.
+    expect(openURL.mock.calls[0]).toEqual([sheet.mock.calls[0]?.[0]]);
     expect(drawn()).toEqual(READY);
+  });
+
+  it("starts nothing more on Android until the tab is up, and a new attempt on the next press", async () => {
+    jest.replaceProperty(Platform, "OS", "android");
+    const up = deferred<{ type: string }>();
+    sheet.mockReturnValueOnce(up.promise).mockResolvedValue({ type: "opened" });
+    await atTheBank(<SignInScreen />);
+    const first = await pressStart();
+    // A second press while the tab rises would write a new verifier under the attempt it carries (ADR-027 §1).
+    await fireEvent.press(screen.getByRole("button", { name: "Sign in with your bank" }));
+    expect(sheet).toHaveBeenCalledTimes(1);
+    await act(async () => up.resolve({ type: "opened" }));
+    // The tab closed by its own button: the screen as it was, and the next press starts afresh.
+    expect(drawn()).toEqual(READY);
+    const second = await pressStart();
+    expect(second).toMatch(HEX_64);
+    expect(second).not.toBe(first);
   });
 
   it("is as it was, with no error, when the person closes the sheet, and starts afresh on the next press", async () => {
@@ -345,7 +384,7 @@ describe("SignInScreen", () => {
     expect(closeSheet).not.toHaveBeenCalled();
   });
 
-  it("closes nothing when the return arrives on Android, where there is no sheet", async () => {
+  it("closes nothing when the return arrives on Android, where the return itself takes the tab away", async () => {
     jest.replaceProperty(Platform, "OS", "android");
     await renderWithTheme(<SignInScreen error="auth_under_18" />);
     expect(await screen.findByText(UNDER_18)).toBeTruthy();
@@ -465,8 +504,8 @@ describe("SignInScreen", () => {
       try {
         await renderWithTheme(<SignInScreen error="auth_rate_limited" />);
         expect(await screen.findByText(text)).toBeTruthy();
-        // The way back and the one button.
-        expect(screen.getAllByRole("button")).toHaveLength(2);
+        // The way back, the reviewers' lock and the one button.
+        expect(screen.getAllByRole("button")).toHaveLength(3);
         // The code itself is never shown.
         expect(screen.queryByText(/auth_rate_limited/)).toBeNull();
       } finally {
@@ -546,7 +585,11 @@ describe("SignInScreen", () => {
       // Its label is the card's, for a screen reader to land on, and no code is ever said.
       expect(screen.getByLabelText(REFUSED)).toBeTruthy();
       const found = pressables(screen.toJSON() as HostNode);
-      expect(found).toHaveLength(2);
+      expect(found.map((node) => node.props.accessibilityLabel)).toEqual([
+        LOCK,
+        "Back",
+        "Try again",
+      ]);
       expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
     });
 
@@ -613,7 +656,11 @@ describe("SignInScreen", () => {
         expect(screen.getByText("Sign in with your bank")).toBeTruthy();
         expect(screen.queryByText("Try again")).toBeNull();
         const found = pressables(screen.toJSON() as HostNode);
-        expect(found).toHaveLength(2);
+        expect(found.map((node) => node.props.accessibilityLabel)).toEqual([
+          LOCK,
+          "Back",
+          "Sign in with your bank",
+        ]);
         expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
       },
     );
@@ -875,9 +922,11 @@ describe("SignInScreen", () => {
         </LocaleProvider>,
       );
       expect(await screen.findByText(/There is no bank sign-in in the web version/)).toBeTruthy();
-      // The way back alone: the screens before the bank are walked on the web
-      // target as on a phone (#681), and only the bank is out of its reach.
+      // The way back and the reviewers' lock alone: the screens before the bank
+      // are walked on the web target as on a phone (#681), and only the bank is
+      // out of its reach.
       expect(screen.getAllByRole("button").map((node) => node.props.accessibilityLabel)).toEqual([
+        LOCK,
         "Back",
       ]);
       expect(screen.queryByText("Sign in with your bank")).toBeNull();
@@ -956,14 +1005,19 @@ describe("SignInScreen", () => {
     },
   );
 
-  it("says the sign-in did not complete when Android's browser cannot be opened", async () => {
+  it("says the sign-in did not complete when neither Android's tab nor the phone's browser can be opened, and opens the tab on Try again", async () => {
     jest.replaceProperty(Platform, "OS", "android");
-    jest.spyOn(Linking, "openURL").mockRejectedValueOnce(new Error("no browser"));
+    const openURL = jest.spyOn(Linking, "openURL").mockRejectedValueOnce(new Error("no browser"));
+    sheet.mockRejectedValueOnce(new Error("no tab")).mockResolvedValue({ type: "opened" });
     await atTheBank(<SignInScreen />);
     await fireEvent.press(screen.getByRole("button", { name: "Sign in with your bank" }));
     expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
     expect(drawn()).toEqual(BARE_REFUSAL);
-    expect(sheet).not.toHaveBeenCalled();
+    expect(openURL).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(sheet).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(drawn()).toEqual(READY));
+    expect(openURL).toHaveBeenCalledTimes(1);
   });
 
   it("names no day for a cooldown whose link carries none, or one that is not a date", async () => {
@@ -1078,7 +1132,11 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
     expect(await screen.findByRole("heading", { name: "Identification" })).toBeTruthy();
     expect(heldAgreements()).toEqual({ terms: TERMS, privacy: PRIVACY, locale: "en" });
     const found = pressables(screen.toJSON() as HostNode);
-    expect(found).toHaveLength(2);
+    expect(found.map((node) => node.props.accessibilityLabel)).toEqual([
+      LOCK,
+      "Back",
+      "Sign in with your bank",
+    ]);
     expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
     await pressStart();
     expect(lastStart().url).toBe(`${apiBaseUrl()}/auth/start?platform=ios&locale=en`);
@@ -1357,8 +1415,8 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
       await renderWithTheme(<SignInScreen error={error} />);
       expect(await screen.findByText("Sign-in did not complete")).toBeTruthy();
       const button = await screen.findByRole("button", { name });
-      // The way back and the button.
-      expect(pressables(screen.toJSON() as HostNode)).toHaveLength(2);
+      // The way back, the reviewers' lock and the button.
+      expect(pressables(screen.toJSON() as HostNode)).toHaveLength(3);
       await fireEvent.press(button);
       expect(await screen.findByRole("heading", { name: TERMS_TITLE })).toBeTruthy();
       expect(sheet).not.toHaveBeenCalled();

@@ -97,11 +97,17 @@ export function stripSupportView<E extends { contexts?: { app?: Record<string, u
 export function sentryOptions(input: {
   dsn: string | undefined;
   channel: string | null | undefined;
+  /** A phone the reviewers' password turned to the test environment (ADR-081). */
+  review?: boolean;
 }): ReactNativeOptions {
   return {
     dsn: input.dsn,
     enabled: input.dsn !== undefined && input.dsn !== "",
     environment: sentryEnvironment(input.channel),
+    // Still the build's own environment, since the JavaScript is that build's;
+    // the tag tells its errors, met against the test environment's API, from
+    // everybody else's.
+    ...(input.review ? { initialScope: { tags: { review: "yes" } } } : {}),
     sendDefaultPii: false,
     tracesSampleRate: 0,
     replaysSessionSampleRate: 0,

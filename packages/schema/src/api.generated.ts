@@ -653,6 +653,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/review/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the reviewers' password
+         * @description For the stores' reviewers, who have no Finnish bank (#560, ADR-081). The app's signed-out screens carry a labelled lock; what is typed there is checked here, by the API the build was made for, against the password this environment holds, and on a yes the app works against the test environment, among invented people, and says so. Nothing is created or looked up: no session, no account, no row. The bank login there is the same as anywhere.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ReviewUnlockRequest"];
+                };
+            };
+            responses: {
+                /** @description It is the password this environment holds. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Validation failed. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description review_refused: not the password this environment holds. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description not_found: this environment holds no reviewers' password. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description rate_limited: too many tries or too many requests from this address (ADR-026 §1, §4); Retry-After is the wait. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/account/email": {
         parameters: {
             query?: never;
@@ -7978,6 +8055,108 @@ export interface components {
         InvitationState: "open" | "redeemed" | "counted";
         /** @enum {string} */
         RewardKind: "fish";
+        ServerFrame: {
+            /** @enum {string} */
+            type: "ready";
+        } | {
+            /** @enum {string} */
+            type: "message";
+            /** Format: uuid */
+            conversationId: string;
+            message: components["schemas"]["ChatMessage"];
+        } | {
+            /** @enum {string} */
+            type: "read";
+            /** Format: uuid */
+            conversationId: string;
+            upTo: number;
+        } | {
+            /** @enum {string} */
+            type: "presence";
+            /** Format: uuid */
+            conversationId: string;
+            online: boolean;
+        } | {
+            /** @enum {string} */
+            type: "conversation";
+            /** Format: uuid */
+            conversationId: string;
+            state: components["schemas"]["ConversationState"] | "gone";
+            closedHow: components["schemas"]["ConversationClosedHow"];
+        } | {
+            /** @enum {string} */
+            type: "contacts";
+            /** Format: uuid */
+            conversationId: string;
+        } | {
+            /** @enum {string} */
+            type: "ping";
+        } | {
+            /** @enum {string} */
+            type: "error";
+            code: components["schemas"]["FrameErrorCode"];
+        };
+        ChatMessage: {
+            /** Format: uuid */
+            id: string;
+            seq: number;
+            side: components["schemas"]["MessageSide"];
+            kind: components["schemas"]["MessageKind"];
+            body: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            clientId: string | null;
+            photo: components["schemas"]["ChatPhoto"];
+        };
+        /** @enum {string} */
+        MessageSide: "mine" | "theirs";
+        ChatPhoto: {
+            /** Format: uuid */
+            photoId: string;
+            blurhash: string;
+            width: number;
+            height: number;
+            description: components["schemas"]["PhotoDescription"];
+            urls: {
+                /** Format: uri */
+                thumb: string;
+                /** Format: uri */
+                full: string;
+                /** Format: date-time */
+                expiresAt: string;
+            } | null;
+        } | null;
+        /** @enum {string} */
+        FrameErrorCode: "bad_frame" | "auth_timeout" | "unauthenticated" | "session_revoked" | "session_expired" | "too_many_sockets" | "pong_timeout" | "restarting" | "internal_error";
+        ClientFrame: components["schemas"]["AuthFrame"] | components["schemas"]["ResumeFrame"] | components["schemas"]["PongFrame"];
+        AuthFrame: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "auth";
+            token: string;
+        };
+        ResumeFrame: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "resume";
+            conversations: {
+                /** Format: uuid */
+                id: string;
+                seq: number;
+            }[];
+        };
+        PongFrame: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "pong";
+        };
         HealthResponse: {
             /**
              * @description ok when the database answers and migrations are current; degraded otherwise.
@@ -8111,6 +8290,10 @@ export interface components {
             role: components["schemas"]["ModeratorRole"];
             /** Format: date-time */
             expiresAt: string;
+        };
+        ReviewUnlockRequest: {
+            /** @description The password from the store's review notes, as it was typed. */
+            password: string;
         };
         AccountEmailResponse: {
             email: string | null;
@@ -8615,8 +8798,6 @@ export interface components {
             preview: string;
             side: components["schemas"]["MessageSide"];
         } | null;
-        /** @enum {string} */
-        MessageSide: "mine" | "theirs";
         YourTurnCount: {
             waiting: number;
             limit: number;
@@ -8673,35 +8854,6 @@ export interface components {
         MessagePage: {
             messages: components["schemas"]["ChatMessage"][];
         };
-        ChatMessage: {
-            /** Format: uuid */
-            id: string;
-            seq: number;
-            side: components["schemas"]["MessageSide"];
-            kind: components["schemas"]["MessageKind"];
-            body: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: uuid */
-            clientId: string | null;
-            photo: components["schemas"]["ChatPhoto"];
-        };
-        ChatPhoto: {
-            /** Format: uuid */
-            photoId: string;
-            blurhash: string;
-            width: number;
-            height: number;
-            description: components["schemas"]["PhotoDescription"];
-            urls: {
-                /** Format: uri */
-                thumb: string;
-                /** Format: uri */
-                full: string;
-                /** Format: date-time */
-                expiresAt: string;
-            } | null;
-        } | null;
         SendMessageRequest: {
             /** Format: uuid */
             clientId: string;

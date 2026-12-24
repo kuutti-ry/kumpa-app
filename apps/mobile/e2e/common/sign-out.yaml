@@ -73,3 +73,23 @@ appId: fi.kumpa
       - extendedWaitUntil:
           visible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med din bank|I already have an account|Minulla on jo tili|Jag har redan ett konto"
           timeout: 15000
+# The test environment (#560, ADR-081), which the lock's flow leaves this phone
+# turned to if it stops half-way: left by its own button on the signed-out
+# screens, so that no flow starts under the notice's card, which moves what
+# stands below it. It is seldom there, so its absence is asked as `notVisible`,
+# in half a second, behind a flag the condition clears (README). The app
+# starts again by itself, on its first screen with the lock in its corner.
+- evalScript: ${output.turned = true}
+- runFlow:
+    when:
+      notVisible: "Leave the test environment|Poistu testiympäristöstä|Lämna testmiljön"
+    commands:
+      - evalScript: ${output.turned = false}
+- runFlow:
+    when:
+      true: ${output.turned}
+    commands:
+      - tapOn: "Leave the test environment|Poistu testiympäristöstä|Lämna testmiljön"
+      - extendedWaitUntil:
+          visible: "For app reviewers|Sovelluksen tarkastajille|För appgranskare"
+          timeout: 60000

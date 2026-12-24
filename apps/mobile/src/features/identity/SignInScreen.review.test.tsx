@@ -1,0 +1,359 @@
+import { CONSENT_VERSIONS } from "@kuutti/i18n";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { BackHandler, Platform, Text, View } from "react-native";
+import { inReview } from "@/lib/api-url";
+import { turnToReview } from "@/lib/review";
+import { clearSession, markLoginStarted, saveSession } from "@/lib/session";
+import { noProblems } from "@/test/a11y";
+import { deferred } from "@/test/deferred";
+import { renderWithTheme, underProviders } from "@/test/render";
+import { dropAgreements } from "./agreements";
+import { dropHeldAnswers } from "./held-answers";
+import { SignInScreen } from "./SignInScreen";
+import { useSession } from "./session";
+
+// The reviewers' way in on the signed-out screens (#560, ADR-081): the lock in
+// the top corner of the first screen and of the bank's, the screen it opens
+// and the way back to where it was opened, and a phone turned to the test
+// environment, which says so on both screens and draws no lock. The screen
+// itself, the lock and the card have tests of their own in `review/`.
+
+jest.mock("@/lib/api-url", () => ({
+  ...jest.requireActual("@/lib/api-url"),
+  inReview: jest.fn(),
+}));
+jest.mock("@/lib/review", () => ({ leaveReview: jest.fn(), turnToReview: jest.fn() }));
+const turned = inReview as jest.Mock;
+const turn = turnToReview as jest.Mock;
+
+const { __store: store } = jest.requireMock("expo-secure-store") as {
+  __store: Map<string, string>;
+};
+const { openBrowserAsync: sheet } = jest.requireMock("expo-web-browser") as {
+  openBrowserAsync: jest.Mock;
+};
+const AGREED = "kuutti.preference.agreedVersions";
+/** This phone recorded the wordings it carries: somebody with an account goes straight to the bank. */
+const remember = () =>
+  store.set(
+    AGREED,
+    JSON.stringify({
+      terms: String(CONSENT_VERSIONS.terms),
+      privacy: String(CONSENT_VERSIONS.privacy),
+    }),
+  );
+
+const LOCK = "For app reviewers";
+const FIRST = "A more confident start to dating";
+const BANK = "Identification";
+const TERMS = "Accept terms of use";
+const NOTICE = "Test environment";
+const LEAVE = "Leave the test environment";
+const HAVE_ACCOUNT = "I already have an account";
+const PASSWORD = "a-review-password-of-forty-characters-0001";
+const CODE = "c".repeat(43);
+const VERIFIER = "5a1e".repeat(16);
+const token = (seed: string) => (seed + "x".repeat(43)).slice(0, 43);
+/** A session as the phone keeps one. */
+const SESSION = {
+  sessionId: "6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b",
+  accessToken: token("access"),
+  accessExpiresAt: "2030-01-01T00:15:00.000Z",
+  refreshToken: `${token("family")}.${token("refresh")}`,
+  refreshExpiresAt: "2030-04-01T00:00:00.000Z",
+};
+/** What the phone says of its session, drawn so that a test can wait for it. */
+function Status() {
+  return <Text>{useSession().status}</Text>;
+}
+/** The sign-in screen as a link opens it (`/auth`), on a phone where somebody is signed in. */
+async function openedSignedIn(link: { error?: string }) {
+  await saveSession(SESSION);
+  const view = await renderWithTheme(
+    <View>
+      <Status />
+      <SignInScreen {...link} />
+    </View>,
+  );
+  expect(await screen.findByText("signed-in")).toBeTruthy();
+  return view;
+}
+
+const heading = (name: string) => screen.findByRole("heading", { name });
+const press = async (name: string) => fireEvent.press(await screen.findByRole("button", { name }));
+const fetchMock = jest.fn<Promise<Response>, [Request | string]>();
+
+beforeEach(async () => {
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  fetchMock.mockReset();
+  turned.mockReset().mockReturnValue(false);
+  turn.mockReset().mockResolvedValue(true);
+  sheet.mockReset().mockResolvedValue({ type: "cancel" });
+  await clearSession();
+  store.delete(AGREED);
+  dropAgreements();
+  await dropHeldAnswers();
+});
+afterEach(() => jest.restoreAllMocks());
+
+/** Android's back key, asked of the newest listener first, and the next only while each declines. */
+function backKeyOf() {
+  const listeners: (() => boolean | null | undefined)[] = [];
+  jest.spyOn(BackHandler, "addEventListener").mockImplementation((_event, listener) => {
+    listeners.push(listener as () => boolean);
+    return {
+      remove: () => void listeners.splice(listeners.indexOf(listener as () => boolean), 1),
+    };
+  });
+  return async () => {
+    let handled = false;
+    await act(async () => {
+      handled = [...listeners].reverse().some((listener) => listener() === true);
+    });
+    return handled;
+  };
+}
+
+describe("SignInScreen: the reviewers' lock (#560, ADR-081)", () => {
+  it("opens the reviewers' screen from the first screen, and comes back to it by the arrow", async () => {
+    await renderWithTheme(<SignInScreen />);
+    await heading(FIRST);
+    await press(LOCK);
+    expect(await heading(LOCK)).toBeTruthy();
+    // Its own screen, whole: nothing of the first screen is left under it.
+    expect(screen.queryByText(FIRST)).toBeNull();
+    expect(screen.queryByRole("button", { name: HAVE_ACCOUNT })).toBeNull();
+    noProblems();
+    await press("Back");
+    expect(await heading(FIRST)).toBeTruthy();
+    expect(screen.getByRole("button", { name: LOCK })).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("opens it from the bank's screen, and comes back to the bank's screen, not past it", async () => {
+    remember();
+    await renderWithTheme(<SignInScreen />);
+    await press(HAVE_ACCOUNT);
+    await heading(BANK);
+    await press(LOCK);
+    expect(await heading(LOCK)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Sign in with your bank" })).toBeNull();
+    await press("Back");
+    expect(await heading(BANK)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign in with your bank" })).toBeTruthy();
+    // And from there the arrow goes on back as it always did.
+    await press("Back");
+    expect(await heading(FIRST)).toBeTruthy();
+  });
+
+  it("comes back to a bank's screen reached through the terms, which are not asked again", async () => {
+    // A phone that has not recorded the wordings: the terms come before the bank.
+    await renderWithTheme(<SignInScreen />);
+    await press(HAVE_ACCOUNT);
+    await heading(TERMS);
+    await press("Agree and continue");
+    await heading(BANK);
+    await press(LOCK);
+    await heading(LOCK);
+    await press("Back");
+    // The bank's screen, not the terms again: nothing was given up by looking.
+    expect(await heading(BANK)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign in with your bank" })).toBeTruthy();
+  });
+
+  it("leaves a refusal standing on the bank's screen after a look at the reviewers' screen", async () => {
+    await renderWithTheme(<SignInScreen error="auth_under_18" />);
+    const refusal = "Kumpa is for adults. You are welcome once you are 18.";
+    expect(await screen.findByText(refusal)).toBeTruthy();
+    await press(LOCK);
+    await heading(LOCK);
+    expect(screen.queryByText(refusal)).toBeNull();
+    await press("Back");
+    expect(await screen.findByText(refusal)).toBeTruthy();
+  });
+
+  it("steps back from it by Android's back key, to the first screen and to the bank's", async () => {
+    jest.replaceProperty(Platform, "OS", "android");
+    remember();
+    const backKey = backKeyOf();
+    await renderWithTheme(<SignInScreen />);
+    await heading(FIRST);
+    await press(LOCK);
+    await heading(LOCK);
+    expect(await backKey()).toBe(true);
+    expect(await heading(FIRST)).toBeTruthy();
+    // On the first screen nothing holds the key: Android leaves the app.
+    expect(await backKey()).toBe(false);
+
+    await press(HAVE_ACCOUNT);
+    await heading(BANK);
+    await press(LOCK);
+    await heading(LOCK);
+    expect(await backKey()).toBe(true);
+    expect(await heading(BANK)).toBeTruthy();
+    expect(await backKey()).toBe(true);
+    expect(await heading(FIRST)).toBeTruthy();
+  });
+
+  it("draws no lock while a code is exchanged: nothing leads away from a sign-in under way", async () => {
+    await markLoginStarted(VERIFIER);
+    const answer = deferred<Response>();
+    fetchMock.mockReturnValue(answer.promise);
+    await renderWithTheme(<SignInScreen code={CODE} />);
+    expect(await screen.findByText("Signing you in…")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: LOCK })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+    await act(async () =>
+      answer.resolve(
+        new Response(
+          JSON.stringify({ error: { code: "auth_code_used", message: "x", requestId: "r" } }),
+          { status: 401, headers: { "content-type": "application/json" } },
+        ),
+      ),
+    );
+    // The refusal's screen has both again.
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: LOCK })).toBeTruthy();
+  });
+
+  it("draws no lock where somebody is signed in, on the bank's screen or the first, which a link opens there too", async () => {
+    const bank = await openedSignedIn({ error: "auth_cancelled" });
+    await heading(BANK);
+    expect(screen.queryByRole("button", { name: LOCK })).toBeNull();
+    await bank.unmount();
+    await openedSignedIn({});
+    await heading(FIRST);
+    expect(screen.queryByRole("button", { name: LOCK })).toBeNull();
+  });
+
+  it("gives way to the bank's screen when a return arrives while it is open", async () => {
+    const view = await renderWithTheme(<SignInScreen />);
+    await press(LOCK);
+    await heading(LOCK);
+    await view.rerender(underProviders(<SignInScreen error="auth_cancelled" />));
+    expect(await heading(BANK)).toBeTruthy();
+    expect(screen.getByText("Sign-in did not complete")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: LOCK })).toBeNull();
+  });
+
+  it("asks the build's own API at the press, and turns the phone on its yes", async () => {
+    const seen: { path: string; body: unknown }[] = [];
+    fetchMock.mockImplementation(async (input) => {
+      const request = input instanceof Request ? input : new Request(input);
+      seen.push({ path: new URL(request.url).pathname, body: JSON.parse(await request.text()) });
+      return new Response(null, { status: 204 });
+    });
+    await renderWithTheme(<SignInScreen />);
+    await press(LOCK);
+    await heading(LOCK);
+    await act(async () => fireEvent.changeText(screen.getByLabelText("Review password"), PASSWORD));
+    await press("Open the test environment");
+    await waitFor(() => expect(turn).toHaveBeenCalledTimes(1));
+    expect(seen).toEqual([{ path: "/review/unlock", body: { password: PASSWORD } }]);
+  });
+});
+
+describe("SignInScreen on a phone turned to the test environment (#560, ADR-081)", () => {
+  beforeEach(() => turned.mockReturnValue(true));
+
+  it("says so on the first screen, above what Kumpa is, and draws no lock", async () => {
+    await renderWithTheme(<SignInScreen />);
+    await heading(FIRST);
+    expect(screen.getByRole("heading", { name: NOTICE })).toBeTruthy();
+    expect(screen.getByRole("button", { name: LEAVE })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: LOCK })).toBeNull();
+    // The card first: a screen reader meets it before the screen's own words.
+    const words = screen.queryAllByText(/./).map((node) => node.props.children as unknown);
+    expect(words.indexOf(NOTICE)).toBeLessThan(words.indexOf(FIRST));
+    expect(words.indexOf(NOTICE)).toBe(0);
+    noProblems();
+  });
+
+  it("says so on the bank's screen, above why the bank is asked, and draws no lock", async () => {
+    remember();
+    await renderWithTheme(<SignInScreen />);
+    await press(HAVE_ACCOUNT);
+    await heading(BANK);
+    expect(screen.getByRole("heading", { name: NOTICE })).toBeTruthy();
+    expect(screen.getByRole("button", { name: LEAVE })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: LOCK })).toBeNull();
+    const words = screen.queryAllByText(/./).map((node) => node.props.children as unknown);
+    expect(words.indexOf(NOTICE)).toBeLessThan(words.indexOf(BANK));
+    // The way back and the bank's button are where they were.
+    expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign in with your bank" })).toBeTruthy();
+    noProblems();
+  });
+
+  it("says so beside a refusal too", async () => {
+    await renderWithTheme(<SignInScreen error="auth_cancelled" />);
+    expect(await screen.findByText("Sign-in did not complete")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: NOTICE })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: LOCK })).toBeNull();
+  });
+
+  it("says nothing of it on the terms' screen or the questions, which have no lock either", async () => {
+    await renderWithTheme(<SignInScreen />);
+    await press(HAVE_ACCOUNT);
+    await heading(TERMS);
+    expect(screen.queryByText(NOTICE)).toBeNull();
+    expect(screen.queryByRole("button", { name: LOCK })).toBeNull();
+  });
+});
+
+describe("SignInScreen on a turned phone, where the way back is not offered (#560, ADR-081)", () => {
+  beforeEach(() => turned.mockReturnValue(true));
+
+  it("draws no card where somebody is signed in, on the bank's screen or the first: no session is left behind", async () => {
+    const bank = await openedSignedIn({ error: "auth_cancelled" });
+    await heading(BANK);
+    expect(screen.queryByText(NOTICE)).toBeNull();
+    expect(screen.queryByRole("button", { name: LEAVE })).toBeNull();
+    await bank.unmount();
+    await openedSignedIn({});
+    await heading(FIRST);
+    expect(screen.queryByText(NOTICE)).toBeNull();
+    expect(screen.queryByRole("button", { name: LEAVE })).toBeNull();
+  });
+
+  it("draws no card while a code is exchanged, and draws it again beside the refusal", async () => {
+    await markLoginStarted(VERIFIER);
+    const answer = deferred<Response>();
+    fetchMock.mockReturnValue(answer.promise);
+    await renderWithTheme(<SignInScreen code={CODE} />);
+    expect(await screen.findByText("Signing you in…")).toBeTruthy();
+    expect(screen.queryByText(NOTICE)).toBeNull();
+    expect(screen.queryByRole("button", { name: LEAVE })).toBeNull();
+    await act(async () =>
+      answer.resolve(
+        new Response(
+          JSON.stringify({ error: { code: "auth_code_used", message: "x", requestId: "r" } }),
+          { status: 401, headers: { "content-type": "application/json" } },
+        ),
+      ),
+    );
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.getByText(NOTICE)).toBeTruthy();
+    expect(screen.getByRole("button", { name: LEAVE })).toBeTruthy();
+  });
+});
+
+describe("SignInScreen on a phone never turned", () => {
+  it("says nothing of a test environment, on the first screen or the bank's", async () => {
+    remember();
+    await renderWithTheme(<SignInScreen />);
+    await heading(FIRST);
+    expect(screen.queryByText(NOTICE)).toBeNull();
+    await press(HAVE_ACCOUNT);
+    await heading(BANK);
+    expect(screen.queryByText(NOTICE)).toBeNull();
+    expect(screen.queryByRole("button", { name: LEAVE })).toBeNull();
+  });
+
+  it("draws no lock on the terms' screen or the questions: the first screen and the bank's carry it", async () => {
+    await renderWithTheme(<SignInScreen />);
+    await press("Get started");
+    expect(await screen.findByText("Step 1 of 4")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: LOCK })).toBeNull();
+  });
+});

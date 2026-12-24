@@ -29,7 +29,7 @@ Three roles reach AWS, all made by `infra/bootstrap` and assumed by a job's GitH
 ```mermaid
 flowchart TB
   accTitle: Delivery, part 1: a pull request
-  accDescr: Every push to a pull request runs the fourteen required checks, and builds and smoke-tests the API image without pushing it. A change under infra is planned for staging and production by the read-only role. Nothing is deployed. Merging needs the checks green and one approving review, and is a squash. The Maestro flows run only with the label e2e, the panel's flows when what they exercise changed; neither gates the merge.
+  accDescr: Every push to a pull request runs the fourteen required checks, and builds and smoke-tests the API image without pushing it. A change under infra is planned for staging and production by the read-only role. Nothing is deployed. Merging needs the checks green and one approving review, and is a squash. The Maestro flows run only with the label e2e, the panel's flows when what they exercise changed; neither gates the merge. The contract check holds every push to what a build of the base can read and send, and does not gate the merge either.
   n1["A branch of this repository, with a pull request"]
   subgraph gates["What a merge waits for"]
     n2["ci.yml: twelve required checks, no environment, no secret"]
@@ -42,6 +42,7 @@ flowchart TB
     n7["infra.yml: fmt, and beside it plans staging and prod as kuutti-ci-plan"]
     n8["infra-oidc.yml: kuutti-ci-plan still reads no data"]
     n9["e2e.yml and e2e-admin.yml: the Maestro flows with the label e2e, the panel's flows when it changed; not required"]
+    n10["ci.yml contract: the API's contract against the base's, for the app builds that are out; not required"]
   end
   n1 -->|"every push"| n2
   n1 -->|"every push"| n3
@@ -49,6 +50,7 @@ flowchart TB
   n1 -->|"when infra/ changed"| n7
   n1 -->|"when infra/ changed"| n8
   n1 -->|"with the label e2e; the panel's paths"| n9
+  n1 -->|"every push"| n10
   n2 -->|"green"| n5
   n3 -->|"green"| n5
   n4 -->|"approved"| n5
@@ -57,7 +59,7 @@ flowchart TB
 ### Steps
 
 1. A branch of this repository with a pull request. Every push starts the workflows below. A pull request from a fork, or from Dependabot, gets no secret. No pull request deploys anything (ADR-070).
-2. `ci.yml`: `typecheck`, `lint`, `test-api-packages`, `test-mobile`, `i18n`, `licenses`, `audit`, `scenarios`, `schema-drift`, `compose`, `issue-link` and `workflows`, each a required check. None has an environment, a role or a secret. `i18n` also reads the deployed website's `/legal/versions.json`, and `workflows` holds every workflow to its permission rules.
+2. `ci.yml`: `typecheck`, `lint`, `test-api-packages`, `test-mobile`, `i18n`, `licenses`, `audit`, `scenarios`, `schema-drift`, `compose`, `issue-link` and `workflows`, each a required check. None has an environment, a role or a secret. `i18n` also reads the deployed website's `/legal/versions.json`, and `workflows` holds every workflow to its permission rules. A thirteenth job, `contract`, runs on a pull request only: it compares `apps/api/openapi.json` with the base's and fails on what an app build of the base could not read or send, unless a commit message says the break is meant (`Contract-break:`, ADR-082). It has no environment, role or secret either, and it is not a required check: whether it becomes the fifteenth is the maintainer's (ADR-082, Open 1).
 3. `dco.yml` and `secret-scan.yml`: the checks `DCO sign-off` (every commit signed off) and `TruffleHog` (no secret in the range), the last two of the fourteen the `main` ruleset requires. Beside TruffleHog, `No font in any commit` reads every commit of the range for a font file (ADR-052); it is not required, and no later push cancels it.
 4. One approving review, and a second for changes no person is attributed to; a new push dismisses an approval. Repository admins may bypass the rule, and the maintainer's own pull requests merge that way, since GitHub refuses an author's approval of their own. No workflow approves: the organisation's setting that would let Actions approve pull requests is off (Open, #609), so `pull-requests: write` in a pull request's jobs can comment and label but never approve. A pull request whose diff adds a native review record (`reviewed:` in `packages/i18n/messages.yaml`, #55) is never merged by bypass: the reviewer's approval of it is the record of who reviewed.
 5. The merge: a squash, and only with the fourteen checks green on a branch that is up to date with `main` (strict checks).
@@ -216,7 +218,7 @@ flowchart TB
 
 | Workflow, job | When | GitHub environment | AWS role | Secrets | Switches and variables |
 |---|---|---|---|---|---|
-| `ci.yml`, all twelve jobs; `dco.yml`; `secret-scan.yml` | every pull request and push to `main` | none | none | none | none |
+| `ci.yml`, all thirteen jobs; `dco.yml`; `secret-scan.yml` | every pull request and push to `main`; `contract` on a pull request only | none | none | none | none |
 | `build.yml`, `image` | every push and pull request | none | none | `GITHUB_TOKEN`, `packages: write` | none |
 | `build.yml`, `attest` | `main`, `v*` tags | none | none (its OIDC token goes to Sigstore) | `GITHUB_TOKEN`, `attestations: write` | none |
 | `build.yml`, `deploy staging` → `deploy.yml` | `main` | `staging` | none | `DOKPLOY_TOKEN`, `EXPO_TOKEN`, `SENTRY_AUTH_TOKEN` | `STAGING_ENABLED`, `EAS_ENABLED`; `DOKPLOY_URL`, `DOKPLOY_APPLICATION_ID`, `API_URL` |

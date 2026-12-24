@@ -54,13 +54,13 @@ import {
 const BUNDLE_VERSION_LOGGED = 32;
 
 /** The sign-in doors' window (ADR-026 §4): a minute, which the demo's wait of at most 65 s outlasts. */
-const SIGN_IN_WINDOW_MS = 60_000;
+export const SIGN_IN_WINDOW_MS = 60_000;
 /**
  * The doors count an IPv6 client by its /56 (ADR-026 §1, §4): one subscriber
  * is usually given a /56, 256 /64s, and counted by /64 one home would have
  * 256 windows to fill the table with. The address's own limit keeps the /64.
  */
-const SIGN_IN_IPV6_PREFIX = 56;
+export const SIGN_IN_IPV6_PREFIX = 56;
 
 /** The cooldown's date, when the refusal carries one. */
 function untilOf(detail: unknown): string | undefined {

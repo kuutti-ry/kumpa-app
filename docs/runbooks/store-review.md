@@ -1,6 +1,6 @@
 # A store review: the reviewers' way in, and what to check before each submission
 
-Apple's and Google's reviewers have no Finnish bank ID, and Kumpa has no other way in. So the build they review is the staging build: it talks to the staging API, where the sign-in goes through the broker's test bank and every person is invented (ADR-018). That is the maintainer's choice of 2026-11-05 on #560; the record of it is still to be written (#560's first box). This runbook says what to check before a submission to either store, who looks, what the forms say, what not to do while a review runs, and what to do when a reviewer cannot get in. How each store's pages were filled is in `docs/vendors/app-store.md` and `docs/vendors/google-play.md`.
+Apple's and Google's reviewers have no Finnish bank ID, and Kumpa has no other way in. So the build they review is the staging build: it talks to the staging API, where the sign-in goes through the broker's test bank and every person is invented (ADR-018). That is the maintainer's choice of 2026-11-05 on #560. A production build brings its reviewers to the same place through a lock on its sign-in screens (ADR-081; The production build, below), and until one is submitted the build under review stays the staging build. This runbook says what to check before a submission to either store, who looks, what the forms say, what not to do while a review runs, and what to do when a reviewer cannot get in. How each store's pages were filled is in `docs/vendors/app-store.md` and `docs/vendors/google-play.md`.
 
 A reviewer is given two people, both at the test bank's Nordea, with a user ID and no password:
 
@@ -44,7 +44,7 @@ The maintainer, on the day of the submission, or a member of the team he names. 
 
 Apple's notes carry the steps (the notes' other parts: `docs/vendors/app-store.md`, The first review). Google's Sign in details carries them in two entries of at most 500 characters each, "Member with a history" with `DEMOUSER4` and "Second member" with `DEMOUSER1`, each closing with what the reviewer finds and that the account is restored every night.
 
-1. Open Kumpa, accept the terms and tap "Sign in with your bank". A page opens, inside the app on an iPhone (ADR-080) and in the phone's browser on Android. Google's step 1 starts with "I already have an account" on the first screen.
+1. Open Kumpa, accept the terms and tap "Sign in with your bank". A page opens inside the app: Safari's sheet on an iPhone, a tab of the phone's own browser on Android (ADR-080). Google's step 1 starts with "I already have an account" on the first screen.
 2. On the broker's page (Telia) choose Nordea.
 3. Enter the user ID `DEMOUSER4` and tap OK. No password is asked.
 4. If a page with the button VAHVISTA (confirm) appears, tap it.
@@ -59,11 +59,32 @@ What the checks of 2026-11-18 and 2026-12-09 found, and the forms must keep true
 - **`DEMOUSER1` is a member (#560).** Apple's notes say "A second member: DEMOUSER1 at Nordea is Onni.", and Google's second entry is "Second member". A change to either text while a review runs is the maintainer's word: it changes a record under review (`asc review details-update`), and Google reviews a changed page again.
 - **A video.** The maintainer keeps an unlisted video of the sign-in on each platform. Neither form links one now.
 
+## The production build: the lock (ADR-081)
+
+A production build talks to production, where no reviewer can sign in. On its two sign-in screens a lock in the top right corner, named "For app reviewers", takes the review password and turns that one phone to staging; the app starts again, says "Test environment" on the sign-in screens, and from there the steps, the two people and everything else here hold as they are. None of it is in force yet: it waits on the four things of ADR-081 §9.
+
+Before the first production build is sent, besides Before sending:
+
+1. **Both environments hold the password, and both APIs know the lock**: the check of `docs/runbooks/rotation.md` (18) answers `403` on each. A `404` means that no password is held there, that the API was not redeployed since, or that it is older than the lock.
+2. **The build names the test environment.** On the store's own build, signed out, the lock is in the corner of the first screen. No lock means that the build's EAS environment has no `EXPO_PUBLIC_REVIEW_API_URL`, or one that is no https address (`apps/mobile/README.md`, API URLs).
+3. **The walk, on the store's own build**, with the notes in hand and nothing else: the lock, the password, the app starts again and says where it is; then the steps above as Sanna; then sign out, "Leave the test environment", and the lock is back.
+
+What the notes add in front of the steps. The lock is named, with where it is and what it does (Apple's guideline 2.5.19); the password goes into the store's form and nowhere else (`docs/runbooks/rotation.md`, 18):
+
+> Kumpa signs people in only through Finnish banks, which a reviewer does not have. On the first screen, tap the lock in the top right corner ("For app reviewers") and enter the review password. The app restarts in our test environment and says so on its sign-in screens; every person there is invented. To return to the real service, sign out and tap "Leave the test environment".
+
+Google's entries hold 500 characters each, so the same in fewer words. The wording and the place of the password in each form are the maintainer's.
+
+- **Apple may read the lock as a demo mode** (guideline 2.1(a)), which wants its approval before a submission. Asking is the maintainer's (#560).
+- **A production build has no wrench**, so the notes' paragraph on it goes with the staging build.
+- **Production's JavaScript meets staging's API.** A reviewer's phone runs the tag's JavaScript against `main`'s API (ADR-081, Consequences). A merge that removes, renames or retypes what the production build reads, or adds a value to an enum it reads, breaks the review while staging's own build, updated with the merge, still works. So the walk of step 3 is on the production build, before sending and again after any change of a contract on `main` while a review runs.
+- **Tries are counted.** Production allows ten a minute from an address, and past them the app says "Too many tries. Wait a minute and try again."
+
 ## While a review runs
 
 - **The two people are the reviewers'.** Nobody of the team signs in as `DEMOUSER4` or `DEMOUSER1`, on any build: a decision made as Sanna or as Onni is what the reviewer finds. The other test users are the team's and the testers' to explore (`DEMOUSER3`, OP, Aktia, Säästöpankki, the Mobiilivarmenne emulator), and `DEMOUSER2` is theirs to sign up as, once between two resets; what they like or write may reach a reviewer's person only as a card, a like or a match would reach anybody, and the night undoes it.
 - **No reset by hand, and no demo on staging**, beyond the nightly reset the notes announce (`demo-reset.yml`'s dispatch, `demo-population`, `demo-stories`).
-- **A merge to `main` reaches the reviewer.** Staging's API follows `main` (ADR-070), and the store build takes the `staging` channel's JavaScript when it starts (ADR-004). A merge that breaks the sign-in or the first screens on staging breaks the review; a native change does not reach the build, which then keeps its last JavaScript against the newer API.
+- **A merge to `main` reaches the reviewer.** Staging's API follows `main` (ADR-070), and the store build takes the `staging` channel's JavaScript when it starts (ADR-004). A merge that breaks the sign-in or the first screens on staging breaks the review; a native change does not reach the build, which then keeps its last JavaScript against the newer API. A production build's reviewer has production's JavaScript against that newer API all the time (The production build).
 - **The broker's test bank is not ours.** If it is down, so is the way in: `docs/vendors/telia.md`.
 
 ## If a reviewer cannot get in
@@ -84,3 +105,4 @@ A refusal comes to the Account Holder by mail and shows in App Store Connect (Ap
 
 - **2026-11-18.** The first submissions of Kumpa. Google approved the closed test the same day; nobody of the team watched its reviewers sign in. Apple's version 0.127.0 (build 4) went in that afternoon. The walk of step 4 by a stranger, on each store's build, has not been done yet (#560).
 - **2026-12-09.** Google's second review: the closed test's release 3 (version code 3, `main` at #797), the listing's eight screenshots, three of them labelled as made with AI, and Sign in details reworded to the steps above. Sent in the morning and approved the same morning; they wait for the maintainer's publishing. Nobody of the team has opened release 3 from Play yet.
+- **2026-12-23.** The lock for a production build is built (#560, ADR-081), and on Android the bank's page opens inside the app (ADR-080, amended). No environment holds a review password and no build names the test environment yet, so the reviewed build is still the staging build.

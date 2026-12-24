@@ -195,8 +195,22 @@ const Env = z.object({
   // resource (ADR-001). Two values separated by a space while one replaces
   // the other. Required with TRUSTED_PROXY=cloudfront (parseConfig).
   ORIGIN_SECRET: z.string().trim().optional(),
+  // The reviewers' password (#560, ADR-081): what a store's reviewer types at
+  // the lock of the app's signed-out screens, from the SecureString
+  // /kuutti/<env>/review-password, written by hand and never a resource
+  // (ADR-001). Two values separated by a space while one replaces the other.
+  // Unset, this environment has no such way in and the route answers 404.
+  REVIEW_PASSWORD: z.string().trim().optional(),
   SSM_PARAMETER_PREFIX: z.string().min(1).optional(),
 });
+
+/**
+ * env.example's reviewers' password: the one a developer's machine and the
+ * flows' emulators hold, so the lock's path can be walked there
+ * (apps/mobile/e2e/flows/reviewers-lock.yaml). It is in the repository, so it
+ * is no password anywhere else (parseConfig).
+ */
+export const REVIEW_PASSWORD_PLACEHOLDER = "development-only-reviewers-password";
 
 /** Requests a minute per address and per person where SSM says nothing (ADR-026 §5). */
 const RATE_LIMIT_DEFAULT = 120;
@@ -228,6 +242,8 @@ export type Config = Omit<
   TRUSTED_PROXY: TrustedProxy;
   /** ORIGIN_SECRET's values, none when it is unset (lib/origin-proof.ts). */
   originSecrets: readonly string[];
+  /** REVIEW_PASSWORD's values, none when it is unset (identity/review.ts). */
+  reviewPasswords: readonly string[];
   MAIL: "ses" | "log" | "off";
   PUSH: "expo" | "log" | "off";
   /** What is asked of an iPhone (ADR-069 §5): nothing read, an attestation verified when it comes, or one required; optional when unset. */
@@ -245,6 +261,14 @@ export class ConfigError extends Error {
     this.name = "ConfigError";
   }
 }
+
+/** A held secret's values (lib/held-secret.ts): one, or two separated by white space while one replaces the other. */
+const heldValues = (raw: string | undefined): string[] =>
+  (raw ?? "").split(/\s+/).filter((value) => value !== "");
+
+/** At most two values, each long enough that guessing it is no plan. */
+const wellHeld = (values: readonly string[]): boolean =>
+  values.length <= 2 && values.every((value) => value.length >= 32);
 
 export function parseConfig(raw: Record<string, string | undefined>): Config {
   const result = Env.safeParse(raw);
@@ -331,12 +355,28 @@ export function parseConfig(raw: Record<string, string | undefined>): Config {
   const push = env.PUSH ?? (developmentOrTest(env.APP_ENV) ? "log" : "off");
   const trustedProxy: TrustedProxy =
     env.TRUSTED_PROXY ?? (developmentOrTest(env.APP_ENV) ? "none" : "traefik");
-  const originSecrets = (env.ORIGIN_SECRET ?? "").split(/\s+/).filter((value) => value !== "");
-  if (originSecrets.length > 2 || originSecrets.some((value) => value.length < 32)) {
+  const originSecrets = heldValues(env.ORIGIN_SECRET);
+  if (!wellHeld(originSecrets)) {
     throw new ConfigError(
       [],
       ["ORIGIN_SECRET: one value of at least 32 characters, or two separated by a space (ADR-066)"],
     );
+  }
+  // Long, since the lock is all that stands between a store build and the
+  // test environment's people (ADR-081 §3): nothing a person would guess.
+  const reviewPasswords = heldValues(env.REVIEW_PASSWORD);
+  if (!wellHeld(reviewPasswords)) {
+    throw new ConfigError(
+      [],
+      [
+        "REVIEW_PASSWORD: one value of at least 32 characters, or two separated by a space (ADR-081)",
+      ],
+    );
+  }
+  // As the all-zero key above: a deployed process that holds the template's
+  // value has an env file where SSM should be, and a password anybody can read.
+  if (reviewPasswords.includes(REVIEW_PASSWORD_PLACEHOLDER) && !developmentOrTest(env.APP_ENV)) {
+    throw new ConfigError([], ["REVIEW_PASSWORD: the development placeholder is not a password"]);
   }
   // CloudFront's servers are every distribution's (ADR-008, History): with no
   // secret, no request could prove it came through Kuutti's, and the limiter
@@ -355,6 +395,7 @@ export function parseConfig(raw: Record<string, string | undefined>): Config {
     SIGN_IN_RATE_LIMIT_PER_MINUTE: signInRateLimit,
     TRUSTED_PROXY: trustedProxy,
     originSecrets,
+    reviewPasswords,
     MAIL: mail,
     PUSH: push,
     IOS_ATTESTATION: env.IOS_ATTESTATION ?? "optional",

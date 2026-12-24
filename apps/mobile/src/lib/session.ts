@@ -2,7 +2,7 @@ import { AppAttestation, AuthExchangeRequest, SessionTokens } from "@kuutti/sche
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { readAnswer } from "./answer";
-import { apiBaseUrl } from "./api-url";
+import { apiBaseUrl, inReview } from "./api-url";
 import { assert } from "./app-attest";
 
 /**
@@ -23,7 +23,14 @@ import { assert } from "./app-attest";
 const Stored = SessionTokens.extend({ attestKeyId: AppAttestation.shape.keyId.optional() });
 export type StoredSession = SessionTokens & { attestKeyId?: string };
 
-const KEY = "kuutti.session";
+/**
+ * A phone turned to the test environment (#560, ADR-081) keeps that session
+ * under a name of its own: a token is only ever read by the JavaScript that
+ * talks to the API which issued it, whatever becomes of the mark, so the test
+ * environment never sees a production token and production never sees one of
+ * its.
+ */
+const KEY = inReview() ? "kuutti.review.session" : "kuutti.session";
 
 let memory: StoredSession | null = null;
 let generation = 0;
@@ -224,7 +231,7 @@ export function refreshSession(): Promise<StoredSession | null> {
  * attempt's code can sign in. The mark outlives the app process (Android may
  * end it while the browser is open) and a login attempt's ten minutes.
  */
-const PENDING_KEY = "kuutti.session.pending";
+const PENDING_KEY = `${KEY}.pending`;
 const PENDING_TTL_MS = 10 * 60 * 1000;
 let pendingInMemory: string | null = null;
 

@@ -12,7 +12,7 @@ Every pull request goes this way, in this order. The rules are CLAUDE.md's (Git,
 1. **The branch** is not `main`, is cut from `origin/main`, and carries only what was asked. Every commit is signed off (`git commit -s`). An issue exists for the work, or the nearest related one is named.
 2. **Tests**: when the branch changes code, run the `write-tests` skill first. The hook refuses the pull request without it.
 3. **What the change calls for**, and only that:
-   - `pnpm openapi` after a route contract, `pnpm i18n:build` after `messages.yaml`, `pnpm --filter @kuutti/db generate --name <what>` after a schema change;
+   - `pnpm openapi` after a route contract, then `pnpm check:contract` (what an app build that is out could no longer read or send, ADR-082), `pnpm i18n:build` after `messages.yaml`, `pnpm --filter @kuutti/db generate --name <what>` after a schema change;
    - `pnpm check:docs` always (it says which drawings the change touches), `pnpm check:scenarios` after a `.feature`, `pnpm check:decisions` after a rule or a value, `pnpm check:adr-index` after an ADR;
    - the `security-reviewer` agent on the diff when it touches the Telia OIDC exchange, the hetu HMAC, session tokens or signed URLs.
 4. **The version**: `pnpm version:bump minor` for a feature, `patch` for fixes only, from a branch that contains main's tip. Again after any rebase onto a bumped main.

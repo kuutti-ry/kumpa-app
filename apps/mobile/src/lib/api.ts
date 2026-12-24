@@ -45,8 +45,8 @@ export const codeOf = (error: unknown): string | undefined =>
 export const statusOf = (error: unknown): number | undefined =>
   error instanceof ApiError ? error.status : undefined;
 
-/** Routes that never carry a session: the login itself and the probe. */
-const ANONYMOUS = new Set(["/health", "/auth/exchange", "/auth/refresh"]);
+/** Routes that never carry a session: the login itself, the probe and the reviewers' lock (ADR-081). */
+const ANONYMOUS = new Set(["/health", "/auth/exchange", "/auth/refresh", "/review/unlock"]);
 
 const retryable = new WeakMap<Request, { copy: Request; generation: number }>();
 

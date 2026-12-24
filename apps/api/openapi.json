@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Kuutti API",
-    "version": "0.142.2",
+    "version": "0.144.0",
     "description": "Free, non-commercial dating app for Finland. Every account is verified through a Finnish bank. Source: AGPL-3.0 with App Store exception."
   },
   "components": {
@@ -2633,6 +2633,409 @@
           "fish"
         ]
       },
+      "ServerFrame": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "ready"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "message"
+                ]
+              },
+              "conversationId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "message": {
+                "$ref": "#/components/schemas/ChatMessage"
+              }
+            },
+            "required": [
+              "type",
+              "conversationId",
+              "message"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "read"
+                ]
+              },
+              "conversationId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "upTo": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              }
+            },
+            "required": [
+              "type",
+              "conversationId",
+              "upTo"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "presence"
+                ]
+              },
+              "conversationId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "online": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "conversationId",
+              "online"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "conversation"
+                ]
+              },
+              "conversationId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "state": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ConversationState"
+                  },
+                  {
+                    "type": "string",
+                    "enum": [
+                      "gone"
+                    ]
+                  }
+                ]
+              },
+              "closedHow": {
+                "$ref": "#/components/schemas/ConversationClosedHow"
+              }
+            },
+            "required": [
+              "type",
+              "conversationId",
+              "state",
+              "closedHow"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "contacts"
+                ]
+              },
+              "conversationId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "type",
+              "conversationId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "ping"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "error"
+                ]
+              },
+              "code": {
+                "$ref": "#/components/schemas/FrameErrorCode"
+              }
+            },
+            "required": [
+              "type",
+              "code"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "ChatMessage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "side": {
+            "$ref": "#/components/schemas/MessageSide"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MessageKind"
+          },
+          "body": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 10000
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "clientId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "photo": {
+            "$ref": "#/components/schemas/ChatPhoto"
+          }
+        },
+        "required": [
+          "id",
+          "seq",
+          "side",
+          "kind",
+          "body",
+          "createdAt",
+          "clientId",
+          "photo"
+        ]
+      },
+      "MessageSide": {
+        "type": "string",
+        "enum": [
+          "mine",
+          "theirs"
+        ]
+      },
+      "ChatPhoto": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "photoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "blurhash": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": {
+            "$ref": "#/components/schemas/PhotoDescription"
+          },
+          "urls": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "thumb": {
+                "type": "string",
+                "format": "uri"
+              },
+              "full": {
+                "type": "string",
+                "format": "uri"
+              },
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "thumb",
+              "full",
+              "expiresAt"
+            ]
+          }
+        },
+        "required": [
+          "photoId",
+          "blurhash",
+          "width",
+          "height",
+          "description",
+          "urls"
+        ]
+      },
+      "FrameErrorCode": {
+        "type": "string",
+        "enum": [
+          "bad_frame",
+          "auth_timeout",
+          "unauthenticated",
+          "session_revoked",
+          "session_expired",
+          "too_many_sockets",
+          "pong_timeout",
+          "restarting",
+          "internal_error"
+        ]
+      },
+      "ClientFrame": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/AuthFrame"
+          },
+          {
+            "$ref": "#/components/schemas/ResumeFrame"
+          },
+          {
+            "$ref": "#/components/schemas/PongFrame"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "auth": "#/components/schemas/AuthFrame",
+            "resume": "#/components/schemas/ResumeFrame",
+            "pong": "#/components/schemas/PongFrame"
+          }
+        }
+      },
+      "AuthFrame": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "auth"
+            ]
+          },
+          "token": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          }
+        },
+        "required": [
+          "type",
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "ResumeFrame": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "resume"
+            ]
+          },
+          "conversations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "seq": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2147483647
+                }
+              },
+              "required": [
+                "id",
+                "seq"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 2000
+          }
+        },
+        "required": [
+          "type",
+          "conversations"
+        ],
+        "additionalProperties": false
+      },
+      "PongFrame": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "pong"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "additionalProperties": false
+      },
       "HealthResponse": {
         "type": "object",
         "properties": {
@@ -2973,6 +3376,21 @@
           "role",
           "expiresAt"
         ]
+      },
+      "ReviewUnlockRequest": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The password from the store's review notes, as it was typed."
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "additionalProperties": false
       },
       "AccountEmailResponse": {
         "type": "object",
@@ -4885,13 +5303,6 @@
           "side"
         ]
       },
-      "MessageSide": {
-        "type": "string",
-        "enum": [
-          "mine",
-          "theirs"
-        ]
-      },
       "YourTurnCount": {
         "type": "object",
         "properties": {
@@ -5145,108 +5556,6 @@
         },
         "required": [
           "messages"
-        ]
-      },
-      "ChatMessage": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "seq": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "side": {
-            "$ref": "#/components/schemas/MessageSide"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/MessageKind"
-          },
-          "body": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 10000
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "clientId": {
-            "type": "string",
-            "nullable": true,
-            "format": "uuid"
-          },
-          "photo": {
-            "$ref": "#/components/schemas/ChatPhoto"
-          }
-        },
-        "required": [
-          "id",
-          "seq",
-          "side",
-          "kind",
-          "body",
-          "createdAt",
-          "clientId",
-          "photo"
-        ]
-      },
-      "ChatPhoto": {
-        "type": "object",
-        "nullable": true,
-        "properties": {
-          "photoId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "blurhash": {
-            "type": "string",
-            "maxLength": 100
-          },
-          "width": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "height": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "description": {
-            "$ref": "#/components/schemas/PhotoDescription"
-          },
-          "urls": {
-            "type": "object",
-            "nullable": true,
-            "properties": {
-              "thumb": {
-                "type": "string",
-                "format": "uri"
-              },
-              "full": {
-                "type": "string",
-                "format": "uri"
-              },
-              "expiresAt": {
-                "type": "string",
-                "format": "date-time"
-              }
-            },
-            "required": [
-              "thumb",
-              "full",
-              "expiresAt"
-            ]
-          }
-        },
-        "required": [
-          "photoId",
-          "blurhash",
-          "width",
-          "height",
-          "description",
-          "urls"
         ]
       },
       "SendMessageRequest": {
@@ -8054,6 +8363,66 @@
           },
           "401": {
             "description": "unauthenticated, session_expired or session_revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/review/unlock": {
+      "post": {
+        "summary": "Check the reviewers' password",
+        "description": "For the stores' reviewers, who have no Finnish bank (#560, ADR-081). The app's signed-out screens carry a labelled lock; what is typed there is checked here, by the API the build was made for, against the password this environment holds, and on a yes the app works against the test environment, among invented people, and says so. Nothing is created or looked up: no session, no account, no row. The bank login there is the same as anywhere.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewUnlockRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "It is the password this environment holds."
+          },
+          "400": {
+            "description": "Validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "review_refused: not the password this environment holds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: this environment holds no reviewers' password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited: too many tries or too many requests from this address (ADR-026 §1, §4); Retry-After is the wait.",
             "content": {
               "application/json": {
                 "schema": {

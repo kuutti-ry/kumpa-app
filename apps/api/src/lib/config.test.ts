@@ -1,6 +1,14 @@
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { type AppEnv, ConfigError, developmentOrTest, parseConfig, ssmPrefix } from "./config.ts";
+import {
+  type AppEnv,
+  ConfigError,
+  developmentOrTest,
+  parseConfig,
+  REVIEW_PASSWORD_PLACEHOLDER,
+  ssmPrefix,
+} from "./config.ts";
 import { parameterNameToEnvKey } from "./ssm.ts";
 
 describe("parseConfig", () => {
@@ -521,6 +529,100 @@ describe("parseConfig for the proof of Kuutti's distribution (ADR-066)", () => {
   it("is read from the parameter the ADR names", () => {
     // /kuutti/<env>/origin-secret, as the SSM loader turns a leaf into a key.
     expect(parseConfig({ ...staging, ORIGIN_SECRET: secret }).ORIGIN_SECRET).toBe(secret);
+  });
+});
+
+describe("parseConfig for the reviewers' password (ADR-081)", () => {
+  const environments = [
+    { DATABASE_URL: "postgres://x", APP_ENV: "development" },
+    { DATABASE_URL: "postgres://x", APP_ENV: "test" },
+    { DATABASE_URL: "postgres://x", APP_ENV: "staging", NODE_ENV: "production" },
+    {
+      DATABASE_URL: "postgres://x",
+      APP_ENV: "production",
+      NODE_ENV: "production",
+      ADMIN_APP_URL: "https://admin.kuutti.app",
+    },
+  ];
+  const password = "r".repeat(32);
+  const next = "s".repeat(40);
+
+  it.each(environments)("holds none in $APP_ENV unless one is set", (environment) => {
+    expect(parseConfig(environment).reviewPasswords).toEqual([]);
+    expect(parseConfig({ ...environment, REVIEW_PASSWORD: "  " }).reviewPasswords).toEqual([]);
+  });
+
+  it.each(environments)(
+    "takes one value in $APP_ENV, or two while one replaces the other, trimmed as a file-loaded parameter is",
+    (environment) => {
+      const held = (REVIEW_PASSWORD: string) =>
+        parseConfig({ ...environment, REVIEW_PASSWORD }).reviewPasswords;
+      expect(held(`${password}\n`)).toEqual([password]);
+      expect(held(`${password} ${next}`)).toEqual([password, next]);
+      expect(held(`${password}\n${next}`)).toEqual([password, next]);
+    },
+  );
+
+  it("refuses a value under 32 characters, and a third value, and says nothing of the value", () => {
+    for (const REVIEW_PASSWORD of [
+      "r".repeat(31),
+      `${password} ${"t".repeat(31)}`,
+      `${password} ${next} ${password}`,
+    ]) {
+      try {
+        parseConfig({ ...environments[2], REVIEW_PASSWORD });
+        throw new Error("expected ConfigError");
+      } catch (error) {
+        expect(error).toBeInstanceOf(ConfigError);
+        expect((error as ConfigError).issues).toEqual([
+          "REVIEW_PASSWORD: one value of at least 32 characters, or two separated by a space (ADR-081)",
+        ]);
+        expect((error as ConfigError).message).not.toContain("rrr");
+      }
+    }
+  });
+
+  it.each(environments.slice(0, 2))(
+    "takes the template's placeholder in $APP_ENV, where the flows walk the lock",
+    (environment) => {
+      expect(
+        parseConfig({ ...environment, REVIEW_PASSWORD: REVIEW_PASSWORD_PLACEHOLDER })
+          .reviewPasswords,
+      ).toEqual([REVIEW_PASSWORD_PLACEHOLDER]);
+    },
+  );
+
+  it.each(environments.slice(2))(
+    "refuses the template's placeholder in $APP_ENV, alone or beside a real one: it is in the repository",
+    (environment) => {
+      for (const REVIEW_PASSWORD of [
+        REVIEW_PASSWORD_PLACEHOLDER,
+        `${password} ${REVIEW_PASSWORD_PLACEHOLDER}`,
+        `${REVIEW_PASSWORD_PLACEHOLDER} ${password}`,
+      ]) {
+        expect(() => parseConfig({ ...environment, REVIEW_PASSWORD })).toThrow(
+          "REVIEW_PASSWORD: the development placeholder is not a password",
+        );
+      }
+      // Only the placeholder itself: a real password that merely holds its words stands.
+      const longer = `${REVIEW_PASSWORD_PLACEHOLDER}-and-more`;
+      expect(parseConfig({ ...environment, REVIEW_PASSWORD: longer }).reviewPasswords).toEqual([
+        longer,
+      ]);
+    },
+  );
+
+  it("is the placeholder the committed template carries, long enough to be held", () => {
+    const template = readFileSync(new URL("../../../../env.example", import.meta.url), "utf8");
+    expect(template).toContain(`\nREVIEW_PASSWORD=${REVIEW_PASSWORD_PLACEHOLDER}\n`);
+    expect(REVIEW_PASSWORD_PLACEHOLDER.length).toBeGreaterThanOrEqual(32);
+  });
+
+  it("is read from the parameter the ADR names", () => {
+    // /kuutti/<env>/review-password, as the SSM loader turns a leaf into a key.
+    expect(parameterNameToEnvKey("/kuutti/prod/review-password", "/kuutti/prod/")).toBe(
+      "REVIEW_PASSWORD",
+    );
   });
 });
 
