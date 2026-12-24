@@ -47,12 +47,18 @@ const config: KnipConfig = {
       // plugins/xcode-uuid.test.js holds what uuid's override hands it. tar
       // comes under the root's eas-cli: plugins/eas-cli-tar.test.js finds it from
       // there and holds what its override hands eas-cli.
+      // jest-environment-jsdom comes with jest-expo, for its web preset, and is
+      // not listed, which would keep jsdom installed for one test's sake:
+      // src/jsdom-parse5.test.ts asks jest for it by name, to run its jsdom on
+      // the parse5 that pnpm-workspace.yaml overrides there
+      // (GHSA-wp8c-jm64-5g84), and goes with that override.
       // babel-preset-expo comes with expo, which is how Expo has babel.config.js
       // name it; knip reads that file since 6.48.
       ignoreDependencies: [
         "@expo/app-integrity",
         "babel-preset-expo",
         "decode-uri-component",
+        "jest-environment-jsdom",
         "query-string",
         "tar",
         "xcode",
