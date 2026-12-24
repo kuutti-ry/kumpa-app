@@ -6,6 +6,8 @@
  *   pnpm load:smoke -- --target http://localhost:3000                      the public routes alone
  *   pnpm load:smoke -- --target <api> --sessions <file> --rates 0.5,1,2 [--stage 60]
  *                      [--sockets 28] [--concurrency 16] [--stop-p95 1000] [--confirm-staging]
+ *   pnpm load:smoke -- --target <api> --sessions <file of synthetic people> --decide --rates 1,2,4
+ *                                              the same, each read of the queue going through its cards
  *   node scripts/load-smoke.ts --self-test     the command line, the refusals and the sums, and
  *                                              runs against a stand-in on this computer
  *
@@ -22,6 +24,14 @@
  * counts in the percentiles at the timeout. The run stops after the first stage that bends (its p95
  * over --stop-p95, more than 1 % errors or dropped visits), or that held back more than 1 % of its
  * visits' parts for a resting budget: that stage sent less than its rate, and is no measurement.
+ *
+ * With --decide (#686) a read of the queue goes on through the cards it served, one after another:
+ * a like for the first while the day's likes last, a pass for the rest. Every card decided, that
+ * account's next read finds none left and walks the pool, so each read of the stage is a walk,
+ * which a run that decides nothing makes once a day. A decision writes the person's day, so only
+ * synthetic people decide: the sessions file must say that its sessions are theirs, in a line of
+ * its own ("# synthetic population", docs/runbooks/capacity.md), which no file of the test
+ * persons' sign-ins has.
  *
  * With --sockets, that many of the chat's sockets (GET /ws, #349) open round the accounts before
  * the first stage and are held, idle, through the run: each signs in with its first frame, sends
@@ -45,16 +55,23 @@
  *   spends the API's time (its address limit counts each viewer since ADR-066).
  * - The sessions file is refused inside any git work tree, readable by others, with a token twice,
  *   or naming another API than the target: an unknown token and a revoked one get the same 401.
+ *   --decide is refused with a file that does not say its people are synthetic.
  * - Hard caps no flag passes: 50 visits a second, 8 stages, 10 minutes, 64 requests in flight,
- *   50 sessions, 60 thumbnail URLs per account (a tenth of the day's budget), 10 s a request,
- *   200 sockets and 4 an account (the API holds 5 and closes the oldest for a sixth, which must
- *   never be a persona's own phone).
- * - The alarm on the queue's reads (auto_shadow_ban_queue_reads, ADR-041): the plan takes at most
- *   40 % of it per account, a rate past that reading the queue on one visit in Q, spread as the
- *   photos screen is, so a run never shadow-bans its own test persons.
+ *   50 sessions, or 400 of synthetic people, 60 thumbnail URLs per account (a tenth of the day's
+ *   budget), 10 s a request, 200 sockets and 4 an account (the API holds 5 and closes the oldest
+ *   for a sixth, which must never be a persona's own phone).
+ * - The alarms on a reader (ADR-041): the plan takes at most 40 % of each per account. Thirty
+ *   reads of the queue a minute (auto_shadow_ban_queue_reads): a rate past that reads the queue on
+ *   one visit in Q, spread as the photos screen is. Three hundred different people's cards in ten
+ *   minutes (auto_shadow_ban_cards_served), which only a run that decides nears: a page of ten
+ *   every fifty seconds an account at most, so a walk a second takes fifty accounts. A run never
+ *   shadow-bans the people it acts as. Nor does it send a like the day's budget would refuse: a
+ *   page's one like goes out only while its read says likes are left, and one account decides
+ *   one page at a time.
  * - ADR-026's budgets: never a sign-in start (the doors). The plan takes at most 40 % of the
  *   address's window and of each person's (from the RateLimit-Limit the API reports), a socket's
- *   upgrade counted on the address, which never gives it back (no guard admits it); as it goes,
+ *   upgrade counted on the address, which never gives it back (no guard admits it), and refuses
+ *   a file whose sessions' opening refreshes alone would take more of the address's; as it goes,
  *   an answer with under half its window left rests that budget for a window. The first 429 of any
  *   kind or 401 of a session stops the run. At the third server error or unanswered request the
  *   run stops sending; the requests already in flight, up to --concurrency, still finish, so the
@@ -97,6 +114,13 @@ import {
   SessionResponse,
   SessionTokens,
 } from "../packages/schema/src/identity.ts";
+import {
+  QUEUE_PAGE,
+  QueueDecisionAnswer,
+  QueueDecisionUpdate,
+  QueueEntry,
+  QueueResponse,
+} from "../packages/schema/src/matching.ts";
 import { PhotoList } from "../packages/schema/src/media.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -113,6 +137,9 @@ const CAP = {
   // An access token lives fifteen minutes and is refreshed once, at the start.
   runSeconds: 600,
   sessions: 50,
+  // Of synthetic people (--decide): fifty accounts for each walk a second (CARDS_ALARM), so eight
+  // walks a second, past the bad hour's 5.6 visits a second with a page on every visit.
+  synthetic: 400,
 } as const;
 const NUMBERS = {
   "--stage": { min: 10, max: 300, fallback: 60 },
@@ -138,6 +165,11 @@ const URLS_PER_ACCOUNT = 60;
 /** Reads of the queue a minute at which an account is shadow-banned: matching_config auto_shadow_ban_queue_reads (ADR-041 §3). */
 const QUEUE_READS_ALARM = 30;
 /**
+ * Different people's cards served to one account, and the seconds they are counted over, at which
+ * it is shadow-banned: matching_config auto_shadow_ban_cards_served and its minutes (ADR-062 §9).
+ */
+const CARDS_ALARM = { cards: 300, seconds: 600 } as const;
+/**
  * The 5xx alarm fires at five in five minutes (infra/modules/observability); the run stops sending
  * at three, and what is in flight then still finishes.
  */
@@ -155,6 +187,11 @@ const SIGNED_IN_PER_VISIT = 5;
 const SOCKETS_PER_ACCOUNT = 4;
 const ERROR_CODE = /^[a-z0-9_]{1,64}$/;
 const TARGET_LINE = /^# target (\S+)$/;
+/**
+ * The line of a file whose sessions are all synthetic people's (docs/runbooks/capacity.md): the
+ * word of whoever made the file, and what --decide asks for.
+ */
+const SYNTHETIC_LINE = "# synthetic population";
 // The self-test's stand-in's, up here: the self-test runs before the constants further down exist.
 /** RFC 6455 §1.3: the key's answer is the SHA-1 of the key and this. */
 const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
@@ -172,12 +209,14 @@ type Options = {
   stopP95: number;
   /** The chat's sockets held through the run; 0 for none. */
   sockets: number;
+  /** Each read of the queue goes on through its cards (#686); synthetic people only. */
+  decide: boolean;
 };
 type Io = { log: (line: string) => void };
 
 type Route = {
   name: string;
-  method: "GET" | "POST";
+  method: "GET" | "POST" | "PUT";
   signedIn: boolean;
   expect: number;
   code?: string;
@@ -194,6 +233,12 @@ const ROUTES = {
   onboarding: { name: "GET /onboarding", method: "GET", signedIn: true, expect: 200 },
   gate: { name: "GET /gate", method: "GET", signedIn: true, expect: 200 },
   queue: { name: "GET /queue/today", method: "GET", signedIn: true, expect: 200 },
+  decision: {
+    name: "PUT /queue/{day}/entries/{position}/decision",
+    method: "PUT",
+    signedIn: true,
+    expect: 200,
+  },
   profile: { name: "GET /profile", method: "GET", signedIn: true, expect: 200 },
   photos: { name: "GET /photos", method: "GET", signedIn: true, expect: 200 },
   thumb: { name: "GET /photos/{id}/thumb", method: "GET", signedIn: true, expect: 200 },
@@ -201,7 +246,21 @@ const ROUTES = {
 
 type Outcome = "ok" | "unexpected" | "server" | "timeout" | "limited" | "signed-out";
 type Sample = { route: string; ms: number | null; outcome: Outcome; label: string };
-type Account = { access: string[]; visits: number; urlsLeft: number; restUntil: number };
+type Account = {
+  access: string[];
+  visits: number;
+  urlsLeft: number;
+  restUntil: number;
+  /** A page of this account's is being decided: a read that would overlap it is skipped. */
+  deciding: boolean;
+  /** A like of this account's was refused: it passes from then on. */
+  passing: boolean;
+};
+/**
+ * What a stage decided (--decide): the reads that answered with a queue, those of them with no
+ * card (the queue at its end), the cards decided, the likes among them, and the reads skipped.
+ */
+type Decided = { pages: number; ended: number; cards: number; likes: number; skipped: number };
 /** Why the run stopped sending: a guard (2, no measurement) or the server's errors (0, a bend). */
 type Stop = { why: string; status: 2 } | { status: 0 };
 /** The chat's sockets of a run: how many were asked, how many are open, and their stray frames. */
@@ -220,6 +279,8 @@ type Run = {
   sockets: Sockets;
   thumbEvery: number;
   queueEvery: number;
+  decide: boolean;
+  decided: Decided;
   slots: ReturnType<typeof slots>;
   anonymousRestUntil: number;
   samples: Sample[];
@@ -239,6 +300,8 @@ type Summary = {
   p95: number | null;
   p99: number | null;
   max: number | null;
+  /** The p95 of the queue's read alone: with --decide, the walk's. */
+  queueP95: number | null;
   byRoute: string[];
   problems: string[];
 };
@@ -250,6 +313,9 @@ type StageResult = Summary & {
   /** A visit's parts: each public request, and its signed-in run of requests. */
   parts: number;
   held: number;
+  decided: Decided;
+  /** Pages read a second: with --decide, the walks. */
+  pagesPerSecond: number;
 };
 
 if (process.argv.includes("--self-test")) await selfTest();
@@ -271,6 +337,7 @@ function parseArgs(argv: string[], env: Record<string, string | undefined>): Opt
   const args = argv.filter((arg) => arg !== "--");
   const values = new Map<string, string>();
   let confirmed = false;
+  let decide = false;
   for (let at = 0; at < args.length; at++) {
     const arg = args[at] ?? "";
     const equals = arg.startsWith("--") ? arg.indexOf("=") : -1;
@@ -283,10 +350,16 @@ function parseArgs(argv: string[], env: Record<string, string | undefined>): Opt
       confirmed = true;
       continue;
     }
+    if (flag === "--decide") {
+      if (inline !== undefined) throw new Error("--decide takes no value");
+      if (decide) throw new Error("--decide is given twice");
+      decide = true;
+      continue;
+    }
     if (flag !== "--target" && flag !== "--sessions" && flag !== "--rates" && !(flag in NUMBERS)) {
       if (!flag.startsWith("-")) {
         throw new Error(
-          "unexpected argument: every option is named (--target, --sessions, --rates, --stage, --sockets, --concurrency, --stop-p95, --confirm-staging)",
+          "unexpected argument: every option is named (--target, --sessions, --rates, --stage, --sockets, --concurrency, --stop-p95, --decide, --confirm-staging)",
         );
       }
       throw new Error(`unknown option ${flag}`);
@@ -366,6 +439,9 @@ function parseArgs(argv: string[], env: Record<string, string | undefined>): Opt
   if (sockets > 0 && !values.has("--sessions")) {
     throw new Error("--sockets needs --sessions: a socket signs in with a session's access token");
   }
+  if (decide && !values.has("--sessions")) {
+    throw new Error("--decide needs --sessions: a card is decided by the person it was served to");
+  }
   return {
     target,
     kind,
@@ -375,6 +451,7 @@ function parseArgs(argv: string[], env: Record<string, string | undefined>): Opt
     concurrency: whole("--concurrency"),
     stopP95: whole("--stop-p95"),
     sockets,
+    decide,
   };
 }
 
@@ -418,12 +495,16 @@ function percentile(values: readonly number[], p: number): number | null {
  * an account's URLs last the whole run: ADR-008's budget, not the app, sets how often. The queue is
  * read on every visit until the top rate would take an account past PLAN_SHARE of its alarm, and
  * on one visit in queueEvery then: the alarm sets that too, or a run would ban its own test
- * persons. A socket's upgrade counts on the address and is never given back (the socket signs in
+ * persons. A run that decides is served a new page of QUEUE_PAGE people by every read, so the
+ * alarm on cards served binds it long before the one on reads does, and each read is followed by
+ * a decision a card. A socket's upgrade counts on the address and is never given back (the socket signs in
  * by its first frame, so no guard admits it); they go out before the first stage and fall in one
  * window or two, and the plan counts them in every one, on the safe side.
  */
 function planOf(
-  options: Pick<Options, "rates" | "stageSeconds" | "concurrency" | "sockets">,
+  options: Pick<Options, "rates" | "stageSeconds" | "concurrency" | "sockets"> & {
+    decide?: boolean;
+  },
   budgets: { addressLimit: number; personLimit: number; accounts: number; photosMax: number },
 ): { thumbEvery: number; queueEvery: number; ceiling: number; neededLimit: number } {
   const { accounts, photosMax } = budgets;
@@ -433,13 +514,22 @@ function planOf(
     accounts === 0 || photosMax === 0
       ? 1
       : Math.max(1, Math.ceil(((visits / accounts) * photosMax) / URLS_PER_ACCOUNT));
-  const queueEvery =
-    accounts === 0
-      ? 1
-      : Math.max(1, Math.ceil(((top / accounts) * 60) / (PLAN_SHARE * QUEUE_READS_ALARM)));
+  // An account's visits a second at the top rate, against what each alarm lets it read.
+  const each = accounts === 0 ? 0 : top / accounts;
+  const byReads = (each * 60) / (PLAN_SHARE * QUEUE_READS_ALARM);
+  const byCards = options.decide
+    ? (each * CARDS_ALARM.seconds * QUEUE_PAGE) / (PLAN_SHARE * CARDS_ALARM.cards)
+    : 0;
+  // Less a hair before rounding up, as percentile does: three accounts at 2.1 visits a second
+  // are one visit in exactly 35, which binary arithmetic puts at 35.00000000000001.
+  const queueEvery = Math.max(1, Math.ceil(Math.max(byReads, byCards) - 1e-9));
   const publicPerVisit = 1 / EXCHANGE_EVERY;
-  // The queue's read, then the photos screen, which reads the list again and asks a URL a photo.
-  const personPerVisit = SIGNED_IN_PER_VISIT + 1 / queueEvery + (1 + photosMax) / thumbEvery;
+  // The queue's read, with a decision a card where the run decides; then the photos screen, which
+  // reads the list again and asks a URL a photo.
+  const personPerVisit =
+    SIGNED_IN_PER_VISIT +
+    (1 + (options.decide ? QUEUE_PAGE : 0)) / queueEvery +
+    (1 + photosMax) / thumbEvery;
   // What the address's window holds besides the public requests: the signed-in requests in
   // flight, and the sockets' upgrades.
   const held = (accounts > 0 ? options.concurrency : 0) + options.sockets;
@@ -516,6 +606,7 @@ function summarise(samples: readonly Sample[], seconds: number): Summary {
     p95: percentile(all, 95),
     p99: percentile(all, 99),
     max: percentile(all, 100),
+    queueP95: percentile(timed(samples.filter((s) => s.route === ROUTES.queue.name)), 95),
     byRoute: routes.map(
       (route) => `${route} ${ms(percentile(timed(samples.filter((s) => s.route === route)), 95))}`,
     ),
@@ -582,7 +673,7 @@ type Answer = { status: number; headers: Headers; json: unknown; ms: number };
 async function ask(
   base: URL,
   path: string,
-  init: { method?: "GET" | "POST"; token?: string; body?: unknown } = {},
+  init: { method?: Route["method"]; token?: string; body?: unknown } = {},
 ): Promise<Answer | "timeout" | "unreachable"> {
   const headers: Record<string, string> = { "user-agent": "kuutti-load-smoke" };
   if (init.token) headers.authorization = `Bearer ${init.token}`;
@@ -707,7 +798,8 @@ async function signedIn(run: Run, account: Account): Promise<void> {
   await get(ROUTES.onboarding, "/onboarding");
   // The home's two reads, the counter asked with the session for the pond's bar (ADR-013 §18).
   await Promise.all([get(ROUTES.gate, "/gate"), get(ROUTES.counter, "/ponds/counter")]);
-  if (queue) await get(ROUTES.queue, "/queue/today");
+  if (queue && run.decide) await decidePage(run, account, token);
+  else if (queue) await get(ROUTES.queue, "/queue/today");
   await Promise.all([get(ROUTES.profile, "/profile"), get(ROUTES.photos, "/photos")]);
   if (!thumbs) return;
   // The photos screen reads the list itself (usePhotos), then a URL for each thumbnail.
@@ -728,6 +820,84 @@ async function signedIn(run: Run, account: Account): Promise<void> {
   await Promise.all(ids.map((id) => get(ROUTES.thumb, `/photos/${id}/thumb`)));
 }
 
+/**
+ * A person going through a page (--decide, #686): the read, then every card it served decided in
+ * order, one after another as a person does, a like for the first while the day's likes last and
+ * a pass for the rest. The page decided, the account's next read finds no card left and walks the
+ * pool (ADR-062 §1). One page at a time an account: a read that would overlap the last page, as
+ * when answers take longer than the visits are apart, is skipped and counted, since two pages
+ * decided at once could both send the day's last like, and the second would be refused with a
+ * 429. A refused like, whatever refused it (the conversations on the person's turn, a card that
+ * can no longer be shown), counts as an answer not expected; the card gets a pass, so that the
+ * page is still decided whole, and the account passes from then on. A refused pass (the day
+ * ended at midnight in Finland, the card gone) leaves the page: the next read says what is left.
+ */
+async function decidePage(run: Run, account: Account, token: string | undefined): Promise<void> {
+  if (account.deciding) {
+    run.decided.skipped += 1;
+    return;
+  }
+  account.deciding = true;
+  try {
+    const read = await call(run, ROUTES.queue, "/queue/today", { token, account });
+    if (read === null) return;
+    const page = pageOf(read);
+    if (!page) {
+      // No queue (matching not open, or a profile that is not complete), or no answer of ours.
+      run.samples.push({
+        route: ROUTES.queue.name,
+        ms: null,
+        outcome: "unexpected",
+        label: `${ROUTES.queue.name} 200 with no queue to decide`,
+      });
+      return;
+    }
+    run.decided.pages += 1;
+    if (page.positions.length === 0) run.decided.ended += 1;
+    const decide = (position: number, decision: "like" | "pass") =>
+      call(run, ROUTES.decision, `/queue/${page.day}/entries/${position}/decision`, {
+        token,
+        account,
+        body: { decision },
+      });
+    for (const [nth, position] of page.positions.entries()) {
+      let like = nth === 0 && page.likesLeft > 0 && !account.passing;
+      let answer = await decide(position, like ? "like" : "pass");
+      if (answer === null && like && !run.stop) {
+        account.passing = true;
+        like = false;
+        answer = await decide(position, "pass");
+      }
+      if (answer === null) return;
+      run.decided.cards += 1;
+      if (like) run.decided.likes += 1;
+    }
+  } finally {
+    account.deciding = false;
+  }
+}
+
+/**
+ * What a page's decisions need of a read: its day, the places of its cards and the likes left.
+ * Never a card: nothing of anybody is kept. Null where the answer has no queue (entries null) or
+ * is not the contract's in those three.
+ */
+function pageOf(json: unknown): { day: string; positions: number[]; likesLeft: number } | null {
+  const answer = (typeof json === "object" && json !== null ? json : {}) as Record<string, unknown>;
+  const day = QueueResponse.shape.day.safeParse(answer.day);
+  const likesLeft = QueueResponse.shape.likesLeft.safeParse(answer.likesLeft);
+  if (!day.success || !likesLeft.success || !Array.isArray(answer.entries)) return null;
+  const positions: number[] = [];
+  for (const entry of answer.entries.slice(0, QUEUE_PAGE)) {
+    const position = QueueEntry.shape.position.safeParse(
+      (entry as { position?: unknown } | null)?.position,
+    );
+    if (!position.success) return null;
+    positions.push(position.data);
+  }
+  return { day: day.data, positions, likesLeft: likesLeft.data };
+}
+
 /** Sleeps until the moment, or until the run is stopped. */
 async function until(run: Run, at: number): Promise<void> {
   for (let left = at - performance.now(); left > 0 && !run.stop; left = at - performance.now()) {
@@ -739,6 +909,7 @@ async function stage(run: Run, rate: number, seconds: number): Promise<StageResu
   run.samples = [];
   run.parts = 0;
   run.held = 0;
+  run.decided = { pages: 0, ended: 0, cards: 0, likes: 0, skipped: 0 };
   const visits: Promise<void>[] = [];
   const planned = Math.max(1, Math.round(rate * seconds));
   let dropped = 0;
@@ -764,6 +935,8 @@ async function stage(run: Run, rate: number, seconds: number): Promise<StageResu
     dropped,
     parts: run.parts,
     held: run.held,
+    decided: run.decided,
+    pagesPerSecond: run.decided.pages / elapsed,
   };
 }
 
@@ -910,7 +1083,12 @@ function workTreeOf(dir: string): string | null {
   }
 }
 
-type Sessions = { lines: string[]; tokens: Array<{ line: number; token: string }> };
+type Sessions = {
+  lines: string[];
+  tokens: Array<{ line: number; token: string }>;
+  /** The file says its sessions are synthetic people's (SYNTHETIC_LINE). */
+  synthetic: boolean;
+};
 
 /** The sessions file, read and checked before anybody is asked anything. */
 function readSessions(file: string, target: URL): Sessions | string {
@@ -935,8 +1113,10 @@ function readSessions(file: string, target: URL): Sessions | string {
   const tokens: Array<{ line: number; token: string }> = [];
   const seen = new Map<string, number>();
   let named: URL | null = null;
+  let synthetic = false;
   for (const [line, text] of lines.entries()) {
     const token = text.trim();
+    if (token === SYNTHETIC_LINE) synthetic = true;
     const api = TARGET_LINE.exec(token)?.[1];
     if (api !== undefined) {
       if (named !== null) return `line ${line + 1} of ${file} names a second API`;
@@ -968,10 +1148,11 @@ function readSessions(file: string, target: URL): Sessions | string {
     return `${file} holds sessions of ${named.host}, and the target is ${target.host}`;
   }
   if (tokens.length === 0) return `${file} holds no refresh token`;
-  if (tokens.length > CAP.sessions) {
-    return `${file} holds ${tokens.length} sessions; at most ${CAP.sessions}`;
+  const most = synthetic ? CAP.synthetic : CAP.sessions;
+  if (tokens.length > most) {
+    return `${file} holds ${tokens.length} sessions; at most ${most}${synthetic ? " of synthetic people" : ""}`;
   }
-  return { lines, tokens };
+  return { lines, tokens, synthetic };
 }
 
 /** Written whole and renamed into place, so a crash leaves the old file or the new one. */
@@ -1050,6 +1231,8 @@ async function openSessions(
       visits: 0,
       urlsLeft: URLS_PER_ACCOUNT,
       restUntil: 0,
+      deciding: false,
+      passing: false,
     };
     account.access.push(access);
     byAccount.set(session.data.accountId, account);
@@ -1084,6 +1267,11 @@ async function execute(options: Options, io: Io, now: Date = new Date()): Promis
   // Before anybody is asked anything: the file is the run's own.
   const read = options.sessions === undefined ? null : readSessions(options.sessions, base);
   if (typeof read === "string") return refuse(read);
+  if (options.decide && !read?.synthetic) {
+    return refuse(
+      `--decide is for synthetic people alone, and ${options.sessions} does not say its sessions are theirs: a decision writes the person's day, which for a test person is what the demo shows. A file of synthetic people says so in a line of its own, "${SYNTHETIC_LINE}" (docs/runbooks/capacity.md)`,
+    );
+  }
 
   const health = await ask(base, "/health");
   if (typeof health === "string") return refuse(`nothing answers at ${host} (${health})`);
@@ -1108,6 +1296,14 @@ async function execute(options: Options, io: Io, now: Date = new Date()): Promis
   }
   const version = `${status.data.version} (${status.data.commit})`;
   io.log(`load-smoke: ${host} answers as Kuutti's API ${version}, and not as production`);
+  // Each session is refreshed once before the first stage, a public request on the address's
+  // window, which the plan below never sees: hundreds of them are refused here, not by a 429.
+  const window = budgetOf(contract.headers);
+  if (read && window && read.tokens.length > PLAN_SHARE * window.limit) {
+    return refuse(
+      `${read.tokens.length} sessions' opening refreshes are more than ${PLAN_SHARE * 100} % of this address's window of ${window.limit} a minute (ADR-026): at most ${Math.floor(PLAN_SHARE * window.limit)} sessions, or a rate-limit-per-minute of at least ${Math.ceil(read.tokens.length / PLAN_SHARE)} for the run (the maintainer's, ADR-026 §5); nothing was sent`,
+    );
+  }
 
   let people: Awaited<ReturnType<typeof openSessions>> = {
     accounts: [],
@@ -1156,6 +1352,8 @@ async function execute(options: Options, io: Io, now: Date = new Date()): Promis
     sockets: { asked: options.sockets, open: 0, outside: 0, all: [], closing: false },
     thumbEvery: plan.thumbEvery,
     queueEvery: plan.queueEvery,
+    decide: options.decide,
+    decided: { pages: 0, ended: 0, cards: 0, likes: 0, skipped: 0 },
     slots: slots(options.concurrency),
     anonymousRestUntil: 0,
     samples: [],
@@ -1169,7 +1367,7 @@ async function execute(options: Options, io: Io, now: Date = new Date()): Promis
   const urlsPerVisit = (people.photosMax / plan.thumbEvery).toFixed(2);
   const grid = accounts > 0 ? `1 in ${plan.thumbEvery} · ${urlsPerVisit}` : "-";
   io.log(
-    `load-smoke: ${options.rates.length} stage${options.rates.length === 1 ? "" : "s"} of ${options.stageSeconds} s; the budgets allow ${plan.ceiling.toFixed(2)} visits a second${accounts > 0 ? `; the queue read on ${plan.queueEvery === 1 ? "every visit" : `one visit in ${plan.queueEvery}`}, under its alarm; the photos screen on ${plan.thumbEvery === 1 ? "every visit" : `one visit in ${plan.thumbEvery}`}, ${urlsPerVisit} signed URLs a visit` : ""}`,
+    `load-smoke: ${options.rates.length} stage${options.rates.length === 1 ? "" : "s"} of ${options.stageSeconds} s; the budgets allow ${plan.ceiling.toFixed(2)} visits a second${accounts > 0 ? `; the queue read on ${plan.queueEvery === 1 ? "every visit" : `one visit in ${plan.queueEvery}`}, under its ${options.decide ? "alarms, each read going through its cards, a like for the first and a pass for the rest" : "alarm"}; the photos screen on ${plan.thumbEvery === 1 ? "every visit" : `one visit in ${plan.thumbEvery}`}, ${urlsPerVisit} signed URLs a visit` : ""}`,
   );
   const socketNote = () =>
     options.sockets > 0
@@ -1196,6 +1394,12 @@ async function execute(options: Options, io: Io, now: Date = new Date()): Promis
       io.log(
         `  ${result.started} visits, ${result.dropped} dropped, ${result.held} of ${result.parts} parts held back for a resting budget; ${result.requests} requests, ${perSecond(result.rps)} answered a second, ${result.urls} of them thumbnail URLs; p50 ${ms(result.p50)}, p95 ${ms(result.p95)}, p99 ${ms(result.p99)}, max ${ms(result.max)}; ${result.errors} errors, ${result.timeouts} timed out${socketNote()}`,
       );
+      if (options.decide) {
+        const { pages, ended, cards, likes, skipped } = result.decided;
+        io.log(
+          `  decided: ${pages} pages, ${perSecond(result.pagesPerSecond)} a second, the read's p95 ${ms(result.queueP95)}; ${cards} cards, ${likes} of them likes${ended > 0 ? `; ${ended} pages had no card, the queue at its end` : ""}${skipped > 0 ? `; ${skipped} reads skipped, the account's last page still being decided` : ""}`,
+        );
+      }
       if (result.byRoute.length > 0) io.log(`  p95 by route: ${result.byRoute.join(", ")}`);
       if (result.problems.length > 0) io.log(`  not as expected: ${result.problems.join(", ")}`);
       results.push(result);
@@ -1239,8 +1443,15 @@ async function execute(options: Options, io: Io, now: Date = new Date()): Promis
         ? `${cell(end.result)} (${end.why})`
         : `not measured at ${end.result.rate} (${end.why})`;
     const socketCell = options.sockets > 0 ? `${run.sockets.open} of ${options.sockets}` : "-";
+    // The walk's cell: how often a visit went through a page, then, of the last stage that held
+    // (of the one that ended the run where none did), the pages a second and the read's p95.
+    const walked = held ?? end?.result;
+    const walkCell =
+      options.decide && walked
+        ? `1 in ${plan.queueEvery} · ${perSecond(walked.pagesPerSecond)} · ${ms(walked.queueP95).replace(" ms", "")}`
+        : "-";
     io.log(
-      `| ${now.toISOString().slice(0, 10)} | | ${version} | ${options.kind} | ${accounts} · ${people.sessions} · ${address.limit} | ${grid} | ${socketCell} | ${held ? cell(held) : "-"} | ${endCell} | | | | | |`,
+      `| ${now.toISOString().slice(0, 10)} | | ${version} | ${options.kind} | ${accounts} · ${people.sessions} · ${address.limit} | ${grid} | ${walkCell} | ${socketCell} | ${held ? cell(held) : "-"} | ${endCell} | | | | | |`,
     );
     return 0;
   } finally {
@@ -1262,7 +1473,7 @@ async function selfTest(): Promise<never> {
   const outcome = (argv: string[], env: Record<string, string> = {}) => {
     try {
       const o = parseArgs(argv, env);
-      return `${o.kind} ${o.target.origin} ${o.rates.join(",")} ${o.stageSeconds} ${o.concurrency} ${o.stopP95} ${o.sessions ?? "-"} ${o.sockets}`;
+      return `${o.kind} ${o.target.origin} ${o.rates.join(",")} ${o.stageSeconds} ${o.concurrency} ${o.stopP95} ${o.sessions ?? "-"} ${o.sockets}${o.decide ? " decide" : ""}`;
     } catch (error) {
       return (error as Error).message;
     }
@@ -1373,10 +1584,20 @@ async function selfTest(): Promise<never> {
       ["--target", local, "--sockets", "4"],
       "--sockets needs --sessions: a socket signs in with a session's access token",
     ],
+    [
+      ["--target", local, "--sessions", "s", "--decide"],
+      `local ${local} 0.5 60 16 1000 s 0 decide`,
+    ],
+    [
+      ["--target", local, "--decide"],
+      "--decide needs --sessions: a card is decided by the person it was served to",
+    ],
+    [["--target", local, "--sessions", "s", "--decide=yes"], "--decide takes no value"],
+    [["--target", local, "--sessions", "s", "--decide", "--decide"], "--decide is given twice"],
     [["--target", local, "--verbose=1"], "unknown option --verbose"],
     [
       ["--target", local, "extra"],
-      "unexpected argument: every option is named (--target, --sessions, --rates, --stage, --sockets, --concurrency, --stop-p95, --confirm-staging)",
+      "unexpected argument: every option is named (--target, --sessions, --rates, --stage, --sockets, --concurrency, --stop-p95, --decide, --confirm-staging)",
     ],
     [
       ["--target", local],
@@ -1576,6 +1797,69 @@ async function selfTest(): Promise<never> {
     ),
     [1, 5, "0.129", 930],
   );
+  // A run that decides, three hundred synthetic people: each is served a page on every visit at
+  // six visits a second (1.2 pages a minute, 40 % of the alarm's 300 cards in ten minutes), 23
+  // requests a visit (five, the read and its ten decisions, the photos screen's seven); the
+  // address binds, (1200 - 32) / 15, and six visits a second need (90 + 32) / 0.4 of it.
+  expect(
+    "plan of a run that decides",
+    shape(
+      planOf(
+        { rates: [1, 2, 4, 6], stageSeconds: 60, concurrency: 32, sockets: 0, decide: true },
+        { addressLimit: 3000, personLimit: 3000, accounts: 300, photosMax: 6 },
+      ),
+    ),
+    [1, 1, "77.867", 305],
+  );
+  // Fifty people are a walk a second: at one visit a second a page on every visit; 50 * 400 /
+  // (23 * 60) of each person binds.
+  expect(
+    "plan of fifty people deciding at a visit a second",
+    shape(
+      planOf(
+        { rates: [1], stageSeconds: 60, concurrency: 16, sockets: 0, decide: true },
+        { addressLimit: 1000, personLimit: 1000, accounts: 50, photosMax: 6 },
+      ),
+    ),
+    [1, 1, "14.493", 78],
+  );
+  // At two a second the same fifty would be served 480 cards in ten minutes each: a page on
+  // every second visit, 17.5 requests a visit, 50 * 400 / (17.5 * 60).
+  expect(
+    "plan of fifty people deciding at two visits a second",
+    shape(
+      planOf(
+        { rates: [1, 2], stageSeconds: 60, concurrency: 16, sockets: 0, decide: true },
+        { addressLimit: 1000, personLimit: 1000, accounts: 50, photosMax: 6 },
+      ),
+    ),
+    [1, 2, "19.048", 115],
+  );
+  // Three people at 2.1 visits a second would be served 4,200 cards in ten minutes each, 35
+  // times the alarm's share exactly: a page on one visit in 35, and not in 36 for a hair of
+  // binary arithmetic; the photos screen on every fifth, 5 + 11 / 35 + 7 / 5 requests a visit.
+  expect(
+    "plan of three people deciding at 2.1 visits a second",
+    shape(
+      planOf(
+        { rates: [2.1], stageSeconds: 60, concurrency: 16, sockets: 0, decide: true },
+        { addressLimit: 1000, personLimit: 1000, accounts: 3, photosMax: 6 },
+      ),
+    ),
+    [5, 35, "2.979", 705],
+  );
+  // The same fifty deciding nothing read the queue on every visit: only the alarm on cards
+  // spaces a run that decides.
+  expect(
+    "plan of fifty people who decide nothing",
+    shape(
+      planOf(
+        { rates: [1, 2], stageSeconds: 60, concurrency: 16, sockets: 0 },
+        { addressLimit: 1000, personLimit: 1000, accounts: 50, photosMax: 6 },
+      ),
+    ),
+    [1, 1, "25.600", 115],
+  );
 
   const outcomes: Array<[Route, number, string, Outcome]> = [
     [ROUTES.exchange, 401, "auth_code_used", "ok"],
@@ -1588,6 +1872,10 @@ async function selfTest(): Promise<never> {
     [ROUTES.thumb, 429, "photo_budget_exceeded", "limited"],
     [ROUTES.gate, 503, "unreadable", "server"],
     [ROUTES.thumb, 404, "not_found", "unexpected"],
+    [ROUTES.decision, 200, "", "ok"],
+    [ROUTES.decision, 409, "your_turn_limit", "unexpected"],
+    [ROUTES.decision, 404, "not_found", "unexpected"],
+    [ROUTES.decision, 429, "like_budget_exceeded", "limited"],
   ];
   for (const [route, status, code, want] of outcomes) {
     expect(`outcomeOf ${route.name} ${status} ${code}`, outcomeOf(route, status, code), want);
@@ -1625,8 +1913,11 @@ async function selfTest(): Promise<never> {
     p95: 100,
     p99: 200,
     max: 300,
+    queueP95: null,
     byRoute: [],
     problems: [],
+    decided: { pages: 0, ended: 0, cards: 0, likes: 0, skipped: 0 },
+    pagesPerSecond: 0,
     ...over,
   });
   expect("a stage that holds", bendOf(result({}), 1000), null);
@@ -1674,8 +1965,40 @@ async function selfTest(): Promise<never> {
       summary.p50,
       summary.p95,
       summary.max,
+      summary.queueP95,
     ],
-    [11, 2, 1, 2, 4.5, 10, REQUEST_TIMEOUT_MS, REQUEST_TIMEOUT_MS],
+    [11, 2, 1, 2, 4.5, 10, REQUEST_TIMEOUT_MS, REQUEST_TIMEOUT_MS, null],
+  );
+  expect(
+    "the read's own p95",
+    summarise([sample(ROUTES.queue, 400), sample(ROUTES.queue, 300), sample(ROUTES.gate, 900)], 1)
+      .queueP95,
+    400,
+  );
+  const cards = [{ position: 3 }, { position: 4, card: { displayName: "kept nowhere" } }];
+  const read = { day: "2026-12-23", entries: cards, likesLeft: 2 };
+  const pages: Array<[string, unknown, ReturnType<typeof pageOf>]> = [
+    ["a page", read, { day: "2026-12-23", positions: [3, 4], likesLeft: 2 }],
+    [
+      "a queue at its end",
+      { ...read, entries: [] },
+      { day: "2026-12-23", positions: [], likesLeft: 2 },
+    ],
+    ["no queue", { ...read, entries: null }, null],
+    ["a read with no day", { ...read, day: "today" }, null],
+    ["a read with no likes left said", { ...read, likesLeft: undefined }, null],
+    ["a read with likes below none", { ...read, likesLeft: -1 }, null],
+    ["a card at no place", { ...read, entries: [{ position: 0 }] }, null],
+    ["a card that is no card", { ...read, entries: [null] }, null],
+    ["an answer that is no object", "cards", null],
+    ["no answer", null, null],
+  ];
+  for (const [what, json, want] of pages) expect(`pageOf ${what}`, pageOf(json), want);
+  expect(
+    "pageOf more cards than a page",
+    pageOf({ ...read, entries: Array.from({ length: 12 }, (_, i) => ({ position: i + 1 })) })
+      ?.positions.length,
+    QUEUE_PAGE,
   );
   expect("a stage's p95 by route", summary.byRoute, [
     "GET /gate 10 ms",
@@ -1841,6 +2164,7 @@ async function standInRuns(
         concurrency: 4,
         stopP95: 1000,
         sockets: 0,
+        decide: false,
         ...over,
       },
       { log: (line) => out.push(line) },
@@ -1919,7 +2243,7 @@ async function standInRuns(
     expect(
       "the row of a whole run",
       runA.out.some((line) =>
-        /^\| \d{4}-\d{2}-\d{2} \| \| 0\.0\.0-test \(abc1234\) \| local \| 1 · 1 · 60000 \| 1 in 1 · 2\.00 \| - \| 4 · [\d.]+ · \d+ \| - \| /.test(
+        /^\| \d{4}-\d{2}-\d{2} \| \| 0\.0\.0-test \(abc1234\) \| local \| 1 · 1 · 60000 \| 1 in 1 · 2\.00 \| - \| - \| 4 · [\d.]+ · \d+ \| - \| /.test(
           line,
         ),
       ),
@@ -2124,7 +2448,7 @@ async function standInRuns(
         ),
         runHeld.out.some((line) => line.startsWith("  ") && line.endsWith("; 4 of 4 sockets open")),
         runHeld.out.some((line) =>
-          /^\| .+ \| 1 · 1 · 60000 \| 1 in 1 · 2\.00 \| 4 of 4 \| 4 · [\d.]+ · \d+ \| - \| /.test(
+          /^\| .+ \| 1 · 1 · 60000 \| 1 in 1 · 2\.00 \| - \| 4 of 4 \| 4 · [\d.]+ · \d+ \| - \| /.test(
             line,
           ),
         ),
@@ -2242,6 +2566,343 @@ async function standInRuns(
         socketRuns.some((run) => run.printed.includes(secret)),
       ).length,
       0,
+    );
+
+    // A whole run that decides (#686): its one read goes through the page, a like for the first
+    // card and a pass for the nine after it, and the row says how often and how fast.
+    const walked = await standIn([token()]);
+    const synthetic = (api: { url: URL; refresh: Set<string> }, ...more: string[]) =>
+      ours(api.url, SYNTHETIC_LINE, ...api.refresh, ...more);
+    const runWalked = await drive(walked.url, sessionsFile("w1", synthetic(walked)), {
+      decide: true,
+    });
+    await walked.close();
+    expect(
+      "a run that decides: its exit, its read and its decisions",
+      [
+        runWalked.status,
+        times(walked.seen, ROUTES.queue.name),
+        times(walked.seen, ROUTES.decision.name),
+        walked.queue.decided,
+      ],
+      [0, 1, QUEUE_PAGE, ["1 like", ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map((at) => `${at} pass`)]],
+    );
+    // One account at four visits a second would be served 24,000 cards in ten minutes: a page on
+    // one visit in two hundred, the alarm on cards binding ten times sooner than the one on reads.
+    expect(
+      "a run that decides: what it printed",
+      [
+        runWalked.out.some((line) =>
+          line.includes(
+            "the queue read on one visit in 200, under its alarms, each read going through its cards, a like for the first and a pass for the rest",
+          ),
+        ),
+        runWalked.out.some((line) =>
+          /^ {2}decided: 1 pages, [\d.]+ a second, the read's p95 \d+ ms; 10 cards, 1 of them likes$/.test(
+            line,
+          ),
+        ),
+        runWalked.out.some((line) =>
+          /^\| .+ \| 1 · 1 · 60000 \| 1 in 1 · 2\.00 \| 1 in 200 · [\d.]+ · \d+ \| - \| 4 · [\d.]+ · \d+ \| - \| /.test(
+            line,
+          ),
+        ),
+      ],
+      [true, true, true],
+    );
+    expect(
+      "a token, an id or a card in the output of a run that decides",
+      [...walked.refresh, ...walked.access, walked.accountId, STRAY].filter((secret) =>
+        runWalked.printed.includes(secret),
+      ).length,
+      0,
+    );
+    // The same run with no --decide reads the queue and decides nothing.
+    const unwalked = await standIn([token()]);
+    const runUnwalked = await drive(unwalked.url, sessionsFile("w2", synthetic(unwalked)));
+    await unwalked.close();
+    expect(
+      "a run of synthetic people that decides nothing",
+      [
+        runUnwalked.status,
+        times(unwalked.seen, ROUTES.decision.name),
+        runUnwalked.out.some((line) => line.startsWith("  decided:")),
+      ],
+      [0, 0, false],
+    );
+
+    // Pages decided outside a stage, one account of the stand-in's each.
+    const walker = (api: Awaited<ReturnType<typeof standIn>>) => {
+      const run: Run = {
+        base: api.url,
+        accounts: [],
+        sockets: { asked: 0, open: 0, outside: 0, all: [], closing: false },
+        thumbEvery: 1,
+        queueEvery: 1,
+        decide: true,
+        decided: { pages: 0, ended: 0, cards: 0, likes: 0, skipped: 0 },
+        slots: slots(4),
+        anonymousRestUntil: 0,
+        samples: [],
+        parts: 0,
+        held: 0,
+        serverErrors: 0,
+        stop: null,
+        visits: 0,
+      };
+      const access = api.grant();
+      const account: Account = {
+        access: [access],
+        visits: 0,
+        urlsLeft: 0,
+        restUntil: 0,
+        deciding: false,
+        passing: false,
+      };
+      const problems = () =>
+        run.samples.filter((taken) => taken.outcome !== "ok").map((taken) => taken.label);
+      return { run, account, problems, page: () => decidePage(run, account, access) };
+    };
+    const refusedDecision = (nth: number, status: number, code: string) => ({
+      twist: (route: string, asked: number) =>
+        route === ROUTES.decision.name && asked === nth ? { status, code } : undefined,
+    });
+    const passes = (from: number, to: number) =>
+      Array.from({ length: to - from + 1 }, (_, i) => `${from + i} pass`);
+
+    // Two pages in a row: the second read finds no card left and is served the next ten, and each
+    // page's first card is liked.
+    const two = await standIn([]);
+    const twoPages = walker(two);
+    await twoPages.page();
+    await twoPages.page();
+    await two.close();
+    expect(
+      "two pages",
+      [twoPages.run.decided, two.queue.decided, twoPages.problems()],
+      [
+        { pages: 2, ended: 0, cards: 20, likes: 2, skipped: 0 },
+        ["1 like", ...passes(2, 10), "11 like", ...passes(12, 20)],
+        [],
+      ],
+    );
+
+    // The day's likes used up: the next page is passed whole, and no like is sent to be refused.
+    const spent = await standIn([], { queue: { likes: 1 } });
+    const spentPages = walker(spent);
+    await spentPages.page();
+    await spentPages.page();
+    await spent.close();
+    expect(
+      "a page with no like left",
+      [spentPages.run.decided.likes, spent.queue.decided.slice(9, 12), spentPages.run.stop],
+      [1, ["10 pass", "11 pass", "12 pass"], null],
+    );
+
+    // A like refused (conversations waiting on the person's turn): the card is passed, so the
+    // page is decided whole, and the account likes nobody from then on.
+    const turn = await standIn([], refusedDecision(0, 409, "your_turn_limit"));
+    const turnPages = walker(turn);
+    await turnPages.page();
+    await turnPages.page();
+    await turn.close();
+    expect(
+      "a refused like",
+      [turnPages.run.decided, turn.queue.decided, turnPages.problems(), turnPages.account.passing],
+      [
+        { pages: 2, ended: 0, cards: 20, likes: 0, skipped: 0 },
+        passes(1, 20),
+        [`${ROUTES.decision.name} 409 your_turn_limit`],
+        true,
+      ],
+    );
+
+    // A pass refused (the card gone): the page is left there, and the next read is served what
+    // is left of it, with no walk.
+    const gone = await standIn([], refusedDecision(3, 404, "not_found"));
+    const gonePages = walker(gone);
+    await gonePages.page();
+    const afterLeaving = [...gone.queue.decided];
+    await gonePages.page();
+    await gone.close();
+    expect(
+      "a refused pass",
+      [afterLeaving, gone.queue.decided.slice(3), gonePages.run.decided, gonePages.problems()],
+      [
+        ["1 like", "2 pass", "3 pass"],
+        ["4 like", ...passes(5, 10)],
+        { pages: 2, ended: 0, cards: 10, likes: 2, skipped: 0 },
+        [`${ROUTES.decision.name} 404 not_found`],
+      ],
+    );
+
+    // The day ended between the read and its decisions, at midnight in Finland: the like and the
+    // pass after it are refused, and nothing more is asked of that page.
+    const midnight = await standIn([], {
+      twist: (route) =>
+        route === ROUTES.decision.name ? { status: 409, code: "day_ended" } : undefined,
+    });
+    const midnightPage = walker(midnight);
+    await midnightPage.page();
+    await midnight.close();
+    expect(
+      "a page whose day ended",
+      [times(midnight.seen, ROUTES.decision.name), midnightPage.run.decided.cards],
+      [2, 0],
+    );
+
+    // A read that would overlap the account's last page is skipped, and counted.
+    const busy = await standIn([]);
+    const busyPages = walker(busy);
+    await Promise.all([busyPages.page(), busyPages.page()]);
+    await busy.close();
+    expect(
+      "a read while the last page is being decided",
+      [busyPages.run.decided, times(busy.seen, ROUTES.queue.name), busyPages.account.deciding],
+      [{ pages: 1, ended: 0, cards: 10, likes: 1, skipped: 1 }, 1, false],
+    );
+
+    // No queue (matching not open for the person, or a profile not complete): no page, said so.
+    const closed = await standIn([], { queue: { closed: true } });
+    const closedPage = walker(closed);
+    await closedPage.page();
+    await closed.close();
+    expect(
+      "a read with no queue",
+      [closedPage.run.decided.pages, closed.seen, closedPage.problems()],
+      [0, [ROUTES.queue.name], [`${ROUTES.queue.name} 200 with no queue to decide`]],
+    );
+
+    // A pool of three: the page after them has no card, the queue at its end.
+    const small = await standIn([], { queue: { pool: 3 } });
+    const smallPages = walker(small);
+    await smallPages.page();
+    await smallPages.page();
+    await small.close();
+    expect(
+      "the queue's end",
+      [smallPages.run.decided, smallPages.problems()],
+      [{ pages: 2, ended: 1, cards: 3, likes: 1, skipped: 0 }, []],
+    );
+
+    // A read nobody answers as expected decides nothing.
+    const broken = await standIn([], {
+      twist: (route) =>
+        route === ROUTES.queue.name ? { status: 500, code: "internal" } : undefined,
+    });
+    const brokenPage = walker(broken);
+    await brokenPage.page();
+    await broken.close();
+    expect(
+      "a read answered with an error",
+      [brokenPage.run.decided.pages, broken.seen, brokenPage.run.serverErrors],
+      [0, [ROUTES.queue.name], 1],
+    );
+
+    // A 429 on a decision stops the whole run, as on any route: nothing after it is sent.
+    const over = await standIn([token()], refusedDecision(1, 429, "rate_limited"));
+    const runOver = await drive(over.url, sessionsFile("w3", synthetic(over)), { decide: true });
+    await over.close();
+    expect(
+      "a decision refused with a 429",
+      [
+        runOver.status,
+        runOver.out
+          .at(-1)
+          ?.startsWith(
+            `load-smoke: stopped: ${ROUTES.decision.name} 429 rate_limited: a budget the run keeps under half is spent`,
+          ),
+        times(over.seen, ROUTES.decision.name),
+        runOver.out.some((line) => line.startsWith("| ")),
+      ],
+      [2, true, 2, false],
+    );
+
+    // --decide without the line that says whose the sessions are: refused before anybody is
+    // asked, whatever else the file says in a comment.
+    const persona = await standIn([token()]);
+    const unmarked: Array<[string, string]> = [
+      ["no line", ours(persona.url, ...persona.refresh)],
+      [
+        "a comment that is not the line",
+        ours(persona.url, `${SYNTHETIC_LINE} of staging`, ...persona.refresh),
+      ],
+    ];
+    for (const [what, text] of unmarked) {
+      const file = sessionsFile("w4", text);
+      const run = await drive(persona.url, file, { decide: true });
+      expect(
+        `--decide and ${what}: refused`,
+        [
+          run.status,
+          run.out.length,
+          run.out[0]?.includes(
+            `--decide is for synthetic people alone, and ${file} does not say its sessions are theirs`,
+          ),
+          readFileSync(file, "utf8") === text,
+        ],
+        [1, 1, true, true],
+      );
+    }
+    await persona.close();
+    expect("what --decide without the line asked", persona.seen, []);
+
+    // Four hundred synthetic people at most, fifty of anybody else.
+    const caps = await standIn([]);
+    const fileOf = (count: number, ...first: string[]) =>
+      sessionsFile(
+        `c${count}${first.length}`,
+        ours(caps.url, ...first, ...Array.from({ length: count }, token)),
+      );
+    expect(
+      "401 synthetic sessions",
+      readSessions(fileOf(401, SYNTHETIC_LINE), caps.url),
+      `${join(dir, "c4011")} holds 401 sessions; at most 400 of synthetic people`,
+    );
+    expect(
+      "400 synthetic sessions",
+      typeof readSessions(fileOf(400, SYNTHETIC_LINE), caps.url),
+      "object",
+    );
+    expect(
+      "51 sessions",
+      readSessions(fileOf(51), caps.url),
+      `${join(dir, "c510")} holds 51 sessions; at most 50`,
+    );
+    const fifty = readSessions(fileOf(50), caps.url);
+    expect(
+      "50 sessions",
+      typeof fifty === "string" ? fifty : [fifty.tokens.length, fifty.synthetic],
+      [50, false],
+    );
+    await caps.close();
+
+    // The opening refreshes are the address's: three of them against a window of five are more
+    // than its 40 %, refused before any is sent; two are not.
+    const narrow = (tokens: string[]) =>
+      standIn(tokens, {
+        twist: (route) => (route === "GET /openapi.json" ? { limit: 5 } : undefined),
+      });
+    const three = await narrow([token(), token(), token()]);
+    const fileThree = sessionsFile("w5", synthetic(three));
+    const runThree = await drive(three.url, fileThree, { decide: true });
+    await three.close();
+    expect(
+      "more opening refreshes than the address's share",
+      [runThree.status, runThree.out.at(-1), three.seen],
+      [
+        1,
+        "load-smoke: 3 sessions' opening refreshes are more than 40 % of this address's window of 5 a minute (ADR-026): at most 2 sessions, or a rate-limit-per-minute of at least 8 for the run (the maintainer's, ADR-026 §5); nothing was sent",
+        ["GET /health", "GET /openapi.json"],
+      ],
+    );
+    const pair = await narrow([token(), token()]);
+    const runPair = await drive(pair.url, sessionsFile("w6", synthetic(pair)), { decide: true });
+    await pair.close();
+    expect(
+      "opening refreshes within the address's share",
+      [runPair.status, times(pair.seen, "POST /auth/refresh")],
+      [0, 2],
     );
 
     // Refused before anybody is asked: each file a run must not take.
@@ -2364,6 +3025,8 @@ async function standIn(
     production?: boolean;
     twist?: (route: string, nth: number) => Twist | undefined;
     socket?: SocketTwist;
+    /** Its queue: how many people the pool holds (no end by default), the day's likes, or none. */
+    queue?: { pool?: number; likes?: number; closed?: boolean };
   } = {},
 ) {
   const refresh = new Set(refreshTokens);
@@ -2381,6 +3044,14 @@ async function standIn(
     createdAt: "2026-10-01T00:00:00.000Z",
   }));
   const later = "2026-12-31T00:00:00.000Z";
+  // The one account's day: the places served and not yet decided, and what was decided, in order.
+  const queue = {
+    day: "2026-12-23",
+    served: 0,
+    undecided: [] as number[],
+    likesLeft: behaviour.queue?.likes ?? 10,
+    decided: [] as string[],
+  };
   const seen: string[] = [];
   /** Each socket: what its client said, in order, whether every frame came masked, how it closed. */
   const sockets: Array<{ said: string[]; masked: boolean; closedWith: number | null }> = [];
@@ -2388,10 +3059,10 @@ async function standIn(
   const server = createServer(async (req, res) => {
     let body = "";
     for await (const chunk of req) body += chunk;
-    const route = `${req.method} ${new URL(req.url ?? "/", "http://stand-in").pathname}`.replace(
-      /^GET \/photos\/[^/]+\/thumb$/,
-      "GET /photos/{id}/thumb",
-    );
+    const { pathname } = new URL(req.url ?? "/", "http://stand-in");
+    const route = `${req.method} ${pathname}`
+      .replace(/^GET \/photos\/[^/]+\/thumb$/, "GET /photos/{id}/thumb")
+      .replace(/^PUT \/queue\/[^/]+\/entries\/[^/]+\/decision$/, ROUTES.decision.name);
     const twist = behaviour.twist?.(route, seen.filter((r) => r === route).length);
     seen.push(route);
     if (behaviour.socket === "drop" && route === "GET /onboarding") {
@@ -2467,7 +3138,40 @@ async function standIn(
         expiresAt: later,
       });
     }
-    if (["GET /onboarding", "GET /gate", "GET /profile", "GET /queue/today"].includes(route)) {
+    const budgets = () => ({ fishToSend: false, likesLeft: queue.likesLeft, yourTurn: 0 });
+    if (route === "GET /queue/today") {
+      if (behaviour.queue?.closed) {
+        return answer(200, { day: queue.day, entries: null, ...budgets(), likesLeft: 0 });
+      }
+      // The walk: with no card left, the next people of the pool, a page of them.
+      const left = (behaviour.queue?.pool ?? Number.POSITIVE_INFINITY) - queue.served;
+      const more = queue.undecided.length === 0 ? Math.min(QUEUE_PAGE, left) : 0;
+      for (let i = 0; i < more; i++) {
+        queue.served += 1;
+        queue.undecided.push(queue.served);
+      }
+      // A card as far as a run reads one, its place; the name is there to be found in no output.
+      const entries = queue.undecided.map((position) => ({
+        position,
+        card: { displayName: STRAY },
+      }));
+      return answer(200, { day: queue.day, entries, ...budgets() });
+    }
+    if (route === ROUTES.decision.name) {
+      const [, , day, , place] = pathname.split("/");
+      const position = Number(place);
+      const said = QueueDecisionUpdate.safeParse(jsonOf(body));
+      if (!said.success) return refused(400, "validation_failed");
+      if (day !== queue.day) return refused(409, "day_ended");
+      if (!queue.undecided.includes(position)) return refused(404, "not_found");
+      const like = said.data.decision === "like";
+      if (like && queue.likesLeft === 0) return refused(429, "like_budget_exceeded");
+      if (like) queue.likesLeft -= 1;
+      queue.undecided.splice(queue.undecided.indexOf(position), 1);
+      queue.decided.push(`${position} ${said.data.decision}`);
+      return answer(200, QueueDecisionAnswer.parse({ match: null, ...budgets() }));
+    }
+    if (["GET /onboarding", "GET /gate", "GET /profile"].includes(route)) {
       return answer(200, {});
     }
     return refused(404, "not_found");
@@ -2554,6 +3258,13 @@ async function standIn(
     accountId,
     photoIds: photos.map((photo) => photo.id),
     sockets,
+    queue,
+    /** An access token of the account's, as a refresh would give one. */
+    grant: () => {
+      const token = randomBytes(32).toString("base64url");
+      access.add(token);
+      return token;
+    },
     close: () =>
       new Promise<void>((closed) => {
         // An upgraded connection is no longer the HTTP server's to close, and would hold it open.
