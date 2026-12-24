@@ -44,6 +44,7 @@ There is no rotation calendar. Rotate when a value may have been seen by someone
 | `FONTS_TOKEN`, read-only on `kuutti-ry/kumpa-app-fonts` alone | EAS environments `preview`, `production`, visibility secret. Never GitHub. The website's Amplify app holds a token of its own, rotated in `kumpa-app-site` (its decision 18) | EAS builds, `eas-build-pre-install` (`scripts/fonts.ts`, ADR-052) | the maintainer | 13 |
 | the Google Play service account's JSON key; Play's upload key, EAS's keystore of `fi.kumpa` | EAS's credentials of `fi.kumpa`, no other copy. Never GitHub | EAS Submit and EAS builds, for any holder of `EXPO_TOKEN`; the `staging` profile's `--auto-submit` (ADR-057) | the maintainer (Google Cloud, expo.dev, Play Console) | 14 |
 | the App Store Connect API key of the association's Apple team; its APNs key | EAS's credentials of the team and of `fi.kumpa`, no other copy. Never GitHub | EAS Submit, for any holder of `EXPO_TOKEN`, through the `staging` profile's `--auto-submit` (ADR-063); Expo's push service (ADR-055) | the maintainer, as the team's Account Holder (App Store Connect, the developer site, expo.dev) | 15 |
+| the FCM key: the JSON key of the service account `expo-push` of the Firebase project `kumpa-app` | EAS's credentials of `fi.kumpa`, no other copy. Never GitHub | Expo's push service, for Android phones (ADR-055) | the maintainer (Google Cloud, expo.dev) | 20 |
 
 ## 1. Database application password
 
@@ -327,6 +328,7 @@ The distribution certificate and the provisioning profiles are section 16's.
 - **Encryption keys of SSM, S3 and RDS** are AWS-managed (`aws/ssm`, SSE-S3, RDS storage encryption). Their rotation is AWS's.
 - **TLS certificates** renew themselves: ACM for CloudFront, Let's Encrypt through Traefik on the box.
 - **Store signing credentials** (the Android keystore, the iOS distribution certificate and profiles) are held by EAS (`apps/mobile/README.md`, Setting up EAS). This page does not rotate them on a schedule; a lost or leaked Android keystore is section 14's upload key. Play's own signing keys are Google's (`docs/vendors/google-play.md`). A leaked iOS distribution certificate is revoked at developer.apple.com and EAS makes a new one at the next interactive run (`eas credentials -p ios`); the profiles made with it are made again.
+- **The Firebase file** (`apps/mobile/google-services.json`, ADR-055) is public by design and in the repository: it names the project `kumpa-app` and carries an API key that only says which project a phone registers with. It changes only with the project or its Android app. GitHub's secret scanning knows the key's shape and raises an alert for it, which is closed as no secret, on the maintainer's word.
 - **Developer keys** for maintainer tools are not service secrets: the Claude API key of `pnpm i18n:translate` (`packages/i18n/README.md`) and the image-model key of the demo pictures (`docs/demo/photo-prompts.md`) live in the developer's own environment and are revoked at their provider.
 - **Human logins** (the mailbox, AWS root and Identity Center, GitHub, Expo, Dokploy, Sentry) are `custody.md`'s; a lost device is `SECURITY.md`'s.
 
@@ -433,6 +435,24 @@ aws logs tail /kuutti/<env>/api --since 15m | grep -E '"msg":"push( not sent)?"'
 **What breaks meanwhile:** nothing while the old token lives. An API that holds a revoked or mistyped token has every push refused until it restarts with a good one; a refused push is not sent again (ADR-055 Open 4), and the app shows everything when it opens.
 
 **If it leaked:** revoke it on expo.dev first, then the steps above; pushes stop in between, in production too, whichever environment it leaked from. Alone it sends nothing: a push also needs a device's push token, and those are in each environment's own database, production's phones in production's alone. With both, somebody could send those phones a notification that reads as Kumpa's. It publishes nothing and changes nothing: with the Viewer role Expo shows it the project's name and settings and refuses the credentials and the environment variables (read on 2026-12-24).
+
+## 20. The FCM key (ADR-055)
+
+**The key** lets Expo's push service send to Android phones through the association's Firebase project `kumpa-app`. It is the JSON key of the service account `expo-push`, which holds one role on the project, Firebase Cloud Messaging API Admin, and it lives in one place, EAS's credentials of `fi.kumpa` (Service credentials, the FCM V1 service account key), with no copy on a laptop or in GitHub. Making it the first time is `docs/vendors/expo.md`, What the association sets up, step 2.
+
+**Who:** the maintainer: Google Cloud as the owner login, EAS as the admin member.
+
+**Steps.**
+
+1. Lift the organisation's ban on keys for the project as `docs/vendors/google-play.md`, step 4, does for `kuutti-play` (`gcloud org-policies set-policy`, each constraint enforced), and make a new key outside the checkout: `gcloud iam service-accounts keys create ~/expo-push.json --iam-account=expo-push@kumpa-app.iam.gserviceaccount.com`.
+2. In `apps/mobile`, `eas credentials -p android`: a build profile, Google Service Account, Manage your Google Service Account Key for Push Notifications (FCM V1), and upload the new key in place of the old; or on expo.dev, the project's Credentials, Android, `fi.kumpa`, Service credentials. Then `rm ~/expo-push.json`.
+3. Delete the old key (`gcloud iam service-accounts keys list --iam-account=…` gives its id, then `gcloud iam service-accounts keys delete <id> --iam-account=…`) and put the policy back (`gcloud org-policies delete <constraint> --project=kumpa-app`, each one lifted).
+
+**Check.** On staging a push reaches an Android phone, a message to a signed-in test person's phone that is not in the app, and no receipt says `InvalidCredentials` or `MismatchSenderId` fifteen minutes later (the API logs the code alone; `docs/vendors/expo.md`, When something goes wrong).
+
+**What breaks meanwhile:** between the old key's deletion and the new one's upload no push reaches an Android phone, and none is sent again (ADR-055, Open 4). Upload first, delete last.
+
+**If it leaked:** delete the key in Google Cloud first. With a phone's registration token, which Expo and Google hold and the project does not list, it sends that phone a notification that reads as Kumpa's. It reads nothing: the project holds no data and none of Firebase's other products.
 
 ## When someone with write access leaves
 

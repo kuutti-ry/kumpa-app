@@ -29,6 +29,7 @@
     },
     "android": {
       "package": "fi.kumpa",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#232323",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -88,6 +89,7 @@
           "defaultChannel": "default"
         }
       ],
+      "./plugins/withNoFirebaseAutoInit.js",
       [
         "expo-image-picker",
         {
