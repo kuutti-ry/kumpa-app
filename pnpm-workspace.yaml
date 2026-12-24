@@ -158,7 +158,7 @@ overrides:
   # adapter calls. react-native-svg, whose newest release still asks for
   # css-select 5, calls only its default export, with an adapter of its own,
   # to apply a document's <style> rules (SvgCss and its kin), which nothing in
-  # the app renders: the code is in the bundle and is never run. css-select 7
+  # the app renders: the code is installed and is not in the bundle. css-select 7
   # and what it brings are ES modules only, hence their names in the transform
   # pattern of apps/mobile/jest.config.js;
   # apps/mobile/src/react-native-svg-css.test.ts holds the selectors
@@ -234,8 +234,9 @@ patchedDependencies:
   expo-image@57.0.5: patches/expo-image@57.0.5.patch
   react-native-screens@4.26.2: patches/react-native-screens@4.26.2.patch
 
-# The kit's first release, approved at the prompt on 2026-10-23, the day it
-# was published: the one exception the maintainer took to the day above. It
-# expires by itself: the next bump of the kit meets the quarantine again.
+# The kit's 0.1.3, taken on the day it was published on the maintainer's word of
+# 2026-12-24, as 0.1.0 was on 2026-10-23: exceptions to the day above, each for
+# one version. It expires by itself: the next bump of the kit meets the
+# quarantine again. What the kit brings with it is not excepted.
 minimumReleaseAgeExclude:
-  - "@kuutti-ry/tunnistus-oidc@0.1.0"
+  - "@kuutti-ry/tunnistus-oidc@0.1.3"

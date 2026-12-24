@@ -227,8 +227,8 @@ importers:
         specifier: 2.6.9
         version: 2.6.9
       '@kuutti-ry/tunnistus-oidc':
-        specifier: ^0.1.2
-        version: 0.1.2(hono@4.13.26)
+        specifier: ^0.1.3
+        version: 0.1.3(hono@4.13.26)
       eas-cli:
         specifier: 27.11.0
         version: 27.11.0(@types/node@22.20.7)(supports-color@10.2.2)(typescript@6.0.3)
@@ -354,8 +354,8 @@ importers:
         specifier: ^1.6.3
         version: 1.6.3(hono@4.13.26)(zod@4.6.7)
       '@kuutti-ry/tunnistus-oidc':
-        specifier: ^0.1.2
-        version: 0.1.2(hono@4.13.26)
+        specifier: ^0.1.3
+        version: 0.1.3(hono@4.13.26)
       '@kuutti/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -650,8 +650,8 @@ importers:
   packages/db:
     dependencies:
       '@kuutti-ry/tunnistus-oidc':
-        specifier: ^0.1.2
-        version: 0.1.2(hono@4.13.26)
+        specifier: ^0.1.3
+        version: 0.1.3(hono@4.13.26)
       '@kuutti/schema':
         specifier: workspace:*
         version: link:../schema
@@ -2493,11 +2493,11 @@ packages:
   '@jridgewell/trace-mapping@0.3.9':
     resolution: {integrity: sha512-3Belt6tdc8bPgAtbcmdtNJlirVoTmEb5e2gC94PnkwEW9jI6CAHUeoG85tjWP5WquqfavoMtMwiG4P926ZKKuQ==}
 
-  '@kuutti-ry/tunnistus-oidc@0.1.2':
-    resolution: {integrity: sha512-vzUBfblJzw6TednhRDcwus8ciaf7pWnwTJuwGOK7tRXAnE0mzELz7h1x63LTNkV92D3MiZfTg6oeFhi2UILfsg==}
+  '@kuutti-ry/tunnistus-oidc@0.1.3':
+    resolution: {integrity: sha512-uEpktAZ0UMLXK+cORhPW3iAe2SHFmIWWKJTZp2MUjuF0e/VrjrGzK8rSM5CYAj8ipNXCdVVnzu3rNTpBL1ELVw==}
     engines: {node: '>=22.18'}
     peerDependencies:
-      hono: ^4.13.14
+      hono: ^4.13.26
     peerDependenciesMeta:
       hono:
         optional: true
@@ -6289,8 +6289,8 @@ packages:
   join-component@1.1.0:
     resolution: {integrity: sha512-bF7vcQxbODoGK1imE2P9GS9aw4zD0Sd+Hni68IMZLj7zRnquH7dXUmMw9hDI5S/Jzt7q+IyTXN0rSg2GI0IKhQ==}
 
-  jose@6.2.12:
-    resolution: {integrity: sha512-9NiFmJEex0sy2Dk58j2UGBSHgUs2ypF9eZSu4L6vjOX3Dp96Sw1F3uL+H+D1sx02jZZdzUT0HgvCy59CuvXcWw==}
+  jose@6.3.1:
+    resolution: {integrity: sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==}
 
   joycon@3.1.1:
     resolution: {integrity: sha512-34wB/Y7MW7bzjKRjUKTa46I2Z7eV62Rkhva+KkopW7Qvv/OSWBqvkSY7vusOPrNuZcUG3tApvdVgNB8POj3SPw==}
@@ -6986,8 +6986,8 @@ packages:
   nwsapi@2.2.27:
     resolution: {integrity: sha512-gQPNF78qebCQ6tvVFBYrvJdBNOrYZm90ZlXgpIFm06p6qHDHq/XC4TnJftN6OMbxVE0UTBAoRgcsDeJBBooITw==}
 
-  oauth4webapi@3.8.8:
-    resolution: {integrity: sha512-8N28E+a/oxfXWBgOMt+ZP/JUf/XR+IFbvkAEPP3gznXOMv9BpAAwiIj0TFNz3tGTPc0ZQ8zmWBNgN1nAys0gng==}
+  oauth4webapi@3.8.9:
+    resolution: {integrity: sha512-gyn4jpaxyYFm1epl3mwqc1sFShLjT9eq/63JW+Nvk286Lz6FC72pVv/SyhJHxo+sQiHEcjIHs4TtFKX/+Md07A==}
 
   ob1@0.84.5:
     resolution: {integrity: sha512-aH9RkoZc7w/90HBamFxTw8ZLFr05wXS+iOnvmrgo53Ep8Pyrm5FieQSaPIVROkfFVQISeD/zo92fes26TOwe+A==}
@@ -7063,8 +7063,8 @@ packages:
   openapi3-ts@4.6.1:
     resolution: {integrity: sha512-XW9MOldkhoICNeXVzzmXzmOW5G73ppOEGmh7fLCqHjgfdEYCGGN+00MlVCeUZgovjjfC56j9tvtDt1zGabNjjA==}
 
-  openid-client@6.8.8:
-    resolution: {integrity: sha512-ZsucJA5Ad04Uv7YN4ql+s4GXNmb9uAYQwyJTsJx7CH/MX3JZioLE2pVKi1SC+YrbSLA4Px3Gi30dMjgOZtb6pA==}
+  openid-client@6.9.1:
+    resolution: {integrity: sha512-wysSRjtNRRpu1S/HCVaQ7LRPSNc42lhS1szB1SihVTcA2kAarpzKyvAd+sjFX41ky7iDblGerORC8ASwpt3zqA==}
 
   ora@3.4.0:
     resolution: {integrity: sha512-eNwHudNbO1folBP3JsZ19v9azXWtQZjICdr3Q0TDPIaeBQ3mXLrh54wM+er0+hSp+dWKf+Z8KM58CYzEyIYxYg==}
@@ -10916,10 +10916,10 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@kuutti-ry/tunnistus-oidc@0.1.2(hono@4.13.26)':
+  '@kuutti-ry/tunnistus-oidc@0.1.3(hono@4.13.26)':
     dependencies:
-      jose: 6.2.12
-      openid-client: 6.8.8
+      jose: 6.3.1
+      openid-client: 6.9.1
       zod: 4.6.7
     optionalDependencies:
       hono: 4.13.26
@@ -14764,7 +14764,7 @@ snapshots:
 
   join-component@1.1.0: {}
 
-  jose@6.2.12: {}
+  jose@6.3.1: {}
 
   joycon@3.1.1: {}
 
@@ -15615,7 +15615,7 @@ snapshots:
 
   nwsapi@2.2.27: {}
 
-  oauth4webapi@3.8.8: {}
+  oauth4webapi@3.8.9: {}
 
   ob1@0.84.5:
     dependencies:
@@ -15688,10 +15688,10 @@ snapshots:
     dependencies:
       yaml: 2.9.1
 
-  openid-client@6.8.8:
+  openid-client@6.9.1:
     dependencies:
-      jose: 6.2.12
-      oauth4webapi: 3.8.8
+      jose: 6.3.1
+      oauth4webapi: 3.8.9
 
   ora@3.4.0:
     dependencies:
