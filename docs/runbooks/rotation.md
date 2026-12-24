@@ -39,7 +39,7 @@ There is no rotation calendar. Rotate when a value may have been seen by someone
 | session and admin-session tokens, sign-in codes | hashes in the database | the API | nothing to rotate | 8 |
 | `DOKPLOY_TOKEN`, the Dokploy admin login | GitHub environments; Dokploy | `deploy.yml` | the Dokploy admin and a repository admin | 9 |
 | `EXPO_TOKEN` | GitHub environments `staging`, `prod` | `deploy.yml`, `eas-build.yml` | an Expo owner or Admin and a repository admin | 10 |
-| `SENTRY_AUTH_TOKEN`; the two DSNs | GitHub environments `staging`, `prod`; EAS environments `preview`, `production`; SSM `sentry-dsn` (String) | `deploy.yml`, EAS builds; the API and the app | the Sentry owner and a repository admin | 11 |
+| `SENTRY_AUTH_TOKEN`, one token per environment; the DSNs, one key per environment in each project | GitHub environments `staging`, `prod`; EAS environments `preview`, `production`; SSM `sentry-dsn` (String) | `deploy.yml`, EAS builds; the API and the app | the Sentry owner and a repository admin | 11 |
 | GitHub variables, AWS access from CI | repository and environment variables; OIDC roles | the workflows | an owner | 12 |
 | `FONTS_TOKEN`, read-only on `kuutti-ry/kumpa-app-fonts` alone | EAS environments `preview`, `production`, visibility secret. Never GitHub. The website's Amplify app holds a token of its own, rotated in `kumpa-app-site` (its decision 18) | EAS builds, `eas-build-pre-install` (`scripts/fonts.ts`, ADR-052) | the maintainer | 13 |
 | the Google Play service account's JSON key; Play's upload key, EAS's keystore of `fi.kumpa` | EAS's credentials of `fi.kumpa`, no other copy. Never GitHub | EAS Submit and EAS builds, for any holder of `EXPO_TOKEN`; the `staging` profile's `--auto-submit` (ADR-057) | the maintainer (Google Cloud, expo.dev, Play Console) | 14 |
@@ -250,13 +250,13 @@ Then revoke the old token on expo.dev.
 
 ## 11. Sentry DSNs and the source-map token
 
-**The DSNs** are public by design: they only let someone send events (`sentry-setup.md`). Replace one only when it is abused. In the Sentry project, Settings, Client Keys: create a new key. The API's: `aws ssm put-parameter --name /kuutti/<env>/sentry-dsn --type String --overwrite --value '<api DSN>'`, then restart; the boot line `error reporting` shows `"reporting":true`. The app's: replace `EXPO_PUBLIC_SENTRY_DSN` in the EAS environment (`preview`, and `production`), then publish an update or a build. The repository only creates EAS variables (`eas env:create`); to change one, use `eas env:update` (an EAS CLI command the repository does not use yet; check `--help`) or the project's page on expo.dev. Disable the old key in Sentry only when no installed build sends with it any more. To turn the API's reporting off at once: `aws ssm delete-parameter --name /kuutti/<env>/sentry-dsn`, then restart.
+**The DSNs** are public by design: they only let someone send events (`sentry-setup.md`). Each environment sends with a key of its own in each project since 2026-12-24: `Default` is staging's, `production` production's. Replace one only when it is abused. In the Sentry project, Settings, Client Keys: create a new key of the same name. The API's: `aws ssm put-parameter --name /kuutti/<env>/sentry-dsn --type String --overwrite --value '<api DSN>'`, then restart; the boot line `error reporting` shows `"reporting":true`. The app's: replace `EXPO_PUBLIC_SENTRY_DSN` in the EAS environment (`preview`, and `production`), then publish an update or a build. The repository only creates EAS variables (`eas env:create`); to change one, use `eas env:update` (an EAS CLI command the repository does not use yet; check `--help`) or the project's page on expo.dev. Disable the old key in Sentry only when no installed build sends with it any more. To turn the API's reporting off at once: `aws ssm delete-parameter --name /kuutti/<env>/sentry-dsn`, then restart.
 
-**The source-map token** (`SENTRY_AUTH_TOKEN`, the organisation token `ci-source-maps`, scopes `project:releases` and `org:read`) is a secret in exactly these places:
+**The source-map tokens** (`SENTRY_AUTH_TOKEN`) are two organisation tokens since 2026-12-24, each replaced alone: `ci-source-maps` in the GitHub environment `staging` and the EAS environment `preview`, and `ci-source-maps-prod` in `prod` and `production`. An organisation token has the one scope `org:ci`; a personal token used in its place needs `project:releases` and `org:read` and nothing more. Each is a secret in exactly its two places:
 
-1. Sentry, Settings, Developer Settings, Organization Tokens: create a new token.
-2. `gh secret set SENTRY_AUTH_TOKEN --env staging` (and `--env prod`).
-3. The EAS environments `preview` and `production`, visibility secret: replace the value as for the DSN above.
+1. Sentry, Settings, Developer Settings, Organization Tokens: create a new token of the same name.
+2. `gh secret set SENTRY_AUTH_TOKEN --env staging`, or `--env prod`.
+3. The EAS environment `preview`, or `production`, visibility secret: replace the value as for the DSN above.
 4. Revoke the old token in Sentry.
 
 **Check.** The next deploy's step "Upload the update's source maps to Sentry" passes, and the next EAS build uploads its maps. A `production` build without them fails, but a `preview` environment build goes on (`devices.md`), so read its log for a `warning: sentry-cli` line: a dead token shows nowhere else.

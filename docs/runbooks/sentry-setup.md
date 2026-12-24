@@ -1,6 +1,6 @@
 # Sentry, once (maintainer)
 
-Error reporting only (TD-19, #11): unhandled errors from the API and the app, with readable stack traces. No tracing, no session replay, no user data: the code strips request bodies, headers and breadcrumb data before anything leaves (`apps/api/src/lib/sentry.ts`, `apps/mobile/src/lib/sentry.ts`, both asserted by tests). Without a DSN the SDK is off; staging has had one since 2026-09-20 (below), production gets its own with #25.
+Error reporting only (TD-19, #11): unhandled errors from the API and the app, with readable stack traces. No tracing, no session replay, no user data: the code strips request bodies, headers and breadcrumb data before anything leaves (`apps/api/src/lib/sentry.ts`, `apps/mobile/src/lib/sentry.ts`, both asserted by tests). Without a DSN the SDK is off; staging has had one since 2026-09-20 (below), and production has its own since 2026-12-24 (sections 3 and 4), read by its API from its next deploy.
 
 The site is sentry.io. **The data region is chosen when the organisation is created and cannot be changed afterwards: choose the EU.** The organisation lives at `https://kuutti-ry.sentry.io` (slug `kuutti-ry`, the GitHub organisation's name since #110; it was `kuutti-fi` from its creation on 2026-09-20, when `kuutti` was already taken, until October 2026) and its API at `https://de.sentry.io`. The upload step in `deploy.yml` (`SENTRY_ORG`) names it; so does the `app.json` plugin block, since the seal-head icons' native change (#409; changing it moves the fingerprint, so it waited for one), and a token's own slug wins over both (section 4).
 
@@ -11,7 +11,7 @@ Done on 2026-09-20: every section. Both proofs of section 5 passed on staging (t
 1. https://sentry.io/signup/ with the project mailbox (TD-4: accounts belong to the association), not a personal address. Turn on two-factor authentication in User settings, Security, before anything else, and add the entry to `docs/runbooks/custody.md`.
 2. Create the organisation: name `Kuutti`, slug **`kuutti-ry`**, **Data storage location: European Union (EU)**.
 3. Plan: the free Developer plan is enough for now (one user, a monthly error quota). Sentry also sponsors open-source projects; applying is worth the ten minutes once the repository has some history. The organisation is on the Developer plan, as set up on 2026-09-20, which keeps an error 30 days; a paid or sponsored plan keeps it 90. The privacy policy says no longer than 90 days, true of either (#190). A change of plan is written here.
-4. Organisation settings, Security & Privacy: turn on **Require two-factor authentication** and **Enhanced privacy**; leave "Data scrubber" and "Use default scrubbers" on. Set **Prevent storing of IP addresses** on. _Requiring 2FA removes every member who has none, the owner mailbox included: enable 2FA on every account first. Still to do as of 2026-09-20._
+4. Organisation settings, Security & Privacy: turn on **Require two-factor authentication** and **Enhanced privacy**; leave "Data scrubber" and "Use default scrubbers" on. Set **Prevent storing of IP addresses** on. _Requiring 2FA removes every member who has none, the owner mailbox included: enable 2FA on every account first. Done since: read on 2026-12-24, two-factor authentication is required of every member, and enhanced privacy, both scrubbers and no stored IP addresses are on._
 
 Settings and projects can also be done over the API without pasting a token anywhere visible: create a personal auth token (User settings, Auth Tokens; `org:write`, `project:admin`, `team:write` and the reads), store it with `pnpm exec sentry-cli login` (the default server; `--url https://de.sentry.io` fails, its token check lives on sentry.io only), let the calls read `~/.sentryclirc`, and revoke the token afterwards. Organisation data is served from `https://de.sentry.io/api/0/organizations/kuutti-ry/...`; account endpoints from `https://sentry.io`. The alert-rule endpoints are retired: alerts are checked in the UI.
 
@@ -28,7 +28,7 @@ In each project's Settings, General: alert emails to the project mailbox; in Ale
 
 ## 3. The DSNs go where the code reads them
 
-Staging first; production is #25.
+Staging first; production follows below.
 
 ```sh
 pnpm aws:login
@@ -39,6 +39,8 @@ pnpm exec eas env:create --environment preview --name EXPO_PUBLIC_SENTRY_DSN --v
 
 The API reads `/kuutti/staging/sentry-dsn` as `SENTRY_DSN` at boot; the app gets `EXPO_PUBLIC_SENTRY_DSN` at build and update time from the EAS environment `preview`, which is the one staging builds and updates use.
 
+**Production**, done on 2026-12-24 (#25, #201), has keys of its own, so that its stream can be limited or cut off without touching staging's: a second client key named `production` in each project (Settings, Client Keys, Generate New Key; `Default` stays staging's). The `api` project's is `/kuutti/prod/sentry-dsn`, which the API reads at its next deploy; the `mobile` project's is `EXPO_PUBLIC_SENTRY_DSN` in the EAS environment `production`, which production builds and updates use. They are the two commands above with `prod` and `production`. The EAS CLI now names the command `eas env:set`; `env:create` still works, with a notice.
+
 ## 4. The token that uploads source maps
 
 Without source maps the app's stack traces are unreadable. Settings, Developer Settings, **Organization Tokens**, Create New Token, name `ci-source-maps`. (A personal token works too; it then needs the scopes `project:releases` and `org:read` and nothing more.) It is shown once. It is a secret and lives in exactly these places, never at repository level:
@@ -48,7 +50,9 @@ gh secret set SENTRY_AUTH_TOKEN --env staging        # paste at the prompt: upda
 cd apps/mobile && pnpm exec eas env:create --environment preview --name SENTRY_AUTH_TOKEN --visibility secret   # native builds on EAS
 ```
 
-Add the token to the password manager entry. Production's copies are part of #25.
+Add the token to the password manager entry.
+
+**Production** has a token of its own since 2026-12-24, `ci-source-maps-prod`, so that either can be revoked alone: in the GitHub environment `prod` and the EAS environment `production` (the two commands above with `--env prod` and `--environment production`), and nowhere else. It was copied from Sentry straight into the two and never shown, so there is no entry to read it from: a lost one is replaced (`rotation.md`, section 11). An organisation token has the one scope `org:ci`. `production` has no `SENTRY_ALLOW_FAILURE`, so a production build whose upload fails does not ship (`devices.md`).
 
 **After a rename of the organisation, make the token again.** An organisation token carries the slug it was made under, and sentry-cli uses that slug rather than `SENTRY_ORG` or `app.json`'s, so the old token asks for an organisation that is no longer there: `error: organization not found`, which failed staging's deploys at this step from 2026-10-23, after the rename to `kuutti-ry`. Create the new token as above, put it in every place it lives (the `gh secret set` line again; on EAS `eas env:set` for the same name, never with the value as `--value` on the command line, which the shell's history keeps), and revoke the old one.
 
