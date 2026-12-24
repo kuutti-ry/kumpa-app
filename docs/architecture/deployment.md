@@ -174,7 +174,7 @@ flowchart TB
   end
   n36["S3 kuutti-tfstate: state, and dokploy-backup/staging/"]
   n37["Rekognition: three detect calls"]
-  n38["SES: the e-mail code, in the sandbox, #196"]
+  n38["SES: the e-mail code, #196"]
   n26 -->|"reads at boot"| n29
   n26 -->|"logs, Docker's awslogs driver"| n30
   n30 -->|"metric filters"| n31
@@ -204,7 +204,7 @@ flowchart TB
 35. The panel's bucket `kuutti-admin-staging-<account>`: private, SSE-S3, no versioning, read by the distribution alone. CI writes `main`'s build at its root, and nothing else. `fonts/saiga-<version>/` holds Saiga's faces, which the maintainer uploads by hand from a laptop (`pnpm fonts -- --upload <bucket>`) and no deploy touches (ADR-052).
 36. The state bucket `kuutti-tfstate-<account>`, made by the bootstrap: OpenTofu's state for the bootstrap, staging and production, the Dokploy backups and the weekly GitHub export. Versioned, encrypted, public access blocked.
 37. Rekognition: `DetectModerationLabels`, `DetectFaces` and `DetectLabels`, on because staging's `moderation` parameter says `rekognition`.
-38. SES: the role may send as `noreply@kuutti.app` or `noreply@kumpa.fi`, each through its own domain's identity (`mail_domains`), on staging only to what `MAIL_TESTERS` matches (`*@kuutti.app` since 2026-10-25; the two `noreply@` addresses alone while it is unset), and the parameter `mail` is `ses`. The identities are in `infra/bootstrap`, which only the maintainer applies. He applied `kuutti.app`'s on 2026-10-25, and SES verified the domain, its DKIM and the MAIL FROM `mail.kuutti.app` (#385, ADR-043). `kumpa.fi`'s, with the MAIL FROM `mail.kumpa.fi`, he applied on 2026-11-17 for the move of ADR-072, and since 2026-12-24 the API's sender is `Kumpa <noreply@kumpa.fi>`, its default, which an environment takes at its next deploy (ADR-072 §7). SES is in its sandbox, which delivers only to verified identities, until production access is requested (#196).
+38. SES: the role may send as `noreply@kuutti.app` or `noreply@kumpa.fi`, each through its own domain's identity (`mail_domains`), on staging only to what `MAIL_TESTERS` matches (`*@kuutti.app` since 2026-10-25; the two `noreply@` addresses alone while it is unset), and the parameter `mail` is `ses`. The identities are in `infra/bootstrap`, which only the maintainer applies. He applied `kuutti.app`'s on 2026-10-25, and SES verified the domain, its DKIM and the MAIL FROM `mail.kuutti.app` (#385, ADR-043). `kumpa.fi`'s, with the MAIL FROM `mail.kumpa.fi`, he applied on 2026-11-17 for the move of ADR-072, and since 2026-12-24 the API's sender is `Kumpa <noreply@kumpa.fi>`, its default, which an environment takes at its next deploy (ADR-072 §7). AWS granted the account production access on 2026-12-24 (#196): it is out of SES's sandbox for both environments, and staging's list is what keeps staging's mail inside `kuutti.app` (ADR-043 §6).
 
 ## Part 4: no previews
 
@@ -304,6 +304,6 @@ flowchart TB
 - Production's ingress (#25, #198): its box admits 443 from anywhere until its cutover, which sets `media_enabled`, `cloudfront_only_ingress` and `trusted_proxy` together and so waits for the viewer address's proof below, unless the maintainer accepts the shared edge bucket in production too (`infra/README.md`, Media).
 - Production's viewer address (#25, ADR-066 §6): production stays on `traefik` until its cutover, which fills its store, there and empty since 2026-11-17 (step 70), and SSM first and checks the proof between the tag's apply and its deploy.
 - Production (#25) runs without bank identification (ADR-049) and without swap (ADR-046), on the `t4g.medium` since 2026-11-05 (step 51). Its API and its panel are deployed by hand from rehearsal tags until a tag passes the release gate ([Delivery](delivery.md), part 3).
-- SES (#196): the account is in SES's sandbox until the maintainer asks AWS for production access, so production as well delivers only to verified identities, the addresses of `kuutti.app` and of `kumpa.fi` among them; both domains are verified identities.
+- SES (#196): out of the sandbox since 2026-12-24, so production mails any address and staging what its list matches. Not built: SES's events for bounces and complaints, and Kumpa's own suppression list; both reach only the account's list today.
 - The second names (#703, ADR-072) exist in both environments since 2026-11-17: the maintainer applied the bootstrap, staging through `infra.yml` and production at `v0.125.0-rehearsal.1`, and ran `dokploy-setup.sh` after each. The switch to `kumpa.fi` waits for Telia's answer and the Workspace alias, and `kuutti.app`'s hosts retire once no installed build calls them (§7, §8).
 - Dokploy versus Kamal is open (CLAUDE.md, Decisions); Dokploy's configuration is the one part of the box outside code.
