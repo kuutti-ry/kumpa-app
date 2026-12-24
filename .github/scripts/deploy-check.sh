@@ -14,6 +14,10 @@
 #   names another ref and another commit. The answer is the attested digest,
 #   so a tag moved while the run waits for its approval changes nothing.
 #
+# - It answers with the starter too. deploy-button.yml runs its later jobs
+#   only for that person, so a re-run of one job by somebody else, which
+#   re-uses this answer without asking again, deploys nothing.
+#
 # Reads GitHub with GH_TOKEN, through gh. deploy-check.test.sh holds each line
 # of this, against a gh that answers from files.
 set -euo pipefail
@@ -49,6 +53,11 @@ if [ "$ENVIRONMENT" = prod ]; then
   [ -n "$approvers" ] || refuse "the environment prod names no reviewer, so this deploy would wait for nobody"
 fi
 
+# The starter becomes an output that later jobs compare: a login and nothing
+# else, whoever GitHub says it is.
+login_shape='^[A-Za-z0-9][A-Za-z0-9-]*(\[bot\])?$'
+[[ "$STARTER" =~ $login_shape ]] || refuse "the starter is not a GitHub login"
+
 run=$(gh api "repos/$REPOSITORY/actions/workflows/build.yml/runs?head_sha=$COMMIT_SHA&branch=main&event=push&per_page=1" \
   --jq '.workflow_runs[0] // empty | "\(.status) \(.conclusion) \(.html_url)"')
 [ -n "$run" ] || refuse "main has no Build run for $short: the button deploys a commit that main built and staging ran"
@@ -56,10 +65,13 @@ read -r state result url <<<"$run"
 [ "$state" = completed ] || refuse "Build is $state for $short, so staging does not run it yet: $url"
 [ "$result" = success ] || refuse "Build ended in $result for $short; a commit goes on from a green Build: $url"
 
+# --limit: gh reads thirty attestations of a digest unless told otherwise, and
+# anybody who can run a workflow here can attest main's digest from a branch
+# as often as they like; with main's own among the unread, this would refuse.
 digest=$(gh attestation verify "oci://$IMAGE:$COMMIT_SHA" --repo "$REPOSITORY" \
   --signer-workflow "$REPOSITORY/.github/workflows/build.yml" \
   --source-ref refs/heads/main --source-digest "$COMMIT_SHA" \
-  --format json \
+  --limit 1000 --format json \
   --jq '[.[].verificationResult.statement.subject[].digest.sha256] | unique | if length == 1 then .[0] else empty end') ||
   refuse "no attestation says build.yml made $IMAGE:$COMMIT_SHA from this commit of main"
 [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || refuse "the attestation of $IMAGE:$COMMIT_SHA does not name one digest"
@@ -67,6 +79,7 @@ digest=$(gh attestation verify "oci://$IMAGE:$COMMIT_SHA" --repo "$REPOSITORY" \
 {
   echo "image=$IMAGE@sha256:$digest"
   echo "commit=$short"
+  echo "starter=$STARTER"
 } >>"${GITHUB_OUTPUT:-/dev/null}"
 
 {

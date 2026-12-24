@@ -49,10 +49,9 @@ concurrency:
 jobs:
   # No environment and no secret: it reads public facts with the run's own
   # token and answers with the image, or refuses.
-  # shortcut: a re-run of a later job alone re-uses this job's answer, whoever
-  # re-runs it: the same commit and digest a named person started, and prod's
-  # reviewer, who sees the re-runner, is still asked. The starter read inside
-  # deploy.yml's own job would lift it.
+  # A re-run of a later job alone re-uses this job's answer without asking
+  # again, so the answer names the starter and the later jobs run only for
+  # that person: somebody else's re-run of one job deploys nothing.
   check:
     name: may it go to ${{ inputs.environment }}?
     runs-on: ubuntu-latest
@@ -63,6 +62,7 @@ jobs:
     outputs:
       image: ${{ steps.check.outputs.image }}
       commit: ${{ steps.check.outputs.commit }}
+      starter: ${{ steps.check.outputs.starter }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -84,6 +84,7 @@ jobs:
   deploy:
     name: deploy ${{ inputs.environment }}
     needs: check
+    if: needs.check.outputs.starter == github.triggering_actor
     uses: ./.github/workflows/deploy.yml
     with:
       environment: ${{ inputs.environment }}
@@ -97,7 +98,8 @@ jobs:
   # id-token is for the job that writes the bucket, in admin-deploy.yml.
   admin:
     name: admin ${{ inputs.environment }}
-    needs: deploy
+    needs: [check, deploy]
+    if: needs.check.outputs.starter == github.triggering_actor
     uses: ./.github/workflows/admin-deploy.yml
     permissions:
       contents: read

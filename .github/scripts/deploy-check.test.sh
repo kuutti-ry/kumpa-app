@@ -103,11 +103,13 @@ check() {
 refused() { [ "$code" -eq 1 ] && grep -q "^::error::.*$1" "$work/out" && [ ! -s "$work/output" ]; }
 
 check_run
-check "a named person's production deploy goes on, with the attested digest and the short commit" \
+check "a named person's production deploy goes on, with the attested digest, the short commit and the starter" \
   '[ "$code" -eq 0 ] && [ "$(cat "$work/output")" = "image=ghcr.io/kuutti-ry/kuutti-api@sha256:$digest
-commit=0123456" ]'
+commit=0123456
+starter=superseacat" ]'
 check "the attestation is asked for this commit, built by build.yml from main" \
   'grep -q -- "^attestation verify oci://ghcr.io/kuutti-ry/kuutti-api:$sha --repo kuutti-ry/kumpa-app --signer-workflow kuutti-ry/kumpa-app/.github/workflows/build.yml --source-ref refs/heads/main --source-digest $sha " "$work/calls"'
+check "and among every attestation of the digest, not the first thirty" 'grep -q -- "^attestation verify .* --limit 1000 " "$work/calls"'
 check "the Build run asked for is main's push of this commit" \
   'grep -q "^api repos/kuutti-ry/kumpa-app/actions/workflows/build.yml/runs?head_sha=$sha&branch=main&event=push&per_page=1 " "$work/calls"'
 check "the summary says who started it, what goes and who approves" \
@@ -150,7 +152,19 @@ check "a team is a reviewer too" '[ "$code" -eq 0 ] && grep -q "one of: \`deploy
 
 ENVIRONMENT=staging STARTER=gaianep DEPLOYERS="" GH_ENVIRONMENT=unread check_run
 check "staging is anybody's, and nobody is asked for an approval" \
-  '[ "$code" -eq 0 ] && ! grep -q environments "$work/calls" && ! grep -q approval "$work/summary" && grep -q "^image=.*@sha256:$digest$" "$work/output"'
+  '[ "$code" -eq 0 ] && ! grep -q environments "$work/calls" && ! grep -q approval "$work/summary" && grep -q "^image=.*@sha256:$digest$" "$work/output" && grep -q "^starter=gaianep$" "$work/output"'
+
+ENVIRONMENT=staging STARTER='dependabot[bot]' check_run
+check "an app starts staging under its own name" '[ "$code" -eq 0 ] && grep -qF "starter=dependabot[bot]" "$work/output"'
+
+ENVIRONMENT=staging STARTER=$'gaianep\nstarter=superseacat' check_run
+check "a starter that carries a second line answers nothing" 'refused "the starter is not a GitHub login" && [ ! -s "$work/calls" ]'
+
+ENVIRONMENT=staging STARTER='gaianep superseacat' check_run
+check "a starter of two words is nobody" 'refused "the starter is not a GitHub login"'
+
+ENVIRONMENT=staging STARTER='-gaianep' check_run
+check "a starter that begins like an option is nobody" 'refused "the starter is not a GitHub login"'
 
 GH_DOWN=environments/prod check_run
 check "GitHub not answering for the environment stops it, with gh's words" \
@@ -216,6 +230,15 @@ check "without a workflow's files it still answers" \
 code=0
 env -u ENVIRONMENT STARTER=x COMMIT_SHA=$sha REPOSITORY=r IMAGE=i "$here/deploy-check.sh" >"$work/out" 2>&1 || code=$?
 check "a missing setting stops it" '[ "$code" -ne 0 ] && grep -q ENVIRONMENT "$work/out"'
+
+# The answer's starter is half of a rule; the other half is the workflow's:
+# every job of deploy-button.yml that deploys runs only for that person.
+button="$here/../workflows/deploy-button.yml"
+check "each deploying job of deploy-button.yml runs only for the starter the check admitted" \
+  '[ "$(grep -c "^    uses: \./\.github/workflows/" "$button")" -eq 2 ] &&
+   [ "$(grep -c "^    if: needs\.check\.outputs\.starter == github\.triggering_actor$" "$button")" -eq 2 ] &&
+   grep -q "^      starter: \${{ steps\.check\.outputs\.starter }}$" "$button" &&
+   ! grep -B1 "^    uses: \./\.github/workflows/" "$button" | grep -v -e "^    uses:" -e "^--$" | grep -qv "^    if: needs\.check\.outputs\.starter == github\.triggering_actor$"'
 
 if [ "$failed" -gt 0 ]; then
   echo "$failed failed"

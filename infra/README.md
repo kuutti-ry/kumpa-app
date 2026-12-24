@@ -132,7 +132,7 @@ for e in staging prod; do gh api "$R/environments/$e/deployment-branch-policies"
 
 `9991098` is the maintainer's user id (`gh api users/superseacat --jq .id`). `prevent_self_review` stays off while the maintainer is the only reviewer.
 
-**The deploy button** (`deploy-button.yml`, ADR-049 §7) rests on these two settings of `prod`, which no workflow can make for itself. The reviewer: the maintainer alone, as above, with self-review off, is the maintainer's rule of 2026-12-24, by which the backup's deploy waits for the maintainer and the maintainer's waits for nobody; with more reviewers and self-review allowed, each of them can approve a run they started. Read it back with the check above. The refs: `prod` admits `v*` tags, so the button reaches production from `main` only once `main` is admitted too:
+**The deploy button** (`deploy-button.yml`, ADR-049 §7) rests on these two settings of `prod`, which no workflow can make for itself. The reviewer: the maintainer alone, as above, with `prevent_self_review` false (self-review allowed, or nobody could approve the maintainer's own deploy), is the maintainer's rule of 2026-12-24, by which the backup's deploy waits for the maintainer and the maintainer's waits for nobody; with more reviewers and self-review allowed, each of them can approve a run they started. Read it back with the check above. The refs: `prod` admits `v*` tags, so the button reaches production from `main` only once `main` is admitted too:
 
 ```sh
 gh api -X POST "$R/environments/prod/deployment-branch-policies" --input - <<'JSON'
