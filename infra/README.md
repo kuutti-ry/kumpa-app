@@ -380,13 +380,13 @@ A later migration that touches `audit_log` or one of its two functions would fai
 
 ### Mail (#385, ADR-043)
 
-Kuutti sends one kind of message, the code that confirms the optional e-mail address, from `noreply@kuutti.app` through SES (ADR-043 §1, §5). That address is an alias at the association's Google Workspace, so a reply reaches a person; the alarms mail `admin@kuutti.app`, a Workspace mailbox as well (`bootstrap/dns.tf`, #450). Three pieces, each in code:
+Kuutti sends one kind of message, the code that confirms the optional e-mail address, from `noreply@kumpa.fi` through SES (ADR-043 §1, §5; `noreply@kuutti.app` until 2026-12-24, ADR-072 §7). That address is an alias at the association's Google Workspace, so a reply reaches a person; the alarms mail `admin@kuutti.app`, a Workspace mailbox as well (`bootstrap/dns.tf`, #450). Three pieces, each in code:
 
 - **The identity**, `bootstrap/mail.tf`, since it belongs to the domain and to no environment: `kuutti.app` as an SES identity in eu-central-1, the region the API's SES client uses (`S3_REGION`); Easy DKIM with 2048-bit keys that SES holds, signing every message as `d=kuutti.app`, through three CNAMEs `<token>._domainkey`; the custom MAIL FROM `mail.kuutti.app`, an MX to `feedback-smtp.eu-central-1.amazonses.com` and the SPF `v=spf1 include:amazonses.com -all`, where SES refuses to send while it cannot see that MX rather than fall back to `amazonses.com`; and the account's suppression list for bounces and complaints. The root's MX and SPF are the Workspace's, which SES does not need: its envelope is `mail.kuutti.app`. The reject DMARC holds for both senders (`bootstrap/dns.tf`), since each signs as `d=kuutti.app`, which aligns under `adkim=s`.
-- **The permission**, `modules/compute`, statement `SesSendAsNoreply`: `ses:SendEmail` on the identities of `mail_domains` alone, with `ses:FromAddress` equal to `noreply@` of one of them; on staging, also every recipient within its testers (`ses:Recipients`, Staging's testers, below). Since #703 the list is both of the hosts' domains (ADR-072), so the API's `MAIL_FROM` can move to `noreply@kumpa.fi` with a parameter.
+- **The permission**, `modules/compute`, statement `SesSendAsNoreply`: `ses:SendEmail` on the identities of `mail_domains` alone, with `ses:FromAddress` equal to `noreply@` of one of them; on staging, also every recipient within its testers (`ses:Recipients`, Staging's testers, below). Since #703 the list is both of the hosts' domains (ADR-072), and since 2026-12-24 the API's `MAIL_FROM` is `Kumpa <noreply@kumpa.fi>`, its default (`apps/api/src/lib/config.ts`); a parameter `mail-from` would say otherwise.
 - **The switch**, the parameter `mail=ses` under `/kuutti/<env>/`, which the API reads as `MAIL` (ADR-043 §4). Without it a deployed API sends nothing and the code route answers 503 `mail_unavailable`.
 
-`kumpa.fi` is a second identity of the same shape in `bootstrap/mail.tf` (#703, ADR-072): Easy DKIM as `d=kumpa.fi`, the MAIL FROM `mail.kumpa.fi` with its MX and SPF, in the `kumpa.fi` zone. Nothing sends through it until `MAIL_FROM` says `Kumpa <noreply@kumpa.fi>`, which waits for the maintainer's Workspace alias of that address, so that a reply reaches a person.
+`kumpa.fi` is a second identity of the same shape in `bootstrap/mail.tf` (#703, ADR-072): Easy DKIM as `d=kumpa.fi`, the MAIL FROM `mail.kumpa.fi` with its MX and SPF, in the `kumpa.fi` zone. Since 2026-12-24 every message leaves through it: `MAIL_FROM` is `Kumpa <noreply@kumpa.fi>`, an alias at the Workspace as the first address is, so that a reply reaches a person. The `kuutti.app` identity stays until that name retires (ADR-072 §8).
 
 Staging and production are one account in one region, so they share the identities, the suppression list and the sandbox: production access is granted per account and region, and staging leaves the sandbox with production. SES bills 0.10 USD a thousand messages; the codes are a few a day.
 
@@ -416,10 +416,10 @@ aws sesv2 create-email-identity --email-identity <your address>   # SES mails a 
 aws sesv2 delete-email-identity --email-identity <your address>   # when done
 ```
 
-Then give the address in the app on staging and type the code. The message's `Authentication-Results` header shows `dkim=pass header.d=kuutti.app`, `spf=pass smtp.mailfrom=mail.kuutti.app` and `dmarc=pass`. In the sandbox SES can also check the sender's permission against the recipient's identity, which `SesSendAsNoreply` does not name: if the log line says `AccessDeniedException` although the address is verified and listed, that is the cause, and the identity's mail is proved from your own session instead until production access:
+Then give the address in the app on staging and type the code. The message's `Authentication-Results` header shows `dkim=pass header.d=kumpa.fi`, `spf=pass smtp.mailfrom=mail.kumpa.fi` and `dmarc=pass`. In the sandbox SES can also check the sender's permission against the recipient's identity, which `SesSendAsNoreply` does not name: if the log line says `AccessDeniedException` although the address is verified and listed, that is the cause, and the identity's mail is proved from your own session instead until production access:
 
 ```sh
-aws sesv2 send-email --from-email-address noreply@kuutti.app --destination ToAddresses=<your address> \
+aws sesv2 send-email --from-email-address noreply@kumpa.fi --destination ToAddresses=<your address> \
   --content 'Simple={Subject={Data=kuutti-mail-check},Body={Text={Data=delivery-check}}}'
 ```
 
@@ -443,7 +443,7 @@ It is a repository variable, not the `staging` environment's, because the plan j
 
 ```sh
 aws sesv2 put-account-details --production-access-enabled --mail-type TRANSACTIONAL \
-  --website-url https://kuutti.app --contact-language EN \
+  --website-url https://kumpa.fi --contact-language EN \
   --additional-contact-email-addresses <project alias> \
   --use-case-description '<the answers below>'
 aws sesv2 get-account --query '[ProductionAccessEnabled, SendQuota]'   # once granted: true, and a quota above 200 a day
@@ -571,7 +571,7 @@ In this order, maintainer only:
 
 5. **Production** at its next release tag (`infra-prod.yml`), then `dokploy-setup.sh prod`. Its 443 is open until its cutover, so Traefik gets the certificates of `api.kumpa.fi` and `dokploy.kumpa.fi` straight from the box's port 80.
 
-What waits (ADR-072 §7 and §8): the bank's callback once Telia has registered the `kumpa.fi` ones, `MAIL_FROM` once the Workspace alias exists, the builds' and the GitHub environments' addresses, the invitation link; then, once no installed build calls `kuutti.app`, the `kuutti.app` hosts go.
+What waits (ADR-072 §7 and §8): the bank's callback once Telia has registered the `kumpa.fi` ones (`MAIL_FROM` moved on 2026-12-24), the builds' and the GitHub environments' addresses, the invitation link; then, once no installed build calls `kuutti.app`, the `kuutti.app` hosts go.
 
 ### After the first apply, once per environment
 

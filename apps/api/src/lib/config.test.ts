@@ -278,7 +278,8 @@ describe("parseConfig for mail (#385, ADR-043 §4)", () => {
   });
 
   it("sends as Kumpa's noreply unless the sender is set, and refuses an empty one", () => {
-    expect(parseConfig(environments.production).MAIL_FROM).toBe("Kumpa <noreply@kuutti.app>");
+    expect(parseConfig(environments.production).MAIL_FROM).toBe("Kumpa <noreply@kumpa.fi>");
+    expect(parseConfig(environments.staging).MAIL_FROM).toBe("Kumpa <noreply@kumpa.fi>");
     expect(
       parseConfig({ ...environments.staging, MAIL_FROM: "Kuutti Staging <noreply@kuutti.app>" })
         .MAIL_FROM,

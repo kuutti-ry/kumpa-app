@@ -34,7 +34,8 @@ resource "aws_route53_zone" "main" {
 #   sends with the sender's own address in the envelope, so the root's SPF
 #   names Google, and it signs as d=kuutti.app with the key at
 #   google._domainkey.
-# - SES sends Kuutti's own mail as noreply@kuutti.app (mail.tf, #385). Its
+# - SES sent Kuutti's own mail as noreply@kuutti.app until 24/12/2026, and
+#   the identity stays until the name retires (mail.tf, #385, ADR-072). Its
 #   envelope sender is mail.kuutti.app, whose own SPF names SES, so the root's
 #   SPF need not, and Easy DKIM signs as d=kuutti.app.
 # The reject DMARC holds for both: each signature aligns under adkim=s, and
