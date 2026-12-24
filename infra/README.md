@@ -465,12 +465,11 @@ Staging's personas have no address and stay unconfirmed (ADR-043 §6): one-time 
 
 The API sends the app's pushes to Expo's push service over HTTPS (`apps/api/src/lib/push.ts`), which hands them to Apple and Google; nothing of AWS is added, and the box already reaches the internet as it does for Telia and Sentry. Two pieces here:
 
-- **The switch**, the parameter `push=expo` under `/kuutti/<env>/`, which the API reads as `PUSH` (ADR-055 §8). Without it a deployed API sends nothing. Staging has it. Production gets it together with its access token.
-- **The access token**, once the maintainer switches EAS's enhanced push security on (`docs/vendors/expo.md`, steps 3 and 4): the token of an Expo robot made for this alone, never CI's, as a secret, below, read as `EXPO_ACCESS_TOKEN`. Put it in both environments and restart their APIs before the switch, or every push is refused `UNAUTHORIZED`:
+- **The switch**, the parameter `push=expo` under `/kuutti/<env>/`, which the API reads as `PUSH` (ADR-055 §8). Without it a deployed API sends nothing. Staging has it. Production's is declared since 2026-12-24, with its access token already in place, and the next tag's apply writes it.
+- **The access token**: EAS's enhanced push security is on since 2026-12-24 (`docs/vendors/expo.md`, steps 3 and 4), so Expo refuses a push without it (`UNAUTHORIZED`). It is the token of the Expo robot `push`, made for this alone, never CI's, as a secret, below, read as `EXPO_ACCESS_TOKEN`: one value in both environments since that day, and no copy elsewhere. A new one (`docs/runbooks/rotation.md`, section 19) is typed hidden, so that it stays out of the shell's history, and both APIs are redeployed after it:
 
 ```sh
-aws ssm put-parameter --name /kuutti/<env>/expo-access-token --type SecureString \
-  --value file:///Volumes/<offline-medium>/kuutti-expo-access-token.txt
+read -rs T && for env in staging prod; do aws ssm put-parameter --name /kuutti/$env/expo-access-token --type SecureString --overwrite --value "$T" --query Version; done; unset T
 ```
 
 Apple's APNs key and Google's FCM key live in EAS, not here (`eas credentials`).
@@ -687,7 +686,7 @@ Secret parameters are not resources in this code: the AWS provider would store t
 | `/kuutti/<env>/db-app-password` | API; its own database role | #7 |
 | `/kuutti/<env>/origin-secret` | API at boot; the proof of Kuutti's distribution, compared with the `x-kuutti-origin` that its CloudFront Function sets from the store `kuutti-<env>-origin-proof`, which holds the same value (ADR-066; `docs/runbooks/rotation.md` section 17) | #198, before the switch to `cloudfront` |
 | `/kuutti/<env>/review-password` | API at boot; the password a store's reviewer types behind the lock of the app's sign-in screens, which `POST /review/unlock` compares; unset, the environment has no such way in (ADR-081; `docs/runbooks/rotation.md` section 18) | #560, before a production build is reviewed |
-| `/kuutti/<env>/expo-access-token` | API at boot; authenticates its pushes to Expo once EAS's enhanced push security is on (`docs/vendors/expo.md`) | #102, before the switch |
+| `/kuutti/<env>/expo-access-token` | API at boot; authenticates its pushes to Expo, which refuses one without it since EAS's enhanced push security went on (`docs/vendors/expo.md`; `docs/runbooks/rotation.md` section 19) | #102; in both environments since 2026-12-24 |
 | `/kuutti/ci-check/secret` | nothing; proves the plan role cannot decrypt | #6 |
 
 All are `SecureString` under the default `aws/ssm` key. The plan role is denied `kms:Decrypt`, so it can list them but never read them.

@@ -35,6 +35,7 @@ There is no rotation calendar. Rotate when a value may have been seen by someone
 | `/kuutti/<env>/cloudfront-signing-key` | SSM SecureString; the offline medium; the public half in `infra/envs/<env>/` | the API at boot | maintainer | 7 |
 | `/kuutti/<env>/origin-secret`, and the key `origin-secret` of the store `kuutti-<env>-origin-proof` | SSM SecureString; a CloudFront key value store; the offline medium | the API at boot; the distribution's CloudFront Function on every request | maintainer | 17 |
 | `/kuutti/<env>/review-password` | SSM SecureString; the stores' own forms (App Store Connect's review notes, Play Console's Sign in details) | the API at boot | maintainer | 18 |
+| `/kuutti/<env>/expo-access-token` | SSM SecureString, the same value in both environments; no other copy | the API at boot | an Expo owner or Admin, with the maintainer (AWS admin) | 19 |
 | session and admin-session tokens, sign-in codes | hashes in the database | the API | nothing to rotate | 8 |
 | `DOKPLOY_TOKEN`, the Dokploy admin login | GitHub environments; Dokploy | `deploy.yml` | the Dokploy admin and a repository admin | 9 |
 | `EXPO_TOKEN` | GitHub environments `staging`, `prod` | `deploy.yml`, `eas-build.yml` | an Expo owner or Admin and a repository admin | 10 |
@@ -43,7 +44,7 @@ There is no rotation calendar. Rotate when a value may have been seen by someone
 | `FONTS_TOKEN`, read-only on `kuutti-ry/kumpa-app-fonts` alone | EAS environments `preview`, `production`, visibility secret. Never GitHub. The website's Amplify app holds a token of its own, rotated in `kumpa-app-site` (its decision 18) | EAS builds, `eas-build-pre-install` (`scripts/fonts.ts`, ADR-052) | the maintainer | 13 |
 | the Google Play service account's JSON key; Play's upload key, EAS's keystore of `fi.kumpa` | EAS's credentials of `fi.kumpa`, no other copy. Never GitHub | EAS Submit and EAS builds, for any holder of `EXPO_TOKEN`; the `staging` profile's `--auto-submit` (ADR-057) | the maintainer (Google Cloud, expo.dev, Play Console) | 14 |
 | the App Store Connect API key of the association's Apple team; its APNs key | EAS's credentials of the team and of `fi.kumpa`, no other copy. Never GitHub | EAS Submit, for any holder of `EXPO_TOKEN`, through the `staging` profile's `--auto-submit` (ADR-063); Expo's push service (ADR-055) | the maintainer, as the team's Account Holder (App Store Connect, the developer site, expo.dev) | 15 |
-| the FCM key: the JSON key of the service account `expo-push` of the Firebase project `kumpa-app` | EAS's credentials of `fi.kumpa`, no other copy. Never GitHub | Expo's push service, for Android phones (ADR-055) | the maintainer (Google Cloud, expo.dev) | 19 |
+| the FCM key: the JSON key of the service account `expo-push` of the Firebase project `kumpa-app` | EAS's credentials of `fi.kumpa`, no other copy. Never GitHub | Expo's push service, for Android phones (ADR-055) | the maintainer (Google Cloud, expo.dev) | 20 |
 
 ## 1. Database application password
 
@@ -411,7 +412,31 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST https://api.<env>.kuutti.app/re
 
 **If it leaked:** anybody with the released app can turn their own phone to the test environment and meet invented people, as anybody with a staging build can. Replace it by the steps above. To close the way in at once, delete the parameter and redeploy: the route answers 404 and the phone says that the test environment cannot be opened now.
 
-## 19. The FCM key (ADR-055)
+## 19. The push access token (ADR-055 §8)
+
+What the API shows Expo with every push. EAS's enhanced push security is on for the project since 2026-12-24 (`docs/vendors/expo.md`), so Expo refuses a send without it, and a device's push token alone lets nobody send. It is a token of the Expo robot `push`, which exists for this alone and has the Viewer role; never CI's robot, whose token can publish updates (section 10). Staging and production are one Expo project, so one token serves both: the same value is `/kuutti/staging/expo-access-token` and `/kuutti/prod/expo-access-token`, and it is nowhere else. So staging's box holds what production sends with: its role cannot read production's parameter, but the value is the same. A token of either would send for both anyway, since Expo knows one project; a token each would add only that staging's could be revoked alone. It has no offline copy: a lost one is replaced.
+
+**Steps.** A robot holds several tokens at once, so the old one works until it is revoked and no push is lost. On expo.dev, as the organisation's owner or an Admin, create a new access token for the robot `push`; Expo shows it once. Type it hidden into both environments: the command waits for the paste and a Return, prints two version numbers and never the value. The value passes through the clipboard and the arguments of two `aws` processes on the laptop, so copy something else afterwards.
+
+```sh
+read -rs T && for env in staging prod; do aws ssm put-parameter --name /kuutti/$env/expo-access-token --type SecureString --overwrite --value "$T" --query Version; done; unset T
+```
+
+Redeploy both APIs (Restart, above), then revoke the old token on expo.dev.
+
+**Check.** Each API's first lines after the restart say that it holds a token, and nothing after them says a push was refused:
+
+```sh
+aws logs tail /kuutti/<env>/api --since 15m | grep -E '"msg":"push( not sent)?"'
+```
+
+`"authenticated":true` in the line `push` means a token was read, not that Expo takes it: that shows at the next push. A line `push not sent` with the reason `AUTHENTICATION_ERROR` means the value is not a token Expo knows, with `UNAUTHORIZED` that none was sent.
+
+**What breaks meanwhile:** nothing while the old token lives. An API that holds a revoked or mistyped token has every push refused until it restarts with a good one; a refused push is not sent again (ADR-055 Open 4), and the app shows everything when it opens.
+
+**If it leaked:** revoke it on expo.dev first, then the steps above; pushes stop in between, in production too, whichever environment it leaked from. Alone it sends nothing: a push also needs a device's push token, and those are in each environment's own database, production's phones in production's alone. With both, somebody could send those phones a notification that reads as Kumpa's. It publishes nothing and changes nothing: with the Viewer role Expo shows it the project's name and settings and refuses the credentials and the environment variables (read on 2026-12-24).
+
+## 20. The FCM key (ADR-055)
 
 **The key** lets Expo's push service send to Android phones through the association's Firebase project `kumpa-app`. It is the JSON key of the service account `expo-push`, which holds one role on the project, Firebase Cloud Messaging API Admin, and it lives in one place, EAS's credentials of `fi.kumpa` (Service credentials, the FCM V1 service account key), with no copy on a laptop or in GitHub. Making it the first time is `docs/vendors/expo.md`, What the association sets up, step 2.
 
