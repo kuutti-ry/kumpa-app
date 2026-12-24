@@ -18,7 +18,7 @@ The API sends each push to `https://exp.host/--/api/v2/push/send` (`apps/api/src
 | `channelId` `default`, a priority, `sound: "default"` | how the phone shows it |
 | When, and the API's address on the network | as for any request |
 
-And from the phone: at each start of the app while it may notify, and on a return to the front when a registration is owed, the app asks Expo for its push token (`getExpoPushTokenAsync`), which shows Expo the phone's address and the app's installation. A return with nothing owed asks nothing.
+And from the phone: at each start of the app while it may notify, and on a return to the front when a registration is owed, the app asks Expo for its push token (`getExpoPushTokenAsync`), which shows Expo the phone's address and the app's installation. A return with nothing owed asks nothing. On Android the token starts at Google: Firebase's messaging library in the build registers the installation with the association's Firebase project, and Expo makes its token from Google's (What Google's Firebase receives and keeps, below).
 
 Never a message's text, a name, an account's id or anything of a profile; `apps/api/src/notifications/push.test.ts` fails on a payload that carries one. Apple and Google receive the same through Expo.
 
@@ -28,6 +28,16 @@ Never a message's text, a name, an account's id or anything of a profile; `apps/
 - **Receipts** are cleared after 24 hours (the push documentation above).
 - **Its subprocessors** (https://expo.dev/privacy/subprocessors, "Last updated October 19, 2026") name Apple and Google, both in the United States, for push notifications.
 - **Not found:** a data processing agreement, and where the push service runs. The association asks Expo for both before the app opens to people outside the team; until then the privacy policy says "Not stated by Expo in what the association has", as it does for updates.
+
+### What Google's Firebase receives and keeps, on Android
+
+Android's pushes need a Firebase project of the association's own (step 2 below), so for them Google is the association's processor as well as Expo's.
+
+- **From the phone, when the app asks for its token**: the phone's address and what Firebase's library sends to register one installation of the app, first its Firebase installation ID, an identifier Firebase makes for that installation and the one piece of a person's data its privacy page names for Cloud Messaging; Google answers with the registration token Expo's is made from. Never at the first start and never before the phone lets Kumpa notify: Firebase would register every installation as the app starts, and the manifest switches that off (`apps/mobile/plugins/withNoFirebaseAutoInit.js`), so the registration is made by the app's own asking (ADR-055 §9). Nothing about the person or the account goes with it.
+- **Per push**: what Expo hands on, the table above.
+- **Its terms** (https://firebase.google.com/terms, "Terms last modified: December 4, 2026") put Cloud Messaging under Google's APIs terms and the Firebase Data Processing and Security Terms (https://firebase.google.com/terms/data-processing-terms, of August 21, 2024), in which Google is the processor, may process the data in any country where it or its subprocessors have facilities, and relies on the standard contractual clauses and its Data Privacy Framework certification for a transfer.
+- **What it keeps** (https://firebase.google.com/support/privacy, "Last modified: November 16, 2026"; https://firebase.google.com/docs/projects/manage-installations): an installation's ID until it is deleted, which Google does by itself once an installation has been unused for 270 days; a deleted one leaves Google's systems within 180 days. Cloud Messaging runs on Google's global infrastructure, not in one country. A sign-out the API never took has Google drop the phone's token (ADR-055 §9).
+- **Nothing else of Firebase is on**: the project holds the Android app and no Analytics, Crashlytics, database or sign-in, and the build holds no analytics library (`.claude/rules/mobile.md`).
 
 ### What the association sets up, the maintainer's
 
