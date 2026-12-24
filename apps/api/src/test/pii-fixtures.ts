@@ -28,6 +28,8 @@ export const FIXTURES = {
   challenge: createHash("sha256").update(VERIFIER_PROBE).digest("hex"),
   // The proof of Kuutti's distribution (ADR-066): a secret, so never in a line either.
   originSecret: "pii-origin-proof-4711-4711-4711-4711",
+  // The reviewers' password (ADR-081): a secret too, typed into a request's body.
+  reviewPassword: "pii-review-password-4711-4711-4711-4711",
 } as const;
 
 /** Fixtures in common wire encodings, plus identity-code and email patterns. */

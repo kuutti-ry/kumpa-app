@@ -39,6 +39,9 @@ import {
 } from "./held-answers";
 import { Intro } from "./Intro";
 import { saveHeldAnswers } from "./onboarding/save-held";
+import { ReviewersWayIn } from "./review/ReviewersWayIn";
+import { ReviewLock } from "./review/ReviewLock";
+import { ReviewNotice } from "./review/ReviewNotice";
 import { useSession } from "./session";
 import { TermsOfUse } from "./TermsOfUse";
 import { challengeOf, newVerifier } from "./verifier";
@@ -56,9 +59,10 @@ type Phase = { kind: "idle" } | { kind: "exchanging" } | ({ kind: "error" } & Fa
 /**
  * Where a person signed out stands (#681, ADR-010 §22): what Kumpa is, the
  * questions, the terms, the bank. `reading` while the phone is asked for
- * answers held from before.
+ * answers held from before. `review` is the reviewers' screen, behind the
+ * lock of the first screen and of the bank's (#560, ADR-081).
  */
-type Stage = "reading" | "intro" | "questions" | "terms" | "identify";
+type Stage = "reading" | "intro" | "questions" | "terms" | "identify" | "review";
 
 /** A newcomer walks the questions; somebody with an account goes past them. */
 type Path = "new" | "account";
@@ -127,6 +131,11 @@ const LASTING_REFUSALS: ReadonlySet<string> = new Set([
  * somebody with an account. The acceptances and the answers go with one
  * attempt, and become the account's rows right after the exchange, before the
  * screen goes home, where the account is first read (#681, ADR-010 §22).
+ *
+ * A store's reviewer has no bank to go to: the lock in the top corner of the
+ * first screen and of the bank's opens the reviewers' screen, whose password
+ * turns the phone to the test environment, and a phone so turned says it on
+ * both screens (`review/`, ADR-081).
  */
 export function SignInScreen({ code, error, until, reason }: SignInParams) {
   const { t, locale } = useT();
@@ -155,6 +164,12 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
   const [held, setHeld] = useState<HeldAnswers | null>(null);
   // Back from the terms opens the last question, not the first.
   const [questionsFrom, setQuestionsFrom] = useState<"home" | undefined>(undefined);
+  // Back from the reviewers' screen opens the screen whose lock led there.
+  const [reviewFrom, setReviewFrom] = useState<"intro" | "identify">("intro");
+  const toReview = (from: "intro" | "identify") => {
+    setReviewFrom(from);
+    setStage("review");
+  };
   // Read once, as the screen opens. The bank's return opens a screen of its
   // own (`/auth`): answers carried into a bank attempt are then the person's
   // who went there, and go with the next try (#681). A refusal that lasts
@@ -269,6 +284,11 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
   }, [code, status, signIn, router]);
 
   const back = () => {
+    if (stage === "review") {
+      // The screen whose lock led there, as it was left: a refusal on the bank's screen stands.
+      setStage(reviewFrom);
+      return;
+    }
     if (stage === "identify") setStage(path === "new" ? "terms" : "intro");
     else if (stage === "terms" && path === "new") {
       setQuestionsFrom("home");
@@ -280,7 +300,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
   // first; no other platform has the key, and the web warns at a listener.
   const backRef = useRef(back);
   backRef.current = back;
-  const stepsBack = stage === "terms" || stage === "identify";
+  const stepsBack = stage === "terms" || stage === "identify" || stage === "review";
   useEffect(() => {
     if (!stepsBack || Platform.OS !== "android") return;
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -410,9 +430,11 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
           setStage("questions");
         }}
         onHaveAccount={() => void haveAccount()}
+        onReview={() => toReview("intro")}
       />
     );
   }
+  if (stage === "review") return <ReviewersWayIn onBack={back} />;
   if (stage === "questions") {
     return (
       <FirstQuestions
@@ -465,80 +487,88 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
   return (
     <SafeAreaView className="flex-1 bg-background">
       <Backdrop />
-      <ScrollView contentContainerClassName="flex-grow items-center justify-center gap-4 p-6">
-        {phase.kind !== "exchanging" && <View className="w-full max-w-md">{backArrow}</View>}
-        <View className="w-full max-w-md gap-3">
-          <Text variant="h1" accessibilityRole="header">
-            {t("signIn.identify.title")}
-          </Text>
-          <Text>{t("signIn.identify.why")}</Text>
-          <Text>{t("signIn.identify.notPayment")}</Text>
-          <Text>{t("signIn.identify.kept")}</Text>
+      <ScrollView contentContainerClassName="flex-grow gap-4 p-6">
+        {/* The reviewers' lock in the top corner, where the first screen has
+            it (ADR-081): in the flow, never over the words. Neither it nor
+            the test environment's card while a code is exchanged: nothing
+            leads away from a sign-in under way. */}
+        {phase.kind !== "exchanging" && <ReviewLock onOpen={() => toReview("identify")} />}
+        <View className="flex-grow items-center justify-center gap-4">
+          {phase.kind !== "exchanging" && <View className="w-full max-w-md">{backArrow}</View>}
+          {phase.kind !== "exchanging" && <ReviewNotice />}
+          <View className="w-full max-w-md gap-3">
+            <Text variant="h1" accessibilityRole="header">
+              {t("signIn.identify.title")}
+            </Text>
+            <Text>{t("signIn.identify.why")}</Text>
+            <Text>{t("signIn.identify.notPayment")}</Text>
+            <Text>{t("signIn.identify.kept")}</Text>
+          </View>
+
+          {/* Right after the lock signed this phone out (#418): why, and that the lock is off now. */}
+          {session.status === "signed-out" && session.notice === "lock" && (
+            <Card className="w-full max-w-md">
+              <View accessibilityLabel={t("signIn.lock.title")} className="gap-6">
+                <CardHeader>
+                  <CardTitle>{t("signIn.lock.title")}</CardTitle>
+                  <CardDescription>{t("signIn.lock.body")}</CardDescription>
+                </CardHeader>
+              </View>
+            </Card>
+          )}
+
+          {/* Right after a break began on this device (#170): why the sign-in is back. */}
+          {session.status === "signed-out" && session.notice === "paused" && (
+            <Card className="w-full max-w-md">
+              <View accessibilityLabel={t("signIn.paused.title")} className="gap-6">
+                <CardHeader>
+                  <CardTitle>{t("signIn.paused.title")}</CardTitle>
+                </CardHeader>
+              </View>
+            </Card>
+          )}
+
+          {phase.kind === "error" && (
+            <Card className="w-full max-w-md">
+              {/* The words carry the state; the colour only repeats it. */}
+              <View accessibilityLabel={t("signIn.error.title")} className="gap-6">
+                <CardHeader>
+                  <CardTitle className="text-destructive">{t("signIn.error.title")}</CardTitle>
+                  {refusal !== null && <CardDescription>{refusal}</CardDescription>}
+                  {statement.map((line) => (
+                    <CardDescription key={line}>{line}</CardDescription>
+                  ))}
+                </CardHeader>
+              </View>
+            </Card>
+          )}
+
+          {phase.kind === "exchanging" && (
+            <Card className="w-full max-w-md">
+              <CardContent>
+                <Text accessibilityLiveRegion="polite">{t("signIn.exchanging")}</Text>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* The bank sends the browser back to the app's scheme, which a web
+              page does not have (AuthPlatform): no button that cannot work. */}
+          {Platform.OS === "web" && (
+            <Text className="w-full max-w-md text-center">{t("signIn.unavailable")}</Text>
+          )}
+
+          {Platform.OS !== "web" && phase.kind !== "exchanging" && (
+            <Button
+              accessibilityLabel={buttonText}
+              className="w-full max-w-md"
+              // Never past the terms: a refusal shown on a phone that has not
+              // accepted them goes back to them first (`open`).
+              onPress={() => void open()}
+            >
+              <Text>{buttonText}</Text>
+            </Button>
+          )}
         </View>
-
-        {/* Right after the lock signed this phone out (#418): why, and that the lock is off now. */}
-        {session.status === "signed-out" && session.notice === "lock" && (
-          <Card className="w-full max-w-md">
-            <View accessibilityLabel={t("signIn.lock.title")} className="gap-6">
-              <CardHeader>
-                <CardTitle>{t("signIn.lock.title")}</CardTitle>
-                <CardDescription>{t("signIn.lock.body")}</CardDescription>
-              </CardHeader>
-            </View>
-          </Card>
-        )}
-
-        {/* Right after a break began on this device (#170): why the sign-in is back. */}
-        {session.status === "signed-out" && session.notice === "paused" && (
-          <Card className="w-full max-w-md">
-            <View accessibilityLabel={t("signIn.paused.title")} className="gap-6">
-              <CardHeader>
-                <CardTitle>{t("signIn.paused.title")}</CardTitle>
-              </CardHeader>
-            </View>
-          </Card>
-        )}
-
-        {phase.kind === "error" && (
-          <Card className="w-full max-w-md">
-            {/* The words carry the state; the colour only repeats it. */}
-            <View accessibilityLabel={t("signIn.error.title")} className="gap-6">
-              <CardHeader>
-                <CardTitle className="text-destructive">{t("signIn.error.title")}</CardTitle>
-                {refusal !== null && <CardDescription>{refusal}</CardDescription>}
-                {statement.map((line) => (
-                  <CardDescription key={line}>{line}</CardDescription>
-                ))}
-              </CardHeader>
-            </View>
-          </Card>
-        )}
-
-        {phase.kind === "exchanging" && (
-          <Card className="w-full max-w-md">
-            <CardContent>
-              <Text accessibilityLiveRegion="polite">{t("signIn.exchanging")}</Text>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* The bank sends the browser back to the app's scheme, which a web
-            page does not have (AuthPlatform): no button that cannot work. */}
-        {Platform.OS === "web" && (
-          <Text className="w-full max-w-md text-center">{t("signIn.unavailable")}</Text>
-        )}
-
-        {Platform.OS !== "web" && phase.kind !== "exchanging" && (
-          <Button
-            accessibilityLabel={buttonText}
-            className="w-full max-w-md"
-            // Never past the terms: a refusal shown on a phone that has not
-            // accepted them goes back to them first (`open`).
-            onPress={() => void open()}
-          >
-            <Text>{buttonText}</Text>
-          </Button>
-        )}
       </ScrollView>
     </SafeAreaView>
   );

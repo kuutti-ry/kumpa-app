@@ -7,6 +7,8 @@ import {
   AuthPlatform,
   AuthRefreshRequest,
   AuthStartQuery,
+  REVIEW_PASSWORD_MAX,
+  ReviewUnlockRequest,
   SessionResponse,
   SessionTokens,
 } from "./identity.ts";
@@ -273,5 +275,36 @@ describe("the one-time code and the session tokens", () => {
     expect(SessionResponse.parse(own)).toEqual(own);
     expect(SessionResponse.parse({ ...own, hetuHmac: "x" })).not.toHaveProperty("hetuHmac");
     expect(codes(SessionResponse, { ...own, accountId: "me" })).toEqual(["invalid_format"]);
+  });
+});
+
+// The reviewers' password (#560, ADR-081): one string, taken as it was typed.
+describe("the reviewers' password", () => {
+  it.each([
+    ["one character", "p"],
+    ["the longest", "p".repeat(REVIEW_PASSWORD_MAX)],
+    // Invented, in the shape the runbook's command gives: no environment's password is in a test.
+    ["letters, digits and hyphens, as the runbook makes it", "0a0a0-1b1b1-2c2c2-3d3d3-4e4e4-5f5f5"],
+    ["text outside ASCII", "salasana-äöå-пароль-密码"],
+  ])("takes %s", (_, password) => {
+    expect(ReviewUnlockRequest.parse({ password })).toEqual({ password });
+  });
+
+  it("keeps what was typed as it was typed: no trimming, no case folded", () => {
+    const password = "  Review-Password  \n";
+    expect(ReviewUnlockRequest.parse({ password }).password).toBe(password);
+  });
+
+  it.each([
+    ["an empty one", { password: "" }, "too_small"],
+    ["one past the longest", { password: "p".repeat(REVIEW_PASSWORD_MAX + 1) }, "too_big"],
+    ["none", {}, "invalid_type"],
+    ["a null", { password: null }, "invalid_type"],
+    ["a number", { password: 12345678 }, "invalid_type"],
+    ["a list", { password: ["p"] }, "invalid_type"],
+    ["a key it does not know", { password: "p", as: "admin" }, "unrecognized_keys"],
+    ["a string where the object should be", "p", "invalid_type"],
+  ])("refuses %s", (_, body, code) => {
+    expect(codes(ReviewUnlockRequest, body)).toEqual([code]);
   });
 });

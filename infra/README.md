@@ -676,6 +676,7 @@ Secret parameters are not resources in this code: the AWS provider would store t
 | `/kuutti/<env>/cloudfront-signing-key` | API; signs photo URLs (ADR-005); the public half is `envs/<env>/cloudfront-signing-key.pub.pem` in the repository | #48, at the media cutover |
 | `/kuutti/<env>/db-app-password` | API; its own database role | #7 |
 | `/kuutti/<env>/origin-secret` | API at boot; the proof of Kuutti's distribution, compared with the `x-kuutti-origin` that its CloudFront Function sets from the store `kuutti-<env>-origin-proof`, which holds the same value (ADR-066; `docs/runbooks/rotation.md` section 17) | #198, before the switch to `cloudfront` |
+| `/kuutti/<env>/review-password` | API at boot; the password a store's reviewer types behind the lock of the app's sign-in screens, which `POST /review/unlock` compares; unset, the environment has no such way in (ADR-081; `docs/runbooks/rotation.md` section 18) | #560, before a production build is reviewed |
 | `/kuutti/<env>/expo-access-token` | API at boot; authenticates its pushes to Expo once EAS's enhanced push security is on (`docs/vendors/expo.md`) | #102, before the switch |
 | `/kuutti/ci-check/secret` | nothing; proves the plan role cannot decrypt | #6 |
 

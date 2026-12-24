@@ -1617,6 +1617,18 @@ export type MessageParams = {
   "signIn.lock.body": Record<never, never>;
   "signIn.lock.title": Record<never, never>;
   "signIn.paused.title": Record<never, never>;
+  "signIn.review.notice.body": Record<never, never>;
+  "signIn.review.notice.leave": Record<never, never>;
+  "signIn.review.notice.title": Record<never, never>;
+  "signIn.review.notYou": Record<never, never>;
+  "signIn.review.open": Record<never, never>;
+  "signIn.review.password": Record<never, never>;
+  "signIn.review.restart": Record<never, never>;
+  "signIn.review.submit": Record<never, never>;
+  "signIn.review.tooMany": Record<never, never>;
+  "signIn.review.unavailable": Record<never, never>;
+  "signIn.review.why": Record<never, never>;
+  "signIn.review.wrong": Record<never, never>;
   "signIn.stage.back": Record<never, never>;
   "signIn.start.bankId": Record<never, never>;
   "signIn.start.begin": Record<never, never>;

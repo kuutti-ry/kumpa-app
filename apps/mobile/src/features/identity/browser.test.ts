@@ -2,10 +2,12 @@ import { Linking, Platform } from "react-native";
 import { deferred } from "@/test/deferred";
 import { closeBrowser, openBrowser } from "./browser";
 
-// The browser of signing in and registering (#796, ADR-080): on an iPhone
-// Safari's sheet inside the app, everywhere else the phone's own browser, and
-// never a WebView. jest-expo runs as an iPhone unless a test says otherwise.
+// The browser of signing in and registering (#796, ADR-080): inside the app,
+// on an iPhone Safari's sheet and on Android a tab of the phone's browser, the
+// web preview's own browser, and never a WebView. jest-expo runs as an iPhone
+// unless a test says otherwise.
 
+// One call of the module opens either: the iPhone's sheet, Android's tab.
 const { openBrowserAsync: sheet, dismissBrowser: closeSheet } = jest.requireMock(
   "expo-web-browser",
 ) as { openBrowserAsync: jest.Mock; dismissBrowser: jest.Mock };
@@ -71,20 +73,63 @@ describe("openBrowser", () => {
     expect(outside).not.toHaveBeenCalled();
   });
 
-  it.each(["android", "web"] as const)(
-    "opens the phone's own browser on %s, and no sheet",
-    async (os) => {
-      jest.replaceProperty(Platform, "OS", os);
-      await expect(openBrowser(PAGE, "cancel")).resolves.toBeUndefined();
-      expect(outside.mock.calls).toEqual([[PAGE]]);
-      expect(sheet).not.toHaveBeenCalled();
+  it.each([
+    ["no word for its button", undefined],
+    ["Done asked for", "done"],
+    ["Cancel asked for", "cancel"],
+  ] as const)(
+    "opens a tab inside the app on Android, in the app's own task, with %s, and never the phone's browser",
+    async (_what, asked) => {
+      jest.replaceProperty(Platform, "OS", "android");
+      sheet.mockResolvedValue({ type: "opened" });
+      await (asked === undefined ? openBrowser(PAGE) : openBrowser(PAGE, asked));
+      // The app's own task, so that the bank's return takes the tab away; the
+      // tab's closing button is Android's own, whatever the iPhone's is called.
+      expect(sheet.mock.calls).toEqual([[PAGE, { createTask: false }]]);
+      expect(outside).not.toHaveBeenCalled();
     },
   );
 
-  it("fails on Android when the phone's browser cannot be opened", async () => {
+  it("is done on Android once the tab is up, not once it has closed", async () => {
     jest.replaceProperty(Platform, "OS", "android");
+    // The module's answer as soon as the tab is launched: it hears nothing of its end.
+    sheet.mockResolvedValue({ type: "opened" });
+    await expect(openBrowser(PAGE, "cancel")).resolves.toBeUndefined();
+  });
+
+  it.each([
+    ["the module's own word for no browser that draws a tab", "No matching browser activity found"],
+    ["any other failure of the tab", "no activity"],
+  ])(
+    "opens the phone's own browser on Android when the tab cannot be opened: %s",
+    async (_what, message) => {
+      jest.replaceProperty(Platform, "OS", "android");
+      sheet.mockRejectedValue(new Error(message));
+      await expect(openBrowser(PAGE, "cancel")).resolves.toBeUndefined();
+      expect(sheet).toHaveBeenCalledTimes(1);
+      expect(outside.mock.calls).toEqual([[PAGE]]);
+    },
+  );
+
+  it("fails on Android when neither the tab nor the phone's browser can be opened", async () => {
+    jest.replaceProperty(Platform, "OS", "android");
+    sheet.mockRejectedValue(new Error("no tab"));
     outside.mockRejectedValue(new Error("no browser"));
+    // The last word is the phone's: there was nothing left to try.
     await expect(openBrowser(PAGE)).rejects.toThrow("no browser");
+  });
+
+  it("opens the browser's own page on the web preview, and nothing of the module", async () => {
+    jest.replaceProperty(Platform, "OS", "web");
+    await expect(openBrowser(PAGE, "cancel")).resolves.toBeUndefined();
+    expect(outside.mock.calls).toEqual([[PAGE]]);
+    expect(sheet).not.toHaveBeenCalled();
+  });
+
+  it("fails on the web preview when the page cannot be opened", async () => {
+    jest.replaceProperty(Platform, "OS", "web");
+    outside.mockRejectedValue(new Error("no window"));
+    await expect(openBrowser(PAGE)).rejects.toThrow("no window");
     expect(sheet).not.toHaveBeenCalled();
   });
 });
@@ -108,12 +153,15 @@ describe("closeBrowser", () => {
     await expect(closeBrowser()).resolves.toBeUndefined();
   });
 
-  it.each(["android", "web"] as const)(
-    "closes nothing on %s, where there is no sheet",
-    async (os) => {
-      jest.replaceProperty(Platform, "OS", os);
-      await expect(closeBrowser()).resolves.toBeUndefined();
-      expect(closeSheet).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    [
+      "android",
+      "where the return takes the tab away by itself and the module has nothing to close one with",
+    ],
+    ["web", "where there is no sheet"],
+  ] as const)("closes nothing on %s, %s", async (os, _why) => {
+    jest.replaceProperty(Platform, "OS", os);
+    await expect(closeBrowser()).resolves.toBeUndefined();
+    expect(closeSheet).not.toHaveBeenCalled();
+  });
 });
