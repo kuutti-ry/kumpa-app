@@ -115,8 +115,8 @@ resource "aws_cloudfront_key_value_store" "origin_proof" {
 # The moderation panel's host (#313, ADR-025): a bucket and a distribution of
 # its own on the host admin-app-url and cors-allowed-origins name
 # (variables.tf). admin-deploy.yml writes the build to its root. It answers to
-# admin under each extra domain too, and still calls the API by its kuutti.app
-# name, the one its build and its CSP name, until the switch (ADR-072).
+# admin under each extra domain too, and calls the API by its kumpa.fi name,
+# the one its build and its CSP name since 2026-12-24 (ADR-072 §7).
 module "admin" {
   source = "../../modules/admin"
   providers = {

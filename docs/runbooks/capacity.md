@@ -151,7 +151,7 @@ The recipe's 24 sockets are four for each of the six accounts, the most the scri
 
 What it refuses before any load:
 
-- Production, by name (`api.kuutti.app`), and any other host but these two.
+- Production, by either of its names (`api.kumpa.fi`, `api.kuutti.app`), and any other host but these two.
 - `APP_ENV=production` in its own environment, and an `APP_ENV` that disagrees with the target.
 - A sessions file it must not take (above).
 - `--decide` without `--sessions`, and with a file that lacks the line `# synthetic population` (Sessions): a decision writes the person's day.

@@ -7,8 +7,9 @@
 # at the Elastic IP.
 # The moderation panel's admin is the alias of its own distribution, declared
 # with it in modules/admin (ADR-025).
-# Every host has a second name under each of extra_domains, kumpa.fi, until
-# kuutti.app's retire (ADR-072): the same targets, in that domain's zone.
+# Every host has a second name under each of extra_domains: kuutti.app, the
+# first name until 2026-12-24, until its hosts retire (ADR-072 §7 and §8). The
+# same targets, in that domain's zone.
 
 data "aws_route53_zone" "main" {
   name = var.domain
@@ -70,8 +71,9 @@ resource "aws_route53_record" "distribution_ipv6" {
 # distribution's aliases (module media's extra_aliases, main.tf) and
 # origin.api is the box; without it, as until the cutover, api and dokploy
 # point at the Elastic IP. The distribution connects to the box by
-# origin.api.<domain>: its second name is there for the day kuutti.app's
-# retire, when the origin moves to it.
+# origin.api.<domain>, under kumpa.fi from its first day, so production's
+# origin never moves; its second name serves nothing and goes with
+# kuutti.app's hosts (§8).
 locals {
   extra_hosts = merge([
     for d in var.extra_domains : {
