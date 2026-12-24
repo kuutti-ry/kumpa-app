@@ -4,7 +4,7 @@
  *   pnpm e2e                                   every flow under apps/mobile/e2e/flows (config.yaml)
  *   pnpm e2e -- --device <udid>                one simulator, booted for the run and shut down after
  *   pnpm e2e -- apps/mobile/e2e/flows/x.yaml   one flow
- *   pnpm e2e -- --shard 2/4                    the second of four stretches of the order (CI's jobs)
+ *   pnpm e2e -- --shard 2/8                    the second of eight stretches of the order (CI's jobs)
  *   node scripts/e2e.ts --self-test            the command line's, the order's and the recovery's cases; runs nothing
  *
  * The flows start from the cast's stories, so `pnpm demo:reset` comes first,
