@@ -34,7 +34,7 @@ Each text goes under the key `textKey` from `@kuutti/notices` gives it, split wi
 
 The notices point at each source where its project keeps it, and the image's publisher stays obliged to keep that source reachable while the image is offered (GPL-3.0 6(d), through LGPL-3.0). Most of it sits where releases are kept: download.gnome.org, cairographics.org, static.crates.io, storage.googleapis.com, gitlab. What could change or vanish is copied, once per sharp-libvips version, into a release of this repository, `sources-sharp-libvips-<version>`, which the notices name beside the upstream addresses: every patch (gists, a pull request's diff, a commit's patch), and the release of each library used under the LGPL that its project hosts on GitHub, where the project could delete it. For 1.3.4 that is nine files, 29 MB. The release is never deleted while an image built from that libvips is still offered.
 
-After gathering a new version, and before its image is built, make its release (a release tag is not `v*`, so no workflow starts):
+After gathering a new version, and before its image is built, make its release as a draft (a release tag is not `v*`, so no workflow starts):
 
 ```
 v=$(jq -r .version apps/api/notices/libvips.json)
@@ -51,12 +51,21 @@ while IFS=$'\t' read -r lib url; do
   curl -fsSL -o "$dir/$name" "$url" && printf '%s\t%s\n' "$name" "$url"
 done
 (cd "$dir" && shasum -a 256 * > SHA256SUMS)
-gh release create "sources-sharp-libvips-$v" --target main --latest=false \
+gh release create "sources-sharp-libvips-$v" --draft --target main --latest=false \
   --title "Sources of sharp-libvips $v (libvips $(jq -r .versions.vips apps/api/notices/libvips.json))" \
   --notes "A copy of what could change or vanish of the API image's libvips sources (apps/api/notices/README.md, #425). Not a release of Kuutti." "$dir"/*
 ```
 
-The loop prints each file with the address it came from; put that table into the release's notes. A patch from a pull request still open may change after the build fetched it: say in the notes when it was merged, or that it was open.
+The loop prints each file with the address it came from; put that table into the draft's notes. A patch from a pull request still open may change after the build fetched it: say in the notes when it was merged, or that it was open.
+
+Look at the draft, its files against the table, then publish it:
+
+```
+gh release edit "sources-sharp-libvips-$v" --draft=false
+gh release verify "sources-sharp-libvips-$v"
+```
+
+Publishing is final. The repository's releases are immutable since 24/12/2026 (`infra/README.md`, Hardening settings): a published one's files are never replaced or removed, none is added, and its name is never free again, so a wrong file is caught in the draft. `gh release verify` reads GitHub's signed statement of the tag and each file's digest, and `gh release verify-asset <tag> <file>` holds a downloaded file to it.
 
 ## When it fails
 
