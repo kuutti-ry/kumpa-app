@@ -412,9 +412,9 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST https://api.<env>.kuutti.app/re
 
 ## 19. The push access token (ADR-055 §8)
 
-What the API shows Expo with every push. EAS's enhanced push security is on for the project since 2026-12-24 (`docs/vendors/expo.md`), so Expo refuses a send without it, and a device's push token alone lets nobody send. It is a token of the Expo robot `push`, which exists for this alone and has the Viewer role; never CI's robot, whose token can publish updates (section 10). Staging and production are one Expo project, so one token serves both: the same value is `/kuutti/staging/expo-access-token` and `/kuutti/prod/expo-access-token`, and it is nowhere else. It has no offline copy: a lost one is replaced.
+What the API shows Expo with every push. EAS's enhanced push security is on for the project since 2026-12-24 (`docs/vendors/expo.md`), so Expo refuses a send without it, and a device's push token alone lets nobody send. It is a token of the Expo robot `push`, which exists for this alone and has the Viewer role; never CI's robot, whose token can publish updates (section 10). Staging and production are one Expo project, so one token serves both: the same value is `/kuutti/staging/expo-access-token` and `/kuutti/prod/expo-access-token`, and it is nowhere else. So staging's box holds what production sends with: its role cannot read production's parameter, but the value is the same. A token of either would send for both anyway, since Expo knows one project; a token each would add only that staging's could be revoked alone. It has no offline copy: a lost one is replaced.
 
-**Steps.** A robot holds several tokens at once, so the old one works until it is revoked and no push is lost. On expo.dev, as the organisation's owner or an Admin, create a new access token for the robot `push`; Expo shows it once. Type it hidden into both environments: the command waits for the paste and a Return, prints two version numbers and never the value.
+**Steps.** A robot holds several tokens at once, so the old one works until it is revoked and no push is lost. On expo.dev, as the organisation's owner or an Admin, create a new access token for the robot `push`; Expo shows it once. Type it hidden into both environments: the command waits for the paste and a Return, prints two version numbers and never the value. The value passes through the clipboard and the arguments of two `aws` processes on the laptop, so copy something else afterwards.
 
 ```sh
 read -rs T && for env in staging prod; do aws ssm put-parameter --name /kuutti/$env/expo-access-token --type SecureString --overwrite --value "$T" --query Version; done; unset T
@@ -432,7 +432,7 @@ aws logs tail /kuutti/<env>/api --since 15m | grep -E '"msg":"push( not sent)?"'
 
 **What breaks meanwhile:** nothing while the old token lives. An API that holds a revoked or mistyped token has every push refused until it restarts with a good one; a refused push is not sent again (ADR-055 Open 4), and the app shows everything when it opens.
 
-**If it leaked:** revoke it on expo.dev first, then the steps above; pushes stop in between. Alone it sends nothing: a push also needs a device's push token, which only the database holds. With both, somebody could send those phones a notification that reads as Kumpa's. It publishes nothing and changes nothing: with the Viewer role Expo shows it the project's name and settings and refuses the credentials and the environment variables (read on 2026-12-24).
+**If it leaked:** revoke it on expo.dev first, then the steps above; pushes stop in between, in production too, whichever environment it leaked from. Alone it sends nothing: a push also needs a device's push token, and those are in each environment's own database, production's phones in production's alone. With both, somebody could send those phones a notification that reads as Kumpa's. It publishes nothing and changes nothing: with the Viewer role Expo shows it the project's name and settings and refuses the credentials and the environment variables (read on 2026-12-24).
 
 ## When someone with write access leaves
 
