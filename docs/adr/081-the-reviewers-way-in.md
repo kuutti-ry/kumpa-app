@@ -64,7 +64,7 @@ The issue's option A is that: a labelled entry on the sign-in screen, a code fro
 
 1. Accepting this record.
 2. The two parameters, `/kuutti/prod/review-password` and `/kuutti/staging/review-password` (§3; `docs/runbooks/rotation.md`, 18), and the restart that reads them.
-3. `EXPO_PUBLIC_REVIEW_API_URL` in the EAS environments `production` and `preview` (§9; `apps/mobile/README.md`).
+3. Verified on 2026-12-25. EAS `production` and `preview` both set `EXPO_PUBLIC_REVIEW_API_URL` to `https://api.staging.kuutti.app` (§9). Both values move with staging under ADR-072 §7 (#703).
 4. Apple's answer on whether this is a demo mode in the sense of 2.1(a), which needs approval before a submission, and the notes' text in both stores with the password in it (`docs/runbooks/store-review.md`).
 5. Deploy the API that carries the route to production through an approved release tag or the deploy button (ADR-049 §2 and §7).
 6. Whether the job that holds a change of the contract to the `main` it merges into joins the checks the ruleset requires (ADR-082, Open 1): until it does, a red one stops no merge (Consequences). Whether CI holds the contract at all was the question here until #807 answered it.
