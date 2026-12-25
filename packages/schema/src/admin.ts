@@ -16,6 +16,20 @@ export const ModeratorRole = z.enum(["moderator", "admin"]).meta({
 });
 export type ModeratorRole = z.infer<typeof ModeratorRole>;
 
+/**
+ * The audit log's actions about a staff role (#192, ADR-006 §5): written by
+ * the maintainer's command line, never by a route, about the identity whose
+ * role it is.
+ */
+export const STAFF_ROLE_ACTIONS = ["role.grant", "role.change", "role.revoke"] as const;
+
+/** Such a row's detail: the role before and after, null for none. */
+export const StaffRoleChange = z.object({
+  from: ModeratorRole.nullable(),
+  to: ModeratorRole.nullable(),
+});
+export type StaffRoleChange = z.infer<typeof StaffRoleChange>;
+
 /** The one-time code the admin return URL carries, same shape as the app's. */
 const OneTimeCode = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 

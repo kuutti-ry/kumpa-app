@@ -8,23 +8,33 @@
  * maintainer against a database they can reach:
  *
  *   pnpm --filter @kuutti/db moderator -- recent
- *   pnpm --filter @kuutti/db moderator -- grant <hetu_hmac> moderator --by "<your name>"
- *   pnpm --filter @kuutti/db moderator -- revoke <hetu_hmac>
+ *   pnpm --filter @kuutti/db moderator -- grant <hetu_hmac> moderator --by "<your name>" --as <your identity id>
+ *   pnpm --filter @kuutti/db moderator -- revoke <hetu_hmac> --as <your identity id>
  *   pnpm --filter @kuutti/db moderator -- list
+ *
+ * A role given, changed or taken away writes one row to the audit log in the
+ * same transaction (#192, ADR-006 §5), whose actor is the identity `--as`
+ * names: whoever runs this, by their own word, since the tool knows only the
+ * database's credential. `list` and `recent` show the id, as the panel's Staff
+ * screen does; the first admin of a database names themselves. A run that
+ * changes no role writes no row.
  *
  * Refuses production unless --env production is given on purpose.
  */
+import { ModeratorRole, type STAFF_ROLE_ACTIONS, type StaffRoleChange } from "@kuutti/schema";
 import { createPool, transaction } from "../pool.ts";
 import { argumentsOf } from "./arguments.ts";
 
-const ROLES = new Set(["moderator", "admin"]);
 /** As long as the staff list may show the name of who granted a role (StaffMember.grantedBy). */
 const GRANTOR_MAX = 200;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const USAGE =
+  "usage: moderator grant <hetu_hmac> <moderator|admin> --by <name> --as <your identity id> | revoke <hetu_hmac> --as <your identity id> | list | recent";
 
 async function main(): Promise<number> {
   let parsed: ReturnType<typeof argumentsOf>;
   try {
-    parsed = argumentsOf(process.argv.slice(2), ["--env", "--by"]);
+    parsed = argumentsOf(process.argv.slice(2), ["--env", "--by", "--as"]);
   } catch (error) {
     console.error((error as Error).message);
     return 2;
@@ -45,9 +55,7 @@ async function main(): Promise<number> {
     return 2;
   }
   if (!["recent", "list", "grant", "revoke"].includes(command ?? "")) {
-    console.error(
-      "usage: moderator grant <hetu_hmac> <role> --by <name> | revoke <hetu_hmac> | list",
-    );
+    console.error(USAGE);
     return 2;
   }
   const length = command === "grant" ? 3 : command === "revoke" ? 2 : 1;
@@ -63,85 +71,126 @@ async function main(): Promise<number> {
   try {
     if (command === "recent") {
       const { rows } = await pool.query<{
+        id: string;
         hetu_hmac: string;
         authenticated_at: Date | null;
         standing: string;
       }>(
-        "SELECT hetu_hmac, authenticated_at, standing FROM identity ORDER BY authenticated_at DESC NULLS LAST LIMIT 5",
+        "SELECT id, hetu_hmac, authenticated_at, standing FROM identity ORDER BY authenticated_at DESC NULLS LAST LIMIT 5",
       );
       for (const r of rows) {
-        console.log(`${r.hetu_hmac} ${r.authenticated_at?.toISOString() ?? "never"} ${r.standing}`);
+        console.log(
+          `${r.hetu_hmac} ${r.authenticated_at?.toISOString() ?? "never"} ${r.standing} identity ${r.id}`,
+        );
       }
       if (rows.length === 0) console.log("no identities");
       return 0;
     }
     if (command === "list") {
       const { rows } = await pool.query<{
+        identity_id: string;
         hetu_hmac: string;
         role: string;
         granted_at: Date;
         granted_by: string;
       }>(
-        `SELECT i.hetu_hmac, m.role, m.granted_at, m.granted_by FROM moderator_roles m JOIN identity i ON i.id = m.identity_id ORDER BY m.granted_at`,
+        `SELECT m.identity_id, i.hetu_hmac, m.role, m.granted_at, m.granted_by FROM moderator_roles m JOIN identity i ON i.id = m.identity_id ORDER BY m.granted_at`,
       );
       for (const r of rows)
         console.log(
-          `${r.role.padEnd(10)} ${r.hetu_hmac} granted ${r.granted_at.toISOString()} by ${r.granted_by}`,
+          `${r.role.padEnd(10)} ${r.hetu_hmac} identity ${r.identity_id} granted ${r.granted_at.toISOString()} by ${r.granted_by}`,
         );
       if (rows.length === 0) console.log("no staff roles");
       return 0;
     }
     if (!hetuHmac || !/^[0-9a-f]{64}$/i.test(hetuHmac)) {
+      console.error(USAGE);
+      return 2;
+    }
+    const by = arg("--by");
+    // What the person holds afterwards; a revoke takes no role, so it is null there.
+    const to = ModeratorRole.safeParse(role).data ?? null;
+    if (command === "grant" && (!to || !by)) {
+      console.error(USAGE);
+      return 2;
+    }
+    // The staff list's contract holds the name to 200 characters (#310).
+    if (by && by.length > GRANTOR_MAX) {
+      console.error(`--by is a name of at most ${GRANTOR_MAX} characters`);
+      return 2;
+    }
+    const actor = arg("--as");
+    if (!actor || !UUID.test(actor)) {
       console.error(
-        "usage: moderator grant <hetu_hmac> <role> --by <name> | revoke <hetu_hmac> | list",
+        "--as is your own identity id, for the audit log: `list` and `recent` show it, and the panel's Staff screen",
       );
       return 2;
     }
-    const identity = await pool.query<{ id: string; standing: string }>(
-      "SELECT id, standing FROM identity WHERE hetu_hmac = $1",
-      [hetuHmac],
-    );
-    const found = identity.rows[0];
-    if (!found) {
-      console.error("no identity with that hetu_hmac: the person has to have logged in once");
-      return 1;
-    }
-    if (command === "grant") {
-      const by = arg("--by");
-      if (!role || !ROLES.has(role) || !by) {
-        console.error("usage: moderator grant <hetu_hmac> <moderator|admin> --by <name>");
-        return 2;
-      }
-      // The staff list's contract holds the name to 200 characters (#310).
-      if (by.length > GRANTOR_MAX) {
-        console.error(`--by is a name of at most ${GRANTOR_MAX} characters`);
-        return 2;
-      }
-      if (found.standing !== "ok") {
-        console.error(`identity standing is ${found.standing}; not granting`);
-        return 1;
-      }
-      await pool.query(
-        `INSERT INTO moderator_roles (identity_id, role, granted_by) VALUES ($1, $2, $3)
-         ON CONFLICT (identity_id) DO UPDATE SET role = EXCLUDED.role, granted_by = EXCLUDED.granted_by, granted_at = now()`,
-        [found.id, role, by],
+    const { code, said } = await transaction(pool, async (tx) => {
+      // The person's row is locked, so two runs about one person go one after
+      // the other and each audit row's `from` is what the one before left. NO
+      // KEY: the audit row's own foreign key takes a key share of the actor's
+      // row, which two admins acting on each other would otherwise deadlock on.
+      const identity = await tx.query<{ id: string; standing: string }>(
+        "SELECT id, standing FROM identity WHERE hetu_hmac = $1 FOR NO KEY UPDATE",
+        [hetuHmac],
       );
-      console.log(`granted ${role}`);
-      return 0;
-    }
-    const result = await transaction(pool, async (tx) => {
-      const removed = await tx.query("DELETE FROM moderator_roles WHERE identity_id = $1", [
-        found.id,
-      ]);
-      // A later grant must not revive sessions that belonged to the revoked role.
-      await tx.query(
-        "UPDATE admin_session SET revoked_at = now() WHERE identity_id = $1 AND revoked_at IS NULL",
+      const found = identity.rows[0];
+      if (!found) {
+        return {
+          code: 1,
+          said: "no identity with that hetu_hmac: the person has to have logged in once",
+        };
+      }
+      if ((await tx.query("SELECT 1 FROM identity WHERE id = $1", [actor])).rowCount === 0) {
+        return {
+          code: 1,
+          said: "no identity with the id --as names: you have to have logged in once",
+        };
+      }
+      if (to && found.standing !== "ok") {
+        return { code: 1, said: `identity standing is ${found.standing}; not granting` };
+      }
+      const held = await tx.query<{ role: ModeratorRole }>(
+        "SELECT role FROM moderator_roles WHERE identity_id = $1",
         [found.id],
       );
-      return removed;
+      const from = held.rows[0]?.role ?? null;
+      if (!to || !from) {
+        // Nobody without a role keeps a staff session, so a grant revives none:
+        // a sign-in that read the role just before a revoke can leave one behind.
+        await tx.query(
+          "UPDATE admin_session SET revoked_at = now() WHERE identity_id = $1 AND revoked_at IS NULL",
+          [found.id],
+        );
+      }
+      // Nothing changes, so nothing is written: the role keeps who granted it and when.
+      if (from === to) return { code: 0, said: to ? `already ${to}` : "no role to revoke" };
+      const action: (typeof STAFF_ROLE_ACTIONS)[number] = !to
+        ? "role.revoke"
+        : from
+          ? "role.change"
+          : "role.grant";
+      const detail: StaffRoleChange = { from, to };
+      await tx.query(
+        `INSERT INTO public.audit_log (actor_identity_id, action, subject_type, subject_id, detail)
+         VALUES ($1, $2, 'identity', $3, $4)`,
+        [actor, action, found.id, JSON.stringify(detail)],
+      );
+      if (to) {
+        await tx.query(
+          `INSERT INTO moderator_roles (identity_id, role, granted_by) VALUES ($1, $2, $3)
+           ON CONFLICT (identity_id) DO UPDATE SET role = EXCLUDED.role, granted_by = EXCLUDED.granted_by, granted_at = now()`,
+          [found.id, to, by],
+        );
+        return { code: 0, said: `granted ${to}` };
+      }
+      await tx.query("DELETE FROM moderator_roles WHERE identity_id = $1", [found.id]);
+      return { code: 0, said: "revoked" };
     });
-    console.log(result.rowCount === 1 ? "revoked" : "no role to revoke");
-    return 0;
+    if (code === 0) console.log(said);
+    else console.error(said);
+    return code;
   } finally {
     await pool.end();
   }

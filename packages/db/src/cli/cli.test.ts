@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { migrate } from "../migrate.ts";
-import { createPool, type Pool } from "../pool.ts";
+import { createPool, type Pool, type PoolClient } from "../pool.ts";
 import { withTemporaryDatabase } from "../test/temporary-database.ts";
 import { NOWHERE, run } from "./run-in-process.ts";
 
@@ -129,6 +129,9 @@ describe("pnpm --filter @kuutti/db moderator", () => {
   let pool: Pool;
   let release: () => void = () => undefined;
   let dropped: Promise<void> = Promise.resolve();
+  /** Whoever runs the command, by their own identity id (#192). */
+  let me = "";
+  let as: string[] = [];
 
   beforeAll(async () => {
     // One temporary database for the block, dropped when it ends.
@@ -152,10 +155,15 @@ describe("pnpm --filter @kuutti/db moderator", () => {
   });
 
   beforeEach(async () => {
-    // audit_log refuses TRUNCATE (append-only), so the rows go one table at a time.
+    // audit_log refuses every delete before five years: its triggers rest while a test's rows go.
+    await pool.query("ALTER TABLE audit_log DISABLE TRIGGER USER");
+    await pool.query("DELETE FROM audit_log");
+    await pool.query("ALTER TABLE audit_log ENABLE TRIGGER USER");
     await pool.query("DELETE FROM admin_session");
     await pool.query("DELETE FROM moderator_roles");
     await pool.query("DELETE FROM identity");
+    me = await identity(100);
+    as = ["--as", me];
   });
 
   const hmac = (n: number) => n.toString(16).padStart(64, "a");
@@ -168,6 +176,22 @@ describe("pnpm --filter @kuutti/db moderator", () => {
   };
   const moderator = (args: string[], appEnv?: string) =>
     run("moderator", args, { DATABASE_URL: url, APP_ENV: appEnv });
+  const grant = (n: number, role: string) =>
+    moderator(["grant", hmac(n), role, "--by", "Maintainer", ...as]);
+  const revoke = (n: number) => moderator(["revoke", hmac(n), ...as]);
+  /** The audit rows, oldest first, as they stand in the table. */
+  const audited = async () =>
+    (
+      await pool.query(
+        "SELECT at, actor_identity_id, action, subject_type, subject_id, detail FROM audit_log ORDER BY at, id",
+      )
+    ).rows;
+  const roles = async () =>
+    (await pool.query("SELECT identity_id, role, granted_by, granted_at FROM moderator_roles"))
+      .rows;
+
+  const USAGE =
+    "usage: moderator grant <hetu_hmac> <moderator|admin> --by <name> --as <your identity id> | revoke <hetu_hmac> --as <your identity id> | list | recent";
 
   it("refuses to start without DATABASE_URL", async () => {
     expect(await run("moderator", ["list"], {})).toMatchObject({
@@ -199,7 +223,7 @@ describe("pnpm --filter @kuutti/db moderator", () => {
 
   it("rolls back a role revocation if ending its sessions fails", async () => {
     const id = await identity(1);
-    await moderator(["grant", hmac(1), "moderator", "--by", "Maintainer"]);
+    await grant(1, "moderator");
     await pool.query(
       `INSERT INTO admin_session (identity_id, role, access_hash, expires_at)
        VALUES ($1, 'moderator', 'failed-revoke', '2099-01-01T00:00:00Z')`,
@@ -210,7 +234,7 @@ describe("pnpm --filter @kuutti/db moderator", () => {
     await pool.query(`CREATE TRIGGER reject_session_revoke BEFORE UPDATE ON admin_session
       FOR EACH ROW EXECUTE FUNCTION reject_session_revoke()`);
     try {
-      await expect(moderator(["revoke", hmac(1)])).rejects.toThrow("session revoke failed");
+      await expect(revoke(1)).rejects.toThrow("session revoke failed");
       expect(
         (await pool.query("SELECT role FROM moderator_roles WHERE identity_id = $1", [id])).rows,
       ).toEqual([{ role: "moderator" }]);
@@ -225,26 +249,30 @@ describe("pnpm --filter @kuutti/db moderator", () => {
   });
 
   it("lists the identities that logged in last, newest first, at most five", async () => {
+    await pool.query("DELETE FROM identity");
     expect((await moderator(["recent"])).out).toEqual(["no identities"]);
-    await identity(1, { at: null, standing: "banned" });
-    for (let n = 2; n <= 7; n += 1) await identity(n, { at: `2026-10-0${n}T12:00:00Z` });
+    const banned = await identity(1, { at: null, standing: "banned" });
+    const ids: string[] = [];
+    for (let n = 2; n <= 7; n += 1) ids[n] = await identity(n, { at: `2026-10-0${n}T12:00:00Z` });
     expect((await moderator(["recent"])).out).toEqual(
-      [7, 6, 5, 4, 3].map((n) => `${hmac(n)} 2026-10-0${n}T12:00:00.000Z ok`),
+      [7, 6, 5, 4, 3].map((n) => `${hmac(n)} 2026-10-0${n}T12:00:00.000Z ok identity ${ids[n]}`),
     );
     await pool.query("DELETE FROM identity WHERE hetu_hmac <> $1", [hmac(1)]);
-    expect((await moderator(["recent"])).out).toEqual([`${hmac(1)} never banned`]);
+    expect((await moderator(["recent"])).out).toEqual([
+      `${hmac(1)} never banned identity ${banned}`,
+    ]);
   });
 
   it("reads the commands as pnpm hands them over, after a bare --, the way every runbook writes them", async () => {
     const id = await identity(1);
     expect(await moderator(["--", "list"])).toEqual({ code: 0, out: ["no staff roles"], err: [] });
-    expect(await moderator(["--", "grant", hmac(1), "admin", "--by", "admin"])).toEqual({
+    expect(await moderator(["--", "grant", hmac(1), "admin", "--by", "admin", ...as])).toEqual({
       code: 0,
       out: ["granted admin"],
       err: [],
     });
     expect((await moderator(["--", "recent"])).code).toBe(0);
-    expect(await moderator(["--", "revoke", hmac(1)])).toEqual({
+    expect(await moderator(["--", "revoke", hmac(1), ...as])).toEqual({
       code: 0,
       out: ["revoked"],
       err: [],
@@ -255,28 +283,30 @@ describe("pnpm --filter @kuutti/db moderator", () => {
 
   it("refuses a --by name longer than the staff list shows, and takes one of 200 characters", async () => {
     const id = await identity(1);
-    expect(await moderator(["grant", hmac(1), "moderator", "--by", "x".repeat(201)])).toEqual({
+    expect(
+      await moderator(["grant", hmac(1), "moderator", "--by", "x".repeat(201), ...as]),
+    ).toEqual({
       code: 2,
       out: [],
       err: ["--by is a name of at most 200 characters"],
     });
     const none = await pool.query("SELECT 1 FROM moderator_roles WHERE identity_id = $1", [id]);
     expect(none.rows).toEqual([]);
-    expect((await moderator(["grant", hmac(1), "moderator", "--by", "x".repeat(200)])).out).toEqual(
-      ["granted moderator"],
-    );
+    expect(
+      (await moderator(["grant", hmac(1), "moderator", "--by", "x".repeat(200), ...as])).out,
+    ).toEqual(["granted moderator"]);
   });
 
   it("keeps the role when it is the same word as the --by name, and the flags in any order (#250, #310)", async () => {
     const id = await identity(1);
-    expect(await moderator(["grant", hmac(1), "admin", "--by", "admin"])).toEqual({
+    expect(await moderator(["grant", hmac(1), "admin", "--by", "admin", ...as])).toEqual({
       code: 0,
       out: ["granted admin"],
       err: [],
     });
-    expect((await moderator(["--by", "moderator", "grant", hmac(1), "moderator"])).out).toEqual([
-      "granted moderator",
-    ]);
+    expect(
+      (await moderator(["--by", "moderator", ...as, "grant", hmac(1), "moderator"])).out,
+    ).toEqual(["granted moderator"]);
     const { rows } = await pool.query<{ role: string; granted_by: string }>(
       "SELECT role, granted_by FROM moderator_roles WHERE identity_id = $1",
       [id],
@@ -286,14 +316,12 @@ describe("pnpm --filter @kuutti/db moderator", () => {
 
   it("grants a role to an identity in good standing, and changes it when granted again", async () => {
     const id = await identity(1);
-    expect(await moderator(["grant", hmac(1), "moderator", "--by", "Maintainer"])).toEqual({
+    expect(await grant(1, "moderator")).toEqual({
       code: 0,
       out: ["granted moderator"],
       err: [],
     });
-    expect((await moderator(["grant", hmac(1), "admin", "--by", "Maintainer"])).out).toEqual([
-      "granted admin",
-    ]);
+    expect((await grant(1, "admin")).out).toEqual(["granted admin"]);
     const { rows } = await pool.query<{ role: string; granted_by: string }>(
       "SELECT role, granted_by FROM moderator_roles WHERE identity_id = $1",
       [id],
@@ -301,7 +329,9 @@ describe("pnpm --filter @kuutti/db moderator", () => {
     expect(rows).toEqual([{ role: "admin", granted_by: "Maintainer" }]);
     const listed = await moderator(["list"]);
     expect(listed.out).toEqual([
-      expect.stringMatching(new RegExp(`^admin {6}${hmac(1)} granted \\S+Z by Maintainer$`)),
+      expect.stringMatching(
+        new RegExp(`^admin {6}${hmac(1)} identity ${id} granted \\S+Z by Maintainer$`),
+      ),
     ]);
   });
 
@@ -315,10 +345,10 @@ describe("pnpm --filter @kuutti/db moderator", () => {
     ],
   ])("refuses a grant with %s", async (_, args) => {
     await identity(1);
-    const result = await moderator(args.map((arg) => (arg === "HMAC" ? hmac(1) : arg)));
+    const result = await moderator([...args.map((arg) => (arg === "HMAC" ? hmac(1) : arg)), ...as]);
     expect(result).toMatchObject({
       code: 2,
-      err: ["usage: moderator grant <hetu_hmac> <moderator|admin> --by <name>"],
+      err: [USAGE],
     });
     expect((await pool.query("SELECT 1 FROM moderator_roles")).rowCount).toBe(0);
   });
@@ -331,12 +361,30 @@ describe("pnpm --filter @kuutti/db moderator", () => {
     expect((await pool.query("SELECT 1 FROM moderator_roles")).rowCount).toBe(0);
   });
 
+  it.each([
+    ["change", ["grant", hmac(1), "admin", "--by", "Maintainer"]],
+    ["revoke", ["revoke", hmac(1)]],
+  ])("names the id given to a %s without its --as", async (_, args) => {
+    await pool.query(
+      "INSERT INTO moderator_roles (identity_id, role, granted_by) VALUES ($1, 'moderator', 'Maintainer')",
+      [await identity(1)],
+    );
+    expect(await moderator([...args, me])).toMatchObject({
+      code: 2,
+      err: [`unexpected argument ${me}`],
+    });
+    expect(await roles()).toMatchObject([{ role: "moderator" }]);
+    expect(await audited()).toEqual([]);
+  });
+
   it.each(["suspended", "banned"])("refuses a role to a %s identity", async (standing) => {
     await identity(1, { standing });
-    expect(await moderator(["grant", hmac(1), "moderator", "--by", "Maintainer"])).toMatchObject({
+    expect(await grant(1, "moderator")).toMatchObject({
       code: 1,
       err: [`identity standing is ${standing}; not granting`],
     });
+    expect(await roles()).toEqual([]);
+    expect(await audited()).toEqual([]);
   });
 
   it.each([
@@ -346,39 +394,41 @@ describe("pnpm --filter @kuutti/db moderator", () => {
   ])("answers with the usage for %s", async (_, args) => {
     expect(await moderator(args)).toMatchObject({
       code: 2,
-      err: ["usage: moderator grant <hetu_hmac> <role> --by <name> | revoke <hetu_hmac> | list"],
+      err: [USAGE],
     });
   });
 
   it("names an identity that never logged in, and a command it does not know", async () => {
-    expect(await moderator(["revoke", hmac(9)])).toMatchObject({
+    expect(await revoke(9)).toMatchObject({
       code: 1,
       err: ["no identity with that hetu_hmac: the person has to have logged in once"],
     });
     await identity(9);
     expect(await moderator(["promote", hmac(9)])).toMatchObject({
       code: 2,
-      err: ["usage: moderator grant <hetu_hmac> <role> --by <name> | revoke <hetu_hmac> | list"],
+      err: [USAGE],
     });
   });
 
-  it("takes an upper-case hetu_hmac as given", async () => {
+  it("takes an upper-case hetu_hmac as given, and an upper-case identity id", async () => {
     await pool.query("INSERT INTO identity (hetu_hmac) VALUES ($1)", ["F".repeat(64)]);
-    expect((await moderator(["grant", "F".repeat(64), "admin", "--by", "M"])).out).toEqual([
-      "granted admin",
-    ]);
+    expect(
+      (await moderator(["grant", "F".repeat(64), "admin", "--by", "M", "--as", me.toUpperCase()]))
+        .out,
+    ).toEqual(["granted admin"]);
+    expect(await audited()).toMatchObject([{ actor_identity_id: me }]);
   });
 
   it("revokes a role and ends the identity's live admin sessions, and says when there was none", async () => {
     const id = await identity(1);
-    await moderator(["grant", hmac(1), "moderator", "--by", "Maintainer"]);
+    await grant(1, "moderator");
     await pool.query(
       `INSERT INTO admin_session (identity_id, role, access_hash, expires_at, revoked_at) VALUES
        ($1, 'moderator', 'live', now() + interval '8 hours', NULL),
        ($1, 'moderator', 'ended', now() + interval '8 hours', '2026-01-01T00:00:00Z')`,
       [id],
     );
-    expect(await moderator(["revoke", hmac(1)])).toEqual({ code: 0, out: ["revoked"], err: [] });
+    expect(await revoke(1)).toEqual({ code: 0, out: ["revoked"], err: [] });
     const sessions = await pool.query<{ access_hash: string; revoked_at: Date }>(
       "SELECT access_hash, revoked_at FROM admin_session ORDER BY access_hash",
     );
@@ -386,7 +436,222 @@ describe("pnpm --filter @kuutti/db moderator", () => {
     expect(sessions.rows.every((row) => row.revoked_at instanceof Date)).toBe(true);
     // The session revoked earlier keeps its own time.
     expect(sessions.rows[0]?.revoked_at.toISOString()).toBe("2026-01-01T00:00:00.000Z");
-    expect((await moderator(["revoke", hmac(1)])).out).toEqual(["no role to revoke"]);
+    expect((await revoke(1)).out).toEqual(["no role to revoke"]);
     expect((await moderator(["list"])).out).toEqual(["no staff roles"]);
+  });
+
+  it("ends a session left behind by a role that is gone already", async () => {
+    const id = await identity(1);
+    await pool.query(
+      `INSERT INTO admin_session (identity_id, role, access_hash, expires_at)
+       VALUES ($1, 'moderator', 'left behind', '2099-01-01T00:00:00Z')`,
+      [id],
+    );
+    expect((await revoke(1)).out).toEqual(["no role to revoke"]);
+    const { rows } = await pool.query("SELECT revoked_at FROM admin_session");
+    expect(rows).toEqual([{ revoked_at: expect.any(Date) }]);
+  });
+
+  it("ends such a session before a grant could revive it, and leaves a member of staff theirs", async () => {
+    const session = async (id: string, hash: string) =>
+      pool.query(
+        `INSERT INTO admin_session (identity_id, role, access_hash, expires_at)
+         VALUES ($1, 'moderator', $2, '2099-01-01T00:00:00Z')`,
+        [id, hash],
+      );
+    const live = async () =>
+      (await pool.query("SELECT access_hash FROM admin_session WHERE revoked_at IS NULL")).rows;
+    const id = await identity(1);
+    await session(id, "left behind");
+    expect((await grant(1, "moderator")).out).toEqual(["granted moderator"]);
+    expect(await live()).toEqual([]);
+    await session(id, "their own");
+    await grant(1, "moderator");
+    await grant(1, "admin");
+    expect(await live()).toEqual([{ access_hash: "their own" }]);
+  });
+
+  // The audit log's rows about a role (#192, ADR-006 §5; features/safety/audit.feature).
+
+  it("A staff role given, changed or taken away is one audit row by the identity the run names", async () => {
+    const id = await identity(1);
+    expect((await grant(1, "moderator")).out).toEqual(["granted moderator"]);
+    const [given] = await roles();
+    expect((await grant(1, "admin")).out).toEqual(["granted admin"]);
+    const [changed] = await roles();
+    expect((await revoke(1)).out).toEqual(["revoked"]);
+
+    const row = { actor_identity_id: me, subject_type: "identity", subject_id: id };
+    const rows = await audited();
+    expect(rows).toEqual([
+      // The role's own time, which the staff list shows.
+      {
+        ...row,
+        action: "role.grant",
+        detail: { from: null, to: "moderator" },
+        at: given.granted_at,
+      },
+      {
+        ...row,
+        action: "role.change",
+        detail: { from: "moderator", to: "admin" },
+        at: changed.granted_at,
+      },
+      {
+        ...row,
+        action: "role.revoke",
+        detail: { from: "admin", to: null },
+        at: expect.any(Date),
+      },
+    ]);
+    // Neither person's hash, and not the name typed after --by.
+    const text = JSON.stringify(rows);
+    for (const kept of [hmac(1), hmac(100), "Maintainer"]) expect(text).not.toContain(kept);
+  });
+
+  it("A run that changes no staff role writes no audit row", async () => {
+    await identity(1);
+    expect(await revoke(1)).toEqual({ code: 0, out: ["no role to revoke"], err: [] });
+    expect(await audited()).toEqual([]);
+
+    await grant(1, "moderator");
+    const [before] = await roles();
+    const again = ["grant", hmac(1), "moderator", "--by", "Somebody else", ...as];
+    expect(await moderator(again)).toEqual({ code: 0, out: ["already moderator"], err: [] });
+    // The role still says who gave it and when, as its one row does.
+    expect(await roles()).toEqual([before]);
+    expect(await audited()).toHaveLength(1);
+  });
+
+  it("lets a database's first admin name themselves", async () => {
+    expect((await grant(100, "admin")).out).toEqual(["granted admin"]);
+    expect(await audited()).toMatchObject([
+      { actor_identity_id: me, action: "role.grant", subject_id: me },
+    ]);
+  });
+
+  describe.each([
+    ["a grant", (n: number) => ["grant", hmac(n), "admin", "--by", "Maintainer"]],
+    ["a revoke", (n: number) => ["revoke", hmac(n)]],
+  ])("%s by nobody known", (_, args) => {
+    it.each([
+      ["no --as", [], 2, /^--as is your own identity id/],
+      ["a hetu_hmac for the id", ["--as", hmac(100)], 2, /^--as is your own identity id/],
+      ["a name for the id", ["--as", "Maintainer"], 2, /^--as is your own identity id/],
+      [
+        "the id of no identity",
+        ["--as", "00000000-0000-4000-8000-000000000192"],
+        1,
+        /^no identity with the id --as names/,
+      ],
+    ])("is refused with %s, and the role and its sessions stand", async (_how, who, code, said) => {
+      const id = await identity(1);
+      await grant(1, "moderator");
+      await pool.query(
+        `INSERT INTO admin_session (identity_id, role, access_hash, expires_at)
+         VALUES ($1, 'moderator', 'stands', '2099-01-01T00:00:00Z')`,
+        [id],
+      );
+      const before = { roles: await roles(), audited: await audited() };
+      expect(await moderator([...args(1), ...who])).toEqual({
+        code,
+        out: [],
+        err: [expect.stringMatching(said)],
+      });
+      expect({ roles: await roles(), audited: await audited() }).toEqual(before);
+      expect((await pool.query("SELECT revoked_at FROM admin_session")).rows).toEqual([
+        { revoked_at: null },
+      ]);
+    });
+  });
+
+  describe.each(["audit_log", "moderator_roles"])("when %s refuses the write", (table) => {
+    beforeEach(async () => {
+      await pool.query(`CREATE FUNCTION refuse_write() RETURNS trigger LANGUAGE plpgsql AS
+        $$ BEGIN RAISE EXCEPTION 'write refused'; END $$`);
+    });
+    afterEach(async () => {
+      await pool.query("DROP FUNCTION refuse_write() CASCADE");
+    });
+
+    it.each([
+      ["a grant", null, () => grant(1, "moderator")],
+      ["a change", "moderator", () => grant(1, "admin")],
+      ["a revoke", "moderator", () => revoke(1)],
+    ] as const)("%s leaves neither the role nor its audit row", async (_, held, act) => {
+      await identity(1);
+      if (held) await grant(1, held);
+      const before = { roles: await roles(), audited: await audited() };
+      await pool.query(`CREATE TRIGGER refuse_write BEFORE INSERT OR UPDATE OR DELETE ON ${table}
+        FOR EACH ROW EXECUTE FUNCTION refuse_write()`);
+      await expect(act()).rejects.toThrow("write refused");
+      expect({ roles: await roles(), audited: await audited() }).toEqual(before);
+    });
+  });
+
+  describe("beside another connection", () => {
+    /** Asks Postgres until the command waits for a lock (true), or has ended without (false). */
+    const waits = async (command: Promise<unknown>): Promise<boolean> => {
+      let ended = false;
+      const end = () => {
+        ended = true;
+      };
+      command.then(end, end);
+      for (;;) {
+        const { rowCount } = await pool.query(
+          `SELECT 1 FROM pg_stat_activity WHERE datname = current_database()
+             AND application_name = 'kuutti-moderator-cli' AND cardinality(pg_blocking_pids(pid)) > 0`,
+        );
+        if (rowCount) return true;
+        if (ended) return false;
+      }
+    };
+    const beside = async (work: (other: PoolClient) => Promise<void>) => {
+      const other = await pool.connect();
+      try {
+        await other.query("BEGIN");
+        await work(other);
+      } finally {
+        await other.query("ROLLBACK");
+        other.release();
+      }
+    };
+
+    it("waits for a run about the same person, and its row starts from the role that one left", async () => {
+      const id = await identity(1);
+      await beside(async (other) => {
+        await other.query("SELECT 1 FROM identity WHERE id = $1 FOR NO KEY UPDATE", [id]);
+        await other.query(
+          "INSERT INTO moderator_roles (identity_id, role, granted_by) VALUES ($1, 'moderator', 'the other run')",
+          [id],
+        );
+        const command = grant(1, "admin");
+        expect(await waits(command)).toBe(true);
+        await other.query("COMMIT");
+        expect((await command).out).toEqual(["granted admin"]);
+      });
+      expect(await audited()).toMatchObject([
+        { action: "role.change", detail: { from: "moderator", to: "admin" } },
+      ]);
+    });
+
+    it("leaves the person free to be named as an actor meanwhile, so two admins acting on each other cannot deadlock", async () => {
+      const id = await identity(1);
+      await beside(async (other) => {
+        // The role's write waits here, with the person's row already locked.
+        await other.query("LOCK TABLE moderator_roles IN SHARE MODE");
+        const command = grant(1, "admin");
+        expect(await waits(command)).toBe(true);
+        // What an audit row naming this person as its actor asks of their row.
+        const share = "SELECT 1 FROM identity WHERE id = $1 FOR KEY SHARE NOWAIT";
+        const free = await other.query(share, [id]).then(
+          () => true,
+          (error: Error) => error.message,
+        );
+        await other.query("ROLLBACK");
+        expect((await command).out).toEqual(["granted admin"]);
+        expect(free).toBe(true);
+      });
+    });
   });
 });

@@ -225,7 +225,14 @@ export function AuditLog() {
                               </Link>
                             ) : (
                               <>
-                                {row.subjectType} <code>{short(row.subjectId)}</code>
+                                {row.subjectType}{" "}
+                                {/* A member of staff has no page to open, so the whole id, as the
+                                    staff list shows it (#192). */}
+                                {row.subjectType === "identity" ? (
+                                  <code className="block break-all">{row.subjectId}</code>
+                                ) : (
+                                  <code>{short(row.subjectId)}</code>
+                                )}
                               </>
                             )}
                           </TableCell>

@@ -10,6 +10,15 @@ Feature: The audit log is append-only
     When a member of staff does something audited
     Then audit_log has a row with their identity, the action, the subject and a time
 
+  Scenario: A staff role given, changed or taken away is one audit row by the identity the run names
+    When a person is made a moderator, then an admin, and then has the role taken away
+    Then audit_log has three rows about their identity, each with the role before and after
+    And each names the identity that whoever ran the command gave as their own
+
+  Scenario: A run that changes no staff role writes no audit row
+    When a role nobody holds is taken away, or somebody is given the role they hold
+    Then audit_log has no new row and the role stands as it was
+
   Scenario: An audit row cannot be updated or deleted
     Given an audit row written less than five years ago
     When the application role tries to update or delete it

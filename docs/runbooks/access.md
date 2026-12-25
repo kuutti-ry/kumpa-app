@@ -39,7 +39,7 @@ Telia has no portal and no login: a change goes by mail from the technical conta
 
 ### The panel
 
-Moderators and admins sign in with bank identification, every time. Who they are is on the panel's **Staff** screen, for admins: the role, when and by whom it was given, and the last sign-in. The maintainer gives and removes a role from the command line, never from the panel (`infra/README.md`; ADR-006 §5).
+Moderators and admins sign in with bank identification, every time. Who they are is on the panel's **Staff** screen, for admins: the role, when and by whom it was given, and the last sign-in. The maintainer gives and removes a role from the command line, never from the panel (`infra/README.md`; ADR-006 §5). Every role given, changed or taken away is a row in the panel's audit log, with who did it, by the identity they gave the command as their own; a role given before #192 landed has none.
 
 ## Where to read what was done
 
@@ -53,7 +53,7 @@ Moderators and admins sign in with bank identification, every time. Who they are
 | Google Cloud | Logs Explorer, `logName:"cloudaudit.googleapis.com"` | owners of the project | 400 days |
 | Google Play | Play Console: the developer account, Activity log | users with access to the account | not stated by Google |
 | Sentry | Settings, Audit Log | the owner | not stated by Sentry |
-| The panel | its **Audit log** screen: every photo, account and conversation opened and every decision, with who and when | the panel's admins | five years, then deleted (ADR-076) |
+| The panel | its **Audit log** screen: every photo, account and conversation opened, every decision, and every staff role given, changed or taken away, with who and when | the panel's admins | five years, then deleted (ADR-076) |
 | Expo | none on our plan: the audit log is Enterprise's. The build list says who started each build | – | – |
 | Dokploy | none in our edition: the audit log is Enterprise's. A deploy by the button is in GitHub's record; a change made by hand in Dokploy is in none | – | – |
 | App Store Connect | none found in Apple's help | – | – |
@@ -75,7 +75,7 @@ The same day, by an administrator of each system, in this order:
 3. **Dokploy:** remove the user and every API key they made.
 4. **Expo, Google Cloud, Google Play, App Store Connect, Sentry:** remove the member.
 5. **Google Workspace:** remove the administrator's role, then suspend the account.
-6. **The panel:** `moderator -- revoke` (`infra/README.md`); it ends their sessions at once.
+6. **The panel:** `moderator -- revoke <hetu_hmac> --as <your identity id>` (`infra/README.md`); it ends their sessions at once and leaves a row in the audit log. Whoever runs it needs no role, but an identity in that environment; `incident.md` (a member of staff) says what to do without one.
 7. **The keys they could read:** `rotation.md`, When someone with write access leaves.
 8. The rows above, and `custody.md` where the person held something.
 
@@ -98,5 +98,5 @@ The others are read in their consoles: Dokploy, Settings, Users; Expo, Members; 
 - [ ] A second factor confirmed for every login above, with the date in its row (#192).
 - [ ] The confidentiality undertaking for everybody who reaches people's data, the panel's moderators included: its text is not written yet (#192).
 - [ ] The backups' invitations accepted, and their AWS logins made.
-- [ ] A staff role given or removed leaves no row in the panel's audit log, and a removed one leaves no trace in the database: the Staff screen shows only who holds a role now.
+- [ ] Each backup signed in to production's app with their bank once, so that they can name themselves when they take a staff role away (`moderator -- revoke … --as`).
 - [ ] AWS's event history ends at 90 days. Keeping it longer needs a CloudTrail trail, which costs storage; the maintainer's choice.

@@ -158,7 +158,7 @@ describe("a dry run asked of a command that has none", () => {
   for (const [command, args] of [
     ["seed", ["--env", "development"]],
     ["migrate", []],
-    ["moderator", ["revoke", hmac]],
+    ["moderator", ["revoke", hmac, "--as", "00000000-0000-4000-8000-000000000192"]],
   ] as const) {
     // None has a dry run: asking for one must never become a real write.
     attack(`${command}: with --dry-run it goes ahead all the same`, {
@@ -191,11 +191,13 @@ describe("the staff roles, revoked", () => {
   /** Two members of staff, each with a role and a live session; one is revoked. What is left of the second. */
   const revoked = (whose: number) =>
     database(async (pool, url) => {
+      const ids: string[] = [];
       for (const n of [1, 2]) {
         const { rows } = await pool.query<{ id: string }>(
           "INSERT INTO identity (hetu_hmac) VALUES ($1) RETURNING id",
           [hmac(n)],
         );
+        ids.push(rows[0]?.id as string);
         await pool.query(
           "INSERT INTO moderator_roles (identity_id, role, granted_by) VALUES ($1, 'moderator', 'test')",
           [rows[0]?.id],
@@ -206,7 +208,9 @@ describe("the staff roles, revoked", () => {
           [rows[0]?.id, `session ${n}`],
         );
       }
-      const result = await commandRunner.run("moderator", ["revoke", hmac(whose)], {
+      // By the other of the two, whom the row names as its actor and whose role it leaves (#192).
+      const by = ids[whose === 1 ? 1 : 0] as string;
+      const result = await commandRunner.run("moderator", ["revoke", hmac(whose), "--as", by], {
         DATABASE_URL: url,
       });
       expect(result).toEqual({ code: 0, out: ["revoked"], err: [] });

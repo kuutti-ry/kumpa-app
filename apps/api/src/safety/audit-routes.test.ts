@@ -652,7 +652,9 @@ describe("GET /admin/audit", () => {
     // A report opened or decided (#312) names the report, never a person.
     ["a report", { subjectType: "report", subjectId: ACCOUNT_2 }, "report"],
     ["an id of no named type", { subjectId: ACCOUNT_2 }, "any"],
-    ["an id of a type no row names", { subjectType: "identity", subjectId: ACCOUNT_2 }, "any"],
+    // A staff role's rows (#192) are about the identity that holds it.
+    ["a member of staff", { subjectType: "identity", subjectId: ACCOUNT_2 }, "identity"],
+    ["an id of a type no row names", { subjectType: "session", subjectId: ACCOUNT_2 }, "any"],
     // The switch's rows before #607 name a pond; a new one names its version among the settings.
     ["a pond, the type no new row names", { subjectType: "pond", subjectId: ACCOUNT_2 }, "any"],
   ] as const)(

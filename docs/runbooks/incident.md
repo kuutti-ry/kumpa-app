@@ -61,7 +61,14 @@ From the person's page in the panel (`/accounts/<id>`, reached by account id onl
 
 - **One person, at their request**: "Log out everywhere" on the device screen of Settings (`POST /auth/logout-all`).
 - **One person, by staff**: a suspension does it (above). There is no staff action that only signs somebody out, and a suspension shows in the person's export (ADR-024 §8).
-- **A member of staff**: `pnpm --filter @kuutti/db moderator -- revoke <hetu_hmac>` through the database tunnel ends their panel sessions at once (`infra/README.md`, Photo moderation; `list` shows who holds a role; production needs `--env production`).
+- **A member of staff**: `pnpm --filter @kuutti/db moderator -- revoke <hetu_hmac> --as <your identity id>` through the database tunnel ends their panel sessions at once and writes the removal to the audit log (`infra/README.md`, Photo moderation; `list` shows who holds a role, with both ids; production needs `--env production`). `--as` needs an identity of your own there, and no role: sign in with your bank right before, and take the id from the line of `recent` whose time is your sign-in's. The actor of a `role.*` row is the word of whoever ran the command, unlike every other row's, which a session proved. **With no identity there and no way to sign in**, never type somebody else's id: take the role away as `kuutti_app` through the same tunnel, with the id `list` shows, and write who did it, when and why into the incident's record, since this leaves no audit row:
+
+  ```sql
+  BEGIN;
+  UPDATE admin_session SET revoked_at = now() WHERE identity_id = '<id>' AND revoked_at IS NULL;
+  DELETE FROM moderator_roles WHERE identity_id = '<id>';
+  COMMIT;
+  ```
 - **Everybody**: the two statements of `rotation.md`, section 8, as `kuutti_app` through the database tunnel, with the reason the app's own "log out everywhere" writes (`logout_all`). The tokens are kept only as SHA-256 hashes, so a copy of the `session` table opens no session; ending them all is for a flaw in the session code or a write to the database. The guards refuse a revoked session on its next request (`apps/api/src/lib/auth-middleware.ts`, `admin-middleware.ts`), and every person signs in through the bank again. For one account only, add `AND account_id = '<id>'` to the first statement.
 
 ### Scraping and floods
