@@ -277,8 +277,12 @@ jobs:
       # where it ships with ten seconds, and the app runs on under the tab as
       # it does for its first minute there. By the freezer's delay and not its
       # switch (`cached_apps_freezer`), which, turned off on a running phone,
-      # leaves frozen for good what it had frozen. Android's flags are kept
-      # from a sync meanwhile, which would put the delay back.
+      # leaves frozen for good what it had frozen. Android's flags go on
+      # syncing as they do: held back (`set_sync_disabled_for_tests`), the
+      # emulator kept the older photo picker, whose button says Add where the
+      # newer says Done, and onboarding stopped at it (this change's own run,
+      # 51749959771, part 2); in the 64 jobs of 24/12/2026 no sync touched
+      # the delay.
       #
       # An emulator that boots while the runner is busy can come up with a
       # dialog saying that something of its own is not responding. One alone
@@ -323,7 +327,6 @@ jobs:
             adb shell settings put global "$scale" 0
           done
           adb shell settings put secure stylus_handwriting_enabled 0
-          adb shell device_config set_sync_disabled_for_tests persistent
           adb shell device_config put activity_manager_native_boot freeze_debounce_timeout 86400000
           printf '%s\n' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>" \
             '<map><boolean name="showFab" value="false" /></map>' > devmenu.xml
