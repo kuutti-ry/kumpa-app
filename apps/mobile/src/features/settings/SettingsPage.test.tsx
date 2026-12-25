@@ -29,11 +29,24 @@ async function page(shown: number, offset: number) {
         done(0, top, 100, height);
       },
     }) as unknown as View;
-  return { reveal: result.current.reveal, part, scrollTo };
+  return { reveal: result.current.reveal, part, scrollTo, props: result.current.scrollProps };
 }
 
 describe("useReveal", () => {
-  beforeEach(() => mockReduceMotion.mockReturnValue(false));
+  // Frames held back until a test runs them, so that the scroll sent at once
+  // and the one a frame later can be told apart.
+  let frames: FrameRequestCallback[] = [];
+  const runFrames = () => {
+    for (const run of frames.splice(0)) run(0);
+  };
+  beforeEach(() => {
+    mockReduceMotion.mockReturnValue(false);
+    frames = [];
+    jest.spyOn(globalThis, "requestAnimationFrame").mockImplementation((run) => {
+      frames.push(run);
+      return frames.length;
+    });
+  });
 
   it("scrolls by the least that shows a part below the fold", async () => {
     const { reveal, part, scrollTo } = await page(600, 0);
@@ -59,9 +72,10 @@ describe("useReveal", () => {
     expect(scrollTo).toHaveBeenCalledWith({ y: 850, animated: true });
   });
 
-  it("leaves a part in sight where it is", async () => {
+  it("leaves a part in sight where it is, a frame later too", async () => {
     const { reveal, part, scrollTo } = await page(600, 300);
     reveal(part(500, 300));
+    runFrames();
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
@@ -70,6 +84,9 @@ describe("useReveal", () => {
     const { reveal, part, scrollTo } = await page(600, 0);
     reveal(part(700, 100));
     expect(scrollTo).toHaveBeenCalledWith({ y: 200, animated: false });
+    runFrames();
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 200, animated: false });
   });
 
   it("checks a part revealed again as the page settles shorter, as the safe area arrives", async () => {
@@ -208,6 +225,115 @@ describe("useReveal", () => {
     });
     expect(scrollTo).toHaveBeenCalledTimes(1);
     expect(scrollTo).toHaveBeenCalledWith({ y: 120, animated: true });
+  });
+
+  it("scrolls at once, and once more a frame later, when the page's new height has reached the screen", async () => {
+    const { reveal, part, scrollTo } = await page(600, 0);
+    reveal(part(700, 100));
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 200, animated: true });
+    runFrames();
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 200, animated: true });
+    // And no third: the second asks for no frame of its own.
+    runFrames();
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["before", 1000],
+    ["after", 1200],
+  ])(
+    "on Android, shows a row opened at the page's foot, its scroll run %s the taller page is on the screen",
+    async (_order, drawn) => {
+      jest.replaceProperty(Platform, "OS", "android");
+      jest.spyOn(Keyboard, "isVisible").mockReturnValue(false);
+      mockReduceMotion.mockReturnValue(true);
+      // The phone's side as React Native 0.86 runs it on Android (#832): what
+      // JS sent waits for the frame, in which every view command runs ahead of
+      // the mount still waiting (MountItemDispatcher); a scroll stops at the
+      // end of the content the screen has (ScrollView.scrollTo); and the
+      // frame's timers run after both (ReactChoreographer).
+      const shown = 600;
+      const screen = { content: drawn, offset: 400 };
+      let waiting: { scrolls: number[]; content: number | null } = { scrolls: [], content: null };
+      const frame = () => {
+        const { scrolls, content } = waiting;
+        waiting = { scrolls: [], content: null };
+        for (const y of scrolls) screen.offset = Math.max(0, Math.min(y, screen.content - shown));
+        if (content !== null) screen.content = content;
+        runFrames();
+      };
+      const { result } = await renderHook(() => useReveal());
+      result.current.scrollProps.ref.current = {
+        getInnerViewRef: () => ({}) as View,
+        scrollTo: ({ y }: { y: number }) => waiting.scrolls.push(y),
+      } as unknown as ScrollView;
+      await act(async () => {
+        result.current.scrollProps.onLayout({ nativeEvent: { layout: { height: shown } } });
+        result.current.scrollProps.onScroll({
+          nativeEvent: { contentOffset: { x: 0, y: screen.offset } },
+        } as never);
+      });
+      // The last row opens, 200 points taller: React has laid it out, which is
+      // what a measure reads, and the screen has drawn it, or not yet.
+      waiting.content = 1200;
+      result.current.reveal({
+        measureLayout: (_to: unknown, done: (x: number, y: number, w: number, h: number) => void) =>
+          done(0, 940, 100, 260),
+      } as unknown as View);
+      frame();
+      frame();
+      // The row's foot, 1200, at the page's foot.
+      expect(screen.offset).toBe(600);
+    },
+  );
+
+  it("leaves the list alone a frame later, once the person has touched it in between", async () => {
+    const { props, scrollTo, top, now } = await settling();
+    top.at = 800;
+    now.mockReturnValue(11_000);
+    props.onContentSizeChange();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    props.onTouchStart();
+    runFrames();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a part's scroll unsent a frame later, once another part has been revealed", async () => {
+    const { reveal, part, scrollTo } = await page(600, 0);
+    reveal(part(700, 100));
+    reveal(part(900, 100));
+    expect(scrollTo.mock.calls).toEqual([
+      [{ y: 200, animated: true }],
+      [{ y: 400, animated: true }],
+    ]);
+    runFrames();
+    // The newer part's alone, or the older's would take the list back.
+    expect(scrollTo.mock.calls.slice(2)).toEqual([[{ y: 400, animated: true }]]);
+  });
+
+  it("scrolls nothing a frame later if the page has gone by then", async () => {
+    const { reveal, part, scrollTo, props } = await page(600, 0);
+    reveal(part(700, 100));
+    props.ref.current = null;
+    expect(runFrames).not.toThrow();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts a scroll that follows the one a frame later as the reveal's own", async () => {
+    const { props, scrollTo, top, now } = await settling();
+    top.at = 800;
+    now.mockReturnValue(11_000);
+    props.onContentSizeChange();
+    // The frame comes late, on a phone that is busy; the list moves by its scroll after that.
+    now.mockReturnValue(11_900);
+    runFrames();
+    now.mockReturnValue(12_500);
+    props.onScroll({ nativeEvent: { contentOffset: { x: 0, y: 140 } } } as never);
+    top.at = 900;
+    props.onContentSizeChange();
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 240, animated: true });
   });
 
   it("does nothing before the page is there", async () => {

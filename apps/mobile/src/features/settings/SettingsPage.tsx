@@ -80,8 +80,22 @@ export function useReveal(): { scrollProps: ScrollProps; reveal: (part: View) =>
         // Above the page's top, as when the open row above the one tapped
         // closed and the list moved up under the finger: down to its top.
         const y = top < offset ? top : Math.min(bottom - shown, top);
-        scrolled.current = Date.now();
-        ref.current?.scrollTo({ y, animated: !reduced });
+        const scroll = () => {
+          scrolled.current = Date.now();
+          ref.current?.scrollTo({ y, animated: !reduced });
+        };
+        scroll();
+        // Android runs a view command ahead of the mount still waiting
+        // (MountItemDispatcher, RN 0.86), and a scroll stops at the end of the
+        // content the screen has: sent before the taller page was drawn, it
+        // left the last row's panel under the fold (#832; CI, 24/12/2026,
+        // where the scroll is instant). By the next frame the mount has gone
+        // first (ReactChoreographer: DISPATCH_UI, then the timers), as in the
+        // chat's thread (#604); not once the person has moved, or another
+        // part is being shown.
+        requestAnimationFrame(() => {
+          if (pending.current?.part === part) scroll();
+        });
       });
     },
     [reduced],
