@@ -25,7 +25,7 @@ name: The photo descriptions setting shows them under the photos and chooses wha
     env:
       ROW: "(Photo descriptions|Kuvien kuvaukset|Bildbeskrivningar)(, .*)?"
       INSIDE: "Show under photos|Näytä kuvien alla|Visa under fotona"
-- assertVisible: "Tell me about|Kerro minulle|Berätta om"
+- assertVisible: "Tell me about|Mitä kuvasta kerrotaan\\?|Berätta om"
 # A switch's text, to Maestro, is its value ("0" off, "1" on), right of its words.
 - assertVisible:
     text: "0|(Show under photos|Näytä kuvien alla|Visa under fotona), off"

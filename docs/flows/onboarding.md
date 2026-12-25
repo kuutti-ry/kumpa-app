@@ -38,7 +38,7 @@ flowchart TB
     s2["Types the name for the card, chooses Continue"]
     s5["Chooses Woman, Man or Non-binary, then Continue"]
     s8["Chooses a label and Continue, or Skip"]
-    s10["Chooses whom, turns on I consent to Kuutti ry storing whom I seek, chooses Continue"]
+    s10["Chooses whom, turns on I agree to Kuutti ry processing these sensitive answers, chooses Continue"]
     s12["Types the postal code and taps one of the areas listed under it"]
     s14(["Leaves the app midway"])
   end
@@ -47,8 +47,8 @@ flowchart TB
     s3["Holds each answer in this phone's keychain alone, sent nowhere"]
     s4["How do you describe yourself?, step 2"]
     s6{"Non-binary?"}
-    s7["A word for it, if you like, still step 2"]
-    s9["Whom are you looking for?, step 3, the Sensitive answers card below"]
+    s7["Step 2 continued: Would you like to describe your gender in more detail?"]
+    s9["Step 3: Who are you looking for? The Sensitive answers card follows."]
     s11["Where do you live?, step 4: a postal code field, and the areas it matches under it"]
     s13(["Accept terms of use, then the bank: see Signing in"])
     s15{"Opened again within the hour of the last answer?"}
@@ -78,14 +78,14 @@ flowchart TB
 1. The person chose "Get started" on the first screen of [Signing in](sign-in.md) (steps 2 and 3), and nobody has signed in yet. "What should we call you?", with "Name on your card" over the field, which is never filled in from the bank. "Step 1 of 4" stands over each of the four questions, with "Back" beside it to the question before, and from the first one to the first screen.
 2. The person types a name and chooses "Continue", which opens once the field has something in it.
 3. Each answer is held as it is given, in this phone's keychain or keystore alone: readable while the phone is unlocked, never in a backup or on another phone, and never sent, logged or reported before the bank login saves it. The answers given so far are kept for an hour after the last one, each answer moving the hour on. They also go when a store's reviewer turns the phone to the test environment, or back ([Signing in](sign-in.md), steps 43 and 47). The sensitive-answers consent is never kept there: the app holds it in memory, for whoever is at the phone.
-4. "How do you describe yourself?": "Yours to choose, not the bank's. This is shown on your card." Woman, Man or Non-binary. "Step 2 of 4".
+4. "How do you describe yourself?": "You choose what appears on your card. This information doesn’t come from your bank." Woman, Man or Non-binary. "Step 2 of 4".
 5. The person chooses one and "Continue".
 6. Non-binary: 7. Otherwise: 9.
-7. "A word for it, if you like": "Shown on your card, never used for matching." The labels as rows the width of the screen. Still step 2.
+7. "Would you like to describe your gender in more detail?": "Shown on your card, never used for matching." The labels as rows the width of the screen. Still step 2.
 8. The person chooses a label and "Continue", which opens once one is chosen, or "Skip", which holds none. A gender changed away from non-binary drops the label held with it.
-9. "Whom are you looking for?": "Nobody outside your choice is ever shown to you, and you are never shown to anyone who did not pick you." Women, Men, Non-binary people, or Anyone. Below, the "Sensitive answers" card: its summary, which says that whom one seeks is used for matching and for statistics shown in the app in which no person can be identified, and is not shown to other users; its version as a link to the full text; in Finnish the line that the English text counts; and the switch "I consent to Kuutti ry storing whom I seek". "Step 3 of 4".
+9. "Who are you looking for?": "You’ll only see people of the genders you choose. Your card is only shown to people looking for someone of your gender." Women, Men, Non-binary people, or Anyone. Below, the "Sensitive answers" card (in English when the app is in Swedish): its summary, which says that whom one seeks is used for matching and for statistics shown in the app in which no person can be identified, and is not shown to other users; its version as a link to the full text; in Finnish the line that the English text counts; and the switch "I agree to Kuutti ry processing these sensitive answers". "Step 3 of 4".
 10. The person chooses one or more, turns the switch on, and chooses "Continue", which opens only with both. The app holds whom they seek on the phone, and the consent's version and the language it was read in in memory alone; nothing is recorded yet. Turning the switch off takes the consent back.
-11. "Where do you live?": "Your postal code tells Kumpa how far people are. Others see a town or your area by name, never the digits." A field, "Postal code", which never opens the keyboard by itself, and under it the areas whose codes start with the digits typed, from the phone's own list, each a button with its code and its name. Digits that no code starts with are said at once, "We can't find that code. Choose the nearest area from the list.", with the nearest areas to choose from. "Step 4 of 4".
+11. "Where do you live?": "Kumpa uses your postal code to work out how far away people live. Others see your town or area by name. Your postal code stays private." A field, "Postal code", which never opens the keyboard by itself, and under it the areas whose codes start with the digits typed, from the phone's own list, each a button with its code and its name. Digits that no code starts with are said at once, "We can't find that code. Choose the nearest area from the list.", with the nearest areas to choose from. "Step 4 of 4".
 12. The person types the postal code and taps their area, which holds its five digits.
 13. "Accept terms of use", then the bank: [Signing in](sign-in.md), step 6. Nothing of the four is on the account until the bank login saves it, right after the exchange (Signing in, step 17): what the account already has is kept, and what the save could not land is asked again after the bank (part 3).
 14. The person leaves the app, or closes it, before the bank.
@@ -162,8 +162,8 @@ flowchart TB
 30. The age window still open, as on every first walk, and no friend's code offered on this walk: 31. Otherwise: 35.
 31. The API answers whether this person may still use a friend's invitation code: only while their profile is not complete, they never had an account deleted, they have used no code, and they have the current terms and privacy notice. It also answers what a code earns, which `invitation_reward` sets.
 32. Yes: 33. No, or the answer could not be read: 35, and Settings offers the code later while it may still be used.
-33. "Did a friend invite you?", with no step number. While `invitation_reward` gives the person typing a code a fish, a line says what the code earns them, and their friend when the friend earns too, once their profile is complete. Under it the field "Invitation code", "Use the code" and "Skip". A code that came to the phone by a friend's link, or on an Android phone with the install, is already in the field, unless the person typed first ([Inviting a friend](invitations.md), steps 21 and 25).
-34. The person types the code, or leaves the one already in the field, and chooses "Use the code": a code that works says "The code is in." with "Continue", and one that does not is said in words. Or they choose "Skip". Either way the code is done with for this walk: see [Inviting a friend](invitations.md).
+33. "Did a friend invite you?", with no step number. While `invitation_reward` gives the person typing a code a flower, a line says what the code earns them, and their friend when the friend earns too, once their profile is complete. Under it the field "Invitation code", "Use the code" and "Skip". A code that came to the phone by a friend's link, or on an Android phone with the install, is already in the field, unless the person typed first ([Inviting a friend](invitations.md), steps 21 and 25).
+34. The person types the code, or leaves the one already in the field, and chooses "Use the code": a code that works says "Invitation code accepted." with "Continue", and one that does not is said in words. Or they choose "Skip". Either way the code is done with for this walk: see [Inviting a friend](invitations.md).
 35. On to part 3, from step 36.
 
 ## Part 3: after the bank: a question the save did not land, and what the card shows
@@ -253,7 +253,7 @@ flowchart TB
     s61{"Did this walk ask something?"}
     s62["In Kumpa: Profile ready! Nicely done. That was the hard part."]
     s63{"First offer on this phone, and the profile without words?"}
-    s64["Finish your profile: A fuller profile brings much better suggestions."]
+    s64["Finish your profile: A fuller profile helps Kumpa suggest people to meet."]
     s66(["Home, or the profile over it: see People on Kumpa and Profile"])
     s68(["Opened again later: home asks where onboarding stands, part 2, step 19"])
   end
@@ -287,20 +287,20 @@ flowchart TB
 
 ### Steps
 
-51. "What ages?", with the lowest and highest ages Kumpa allows. Two steppers, "Youngest" and "Oldest", one above the other, start a few years either side of the person's own age, inside those bounds. The step is asked only while no window is stored.
+51. "What age range?", with the lowest and highest ages Kumpa allows. Two steppers, "Youngest" and "Oldest", one above the other, start a few years either side of the person's own age, inside those bounds. The step is asked only while no window is stored.
 52. The person moves either end with its buttons ("Youngest, one year older", "Oldest, one year younger" and their pairs): the youngest never passes the oldest and neither leaves the bounds. Then "Continue".
 53. The API stores the age window, a filter that holds both ways.
 54. On the first read that finds them all, for a newcomer the read after the ages, the API turns the account active: the gender, whom one seeks with its consent, the age window, the home, and the terms and the privacy notice in their current wording. Nothing on the screen changes, and home still sends the person back while anything is open; matching opens for a person only once nothing is open, their photos are approved and an admin has opened it: see [People on Kumpa](people-on-kuutti.md).
 55. "What are you here for?": "You're shown only to people who want the same thing."
 56. The person chooses "Something long-term", "Something casual", "Open to either" or "A dance partner", each a row the width of the screen, and "Continue". Open to either covers long-term and casual; a dance partner meets dance partners only.
 57. The API saves the intent on the profile.
-58. The photos step is the photos screen itself: "Two photos of you", "Profiles with a face photo get seen.", the grid of photos, "Add a photo" and "Continue", its only way on.
+58. The photos step is the photos screen itself: "Two photos of you", "A photo that shows your face helps people notice your profile.", the grid of photos, "Add a photo" and "Continue", its only way on.
 59. The person adds photos from the phone, several at once if they like, as on the photos screen of the profile (see [Photos](photos.md)), and chooses "Continue", which opens once enough photos count as the API counts them: one waiting for the check or for a moderator counts, a refused one does not. How many is under Open below.
 60. Continue reads the photos and the open steps again: does the person have enough photos the check has not refused? A photo refused meanwhile keeps the step, and its tile says why. Yes: 61. No: 58. The card and matching wait for the photos' approval. A bio, a ready line or prompts are no step: a profile is complete without them.
 61. Nothing is open now. Did this walk ask something? Yes: 62. No, the person came here with nothing missing: 66.
 62. In Kumpa, the look every phone starts in, and in every style of the tech screen but today's: "Profile ready!", "Nicely done. That was the hard part.", the person's own first photo among drawn shapes, and "Continue", the one way on: 63. It promises nothing about who will see the profile or when, which home's matching card says. With reduce motion on it stands as it ends. In today's look, chosen on the tech screen outside production, nothing shows here: 63 at once.
 63. Has this phone never shown the offer, and has the profile no words, neither a bio of the length the code holds, a ready line, nor two answered prompts? Yes: 64. No: 66.
-64. "Finish your profile": "A fuller profile brings much better suggestions. Add a few words about yourself or answer a few questions, or go on as you are." It is marked as shown as it shows, and never comes back on this phone: there is no reminder.
+64. "Finish your profile": "A fuller profile helps Kumpa suggest people to meet. You can add a few words about yourself, answer some questions or continue as you are." It is marked as shown as it shows, and never comes back on this phone: there is no reminder.
 65. The person chooses "Finish my profile" or "Not now".
 66. "Finish my profile" opens the profile, with home under it; "Not now", or no offer, goes home, with nothing between: see [People on Kumpa](people-on-kuutti.md). The optional questions and the rest of the profile wait there: see [Profile](profile.md).
 67. The person closes the app, or leaves it, midway.
@@ -347,3 +347,4 @@ flowchart TB
 - 2026-11-19 (#681): turned round: the name, the gender and its label, whom one seeks with the sensitive-answers consent, and the home are asked before the bank, counted as four, held on the phone for an hour, the consent in memory for whoever is at the phone, and saved by the bank login once the account holds the terms; after it come a friend's code, what the card shows of the home, the ages, the intent and the photos, with no step number, and a question the save did not land; the welcome step is the terms in one line and two links; a few words are no step, and a walk ends on one offer to finish the profile, once on a phone.
 - 2026-11-20 (#411): in Kumpa, the look every phone starts in, a walk that asked something ends on "Profile ready!" before the offer to finish the profile or home; today's look, on the tech screen, goes straight on.
 - 2026-12-23 (#560): the answers held before the bank also go when a store's reviewer turns the phone to the test environment, or back.
+- 2026-12-25 (#55): the first questions explain how gender and preferences affect matching and which location details stay private.

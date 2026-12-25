@@ -1,18 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { checkMessages, isDraftLegal, stale, unreviewed } from "./check.ts";
-import { reviewHash } from "./review-hash.ts";
-import { isTranslatedLocale, type Messages, parseMessages } from "./schema.ts";
+import { checkMessages, isDraftLegal } from "./check.ts";
+import { type Messages, parseMessages } from "./schema.ts";
 
 // The rules of i18n:check and messages.yaml's own schema (#13, #55), where the
 // existing suite does not reach: the English itself broken, the release gate
-// of legal text without a version, and the review lists.
+// of legal text without a version.
 
 const ok = (fields: Partial<Messages[string]> = {}): Messages[string] => ({
   en: "Save",
   description: "A button.",
   fi: "Tallenna",
   sv: "Spara",
-  machine: { fi: true, sv: true },
   ...fields,
 });
 
@@ -44,7 +42,7 @@ describe("the English source", () => {
     ).toEqual([]);
   });
 
-  it("passes a plain key with every translation flagged", () => {
+  it("passes a plain key in all three languages", () => {
     expect(errorsOf({ "demo.save": ok() })).toEqual([]);
   });
 });
@@ -83,42 +81,17 @@ describe("legal text at a release", () => {
   });
 });
 
-describe("the review lists", () => {
-  const messages: Messages = {
-    "demo.machine": ok(),
-    "demo.current": ok({ machine: { sv: true }, reviewed: { fi: reviewHash("Save", "Tallenna") } }),
-    "demo.moved": ok({ machine: { sv: true }, reviewed: { fi: reviewHash("Save!", "Tallenna") } }),
-    "demo.untouched": {
-      en: "Hi",
-      description: "d",
-      fi: "Hei",
-      reviewed: { fi: reviewHash("Hi", "Hei") },
-    },
-  };
-
-  it("name the machine text per locale", () => {
-    expect(unreviewed(messages, "fi")).toEqual(["demo.machine"]);
-    expect(unreviewed(messages, "sv")).toEqual(["demo.machine", "demo.current", "demo.moved"]);
-  });
-
-  it("name the reviews that no longer match their English or text", () => {
-    expect(stale(messages, "fi")).toEqual(["demo.moved"]);
-    expect(stale(messages, "sv")).toEqual([]);
-  });
-});
-
 // Stadin slangi (#521): never required, and never where a joke could hurt.
 describe("a slangi text", () => {
   const slang = (fields: Partial<Messages[string]> = {}): Messages[string] =>
-    ok({ slangi: "Tallentsaa", machine: { fi: true, sv: true, slangi: true }, ...fields });
+    ok({ slangi: "Tallentsaa", ...fields });
   const REFUSED = "slangi stands only where a joke is harmless (isSlangKey)";
 
   it("is never missing, by an error or a warning", () => {
     expect(checkMessages({ "queue.title": ok() }, { release: false })).toEqual({
       errors: [],
-      warnings: [],
     });
-    expect(checkMessages({ "queue.title": ok() }, { release: true }).warnings).toEqual([]);
+    expect(checkMessages({ "queue.title": ok() }, { release: true }).errors).toEqual([]);
   });
 
   it.each([
@@ -210,46 +183,18 @@ describe("a slangi text", () => {
     ).toEqual([]);
   });
 
-  it("carries a machine flag like any text nobody native has read", () => {
-    expect(errorsOf({ "queue.title": slang({ machine: { fi: true, sv: true } }) })).toEqual([
-      expect.stringContaining("queue.title: slangi carries neither machine: nor reviewed:"),
-    ]);
-  });
-
-  it("keeps a release going as machine text, since no release speaks it", () => {
-    const released = ok({
-      slangi: "Tallentsaa",
-      machine: { sv: true, slangi: true },
-      reviewed: { fi: reviewHash("Save", "Tallenna") },
-    });
-    expect(errorsOf({ "queue.title": released }, true)).toEqual([]);
+  it("accepts slang without additional metadata", () => {
+    expect(errorsOf({ "queue.title": slang() }, true)).toEqual([]);
   });
 });
 
 describe("messages.yaml's schema", () => {
-  it.each([
-    ["fi", true],
-    ["sv", true],
-    ["en", false],
-    // So neither the translator nor the review sheet takes it.
-    ["slangi", false],
-    ["FI", false],
-    ["", false],
-    [undefined, false],
-  ])("takes %o as a translated locale: %s", (value, expected) => {
-    expect(isTranslatedLocale(value)).toBe(expected);
-  });
-
-  it("refuses a machine flag or a review hash on slangi with no slangi text", () => {
-    expect(() =>
-      parseMessages("demo.save:\n  en: Save\n  description: d\n  machine: { slangi: true }\n"),
-    ).toThrow(/demo\.save: machine\.slangi is set but there is no slangi text/);
-    const hash = reviewHash("Save", "Sae");
+  it.each(["machine", "reviewed"])("rejects obsolete %s metadata", (field) => {
     expect(() =>
       parseMessages(
-        `demo.save:\n  en: Save\n  description: d\n  reviewed: { slangi: "${hash}" }\n`,
+        `demo.save:\n  en: Save\n  description: d\n  fi: Tallenna\n  sv: Spara\n  ${field}: { fi: true }\n`,
       ),
-    ).toThrow(/demo\.save: reviewed\.slangi is set but there is no slangi text/);
+    ).toThrow(/Unrecognized key/);
   });
 
   it("refuses an empty slangi text", () => {
@@ -262,15 +207,6 @@ describe("messages.yaml's schema", () => {
     expect(() =>
       parseMessages('demo.save:\n  en: Save\n  description: d\n  consent_version: "1"\n'),
     ).toThrow(/demo\.save: consent_version belongs to legal\.\* keys only/);
-  });
-
-  it("refuses a review hash on legal text: its Finnish is the source, not a translation", () => {
-    const hash = reviewHash("Terms", "Ehdot");
-    expect(() =>
-      parseMessages(
-        `legal.terms.title:\n  en: Terms\n  description: d\n  fi: Ehdot\n  consent_version: "1"\n  reviewed: { fi: "${hash}" }\n`,
-      ),
-    ).toThrow(/legal text takes no review hash/);
   });
 
   it("refuses a file that is not a mapping of messages, with every problem at once", () => {

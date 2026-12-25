@@ -1250,7 +1250,7 @@ describe("erasure and the export", () => {
     const { document } = await exportAccount(deps, a.accountId, englishT);
     const theirs = await exportAccount(deps, b.accountId, englishT);
 
-    expect(document.stars.about).toMatch(/is not written here/);
+    expect(document.stars.about).toMatch(/Their names are omitted/);
     expect(document.stars.items).toEqual([{ at: YESTERDAY_NOON.toISOString() }]);
     expect(JSON.stringify(document.stars)).not.toContain(b.accountId);
     expect(theirs.document.stars.items).toEqual([]);

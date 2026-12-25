@@ -47,7 +47,7 @@ const spoken = () => jest.spyOn(AccessibilityInfo, "announceForAccessibility").m
 const queued = () =>
   jest.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions").mockClear();
 
-const LEAD = "Others see a town or your area by name, never the digits.";
+const LEAD = "Others see your town or area by name. Your postal code stays private.";
 const QUESTION = "What should your card show?";
 const UNKNOWN = "We can't find that code. Choose the nearest area from the list.";
 
@@ -214,9 +214,7 @@ describe("PlaceScreen", () => {
     fakeApi(IN_KALLIO, answer);
     await show();
     await press(option("Kallio"));
-    await waitFor(() =>
-      expect(screen.getByText("That did not go through. Try again.")).toBeTruthy(),
-    );
+    await waitFor(() => expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy());
     expect(checked("Helsinki")).toBe(true);
     expect(checked("Kallio")).toBe(false);
   });
@@ -257,12 +255,10 @@ describe("PlaceScreen", () => {
     );
     await show();
     await press(option("Kallio"));
-    await waitFor(() =>
-      expect(screen.getByText("That did not go through. Try again.")).toBeTruthy(),
-    );
+    await waitFor(() => expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy());
     refuse = false;
     await press(option("Kallio"));
-    expect(screen.queryByText("That did not go through. Try again.")).toBeNull();
+    expect(screen.queryByText("That didn’t work. Try again.")).toBeNull();
     expect(checked("Kallio")).toBe(true);
   });
 
@@ -319,9 +315,7 @@ describe("PlaceScreen", () => {
       fakeApi(IN_KALLIO, () => refusal("internal_error", 500));
       await show();
       await press(option("Kallio"));
-      await waitFor(() =>
-        expect(screen.getByText("That did not go through. Try again.")).toBeTruthy(),
-      );
+      await waitFor(() => expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy());
       expect(announce.mock.calls).toEqual([["Saving…"]]);
     });
 
@@ -347,7 +341,7 @@ describe("PlaceScreen", () => {
       fakeApi(IN_KALLIO, () => refusal("internal_error", 500));
       await show();
       await press(option("Kallio"));
-      const words = "That did not go through. Try again.";
+      const words = "That didn’t work. Try again.";
       await waitFor(() => expect(screen.getByText(words)).toBeTruthy());
       expect(screen.getByText(words).props.accessibilityLiveRegion).toBe("assertive");
       expect(announce).not.toHaveBeenCalledWith(words);
@@ -359,9 +353,7 @@ describe("PlaceScreen", () => {
       fakeApi(IN_KALLIO, () => refusal("internal_error", 500));
       await show();
       await press(option("Kallio"));
-      await waitFor(() =>
-        expect(announce).toHaveBeenCalledWith("That did not go through. Try again."),
-      );
+      await waitFor(() => expect(announce).toHaveBeenCalledWith("That didn’t work. Try again."));
     });
   });
 
@@ -387,16 +379,16 @@ describe("PlaceScreen", () => {
       "fi-FI",
       "Koti",
       "Takaisin profiiliisi",
-      "Muut näkevät kaupungin tai alueesi nimen, eivät koskaan numeroita.",
-      "Mitä korttisi näyttää?",
+      "Muut näkevät vain kaupungin tai alueen nimen, eivät postinumeroasi.",
+      "Mitä haluat näyttää kortillasi?",
       "Helsinki",
       "Kortillasi: Joensuu",
     ],
     [
       "sv-FI",
-      "Hem",
+      "Bostadsort",
       "Tillbaka till din profil",
-      "Andra ser en stad eller ditt område med namn, aldrig siffrorna.",
+      "Andra ser namnet på din ort eller ditt område, aldrig ditt postnummer.",
       "Vad ska ditt kort visa?",
       "Helsingfors",
       "På ditt kort: Joensuu",

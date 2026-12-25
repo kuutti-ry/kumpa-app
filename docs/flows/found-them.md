@@ -29,7 +29,7 @@ flowchart TB
   subgraph app["The app"]
     s4(["Says Thank you for telling us. and Nothing changes in the app."])
     s5["Asks Which is it? over three reasons, and says that nothing changes in the app"]
-    s11["Says That did not go through. Try again., keeping the choice"]
+    s11["Keeps the choice and says That didn’t work. Try again."]
   end
   subgraph api["The API"]
     s3{"Has this account answered before?"}
@@ -66,13 +66,13 @@ flowchart TB
 2. They choose "I found someone", the first of the row's three buttons, before "Take a break" and "Delete my account". It opens a screen of its own, "I found someone".
 3. The app asks the API whether this account has answered before, saying "Loading…"; the account knows that much and never which reason. Yes: 4. No: 5. If the app cannot find out, it asks (5), and the API tells a second answer apart at 8.
 4. The app says "Thank you for telling us." and "Nothing changes in the app." Opening the screen again comes back here: nobody is asked twice, and an answer cannot be taken back or changed.
-5. The app says "Your answer is shown to nobody, and it is counted without your name.", asks "Which is it?" over the three reasons, and says under them "Nothing changes in the app."
+5. The app says "Your answer is private. We count it without your name.", asks "Which is it?" over the three reasons, and says under them "Nothing changes in the app."
 6. The person chooses "I found someone on Kumpa", "I found someone elsewhere" or "Another reason". The chosen one is marked "✓", not by colour alone. "Another reason" asks for no words.
 7. They choose "Tell Kumpa", which waits for a choice and then says "Sending…". Sent: 8. If it fails on the way: 11.
 8. Under the account's lock, the API checks whether the account answered meanwhile, from another device perhaps. Yes: nothing is counted, and the app thanks the person (4). No: 9.
 9. The API marks the account as having answered. That is all the account keeps, so each person counts once.
 10. In the same go it adds one to the day's count for that reason, by Finnish day and reason and nothing else. The count names nobody, so it stays when accounts are deleted, and the measure counts those who later left. Then the app thanks the person (4).
-11. The app says "That did not go through. Try again." The choice is kept, and the person can choose "Tell Kumpa" again (7).
+11. The app says "That didn’t work. Try again." The choice is kept, and the person can choose "Tell Kumpa" again (7).
 12. Nothing else changes, for the person or for anybody: no state, no session, no queue, no conversation. The other person meets the person in People and in their conversations as before, and is not told. Stepping away is [Taking a break](break.md) or [deleting the account](erasure-and-export.md#part-1-deleting-the-account), both under Your account.
 13. In the admin panel, a moderator or an admin sees on the overview "Told Kumpa they found someone": the counts by reason, "On Kumpa", "Elsewhere" and "Another reason", for a recent window of Finnish days and "In all", never a single day and never a person.
 
@@ -93,3 +93,4 @@ Deleting the account takes the account's answer with it, and the day's count sta
 - 2026-10-30 (#511, PR #516): "I found someone" comes first under the "Your account" row of Settings' one list, before "Take a break" and "Delete my account".
 - 2026-11-16 (#700, PR #701): the reasons, the button and the panel's overview name the app Kumpa.
 - 2026-11-16 (#208): research leaves the app, so the answer writes no research event.
+- 2026-12-25 (#55): the question explains that Kumpa counts the answer without the person's name.

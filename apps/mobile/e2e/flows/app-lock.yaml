@@ -2,7 +2,7 @@
 # Settings › Lock, under its row (#511), typed twice, with "Straight away"
 # for the time in the background; a cold start shows the lock, a wrong passcode is refused in
 # words with the tries left, the right one opens home; back from the
-# background the lock stands again, and "Sign in with the bank instead" signs
+# background the lock stands again, and "Sign in with your bank instead" signs
 # the phone out, which the sign-in screen then says. Face and fingerprint are
 # a device's to check by hand: Maestro has no biometrics. Sanna, read only:
 # the lock lives in this phone's secure store and changes nothing on her
@@ -26,7 +26,7 @@ name: A passcode set in Settings locks the app at a cold start and back from the
     file: ../common/open-settings-row.yaml
     env:
       ROW: "(Lock|Lukitus|Lås)(, .*)?"
-      INSIDE: "The lock stays on this phone, and logging out turns it off\\.|Lukitus koskee vain tätä puhelinta, ja uloskirjautuminen poistaa sen\\.|Låset gäller bara den här telefonen, och när du loggar ut stängs det av\\."
+      INSIDE: "The lock only applies to this phone\\. Signing out turns it off\\.|Lukitus koskee vain tätä puhelinta, ja uloskirjautuminen poistaa sen\\.|Låset gäller bara den här telefonen, och när du loggar ut stängs det av\\."
 - waitForAnimationToEnd
 - tapOn: "Set a passcode|Aseta pääsykoodi|Välj en lösenkod"
 
@@ -36,7 +36,7 @@ name: A passcode set in Settings locks the app at a cold start and back from the
 # the cold start below (CI, 27/10/2026: a digit more in each, the two did not
 # match). Typed once the screen has settled and focused it.
 - extendedWaitUntil:
-    visible: "Choose a passcode of six digits|Valitse kuusinumeroinen pääsykoodi|Välj en lösenkod med sex siffror"
+    visible: "Choose a six-digit passcode|Valitse kuusinumeroinen pääsykoodi|Välj en lösenkod med sex siffror"
     timeout: 15000
 - waitForAnimationToEnd
 - inputText: "246810"
@@ -52,7 +52,7 @@ name: A passcode set in Settings locks the app at a cold start and back from the
 - assertNotVisible: "A passcode is set\\.|Pääsykoodi on asetettu\\.|En lösenkod är vald\\."
 # A tap on the row's line, which is no button, closes the keyboard (README); the
 # time in the background shows once the lock is on, after one minute at first.
-- tapOn: "The lock stays on this phone, and logging out turns it off\\.|Lukitus koskee vain tätä puhelinta, ja uloskirjautuminen poistaa sen\\.|Låset gäller bara den här telefonen, och när du loggar ut stängs det av\\."
+- tapOn: "The lock only applies to this phone\\. Signing out turns it off\\.|Lukitus koskee vain tätä puhelinta, ja uloskirjautuminen poistaa sen\\.|Låset gäller bara den här telefonen, och när du loggar ut stängs det av\\."
 - assertVisible: "Remove the passcode|Poista pääsykoodi|Ta bort lösenkoden"
 - scrollUntilVisible:
     element: "Straight away|Heti|Direkt"
@@ -100,14 +100,14 @@ name: A passcode set in Settings locks the app at a cold start and back from the
 # closes the keyboard the passcode's field opened (README).
 - tapOn: "Kumpa is locked|Kumpa on lukittu|Kumpa är låst"
 - scrollUntilVisible:
-    element: "Sign in with the bank instead|Kirjaudu mieluummin pankkitunnuksilla|Logga in med banken i stället"
+    element: "Sign in with your bank instead|Kirjaudu mieluummin pankkitunnuksilla|Logga in med bankkoder i stället"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- tapOn: "Sign in with the bank instead|Kirjaudu mieluummin pankkitunnuksilla|Logga in med banken i stället"
+- tapOn: "Sign in with your bank instead|Kirjaudu mieluummin pankkitunnuksilla|Logga in med bankkoder i stället"
 # Signed out, and the sign-in screen says why.
 - extendedWaitUntil:
-    visible: "Signed out by the lock|Lukitus kirjasi sinut ulos|Låset loggade ut dig"
+    visible: "You’ve been signed out|Lukitus kirjasi sinut ulos|Applåset har loggat ut dig"
     timeout: 15000
-- assertVisible: "Nothing on your account changed\\. The lock is off until you turn it on again in Settings\\.|Tilillesi ei muuttunut mitään\\. Lukitus on pois päältä, kunnes otat sen taas käyttöön asetuksista\\.|Ingenting ändrades på ditt konto\\. Låset är av tills du slår på det igen i inställningarna\\."
-- assertVisible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med din bank"
+- assertVisible: "Your account is unchanged\\. The app lock is off until you turn it back on in Settings\\.|Tilisi säilyi ennallaan\\. Voit ottaa lukituksen uudelleen käyttöön asetuksista\\.|Inget har ändrats på ditt konto\\. Applåset är avstängt tills du slår på det igen i inställningarna\\."
+- assertVisible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med bankkoder"

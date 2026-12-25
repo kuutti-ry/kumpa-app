@@ -2,12 +2,10 @@ name: Admin panel
 
 # The moderation panel follows the API it talks to (#313, ADR-025 §5): called by
 # build.yml after each deploy, for staging on main and for production on a v*
-# tag, and by deploy-button.yml after its own (ADR-049 §7). A rehearsal tag
-# stops at the release gate before any deploy (ADR-049 §2), so until the button
-# the maintainer started this by hand from the tag, and it can still be started
-# alone: the gate holds Finnish texts, the panel is English only, and prod
-# admits the refs its settings name, behind its reviewer. Environment variables,
-# not inputs, say where it goes.
+# tag, and by deploy-button.yml after its own (ADR-049 §7).
+# The maintainer can also start this workflow on its own. Production still
+# requires an allowed ref and the environment review. Environment variables
+# determine where the panel goes.
 
 on:
   workflow_call:

@@ -22,7 +22,7 @@ The demo and the first users will find what the checklist did not, and the only 
 - Migrations 0041 (the table, two enums, two indexes) and 0042 (the tunable); the seed carries the same row and `migrate.test.ts` holds the two identical.
 - `AccountExport` gains `feedback`; `ErasureSummary` counts it.
 - `AUDIT_ACTIONS` gains `feedback.handle` and `AuditEntry.subjectType` admits `feedback`.
-- The panel renders the list under the photo queue, English only (TD-17); the app's texts are in three languages, the Finnish and Swedish machine-flagged for the native review.
+- The panel renders the list under the photo queue, English only (TD-17); the app's texts are in three languages on `main` (#55).
 - Specs: `features/safety/feedback.feature` and one scenario in `features/identity/erasure.feature`; the Maestro flow `give-feedback` walks the screen as Sanna.
 - Open, the maintainer's: a kind the moderators find missing, a cap other than five, and whether a handled row should expire.
 

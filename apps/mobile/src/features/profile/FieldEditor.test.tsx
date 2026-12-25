@@ -1003,7 +1003,7 @@ describe("FieldEditor: a short text", () => {
     const input = screen.getByLabelText("Job title");
     expect(input.props.value).toBe("");
     // The maintainer's rule, which only these words carry; the field stops at 40 by itself (#581).
-    expect(screen.getByText("Without the employer's name")).toBeTruthy();
+    expect(screen.getByText("Leave out your employer’s name")).toBeTruthy();
     expect(input.props.maxLength).toBe(40);
     await fireEvent.changeText(input, "Architect");
     expect(fields).toEqual({ occupationTitle: "Architect" });

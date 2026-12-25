@@ -100,7 +100,7 @@ describe("PondCard", () => {
       HEADING,
       "477 people have completed their profiles and are looking for:",
       "30 % men",
-      "20 % everyone",
+      "20 % men and women",
       "50 % women",
     ]);
   });
@@ -126,7 +126,7 @@ describe("PondCard", () => {
   it("gives a screen reader no word of a profile that is not complete either", async () => {
     const { screen } = await cardAnswering(counter({ finished: 477, seeks: BAR }));
     expect(screen.getByRole("image").props.accessibilityLabel).toBe(
-      "Of the people with a finished profile who are looking for men or women, 30 percent are looking for men. 20 percent are looking for everyone. 50 percent are looking for women.",
+      "Among people with complete profiles looking for men or women, 30 percent are looking for men. 20 percent are looking for both men and women. 50 percent are looking for women.",
     );
     expect(screen.queryByLabelText(/finishing|unfinished|not complete|incomplete/i)).toBeNull();
   });

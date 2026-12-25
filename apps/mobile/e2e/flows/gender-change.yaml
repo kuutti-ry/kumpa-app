@@ -14,22 +14,22 @@ name: The gender changes on its own screen, offers a word after non-binary, and 
       PERSONA: Jussi Lehtonen
 - openLink: fi.kumpa://profile
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunderna)(, .*)?"
+    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
     timeout: 15000
 - waitForAnimationToEnd
 - tapOn: "(Gender|Sukupuoli|Kön)(, .*)?"
 - extendedWaitUntil:
-    visible: "This is on your card\\. After a change, the next one is possible only after a waiting time\\.|Tämä näkyy kortillasi\\. Muutoksen jälkeen seuraava on mahdollinen vasta odotusajan jälkeen\\.|Det här visas på ditt kort\\. Efter en ändring är nästa möjlig först efter en väntetid\\."
+    visible: "Your gender appears on your card\\. After you change it, you’ll need to wait before changing it again\\.|Sukupuolesi näkyy kortillasi\\. Jos muutat sitä, sinun täytyy odottaa ennen seuraavaa muutosta\\.|Ditt kön syns på kortet\\. Om du ändrar det behöver du vänta ett tag innan du kan ändra det igen\\."
     timeout: 15000
 - waitForAnimationToEnd
 - assertVisible: "✓ Man|✓ Mies"
-- assertNotVisible: "A word for it, if you like|Sana sille, jos haluat|Ett ord för det, om du vill"
+- assertNotVisible: "Would you like to describe your gender in more detail\\?|Haluatko kuvailla sukupuoltasi tarkemmin\\?|Vill du beskriva din könsidentitet med ett ord\\?"
 
 # Non-binary offers a word for it, seven whole-width rows under the three of the
 # gender, and going back keeps both.
 - tapOn: "Non-binary|Muunsukupuolinen|Icke-binär"
 - extendedWaitUntil:
-    visible: "A word for it, if you like|Sana sille, jos haluat|Ett ord för det, om du vill"
+    visible: "Would you like to describe your gender in more detail\\?|Haluatko kuvailla sukupuoltasi tarkemmin\\?|Vill du beskriva din könsidentitet med ett ord\\?"
     timeout: 15000
 - scrollUntilVisible:
     element: "Genderqueer"
@@ -40,13 +40,13 @@ name: The gender changes on its own screen, offers a word after non-binary, and 
 - assertVisible: "✓ Genderqueer"
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunderna)(, .*)?"
+    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
     timeout: 15000
 - waitForAnimationToEnd
 
 # The word is the profile's now: Basics holds it, where it can be changed. A
 # section of several fields, so a chip, which says it is chosen as selected.
-- tapOn: "(The basics|Perustiedot|Grunderna)(, .*)?"
+- tapOn: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
 - extendedWaitUntil:
     visible:
       text: "Genderqueer"
@@ -54,7 +54,7 @@ name: The gender changes on its own screen, offers a word after non-binary, and 
     timeout: 15000
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunderna)(, .*)?"
+    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
     timeout: 15000
 - waitForAnimationToEnd
 
@@ -62,11 +62,11 @@ name: The gender changes on its own screen, offers a word after non-binary, and 
 # gender stays unchosen and says so again.
 - tapOn: "(Gender|Sukupuoli|Kön)(, .*)?"
 - extendedWaitUntil:
-    visible: "You changed this recently\\. .*|Muutit tätä äskettäin\\. .*|Du ändrade det här nyligen\\. .*"
+    visible: "You changed this recently\\..*|Muutit tätä äskettäin\\..*|Du ändrade ditt svar nyligen\\..*"
     timeout: 15000
 - waitForAnimationToEnd
 - assertVisible: "✓ Non-binary|✓ Muunsukupuolinen|✓ Icke-binär"
-- assertNotVisible: "A word for it, if you like|Sana sille, jos haluat|Ett ord för det, om du vill"
+- assertNotVisible: "Would you like to describe your gender in more detail\\?|Haluatko kuvailla sukupuoltasi tarkemmin\\?|Vill du beskriva din könsidentitet med ett ord\\?"
 - tapOn: "Woman|Nainen|Kvinna"
 - assertVisible: "✓ Non-binary|✓ Muunsukupuolinen|✓ Icke-binär"
-- assertVisible: "You changed this recently\\. .*|Muutit tätä äskettäin\\. .*|Du ändrade det här nyligen\\. .*"
+- assertVisible: "You changed this recently\\..*|Muutit tätä äskettäin\\..*|Du ändrade ditt svar nyligen\\..*"

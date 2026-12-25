@@ -122,7 +122,7 @@ jobs:
       # stops the release, and so does none at all while main is still
       # building it; only a commit main never built is built here. This job
       # waits for nobody and changes nothing, so every v* tag asks it, a
-      # rehearsal tag that the gate stops as well, and the gate's install is
+      # rehearsal tag included, and the gate's install is
       # on another runner. It needs no login: the image is public, and so are
       # a public repository's attestations and workflow runs (GitHub's REST
       # reference, List attestations and List workflow runs for a workflow),
@@ -226,8 +226,8 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-  # A release carries no Finnish text that is still machine-translated (#13,
-  # rules/i18n.md). A job of its own, with no credential: it is the one place
+  # Check the catalogue and reject draft consent text (#55, ADR-010).
+  # A job of its own, with no credential: it is the one place
   # the tag's dependencies are installed on a runner before the image is
   # pushed. Nothing they could leave behind is on the runner that logs in to
   # the registry, nor in the file that runner opens, whose SHA-256 is the
@@ -249,7 +249,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/pnpm
         if: env.RELEASE == 'true'
-      - name: Every Finnish text has had its native review
+      - name: Check the catalogues and consent wording
         if: env.RELEASE == 'true'
         run: pnpm i18n:check --release
 

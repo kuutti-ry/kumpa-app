@@ -84,7 +84,7 @@ const RIGHT_CODE = "123456";
 /** The card's words in every state: its title, why it is there, and the field's name. */
 const CARD = [
   "A way to stay in touch",
-  "Optional. A way for Kumpa to reach you. Never shown to anyone and never a login. A code confirms the address; nothing else is sent to it without asking you first.",
+  "Your e-mail address is optional. Other members can’t see it, and you can’t use it to sign in. Once you confirm it with a code, we’ll send you announcements and decisions about your account. You can turn off announcement e-mails in Settings.",
   "E-mail address",
 ];
 const TEXT = {
@@ -271,7 +271,7 @@ describe("EmailCard, reading the address", () => {
   });
 
   it.each([
-    ["fi-FI", "Koodi on matkalla osoitteeseen.", "Viestin koodi", "Vahvista osoite"],
+    ["fi-FI", "Lähetimme vahvistuskoodin sähköpostiisi.", "Vahvistuskoodi", "Vahvista osoite"],
     ["sv-FI", "En kod är på väg till adressen.", "Koden i meddelandet", "Bekräfta adressen"],
   ])(
     "says the code is on its way in %s, with no time",
@@ -394,7 +394,7 @@ describe.each(["ios", "android"] as const)(
       [
         "email_code_budget_exceeded",
         429,
-        "Saved. That is enough for today. You can try again after midnight.",
+        "Saved. You’ve reached today’s limit. Try again after midnight.",
       ],
     ])(
       "a save whose send failed, %s, is drawn in a live region of its own",
@@ -479,7 +479,7 @@ describe("EmailCard, the code", () => {
     it.each([
       ["email_code_spent", "Too many wrong codes. Send a new one."],
       ["email_code_expired", "That code has expired. Send a new one."],
-      ["email_code_none", "No code is waiting. Send a new one."],
+      ["email_code_none", "There’s no active code. Request a new one."],
     ])("%s", async (code, words) => {
       const { refuse, calls } = fakeApi({ email: "aino@example.fi", codeExpiresAt: LATER });
       refuse("POST /account/email/confirm", () => refusal(code, 409));
@@ -522,7 +522,7 @@ describe("EmailCard, the code", () => {
       [
         "email_code_budget_exceeded",
         429,
-        "That is enough for today. You can try again after midnight.",
+        "You’ve reached today’s limit. Try again after midnight.",
       ],
       ["mail_unavailable", 503, "The code could not be sent just now. Try again later."],
       ["internal_error", 500, TEXT.codeFailed],
@@ -886,11 +886,11 @@ describe("EmailCard, saving and removing", () => {
     await show(<EmailCard />);
     await type(screen.getByLabelText("E-mail address"), "aino@example.fi");
     await press(button("Send a confirmation code"));
-    expect(screen.getByText("That did not go through. Try again.")).toBeTruthy();
+    expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy();
     expect(screen.queryByText("That does not look like an e-mail address.")).toBeNull();
     // Typing again clears the line.
     await type(screen.getByLabelText("E-mail address"), "aino@example.org");
-    expect(screen.queryByText("That did not go through. Try again.")).toBeNull();
+    expect(screen.queryByText("That didn’t work. Try again.")).toBeNull();
   });
 
   it("removing clears everything: the address, the code and its field", async () => {
@@ -909,7 +909,7 @@ describe("EmailCard, saving and removing", () => {
     refuse("DELETE /account/email", () => refusal("internal_error", 500));
     await show(<EmailCard />);
     await press(button("Remove the address"));
-    expect(screen.getByText("That did not go through. Try again.")).toBeTruthy();
+    expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy();
     expect(screen.getByLabelText("E-mail address").props.value).toBe("aino@example.fi");
     expect(button("Remove the address")).toBeTruthy();
   });

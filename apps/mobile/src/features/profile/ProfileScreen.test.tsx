@@ -192,7 +192,7 @@ describe("ProfileScreen", () => {
       try {
         fakeApi([[]], { home: { town, area, showArea: false } });
         await show(<ProfileScreen />);
-        await waitFor(() => expect(screen.getByText("Hem")).toBeTruthy());
+        await waitFor(() => expect(screen.getByText("Bostadsort")).toBeTruthy());
         expect(screen.getByText("Helsingfors")).toBeTruthy();
         expect(screen.queryByText(/\d{5}/)).toBeNull();
       } finally {
@@ -662,7 +662,9 @@ describe("ProfileScreen", () => {
     await show(<ProfileScreen />);
     expect(screen.getByText(FAILED_TO_LOAD)).toBeTruthy();
     // Why, in words: the API answered 500.
-    expect(screen.getByText("Kumpa's server had a problem. Try again in a moment.")).toBeTruthy();
+    expect(
+      screen.getByText("There’s a problem with Kumpa’s server. Try again in a moment."),
+    ).toBeTruthy();
     failing = false;
     await press(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(screen.getByText("The basics")).toBeTruthy());
@@ -679,7 +681,7 @@ describe("ProfileScreen", () => {
     ) as unknown as typeof fetch;
     await show(<ProfileScreen />);
     expect(screen.getByText(FAILED_TO_LOAD)).toBeTruthy();
-    expect(screen.getByText(/older than Kumpa's server/)).toBeTruthy();
+    expect(screen.getByText(/You need a newer version of Kumpa/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Update the app" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });

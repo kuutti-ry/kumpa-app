@@ -51,8 +51,8 @@ concurrency:
 
 
 jobs:
-  # A production binary bundles the texts: none of its Finnish may still be
-  # machine-translated (#13). A job of its own, without an environment, so it
+  # Check the catalogue and reject draft consent text (#55, ADR-010).
+  # A job of its own, without an environment, so it
   # answers before the prod reviewer is asked. It always runs and only checks on
   # a tag or a production dispatch, so the build's `needs` is never a skipped job.
   i18n-release:
@@ -67,7 +67,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/pnpm
         if: env.PRODUCTION == 'true'
-      - name: Every Finnish text has had its native review
+      - name: Check the catalogues and consent wording
         if: env.PRODUCTION == 'true'
         run: pnpm i18n:check --release
 

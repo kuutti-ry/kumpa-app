@@ -121,12 +121,14 @@ describe("CardPreviewScreen", () => {
     expect(screen.getByText("Something long-term")).toBeTruthy();
     expect(screen.getByText("171 cm")).toBeTruthy();
     expect(screen.getByText("A long breakfast.")).toBeTruthy();
-    expect(screen.getByText("Whom you are looking for")).toBeTruthy();
+    expect(screen.getByText("Who you’re looking for")).toBeTruthy();
     // The owner sees the card as others do, all of it down one scroll (the maintainer, 26/11/2026).
     expect(screen.getByText("Architect")).toBeTruthy();
     expect(screen.getByLabelText("Hobbies: Yoga, shared")).toBeTruthy();
     expect(screen.getByText("Hiking")).toBeTruthy();
-    expect(screen.getByText("The photos say it. The rest over coffee.")).toBeTruthy();
+    expect(
+      screen.getByText("My photos tell half the story. How about coffee for the rest?"),
+    ).toBeTruthy();
     expect(screen.getByText("I can whistle with my mouth full.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Show the whole card" })).toBeNull();
     // The identity label stands in the header, not among the fields.
@@ -137,8 +139,10 @@ describe("CardPreviewScreen", () => {
     expect(order.indexOf("Non-binary")).toBeLessThan(order.indexOf("Genderfluid"));
     const at = (text: string) => order.indexOf(text);
     expect(at("Something long-term")).toBeLessThan(at("A long breakfast."));
-    expect(at("A long breakfast.")).toBeLessThan(at("The photos say it. The rest over coffee."));
-    expect(at("The photos say it. The rest over coffee.")).toBeLessThan(
+    expect(at("A long breakfast.")).toBeLessThan(
+      at("My photos tell half the story. How about coffee for the rest?"),
+    );
+    expect(at("My photos tell half the story. How about coffee for the rest?")).toBeLessThan(
       at("I can whistle with my mouth full."),
     );
     expect(at("I can whistle with my mouth full.")).toBeLessThan(at("Hobbies"));
@@ -208,9 +212,9 @@ describe("CardPreviewScreen", () => {
         "Your card",
         "Before your card can be shown",
         "At least 2 approved photos",
-        "Whom you are looking for",
+        "Who you’re looking for",
       ]);
-      expect(order.indexOf("Whom you are looking for")).toBeLessThan(order.indexOf("Aino, 36"));
+      expect(order.indexOf("Who you’re looking for")).toBeLessThan(order.indexOf("Aino, 36"));
       expect(screen.queryByText(EXPLAIN)).toBeNull();
     });
 
@@ -343,7 +347,9 @@ describe("CardPreviewScreen", () => {
     await layOut();
     await waitFor(() =>
       expect(
-        screen.getByText("That is enough photos for today. They load again after midnight."),
+        screen.getByText(
+          "You’ve reached today’s limit for viewing photos. You can see photos again after midnight.",
+        ),
       ).toBeTruthy(),
     );
   });
@@ -356,7 +362,9 @@ describe("CardPreviewScreen", () => {
     // The person was looking at their card, not uploading.
     expect(screen.queryByText(/uploaded/)).toBeNull();
     expect(
-      screen.queryByText("That is enough photos for today. They load again after midnight."),
+      screen.queryByText(
+        "You’ve reached today’s limit for viewing photos. You can see photos again after midnight.",
+      ),
     ).toBeNull();
   });
 

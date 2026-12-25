@@ -314,7 +314,7 @@ describe("the queue", () => {
     });
     await show();
     await press("Like");
-    expect(screen.getByText("That day ended at midnight, so this was not saved.")).toBeTruthy();
+    expect(screen.getByText("It’s past midnight, so we couldn’t save your choice.")).toBeTruthy();
     expect(heading("Riikka, 31")).toBeTruthy();
     expect(sent.reads()).toBe(2);
     expect(sent.seen()).toEqual([1, 1]);
@@ -415,7 +415,7 @@ describe("the queue", () => {
     );
     await show();
     await press("Like");
-    expect(screen.queryByText("That did not go through. Try again.")).toBeNull();
+    expect(screen.queryByText("That didn’t work. Try again.")).toBeNull();
     expect(heading("Katja, 32")).toBeTruthy();
     expect(sent.decisions()).toEqual([`${DAY}/1 like`]);
   });
@@ -486,7 +486,7 @@ describe("the queue", () => {
     await press("Pass");
     expect(
       screen.getByText(
-        "This like made a match, so it stays. You can still end the conversation under Conversations.",
+        "You can’t undo a like once you’ve matched. You can still end the conversation under Conversations.",
       ),
     ).toBeTruthy();
     expect(heading("Minna, 34")).toBeTruthy();
@@ -642,7 +642,11 @@ describe("the queue", () => {
     );
     await show();
     await press("Pass");
-    expect(screen.getByText(/This like made a match, so it stays/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        "You can’t undo a like once you’ve matched. You can still end the conversation under Conversations.",
+      ),
+    ).toBeTruthy();
     expect(heading("Katja, 32")).toBeTruthy();
   });
 
@@ -778,7 +782,7 @@ describe("the queue", () => {
     await act(async () => answer());
     await settle();
     expect(heading("Riikka, 31")).toBeTruthy();
-    expect(screen.getByText("That day ended at midnight, so this was not saved.")).toBeTruthy();
+    expect(screen.getByText("It’s past midnight, so we couldn’t save your choice.")).toBeTruthy();
     // Each read serves the cards again (ADR-008).
     expect(sent.reads()).toBe(2);
   });
@@ -867,7 +871,7 @@ describe("the queue", () => {
     await press("Like");
     expect(
       screen.getByText(
-        "You have used today's likes. New ones come after midnight; you can still pass.",
+        "You’ve used all your likes for today. You can still pass. You’ll get more likes after midnight.",
       ),
     ).toBeTruthy();
     expect(heading("Henna, 31")).toBeTruthy();
@@ -886,7 +890,9 @@ describe("the queue", () => {
     );
     await show();
     expect(
-      screen.getByText("You have seen many profiles today. New ones come after midnight."),
+      screen.getByText(
+        "You’ve reached today’s limit for viewing profiles. You can browse again after midnight.",
+      ),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
@@ -913,7 +919,7 @@ describe("the queue", () => {
       });
       await show();
       await press("Like");
-      expect(screen.getByText("That did not go through. Try again.")).toBeTruthy();
+      expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy();
       expect(heading("Henna, 31")).toBeTruthy();
       await press("Like");
       expect(heading("Katja, 32")).toBeTruthy();
@@ -922,13 +928,17 @@ describe("the queue", () => {
   );
 
   it.each([
-    ["the API failed", () => refusal("internal", 500), "Kumpa's server had a problem."],
+    [
+      "the API failed",
+      () => refusal("internal", 500),
+      "There’s a problem with Kumpa’s server. Try again in a moment.",
+    ],
     [
       "the network",
       () => {
         throw new TypeError("Network request failed");
       },
-      "Kumpa could not be reached.",
+      "We couldn’t connect to Kumpa. Check your internet connection.",
     ],
   ])(
     "says why the queue did not load (%s), and reads it again on Try again",
@@ -941,7 +951,7 @@ describe("the queue", () => {
       });
       await show();
       expect(screen.getByText(FAILED_TO_LOAD)).toBeTruthy();
-      expect(screen.getByText(new RegExp(`^${why}`))).toBeTruthy();
+      expect(screen.getByText(why)).toBeTruthy();
       await press("Try again");
       expect(heading("Henna, 31")).toBeTruthy();
     },
@@ -1057,7 +1067,7 @@ describe("the queue", () => {
     [
       "the day's photos are used up",
       () => refusal("photo_budget_exceeded", 429),
-      "That is enough photos for today. They load again after midnight.",
+      "You’ve reached today’s limit for viewing photos. You can see photos again after midnight.",
     ],
     ["any other refusal", () => refusal("not_found", 404), "The photo could not be shown."],
     [
@@ -1220,7 +1230,7 @@ describe("a queue left open past midnight", () => {
     await show();
     await press("Like");
     expect(liveLines()).toEqual([
-      "You have used today's likes. New ones come after midnight; you can still pass.",
+      "You’ve used all your likes for today. You can still pass. You’ll get more likes after midnight.",
     ]);
     now.mockReturnValue(AFTER_MIDNIGHT);
     await appBecomes("active");
@@ -1417,13 +1427,17 @@ describe("reading on past the last card (ADR-062 §1)", () => {
   });
 
   it.each([
-    ["the API failed", () => refusal("internal", 500), "Kumpa's server had a problem."],
+    [
+      "the API failed",
+      () => refusal("internal", 500),
+      "There’s a problem with Kumpa’s server. Try again in a moment.",
+    ],
     [
       "the network",
       () => {
         throw new TypeError("Network request failed");
       },
-      "Kumpa could not be reached.",
+      "We couldn’t connect to Kumpa. Check your internet connection.",
     ],
   ])(
     "says a read that failed (%s), asks again on Try again, and keeps Undo's card",
@@ -1432,7 +1446,7 @@ describe("reading on past the last card (ADR-062 §1)", () => {
       await show();
       await press("Like");
       expect(screen.getByText(FAILED_TO_LOAD)).toBeTruthy();
-      expect(screen.getByText(new RegExp(`^${why}`))).toBeTruthy();
+      expect(screen.getByText(why)).toBeTruthy();
       expect(screen.queryByText("That's everybody for now.")).toBeNull();
       noProblems();
       await press("Try again");
@@ -1464,7 +1478,7 @@ describe("reading on past the last card (ADR-062 §1)", () => {
   );
 
   it.each([
-    ["ios", ["Loading…"], ["Kumpa's server had a problem. Try again in a moment."]],
+    ["ios", ["Loading…"], ["There’s a problem with Kumpa’s server. Try again in a moment."]],
     ["android", [], []],
   ] as const)(
     "says a read that failed aloud on %s, where the button the focus was on has gone",
@@ -1506,7 +1520,9 @@ describe("reading on past the last card (ADR-062 §1)", () => {
     await show();
     await press("Pass");
     expect(
-      screen.getByText("You have seen many profiles today. New ones come after midnight."),
+      screen.getByText(
+        "You’ve reached today’s limit for viewing profiles. You can browse again after midnight.",
+      ),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(screen.queryByText("That's everybody for now.")).toBeNull();
@@ -1936,15 +1952,23 @@ describe("the your-turn limit (ADR-062 §5)", () => {
     [
       "fi",
       1,
-      "1 keskustelu odottaa sinua. Vastaa tai lopeta yksi, ennen kuin tykkäät kenestäkään uudesta.",
+      "1 keskustelu odottaa vastaustasi. Voit tykätä uudesta ihmisestä, kun olet ensin vastannut viestiin tai lopettanut yhden keskustelun.",
     ],
     [
       "fi",
       8,
-      "8 keskustelua odottaa sinua. Vastaa tai lopeta yksi, ennen kuin tykkäät kenestäkään uudesta.",
+      "8 keskustelua odottaa vastaustasi. Voit tykätä uudesta ihmisestä, kun olet ensin vastannut viestiin tai lopettanut yhden keskustelun.",
     ],
-    ["sv", 1, "1 samtal väntar på dig. Svara på eller avsluta ett innan du gillar någon ny."],
-    ["sv", 8, "8 samtal väntar på dig. Svara på eller avsluta ett innan du gillar någon ny."],
+    [
+      "sv",
+      1,
+      "1 samtal väntar på ditt svar. Svara i ett samtal eller avsluta det innan du gillar någon ny.",
+    ],
+    [
+      "sv",
+      8,
+      "8 samtal väntar på ditt svar. Svara i ett samtal eller avsluta det innan du gillar någon ny.",
+    ],
   ] as const)("says it in %s for %i", async (languageTag, yourTurn, words) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
     const asked = list(yourTurn);
@@ -2378,7 +2402,11 @@ describe("the likes left (#524, ADR-036 §6)", () => {
     );
     await show();
     await press("Like");
-    expect(screen.getByText(/You have used today's likes/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        "You’ve used all your likes for today. You can still pass. You’ll get more likes after midnight.",
+      ),
+    ).toBeTruthy();
     expect(screen.getByText("No likes left today. New ones tomorrow.")).toBeTruthy();
     expect(heading("Katja, 32")).toBeTruthy();
     expect(sent.reads()).toBe(1);
@@ -2429,9 +2457,9 @@ describe("the likes left (#524, ADR-036 §6)", () => {
     ["fi", 2, "2 tykkäystä jäljellä tänään"],
     ["fi", 1, "1 tykkäys jäljellä tänään"],
     ["fi", 0, "Tykkäyksiä ei ole tänään enää jäljellä. Uusia tulee huomenna."],
-    ["sv", 2, "2 gillanden kvar i dag"],
-    ["sv", 1, "1 gillande kvar i dag"],
-    ["sv", 0, "Inga gillanden kvar i dag. Nya kommer i morgon."],
+    ["sv", 2, "2 gillningar kvar i dag"],
+    ["sv", 1, "1 gillning kvar i dag"],
+    ["sv", 0, "Inga gillningar kvar i dag. Du får fler i morgon."],
     ["en", 1, "1 like left today"],
   ] as const)("says it in %s for %i", async (languageTag, likesLeft, words) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
@@ -2582,7 +2610,7 @@ describe("the fish and the day's likes (#503, the maintainer's of 01/11/2026)", 
       await press("Like");
       expect(
         screen.getByText(
-          "You have used today's likes. New ones come after midnight; you can still pass.",
+          "You’ve used all your likes for today. You can still pass. You’ll get more likes after midnight.",
         ),
       ).toBeTruthy();
       expect(heading("Katja, 32")).toBeTruthy();
@@ -2607,7 +2635,11 @@ describe("the fish and the day's likes (#503, the maintainer's of 01/11/2026)", 
       await show();
       expect(bar()).toEqual(ALL);
       await press(name);
-      expect(screen.getByText(/You have used today's likes/)).toBeTruthy();
+      expect(
+        screen.getByText(
+          "You’ve used all your likes for today. You can still pass. You’ll get more likes after midnight.",
+        ),
+      ).toBeTruthy();
       expect(screen.getByText(NONE_LEFT)).toBeTruthy();
       expect(heading("Katja, 32")).toBeTruthy();
       expect(bar()).toEqual(NO_FISH);
@@ -2691,7 +2723,7 @@ describe("the short pool (#99, ADR-042)", () => {
   });
 
   describe("its groups (#581)", () => {
-    const INCLUDE_HEADING = "Include today those who did not answer";
+    const INCLUDE_HEADING = "For today only, include people who skipped a question";
     const ASIDE_HEADING = "Set aside for today";
     /** Offers in an order that mixes the ways: the screen says each way once. */
     const mixed = {
@@ -2803,7 +2835,7 @@ describe("the short pool (#99, ADR-042)", () => {
     it.each([
       [
         "fi-FI",
-        "Tänään vähän ihmisiä",
+        "Tänään on vähän profiileja",
         "Ota tänään mukaan ne, jotka eivät vastanneet",
         "Jousta tänään",
         "Ota mukaan ne, jotka eivät vastanneet: Tupakointi. Noin 10 ihmistä lisää",
@@ -2812,10 +2844,10 @@ describe("the short pool (#99, ADR-042)", () => {
       [
         "sv-FI",
         "Få personer i dag",
-        "Ta i dag med dem som inte svarade",
-        "Släpp på för i dag",
-        "Ta med dem som inte svarade: Rökning. Ungefär 10 fler personer",
-        "Släpp på för i dag: Rökning. Några fler personer",
+        "Visa också dem som inte har svarat, bara i dag",
+        "Pausa filtret för i dag",
+        "Ta med dem som inte har svarat: Rökning. Ungefär 10 fler personer",
+        "Pausa filtret för i dag: Rökning. Några fler personer",
       ],
     ])(
       "says it all in %s, the headings and each row's whole sentence",
@@ -2983,18 +3015,22 @@ describe("the short pool (#99, ADR-042)", () => {
   });
 
   it.each([
-    ["found nobody after all", () => json({ entries: [] }), "Nobody new to show today after all."],
+    [
+      "found nobody after all",
+      () => json({ entries: [] }),
+      "This change didn’t add anyone new today.",
+    ],
     [
       "was made already",
       () => refusal("already_relaxed", 409),
-      "You relaxed that one for today already.",
+      "You’ve already relaxed that deal-breaker for today.",
     ],
     [
       "used up the day's cards",
       () => refusal("card_budget_exceeded", 429, { "retry-after": "600" }),
-      "You have seen many profiles today. New ones come after midnight.",
+      "You’ve reached today’s limit for viewing profiles. You can browse again after midnight.",
     ],
-    ["failed", () => refusal("internal_error", 500), "That did not go through. Try again."],
+    ["failed", () => refusal("internal_error", 500), "That didn’t work. Try again."],
   ])("says when a relaxation %s, and offers what is left", async (_case, answer, words) => {
     const sent = api((call) => {
       if (call.path === RELAXATIONS && call.method === "GET") return json(offered);
@@ -3022,7 +3058,7 @@ describe("the short pool (#99, ADR-042)", () => {
     await press(INCLUDE);
 
     expect(sent.reads()).toBe(2);
-    expect(screen.getByText("That day ended at midnight, so this was not saved.")).toBeTruthy();
+    expect(screen.getByText("It’s past midnight, so we couldn’t save your choice.")).toBeTruthy();
   });
 
   it.each([
@@ -3080,9 +3116,9 @@ describe("undoing a relaxation from a card (#99, ADR-042 §6)", () => {
     [
       "the day ended",
       () => refusal("day_ended", 409),
-      "That day ended at midnight, so this was not saved.",
+      "It’s past midnight, so we couldn’t save your choice.",
     ],
-    ["it failed", () => refusal("internal_error", 500), "That did not go through. Try again."],
+    ["it failed", () => refusal("internal_error", 500), "That didn’t work. Try again."],
   ])("keeps the card and says so when %s", async (what, answer, words) => {
     const sent = api((call) => {
       if (call.method === "DELETE") return answer();
@@ -3117,7 +3153,7 @@ describe("undoing a relaxation from a card (#99, ADR-042 §6)", () => {
     await settle();
     // The new day's card at the same place stays.
     expect(heading("Riikka, 35")).toBeTruthy();
-    expect(screen.queryByText("That did not go through. Try again.")).toBeNull();
+    expect(screen.queryByText("That didn’t work. Try again.")).toBeNull();
   });
 
   it("offers no undo on a relaxed card already decided, which Undo brought back", async () => {
@@ -3159,7 +3195,7 @@ describe("undoing a relaxation from a card (#99, ADR-042 §6)", () => {
     await press("Set aside for today: Smoking. About 10 more people");
 
     expect(
-      screen.getByText("Your relaxations for today changed meanwhile. Look again and choose."),
+      screen.getByText("Your deal-breakers for today have changed. Check them and choose again."),
     ).toBeTruthy();
   });
 });
@@ -3198,7 +3234,7 @@ describe("Later and the Later list (#681, the maintainer's of 18/11/2026)", () =
 
   it.each([
     ["fi-FI", "Myöhemmin", "Tallennettu Myöhemmin-listallesi. Vain sinä näet sen."],
-    ["sv-FI", "Senare", "Sparad i din Senare-lista. Bara du ser den."],
+    ["sv-FI", "Senare", "Sparad på din Senare-lista. Bara du ser listan."],
   ])("says who sees the list in %s, and only that (#581)", async (languageTag, button, words) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
     api(later("first"), STRANGERS);
@@ -3579,7 +3615,9 @@ describe("a card opened from the Later list (#575, ADR-064 §2, #681)", () => {
     api((call) => (call.path === OPEN ? refusal("card_budget_exceeded", 429) : undefined));
     await showStar();
     expect(
-      screen.getByText("You have seen many profiles today. New ones come after midnight."),
+      screen.getByText(
+        "You’ve reached today’s limit for viewing profiles. You can browse again after midnight.",
+      ),
     ).toBeTruthy();
   });
 });
@@ -3609,7 +3647,7 @@ describe("a match as a hello, in the designers' try", () => {
     await press("Like");
     expect(heading("Well, hello!")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "It's a match" })).toBeNull();
-    expect(screen.getByText("You would both like to hear more about each other.")).toBeTruthy();
+    expect(screen.getByText("You’ve both said you’d like to get to know each other.")).toBeTruthy();
     expect(takenTo()).toEqual({ event: "focus", words: ["Well, hello!"] });
     // The two photos are one image, named in words; what is inside it is not walked.
     expect(screen.getByRole("image", { name: "You and Henna" })).toBeTruthy();
@@ -3827,7 +3865,9 @@ describe("a match as a hello, in the designers' try", () => {
       await press("Like");
       expect(heading("Well, hello!")).toBeTruthy();
       expect(screen.queryByRole("heading", { name: "It's a match" })).toBeNull();
-      expect(screen.getByText("You would both like to hear more about each other.")).toBeTruthy();
+      expect(
+        screen.getByText("You’ve both said you’d like to get to know each other."),
+      ).toBeTruthy();
       expect(takenTo()).toEqual({ event: "focus", words: ["Well, hello!"] });
       expect(screen.getByRole("image", { name: "You and Henna" })).toBeTruthy();
       expect(screen.queryByText("Henna")).toBeNull();
@@ -3903,7 +3943,9 @@ describe("a match as a hello, in the designers' try", () => {
       await show();
       await press("Like");
       expect(String(heading("Well, hello!").props.className).split(" ")).toContain(ink);
-      expect(screen.getByText("You would both like to hear more about each other.")).toBeTruthy();
+      expect(
+        screen.getByText("You’ve both said you’d like to get to know each other."),
+      ).toBeTruthy();
       expect(takenTo()).toEqual({ event: "focus", words: ["Well, hello!"] });
       expect(screen.getByRole("image", { name: "You and Henna" })).toBeTruthy();
       noProblems();
@@ -4038,7 +4080,9 @@ describe("a like that names a part of the card (#463, ADR-077)", () => {
     expect(line()).toBe("Liking their answer to: My ideal Sunday");
     expect(hintOf("Like")).toBe("Liking their answer to: My ideal Sunday");
     expect(hintOf("Send a flower")).toBe("Liking their answer to: My ideal Sunday");
-    expect(screen.getByRole("button", { name: "Name no part in your like" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Clear the part you selected for your like" }),
+    ).toBeTruthy();
     noProblems();
 
     await press("Like");
@@ -4076,7 +4120,7 @@ describe("a like that names a part of the card (#463, ADR-077)", () => {
     );
     await show();
     await press("Long walks.");
-    await press("Name no part in your like");
+    await press("Clear the part you selected for your like");
     expect(line()).toBeNull();
     expect(screen.getByRole("button", { name: "Long walks." }).props.accessibilityState).toEqual({
       selected: false,
@@ -4148,7 +4192,7 @@ describe("a like that names a part of the card (#463, ADR-077)", () => {
     await press("Like");
     expect(
       screen.getByText(
-        "That part of their card has changed since. Pick another, or like without one.",
+        "That part of the card has changed. Choose another part or like the whole card.",
       ),
     ).toBeTruthy();
     expect(heading("Katja, 32")).toBeTruthy();

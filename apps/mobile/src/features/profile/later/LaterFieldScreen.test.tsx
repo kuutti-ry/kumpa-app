@@ -113,7 +113,7 @@ const answer = (name: string) =>
   screen.getByRole(/^(radio|checkbox)$/, { name: new RegExp(`^(✓ )?${name}$`) });
 const checked = (name: string) => answer(name).props.accessibilityState?.checked;
 
-const INTRO = "Every answer is on your card only when you give it.";
+const INTRO = "If you skip a question, it won’t appear on your card.";
 
 beforeEach(async () => {
   router.push.mockReset();
@@ -324,8 +324,8 @@ describe("LaterFieldScreen", () => {
   });
 
   it.each([
-    ["fi-FI", "Jokainen vastaus näkyy kortillasi vain, jos annat sen."],
-    ["sv-FI", "Varje svar syns på ditt kort bara om du ger det."],
+    ["fi-FI", "Kortillasi näkyvät vain ne tiedot, jotka itse annat."],
+    ["sv-FI", "Bara frågor du själv svarar på kan synas på kortet."],
   ])("says the intro's line in %s", async (tag, line) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
     try {
@@ -603,7 +603,9 @@ describe("LaterFieldScreen", () => {
     await show(<LaterFieldScreen field="smoking" />);
     expect(screen.getByText(FAILED_TO_LOAD)).toBeTruthy();
     // Why, in words: the API answered 500.
-    expect(screen.getByText("Kumpa's server had a problem. Try again in a moment.")).toBeTruthy();
+    expect(
+      screen.getByText("There’s a problem with Kumpa’s server. Try again in a moment."),
+    ).toBeTruthy();
     failing = false;
     await press(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(screen.getByText("When you have a moment")).toBeTruthy());
@@ -631,7 +633,7 @@ describe("LaterFieldScreen", () => {
     await waitFor(() => expect(screen.getByLabelText("Job title")).toBeTruthy());
     await type(screen.getByLabelText("Job title"), "aino@example.test");
     await press(screen.getByRole("button", { name: "Save and continue" }));
-    expect(screen.getByText(/Your text has an e-mail address, a link/)).toBeTruthy();
+    expect(screen.getByText(/Remove any e-mail addresses, links/)).toBeTruthy();
     expect(router.push).not.toHaveBeenCalled();
   });
 
@@ -641,7 +643,9 @@ describe("LaterFieldScreen", () => {
     await waitFor(() => expect(screen.getByText("When you have a moment")).toBeTruthy());
     await press(answer("Never"));
     await press(screen.getByRole("button", { name: "Save and continue" }));
-    expect(screen.getByText("Saving did not work. Check the fields and try again.")).toBeTruthy();
+    expect(
+      screen.getByText("We couldn’t save your changes. Check your answers and try again."),
+    ).toBeTruthy();
     expect(router.push).not.toHaveBeenCalled();
   });
 
@@ -883,7 +887,9 @@ describe("LaterFieldScreen", () => {
       await waitFor(() => expect(screen.getByText("When you have a moment")).toBeTruthy());
       await press(answer("Never"));
       await press(button(SAVE));
-      expect(screen.getByText("Saving did not work. Check the fields and try again.")).toBeTruthy();
+      expect(
+        screen.getByText("We couldn’t save your changes. Check your answers and try again."),
+      ).toBeTruthy();
       expect(popped).toEqual([]);
       expect(router.push).not.toHaveBeenCalled();
       expect(checked("Never")).toBe(true);

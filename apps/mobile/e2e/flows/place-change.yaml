@@ -12,14 +12,14 @@ name: The home changes by a new postal code, the card says the name chosen, and 
 - runFlow: ../common/sign-in.yaml
 - openLink: fi.kumpa://profile
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunderna)(, .*)?"
+    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
     timeout: 15000
-- tapOn: "Home|Koti|Hem"
+- tapOn: "Home|Koti|Bostadsort"
 - extendedWaitUntil:
-    visible: "What should your card show\\?|Mitä korttisi näyttää\\?|Vad ska ditt kort visa\\?"
+    visible: "What should your card show\\?|Mitä haluat näyttää kortillasi\\?|Vad ska ditt kort visa\\?"
     timeout: 15000
 # The second sentence of onboarding's two, the one that is still news here.
-- assertVisible: "Others see a town or your area by name, never the digits\\.|Muut näkevät kaupungin tai alueesi nimen, eivät koskaan numeroita\\.|Andra ser en stad eller ditt område med namn, aldrig siffrorna\\."
+- assertVisible: "Others see your town or area by name\\. Your postal code stays private\\.|Muut näkevät vain kaupungin tai alueen nimen, eivät postinumeroasi\\.|Andra ser namnet på din ort eller ditt område, aldrig ditt postnummer\\."
 - assertVisible: "✓ Espoo|✓ Esbo"
 - assertNotVisible: "On your card: .*|Kortillasi: .*|På ditt kort: .*"
 - assertNotVisible: ".*\\d{5}.*"
@@ -51,12 +51,12 @@ name: The home changes by a new postal code, the card says the name chosen, and 
 # first, and the field Maestro finds would be the one underneath.
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:
-    visible: "What should your card show\\?|Mitä korttisi näyttää\\?|Vad ska ditt kort visa\\?"
+    visible: "What should your card show\\?|Mitä haluat näyttää kortillasi\\?|Vad ska ditt kort visa\\?"
     timeout: 15000
 - tapOn:
     below: "Postal code|Postinumero|Postnummer"
 - inputText: "33100"
-- tapOn: "Others see a town or your area by name, never the digits\\.|Muut näkevät kaupungin tai alueesi nimen, eivät koskaan numeroita\\.|Andra ser en stad eller ditt område med namn, aldrig siffrorna\\."
+- tapOn: "Others see your town or area by name\\. Your postal code stays private\\.|Muut näkevät vain kaupungin tai alueen nimen, eivät postinumeroasi\\.|Andra ser namnet på din ort eller ditt område, aldrig ditt postnummer\\."
 - tapOn: ".*(Tampere Keskus|Tammerfors centrum).*"
 - extendedWaitUntil:
     visible: "✓ Tampere|✓ Tammerfors"
@@ -74,12 +74,12 @@ name: The home changes by a new postal code, the card says the name chosen, and 
 # Back as she began: Tapiola, with the town on her card.
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:
-    visible: "What should your card show\\?|Mitä korttisi näyttää\\?|Vad ska ditt kort visa\\?"
+    visible: "What should your card show\\?|Mitä haluat näyttää kortillasi\\?|Vad ska ditt kort visa\\?"
     timeout: 15000
 - tapOn:
     below: "Postal code|Postinumero|Postnummer"
 - inputText: "02100"
-- tapOn: "Others see a town or your area by name, never the digits\\.|Muut näkevät kaupungin tai alueesi nimen, eivät koskaan numeroita\\.|Andra ser en stad eller ditt område med namn, aldrig siffrorna\\."
+- tapOn: "Others see your town or area by name\\. Your postal code stays private\\.|Muut näkevät vain kaupungin tai alueen nimen, eivät postinumeroasi\\.|Andra ser namnet på din ort eller ditt område, aldrig ditt postnummer\\."
 - tapOn: ".*(Tapiola|Hagalund).*"
 - extendedWaitUntil:
     visible: "✓ Espoo|✓ Esbo"

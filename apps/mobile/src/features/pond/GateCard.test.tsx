@@ -116,7 +116,7 @@ describe("GateCard", () => {
   it.each([
     ["open", "Matching is open for you."],
     ["closed", "Your profile is finished. Matching has not opened yet."],
-    ["incomplete", "Matching opens for finished profiles. Yours still lacks something."],
+    ["incomplete", "Complete your profile before you start matching."],
   ] as const)("says %s in one sentence, with no number and no gender", async (state, text) => {
     answering([() => json(gate(state))]);
     const screen = await renderWithTheme(<GateCard />);
@@ -129,7 +129,7 @@ describe("GateCard", () => {
   it.each([
     ["open", "Matching is open for you.", true],
     ["closed", "Your profile is finished. Matching has not opened yet.", false],
-    ["incomplete", "Matching opens for finished profiles. Yours still lacks something.", false],
+    ["incomplete", "Complete your profile before you start matching.", false],
   ] as const)(
     "carries what the home screen hands it for an open gate only: %s (#379)",
     async (state, words, shown) => {
@@ -144,7 +144,7 @@ describe("GateCard", () => {
   it.each([
     ["open", "Matching is open for you.", false],
     ["closed", "Your profile is finished. Matching has not opened yet.", false],
-    ["incomplete", "Matching opens for finished profiles. Yours still lacks something.", true],
+    ["incomplete", "Complete your profile before you start matching.", true],
   ] as const)(
     "carries what the home screen hands it for an unfinished profile only, under its sentence: %s (#745)",
     async (state, words, shown) => {
@@ -186,7 +186,7 @@ describe("GateCard", () => {
       if (inside) {
         // The card's last thing: after the sentence and what is missing.
         expect(inCard).toEqual([
-          "Matching opens for finished profiles. Yours still lacks something.",
+          "Complete your profile before you start matching.",
           "At least 2 approved photos",
           way,
         ]);
@@ -232,7 +232,7 @@ describe("GateCard", () => {
     }) as unknown as typeof fetch;
     const screen = await renderWithTheme(<GateCard />);
     await settle();
-    const unfinished = "Matching opens for finished profiles. Yours still lacks something.";
+    const unfinished = "Complete your profile before you start matching.";
     expect(screen.getByText(unfinished)).toBeTruthy();
 
     // Back from the photos: the screen was there all along.

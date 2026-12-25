@@ -392,7 +392,7 @@ describe("announcements", () => {
       text: [
         DRAFT.en.title,
         DRAFT.en.body,
-        "You get this because you confirmed this address in the Kumpa app. Announcements can be turned off in Settings, under Notifications.",
+        "You’re receiving this announcement because you confirmed your e-mail address in Kumpa. You can turn off announcements in Settings under Notifications.",
         "Kuutti ry",
       ].join("\n\n"),
       unsubscribe: `${UNSUBSCRIBE_BASE}${aToken}`,

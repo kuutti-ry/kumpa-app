@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 import { useLocales } from "expo-localization";
 import * as SecureStore from "expo-secure-store";
 import { Pressable, Text } from "react-native";
+import { api } from "./api";
 import { LocaleProvider, OFFERED_LOCALES, useLocaleSettings, useT } from "./locale";
 
 // The app's language (#13): the stored in-app choice, else the phone's first
@@ -77,6 +78,33 @@ describe("LocaleProvider", () => {
     await waitFor(() => expect(textOf("title")).toBe("Inställningar"));
     expect(textOf("preference")).toBe("sv");
     expect(textOf("device")).toBe("en");
+  });
+
+  it("sends the app language with requests, including a stored override and the phone default", async () => {
+    store.set("kuutti.preference.locale", "sv");
+    const headers: (string | null)[] = [];
+    jest.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      headers.push((input as Request).headers.get("accept-language"));
+      return new Response(null, { status: 204 });
+    });
+    await show();
+    await waitFor(() => expect(textOf("title")).toBe("Inställningar"));
+    await api.GET("/notices");
+    await fireEvent.press(screen.getByLabelText("choose Stadi"));
+    await api.GET("/health");
+    await fireEvent.press(screen.getByLabelText("follow the phone"));
+    await api.GET("/notices");
+    await api.GET("/notices", { headers: { "accept-language": "fi" } });
+    expect(headers).toEqual(["sv", "fi", "en", "fi"]);
+  });
+
+  it("keeps a language picked before the old setting finishes loading", async () => {
+    const stored = Promise.withResolvers<string | null>();
+    jest.spyOn(SecureStore, "getItemAsync").mockReturnValueOnce(stored.promise);
+    await show();
+    await fireEvent.press(screen.getByLabelText("choose Swedish"));
+    await act(async () => stored.resolve("fi"));
+    expect(textOf("title")).toBe("Inställningar");
   });
 
   it("ignores a stored value that names no language it offers", async () => {

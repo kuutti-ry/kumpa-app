@@ -4,7 +4,7 @@ import { AccessibilityInfo, Platform } from "react-native";
 import { clearSession, saveSession } from "@/lib/session";
 import { noProblems } from "@/test/a11y";
 import { textsInOrder as said } from "@/test/layout";
-import { renderWithTheme } from "@/test/render";
+import { renderWithTheme, underProviders } from "@/test/render";
 import { Notices } from "./Notices";
 
 // The home screen's notices (#176, ADR-032): the unread ones under a heading,
@@ -128,14 +128,14 @@ describe("Notices", () => {
   it("shows an invitation that counted with what it earned, never who, beside a warning", async () => {
     const seen = api([counted(1, { fish: 1 }), notice(1)]);
     await renderWithTheme(<Notices />);
-    expect(await screen.findByText("An invitation of yours counted")).toBeTruthy();
+    expect(await screen.findByText("A friend used your invitation")).toBeTruthy();
     expect(
       screen.getByText("Somebody you invited has finished their profile. You earned a flower."),
     ).toBeTruthy();
     expect(screen.getByText(BODY)).toBeTruthy();
     // The invitation's notice first, as the API ordered them.
     const flat = JSON.stringify(screen.toJSON());
-    expect(flat.indexOf("An invitation of yours counted")).toBeLessThan(
+    expect(flat.indexOf("A friend used your invitation")).toBeLessThan(
       flat.indexOf("A warning from a moderator"),
     );
     noProblems();
@@ -143,15 +143,15 @@ describe("Notices", () => {
     await act(async () => fireEvent.press(first as ReturnType<typeof screen.getByRole>));
     await settle();
     expect(seen).toContain(`POST /notices/${counted(1, { fish: 1 }).id}/read`);
-    expect(screen.queryByText("An invitation of yours counted")).toBeNull();
+    expect(screen.queryByText("A friend used your invitation")).toBeNull();
     expect(screen.getByText(BODY)).toBeTruthy();
   });
 
   it("shows the invitation the person used beside one of their own, and Got it takes off its own", async () => {
     const seen = api([used(1, { fish: 1 }), counted(1, { fish: 2 })]);
     await renderWithTheme(<Notices />);
-    expect(await screen.findByText("The invitation you used counted")).toBeTruthy();
-    expect(screen.getByText("An invitation of yours counted")).toBeTruthy();
+    expect(await screen.findByText("Your invitation reward")).toBeTruthy();
+    expect(screen.getByText("A friend used your invitation")).toBeTruthy();
     expect(
       screen.getByText("Somebody you invited has finished their profile. You earned 2 flowers."),
     ).toBeTruthy();
@@ -160,63 +160,63 @@ describe("Notices", () => {
     await act(async () => fireEvent.press(first as ReturnType<typeof screen.getByRole>));
     await settle();
     expect(seen).toContain(`POST /notices/${used(1, { fish: 1 }).id}/read`);
-    expect(screen.queryByText("The invitation you used counted")).toBeNull();
-    expect(screen.getByText("An invitation of yours counted")).toBeTruthy();
+    expect(screen.queryByText("Your invitation reward")).toBeNull();
+    expect(screen.getByText("A friend used your invitation")).toBeTruthy();
   });
 
   it.each([
     [
       "en",
       0,
-      "An invitation of yours counted",
+      "A friend used your invitation",
       "Somebody you invited has finished their profile. Thank you for inviting them.",
     ],
     [
       "en",
       1,
-      "An invitation of yours counted",
+      "A friend used your invitation",
       "Somebody you invited has finished their profile. You earned a flower.",
     ],
     [
       "en",
       2,
-      "An invitation of yours counted",
+      "A friend used your invitation",
       "Somebody you invited has finished their profile. You earned 2 flowers.",
     ],
     [
       "fi",
       0,
-      "Yksi kutsuistasi laskettiin",
-      "Joku kutsumasi on saanut profiilinsa valmiiksi. Kiitos, että kutsuit hänet.",
+      "Ystäväsi liittyi mukaan",
+      "Kutsumasi henkilö on saanut profiilinsa valmiiksi. Kiitos, että kutsuit hänet.",
     ],
     [
       "fi",
       1,
-      "Yksi kutsuistasi laskettiin",
-      "Joku kutsumasi on saanut profiilinsa valmiiksi. Ansaitsit kukan.",
+      "Ystäväsi liittyi mukaan",
+      "Kutsumasi henkilö on saanut profiilinsa valmiiksi. Sait siitä kukan.",
     ],
     [
       "fi",
       2,
-      "Yksi kutsuistasi laskettiin",
-      "Joku kutsumasi on saanut profiilinsa valmiiksi. Ansaitsit 2 kukkaa.",
+      "Ystäväsi liittyi mukaan",
+      "Kutsumasi henkilö on saanut profiilinsa valmiiksi. Sait siitä 2 kukkaa.",
     ],
     [
       "sv",
       0,
-      "En av dina inbjudningar räknades",
+      "En vän har använt din inbjudan",
       "Någon du bjöd in har gjort klart sin profil. Tack för att du bjöd in.",
     ],
     [
       "sv",
       1,
-      "En av dina inbjudningar räknades",
+      "En vän har använt din inbjudan",
       "Någon du bjöd in har gjort klart sin profil. Du fick en blomma.",
     ],
     [
       "sv",
       2,
-      "En av dina inbjudningar räknades",
+      "En vän har använt din inbjudan",
       "Någon du bjöd in har gjort klart sin profil. Du fick 2 blommor.",
     ],
   ] as const)(
@@ -233,12 +233,12 @@ describe("Notices", () => {
   );
 
   it.each([
-    ["en", 1, "The invitation you used counted", "The invitation earned you a flower."],
-    ["en", 2, "The invitation you used counted", "The invitation earned you 2 flowers."],
-    ["fi", 1, "Käyttämäsi kutsu laskettiin", "Kutsu toi sinulle kukan."],
-    ["fi", 2, "Käyttämäsi kutsu laskettiin", "Kutsu toi sinulle 2 kukkaa."],
-    ["sv", 1, "Inbjudan du använde räknades", "Inbjudan gav dig en blomma."],
-    ["sv", 2, "Inbjudan du använde räknades", "Inbjudan gav dig 2 blommor."],
+    ["en", 1, "Your invitation reward", "The invitation earned you a flower."],
+    ["en", 2, "Your invitation reward", "The invitation earned you 2 flowers."],
+    ["fi", 1, "Kiitos, että käytit kutsukoodin", "Sait kutsukoodilla kukan."],
+    ["fi", 2, "Kiitos, että käytit kutsukoodin", "Sait kutsukoodilla 2 kukkaa."],
+    ["sv", 1, "Du fick en belöning för koden du använde", "Inbjudan gav dig en blomma."],
+    ["sv", 2, "Du fick en belöning för koden du använde", "Inbjudan gav dig 2 blommor."],
   ] as const)(
     "says in %s what the invitation earned the friend who used it, %i fish, and nothing of who or of how a fish is spent",
     async (locale, fish, title, body) => {
@@ -273,18 +273,18 @@ describe("Notices", () => {
         "Syy: Muu syy.",
         "Käyttöehdot, kohta 6: jos ehtoja rikotaan, Kuutti ry voi rajoittaa tiliä.",
         "Tämän päätti moderaattori.",
-        "Jos olemme mielestäsi erehtyneet, kirjoita osoitteeseen hello@kumpa.fi. Asian katsoo uudelleen joku muu kuin päätöksen tehnyt.",
+        "Jos päätös on mielestäsi virheellinen, kirjoita osoitteeseen hello@kumpa.fi. Joku muu kuin päätöksen tehnyt moderaattori käsittelee asian uudelleen.",
       ],
     ],
     [
       "sv",
       [
         "Andra ser inte din profil för tillfället",
-        "Din profil visas för tillfället inte för andra, och dina gillanden och meddelanden når dem inte.",
+        "Just nu kan andra inte se din profil. Dina gillningar och meddelanden når inte heller fram.",
         "Skäl: Annat skäl.",
         "Användarvillkoren, punkt 6: om villkoren bryts kan Kuutti ry begränsa ett konto.",
-        "Det här beslutade en moderator.",
-        "Om du tycker att vi har gjort fel, skriv till hello@kumpa.fi. Någon annan än den som beslutade går igenom det på nytt.",
+        "En moderator fattade beslutet.",
+        "Skriv till hello@kumpa.fi om du anser att beslutet är fel. Någon annan än den som fattade beslutet granskar då ärendet på nytt.",
       ],
     ],
   ] as const)(
@@ -299,6 +299,20 @@ describe("Notices", () => {
       noProblems();
     },
   );
+
+  it("asks for the announcements again when the app language changes", async () => {
+    globalThis.fetch = jest.fn(async (request: Request) => {
+      const language = request.headers.get("accept-language");
+      const title = language === "sv" ? "Kort paus på söndag" : "A short break on Sunday";
+      return json({ notices: [{ ...announced(1), title }] });
+    }) as unknown as typeof fetch;
+    const { rerender } = await renderWithTheme(<Notices />);
+    expect(await screen.findByText("A short break on Sunday")).toBeTruthy();
+    (useLocales as jest.Mock).mockReturnValue([{ languageTag: "sv-FI" }]);
+    await rerender(underProviders(<Notices />));
+    expect(await screen.findByText("Kort paus på söndag")).toBeTruthy();
+    expect(screen.queryByText("A short break on Sunday")).toBeNull();
+  });
 
   it("shows an announcement in its own words beside a warning, and Got it takes it off (#573)", async () => {
     const seen = api([announced(1), notice(1)]);
@@ -333,7 +347,7 @@ describe("Notices", () => {
     await screen.findByText(BODY);
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Got it" })));
     await settle();
-    const words = "That did not go through. Try again.";
+    const words = "That didn’t work. Try again.";
     expect(screen.getByText(words)).toBeTruthy();
     expect(screen.getByText(BODY)).toBeTruthy();
     expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(words);

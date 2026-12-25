@@ -125,7 +125,7 @@ const OLDER_YOUNGEST = "Youngest, one year older";
 const YOUNGER_OLDEST = "Oldest, one year younger";
 const OLDER_OLDEST = "Oldest, one year older";
 const STEPS = [YOUNGER_YOUNGEST, OLDER_YOUNGEST, YOUNGER_OLDEST, OLDER_OLDEST];
-const FAILED = "That did not go through. Try again.";
+const FAILED = "That didn’t work. Try again.";
 const LOAD_FAILED = FAILED_TO_LOAD;
 const THE_QUESTION = "Leave without saving?";
 const BACK = "Back to what you seek";
@@ -163,7 +163,7 @@ beforeEach(async () => {
 describe("SeekAgesScreen", () => {
   it("keeps the question and the way back to the list pinned above the steppers", async () => {
     await opened();
-    expectPinnedHeader("What ages?", BACK);
+    expectPinnedHeader("What age range?", BACK);
     await press(button(BACK));
     expect(router.back).toHaveBeenCalledTimes(1);
   });
@@ -171,7 +171,7 @@ describe("SeekAgesScreen", () => {
   it("has no line over the steppers: they stop at the bounds themselves, and the list says the rest (#581)", async () => {
     await opened();
     expect(screen.queryAllByText(/./).map((node) => node.props.children)).toEqual([
-      "What ages?",
+      "What age range?",
       "Youngest",
       "25",
       "Oldest",
@@ -324,7 +324,7 @@ describe("SeekAgesScreen", () => {
 
   it.each([
     ["fi-FI", "Nuorin, vuotta vanhempi", "Se ei onnistunut. Yritä uudelleen."],
-    ["sv-FI", "Yngsta, ett år äldre", "Det gick inte. Försök igen."],
+    ["sv-FI", "Höj den lägsta åldern med ett år", "Det gick inte. Försök igen."],
   ])("says in %s that a refused change could not be saved", async (tag, older, failed) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
     try {
@@ -461,7 +461,9 @@ describe("SeekAgesScreen", () => {
     await show(<SeekAgesScreen />);
     await waitFor(() => expect(screen.getByText(FAILED_TO_LOAD)).toBeTruthy());
     // Why, in words: the API answered 500.
-    expect(screen.getByText("Kumpa's server had a problem. Try again in a moment.")).toBeTruthy();
+    expect(
+      screen.getByText("There’s a problem with Kumpa’s server. Try again in a moment."),
+    ).toBeTruthy();
     const found = pressables(screen.toJSON() as HostNode);
     expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
     server.failing = false;
@@ -515,12 +517,12 @@ describe("SeekAgesScreen", () => {
       "sv-FI",
       "Vilka åldrar?",
       "Tillbaka till vad du söker",
-      ["Yngsta", "Äldsta"],
+      ["Lägsta ålder", "Högsta ålder"],
       [
-        "Yngsta, ett år yngre",
-        "Yngsta, ett år äldre",
-        "Äldsta, ett år yngre",
-        "Äldsta, ett år äldre",
+        "Sänk den lägsta åldern med ett år",
+        "Höj den lägsta åldern med ett år",
+        "Sänk den högsta åldern med ett år",
+        "Höj den högsta åldern med ett år",
       ],
     ],
   ])("speaks %s", async (tag, title, back, ends, steps) => {

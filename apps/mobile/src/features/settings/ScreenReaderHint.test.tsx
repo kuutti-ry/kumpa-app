@@ -16,7 +16,7 @@ import { ScreenReaderHint } from "./ScreenReaderHint";
 const store = (SecureStore as unknown as { __store: Map<string, string> }).__store;
 const SEEN = "kuutti.preference.photoDescriptionsHintSeen";
 const { __router: router } = jest.requireMock("expo-router") as { __router: { push: jest.Mock } };
-const BODY = /^It seems you use a screen reader/;
+const BODY = /^Your screen reader reads each photo’s caption, then an automatic description/;
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
 
 /** The phone's screen reader, on or off at start, and switched while the app runs. */
@@ -108,7 +108,7 @@ describe("the screen-reader hint", () => {
     expect(screen.getByRole("button", { name: "Avaa asetus" })).toBeTruthy();
     store.set("kuutti.preference.locale", "sv");
     await renderWithTheme(<ScreenReaderHint />);
-    expect(await screen.findByText(/^Det verkar som att du använder en skärmläsare/)).toBeTruthy();
+    expect(await screen.findByText(/^Du verkar använda en skärmläsare/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Uppfattat" })).toBeTruthy();
   });
 

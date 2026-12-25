@@ -1,5 +1,5 @@
 # Deleting the account (#51, TD-7, ADR-007): Settings asks first, keeping the
-# account closes the question with nothing deleted, and "Delete everything"
+# account closes the question with nothing deleted, and "Delete account"
 # erases the account at once and signs the person out. The same person's next
 # bank login is refused for the cooldown, with the date. Sofia is a newcomer:
 # her first login registers her, so the flow needs nobody else's state, and
@@ -36,7 +36,7 @@ name: Deleting the account asks first, signs the person out, and the next login 
 
 # Deleted: signed out at once, to the app's first screen (#681, ADR-010 §22).
 - tapOn: "Delete my account|Poista tilini|Ta bort mitt konto"
-- tapOn: "Delete everything|Poista kaikki|Ta bort allt"
+- tapOn: "Delete account|Poista tili|Ta bort kontot"
 - openLink: fi.kumpa://
 - extendedWaitUntil:
     visible: "I already have an account|Minulla on jo tili|Jag har redan ett konto"
@@ -48,5 +48,5 @@ name: Deleting the account asks first, signs the person out, and the next login 
     env:
       PERSONA: Sofia Heino
 - extendedWaitUntil:
-    visible: "You deleted your account recently.*|Poistit tilisi äskettäin.*|Du raderade ditt konto nyligen.*"
+    visible: "You deleted your account recently\\..*|Poistit tilisi äskettäin\\..*|Du tog nyligen bort ditt konto\\..*"
     timeout: 30000

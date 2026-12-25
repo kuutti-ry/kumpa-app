@@ -36,7 +36,7 @@ flowchart TB
   subgraph app["The app"]
     s2{"Never asked on this phone, and the offer never answered?"}
     s3(["Shows no offer; Settings can still ask: part 2"])
-    s4["Shows Shall Kumpa tell you?, with Allow notifications and No thanks"]
+    s4["Asks Get notifications from Kumpa? Offers Allow notifications and No thanks"]
     s6["Keeps the answer on this phone; the offer never comes back"]
     s7["Shows the phone's own question"]
     s9(["Nothing reaches this phone; everything else works"])
@@ -63,7 +63,7 @@ flowchart TB
 1. The person opens home once their matching is open ([People on Kumpa](people-on-kuutti.md)), where the card that holds See people also holds the offer: there is something to tell now. It never comes at the first start.
 2. The app offers only while this phone was never asked by its own question and the offer was never answered on it. Never asked: 4. Otherwise: 3.
 3. No offer. A phone asked before keeps its answer, and Settings shows what it leaves to do (part 2). The web preview never offers.
-4. Under See people: "Shall Kumpa tell you?", "Kumpa can tell this phone when someone likes you back and when a message arrives. A notification says that there is a new message, a new match or an announcement, never what it says or from whom. You choose which kinds in Settings.", and two buttons of equal weight, "Allow notifications" and "No thanks". Both wait from a tap until the answer is in.
+4. Under See people: "Get notifications from Kumpa?", "Kumpa can notify you about new messages, matches and announcements on this phone. Notifications never show names or message text. Choose which ones you get in Settings.", and two buttons of equal weight, "Allow notifications" and "No thanks". Both wait from a tap until the answer is in.
 5. No thanks: 6. Allow notifications: 7.
 6. Either answer is kept on this phone first, so the offer never comes back on it, not even after the app was closed under the phone's question. After No thanks: 9.
 7. With the answer kept as in 6, the app shows the phone's own question, for a banner and a sound, never a badge.
@@ -87,7 +87,7 @@ flowchart TB
     s16["Opens the phone's settings, or shows the phone's own question"]
     s17(["Reads the phone again on coming back, and the row's value follows"])
     s20(["Shows the switch as kept, and the row's value follows"])
-    s21(["Says That did not go through. Try again., the switch as it was"])
+    s21(["Keeps the switch as it was and says That didn’t work. Try again."])
   end
   subgraph api["The API"]
     s13["Answers the four kinds, each on unless switched off"]
@@ -109,14 +109,14 @@ flowchart TB
 
 12. The person opens Settings with the gear on the home screen. Its Notifications row says, as its value, "Not allowed on this phone", marked, when the phone refuses them, since then nothing arrives whatever the switches say; "Not asked on this phone yet"; or "All on", "All off", or how many kinds are on and off. A press opens the row in place, under itself.
 13. The API answers the four kinds, in this order, each on unless the person switched it off: messages, matches, moderators' decisions and announcements. A kind the person never touched is on, and is stored only once they switch it.
-14. First what the phone's answer leaves to do: "Open the phone's settings" when it refuses them, "Allow notifications" when it was never asked, and nothing when it allows them; a device that cannot show them, the web preview, says "This device cannot show Kumpa's notifications." Then "A notification says that there is a new message, a new match or an announcement, never what it says or from whom." Then one switch per kind: "Messages", "Matches", "Moderators' decisions" with "Nothing is sent to your phones for these yet.", and "Announcements from Kumpa" with "When this is off, an announcement still shows in the app, with no push and no email." While the choices are read it says "Loading…"; if they cannot be read, it says why, with Try again.
+14. First what the phone's answer leaves to do: "Open the phone's settings" when it refuses them, "Allow notifications" when it was never asked, and nothing when it allows them; a device that cannot show them, the web preview, says "This device cannot show Kumpa's notifications." Then "Notifications tell you about new messages, matches and announcements. They never show names or message text." Then one switch per kind: "Messages", "Matches", "Moderators' decisions" with "Kumpa doesn’t send phone notifications for these yet.", and "Announcements from Kumpa" with "If you turn this off, you’ll still see announcements in the app. You won’t get notifications or e-mails about them." While the choices are read it says "Loading…"; if they cannot be read, it says why, with Try again.
 15. The phone's button: 16. A switch, by the switch or by its name: 18.
 16. "Open the phone's settings" opens the phone's own settings for Kuutti; "Allow notifications" shows the phone's own question, as the home screen's offer does (part 1), and waits while it is open. No dialog of Kuutti's asks.
 17. When the app comes back to the front it reads the phone's answer again; a change is said aloud, as "This phone shows Kumpa's notifications.", and the row's value follows.
 18. The API takes the change for the person's own account; every switch waits while it is on its way. Taken: 19. Not taken (no answer, or the account deleted meanwhile): 21.
 19. The API keeps the choice for the account, not on the phone, so every phone of the person's and every push reads the same: Messages and Matches decide their pushes, Announcements an announcement's push and e-mail but never its notice, and Moderators' decisions nothing yet (part 3). The Unsubscribe of an announcement's e-mail, pressed in the person's mail app, turns the same Announcements switch off ([Announcements](announcements.md#part-4-one-click-turns-them-off)). A sanction's e-mail goes whatever any switch says (part 4).
 20. The app shows every switch as the API now keeps it, and the row's value says so. The choice is there the next time, on any phone.
-21. The app says "That did not go through. Try again." and the switch stays as it was.
+21. The app says "That didn’t work. Try again." and the switch stays as it was.
 
 ## Part 3: what a push says
 
@@ -184,7 +184,7 @@ flowchart TB
     s39(["Shows no Notices at all"])
     s40["Shows them first under Notices, newest first, each with Got it"]
     s43(["Takes the notice off home"])
-    s44["Says That did not go through. Try again.; the notice stays"]
+    s44["Keeps the notice and says That didn’t work. Try again."]
   end
   subgraph api["The API"]
     s35["Writes a notice that points at the warning or the shadow ban; an approved announcement writes one for everybody"]
@@ -214,17 +214,17 @@ flowchart TB
 ### Steps
 
 33. A moderator warns or shadow-bans the person, with a reason, in the moderation panel ([Moderation](moderation.md), [Report and block](report-and-block.md)). An automatic rule's shadow ban leaves no notice and no e-mail, whether a moderator keeps it or reverses it. A suspension and a ban leave no notice: they end the person's sessions and are said at the bank login, with their reason. After the sanction's answer the API also e-mails it once to a confirmed address of the person, in the language they read the terms in, whatever they chose in part 2: what it does and the same lines the notice or the bank login says. A lift and a second look send nothing.
-34. Separately, the night's count of invitations writes a notice for each invitation of the person's that counted, even one that earned nothing, and one for the invitation the person used, when it earned them a fish ([Inviting a friend](invitations.md)).
+34. Separately, the night's count of invitations writes a notice for each invitation of the person's that counted, even one that earned nothing, and one for the invitation the person used, when it earned them a flower ([Inviting a friend](invitations.md)).
 35. In the same step as the warning or the moderator's shadow ban, the API writes a notice that points at it; the approval of an announcement writes one for every account not erased ([Announcements](announcements.md)). A notice holds no words of its own but an announcement's: the app says it from its kind and what it points at. A warning or a shadow ban is a notice whatever the person chose for moderators' decisions in part 2.
 36. The person opens the app on home, or comes back to home from another screen.
 37. The API answers the person's newest notices, read or not, up to a ceiling the contract sets, an announcement's in the app's language: Finnish for Finnish and Stadi, Swedish where it was written in Swedish, English otherwise. A warning's and a shadow ban's carry their reason, a key and never words, and never staff's note. A warning or a shadow ban lifted since is left out.
 38. The app keeps the ones not read yet. Any: 40; none: 39.
 39. Home shows no Notices heading and no space for them. A read that fails is left out quietly: home does not fail for it.
-40. Home shows them under "Notices", before anything else it offers, newest first, each with its title, its sentence and Got it: "A warning from a moderator" ("A warning by itself changes nothing in how you use the app."); "Others don't see your profile for now" ("For now your profile is not shown to other people, and your likes and messages do not reach them."); each of these two followed by why and how to contest it: "Why:" and the reason, the section of the terms it rests on, "A moderator decided this." and "If you think we got this wrong, write to hello@kumpa.fi. Someone other than the person who decided will look at it again."; "An invitation of yours counted" ("Somebody you invited has finished their profile." and what it earned, as "You earned a fish." or "Thank you for inviting them."), never who was invited; "The invitation you used counted" ("The invitation earned you a fish."), never who invited them; or an announcement's own title and text. No badge and no count.
+40. Home shows them under "Notices", before anything else it offers, newest first, each with its title, its sentence and Got it: "A warning from a moderator" ("A warning by itself changes nothing in how you use the app."); "Others don't see your profile for now" ("For now your profile is not shown to other people, and your likes and messages do not reach them."); each of these two followed by why and how to contest it: "Why:" and the reason, the section of the terms it rests on, "A moderator decided this." and "If you think we got this wrong, write to hello@kumpa.fi. Someone other than the person who decided will look at it again."; "A friend used your invitation" ("Somebody you invited has finished their profile." and what it earned, as "You earned a flower." or "Thank you for inviting them."), never who was invited; "Your invitation reward" ("The invitation earned you a flower."), never who invited them; or an announcement's own title and text. No badge and no count.
 41. The person chooses Got it, a button.
 42. The API marks the notice read, once: the first time stands. One that is not the person's is refused. Marked: 43; not marked: 44.
 43. The app takes the notice off home. The person's data export still lists it, with when it was read.
-44. The app says "That did not go through. Try again." and the notice stays. Back to 41.
+44. The app says "That didn’t work. Try again." and the notice stays. Back to 41.
 
 ## Open
 
@@ -252,3 +252,4 @@ flowchart TB
 - 2026-11-17 (#715, PR #719): a moderator's shadow ban leaves a notice too, an automatic rule's none, and a warning's and a shadow ban's notice say why and how to contest it; every sanction staff applies is e-mailed once to a confirmed address whatever the switches say.
 - 2026-11-18 (#196): the Unsubscribe of an announcement's e-mail turns the Announcements switch off, as Settings would.
 - 2026-11-21 (#715, PR #742): a warning's and a shadow ban's notice say to write to hello@kumpa.fi to contest it.
+- 2026-12-25 (#55): the invitation to turn on notifications explains what stays off the lock screen.

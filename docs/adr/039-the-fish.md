@@ -32,7 +32,7 @@ The matching document of 7 October gave the round's forced places to "kielo send
 
 ## Open, the maintainer's
 
-1. The words in the app ("fish", "kala", "fisk"): the round screen's (#379), with the native review.
+1. Settled by #681 and #55. The app uses “flower”, “kukka” and “blomma”.
 2. A cap of fish per round, should fish ever crowd out ordinary likes (§ Consequences).
 
 ## History

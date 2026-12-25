@@ -76,12 +76,12 @@ describe("BreakScreen", () => {
     await show(<BreakScreen />);
     expect(screen.getByRole("heading", { name: "Take a break from Kumpa" })).toBeTruthy();
     for (const line of [
-      /leaves everybody's view/,
+      /will be hidden from everyone/,
       /signed out on every device/,
-      /brings you back/,
+      /Sign in with your bank to end your break/,
       // A break stops no clock: a waiting like can still run out (#97), a
       // quiet match is still put away (#100).
-      /a like waiting for you can run out, and a quiet conversation moves to Archived/,
+      /likes can expire and quiet conversations can move to Archived/,
     ]) {
       expect(screen.getByText(line)).toBeTruthy();
     }
@@ -89,7 +89,7 @@ describe("BreakScreen", () => {
     const drawn = screen.getAllByText(/./).map((node) => node.props.children);
     expect(drawn).toHaveLength(6);
     expect(drawn[0]).toBe("Take a break from Kumpa");
-    expect(drawn[1]).toMatch(/^Your profile leaves everybody's view/);
+    expect(drawn[1]).toMatch(/^Your profile will be hidden from everyone/);
     expect(drawn.slice(-2)).toEqual([UNDERSTAND, START]);
     expect(disabled(START)).toBe(true);
     expect(pressables(screen.toJSON() as HostNode).flatMap((node) => a11yProblems(node))).toEqual(

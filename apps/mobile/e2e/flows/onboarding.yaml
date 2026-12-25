@@ -34,7 +34,7 @@ name: A newcomer answers four questions before the bank, keeps them over a resta
 
 # The first screen: what Kumpa is and why the bank, with no legal text.
 - extendedWaitUntil:
-    visible: "A more confident start to dating|Varmempi alku deittailuun|En mer självsäker start på dejtandet"
+    visible: "A more confident start to dating|Varmempi alku deittailuun|Dejting som börjar med tillit"
     timeout: 15000
 - assertNotVisible: "Read the Terms of Use|Lue käyttöehdot|Läs användarvillkoren"
 - assertNotVisible: "Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
@@ -77,14 +77,14 @@ name: A newcomer answers four questions before the bank, keeps them over a resta
     visible: "How do you describe yourself\\?|Miten kuvailet itseäsi\\?|Hur beskriver du dig själv\\?"
     timeout: 15000
 - assertVisible: "Step 2 of 4|Vaihe 2 / 4|Steg 2 av 4"
-- assertVisible: "Yours to choose, not the bank's\\. This is shown on your card\\.|Sinun valintasi, ei pankin\\. Tämä näkyy kortillasi\\.|Ditt val, inte bankens\\. Det här visas på ditt kort\\."
+- assertVisible: "You choose what appears on your card\\. This information doesn’t come from your bank\\.|Valitset itse, mitä kortillasi näkyy\\. Tieto ei tule pankilta\\.|Du väljer själv vad som ska stå på kortet\\. Uppgiften kommer inte från banken\\."
 - tapOn: "Non-binary|Muunsukupuolinen|Icke-binär"
 - tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
-    visible: "A word for it, if you like|Sana sille, jos haluat|Ett ord för det, om du vill"
+    visible: "Would you like to describe your gender in more detail\\?|Haluatko kuvailla sukupuoltasi tarkemmin\\?|Vill du beskriva din könsidentitet med ett ord\\?"
     timeout: 15000
 - assertVisible: "Step 2 of 4|Vaihe 2 / 4|Steg 2 av 4"
-- assertVisible: "Shown on your card, never used for matching\\.|Näytetään kortillasi, ei koskaan käytetä yhdistämiseen\\.|Visas på ditt kort, används aldrig för matchning\\."
+- assertVisible: "Shown on your card, never used for matching\\.|Sana näkyy kortillasi\\. Se ei vaikuta seuranhakuun\\.|Ditt svar syns på kortet men används aldrig för matchning\\."
 # Under its seven whole-width rows (#581), near the screen's bottom edge.
 - scrollUntilVisible:
     element: "Skip|Ohita|Hoppa över"
@@ -95,13 +95,13 @@ name: A newcomer answers four questions before the bank, keeps them over a resta
 
 # 3 of 4: whom one seeks; nothing moves on before the article 9 consent on this screen.
 - extendedWaitUntil:
-    visible: "Whom are you looking for\\?|Ketä etsit\\?|Vem söker du\\?"
+    visible: "Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?"
     timeout: 15000
 - assertVisible: "Step 3 of 4|Vaihe 3 / 4|Steg 3 av 4"
-- assertVisible: "Nobody outside your choice is ever shown to you, and you are never shown to anyone who did not pick you\\.|Ketään valintasi ulkopuolelta ei koskaan näytetä sinulle, eikä sinua näytetä kenellekään, joka ei valinnut sinua\\.|Ingen utanför ditt val visas någonsin för dig, och du visas aldrig för någon som inte valde dig\\."
-- tapOn: "Anyone|Kenet tahansa|Vem som helst"
+- assertVisible: "You’ll only see people of the genders you choose\\. Your card is only shown to people looking for someone of your gender\\.|Näet vain niitä, joiden sukupuolen olet valinnut\\. Sinut näkevät vain ne, jotka ovat valinneet sinun sukupuolesi\\.|Du ser bara personer av de kön du valt\\. Du visas bara för personer som söker någon av ditt kön\\."
+- tapOn: "Anyone|Ketä tahansa|Vem som helst"
 - scrollUntilVisible:
-    element: "I consent to Kuutti ry storing whom I seek|Annan Kuutti ry:lle luvan tallentaa, kenen seuraa etsin|Jag samtycker till att Kuutti ry lagrar vem jag söker"
+    element: "I agree to Kuutti ry processing these sensitive answers|Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja|Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna"
     direction: DOWN
     centerElement: true
     timeout: 60000
@@ -111,8 +111,8 @@ name: A newcomer answers four questions before the bank, keeps them over a resta
 # A switch's text, to Maestro, is its value ("0" off, "1" on); its words are the
 # text's beside it. So the switch is the "0" right of them.
 - tapOn:
-    text: "0|(I consent to Kuutti ry storing whom I seek|Annan Kuutti ry:lle luvan tallentaa, kenen seuraa etsin|Jag samtycker till att Kuutti ry lagrar vem jag söker), off"
-    rightOf: "I consent to Kuutti ry storing whom I seek|Annan Kuutti ry:lle luvan tallentaa, kenen seuraa etsin|Jag samtycker till att Kuutti ry lagrar vem jag söker"
+    text: "0|(I agree to Kuutti ry processing these sensitive answers|Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja|Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna), off"
+    rightOf: "I agree to Kuutti ry processing these sensitive answers|Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja|Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna"
 - extendedWaitUntil:
     visible:
       text: "Continue|Jatka|Fortsätt"
@@ -142,12 +142,12 @@ name: A newcomer answers four questions before the bank, keeps them over a resta
 - assertVisible: "I already have an account|Minulla on jo tili|Jag har redan ett konto"
 - tapOn: "Continue where you left off|Jatka siitä, mihin jäit|Fortsätt där du slutade"
 - extendedWaitUntil:
-    visible: "Whom are you looking for\\?|Ketä etsit\\?|Vem söker du\\?"
+    visible: "Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?"
     timeout: 15000
 - assertVisible: "Step 3 of 4|Vaihe 3 / 4|Steg 3 av 4"
-- assertVisible: "✓ Anyone|✓ Kenet tahansa|✓ Vem som helst"
+- assertVisible: "✓ Anyone|✓ Ketä tahansa|✓ Vem som helst"
 - scrollUntilVisible:
-    element: "I consent to Kuutti ry storing whom I seek|Annan Kuutti ry:lle luvan tallentaa, kenen seuraa etsin|Jag samtycker till att Kuutti ry lagrar vem jag söker"
+    element: "I agree to Kuutti ry processing these sensitive answers|Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja|Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna"
     direction: DOWN
     centerElement: true
     timeout: 60000
@@ -155,8 +155,8 @@ name: A newcomer answers four questions before the bank, keeps them over a resta
     text: "Continue|Jatka|Fortsätt"
     enabled: false
 - tapOn:
-    text: "0|(I consent to Kuutti ry storing whom I seek|Annan Kuutti ry:lle luvan tallentaa, kenen seuraa etsin|Jag samtycker till att Kuutti ry lagrar vem jag söker), off"
-    rightOf: "I consent to Kuutti ry storing whom I seek|Annan Kuutti ry:lle luvan tallentaa, kenen seuraa etsin|Jag samtycker till att Kuutti ry lagrar vem jag söker"
+    text: "0|(I agree to Kuutti ry processing these sensitive answers|Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja|Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna), off"
+    rightOf: "I agree to Kuutti ry processing these sensitive answers|Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja|Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna"
 - extendedWaitUntil:
     visible:
       text: "Continue|Jatka|Fortsätt"
@@ -172,9 +172,9 @@ name: A newcomer answers four questions before the bank, keeps them over a resta
     visible: "Where do you live\\?|Missä asut\\?|Var bor du\\?"
     timeout: 15000
 - assertVisible: "Step 4 of 4|Vaihe 4 / 4|Steg 4 av 4"
-- assertNotVisible: "Whom are you looking for\\?|Ketä etsit\\?|Vem söker du\\?"
+- assertNotVisible: "Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?"
 # Both sentences here, where the digits are first asked for; Home keeps the second alone (#581).
-- assertVisible: "Your postal code tells Kumpa how far people are\\. Others see a town or your area by name, never the digits\\.|Postinumerostasi Kumpa tietää, kuinka kaukana ihmiset ovat\\. Muut näkevät kaupungin tai alueesi nimen, eivät koskaan numeroita\\.|Ditt postnummer berättar för Kumpa hur långt bort folk är\\. Andra ser en stad eller ditt område med namn, aldrig siffrorna\\."
+- assertVisible: "Kumpa uses your postal code to work out how far away people live\\. Others see your town or area by name\\. Your postal code stays private\\.|Kumpa arvioi etäisyydet postinumeron perusteella\\. Muut näkevät vain kaupungin tai alueen nimen\\.|Kumpa använder ditt postnummer för att beräkna avståndet till andra\\. De ser namnet på din ort eller ditt område, aldrig ditt postnummer\\."
 # Typed into a number field nothing focuses by itself, the area chosen from
 # the list under it. A row's label says the digits one at a time, so a row is
 # found by its name (ADR-061 §1).
@@ -189,8 +189,8 @@ name: A newcomer answers four questions before the bank, keeps them over a resta
 - extendedWaitUntil:
     visible: "Accept terms of use|Hyväksy käyttöehdot|Godkänn användarvillkoren"
     timeout: 15000
-- assertVisible: "To keep your answers.*|Tallentaaksesi vastauksesi.*|För att spara dina svar.*"
-- assertVisible: "Be respectful\\..*|Käyttäydy kunnioittavasti\\..*|Var respektfull\\..*"
+- assertVisible: "To save your answers, accept the terms and verify your identity with your bank\\..*|Vastauksesi tallentuvat, kun luot tilin\\..*|Skapa ett konto för att spara dina svar\\..*"
+- assertVisible: "Be respectful\\..*|Kohtele muita kunnioittavasti\\..*|Visa hänsyn\\..*"
 - assertNotVisible: "Step \\d+ of \\d+|Vaihe \\d+ / \\d+|Steg \\d+ av \\d+"
 - scrollUntilVisible:
     element: "Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
@@ -203,7 +203,7 @@ name: A newcomer answers four questions before the bank, keeps them over a resta
 - extendedWaitUntil:
     visible: "Identification|Tunnistautuminen|Identifiering"
     timeout: 15000
-- assertVisible: "Kumpa does not keep your name or your identity code from the bank\\..*|Kumpa ei tallenna pankilta saatua nimeäsi eikä henkilötunnustasi\\..*|Kumpa sparar inte ditt namn eller din personbeteckning från banken\\..*"
+- assertVisible: "Kumpa doesn’t store the name or personal identity code your bank provides\\..*|Kumpa ei tallenna pankilta saatua nimeäsi eikä henkilötunnustasi\\..*|Kumpa sparar inte ditt namn eller din personbeteckning från banken\\..*"
 # The bank's button, with nothing before it left to tap (before-sign-in.yaml).
 # One attempt at the bank, which carries the consent given above.
 - runFlow:
@@ -227,7 +227,7 @@ name: A newcomer answers four questions before the bank, keeps them over a resta
 # the card may show it or the town, and the filled one says which it will,
 # with no line to say it again (ADR-061 §3, #581).
 - extendedWaitUntil:
-    visible: "What should your card show\\?|Mitä korttisi näyttää\\?|Vad ska ditt kort visa\\?"
+    visible: "What should your card show\\?|Mitä haluat näyttää kortillasi\\?|Vad ska ditt kort visa\\?"
     timeout: 15000
 - assertNotVisible: "What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?"
 - assertNotVisible: "Step \\d+ of \\d+|Vaihe \\d+ / \\d+|Steg \\d+ av \\d+"
@@ -242,28 +242,28 @@ name: A newcomer answers four questions before the bank, keeps them over a resta
 
 # The ages start five years either side of 26 and move by buttons.
 - extendedWaitUntil:
-    visible: "What ages\\?|Minkä ikäisiä\\?|Vilka åldrar\\?"
+    visible: "What age range\\?|Minkä ikäisiä\\?|Vilka åldrar\\?"
     timeout: 15000
 - assertVisible: "21"
 - assertVisible: "31"
-- tapOn: "Oldest, one year older|Vanhin, vuotta vanhempi|Äldsta, ett år äldre"
-- tapOn: "Oldest, one year older|Vanhin, vuotta vanhempi|Äldsta, ett år äldre"
+- tapOn: "Oldest, one year older|Vanhin, vuotta vanhempi|Höj den högsta åldern med ett år"
+- tapOn: "Oldest, one year older|Vanhin, vuotta vanhempi|Höj den högsta åldern med ett år"
 - assertVisible: "33"
 - tapOn: "Continue|Jatka|Fortsätt"
 
 # The intent. Closed here and opened again: the screen's memory is gone, the
 # ages were saved on leaving their screen, and the code is not offered again.
 - extendedWaitUntil:
-    visible: "What are you here for\\?|Mitä etsit täältä\\?|Vad är du här för\\?"
+    visible: "What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?"
     timeout: 15000
 - stopApp
 - runFlow: ../common/open-app.yaml
 - extendedWaitUntil:
-    visible: "What are you here for\\?|Mitä etsit täältä\\?|Vad är du här för\\?"
+    visible: "What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?"
     timeout: 15000
-- assertNotVisible: "What ages\\?|Minkä ikäisiä\\?|Vilka åldrar\\?"
+- assertNotVisible: "What age range\\?|Minkä ikäisiä\\?|Vilka åldrar\\?"
 - assertNotVisible: "Did a friend invite you\\?|Kutsuiko ystävä sinut\\?|Bjöd en vän in dig\\?"
-- assertVisible: "You're shown only to people who want the same thing\\.|Sinut näytetään vain niille, jotka haluavat samaa\\.|Du visas bara för dem som vill samma sak\\."
+- assertVisible: "You're shown only to people who want the same thing\\.|Sinut näkevät vain ne, jotka etsivät samaa kuin sinä\\.|Du visas bara för dem som vill samma sak\\."
 # A whole-width row, whose name carries the tick (#581).
 - tapOn: "Something long-term|Jotain pitkäaikaista|Något långvarigt"
 - assertVisible: "✓ Something long-term|✓ Jotain pitkäaikaista|✓ Något långvarigt"
@@ -277,7 +277,7 @@ name: A newcomer answers four questions before the bank, keeps them over a resta
     visible: "Two photos of you|Kaksi kuvaa sinusta|Två bilder på dig"
     timeout: 15000
 - assertNotVisible: "Step \\d+ of \\d+|Vaihe \\d+ / \\d+|Steg \\d+ av \\d+"
-- assertVisible: "Profiles with a face photo get seen\\.|Profiilit, joissa on kasvokuva, tulevat nähdyiksi\\.|Profiler med en ansiktsbild blir sedda\\."
+- assertVisible: "A photo that shows your face helps people notice your profile\\.|Kasvokuva auttaa muita huomaamaan profiilisi\\.|När ditt ansikte syns på bilden är det lättare att lägga märke till din profil\\."
 - assertNotVisible: "Your photos|Kuvasi|Dina foton|Add photos|Lisää kuvia|Lägg till bilder|Done|Valmis|Klar"
 # Add a photo opens once the list is read.
 - extendedWaitUntil:
@@ -338,7 +338,7 @@ name: A newcomer answers four questions before the bank, keeps them over a resta
 - extendedWaitUntil:
     visible: "Profile ready!|Profiili valmis!|Profilen klar!"
     timeout: 15000
-- assertVisible: "Nicely done\\. That was the hard part\\.|Hienoa\\. Se oli se työläin osa\\.|Snyggt\\. Det där var den jobbiga delen\\."
+- assertVisible: "Nicely done\\. That was the hard part\\.|Hienoa, nyt työläin osuus on ohi\\.|Snyggt jobbat\\. Nu är det svåraste gjort\\."
 - tapOn: "Continue|Jatka|Fortsätt"
 
 # The offer of a fuller profile, once and with a way to go on (#681): no bio
@@ -346,7 +346,7 @@ name: A newcomer answers four questions before the bank, keeps them over a resta
 - extendedWaitUntil:
     visible: "Finish your profile|Viimeistele profiilisi|Gör klart din profil"
     timeout: 15000
-- assertVisible: "A fuller profile brings much better suggestions\\..*|Täydempi profiili tuo paljon parempia ehdotuksia\\..*|En fylligare profil ger mycket bättre förslag\\..*"
+- assertVisible: "A fuller profile helps Kumpa suggest people to meet\\..*|Mitä enemmän kerrot itsestäsi, sitä paremmin ehdotukset sopivat sinulle\\..*|Ju mer du berättar, desto bättre blir förslagen\\..*"
 - assertVisible: "Finish my profile|Viimeistele profiilini|Gör klart min profil"
 - assertNotVisible: "A few words|Muutama sana|Några ord"
 - tapOn: "Not now|Ei nyt|Inte nu"
@@ -356,5 +356,5 @@ name: A newcomer answers four questions before the bank, keeps them over a resta
 - extendedWaitUntil:
     visible: "People on Kumpa|Ihmiset Kumpa-sovelluksessa|Människor på Kumpa"
     timeout: 15000
-- assertVisible: "Matching opens for finished profiles\\. Yours still lacks something\\.|Seuranhaku avautuu valmiille profiileille\\. Sinun profiilistasi puuttuu vielä jotakin\\.|Matchningen öppnar för färdiga profiler\\. I din saknas ännu något\\."
+- assertVisible: "Complete your profile before you start matching\\.|Seuranhaku avautuu valmiille profiileille\\. Sinun profiilistasi puuttuu vielä jotakin\\.|Din profil behöver vara klar för att du ska kunna matcha med andra\\. Något saknas ännu\\."
 - assertNotVisible: "Finish your profile|Viimeistele profiilisi|Gör klart din profil"

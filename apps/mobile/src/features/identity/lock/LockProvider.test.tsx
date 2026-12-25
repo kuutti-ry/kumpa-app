@@ -36,7 +36,7 @@ const auth = jest.requireMock("expo-local-authentication") as {
 
 const LOCKED = "Kumpa is locked";
 const FIELD = "Your Kumpa passcode";
-const BANK = "Sign in with the bank instead";
+const BANK = "Sign in with your bank instead";
 const CODE = "246810";
 const MINUTE = 60_000;
 
@@ -702,7 +702,7 @@ describe("the phone's face or fingerprint on the lock", () => {
     expect(screen.getByText(LOCKED)).toBeTruthy();
     expect(
       screen.getByText(
-        "The phone has paused face unlock after too many tries. Lock the phone and open it with its own code, then try again.",
+        "Face unlock is temporarily disabled after too many attempts. Lock your phone, unlock it with your phone’s own code, then try again.",
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/did not unlock/)).toBeNull();

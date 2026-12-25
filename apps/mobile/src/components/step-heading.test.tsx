@@ -17,7 +17,7 @@ jest.mock("nativewind", () => ({
 
 const store = (SecureStore as unknown as { __store: Map<string, string> }).__store;
 const LOOK = "kuutti.preference.look";
-const QUESTION = "Whom are you looking for?";
+const QUESTION = "Who are you looking for?";
 
 type HostNode = { type?: string; props?: Record<string, unknown>; children?: unknown };
 

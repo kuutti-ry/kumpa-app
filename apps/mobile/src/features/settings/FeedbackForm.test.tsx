@@ -79,7 +79,7 @@ describe("the feedback form, under its row in Settings (#511)", () => {
     // Who sees it cannot be seen, and that there is no reply channel (#581).
     expect(
       screen.getByText(
-        "The moderators see that it came from your account; nobody else does. Nobody is mailed.",
+        "Only moderators can see which account sent this feedback. No e-mail is sent.",
       ),
     ).toBeTruthy();
     // The field's name is in sight too, not only for a screen reader.
@@ -166,15 +166,13 @@ describe("the feedback form, under its row in Settings (#511)", () => {
     await press("Send");
     await waitFor(() =>
       expect(
-        screen.getByText("That is enough for today. You can try again after midnight."),
+        screen.getByText("You’ve reached today’s limit. Try again after midnight."),
       ).toBeTruthy(),
     );
     expect(screen.getByLabelText("Your feedback").props.value).toBe("The onboarding was quick.");
     status = 500;
     await press("Send");
-    await waitFor(() =>
-      expect(screen.getByText("That did not go through. Try again.")).toBeTruthy(),
-    );
+    await waitFor(() => expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy());
     expect(screen.queryByRole("heading", { name: "Thank you" })).toBeNull();
     // No thanks is said for what did not go.
     expect(words(AccessibilityInfo.announceForAccessibilityWithOptions)).not.toContain("Thank you");

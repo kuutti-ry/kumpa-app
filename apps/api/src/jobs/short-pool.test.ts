@@ -1442,7 +1442,7 @@ describe("the routes' edges", () => {
         field: "smoking",
         fieldInWords: "Smoking",
         kind: "unanswered",
-        kindInWords: "Let through people who did not answer it, for the day",
+        kindInWords: "For one day, included people who skipped this question",
         at: NOON.toISOString(),
       },
     ]);

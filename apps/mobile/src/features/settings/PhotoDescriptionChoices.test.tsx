@@ -71,11 +71,13 @@ describe("the photo descriptions' choices", () => {
     await renderWithTheme(<PhotoDescriptionChoices />);
     expect(await screen.findByRole("switch", { name: "Näytä kuvien alla" })).toBeTruthy();
     expect(screen.getByRole("switch", { name: "Kasvot" })).toBeTruthy();
-    expect(screen.getByText("Kuvaus on automaattinen ja voi olla väärässä.")).toBeTruthy();
+    expect(screen.getByText("Automaattinen kuvaus voi sisältää virheitä.")).toBeTruthy();
     store.set("kuutti.preference.locale", "sv");
     await renderWithTheme(<PhotoDescriptionChoices />);
     expect(await screen.findByRole("switch", { name: "Visa under fotona" })).toBeTruthy();
     expect(screen.getByRole("switch", { name: "Aktivitet och föremål" })).toBeTruthy();
-    expect(screen.getByText("Beskrivningen är automatisk och kan ha fel.")).toBeTruthy();
+    expect(
+      screen.getByText("Bildbeskrivningen skapas automatiskt och kan innehålla fel."),
+    ).toBeTruthy();
   });
 });

@@ -56,20 +56,20 @@ name: A report from a conversation takes it from the reporter's list, and the ot
 # that they get a copy of the whole conversation, the reporter's own messages
 # and photos included.
 - extendedWaitUntil:
-    visible: "The report points the moderators to this photo\\.|Ilmoitus ohjaa moderaattorit tähän kuvaan\\.|Anmälan pekar ut det här fotot för moderatorerna\\."
+    visible: "The report points the moderators to this photo\\.|Ilmoitus ohjaa moderaattorit tähän kuvaan\\.|Moderatorerna ser vilket foto du anmäler\\."
     timeout: 15000
-- assertVisible: "The moderators get a copy of this whole conversation, your own messages and photos included, and keep it for twelve months\\.|Moderaattorit saavat kopion tästä koko keskustelusta, myös omista viesteistäsi ja kuvistasi, ja säilyttävät sen kaksitoista kuukautta\\.|Moderatorerna får en kopia av hela det här samtalet, även dina egna meddelanden och bilder, och sparar den i tolv månader\\."
-- tapOn: "Harassing, threatening or hateful|Häiritsevä, uhkaava tai vihamielinen|Trakasserande, hotfull eller hatisk"
+- assertVisible: "The moderators get a copy of this whole conversation, your own messages and photos included, and keep it for twelve months\\.|Moderaattorit saavat kopion koko keskustelusta, myös sinun viesteistäsi ja kuvistasi\\. Kopiota säilytetään 12 kuukautta\\.|Moderatorerna får en kopia av hela det här samtalet, även dina egna meddelanden och bilder, och sparar den i tolv månader\\."
+- tapOn: "Harassing, threatening or hateful|Häiritsevä, uhkaava tai vihamielinen|Trakasserier, hot eller hat"
 # The note's field is the last in the dialog, below its label, which is also
 # its name, and above Send report, which the reason has enabled: tapped
 # between the two. Letters only, as the stories' lines are.
 - scrollUntilVisible:
-    element: "Anything the moderators should know \\(optional, up to 500 characters\\)|Mitä moderaattoreiden pitäisi tietää \\(vapaaehtoinen, enintään 500 merkkiä\\)|Något moderatorerna bör veta \\(valfritt, högst 500 tecken\\)"
+    element: "Anything the moderators should know \\(optional, up to 500 characters\\)|Mitä muuta moderaattorien olisi hyvä tietää\\? \\(Vapaaehtoinen, enintään 500 merkkiä\\)|Något moderatorerna bör veta \\(valfritt, högst 500 tecken\\)"
     direction: DOWN
     centerElement: true
     timeout: 60000
 - tapOn:
-    below: "Anything the moderators should know \\(optional, up to 500 characters\\)|Mitä moderaattoreiden pitäisi tietää \\(vapaaehtoinen, enintään 500 merkkiä\\)|Något moderatorerna bör veta \\(valfritt, högst 500 tecken\\)"
+    below: "Anything the moderators should know \\(optional, up to 500 characters\\)|Mitä muuta moderaattorien olisi hyvä tietää\\? \\(Vapaaehtoinen, enintään 500 merkkiä\\)|Något moderatorerna bör veta \\(valfritt, högst 500 tecken\\)"
     above: "Send report|Lähetä ilmoitus|Skicka anmälan"
 - inputText: "Kysyy aina kotiosoitettani"
 # The dialog keeps the focused field in sight just above the keyboard, its
@@ -81,12 +81,12 @@ name: A report from a conversation takes it from the reporter's list, and the ot
 # the label above what was typed, matched by its last word, which the
 # keyboard never corrects.
 - tapOn:
-    text: "Anything the moderators should know \\(optional, up to 500 characters\\)|Mitä moderaattoreiden pitäisi tietää \\(vapaaehtoinen, enintään 500 merkkiä\\)|Något moderatorerna bör veta \\(valfritt, högst 500 tecken\\)"
+    text: "Anything the moderators should know \\(optional, up to 500 characters\\)|Mitä muuta moderaattorien olisi hyvä tietää\\? \\(Vapaaehtoinen, enintään 500 merkkiä\\)|Något moderatorerna bör veta \\(valfritt, högst 500 tecken\\)"
     above: "(.* )?kotiosoitettani"
 - tapOn: "Send report|Lähetä ilmoitus|Skicka anmälan"
 # Back on the list, from the photo too: thanked, and the conversation is gone from it.
 - extendedWaitUntil:
-    visible: "Thank you\\. A moderator will look at it\\.|Kiitos\\. Moderaattori katsoo ilmoituksen\\.|Tack\\. En moderator tittar på anmälan\\."
+    visible: "Thank you\\. A moderator will look at it\\.|Kiitos\\. Moderaattori käsittelee ilmoituksesi\\.|Tack\\. En moderator tittar på anmälan\\."
     timeout: 15000
 - assertVisible: "No conversations yet\\.|Ei vielä keskusteluja\\.|Inga samtal än\\."
 - assertNotVisible: "Emmi, \\d+, .*"
@@ -130,6 +130,6 @@ name: A report from a conversation takes it from the reporter's list, and the ot
 - tapOn: "A fake profile, or someone else's photos|Valeprofiili tai jonkun muun kuvat|Falsk profil eller någon annans bilder"
 - tapOn: "Send report|Lähetä ilmoitus|Skicka anmälan"
 - extendedWaitUntil:
-    visible: "Thank you\\. A moderator will look at it\\.|Kiitos\\. Moderaattori katsoo ilmoituksen\\.|Tack\\. En moderator tittar på anmälan\\."
+    visible: "Thank you\\. A moderator will look at it\\.|Kiitos\\. Moderaattori käsittelee ilmoituksesi\\.|Tack\\. En moderator tittar på anmälan\\."
     timeout: 15000
 - assertVisible: "No conversations yet\\.|Ei vielä keskusteluja\\.|Inga samtal än\\."

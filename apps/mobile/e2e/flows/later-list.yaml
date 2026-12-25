@@ -29,7 +29,7 @@ name: Later puts the person on a Later list only they see, the list opens the ca
 - waitForAnimationToEnd
 - tapOn: "(Katja|Minna|Riikka), \\d+"
 - extendedWaitUntil:
-    visible: "You left this person for later\\. You can change that until midnight\\.|Jätit tämän henkilön myöhemmäksi\\. Voit muuttaa sitä keskiyöhön asti\\.|Du lämnade den här personen till senare\\. Du kan ändra det fram till midnatt\\."
+    visible: "You left this person for later\\. You can change that until midnight\\.|Jätit tämän henkilön myöhemmäksi\\. Voit muuttaa valintaasi keskiyöhön asti\\.|Du sparade den här personen till senare\\. Du kan ändra det fram till midnatt\\."
     timeout: 15000
 - waitForAnimationToEnd
 # The flower decides the card, and the way back to the list is all that stands
@@ -38,7 +38,7 @@ name: Later puts the person on a Later list only they see, the list opens the ca
 - extendedWaitUntil:
     notVisible: "Send a flower|Lähetä kukka|Skicka en blomma"
     timeout: 15000
-- assertNotVisible: "You left this person for later\\. You can change that until midnight\\.|Jätit tämän henkilön myöhemmäksi\\. Voit muuttaa sitä keskiyöhön asti\\.|Du lämnade den här personen till senare\\. Du kan ändra det fram till midnatt\\."
+- assertNotVisible: "You left this person for later\\. You can change that until midnight\\.|Jätit tämän henkilön myöhemmäksi\\. Voit muuttaa valintaasi keskiyöhön asti\\.|Du sparade den här personen till senare\\. Du kan ändra det fram till midnatt\\."
 - tapOn: "Back to Later list|Takaisin Myöhemmin-listaan|Tillbaka till Senare-listan"
 - extendedWaitUntil:
     visible: "Nobody here right now\\.|Täällä ei ole nyt ketään\\.|Ingen här just nu\\."
@@ -46,7 +46,7 @@ name: Later puts the person on a Later list only they see, the list opens the ca
 - tapOn: "Back to home|Takaisin alkuun|Tillbaka till start"
 # Home as it was: something going is waited for (README).
 - extendedWaitUntil:
-    visible: "See people|Katso ihmisiä|Se människor"
+    visible: "See people|Katso ihmisiä|Se profiler"
     timeout: 15000
 - extendedWaitUntil:
     notVisible: "Later list|Myöhemmin-lista|Senare-listan"

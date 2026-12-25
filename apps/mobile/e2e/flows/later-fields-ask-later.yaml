@@ -13,7 +13,7 @@ name: Fill in the rest walks the unanswered fields in order, and Ask me later wr
 - runFlow: ../common/sign-in.yaml
 - openLink: fi.kumpa://profile
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunderna)(, .*)?"
+    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
     timeout: 15000
 - waitForAnimationToEnd
 - scrollUntilVisible:
@@ -27,7 +27,7 @@ name: Fill in the rest walks the unanswered fields in order, and Ask me later wr
     timeout: 15000
 - assertVisible: "9 of 16 answered|9 / 16 vastattu|9 av 16 besvarade"
 # The first question says the one thing the screen cannot: the card (#581).
-- assertVisible: "Every answer is on your card only when you give it\\.|Jokainen vastaus näkyy kortillasi vain, jos annat sen\\.|Varje svar syns på ditt kort bara om du ger det\\."
+- assertVisible: "If you skip a question, it won’t appear on your card\\.|Kortillasi näkyvät vain ne tiedot, jotka itse annat\\.|Bara frågor du själv svarar på kan synas på kortet\\."
 # Her smoking is answered and other nicotine is not: the screen asks only the half still open (#616).
 - scrollUntilVisible:
     element: "Other nicotine|Muu nikotiini|Annat nikotin"
@@ -41,7 +41,7 @@ name: Fill in the rest walks the unanswered fields in order, and Ask me later wr
     timeout: 60000
 - tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
 - extendedWaitUntil:
-    visible: "Drugs, your attitude|Suhtautuminen huumeisiin|Inställning till droger"
+    visible: "Views on drug use|Suhtautuminen huumeisiin|Inställning till droger"
     timeout: 15000
 - tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
 - extendedWaitUntil:
@@ -53,7 +53,7 @@ name: Fill in the rest walks the unanswered fields in order, and Ask me later wr
     timeout: 15000
 - tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
 - extendedWaitUntil:
-    visible: "Parties you could vote for|Puolueet, joita voisit äänestää|Partier du kunde rösta på"
+    visible: "Parties you could vote for|Puolueet, joita voisit äänestää|Partier du kan tänka dig att rösta på"
     timeout: 15000
 - scrollUntilVisible:
     element: "Ask me later|Kysy myöhemmin|Fråga mig senare"

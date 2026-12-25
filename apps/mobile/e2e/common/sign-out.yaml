@@ -22,13 +22,13 @@ appId: fi.kumpa
       # title, which is no button, closes the keyboard over the way out (README).
       - tapOn: "Kumpa is locked|Kumpa on lukittu|Kumpa är låst"
       - scrollUntilVisible:
-          element: "Sign in with the bank instead|Kirjaudu mieluummin pankkitunnuksilla|Logga in med banken i stället"
+          element: "Sign in with your bank instead|Kirjaudu mieluummin pankkitunnuksilla|Logga in med bankkoder i stället"
           direction: DOWN
           centerElement: true
           timeout: 60000
-      - tapOn: "Sign in with the bank instead|Kirjaudu mieluummin pankkitunnuksilla|Logga in med banken i stället"
+      - tapOn: "Sign in with your bank instead|Kirjaudu mieluummin pankkitunnuksilla|Logga in med bankkoder i stället"
       - extendedWaitUntil:
-          visible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med din bank|I already have an account|Minulla on jo tili|Jag har redan ett konto"
+          visible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med bankkoder|I already have an account|Minulla on jo tili|Jag har redan ett konto"
           timeout: 15000
 # Signed in: home, or an onboarding step, known by its heading, none numbered
 # after the bank (#581, #681). The welcome step is the terms screen before the
@@ -36,7 +36,7 @@ appId: fi.kumpa
 # the terms, so Accept terms of use here is the welcome step.
 - runFlow:
     when:
-      visible: "Your profile|Profiilisi|Din profil|What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?|How do you describe yourself\\?|Miten kuvailet itseäsi\\?|Hur beskriver du dig själv\\?|Whom are you looking for\\?|Ketä etsit\\?|Vem söker du\\?|Where do you live\\?|Missä asut\\?|Var bor du\\?|What should your card show\\?|Mitä korttisi näyttää\\?|Vad ska ditt kort visa\\?|On your card: .*|Kortillasi: .*|På ditt kort: .*|What ages\\?|Minkä ikäisiä\\?|Vilka åldrar\\?|What are you here for\\?|Mitä etsit täältä\\?|Vad är du här för\\?|Two photos of you|Kaksi kuvaa sinusta|Två bilder på dig|Finish your profile|Viimeistele profiilisi|Gör klart din profil|Did a friend invite you\\?|Kutsuiko ystävä sinut\\?|Bjöd en vän in dig\\?|Accept terms of use|Hyväksy käyttöehdot|Godkänn användarvillkoren"
+      visible: "Your profile|Profiilisi|Din profil|What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?|How do you describe yourself\\?|Miten kuvailet itseäsi\\?|Hur beskriver du dig själv\\?|Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?|Where do you live\\?|Missä asut\\?|Var bor du\\?|What should your card show\\?|Mitä haluat näyttää kortillasi\\?|Vad ska ditt kort visa\\?|On your card: .*|Kortillasi: .*|På ditt kort: .*|What age range\\?|Minkä ikäisiä\\?|Vilka åldrar\\?|What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?|Two photos of you|Kaksi kuvaa sinusta|Två bilder på dig|Finish your profile|Viimeistele profiilisi|Gör klart din profil|Did a friend invite you\\?|Kutsuiko ystävä sinut\\?|Bjöd en vän in dig\\?|Accept terms of use|Hyväksy käyttöehdot|Godkänn användarvillkoren"
     commands:
       # Logging out opens under its row (#511), by a link that names it rather
       # than a scroll to it: a swipe through Settings could pass over its row
@@ -71,7 +71,7 @@ appId: fi.kumpa
       # on its first screen (#681), which bank-login.yaml goes through.
       - openLink: fi.kumpa://
       - extendedWaitUntil:
-          visible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med din bank|I already have an account|Minulla on jo tili|Jag har redan ett konto"
+          visible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med bankkoder|I already have an account|Minulla on jo tili|Jag har redan ett konto"
           timeout: 15000
 # The test environment (#560, ADR-081), which the lock's flow leaves this phone
 # turned to if it stops half-way: left by its own button on the signed-out

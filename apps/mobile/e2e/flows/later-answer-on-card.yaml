@@ -14,7 +14,7 @@ name: A party and a star sign saved on their screens show on the card, and clear
 # Two parties: chosen and saved.
 - openLink: fi.kumpa://profile/later/politics
 - extendedWaitUntil:
-    visible: "Parties you could vote for|Puolueet, joita voisit äänestää|Partier du kunde rösta på"
+    visible: "Parties you could vote for|Puolueet, joita voisit äänestää|Partier du kan tänka dig att rösta på"
     timeout: 15000
 - waitForAnimationToEnd
 - tapOn: "Centre Party|Keskusta|Centern"

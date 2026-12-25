@@ -40,7 +40,7 @@ flowchart TB
   subgraph app["The app"]
     s1(["Home, with nothing open in onboarding"])
     s2["The matching card asks whether matching is open for the person, whenever home or the app comes to the front"]
-    s4["Matching opens for finished profiles. Yours still lacks something., over what the profile lacks, with Your profile"]
+    s4["Complete your profile before you start matching. Lists what is missing and offers Your profile"]
     s7["Your profile is finished. Matching has not opened yet."]
     s9["Matching is open for you., with See people, Later list while it shows somebody, and once the offer of notifications"]
     s11["People on Kumpa: reads the counter with the person's session, when home opens"]
@@ -48,7 +48,7 @@ flowchart TB
     s14["Kumpa is just getting started."]
     s15{"Can the bar be said too?"}
     s16["N people have completed their profiles."]
-    s17["N people have completed their profiles and are looking for:, over the bar and its three shares"]
+    s17["Shows the number of completed profiles and the three shares: men, men and women, women"]
   end
   subgraph api["The API"]
     s3{"Profile and onboarding complete, in good standing?"}
@@ -79,14 +79,14 @@ flowchart TB
 ### Steps
 
 1. The person has finished onboarding (see [Onboarding](onboarding.md)), or opens the app with nothing open there. Home shows "Kumpa", any notices first, then what there is to do: the matching card, "Your profile", which stands on the matching card itself while the profile lacks something (step 4), and "Conversations"; and last the card "People on Kumpa", so that numbers nobody acts on come after the one thing to do.
-2. The matching card asks the API whether matching is open for the person whenever home comes to the front and whenever the app comes back to the foreground, so a person whose photos were approved meanwhile, or for whom an admin opened matching with the app in a pocket, sees the new answer. What it knew stays on screen until the answer is there; with nothing yet it says "Loading…", and a read that fails says why, with Try again. Each of its sentences says Matching, so the card has no heading of its own.
+2. The matching card asks the API whether matching is open for the person whenever home comes to the front and whenever the app comes back to the foreground, so a person whose photos were approved meanwhile, or for whom an admin opened matching with the app in a pocket, sees the new answer. What it knew stays on screen until the answer is there; with nothing yet it says "Loading…", and a read that fails says why, with Try again. The card has no separate heading.
 3. Is the person complete? Only an account in good standing, active, with every answer of onboarding (the gender, whom they seek with the sensitive-answers consent of the current wording, the age window, the intent, and a home the list of places knows), the terms and the privacy summary in their current wording, and a finished profile, whose photos must be approved. It is read whenever asked and kept nowhere, so nothing about it waits for a count. A shadow-banned account reads like an active one, so the ban shows to nobody. No: 4. Yes: 6.
-4. "Matching opens for finished profiles. Yours still lacks something." Under it the card says what the profile lacks, a line each in the words of "Your profile" ([Profile](profile.md)), read from the profile only while the card says this; most often "At least 2 approved photos", while the photos still wait for the check or for a moderator. Then "Your profile", the way there, as the card's one thing to do. The gate's answer has no number: the photos line's is the profile's minimum. When the profile cannot be read, or names nothing missing, the sentence stands alone over the button.
+4. "Complete your profile before you start matching." Under it the card says what the profile lacks, a line each in the words of "Your profile" ([Profile](profile.md)), read from the profile only while the card says this; most often "At least 2 approved photos", while the photos still wait for the check or for a moderator. Then "Your profile", the way there, as the card's one thing to do. The gate's answer has no number: the photos line's is the profile's minimum. When the profile cannot be read, or names nothing missing, the sentence stands alone over the button.
 5. The person finishes the profile: see [Profile](profile.md) and [Photos](photos.md). The card asks again when home next comes to the front, and says the new answer at once: nothing waits for the night. The same holds after whatever makes a person incomplete again, a photo refused or taken down, a consent withdrawn or a new wording of one: home sends them back to onboarding while a step there is open, and matching is open for them again the moment they are complete.
 6. Has an admin opened matching? There is one switch, for the whole country (part 2). No: 7. Yes: 9.
 7. "Your profile is finished. Matching has not opened yet." Nothing a person does opens it, and no count, share or night does.
 8. Until an admin opens matching, asking again changes nothing the card says: part 2.
-9. "Matching is open for you.", and under it "See people", the way to the queue; under that "Later list" while the Later list shows somebody, somebody on it whom it leaves out now not counting ([the queue](queue.md), part 4); and once, while this phone has not been asked, the offer of notifications, "Shall Kumpa tell you?", with "Allow notifications" and "No thanks" of equal weight: see [Notifications and notices](notifications.md). Either answer is kept on the phone, and the offer never comes back.
+9. "Matching is open for you.", and under it "See people", the way to the queue; under that "Later list" while the Later list shows somebody, somebody on it whom it leaves out now not counting ([the queue](queue.md), part 4); and once, while this phone has not been asked, the offer of notifications, "Get notifications from Kumpa?", with "Allow notifications" and "No thanks" of equal weight: see [Notifications and notices](notifications.md). Either answer is kept on the phone, and the offer never comes back.
 10. The person chooses "See people": see [the queue](queue.md).
 11. "People on Kumpa", the last card on home: when home opens, the app reads the counter with the person's session. While it reads the card says "Loading…", and a read that fails says why, with Try again.
 12. The API serves what the night's figures allow it to say (part 3), the same for everybody and naming nobody: the number of finished profiles, said only where at least `pond_counter_k` people stand behind it, a threshold the panel may raise above a floor in code but never lower. For the person's own session it adds the shares of whom those people seek; the public site reads the same number with no session and hears no shares.
@@ -94,7 +94,7 @@ flowchart TB
 14. "Kumpa is just getting started." No number, and nothing says that a profile still being finished exists.
 15. The bar is said only when each of its three bands holds at least `pond_counter_k` people; one band under it hides the whole bar, since two shares would give the third. Yes: 17. No: 16.
 16. "N people have completed their profiles."
-17. "N people have completed their profiles and are looking for:", and right under it one continuous bar in colours: those who seek men at one end, those who seek women at the other, those who seek both in the middle, with no gap or split between them. Under the bar, in its order, each band's share beside a swatch of its colour, "N % men", "N % everyone" and "N % women": the words and the order carry the meaning, never the colour alone, and a screen reader hears the three in one sentence. The shares move in steps, never by one, each at least one step and together a hundred. Whether somebody also seeks non-binary people moves no band, and somebody who seeks neither men nor women is in the number and in no band.
+17. "N people have completed their profiles and are looking for:", and right under it one continuous bar in colours: those who seek men at one end, those who seek women at the other, those who seek both in the middle, with no gap or split between them. Under the bar, in its order, each band's share beside a swatch of its colour, "N % men", "N % men and women" and "N % women": the words and the order carry the meaning, never the colour alone, and a screen reader reads the whole bar as one item. The shares move in steps, never by one, each at least one step and together a hundred. Whether somebody also seeks non-binary people moves no band, and somebody who seeks neither men nor women is in the number and in no band.
 
 ## Part 2: an admin opens or closes matching
 
@@ -218,3 +218,4 @@ flowchart TB
 - 2026-11-18 (#681): "Starred" is "Later list", the list Later puts people on.
 - 2026-11-19 (#681): a finished profile needs no words, so somebody with a name, the approved photos, whom they seek and the ages is complete without a bio or an answered question, and is counted.
 - 2026-11-26 (#745): while the profile lacks something, the matching card says what, a line each in the profile's words, and "Your profile" moves onto it, as its one thing to do.
+- 2026-12-25 (#55): the middle band names people looking for both men and women.

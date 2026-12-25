@@ -4,6 +4,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-
 import { useLocales } from "expo-localization";
 import * as SecureStore from "expo-secure-store";
 import { DeviceEventEmitter, Linking, Platform, StyleSheet } from "react-native";
+import { LanguageChoices } from "@/components/LanguageChoices";
 import { LegalSummary } from "@/features/identity";
 import { apiBaseUrl } from "@/lib/api-url";
 import { clearSession, currentSession, saveSession } from "@/lib/session";
@@ -11,7 +12,6 @@ import { noProblems } from "@/test/a11y";
 import { expectPinnedHeader } from "@/test/layout";
 import { renderWithTheme } from "@/test/render";
 import { DeviceActions } from "./DeviceActions";
-import { LanguageChoices } from "./LanguageChoices";
 import { LicensesScreen } from "./LicensesScreen";
 import { LicenseTextsScreen } from "./LicenseTextsScreen";
 import { LICENCES, type LicenceList } from "./licences";
@@ -765,7 +765,9 @@ describe("the account's rows", () => {
     await settingsWith("email", tokens.sessionId);
     expect(await screen.findByRole("button", { name: "Send a confirmation code" })).toBeTruthy();
     expect(screen.queryByText("A way to stay in touch")).toBeNull();
-    expect(screen.getByText(/^Optional\. A way for Kumpa to reach you/)).toBeTruthy();
+    expect(
+      screen.getByText(/^Your e-mail address is optional\. Other members can’t see it/),
+    ).toBeTruthy();
     // The field's name is in sight, not only for a screen reader.
     expect(screen.getByText("E-mail address")).toBeTruthy();
     noProblems();
@@ -802,7 +804,7 @@ describe("the account's rows", () => {
     expect(await screen.findByRole("button", { name: "Allow notifications" })).toBeTruthy();
     expect(
       screen.getByText(
-        "A notification says that there is a new message, a new match or an announcement, never what it says or from whom.",
+        "Notifications tell you about new messages, matches and announcements. They never show names or message text.",
       ),
     ).toBeTruthy();
     noProblems();

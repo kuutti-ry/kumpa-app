@@ -19,9 +19,9 @@ import { YourContacts } from "./YourContacts";
 // a pressable's label.
 
 const INTRO =
-  "Nobody sees them until you share one in a conversation. A change or a removal shows at once wherever you shared it.";
+  "Your contact details stay private until you share them in a conversation. If you change or remove a detail, it updates immediately everywhere you’ve shared it.";
 const PHONE_HINT = "For another country's number, choose its code first.";
-const REMOVED = "Removed. Wherever you shared it, it is gone now.";
+const REMOVED = "Removed from all conversations where you shared it.";
 /** Every text on the screen, in order. */
 const drawn = () => screen.queryAllByText(/./).map((node) => node.props.children);
 /** What a screen reader was told, by the call: `queued` is iOS's, `plain` Android's (sayAloud). */
@@ -100,10 +100,10 @@ const press = async (name: string) => {
 };
 const show = async () => {
   await renderWithTheme(<YourContacts />);
-  await screen.findByText(/Nobody sees them/);
+  await screen.findByText(INTRO);
 };
-const FAILED = "That did not go through. Try again.";
-const PACE = "That was a lot in a short time. Wait a moment and try again.";
+const FAILED = "That didn’t work. Try again.";
+const PACE = "Too many changes in a row. Wait a moment and try again.";
 /** How a write fails, as a test's name says it, with what the card then says. */
 type Failure = { how: string; answer: () => Response | Error; words: string };
 const SERVER_ERROR: Failure = {
@@ -218,7 +218,7 @@ describe("Ways to reach you", () => {
     const { server, writes } = contactsApi();
     const kept = jest.fn();
     await renderWithTheme(<YourContacts onStored={kept} />);
-    await screen.findByText(/Nobody sees them/);
+    await screen.findByText(INTRO);
     expect(kept).toHaveBeenLastCalledWith([]);
     await type("Your Instagram username", "  @Aino.K ");
     // Typing alone sends nothing.
@@ -249,7 +249,7 @@ describe("Ways to reach you", () => {
   });
 
   it.each<[string, ContactKind, string, string]>([
-    ["too short a number", "phone", "12", "A digit or more seems to be missing."],
+    ["too short a number", "phone", "12", "The number looks too short. Check for missing digits."],
     [
       "letters for WhatsApp",
       "whatsapp",
@@ -412,7 +412,9 @@ describe("Ways to reach you", () => {
     await leave("Your Telegram username");
     expect(writes()).toEqual([]);
     expect(field("Your Telegram username").props.value).toBe("aino_k");
-    expect(screen.getByText("Still saved. Remove takes it away.")).toBeTruthy();
+    expect(
+      screen.getByText("This contact is still saved. Choose Remove to delete it."),
+    ).toBeTruthy();
   });
 
   it("says the API's refusal of a piece as the phone's own, and a failure as one, keeping the words with a way to try again", async () => {
@@ -433,7 +435,7 @@ describe("Ways to reach you", () => {
     await type("Your Telegram username", "aino_k2");
     await leave("Your Telegram username");
     for (let i = 0; i < 2; i += 1) {
-      expect(screen.getByText("That did not go through. Try again.")).toBeTruthy();
+      expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy();
       expect(field("Your Telegram username").props.value).toBe("aino_k2");
       if (i === 0) await press("Try again");
     }
@@ -498,7 +500,7 @@ describe("Ways to reach you", () => {
     ]);
     await show();
     await press("Remove your phone number");
-    expect(screen.getByText("That did not go through. Try again.")).toBeTruthy();
+    expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy();
     expect(told().queued).not.toContain(REMOVED);
     expect(field("Your phone number").props.value).toBe("40 1234567");
     expect(button("Remove your phone number")).toBeTruthy();
@@ -686,7 +688,7 @@ describe("Ways to reach you", () => {
         <YourContacts />
       </UnsavedRow>,
     );
-    await screen.findByText(/Nobody sees them/);
+    await screen.findByText(INTRO);
     const holds = () => report.mock.calls.filter(([, kind]) => kind === "telegram").at(-1)?.[2];
     await type("Your Telegram username", "aino_k");
     expect(holds()).toBe(true);
@@ -708,7 +710,7 @@ describe("Ways to reach you", () => {
         <YourContacts />
       </UnsavedRow>,
     );
-    await screen.findByText(/Nobody sees them/);
+    await screen.findByText(INTRO);
     await type("Your Telegram username", "aino");
     await leave("Your Telegram username");
     expect(report).toHaveBeenCalledWith("contacts", "telegram", true);
@@ -742,10 +744,12 @@ describe("Ways to reach you", () => {
     expect(await screen.findByText("Puhelinnumero")).toBeTruthy();
     expect(
       screen.getByText(
-        "Kukaan ei näe niitä, ennen kuin jaat jonkin niistä keskustelussa. Muutos tai poisto näkyy heti kaikkialla, missä olet sen jakanut.",
+        "Yhteystietosi näkyvät muille vain, jos jaat niitä keskustelussa. Jos muutat tai poistat tiedon, muutos näkyy heti kaikissa keskusteluissa, joissa olet jakanut sen.",
       ),
     ).toBeTruthy();
-    expect(screen.getByText("Toisen maan numerolle valitse ensin sen maatunnus.")).toBeTruthy();
+    expect(
+      screen.getByText("Jos numero ei ole suomalainen, valitse ensin maatunnus."),
+    ).toBeTruthy();
     expect(field("WhatsApp-numerosi").props.value).toBe("40 1234567");
     expect(button("Poista WhatsApp-numerosi")).toBeTruthy();
     expect(

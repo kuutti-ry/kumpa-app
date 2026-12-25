@@ -177,9 +177,11 @@ async function walkTheQuestions() {
   await waitFor(() => expect(screen.getByText("How do you describe yourself?")).toBeTruthy());
   await fireEvent.press(row("Woman"));
   await press("Continue");
-  await waitFor(() => expect(screen.getByText("Whom are you looking for?")).toBeTruthy());
+  await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
   await fireEvent.press(row("Men"));
-  await fireEvent.press(screen.getByLabelText("I consent to Kuutti ry storing whom I seek"));
+  await fireEvent.press(
+    screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers"),
+  );
   await press("Continue");
   fireEvent.changeText(await screen.findByLabelText("Postal code"), "00530");
   await press("0 0 5 3 0, Kallio");
@@ -254,20 +256,24 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
       await screen.findByRole("heading", { name: "A more confident start to dating" }),
     ).toBeTruthy();
     expect(drawn()).toEqual([
+      "✓ English",
+      "Suomi",
+      "Svenska",
       "A more confident start to dating",
-      "Kumpa is a dating community of people whose real-world identities have been verified.",
+      "Everyone on Kumpa has verified their identity.",
       "Verify your identity with a Finnish bank ID.",
       "Free dating for adults in Finland. Run by a registered association.",
-      "Your answers stay on this phone until you make an account.",
+      "Your answers stay on this phone until you create an account.",
       "Get started",
       "I already have an account",
     ]);
     // No legal text, no link, nothing asked and nothing sent.
     expect(screen.queryByRole("link")).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
-    // The reviewers' lock in the top corner (review/, ADR-081), a label and no
-    // words, then the two ways on.
-    expect(pressables(screen.toJSON() as HostNode)).toHaveLength(3);
+    expect(screen.getAllByRole("radio")).toHaveLength(3);
+    expect(checked("English")).toBe(true);
+    expect(checked("Suomi")).toBe(false);
+    expect(checked("Svenska")).toBe(false);
     expect(screen.getByRole("button", { name: "For app reviewers" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Get started" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "I already have an account" })).toBeTruthy();
@@ -276,13 +282,13 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
 
   it.each([
     ["fi-FI", "Varmempi alku deittailuun", "Aloita", "Minulla on jo tili"],
-    ["sv-FI", "En mer självsäker start på dejtandet", "Kom igång", "Jag har redan ett konto"],
+    ["sv-FI", "Dejting som börjar med tillit", "Kom igång", "Jag har redan ett konto"],
   ])("says what Kumpa is on a %s phone in its language", async (languageTag, ...words) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
     try {
       await renderWithTheme(<SignInScreen />);
       expect(await screen.findByRole("heading", { name: words[0] })).toBeTruthy();
-      expect(drawn()[0]).toBe(words[0]);
+      expect(checked(languageTag === "fi-FI" ? "Suomi" : "Svenska")).toBe(true);
       expect(drawn().slice(-2)).toEqual(words.slice(1));
     } finally {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
@@ -311,7 +317,9 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
     expect(screen.getByText("Sensitive answers")).toBeTruthy();
     await fireEvent.press(row("Men"));
     expect(onwardDisabled()).toBe(true);
-    await fireEvent.press(screen.getByLabelText("I consent to Kuutti ry storing whom I seek"));
+    await fireEvent.press(
+      screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers"),
+    );
     expect(onwardDisabled()).toBe(false);
     noProblems();
     await press("Continue");
@@ -324,7 +332,7 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
     expect(await screen.findByRole("heading", { name: "Accept terms of use" })).toBeTruthy();
     expect(
       screen.getByText(
-        "To keep your answers, make an account: accept the terms and identify with your bank.",
+        "To save your answers, accept the terms and verify your identity with your bank. This creates your account.",
       ),
     ).toBeTruthy();
     // Held in this phone's keychain only, with the time of the last answer, and sent nowhere;
@@ -344,7 +352,9 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
     await waitFor(() => expect(row("Non-binary")).toBeTruthy());
     await fireEvent.press(row("Non-binary"));
     await press("Continue");
-    expect(await screen.findByText("A word for it, if you like")).toBeTruthy();
+    expect(
+      await screen.findByText("Would you like to describe your gender in more detail?"),
+    ).toBeTruthy();
     // It shares the gender's number: four questions, however many screens.
     expect(screen.getByText("Step 2 of 4")).toBeTruthy();
     await fireEvent.press(row("Genderqueer"));
@@ -353,7 +363,9 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
     expect(held()).toMatchObject({ gender: "non_binary", identityLabel: "genderqueer" });
     // Back from whom one seeks is the word's screen, with the word chosen.
     await press("Back");
-    expect(await screen.findByText("A word for it, if you like")).toBeTruthy();
+    expect(
+      await screen.findByText("Would you like to describe your gender in more detail?"),
+    ).toBeTruthy();
     expect(checked("Genderqueer")).toBe(true);
     // Skipped, the word goes; and a gender that is not non-binary takes it away too.
     await press("Skip");
@@ -463,7 +475,7 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
     const view = await renderWithTheme(<SignInScreen />);
     await press("Continue where you left off");
     expect(await screen.findByText("Step 3 of 4")).toBeTruthy();
-    expect(screen.getByText("Whom are you looking for?")).toBeTruthy();
+    expect(screen.getByText("Who are you looking for?")).toBeTruthy();
     await view.unmount();
 
     await answeredInThisRun();
@@ -479,8 +491,8 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
     expect(await screen.findByText("Step 3 of 4")).toBeTruthy();
     expect(checked("Men")).toBe(true);
     expect(
-      screen.getByLabelText("I consent to Kuutti ry storing whom I seek").props.accessibilityState
-        ?.checked,
+      screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers").props
+        .accessibilityState?.checked,
     ).toBe(false);
     expect(onwardDisabled()).toBe(true);
   });
@@ -497,7 +509,8 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
     await press("Continue");
     await waitFor(() => expect(row("Men")).toBeTruthy());
     await fireEvent.press(row("Men"));
-    const consent = () => screen.getByLabelText("I consent to Kuutti ry storing whom I seek");
+    const consent = () =>
+      screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers");
     await fireEvent.press(consent());
     expect(onwardDisabled()).toBe(false);
     await appState("inactive");
@@ -520,7 +533,8 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
     await press("Back");
     await press("Back");
     await screen.findByText("Step 3 of 4");
-    const consent = () => screen.getByLabelText("I consent to Kuutti ry storing whom I seek");
+    const consent = () =>
+      screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers");
     expect(consent().props.accessibilityState?.checked).toBe(false);
     expect(onwardDisabled()).toBe(true);
     // Given again by whoever is at the phone now, it goes with the bank attempt.
@@ -540,7 +554,8 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
     await press("Back");
     await press("Back");
     await screen.findByText("Step 3 of 4");
-    const consent = () => screen.getByLabelText("I consent to Kuutti ry storing whom I seek");
+    const consent = () =>
+      screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers");
     expect(consent().props.accessibilityState?.checked).toBe(true);
     await fireEvent.press(consent());
     await waitFor(async () =>
@@ -730,7 +745,7 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
     expect(order).toContain("POST /auth/exchange");
     expect(currentSession()?.sessionId).toBe(tokens.sessionId);
-    expect(screen.queryByText("Sign-in did not complete")).toBeNull();
+    expect(screen.queryByText("Couldn’t sign in")).toBeNull();
     expect(store.has(HELD)).toBe(false);
   });
 
@@ -744,7 +759,7 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
         await view.unmount();
         // The bank's answer opens a screen of its own (`/auth`).
         await renderWithTheme(<SignInScreen error={error} />);
-        expect(await screen.findByText("Sign-in did not complete")).toBeTruthy();
+        expect(await screen.findByText("Couldn’t sign in")).toBeTruthy();
         await waitFor(() => expect(store.has(HELD)).toBe(false));
         // Back on the first screen nothing is offered to go on with.
         await press("Back");
@@ -777,7 +792,7 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
     await press("Try again");
     expect(
       await screen.findByText(
-        "To keep your answers, make an account: accept the terms and identify with your bank.",
+        "To save your answers, accept the terms and verify your identity with your bank. This creates your account.",
       ),
     ).toBeTruthy();
     const challenge = await toTheBrowser();
@@ -803,8 +818,8 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
     await press("Back");
     await screen.findByText("Step 3 of 4");
     expect(
-      screen.getByLabelText("I consent to Kuutti ry storing whom I seek").props.accessibilityState
-        ?.checked,
+      screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers").props
+        .accessibilityState?.checked,
     ).toBe(false);
     await view.rerender(underProviders(<SignInScreen code={CODE} />));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));

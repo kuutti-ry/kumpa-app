@@ -1,6 +1,7 @@
 import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Backdrop } from "@/components/backdrop";
+import { LanguageChoices } from "@/components/LanguageChoices";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
@@ -43,10 +44,15 @@ export function Intro({
     <SafeAreaView className="flex-1 bg-background">
       <Backdrop />
       <ScrollView contentContainerClassName="flex-grow gap-6 p-6">
+        <ReviewNotice />
         {/* In the flow, never over the words: at the largest text the title would run under it. */}
-        <ReviewLock onOpen={onReview} />
+        <View className="flex-row items-start justify-between gap-2">
+          <View className="max-w-md flex-1">
+            <LanguageChoices intro />
+          </View>
+          <ReviewLock onOpen={onReview} />
+        </View>
         <View className="flex-grow justify-center gap-6">
-          <ReviewNotice />
           <Text variant="h1" accessibilityRole="header">
             {t("signIn.start.title")}
           </Text>

@@ -232,7 +232,7 @@ describe("SignInScreen: the reviewers' lock (#560, ADR-081)", () => {
     await heading(LOCK);
     await view.rerender(underProviders(<SignInScreen error="auth_cancelled" />));
     expect(await heading(BANK)).toBeTruthy();
-    expect(screen.getByText("Sign-in did not complete")).toBeTruthy();
+    expect(screen.getByText("Couldn’t sign in")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: LOCK })).toBeNull();
   });
 
@@ -287,7 +287,7 @@ describe("SignInScreen on a phone turned to the test environment (#560, ADR-081)
 
   it("says so beside a refusal too", async () => {
     await renderWithTheme(<SignInScreen error="auth_cancelled" />);
-    expect(await screen.findByText("Sign-in did not complete")).toBeTruthy();
+    expect(await screen.findByText("Couldn’t sign in")).toBeTruthy();
     expect(screen.getByRole("heading", { name: NOTICE })).toBeTruthy();
     expect(screen.queryByRole("button", { name: LOCK })).toBeNull();
   });

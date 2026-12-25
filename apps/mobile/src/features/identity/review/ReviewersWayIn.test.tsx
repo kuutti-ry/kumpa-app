@@ -130,8 +130,8 @@ describe("ReviewersWayIn", () => {
       "sv-FI",
       [
         "För appgranskare",
-        "Apples och Googles granskare har inget finskt bank-ID. Med lösenordet från granskningsanteckningarna öppnar den här telefonen Kumpas testmiljö, där alla personer är påhittade.",
-        "Granskar du inte appen? Gå tillbaka. Kumpa används med ditt eget bank-ID.",
+        "Apples och Googles appgranskare saknar finländska bankkoder. Med lösenordet i granskningsanteckningarna kan du öppna Kumpas testmiljö på den här telefonen. Alla personer där är påhittade.",
+        "Granskar du inte appen? Gå tillbaka och logga in med dina egna bankkoder.",
         "Granskningslösenord",
         "Öppna testmiljön",
       ],
@@ -317,7 +317,7 @@ describe("ReviewersWayIn", () => {
         [
           "review_refused",
           403,
-          "Det där är inte granskningslösenordet. Kontrollera granskningsanteckningarna och försök igen.",
+          "Fel lösenord. Kontrollera granskningsanteckningarna och försök igen.",
         ],
         ["rate_limited", 429, "För många försök. Vänta en minut och försök igen."],
         ["not_found", 404, "Testmiljön kan inte öppnas just nu. Försök igen om en stund."],

@@ -86,8 +86,8 @@ describe("MissingFromProfile", () => {
     expect(said(screen.toJSON() as HostNode)).toEqual([
       "A name on the card",
       "At least 2 approved photos",
-      "Whom you are looking for",
-      "Your age window",
+      "Who you’re looking for",
+      "Your preferred age range",
     ]);
   });
 

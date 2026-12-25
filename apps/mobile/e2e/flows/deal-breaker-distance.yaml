@@ -15,7 +15,7 @@ name: Distance takes a band of its four buttons, kept by going back, and Everyon
 - assertVisible: "Distance|Etäisyys|Avstånd"
 - assertVisible: "Nearby|Lähellä|I närheten"
 - assertNotVisible: "Far|Kauempana|Längre bort"
-- assertNotVisible: "Also people who did not answer|Myös ne, jotka eivät vastanneet|Även de som inte svarade"
+- assertNotVisible: "Include people who skipped this question|Myös ne, jotka eivät vastanneet|Även de som inte har svarat"
 
 # One button at a time: the second replaces the first, and nothing asks after
 # those who did not answer, since nobody lacks a home.
@@ -25,7 +25,7 @@ name: Distance takes a band of its four buttons, kept by going back, and Everyon
 - assertVisible: "✓ Around|✓ Samoilla seuduilla|✓ I trakten"
 - assertVisible: "Close|Melko lähellä|Ganska nära"
 - assertVisible: "Everyone|Kaikki|Alla"
-- assertNotVisible: "Also people who did not answer|Myös ne, jotka eivät vastanneet|Även de som inte svarade"
+- assertNotVisible: "Include people who skipped this question|Myös ne, jotka eivät vastanneet|Även de som inte har svarat"
 
 # Kept by going back: it is there when the screen opens again.
 - tapOn: "Back|Takaisin|Tillbaka"

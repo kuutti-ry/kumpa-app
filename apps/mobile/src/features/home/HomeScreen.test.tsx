@@ -180,9 +180,7 @@ describe("HomeScreen", () => {
     while (within(card).queryByRole("button", { name: "Your profile" }) === null && card.parent) {
       card = card.parent;
     }
-    expect(
-      within(card).getByText("Matching opens for finished profiles. Yours still lacks something."),
-    ).toBeTruthy();
+    expect(within(card).getByText("Complete your profile before you start matching.")).toBeTruthy();
     expect(within(card).queryByText("Conversations")).toBeNull();
     expect(within(card).queryByText("People on Kumpa")).toBeNull();
     // One way to the profile, not one in the card and another after it.
@@ -242,7 +240,7 @@ describe("HomeScreen", () => {
 
   it("offers notifications in the gate card once matching is open, never before (#102)", async () => {
     // A phone never asked, an offer never answered: the jest.setup.js defaults.
-    const heading = "Shall Kumpa tell you?";
+    const heading = "Get notifications from Kumpa?";
     await renderWithTheme(<HomeScreen />);
     expect(
       await screen.findByText("Your profile is finished. Matching has not opened yet."),
@@ -307,7 +305,7 @@ describe("HomeScreen", () => {
         "Matching is open for you.",
         "See people",
         "Later list",
-        "Shall Kumpa tell you?",
+        "Get notifications from Kumpa?",
         "Your profile",
         "Conversations",
         COUNTER,
@@ -323,7 +321,7 @@ describe("HomeScreen", () => {
       [
         "incomplete",
         [
-          "Matching opens for finished profiles. Yours still lacks something.",
+          "Complete your profile before you start matching.",
           "At least 2 approved photos",
           "Your profile",
           "Conversations",

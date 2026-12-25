@@ -7,12 +7,8 @@ name: Deploy button
 # admin-deploy.yml takes the panel. No app is built here and nothing goes to a
 # store: those are eas-build.yml's.
 #
-# It is production's way between release tags. A v* tag's image job stops at
-# the release gate while Finnish texts wait for their review (ADR-049 §2), and
-# until this existed the API went to production from a laptop, with a Dokploy
-# key generated for the purpose and typed into a terminal. Here the key is the
-# environment's secret and nobody holds it. The gate is a release's; this is
-# not one: no tag, no retag, no release draft.
+# Between releases the deploy button uses the environment's Dokploy key.
+# It creates no tag, retag or release draft (ADR-049 §7).
 #
 # Who: the check job lets the people it names start a production deploy, and
 # the environment prod then waits for its reviewer, as for a tag. Which

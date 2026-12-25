@@ -329,7 +329,7 @@ The distribution certificate and the provisioning profiles are section 16's.
 - **TLS certificates** renew themselves: ACM for CloudFront, Let's Encrypt through Traefik on the box.
 - **Store signing credentials** (the Android keystore, the iOS distribution certificate and profiles) are held by EAS (`apps/mobile/README.md`, Setting up EAS). This page does not rotate them on a schedule; a lost or leaked Android keystore is section 14's upload key. Play's own signing keys are Google's (`docs/vendors/google-play.md`). A leaked iOS distribution certificate is revoked at developer.apple.com and EAS makes a new one at the next interactive run (`eas credentials -p ios`); the profiles made with it are made again.
 - **The Firebase file** (`apps/mobile/google-services.json`, ADR-055) is public by design and in the repository: it names the project `kumpa-app` and carries an API key that only says which project a phone registers with. It changes only with the project or its Android app. GitHub's secret scanning knows the key's shape and raises an alert for it, which is closed as no secret, on the maintainer's word.
-- **Developer keys** for maintainer tools are not service secrets: the Claude API key of `pnpm i18n:translate` (`packages/i18n/README.md`) and the image-model key of the demo pictures (`docs/demo/photo-prompts.md`) live in the developer's own environment and are revoked at their provider.
+- **Developer keys** for maintainer tools such as the demo pictures (`docs/demo/photo-prompts.md`) live in the developer's own environment and are revoked at their provider.
 - **Human logins** (the mailbox, AWS root and Identity Center, GitHub, Expo, Dokploy, Sentry) are `custody.md`'s; a lost device is `SECURITY.md`'s.
 
 ## 17. The origin secret (ADR-066)

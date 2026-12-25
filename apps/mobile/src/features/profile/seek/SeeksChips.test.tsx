@@ -59,7 +59,7 @@ describe("SeeksChips", () => {
   });
 
   it.each([
-    ["fi-FI", ["Naisia", "Miehiä", "Muunsukupuolisia", "Kenet tahansa"]],
+    ["fi-FI", ["Naisia", "Miehiä", "Muunsukupuolisia", "Ketä tahansa"]],
     ["sv-FI", ["Kvinnor", "Män", "Icke-binära personer", "Vem som helst"]],
   ])("speaks %s", async (tag, words) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);

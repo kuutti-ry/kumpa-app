@@ -6,11 +6,13 @@ import {
   type Locale,
   PSEUDO_LOCALE,
   RELEASED_LOCALES,
+  realLocale,
   resolveLocale,
 } from "@kuutti/i18n";
 import { createReactI18n, I18nProvider, useT } from "@kuutti/i18n/react";
 import { useLocales } from "expo-localization";
 import * as React from "react";
+import { setApiLanguage } from "./api-language";
 import { isProduction } from "./environment";
 import { readPreference, writePreference } from "./preferences";
 
@@ -22,18 +24,12 @@ const pseudo: Readonly<Record<string, string>> | undefined = __DEV__
   ? (require("@kuutti/i18n/pseudo") as typeof import("@kuutti/i18n/pseudo")).enXA
   : undefined;
 
-/**
- * The catalogues this build serves: a production build only the released
- * languages, so text that is still machine text is never shown there; every
- * other channel all of them, so a reviewer reads Swedish on staging before it
- * is released (#55, TD-17).
- */
+/** All three app languages ship from main. Stadi stays a preview option (#521). */
 export const SERVED_LOCALES: readonly Locale[] = isProduction() ? RELEASED_LOCALES : LOCALES;
 
 /** What the language picker offers: the served catalogues, and en-XA in dev builds. */
-export const OFFERED_LOCALES: readonly AnyLocale[] = pseudo
-  ? [...SERVED_LOCALES, PSEUDO_LOCALE]
-  : SERVED_LOCALES;
+export const OFFERED_LOCALES: readonly AnyLocale[] =
+  pseudo && !isProduction() ? [...SERVED_LOCALES, PSEUDO_LOCALE] : SERVED_LOCALES;
 
 /**
  * The flag shown next to each language in the picker. A language is not a
@@ -72,12 +68,13 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
     SERVED_LOCALES,
   );
   const [preference, setPreferenceState] = React.useState<LocalePreference>("system");
+  const picked = React.useRef(false);
   const [i18n] = React.useState(() => createReactI18n({ locale: deviceLocale, pseudo }));
 
   React.useEffect(() => {
     let mounted = true;
     void readPreference("locale").then((stored) => {
-      if (mounted && isOffered(stored)) setPreferenceState(stored);
+      if (mounted && !picked.current && isOffered(stored)) setPreferenceState(stored);
     });
     return () => {
       mounted = false;
@@ -85,6 +82,10 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const effective = preference === "system" ? deviceLocale : preference;
+  React.useLayoutEffect(() => {
+    setApiLanguage(realLocale(effective));
+    return () => setApiLanguage("en");
+  }, [effective]);
   React.useEffect(() => {
     if (i18n.language !== effective) void i18n.changeLanguage(effective);
   }, [i18n, effective]);
@@ -94,6 +95,7 @@ export function LocaleProvider({ children }: { children: React.ReactNode }) {
       preference,
       deviceLocale,
       setPreference: (next) => {
+        picked.current = true;
         setPreferenceState(next);
         void writePreference("locale", next === "system" ? null : next);
       },

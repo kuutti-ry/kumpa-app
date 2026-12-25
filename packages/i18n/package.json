@@ -15,14 +15,11 @@
     "build": "node scripts/build.ts",
     "check": "node scripts/check.ts",
     "check:ui-strings": "node scripts/check-ui-strings.ts",
-    "translate": "node scripts/translate.ts",
-    "review": "node scripts/review.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "1.14.0",
     "@types/node": "^22.20.7",
     "@types/react": "catalog:",
     "@vitest/coverage-v8": "catalog:",

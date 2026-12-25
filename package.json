@@ -1,7 +1,7 @@
 {
   "name": "kuutti",
   "private": true,
-  "version": "0.148.4",
+  "version": "0.149.0",
   "type": "module",
   "description": "Kuutti monorepo root. Workspace members arrive with the M1 scaffold (#2).",
   "license": "SEE LICENSE IN LICENSE-EXCEPTION",
@@ -31,8 +31,6 @@
     "load:smoke": "node scripts/load-smoke.ts",
     "i18n:build": "pnpm --filter @kuutti/i18n run build",
     "i18n:check": "pnpm --filter @kuutti/i18n run check",
-    "i18n:translate": "pnpm --filter @kuutti/i18n translate",
-    "i18n:review": "pnpm --filter @kuutti/i18n run review",
     "openapi": "pnpm --filter @kuutti/api openapi",
     "check:schema-words": "node scripts/check-schema-words.ts",
     "check:version": "node scripts/check-version.ts",

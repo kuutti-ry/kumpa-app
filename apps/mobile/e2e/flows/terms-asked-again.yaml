@@ -35,9 +35,9 @@ name: A person who accepted an older wording of the terms is asked for the curre
     commands:
       # The rules in one line and the two texts as links (#681), with no step
       # line and no line about keeping answers: nothing else is asked.
-      - assertVisible: "Be respectful\\..*|Käyttäydy kunnioittavasti\\..*|Var respektfull\\..*"
+      - assertVisible: "Be respectful\\..*|Kohtele muita kunnioittavasti\\..*|Visa hänsyn\\..*"
       - assertNotVisible: "Step \\d+ of \\d+|Vaihe \\d+ / \\d+|Steg \\d+ av \\d+"
-      - assertNotVisible: "To keep your answers.*|Tallentaaksesi vastauksesi.*|För att spara dina svar.*"
+      - assertNotVisible: "To save your answers, accept the terms and verify your identity with your bank\\..*|Vastauksesi tallentuvat, kun luot tilin\\..*|Skapa ett konto för att spara dina svar\\..*"
       - scrollUntilVisible:
           element: "Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
           direction: DOWN
@@ -59,4 +59,4 @@ name: A person who accepted an older wording of the terms is asked for the curre
     visible: "Your profile|Profiilisi|Din profil"
     timeout: 15000
 - assertNotVisible: "Finish your profile|Viimeistele profiilisi|Gör klart din profil"
-- assertNotVisible: "Matching opens for finished profiles\\. Yours still lacks something\\.|Seuranhaku avautuu valmiille profiileille\\. Sinun profiilistasi puuttuu vielä jotakin\\.|Matchningen öppnar för färdiga profiler\\. I din saknas ännu något\\."
+- assertNotVisible: "Complete your profile before you start matching\\.|Seuranhaku avautuu valmiille profiileille\\. Sinun profiilistasi puuttuu vielä jotakin\\.|Din profil behöver vara klar för att du ska kunna matcha med andra\\. Något saknas ännu\\."

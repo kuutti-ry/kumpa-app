@@ -108,11 +108,11 @@ function paragraphsOf(sent: MailMessage[]): string[] {
 }
 
 const FI_CONTEST =
-  "Jos olemme mielestäsi erehtyneet, kirjoita osoitteeseen hello@kumpa.fi. Asian katsoo uudelleen joku muu kuin päätöksen tehnyt.";
+  "Jos päätös on mielestäsi virheellinen, kirjoita osoitteeseen hello@kumpa.fi. Joku muu kuin päätöksen tehnyt moderaattori käsittelee asian uudelleen.";
 const EN_CONTEST =
   "If you think we got this wrong, write to hello@kumpa.fi. Someone other than the person who decided will look at it again.";
 const EN_WHY =
-  "You get this because you confirmed this address in the Kumpa app. A decision about your account is always sent to you, whatever your notification settings say.";
+  "You’re receiving this message because you confirmed your e-mail address in Kumpa. We send decisions about your account regardless of your notification settings.";
 
 describe("Each sanction is mailed once to its person's confirmed address", () => {
   test.for([
@@ -120,7 +120,7 @@ describe("Each sanction is mailed once to its person's confirmed address", () =>
       kind: "warn",
       row: "warning",
       subject: "Kumpa: varoitus moderaattorilta",
-      what: "Varoitus ei sellaisenaan muuta mitään siinä, miten käytät sovellusta.",
+      what: "Varoitus ei itsessään rajoita sovelluksen käyttöä.",
     },
     {
       kind: "shadow_ban",
@@ -133,7 +133,7 @@ describe("Each sanction is mailed once to its person's confirmed address", () =>
       row: "suspension",
       subject: "Kumpa: tilisi on jäädytetty",
       // The start of 22.10 in Finland, said as Finland writes a date.
-      what: "Tämä tili on jäädytetty. Voit kirjautua taas sisään alkaen: 22.10.2026",
+      what: "Tilisi on jäädytetty. Voit kirjautua uudelleen 22.10.2026 alkaen.",
     },
     {
       kind: "ban",

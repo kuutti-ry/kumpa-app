@@ -159,7 +159,9 @@ describe("PhotoZoomScreen", () => {
     });
     await waitFor(() =>
       expect(
-        screen.getByText("That is enough photos for today. They load again after midnight."),
+        screen.getByText(
+          "You’ve reached today’s limit for viewing photos. You can see photos again after midnight.",
+        ),
       ).toBeTruthy(),
     );
   });
@@ -188,7 +190,9 @@ describe("PhotoZoomScreen", () => {
     expect(screen.getByText("The photo could not be shown.")).toBeTruthy();
     expect(screen.queryByText(/uploaded/)).toBeNull();
     expect(
-      screen.queryByText("That is enough photos for today. They load again after midnight."),
+      screen.queryByText(
+        "You’ve reached today’s limit for viewing photos. You can see photos again after midnight.",
+      ),
     ).toBeNull();
   });
 });

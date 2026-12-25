@@ -162,12 +162,12 @@ const backInFront = () =>
   });
 
 const EVERYONE = "Everyone";
-const UNKNOWN = "Also people who did not answer";
+const UNKNOWN = "Include people who skipped this question";
 const AGAIN = "Back to Everyone.";
-const GATED = "To filter on this, share yours first.";
+const GATED = "Answer this question before using it as a filter.";
 const PAUSED = "Paused until you answer it yourself.";
 const ANSWER = "Answer it";
-const FAILED = "That did not go through. Try again.";
+const FAILED = "That didn’t work. Try again.";
 const LOAD_FAILED = FAILED_TO_LOAD;
 const THE_QUESTION = "Leave without saving?";
 const LOADING = "Loading…";
@@ -553,7 +553,7 @@ describe("DealBreakerFieldScreen", () => {
       said.mockClear();
       const { puts } = await opened("hasKids", { dealBreakers: [smoking], max: 1 });
       await press(answer("No kids"));
-      const words = "That is 1 already.";
+      const words = "You’ve reached your limit of 1.";
       expect(screen.getByText(words).props.accessibilityLiveRegion).toBe("assertive");
       expect(chosen(EVERYONE)).toBe(true);
       expect(chosen("No kids")).toBe(false);
@@ -569,14 +569,14 @@ describe("DealBreakerFieldScreen", () => {
     it("refuses a first relation and a first band as one more", async () => {
       await opened("height", { dealBreakers: [smoking], max: 1 });
       await press(answer("Taller than me"));
-      expect(screen.getByText("That is 1 already.")).toBeTruthy();
+      expect(screen.getByText("You’ve reached your limit of 1.")).toBeTruthy();
       expect(chosen(EVERYONE)).toBe(true);
     });
 
     it("takes the last one the number allows", async () => {
       const { puts } = await opened("hasKids", { dealBreakers: [smoking], max: 2 });
       await press(answer("No kids"));
-      expect(screen.queryByText("That is 2 already.")).toBeNull();
+      expect(screen.queryByText("You’ve reached your limit of 2.")).toBeNull();
       await leave();
       expect(puts).toEqual([[smoking, { field: "hasKids", accept: ["no"], includeUnknown: true }]]);
     });
@@ -584,10 +584,10 @@ describe("DealBreakerFieldScreen", () => {
     it("lets one held past a lowered number change, and come back after Everyone", async () => {
       const { puts } = await opened("smoking", { dealBreakers: [smoking, kids, taller], max: 1 });
       await press(answer("Quitting"));
-      expect(screen.queryByText("That is 1 already.")).toBeNull();
+      expect(screen.queryByText("You’ve reached your limit of 1.")).toBeNull();
       await press(answer(EVERYONE));
       await press(answer("Never"));
-      expect(screen.queryByText("That is 1 already.")).toBeNull();
+      expect(screen.queryByText("You’ve reached your limit of 1.")).toBeNull();
       expect(chosen("Never")).toBe(true);
       await press(answer("Vaping"));
       await leave();
@@ -604,9 +604,9 @@ describe("DealBreakerFieldScreen", () => {
     it("says the refusal no more once the next press does anything", async () => {
       await opened("hasKids", { dealBreakers: [smoking], max: 1 });
       await press(answer("No kids"));
-      expect(screen.getByText("That is 1 already.")).toBeTruthy();
+      expect(screen.getByText("You’ve reached your limit of 1.")).toBeTruthy();
       await press(answer(EVERYONE));
-      expect(screen.queryByText("That is 1 already.")).toBeNull();
+      expect(screen.queryByText("You’ve reached your limit of 1.")).toBeNull();
     });
 
     it("says the refusal no more once a held answer is taken back, the last place gone meanwhile", async () => {
@@ -623,9 +623,9 @@ describe("DealBreakerFieldScreen", () => {
       await waitFor(() => expect(screen.getByText(THE_QUESTION)).toBeTruthy());
       await press(button("Keep editing"));
       await press(answer("Kids at home"));
-      expect(screen.getByText("That is 1 already.")).toBeTruthy();
+      expect(screen.getByText("You’ve reached your limit of 1.")).toBeTruthy();
       await press(answer("No kids"));
-      expect(screen.queryByText("That is 1 already.")).toBeNull();
+      expect(screen.queryByText("You’ve reached your limit of 1.")).toBeNull();
       expect(chosen(EVERYONE)).toBe(true);
     });
 
@@ -633,7 +633,7 @@ describe("DealBreakerFieldScreen", () => {
       await opened("smoking", { dealBreakers: [kids], max: 2 });
       await press(answer("Never"));
       await press(answer("Quitting"));
-      expect(screen.queryByText("That is 2 already.")).toBeNull();
+      expect(screen.queryByText("You’ve reached your limit of 2.")).toBeNull();
       expect(chosen("Quitting")).toBe(true);
     });
   });
@@ -1116,7 +1116,9 @@ describe("DealBreakerFieldScreen", () => {
       const { server } = fakeApi(broken);
       await show(<DealBreakerFieldScreen field="smoking" />);
       await waitFor(() => expect(screen.getByText(LOAD_FAILED)).toBeTruthy());
-      expect(screen.getByText("Kumpa's server had a problem. Try again in a moment.")).toBeTruthy();
+      expect(
+        screen.getByText("There’s a problem with Kumpa’s server. Try again in a moment."),
+      ).toBeTruthy();
       expect(screen.queryByRole("checkbox")).toBeNull();
       checkA11y();
       server.failing = false;

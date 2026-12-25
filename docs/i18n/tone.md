@@ -1,6 +1,6 @@
 # Tone of the app's text
 
-For everyone who writes or reviews `packages/i18n/messages.yaml`, and sent with every `pnpm i18n:translate` request together with `glossary.yaml`. A starting point written with #13; the maintainers and the native reviewers own it from here.
+Write each language from the situation in the message description. Start with what the reader just did and what they can do next. [The glossary](../../packages/i18n/glossary.yaml) lists shared terms.
 
 ## Voice
 
@@ -18,6 +18,17 @@ For everyone who writes or reviews `packages/i18n/messages.yaml`, and sent with 
 - Gender-neutral throughout. Finnish is by nature; in Swedish avoid constructions that force *han/hon*.
 - Finnish runs about a third longer than English. Buttons and labels stay as short as the language allows; a description in `messages.yaml` says when space is tight.
 
+## Examples from the app
+
+| Situation | Suomi | English | Svenska |
+|---|---|---|---|
+| Before identification | Tunnistaudu suomalaisilla pankkitunnuksilla. | Verify your identity with a Finnish bank ID. | Identifiera dig med finländska bankkoder. |
+| Choosing whom to meet | Ketä etsit? | Who are you looking for? | Vem söker du? |
+| Signing in | Kirjaudu pankkitunnuksilla | Sign in with your bank | Logga in med bankkoder |
+| A mutual like | Teistä tuli mätsi | It's a match | Ni har matchat |
+
+In Finnish, read the question and its answers together. “Ketä etsit?” takes “Ketä tahansa”. In Finland Swedish, use “bankkoder” for the credentials issued by Finnish banks. In English, prefer a direct question like “Who are you looking for?” to a formal “Whom …?”.
+
 ## Formats (the field sheet's Formats line, #150)
 
 - Dates are d.M.yyyy in every language: 19.9.2026. Never ISO (2026-09-19), never month first (9/19/2026), never a month name on a screen. `formatDate` in `packages/i18n`.
@@ -29,4 +40,4 @@ For everyone who writes or reviews `packages/i18n/messages.yaml`, and sent with 
 
 - A dynamic value (`{name}`) stands only where it needs no inflection: after a colon, as a subject, in a list. Never "in {name}", never `{name}ssa`. A sentence that would need a case form is written so that it does not.
 - ICU arguments are kept exactly as in the English source: same names, same plural and select structure, every plural category the language needs.
-- Legal texts (`legal.*`: privacy, consent, terms, the police-traceability line) are never filled by the translator. The English text is binding (the maintainer, 08/11/2026 on #208), the Finnish beside it is a translation the app says is one, and each wording is the maintainer's decision under its `consent_version`.
+- Versioned legal texts (`legal.*`) keep their wording under `consent_version`. English binds, the Finnish carries a translation notice and Swedish readers see English (#208).

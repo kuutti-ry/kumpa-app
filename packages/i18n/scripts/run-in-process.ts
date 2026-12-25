@@ -1,17 +1,11 @@
 import { resolve } from "node:path";
 import { vi } from "vitest";
 
-// The package's command lines as their tests run them (commands.test.ts and
-// the attacks beside it, #380): in this process, with the file system, git and
-// the Anthropic client replaced. Nothing reads or writes a real file, runs git
-// or reaches the network: a write lands in `disk.written`, and the
-// translator's client is a stand-in that answers from `api`.
-
+// In-process command tests capture all file writes in memory.
 const disk = vi.hoisted(() => ({
-  files: new Map<string, string | Uint8Array>(),
+  files: new Map<string, string>(),
   written: new Map<string, string>(),
   made: [] as string[],
-  removed: [] as string[],
 }));
 
 vi.mock("node:fs", async (importOriginal) => {
@@ -24,23 +18,17 @@ vi.mock("node:fs", async (importOriginal) => {
     [...disk.files.keys()].filter((path) => path.startsWith(`${dir}/`));
   const fake = {
     ...real,
-    readFileSync: (path: unknown, encoding?: unknown) => {
+    readFileSync: (path: unknown) => {
       const value = disk.files.get(String(path));
       if (value === undefined) throw missing(String(path));
-      const bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
-      return encoding ? new TextDecoder().decode(bytes) : Buffer.from(bytes);
+      return value;
     },
     writeFileSync: (path: unknown, data: unknown) => {
       disk.written.set(String(path), String(data));
       disk.files.set(String(path), String(data));
     },
-    existsSync: (path: unknown) => disk.files.has(String(path)),
     mkdirSync: (path: unknown) => {
       disk.made.push(String(path));
-    },
-    unlinkSync: (path: unknown) => {
-      disk.removed.push(String(path));
-      disk.files.delete(String(path));
     },
     readdirSync: (dir: unknown) => {
       const entries = under(String(dir)).map(
@@ -53,75 +41,6 @@ vi.mock("node:fs", async (importOriginal) => {
   };
   return { ...fake, default: fake };
 });
-
-const git = vi.hoisted(() => ({
-  calls: [] as string[][],
-  show: (_args: string[]): string => {
-    throw new Error("git is not expected here");
-  },
-}));
-
-vi.mock("node:child_process", () => ({
-  execFileSync: (command: string, args: string[]) => {
-    git.calls.push([command, ...args]);
-    return git.show(args);
-  },
-}));
-
-const api = vi.hoisted(() => ({
-  clients: 0,
-  answer: (_keys: string[], _locale: string): unknown => ({ translations: [] }),
-  batch: { id: "msgbatch_1" } as { id: string },
-  submitted: [] as unknown[],
-  processing: "ended",
-  results: [] as unknown[],
-}));
-
-vi.mock("@anthropic-ai/sdk", () => ({
-  default: class StandIn {
-    constructor() {
-      api.clients += 1;
-    }
-    beta = {
-      messages: {
-        parse: async (params: { messages: { content: string }[]; system: { text: string }[] }) => {
-          const sent = JSON.parse(params.messages[0]?.content ?? "{}") as {
-            items: { key: string }[];
-          };
-          const locale = params.system[0]?.text.includes("into Finnish.") ? "fi" : "sv";
-          const answer = api.answer(
-            sent.items.map((item) => item.key),
-            locale,
-          );
-          if (answer instanceof Error) throw answer;
-          return {
-            model: "claude-opus-5-5",
-            stop_reason: "end_turn",
-            stop_details: null,
-            usage: { input_tokens: 1, output_tokens: 1 },
-            parsed_output: answer,
-          };
-        },
-      },
-    };
-    messages = {
-      batches: {
-        create: async (params: unknown) => {
-          api.submitted.push(params);
-          return api.batch;
-        },
-        retrieve: async () => ({
-          processing_status: api.processing,
-          request_counts: { processing: 2, succeeded: 1, errored: 0, canceled: 0, expired: 0 },
-        }),
-        results: async () =>
-          (async function* () {
-            yield* api.results;
-          })(),
-      },
-    };
-  },
-}));
 
 export const ROOT = resolve(import.meta.dirname, "..");
 export const REPO = resolve(ROOT, "..", "..");
@@ -138,11 +57,9 @@ const SCRIPTS = {
   "check.ts": () => import("./check.ts"),
   "check-ui-strings.ts": () => import("./check-ui-strings.ts"),
   "check-legal-versions.ts": () => import("./check-legal-versions.ts"),
-  "review.ts": () => import("./review.ts"),
-  "translate.ts": () => import("./translate.ts"),
 };
 
-type Run = { code: number | undefined; out: string[]; err: string[]; stdout: string };
+type Run = { code: number | undefined; out: string[]; err: string[] };
 
 /** Runs a command line as `node scripts/<script> ...args` would, and says what it printed and how it ended. */
 export async function run(
@@ -151,7 +68,7 @@ export async function run(
   env: { GITHUB_ACTIONS?: string } = {},
 ): Promise<Run> {
   vi.resetModules();
-  const result: Run = { code: 0, out: [], err: [], stdout: "" };
+  const result: Run = { code: 0, out: [], err: [] };
   const argv = process.argv;
   const actions = process.env.GITHUB_ACTIONS;
   process.argv = [process.execPath, resolve(ROOT, "scripts", script), ...args];
@@ -162,10 +79,6 @@ export async function run(
     }),
     vi.spyOn(console, "error").mockImplementation((...parts: unknown[]) => {
       result.err.push(parts.join(" "));
-    }),
-    vi.spyOn(process.stdout, "write").mockImplementation((chunk: unknown) => {
-      result.stdout += String(chunk);
-      return true;
     }),
     vi.spyOn(process, "exit").mockImplementation(((code?: number) => {
       throw new Exit(code);
@@ -187,4 +100,4 @@ export async function run(
 }
 
 // Vitest refuses to export a hoisted variable where it is declared.
-export { api, disk, git };
+export { disk };

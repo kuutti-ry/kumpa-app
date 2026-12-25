@@ -88,7 +88,7 @@ Nothing locked the app. Whoever holds an unlocked phone opens Kuutti signed in: 
 2. Whether changing or removing the lock, or turning the face or finger off, asks for the passcode or the face first.
 3. The Android recents ceiling (§4): a small native module with `setRecentsScreenshotEnabled(false)` for Android 13 and later, in a native batch, or accepted as it is.
 4. The face and the finger checked by hand on devices (Face ID, Touch ID, Android's face and fingerprint), `docs/runbooks/devices.md`: so far in part, the fingerprint on a Redmi Note 8 Pro (#464) and Face ID working on an iPhone 16 (#505). Nobody has walked the whole list on a phone, and step 6, an iPhone keeping Face ID from Kuutti, has not been seen on any.
-5. The Finnish and Swedish words, the Face ID purpose among them: machine text until the native review.
+5. Settled by #55. The Face ID purpose and app lock use the catalogues on `main`.
 6. Whether a new face or finger enrolled on the phone should turn the lock's biometrics off (What it does not close). That needs a native look at the enrolled set, such as iOS's `evaluatedPolicyDomainState`, which the module does not give.
 7. A native clock of the time since boot for the grace time (§4's `shortcut:`), in a native batch, or accepted as it is.
 

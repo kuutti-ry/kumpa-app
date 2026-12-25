@@ -1,36 +1,21 @@
 # @kuutti/i18n
 
-`messages.yaml` is the source of truth for every user-facing string in app, API and admin (#13, TD-17). Rules: `.claude/rules/i18n.md`. Tone and vocabulary: `docs/i18n/tone.md`, `glossary.yaml`.
+The app and API ship the wording on `main` (#55). Edit [messages.yaml](messages.yaml) directly. Each message shares a meaning and a set of arguments across languages. Use the [tone guide](../../docs/i18n/tone.md) and [glossary](glossary.yaml) for phrasing.
 
-## Adding or changing text
+## Changing a message
 
-1. Add a semantic key to `messages.yaml` with `en` and a `description` that tells a translator where the text shows and how much room it has. ICU MessageFormat for arguments and plurals.
-2. Finnish is required (`fi`), Swedish warns (`sv`). Run `pnpm i18n:translate`, which fills what is missing and flags it `machine: { fi: true }`, or write the text yourself with the same flag: every fi and sv text carries `machine:` until a native reviewer approves it (next section). `admin.*` keys are English only. `legal.*` keys take a `consent_version`, are never sent to the translator and never carry a flag or a review hash. Where the room is fixed (a button in a row), `max_length: <characters>` holds every language to it.
-3. `pnpm i18n:build`, and commit `src/generated/` with the YAML. CI fails when they drift, like the OpenAPI types (ADR-003).
-4. Use it: `t("profile.bio.required")`, `t("errors.rate_limited", { seconds })`. An unknown key, a missing argument or a wrong argument type does not compile.
+1. Choose a semantic key like `profile.bio.required`. Explain where it appears and what people need to know in `description`. Write `fi`, `en` and `sv` for that situation.
+2. Keep names and user values in the nominative. Use ICU for plurals. If a button has a fixed amount of space, give it a `max_length` in visible characters.
+3. Run `pnpm i18n:check --release` and `pnpm i18n:build`. Commit the YAML and generated files together. Update any tests and Maestro flows that use the words.
+4. Use the typed key through `t()`, for example `t("errors.rate_limited", { seconds })`. The compiler checks keys and argument types.
 
-Never inflect a dynamic value: `in {name}` and `{name}ssa` fail the check. A sentence that would need a case form is written so that it does not.
+The moderation panel (`admin.*`) is English only (TD-17). Versioned `legal.*` text is in English and Finnish (ADR-010 §20). Swedish readers see the English legal wording. Changing what a person accepts also changes its consent version.
 
-## Stadi (#521)
+## Languages
 
-`fi-x-stadi` is Stadin slangi, a made-up language beside the real ones, marked as one in `FICTIONAL_LOCALES` (`src/locales.ts`). It stays out of `RELEASED_LOCALES`, and a person only reaches it by choosing it in the app.
+The first screen offers English, Suomi and Svenska before the questions and consents. Settings also offers the phone default. The app uses the first supported language on the phone, then English if none match. It sends its choice to the API and bank chooser.
 
-A key may carry a `slangi:` text with `machine: { slangi: true }`. A key without one is the Finnish text, so nothing is ever missing, and `pnpm i18n:translate` never fills it. `pnpm i18n:check` refuses a `slangi:` text outside `isSlangKey` (`scripts/lib/schema.ts`): it stands in the queue, home, the profile editor and settings, never on a failure, consent, a person's data, safety, a session or an answer that says who somebody is. Keep it kind, never mocking, and use no gendered word (kundi, friidu, mimmi): gender in Kuutti is self-declared.
-
-## The native review (#55)
-
-A native reviewer reads machine text and approves it; `docs/i18n/translation-review-guide.md` is their guide. An approval replaces the flag with `reviewed: { fi: "<hash>" }`, a hash of the English and the approved text, so a later edit to either fails CI as "changed since its native review" until someone flags it again.
-
-| command | does |
-|---|---|
-| `pnpm i18n:review` | progress per namespace: reviewed, machine, stale |
-| `pnpm i18n:review --list [--stale] [--prefix onboarding.]` | the texts waiting, with their English |
-| `pnpm i18n:review --export tsv --locale fi --prefix photos. --out photos-fi.tsv` | the review sheet for a spreadsheet (`--export md` for a table to read; `--all` includes reviewed texts) |
-| `pnpm i18n:review --import photos-fi.tsv --locale fi [--dry-run]` | applies the returned sheet: approved rows get the hash, corrected rows without approval stay machine text, rows changed in the repository since the export are refused |
-| `pnpm i18n:review --approve --locale fi onboarding.gender.title 'onboarding.welcome.*' [--dry-run]` | approves texts a reviewer accepted as they are, for instance through suggestions on a pull request |
-| `pnpm i18n:review --reflag --locale fi <keys> \| --stale` | puts a changed text back to machine text |
-
-`--approve` and `--import` record a native reviewer's decision: a developer runs them on the reviewer's word, in the pull request the reviewer approves, and an agent never does. `--reflag` only asks for more review, so anyone may run it. The reviewer's approval on the pull request is the record of who reviewed; nothing about the reviewer is stored in the file. The ruleset dismisses an approval when new commits arrive, so the reviewer approves after the `--approve` or `--import` commit, and CI puts a warning on the line of every text a pull request newly approves (or whose reviewed wording moved), so the approver sees exactly what they approve. The job summary shows the progress.
+Stadin slangi (`fi-x-stadi`) is a preview choice in Settings (#521). Optional `slangi` text belongs only on keys that `isSlangKey` allows. Other keys use Finnish. The API, bank and consent records use Finnish for Stadi. Development builds also offer `en-XA` to test long text.
 
 ## What is where
 
@@ -42,31 +27,10 @@ A native reviewer reads machine text and approves it; `docs/i18n/translation-rev
 | `src/react.tsx` (`@kuutti/i18n/react`) | `createReactI18n`, `I18nProvider`, `useT` for app and admin; the API never imports it |
 | `src/pseudo.ts` (`@kuutti/i18n/pseudo`) | the `en-XA` catalogue, a separate entry so only a dev build bundles it |
 | `src/legal.ts` | `LEGAL_SITE`, `legalPageUrl`: the full text of a legal wording on the website, at the anchor of its version; `legalLinkPath`: the app's link to it, through the API's redirect (#208, ADR-010 §21) |
-| `scripts/` | `build`, `check` (`--release`), `check:ui-strings` (part of `pnpm lint`), `check-legal-versions` (`pnpm check:legal-versions`), `translate`, `review` |
-
-## Runtimes
-
-- **App**: `src/lib/locale.tsx` resolves the phone's languages (`expo-localization`) to a catalogue, lets a stored in-app choice beat it, and offers `en-XA` in dev builds. Finnish and Swedish fall back to English per key, Stadi to Finnish.
-- **API**: `src/lib/i18n.ts` gives each request `c.get("t")` and `c.get("locale")` from `Accept-Language`. Error envelopes keep their stable `code`; the `message` follows the request's language.
-- **Admin**: English only by decision; it still reads its text from here.
+| `scripts/` | `build`, `check` (`--release`), `check:ui-strings` (part of `pnpm lint`), `check-legal-versions` (`pnpm check:legal-versions`) |
 
 ## Checks
 
-`pnpm i18n:check` (CI job `i18n`): the file validates, every key has `fi` (fail) and `sv` (warn), every locale is valid ICU with the source's arguments, every plural form its language needs (CLDR) and the English's exact cases and select options, no dynamic value is inflected, `max_length` holds, every fi, sv and slangi text is machine text or carries a review that still matches it, and slang stands only where `isSlangKey` allows it. `--release` (a `v*` tag, a production EAS build) also fails on machine text in a released language (`RELEASED_LOCALES`: en and fi) and on draft legal text. `pnpm lint` fails on a user-facing string literal in the clients' TSX.
+CI runs `pnpm i18n:check --release` on pull requests. It checks language coverage, ICU arguments and branches, tags, inflection, invisible characters, unexpected contact details, fixed lengths and draft consent wording. CI rebuilds the catalogues and checks for drift. `pnpm lint` checks client TSX for inline text and date formatting.
 
 `pnpm check:legal-versions` (CI job `i18n`, #208, ADR-010 §4): each kind's version in `CONSENT_VERSIONS` is the one the website publishes in `https://kumpa.fi/legal/versions.json`, the app's link to the full text (`legalPageUrl`) is the address the site gives for it, and the site's sensitive-answers text is this package's `legal.<kind>.title` and summary in the language the site names as the one that counts (by the site's fingerprint, `siteFingerprint`). The site's full English page binds and leads: a new version is published there first, and the app follows with the same `consent_version`. `--file <path>` reads a local copy instead of the deployed file.
-
-`pnpm i18n:translate` sends message text (with approved translations from the same namespace as examples), the glossary and the tone guide to the Claude API (`claude-opus-5-5`), and nothing else; credentials come from the developer's environment (`ANTHROPIC_API_KEY` or an `ant auth login` profile) and are never committed. Every answer is validated and written as machine text.
-
-| command | does |
-|---|---|
-| `pnpm i18n:translate` | texts that do not exist yet, in fi and sv (`--locale fi` for one) |
-| `--prefix onboarding.`, `--keys a,b` | narrows the selection |
-| `--retranslate --prefix p.` | writes machine text again, never reviewed text; needs `--prefix` or `--keys`, since a reviewer may be reading the rest |
-| `--stale` | writes again, as machine text, reviewed texts whose English or translation changed |
-| `--dry-run` | the requests it would send, with their keys and the number of examples; sends nothing |
-| `--compare --prefix p.` | sends the requests for machine text (or `--stale`) and prints the current and the new text side by side, with the reason a new text would be refused; writes nothing; needs `--prefix` or `--keys` |
-| `--chunk-size 40` | keys per request, one namespace at a time |
-| `--mode batch`, then `--batch-id <id>` | one Message Batch for every request, at half the price, results within 24 hours; the second command collects them on the same machine (what each request asked for waits in the gitignored `packages/i18n/.batches/`) |
-
-Sync requests ask for the server-side fallback (`fallbacks: "default"`), so a request the model's classifiers decline is answered by the recommended fallback model; the Batches API has no fallback. Only the keys a request asked for are kept from its answer. A request that still fails costs its keys, not the run. Each request's token use is printed; the tone guide and glossary carry a cache breakpoint, and `cache read` shows whether later requests used it.

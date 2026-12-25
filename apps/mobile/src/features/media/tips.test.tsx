@@ -28,16 +28,14 @@ describe("tipText", () => {
   it("has its own words for every kind of tip, never the key", async () => {
     const t = await english();
     expect(tipText(t, "sunglasses")).toBe(
-      "Try a photo where your eyes are clear, without sunglasses.",
+      "Try a photo without sunglasses so people can see your eyes.",
     );
     expect(tipText(t, "mirror_selfie")).toBe("Try a photo that is not a mirror selfie.");
-    expect(tipText(t, "tight_crop")).toBe(
-      "Try a photo that shows a little more of you than a close-up face.",
-    );
+    expect(tipText(t, "tight_crop")).toBe("Try a photo taken from a little further away.");
     expect(tipText(t, "group_photo")).toBe(
       "Try a photo where you are the only person in the frame.",
     );
-    expect(tipText(t, "poor_lighting")).toBe("Try a photo taken in clearer light.");
+    expect(tipText(t, "poor_lighting")).toBe("Try a photo with better lighting.");
     expect(tipText(t, "blurry")).toBe("Try a sharper photo.");
     expect(tipText(t, "few_photos")).toBe(
       "More approved photos would help others get a fuller picture of you.",
@@ -48,7 +46,7 @@ describe("tipText", () => {
   it("names the fish of the fish tip in each language, and keeps the plain tip without one (#253)", async () => {
     const t = await english();
     expect(tipText(t, "fish", "pike")).toBe(
-      "A mighty catch, and we are proud of you! Is that a pike? For the main photo, though, try one without the catch, and let the fish come second.",
+      "Nice catch. Is that a pike? Try putting yourself first and the fish second.",
     );
     expect(tipText(t, "fish", "eel")).toContain("Is that an eel?");
     expect(tipText(t, "fish")).toBe(tipText(t, "fish", null));
@@ -57,12 +55,12 @@ describe("tipText", () => {
     expect(tipText(t, "sunglasses", "pike")).toBe(tipText(t, "sunglasses"));
     const fi = typedT(createI18n({ locale: "fi" }), "fi");
     const sv = typedT(createI18n({ locale: "sv" }), "sv");
-    expect(tipText(fi, "fish", "pike")).toContain("Onko se hauki?");
+    expect(tipText(fi, "fish", "pike")).toContain("Onko tuo hauki?");
     expect(tipText(sv, "fish", "pike")).toContain("Är det en gädda?");
     // Every species has its own word in every language, never the fallback.
     for (const species of FishSpecies.options) {
       expect(tipText(t, "fish", species)).not.toContain("a fish?");
-      expect(tipText(fi, "fish", species)).not.toContain("Onko se kala?");
+      expect(tipText(fi, "fish", species)).not.toContain("Onko tuo kala?");
       expect(tipText(sv, "fish", species)).not.toContain("en fisk?");
     }
   });
@@ -142,7 +140,7 @@ describe("PhotoTip", () => {
     const two = ["photo-a", "photo-b"];
     const view = await renderWithTheme(tipFor(["tight_crop"], "photo-a", two));
     await settle();
-    expect(screen.getByText(/than a close-up face/)).toBeTruthy();
+    expect(screen.getByText("Try a photo taken from a little further away.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Got it" }));
     await settle();
     expect(screen.queryByText("A tip for your photos")).toBeNull();
@@ -163,12 +161,12 @@ describe("PhotoTip", () => {
     // A photo added is other photos, and so is one removed.
     await view.rerender(underProviders(tipFor(["tight_crop"], "photo-b", [...two, "photo-c"])));
     await settle();
-    expect(screen.getByText(/than a close-up face/)).toBeTruthy();
+    expect(screen.getByText("Try a photo taken from a little further away.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Got it" }));
     await settle();
     await view.rerender(underProviders(tipFor(["tight_crop"], "photo-b", ["photo-b"])));
     await settle();
-    expect(screen.getByText(/than a close-up face/)).toBeTruthy();
+    expect(screen.getByText("Try a photo taken from a little further away.")).toBeTruthy();
   });
 
   it("reads nothing into a stored value it does not understand, and says nothing without a tip", async () => {

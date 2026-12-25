@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Whom people on Kuutti seek (#507, #581, ADR-013 §12, §13): one continuous bar,
- * those who seek men at one end, those who seek women at the other, everyone in
+ * those who seek men at one end, those who seek women at the other, those seeking both in
  * the middle. No animation, and the bar holds no text. Under it, in the bar's
  * order, each band's share in words beside a swatch of its colour: the words and
  * the order carry the meaning, never the colour alone, and they wrap at any text

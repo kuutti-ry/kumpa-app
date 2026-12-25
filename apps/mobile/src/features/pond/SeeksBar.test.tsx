@@ -33,7 +33,7 @@ describe("SeeksBar", () => {
     const lines = screen
       .getAllByText(/./, { includeHiddenElements: true })
       .map((node) => node.props.children);
-    expect(lines).toEqual(["30 % men", "20 % everyone", "50 % women"]);
+    expect(lines).toEqual(["30 % men", "20 % men and women", "50 % women"]);
   });
 
   it("is one element for a screen reader, the three figures in sentences", async () => {
@@ -41,7 +41,7 @@ describe("SeeksBar", () => {
     const bar = screen.getByRole("image");
     expect(bar.props.accessible).toBe(true);
     expect(bar.props.accessibilityLabel).toBe(
-      "Of the people with a finished profile who are looking for men or women, 30 percent are looking for men. 20 percent are looking for everyone. 50 percent are looking for women.",
+      "Among people with complete profiles looking for men or women, 30 percent are looking for men. 20 percent are looking for both men and women. 50 percent are looking for women.",
     );
     expect(screen.getByLabelText(bar.props.accessibilityLabel)).toBe(bar);
   });
@@ -69,7 +69,7 @@ describe("SeeksBar", () => {
     });
     expect(rows).toEqual([
       ["bg-seeks-men", "30 % men"],
-      ["bg-seeks-everyone", "20 % everyone"],
+      ["bg-seeks-everyone", "20 % men and women"],
       ["bg-seeks-women", "50 % women"],
     ]);
   });

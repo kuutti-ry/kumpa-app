@@ -313,7 +313,13 @@ describe("Kumpa", () => {
       "Myöhemmin-listasi on järjestyksessä.",
       "Aloita alusta",
     ],
-    ["sv-FI", "Kumpa?", "Sätter hen före den andra.", "Din Senare-lista är i ordning.", "Börja om"],
+    [
+      "sv-FI",
+      "Kumpa?",
+      "Placerar den här personen före den andra på listan.",
+      "Din Senare-lista är i ordning.",
+      "Börja om",
+    ],
   ])("speaks %s", async (languageTag, title, hint, done, again) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
     api(list(HENNA, KATJA));

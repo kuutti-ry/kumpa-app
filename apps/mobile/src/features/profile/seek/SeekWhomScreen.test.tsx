@@ -122,7 +122,7 @@ const leaveAndGo = async (view: Awaited<ReturnType<typeof show>>) => {
 
 const ROWS = ["Women", "Men", "Non-binary people", "Anyone"];
 const KEEP_ONE = "Keep at least one.";
-const FAILED = "That did not go through. Try again.";
+const FAILED = "That didn’t work. Try again.";
 const LOAD_FAILED = FAILED_TO_LOAD;
 const THE_QUESTION = "Leave without saving?";
 const BACK = "Back to what you seek";
@@ -159,7 +159,7 @@ afterEach(() => jest.restoreAllMocks());
 describe("SeekWhomScreen", () => {
   it("keeps the question and the way back to the list pinned above the rows", async () => {
     await opened();
-    expectPinnedHeader("Whom are you looking for?", BACK);
+    expectPinnedHeader("Who are you looking for?", BACK);
     await press(button(BACK));
     expect(router.back).toHaveBeenCalledTimes(1);
   });
@@ -167,7 +167,7 @@ describe("SeekWhomScreen", () => {
   it("has no line over the rows: the question and Anyone say it, and the list says the rest (#581)", async () => {
     await opened();
     expect(screen.queryAllByText(/./).map((node) => node.props.children)).toEqual([
-      "Whom are you looking for?",
+      "Who are you looking for?",
       "✓ Women",
       "Men",
       "Non-binary people",
@@ -324,7 +324,7 @@ describe("SeekWhomScreen", () => {
   });
 
   it.each([
-    ["fi-FI", "Kenet tahansa", "Se ei onnistunut. Yritä uudelleen."],
+    ["fi-FI", "Ketä tahansa", "Se ei onnistunut. Yritä uudelleen."],
     ["sv-FI", "Vem som helst", "Det gick inte. Försök igen."],
   ])("says in %s that a refused change could not be saved", async (tag, anyone, failed) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
@@ -463,7 +463,9 @@ describe("SeekWhomScreen", () => {
     await show(<SeekWhomScreen />);
     await waitFor(() => expect(screen.getByText(FAILED_TO_LOAD)).toBeTruthy());
     // Why, in words: the API answered 500.
-    expect(screen.getByText("Kumpa's server had a problem. Try again in a moment.")).toBeTruthy();
+    expect(
+      screen.getByText("There’s a problem with Kumpa’s server. Try again in a moment."),
+    ).toBeTruthy();
     const found = pressables(screen.toJSON() as HostNode);
     expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
     server.failing = false;
@@ -501,7 +503,13 @@ describe("SeekWhomScreen", () => {
   });
 
   it.each([
-    ["fi-FI", "Ketä etsit?", "Takaisin siihen, mitä etsit", "Naisia", "Pidä ainakin yksi."],
+    [
+      "fi-FI",
+      "Ketä etsit?",
+      "Takaisin siihen, mitä etsit",
+      "Naisia",
+      "Valitse vähintään yksi vaihtoehto.",
+    ],
     ["sv-FI", "Vem söker du?", "Tillbaka till vad du söker", "Kvinnor", "Behåll minst en."],
   ])("speaks %s", async (tag, title, back, only, keepOne) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);

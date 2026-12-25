@@ -207,7 +207,12 @@ describe("opening and copying what the other person shares", () => {
   });
 
   it.each([
-    ["fi-FI", "Soita: Ville", "Tämä ei auennut puhelimessasi.", "Kopioi puhelinnumero: Ville"],
+    [
+      "fi-FI",
+      "Soita: Ville",
+      "Avaaminen ei onnistunut tällä puhelimella.",
+      "Kopioi puhelinnumero: Ville",
+    ],
     [
       "sv-FI",
       "Ring: Ville",
@@ -276,7 +281,7 @@ describe("opening and copying what the other person shares", () => {
       "fi-FI",
       ["Avaa Instagram: Ville", "Kopioi Instagram: Ville"],
       ["Avaa", "Kopioi"],
-      "Instagram kopioitu.",
+      "Instagram-käyttäjänimi kopioitu.",
       ["Soita: Ville", "Kopioi puhelinnumero: Ville"],
       ["Soita", "Kopioi"],
       "Puhelinnumero kopioitu.",

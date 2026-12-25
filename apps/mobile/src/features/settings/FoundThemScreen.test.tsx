@@ -79,9 +79,7 @@ describe("the found-them screen", () => {
     // The question names the group of choices for a screen reader too.
     expect(screen.getByLabelText("Which is it?").props.accessibilityRole).toBe("radiogroup");
     // Who sees it and that nothing changes, in the fewest words (#581).
-    expect(
-      screen.getByText("Your answer is shown to nobody, and it is counted without your name."),
-    ).toBeTruthy();
+    expect(screen.getByText("Your answer is private. We count it without your name.")).toBeTruthy();
     expect(screen.getByText("Nothing changes in the app.")).toBeTruthy();
     noProblems();
     expect(tellButton().props.accessibilityState?.disabled).toBe(true);
@@ -127,7 +125,7 @@ describe("the found-them screen", () => {
     await renderWithTheme(<FoundThemScreen />);
     await press("Another reason", "radio");
     await press("Tell Kumpa");
-    const failed = await screen.findByText("That did not go through. Try again.");
+    const failed = await screen.findByText("That didn’t work. Try again.");
     // Said at once by a screen reader, wherever its focus is.
     expect(failed.props.accessibilityLiveRegion).toBe("assertive");
     expect(screen.getByRole("radio", { name: "✓ Another reason" })).toBeTruthy();

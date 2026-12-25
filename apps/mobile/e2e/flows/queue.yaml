@@ -26,12 +26,12 @@ name: The queue shows one card at a time, liking back makes a match, Later and U
       PERSONA: Iida Mattila
 # Home: matching is open, and the gate card leads to the queue.
 - scrollUntilVisible:
-    element: "See people|Katso ihmisiä|Se människor"
+    element: "See people|Katso ihmisiä|Se profiler"
     direction: DOWN
     centerElement: true
     timeout: 60000
 - assertVisible: "Matching is open for you\\.|Seuranhaku on sinulle auki\\.|Matchningen är öppen för dig\\."
-- tapOn: "See people|Katso ihmisiä|Se människor"
+- tapOn: "See people|Katso ihmisiä|Se profiler"
 # Henna first, labelled: she liked Iida, so there is no flower on her card.
 - extendedWaitUntil:
     visible: "Liked you|Tykkäsi sinusta|Gillade dig"
@@ -39,7 +39,7 @@ name: The queue shows one card at a time, liking back makes a match, Later and U
 - assertVisible: "Henna, \\d+"
 - assertNotVisible: "Send a flower|Lähetä kukka|Skicka en blomma"
 # The day's likes, said beside the buttons from the first card (#524).
-- assertVisible: "10 likes left today|10 tykkäystä jäljellä tänään|10 gillanden kvar i dag"
+- assertVisible: "10 likes left today|10 tykkäystä jäljellä tänään|10 gillningar kvar i dag"
 # Her town and how far, words on the line under her name, above the photo
 # (ADR-061 §3, §5, #644): Henna lives the nearest of the four, and no digits or
 # kilometres say it. The top of the card is in view without a scroll.
@@ -73,8 +73,8 @@ name: The queue shows one card at a time, liking back makes a match, Later and U
 - extendedWaitUntil:
     visible: "Well, hello!|Kas moi!|Nämen hej!"
     timeout: 15000
-- assertVisible: "You would both like to hear more about each other\\.|Te molemmat haluatte kuulla toisistanne lisää\\.|Ni vill båda höra mer om varandra\\."
-- assertVisible: "Back to people|Takaisin ihmisiin|Tillbaka till människorna"
+- assertVisible: "You’ve both said you’d like to get to know each other\\.|Haluatte molemmat tutustua paremmin\\.|Ni vill båda lära känna varandra bättre\\."
+- assertVisible: "Back to people|Takaisin ihmisiin|Tillbaka till profilerna"
 # The queue keeps the match on its screen until it has the focus again, so
 # the next card comes only after Back.
 - tapOn: "Say hello|Sano moi|Säg hej"
@@ -102,14 +102,14 @@ name: The queue shows one card at a time, liking back makes a match, Later and U
 # and says what was decided, and the decision can still change.
 - tapOn: "Later|Myöhemmin|Senare"
 - extendedWaitUntil:
-    visible: "Saved to your Later list\\. Only you can see it\\.|Tallennettu Myöhemmin-listallesi\\. Vain sinä näet sen\\.|Sparad i din Senare-lista\\. Bara du ser den\\."
+    visible: "Saved to your Later list\\. Only you can see it\\.|Tallennettu Myöhemmin-listallesi\\. Vain sinä näet sen\\.|Sparad på din Senare-lista\\. Bara du ser listan\\."
     timeout: 15000
 - assertVisible: "Undo your last decision|Kumoa viimeisin valintasi|Ångra ditt senaste val"
 # Henna's like back spent one (#503), and Later spends nothing.
-- assertVisible: "9 likes left today|9 tykkäystä jäljellä tänään|9 gillanden kvar i dag"
+- assertVisible: "9 likes left today|9 tykkäystä jäljellä tänään|9 gillningar kvar i dag"
 - tapOn: "Undo your last decision|Kumoa viimeisin valintasi|Ångra ditt senaste val"
 - extendedWaitUntil:
-    visible: "You left this person for later\\. You can change that until midnight\\.|Jätit tämän henkilön myöhemmäksi\\. Voit muuttaa sitä keskiyöhön asti\\.|Du lämnade den här personen till senare\\. Du kan ändra det fram till midnatt\\."
+    visible: "You left this person for later\\. You can change that until midnight\\.|Jätit tämän henkilön myöhemmäksi\\. Voit muuttaa valintaasi keskiyöhön asti\\.|Du sparade den här personen till senare\\. Du kan ändra det fram till midnatt\\."
     timeout: 15000
 - tapOn: "Pass|Ohita|Hoppa över"
 # Undo brings the passed card back, and says what was decided.
@@ -118,15 +118,15 @@ name: The queue shows one card at a time, liking back makes a match, Later and U
     timeout: 15000
 - tapOn: "Undo your last decision|Kumoa viimeisin valintasi|Ångra ditt senaste val"
 - extendedWaitUntil:
-    visible: "You passed on this person\\. You can change that until midnight\\.|Ohitit tämän henkilön\\. Voit muuttaa sitä keskiyöhön asti\\.|Du hoppade över den här personen\\. Du kan ändra det fram till midnatt\\."
+    visible: "You passed on this person\\. You can change that until midnight\\.|Ohitit tämän henkilön\\. Voit muuttaa valintaasi keskiyöhön asti\\.|Du hoppade över den här personen\\. Du kan ändra det fram till midnatt\\."
     timeout: 15000
 - tapOn: "Like|Tykkää|Gilla"
 # The third card: reported and blocked from its header, with a reason and a note.
 - extendedWaitUntil:
-    notVisible: "You passed on this person\\. You can change that until midnight\\.|Ohitit tämän henkilön\\. Voit muuttaa sitä keskiyöhön asti\\.|Du hoppade över den här personen\\. Du kan ändra det fram till midnatt\\."
+    notVisible: "You passed on this person\\. You can change that until midnight\\.|Ohitit tämän henkilön\\. Voit muuttaa valintaasi keskiyöhön asti\\.|Du hoppade över den här personen\\. Du kan ändra det fram till midnatt\\."
     timeout: 15000
 # Two of the day's are gone: the like of the card before, and Henna's like back.
-- assertVisible: "8 likes left today|8 tykkäystä jäljellä tänään|8 gillanden kvar i dag"
+- assertVisible: "8 likes left today|8 tykkäystä jäljellä tänään|8 gillningar kvar i dag"
 # Block or report stands beside the name, above the main photo (#644), so the
 # top of the card has it in view with no scroll.
 - extendedWaitUntil:
@@ -139,9 +139,9 @@ name: The queue shows one card at a time, liking back makes a match, Later and U
     timeout: 15000
 - tapOn: "Report and block|Ilmoita ja estä|Anmäl och blockera"
 - extendedWaitUntil:
-    visible: "Harassing, threatening or hateful|Häiritsevä, uhkaava tai vihamielinen|Trakasserande, hotfull eller hatisk"
+    visible: "Harassing, threatening or hateful|Häiritsevä, uhkaava tai vihamielinen|Trakasserier, hot eller hat"
     timeout: 15000
-- tapOn: "Harassing, threatening or hateful|Häiritsevä, uhkaava tai vihamielinen|Trakasserande, hotfull eller hatisk"
+- tapOn: "Harassing, threatening or hateful|Häiritsevä, uhkaava tai vihamielinen|Trakasserier, hot eller hat"
 # The note's field carries its label's words as its name, so it is the second
 # of the two. Scrolled to and tapped as itself: since the step asks about one
 # photo too (#476), the label alone can come into view with its field still
@@ -150,13 +150,13 @@ name: The queue shows one card at a time, liking back makes a match, Later and U
 # 27/10/2026).
 - scrollUntilVisible:
     element:
-      text: "Anything the moderators should know \\(optional, up to 500 characters\\)|Mitä moderaattoreiden pitäisi tietää \\(vapaaehtoinen, enintään 500 merkkiä\\)|Något moderatorerna bör veta \\(valfritt, högst 500 tecken\\)"
+      text: "Anything the moderators should know \\(optional, up to 500 characters\\)|Mitä muuta moderaattorien olisi hyvä tietää\\? \\(Vapaaehtoinen, enintään 500 merkkiä\\)|Något moderatorerna bör veta \\(valfritt, högst 500 tecken\\)"
       index: 1
     direction: DOWN
     centerElement: true
     timeout: 60000
 - tapOn:
-    text: "Anything the moderators should know \\(optional, up to 500 characters\\)|Mitä moderaattoreiden pitäisi tietää \\(vapaaehtoinen, enintään 500 merkkiä\\)|Något moderatorerna bör veta \\(valfritt, högst 500 tecken\\)"
+    text: "Anything the moderators should know \\(optional, up to 500 characters\\)|Mitä muuta moderaattorien olisi hyvä tietää\\? \\(Vapaaehtoinen, enintään 500 merkkiä\\)|Något moderatorerna bör veta \\(valfritt, högst 500 tecken\\)"
     index: 1
 - inputText: "Kysyi numeroa"
 # A tap on the label, which is no button, closes the keyboard (README). The
@@ -164,11 +164,11 @@ name: The queue shows one card at a time, liking back makes a match, Later and U
 # the two: found by what was typed, it was not, since a simulator's keyboard
 # can garble a long word as it is typed (a run of 21/10/2026).
 - tapOn:
-    text: "Anything the moderators should know \\(optional, up to 500 characters\\)|Mitä moderaattoreiden pitäisi tietää \\(vapaaehtoinen, enintään 500 merkkiä\\)|Något moderatorerna bör veta \\(valfritt, högst 500 tecken\\)"
+    text: "Anything the moderators should know \\(optional, up to 500 characters\\)|Mitä muuta moderaattorien olisi hyvä tietää\\? \\(Vapaaehtoinen, enintään 500 merkkiä\\)|Något moderatorerna bör veta \\(valfritt, högst 500 tecken\\)"
     index: 0
 - tapOn: "Send report|Lähetä ilmoitus|Skicka anmälan"
 - extendedWaitUntil:
-    visible: "Thank you\\. A moderator will look at it\\.|Kiitos\\. Moderaattori katsoo ilmoituksen\\.|Tack\\. En moderator tittar på anmälan\\."
+    visible: "Thank you\\. A moderator will look at it\\.|Kiitos\\. Moderaattori käsittelee ilmoituksesi\\.|Tack\\. En moderator tittar på anmälan\\."
     timeout: 15000
 - tapOn: "Done|Valmis|Klar"
 # The last card goes on the Later list too: the like before took the first
@@ -187,12 +187,12 @@ name: The queue shows one card at a time, liking back makes a match, Later and U
 - assertNotVisible: "Like|Tykkää|Gilla"
 - assertNotVisible: "Pass|Ohita|Hoppa över"
 - assertNotVisible: "Later|Myöhemmin|Senare"
-- assertNotVisible: "\\d+ likes? left today|\\d+ tykkäys(tä)? jäljellä tänään|\\d+ gillanden? kvar i dag"
+- assertNotVisible: "\\d+ likes? left today|\\d+ tykkäys(tä)? jäljellä tänään|\\d+ gillning(ar)? kvar i dag"
 # Its button into What you seek leads there, and the way back reads the queue
 # again, so a change there works at once (ADR-062 §8, §11).
 - tapOn: "What you seek|Mitä etsit|Vad du söker"
 - extendedWaitUntil:
-    visible: "These work both ways.*|Nämä toimivat molempiin suuntiin.*|De här gäller åt båda håll.*"
+    visible: "Your choices affect who you see and who sees you\\..*|Nämä toimivat molempiin suuntiin: ne ratkaisevat, keitä näet ja ketkä näkevät sinut\\..*|Dina svar avgör vilka du ser och vilka som ser dig\\..*"
     timeout: 15000
 - waitForAnimationToEnd
 - tapOn: "Back|Takaisin|Tillbaka"

@@ -21,15 +21,15 @@ name: Home says how many people have completed their profiles and the gate in wo
 # The sentence says Matching, so no word of it stands over the sentence (#581).
 - assertVisible: "Matching is open for you\\.|Seuranhaku on sinulle auki\\.|Matchningen är öppen för dig\\."
 - assertNotVisible: "Matching|Seuranhaku|Matchning"
-- assertNotVisible: "Matching opens for finished profiles\\. Yours still lacks something\\.|Seuranhaku avautuu valmiille profiileille\\. Sinun profiilistasi puuttuu vielä jotakin\\.|Matchningen öppnar för färdiga profiler\\. I din saknas ännu något\\."
+- assertNotVisible: "Complete your profile before you start matching\\.|Seuranhaku avautuu valmiille profiileille\\. Sinun profiilistasi puuttuu vielä jotakin\\.|Din profil behöver vara klar för att du ska kunna matcha med andra\\. Något saknas ännu\\."
 # The things to do first, in this order, in sight with the offer of notifications
 # above the two buttons (#581). The second button's name says what is unread.
 - assertVisible:
-    text: "See people|Katso ihmisiä|Se människor"
+    text: "See people|Katso ihmisiä|Se profiler"
     below: "Matching is open for you\\.|Seuranhaku on sinulle auki\\.|Matchningen är öppen för dig\\."
 - assertVisible:
     text: "Your profile|Profiilisi|Din profil"
-    below: "See people|Katso ihmisiä|Se människor"
+    below: "See people|Katso ihmisiä|Se profiler"
 - assertVisible:
     text: "(Conversations|Keskustelut|Samtal)(, .*)?"
     below: "Your profile|Profiilisi|Din profil"
@@ -50,7 +50,7 @@ name: Home says how many people have completed their profiles and the gate in wo
 # whole from its first line of pixels, and the last percentage is scrolled to by
 # itself (CI, 05/11/2026, with the card at the foot of a Home that holds the offer).
 - scrollUntilVisible:
-    element: ".*\\d+ percent are looking for everyone.*|.*\\d+ prosenttia etsii kaikkia.*|.*\\d+ procent söker alla.*"
+    element: ".*\\d+ percent are looking for both men and women.*|.*\\d+ prosenttia sekä miehiä että naisia.*|.*\\d+ procent söker både män och kvinnor.*"
     direction: DOWN
     timeout: 60000
 - runFlow:
@@ -62,7 +62,7 @@ name: Home says how many people have completed their profiles and the gate in wo
           direction: DOWN
           timeout: 60000
       - assertVisible: "\\d+ % men|\\d+ % miehiä|\\d+ % män"
-      - assertVisible: "\\d+ % everyone|\\d+ % kaikkia|\\d+ % alla"
+      - assertVisible: "\\d+ % men and women|\\d+ % miehiä ja naisia|\\d+ % män och kvinnor"
       - assertVisible: "\\d+ % women|\\d+ % naisia|\\d+ % kvinnor"
 # Nothing on the card says that a profile can be unfinished, in any of that
 # line's forms (the maintainer's word of 04/11/2026, #581). The sentence on the

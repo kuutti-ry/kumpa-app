@@ -118,7 +118,9 @@ describe("InvitationStep", () => {
       fireEvent.changeText(screen.getByLabelText("Invitation code"), "abcdefghjk"),
     );
     await press("Use the code");
-    expect(screen.getByText("The code is in.").props.accessibilityLiveRegion).toBe("polite");
+    expect(screen.getByText("Invitation code accepted.").props.accessibilityLiveRegion).toBe(
+      "polite",
+    );
     expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
     expect(screen.queryByLabelText("Invitation code")).toBeNull();
     expect(onDone).not.toHaveBeenCalled();

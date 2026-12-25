@@ -89,7 +89,7 @@ const WINDOW_SHARE = 0.9;
  * person's deletion and is not told; a report asks for one of #106's reasons and,
  * if the person likes, a few lines, and says it blocks too, as finally, and that
  * they are not told who reported them. It may name one of the
- * card's own photos (#476, ADR-030 §13): "Is it about one photo?", "Not one
+ * card's own photos (#476, ADR-030 §13): "Is your report about a specific photo?", "No specific
  * photo" chosen first, each photo heard as the card names it and drawn from
  * the phone's cache, so nothing new is signed or counted (ADR-008); a card
  * without photos asks nothing. Each is a button, never a swipe. Once one
@@ -149,7 +149,7 @@ export function SafetyActions({
         photos={photos}
         requests={{
           block: () => blockPerson(accountId),
-          // Not one photo leaves the key out: the contract is strict and takes no null.
+          // No specific photo leaves the key out: the contract is strict and takes no null.
           report: (body, photoId) =>
             reportPerson({ accountId, ...body, ...(photoId ? { photoId } : {}) }),
         }}
@@ -373,7 +373,7 @@ function SafetyDialog({
   const { height } = useWindowDimensions();
   const [step, setStep] = useState<Step>(start);
   const [reason, setReason] = useState<SanctionReason | null>(null);
-  // None is Not one photo, chosen as the step opens.
+  // None is No specific photo, chosen as the step opens.
   const [photo, setPhoto] = useState<PhotoId | null>(null);
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
@@ -644,7 +644,7 @@ function SafetyDialog({
                   );
                 })}
               </View>
-              {/* A card's photos (#476), Not one photo first and chosen: the report is about
+              {/* A card's photos (#476), No specific photo first and chosen: the report is about
                   the person unless they say otherwise. Each picture comes from the phone's
                   cache and is silent; its button says which photo it is, as the card does. */}
               {photos.length > 0 && (

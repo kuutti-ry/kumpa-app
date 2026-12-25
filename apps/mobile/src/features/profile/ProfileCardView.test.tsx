@@ -205,7 +205,9 @@ describe("ProfileCardView", () => {
       <ProfileCardView card={{ ...bare, bio: "Long walks.", bioPreset: "photos_speak" }} />,
     );
     expect(screen.getByText("Long walks.")).toBeTruthy();
-    expect(screen.queryByText("The photos say it. The rest over coffee.")).toBeNull();
+    expect(
+      screen.queryByText("My photos tell half the story. How about coffee for the rest?"),
+    ).toBeNull();
   });
 
   it("says a number in its unit, a choice in words, and each of several answers as a chip of its own", async () => {
@@ -430,10 +432,10 @@ describe("ProfileCardView", () => {
     const heard =
       "Photo 2 of 2. A summer day. Automatic description: One person, indoors, in a sauna.";
     expect(
-      within(screen.getByLabelText("Is it about one photo?"))
+      within(screen.getByLabelText("Is your report about a specific photo?"))
         .getAllByRole("radio")
         .map((radio) => radio.props.accessibilityLabel),
-    ).toEqual(["✓ Not one photo", "Photo 1 of 2", heard]);
+    ).toEqual(["✓ No specific photo", "Photo 1 of 2", heard]);
     // Seen beside its picture: the place and the caption, as under the photo.
     expect(screen.getByText("Photo 2 of 2. A summer day")).toBeTruthy();
     // Under the keys the card painted them by, and no URL signed again.
@@ -680,7 +682,7 @@ describe("ProfileCardView", () => {
       await renderWithTheme(<ProfileCardView card={{ ...bare, bioPreset: "photos_speak" }} />);
       expect(texts(screen.toJSON())).toEqual([
         "Aino, 36",
-        "The photos say it. The rest over coffee.",
+        "My photos tell half the story. How about coffee for the rest?",
       ]);
     });
 
@@ -692,7 +694,7 @@ describe("ProfileCardView", () => {
         "Aino, 36",
         "My ideal Sunday",
         "A long breakfast.",
-        "The photos say it. The rest over coffee.",
+        "My photos tell half the story. How about coffee for the rest?",
       ]);
     });
 
@@ -882,7 +884,13 @@ describe("ProfileCardView", () => {
         "Kielet: Suomi, yhteinen",
         "Täydellinen sunnuntaini",
       ],
-      ["sv-FI", "Foto 1 av 1", "Rökning: Aldrig", "Språk: Finska, gemensam", "Min perfekta söndag"],
+      [
+        "sv-FI",
+        "Foto 1 av 1",
+        "Rökning: Aldrig",
+        "Språk: Finska, det har ni gemensamt",
+        "Min perfekta söndag",
+      ],
     ])(
       "says a photo's place, a question, a shared answer and a prompt for a %s reader",
       async (tag, photo, fact, shared, prompt) => {
@@ -960,7 +968,9 @@ describe("ProfileCardView", () => {
       await renderWithTheme(<Picking />);
       expect(parts().map((part) => part.props.accessibilityLabel)).toEqual(PARTS);
       for (const part of parts()) {
-        expect(part.props.accessibilityHint).toBe("Names this in your like");
+        expect(part.props.accessibilityHint).toBe(
+          "Highlights this part of the card when you send a like",
+        );
         expect(part.props.accessibilityState).toEqual({ selected: false });
       }
       // An answer only one of the two gave, and one the card asks nothing of, are no parts.
@@ -1029,7 +1039,7 @@ describe("ProfileCardView", () => {
 
     it("names a ready line as the bio", async () => {
       await renderWithTheme(<Picking card={{ ...full, bio: null, bioPreset: "photos_speak" }} />);
-      await tap("The photos say it. The rest over coffee.");
+      await tap("My photos tell half the story. How about coffee for the rest?");
       expect(picks).toEqual([{ kind: "bio" }]);
     });
 

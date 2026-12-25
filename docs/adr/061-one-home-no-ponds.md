@@ -50,7 +50,7 @@ Measuring only from the town a card shows was weighed and dropped: it puts about
 ## Not decided here
 
 - Whether the band orders people coming back (ADR-042 §1), and whether #502's queue keeps §6's order: the queue is not built.
-- The final words of the bands and the privacy text: English is this change's, Finnish and Swedish are flagged machine text, and `legal.*` is the maintainer's.
+- The wording of `legal.*` remains the maintainer's. The distance labels use the app catalogues on `main` (#55).
 
 ## History
 

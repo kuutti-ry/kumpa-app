@@ -37,7 +37,7 @@ TD-2 counted three previews among the free tiers, and TD-19 put them on the one 
 
 - What can publish an EAS Update is what lands on `main` and a run approved into `prod`, beside the GitHub organisation's owners and the Expo organisation's logins (ADR-004 §2). No pushed branch reaches `EXPO_TOKEN` or the staging instance role any more, once the environments `preview` and `preview-cleanup` are deleted with their tokens.
 - Before a merge a change is tried on a developer's machine (`pnpm env:up` with the mock bank), in CI, and with the end-to-end flows on a pull request labelled `e2e`. A change that needs the real bank, real photos or a real phone on staging is tried there after the merge, as one already was.
-- A translation reviewer reads the app on staging's build or on a developer's machine; there is no link on the pull request.
+- Contributors can check wording on staging or on a developer's machine.
 - The decisions log's TD-2 and TD-19 still name the previews until the maintainer amends them.
 - The staging box carries staging's API alone: ADR-046's headroom no longer has to hold three more containers.
 - Other records that name the previews (among them ADR-005, ADR-008, ADR-029 §12, ADR-043, ADR-046, ADR-052, ADR-054 and ADR-057) keep their text as it was decided; what they say of a preview no longer applies, and nothing else they decide changes.

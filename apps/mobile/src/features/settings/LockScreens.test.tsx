@@ -41,18 +41,18 @@ type StoredLock = {
 const stored = () => JSON.parse(store.get("kuutti.lock") ?? "null") as StoredLock | null;
 
 const TEXT = {
-  explain: "The lock stays on this phone, and logging out turns it off.",
-  missing: "This phone has no face or fingerprint unlock that Kumpa can use.",
+  explain: "The lock only applies to this phone. Signing out turns it off.",
+  missing: "Face or fingerprint unlock isn’t available for Kumpa on this phone.",
   denied: "This iPhone does not let Kumpa use Face ID.",
   openSettings: "Open the phone's settings",
   biometrics: "Face or fingerprint",
-  failed: "Your face or fingerprint was not confirmed, so it was not turned on.",
+  failed: "Your phone couldn’t verify your face or fingerprint, so the setting is still off.",
   paused:
-    "The phone has paused face or fingerprint unlock after too many tries, so it was not turned on. Lock the phone and open it with its own code, then try again.",
+    "Too many attempts. Face or fingerprint unlock is still off. Lock your phone, unlock it with your phone’s own code, then try again.",
   setPasscode: "Set a passcode",
-  choose: "Choose a passcode of six digits",
+  choose: "Choose a six-digit passcode",
   repeat: "Type the same six digits again",
-  mismatch: "The two did not match. Choose the passcode again.",
+  mismatch: "The passcodes didn’t match. Choose a passcode again.",
   cancel: "Cancel",
   passcodeSet: "A passcode is set.",
   change: "Change the passcode",
@@ -576,7 +576,7 @@ describe("an iPhone not letting Kuutti use Face ID (#505)", () => {
     ["fi-FI", "Kumpa ei saa käyttää Face ID:tä tällä iPhonella.", "Avaa puhelimen asetukset"],
     [
       "sv-FI",
-      "Den här iPhonen låter inte Kumpa använda Face ID.",
+      "Kumpa har inte tillgång till Face ID på den här telefonen.",
       "Öppna telefonens inställningar",
     ],
   ])("speaks %s", async (languageTag, words, settings) => {

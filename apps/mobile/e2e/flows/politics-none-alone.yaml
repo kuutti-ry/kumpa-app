@@ -9,11 +9,11 @@ name: The parties screen lists the parties and none of them, which stands alone,
 - runFlow: ../common/sign-in.yaml
 - openLink: fi.kumpa://profile/later/politics
 - extendedWaitUntil:
-    visible: "Parties you could vote for|Puolueet, joita voisit äänestää|Partier du kunde rösta på"
+    visible: "Parties you could vote for|Puolueet, joita voisit äänestää|Partier du kan tänka dig att rösta på"
     timeout: 15000
 - waitForAnimationToEnd
 - assertNotVisible: "Stored under the sensitive-answers consent.*|Tallennetaan arkaluonteisten vastausten suostumuksella.*|Lagras under det samtycke till känsliga svar.*"
-- assertNotVisible: "I consent to Kuutti ry storing whom I seek|Annan Kuutti ry:lle luvan tallentaa, kenen seuraa etsin|Jag samtycker till att Kuutti ry lagrar vem jag söker"
+- assertNotVisible: "I agree to Kuutti ry processing these sensitive answers|Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja|Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna"
 - assertNotVisible: "Search|Hae|Sök"
 - assertVisible: "Centre Party|Keskusta|Centern"
 - assertVisible: "National Coalition Party|Kokoomus|Samlingspartiet"
