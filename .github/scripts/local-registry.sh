@@ -7,9 +7,14 @@
 # job as one file, where a registry started over it hands GHCR the same bytes
 # under the digest that was tested (push-image.sh).
 #
-#   local-registry.sh start          serve its storage, made if it is not there
-#   local-registry.sh pack <file>    stop it, and put its storage in one file
-#   local-registry.sh unpack <file>  the storage out of that file, and serve it
+#   local-registry.sh start                   serve its storage, made if it is not there
+#   local-registry.sh pack <file>             stop it, and put its storage in one file
+#   local-registry.sh unpack <file> <sha256>  the storage out of that file, and serve it
+#
+# pack answers with the file's SHA-256, and unpack opens only a file that has
+# it: the file travels as an artifact of the run, which any job of the run can
+# replace, and the hash travels as the image job's output, which only that job
+# writes. So what the push job opens is what the image job packed.
 #
 # It listens on 127.0.0.1 alone, REGISTRY_PORT or 5000, and runs as the
 # runner's own user, so the storage is the runner's to read and to pack: a
@@ -60,11 +65,18 @@ pack() {
   docker stop "$name" >/dev/null
   docker rm "$name" >/dev/null
   tar -C "$REGISTRY_DIR" -cf "$1" .
-  echo "packed $REGISTRY_DIR into $1"
+  local sum
+  sum=$(sha256sum "$1" | cut -d' ' -f1)
+  echo "sha256=$sum" >>"${GITHUB_OUTPUT:-/dev/null}"
+  echo "packed $REGISTRY_DIR into $1, sha256 $sum"
 }
 
 unpack() {
   : "${1:?the file the storage was packed into}"
+  [[ "${2:-}" =~ ^[0-9a-f]{64}$ ]] || refuse "the storage is opened by the SHA-256 the image job packed it with, not by '${2:-}'"
+  local sum
+  sum=$(sha256sum "$1" | cut -d' ' -f1)
+  [ "$sum" = "$2" ] || refuse "$1 is not the file the image job packed: its SHA-256 is $sum, not $2"
   mkdir -p "$REGISTRY_DIR"
   tar -C "$REGISTRY_DIR" -xf "$1"
   start
@@ -73,6 +85,6 @@ unpack() {
 case "${1:-}" in
   start) start ;;
   pack) pack "${2:-}" ;;
-  unpack) unpack "${2:-}" ;;
-  *) refuse "local-registry.sh start, pack <file> or unpack <file>; not '${1:-}'" ;;
+  unpack) unpack "${2:-}" "${3:-}" ;;
+  *) refuse "local-registry.sh start, pack <file> or unpack <file> <sha256>; not '${1:-}'" ;;
 esac

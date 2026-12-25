@@ -6,7 +6,8 @@
 # always from the digest it is handed, and a digest handed on only once the
 # registry holds it. The registry: the image by its digest, on the loopback
 # alone, as the runner's user, stopped before its storage is packed, and the
-# storage the same after the trip through one file. build.yml's image job and
+# storage the same after the trip through one file, which is opened only if
+# it has the SHA-256 it was packed with. build.yml's image job and
 # its push rehearsal run both scripts against a real registry on every pull
 # request; this holds the refusals and the names, which a run does not show.
 # Run by the workflows job of ci.yml.
@@ -161,11 +162,12 @@ DIR=""
 ANSWERS_AT=1
 registry_run() {
   : >"$work/calls"
+  : >"$work/output"
   code=0
   local said=()
   if [ -n "$PORT" ]; then said+=("REGISTRY_PORT=$PORT"); fi
   if [ -n "$DIR" ]; then said+=("REGISTRY_DIR=$DIR"); fi
-  PATH="$work/bin:$PATH" CALLS="$work/calls" ANSWERS_AT="$ANSWERS_AT" RUNNER_TEMP="$temp" \
+  PATH="$work/bin:$PATH" CALLS="$work/calls" ANSWERS_AT="$ANSWERS_AT" RUNNER_TEMP="$temp" GITHUB_OUTPUT="$work/output" \
     env ${said[@]+"${said[@]}"} "$here/local-registry.sh" "$@" >"$work/out" 2>&1 || code=$?
 }
 me="$(id -u):$(id -g)"
@@ -216,15 +218,42 @@ printf 'the bytes of a layer\n' >"$temp/registry-5000/docker/registry/v2/blobs/s
 registry_run pack "$work/api-image.tar"
 check "packing stops the registry and removes it before its storage is read" \
   '[ "$code" -eq 0 ] && [ "$(cut -d" " -f1-2 "$work/calls" | tr "\n" ",")" = "docker stop,docker rm,tar -C," ] && grep -q -x "docker stop local-registry-5000" "$work/calls" && [ -s "$work/api-image.tar" ]'
+packed=$(sha256sum "$work/api-image.tar" | cut -d" " -f1)
+check "and answers with the file's SHA-256, the one line of its output" '[ "$(cat "$work/output")" = "sha256=$packed" ] && [ "${#packed}" -eq 64 ]'
 
+# The file travels as an artifact, which another job of the run can replace;
+# the hash travels as the image job's output. Only the file that has the hash
+# is opened, and a refusal comes before anything is read out of it.
 first=$temp
 temp="$work/another runner"
-registry_run unpack "$work/api-image.tar"
+registry_run unpack "$work/api-image.tar" "$packed"
 check "unpacking puts the storage back, a blob with its bytes and an empty directory too, and then serves it" \
   '[ "$code" -eq 0 ] && diff -r "$first/registry-5000" "$temp/registry-5000" >/dev/null && [ -d "$temp/registry-5000/docker/registry/v2/repositories/kuutti-api/_uploads" ] && [ "$(cut -d" " -f1-2 "$work/calls" | tr "\n" ",")" = "tar -C,docker run,curl -fs," ]'
 
-registry_run unpack "$work/no-such.tar"
-check "a file that is not there is not unpacked, and nothing is served" '[ "$code" -ne 0 ] && ! grep -q "^docker" "$work/calls"'
+temp="$work/a third runner"
+cp "$work/api-image.tar" "$work/replaced.tar"
+printf 'x' >>"$work/replaced.tar"
+registry_run unpack "$work/replaced.tar" "$packed"
+check "a file that is not the one that was packed is not opened: nothing is read out of it and nothing is served" \
+  '[ "$code" -eq 1 ] && grep -q "^::error::.*replaced.tar is not the file the image job packed: its SHA-256 is $(sha256sum "$work/replaced.tar" | cut -d" " -f1), not $packed$" "$work/out" && [ ! -s "$work/calls" ] && [ ! -e "$temp" ]'
+registry_run unpack "$work/api-image.tar" "$(printf %064d 0)"
+check "nor is the packed file under another hash" '[ "$code" -eq 1 ] && grep -q "is not the file the image job packed" "$work/out" && [ ! -s "$work/calls" ] && [ ! -e "$temp" ]'
+upper=$(printf %s "$packed" | tr 'a-f' 'A-F')
+for said in "" "${packed%?}" "${packed}0" "sha256:$packed" "$upper" "$packed x"; do
+  registry_run unpack "$work/api-image.tar" ${said:+"$said"}
+  check "without the hash as the image job writes it ('${said:0:14}', ${#said} long) nothing is opened" \
+    '[ "$code" -eq 1 ] && grep -q "^::error::the storage is opened by the SHA-256 the image job packed it with" "$work/out" && [ ! -s "$work/calls" ] && [ ! -e "$temp" ]'
+done
+
+registry_run unpack "$work/no-such.tar" "$packed"
+check "a file that is not there is not unpacked, and nothing is served" '[ "$code" -ne 0 ] && [ ! -s "$work/calls" ] && [ ! -e "$temp" ]'
+
+# Outside a workflow there is no output file: the hash is in what it prints.
+temp=$first
+: >"$work/calls"
+code=0
+PATH="$work/bin:$PATH" CALLS="$work/calls" RUNNER_TEMP="$temp" env -u GITHUB_OUTPUT "$here/local-registry.sh" pack "$work/again.tar" >"$work/out" 2>&1 || code=$?
+check "without a workflow's file it still packs, and says the hash" '[ "$code" -eq 0 ] && grep -q "sha256 $(sha256sum "$work/again.tar" | cut -d" " -f1)$" "$work/out"'
 
 for step in pack unpack; do
   registry_run "$step"
@@ -234,7 +263,7 @@ done
 for step in "" stop serve --help; do
   registry_run ${step:+"$step"}
   check "asked for none of its steps ('$step') it does nothing" \
-    '[ "$code" -eq 1 ] && grep -q "^::error::local-registry.sh start, pack <file> or unpack <file>" "$work/out" && [ ! -s "$work/calls" ]'
+    '[ "$code" -eq 1 ] && grep -q "^::error::local-registry.sh start, pack <file> or unpack <file> <sha256>; not " "$work/out" && [ ! -s "$work/calls" ]'
 done
 
 : >"$work/calls"

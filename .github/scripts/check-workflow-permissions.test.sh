@@ -8,9 +8,9 @@
 # 16/11/2026, which GitHub still redirects, the token, the cache and the
 # command, in any case of letters. The fetch's self-test and check-fonts, the
 # guard, are let through. Then what it says of the right to write the
-# registry (#25): held by no job a pull request can start, and by no job that
-# installs or runs a dependency of the checkout. Run by the workflows job of
-# ci.yml.
+# registry and of the right to attest (#25): held by no job a pull request
+# can start, and by no job that installs or runs a dependency of the
+# checkout. Run by the workflows job of ci.yml.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
@@ -119,14 +119,22 @@ holds "a push only inside brackets with an or" "$by_a_pull_request" "$both" "($o
 holds "anything but a pull request, which is not a push" "$by_a_pull_request" "$both" "github.event_name != 'pull_request'" packages "$step"
 holds "a push named only between the quotes of a string" "$by_a_pull_request" "$both" "vars.WHY == 'x && $on_push && y'" packages "$step"
 holds "a status function before the push" allowed "$both" "\${{ !cancelled() && $on_push }}" packages "$step"
+holds "a push only inside an index's brackets" "$by_a_pull_request" "$both" "vars.ON[true && $on_push && 'a'] == 'true'" packages "$step"
+# What GitHub reads as a text, which is always true, holds no condition.
+holds "an expression with a space after it, in quotes" "$by_a_pull_request" "$both" "\"\${{ $on_push }} \"" packages "$step"
+holds "an expression with words before it, the push its last part" "$by_a_pull_request" "$both" "\"x && \${{ true && $on_push }}\"" packages "$step"
+holds "an expression with words after it, the push its first part" "$by_a_pull_request" "$both" "\"\${{ $on_push && true }} or\"" packages "$step"
+holds "an expression in a block, with the line end a block keeps" "$by_a_pull_request" "$both" $'|\n      ${{ '"$on_push"$' }}' packages "$step"
+holds "two expressions, the second empty" "$by_a_pull_request" "$both" "\${{ $on_push && true }}\${{ '' }}" packages "$step"
+holds "a condition with no expression marks, in a block" allowed "$both" $'|\n      '"$on_push"$' &&\n      github.ref == \'refs/heads/main\'' packages "$step"
 holds "an or inside a string, beside the push" allowed "$both" "$on_push && vars.WHY != 'a || b'" packages "$step"
 holds "a workflow a pull request triggers, written as a map" "$by_a_pull_request" $'\n  push:\n    branches: [main]\n  pull_request:' none packages "$step"
 holds "a workflow no pull request triggers needs no condition" allowed "push" none packages "$step"
 holds "nor does one for tags alone" allowed $'\n  push:\n    tags: ["v*"]' none packages "$step"
 holds "a job with another scope is not held to a push" allowed "$both" none pull-requests "$step"
 
-installs() { echo "holds packages: write and runs $1; the job that may write the registry installs nothing"; }
-uses() { echo "holds packages: write and uses $1; the job that may write the registry installs nothing"; }
+installs() { echo "holds ${2:-packages}: write and runs $1; a job that may write the registry or attest an image installs nothing"; }
+uses() { echo "holds packages: write and uses $1; a job that may write the registry or attest an image installs nothing"; }
 for command in "pnpm install --frozen-lockfile" "pnpm i18n:check --release" "npm ci" "npx zx build.mjs" "yarn" "corepack enable" "node scripts/build.ts"; do
   holds "a job that writes the registry and runs '$command'" "$(installs "${command%% *}")" "$both" "$on_push" packages "run: $command"
 done
@@ -137,12 +145,15 @@ holds "the pnpm action of this repository" "$(uses ./.github/actions/pnpm)" "$bo
 holds "any action of this repository, whose steps are not read" "$(uses ./.github/actions/anything)" "$both" "$on_push" packages 'uses: ./.github/actions/anything'
 holds "setup-node" "$(uses actions/setup-node)" "$both" "$on_push" packages "uses: actions/setup-node@$(printf '%040d' 0)"
 holds "an action that is none of those" allowed "$both" "$on_push" packages "uses: docker/login-action@$(printf '%040d' 0)"
-for harmless in "docker pull ghcr.io/kuutti-ry/kuutti-api:node-22" "ls node_modules/.bin" "./node --version" "echo kuutti-node pnpm-lock.yaml .npmrc" "tar -xf nodejs.tar"; do
+holds "one by its whole path" "$(installs node)" "$both" "$on_push" packages 'run: /usr/bin/node build.js'
+holds "one out of the checkout's own folder" "$(installs pnpm)" "$both" "$on_push" packages 'run: ./node_modules/.bin/pnpm install'
+for harmless in "docker pull ghcr.io/kuutti-ry/kuutti-api:node-22" "ls node_modules/.bin" "ls /usr/lib/node/" "echo kuutti-node pnpm-lock.yaml .npmrc" "tar -xf nodejs.tar"; do
   holds "a word that only contains one of them ('$harmless')" allowed "$both" "$on_push" packages "run: $harmless"
 done
 holds "a comment that names one" allowed "$both" "$on_push" packages $'run: |\n          # pnpm is not run here\n          echo pushed'
 holds "the same commands in a job that does not write the registry" allowed "$both" none pull-requests 'run: corepack enable && pnpm install'
-holds "nor is the right to attest held to it: it writes no image" allowed "$both" "$on_push" attestations 'run: pnpm install'
+holds "the right to attest is held to it too: its word is believed in place of a tag" "$(installs pnpm attestations)" "$both" "$on_push" attestations 'run: pnpm install'
+holds "and so is its use of this repository's pnpm action" "holds attestations: write and uses ./.github/actions/pnpm; a job that may write the registry or attest an image installs nothing" "$both" "$on_push" attestations 'uses: ./.github/actions/pnpm'
 
 # A script of .github/scripts that a step names is read as the step is.
 printf '#!/usr/bin/env bash\n# pnpm is named in a comment alone\ndocker buildx imagetools create "$@"\n' >"$work/.github/scripts/copies.sh"
@@ -151,7 +162,15 @@ holds "a script that installs nothing, with a comment that says pnpm" allowed "$
 holds "a script that installs" "$(installs pnpm)" "$both" "$on_push" packages 'run: .github/scripts/installs.sh'
 holds "a script that installs, named among other words" "$(installs pnpm)" "$both" "$on_push" packages 'run: DIGEST="$d" bash .github/scripts/installs.sh --now'
 holds "a script that is not there is nothing to read" allowed "$both" "$on_push" packages 'run: .github/scripts/gone.sh'
-rm "$work/.github/scripts/copies.sh" "$work/.github/scripts/installs.sh"
+# One script calls its neighbour through its own directory, as
+# reuse-main-image.sh calls attested-digest.sh: the neighbour is read too.
+printf '#!/usr/bin/env bash\n"$(dirname "$0")/installs.sh"\n' >"$work/.github/scripts/calls.sh"
+printf '#!/usr/bin/env bash\n. "$(dirname "$0")/calls.sh"\n"$(dirname "$0")/twice.sh"\n' >"$work/.github/scripts/twice.sh"
+printf '#!/usr/bin/env bash\n# installs.sh is named in a comment alone\n"$(dirname "$0")/copies.sh" "$@"\n' >"$work/.github/scripts/harmless.sh"
+holds "a script whose neighbour installs" "$(installs pnpm)" "$both" "$on_push" packages 'run: .github/scripts/calls.sh'
+holds "a script whose neighbour's neighbour installs, and that names itself" "$(installs pnpm)" "$both" "$on_push" packages 'run: .github/scripts/twice.sh'
+holds "a script that names the installing one in a comment alone" allowed "$both" "$on_push" packages 'run: .github/scripts/harmless.sh'
+rm "$work/.github/scripts/copies.sh" "$work/.github/scripts/installs.sh" "$work/.github/scripts/calls.sh" "$work/.github/scripts/twice.sh" "$work/.github/scripts/harmless.sh"
 
 if [ "$failed" -gt 0 ]; then
   echo "$failed failed"

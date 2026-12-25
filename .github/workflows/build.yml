@@ -14,12 +14,15 @@ name: Build
 #
 # Who may write the registry (#25). The job that builds the image and runs it
 # holds no right to, so no job a pull request starts does. The release gate,
-# the one place a release installs the tag's dependencies on a runner, is a
-# job of its own with no credential. The job that holds packages: write runs
-# for main and for tags alone, builds nothing and installs nothing: it copies
-# the image that was smoke-tested, by its digest, or retags main's. That is
-# this file as main has it; a branch's copy sets its own scopes, which is why
-# an image is believed by its attestation and never by its tag.
+# the one place the tag's dependencies are installed on a runner before the
+# image is pushed, is a job of its own with no credential. The job that
+# pushes the image holds packages: write, for main and for tags alone, and
+# builds nothing and installs nothing: it copies the image that was
+# smoke-tested, by its digest, or retags main's. (The attest job holds the
+# scope too, for the signature it puts next to the image; it has no checkout
+# and runs no script.) That is this file as main has it; a branch's copy sets
+# its own scopes, which is why an image is believed by its attestation and
+# never by its tag.
 
 on:
   push:
@@ -55,9 +58,12 @@ jobs:
       # digest main attested. Otherwise tested is the digest built and
       # smoke-tested here. Neither is an image anybody deploys: the push job
       # answers with the digest GHCR holds, and only once the gate has passed.
+      # storage is the SHA-256 of the file the registry's storage was packed
+      # into: the push job opens no other.
       reused: ${{ steps.reuse.outputs.reused }}
       mains: ${{ steps.reuse.outputs.digest }}
       tested: ${{ steps.build.outputs.digest }}
+      storage: ${{ steps.pack.outputs.sha256 }}
     services:
       postgres:
         image: postgres:17
@@ -103,7 +109,10 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       # network=host: the builder is a container, and the registry it pushes
-      # to listens on the runner's loopback.
+      # to listens on the runner's loopback. So the build can reach that
+      # registry and the Postgres beside it. Neither holds anything, and the
+      # registry keeps content under its own hash: what leaves this job is
+      # named by the digest the build answered with.
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           driver-opts: network=host
@@ -197,11 +206,14 @@ jobs:
           echo "no healthy answer"; docker logs api; exit 1
 
       # The registry's storage in one file, after the smoke test and with the
-      # registry stopped. overwrite: a re-run of this job uploads under the
-      # same name in the same run. A day: the push follows within minutes, and
-      # a push job run again later than that fails for want of it, having
-      # pushed nothing.
+      # registry stopped, and the file's SHA-256 as this job's word for it: an
+      # artifact can be replaced by any job of the run, the release gate's
+      # install among them, and a job's output cannot. overwrite: a re-run of
+      # this job uploads under the same name in the same run. A day: the push
+      # follows within minutes, and a push job run again later than that
+      # fails for want of it, having pushed nothing.
       - name: Pack the registry's storage
+        id: pack
         if: steps.reuse.outputs.reused != 'true'
         run: .github/scripts/local-registry.sh pack "$RUNNER_TEMP/api-image.tar"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -216,13 +228,14 @@ jobs:
 
   # A release carries no Finnish text that is still machine-translated (#13,
   # rules/i18n.md). A job of its own, with no credential: it is the one place
-  # a release installs the tag's dependencies on a runner, and nothing they
-  # could leave behind is on the runner that logs in to the registry. The
-  # push job waits for it, so a refused release leaves no vX.Y.Z image behind
-  # and hands no digest on, and the production deploy and the release wait
-  # for the push. It runs for every push and only checks on a tag, so the
-  # push job's `needs` is never a skipped job (eas-build.yml's gate does the
-  # same).
+  # the tag's dependencies are installed on a runner before the image is
+  # pushed. Nothing they could leave behind is on the runner that logs in to
+  # the registry, nor in the file that runner opens, whose SHA-256 is the
+  # image job's to say. The push job waits for it, so a refused release leaves
+  # no vX.Y.Z image behind and hands no digest on, and the production deploy
+  # and the release wait for the push. It runs for every push and only checks
+  # on a tag, so the push job's `needs` is never a skipped job
+  # (eas-build.yml's gate does the same).
   gate:
     name: release gate
     if: github.event_name == 'push'
@@ -242,7 +255,8 @@ jobs:
 
   # The one job that writes the image to GHCR, for main and for tags alone,
   # after the image job and the gate. It checks out the scripts it runs and
-  # nothing else, builds nothing and installs nothing: main's image, and a
+  # nothing else, builds nothing, installs nothing and starts no builder (the
+  # copy and the retag are the docker client's own work): main's image, and a
   # tag's own, is the one the image job smoke-tested, copied out of that job's
   # registry storage by its digest (push-image.sh); a release of a commit main
   # built is main's image, named by the digest the image job verified
@@ -269,16 +283,19 @@ jobs:
           # Not cone mode, which would add every file of the top level.
           sparse-checkout: /.github/scripts/
           sparse-checkout-cone-mode: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
+      # Into a folder of its own, and opened only if it is the file the image
+      # job packed.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: needs.image.outputs.reused != 'true'
         with:
           name: api-image
-          path: ${{ runner.temp }}
+          path: ${{ runner.temp }}/api-image
       - name: The image job's registry, served again
         if: needs.image.outputs.reused != 'true'
-        run: .github/scripts/local-registry.sh unpack "$RUNNER_TEMP/api-image.tar"
+        env:
+          STORAGE: ${{ needs.image.outputs.storage }}
+        run: .github/scripts/local-registry.sh unpack "$RUNNER_TEMP/api-image/api-image.tar" "$STORAGE"
 
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -327,13 +344,14 @@ jobs:
           persist-credentials: false
           sparse-checkout: /.github/scripts/
           sparse-checkout-cone-mode: false
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: api-image
-          path: ${{ runner.temp }}
+          path: ${{ runner.temp }}/api-image
       - name: The image job's registry, served again
-        run: .github/scripts/local-registry.sh unpack "$RUNNER_TEMP/api-image.tar"
+        env:
+          STORAGE: ${{ needs.image.outputs.storage }}
+        run: .github/scripts/local-registry.sh unpack "$RUNNER_TEMP/api-image/api-image.tar" "$STORAGE"
       - name: A registry in GHCR's place
         env:
           REGISTRY_PORT: 5001
