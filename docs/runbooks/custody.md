@@ -1,6 +1,6 @@
 # Custody of the project's identities
 
-Who holds which credential, how it is protected, and how it is recovered when the holder or their device is gone. Companion to `aws-account-setup.md`, `rotation.md` (replacing each key and token) and `sunset.md` (ending the service); no secret values live here, only where they are and who can reach them. The 2026-09-17 disk wipe is why this exists: everything that was on one machine only was lost with it.
+Who holds which credential, how it is protected, and how it is recovered when the holder or their device is gone. Companion to `access.md` (who may administer each system, and where to read what they did), `aws-account-setup.md`, `rotation.md` (replacing each key and token) and `sunset.md` (ending the service); no secret values live here, only where they are and who can reach them. The 2026-09-17 disk wipe is why this exists: everything that was on one machine only was lost with it.
 
 Fill the *holder*, *MFA*, *backup factor* and *second custodian* columns from the real accounts; rows marked *unverified* have not been checked since the wipe. Review at every handover and at least once a year (next: **2027-08**, before the domain renews on 2027-09-17 and the card on file may have expired).
 
