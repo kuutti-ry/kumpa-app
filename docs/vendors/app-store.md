@@ -105,6 +105,8 @@ While the version waits for review, Apple lets "certain app information" be edit
 
 Left for the release submission (#193): the listing in Finnish and Swedish (#55), the real screenshots (#413), the notes written again for the production build, with the lock of its sign-in screens and the review password (#560, ADR-081; `docs/runbooks/store-review.md`, The production build) and what is different (#374), and the production build itself.
 
+**The production build's way here** (ADR-063 §6, since 2026-12-25). A `v*` tag builds the production app, and so does `gh workflow run eas-build.yml --ref <tag> -f profile=production` on one: in the environment `prod`, after the release check of the Finnish texts and the reviewer. EAS then uploads the build into this record, as it does a staging build. Putting it on a version and submitting that version to App Review is the maintainer's, on the website. The internal group takes the build too, so the team's TestFlight copy is the production app until the next staging build. Not run yet: no production build has passed the release check.
+
 ## When something goes wrong
 
 - **Sentry answers an upload with "gateway timeout (http status: 504)" after "Uploaded files to Sentry":** Sentry's side, as on 2026-11-02, when it failed two iOS staging builds in a row, first at the source maps and then at the native debug symbols. Since then the `preview` environment allows a failed upload (`devices.md`), so the build goes on with a `warning: sentry-cli` line, and that build's stack traces are unreadable. The warning that the token's `https://sentry.io` is used rather than `https://de.sentry.io/` is not the failure: Sentry routes the one to the other.
