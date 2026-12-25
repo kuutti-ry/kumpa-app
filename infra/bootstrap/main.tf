@@ -490,6 +490,13 @@ resource "aws_iam_role_policy_attachment" "ci_apply_poweruser" {
   policy_arn = "arn:aws:iam::aws:policy/PowerUserAccess"
 }
 
+# Everything that says who may sign in as what (people.tf). PowerUserAccess leaves
+# out IAM and not these, so they are denied to the apply role below and kept out
+# of the boundary, or a role it creates would do it instead.
+locals {
+  identity_center = ["sso:*", "sso-directory:*", "identitystore:*", "account-access:*"]
+}
+
 # Permissions boundary for every role the apply role creates. Without it the
 # apply role could create a role that trusts it, attach AdministratorAccess, and
 # assume it. The boundary has the same shape as PowerUserAccess, so a bounded
@@ -500,7 +507,7 @@ resource "aws_iam_role_policy_attachment" "ci_apply_poweruser" {
 data "aws_iam_policy_document" "boundary" {
   statement {
     effect      = "Allow"
-    not_actions = ["iam:*", "organizations:*", "account:*"]
+    not_actions = concat(["iam:*", "organizations:*", "account:*"], local.identity_center)
     resources   = ["*"]
   }
 
@@ -656,6 +663,13 @@ data "aws_iam_policy_document" "ci_apply_iam" {
     effect    = "Deny"
     actions   = ["iam:DeleteRolePermissionsBoundary"]
     resources = ["arn:aws:iam::${local.account_id}:role${local.iam_path}*"]
+  }
+
+  # Nor may it make a person an admin.
+  statement {
+    effect    = "Deny"
+    actions   = local.identity_center
+    resources = ["*"]
   }
 }
 

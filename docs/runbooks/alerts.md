@@ -1,6 +1,6 @@
 # Alerts: what each one means and the first three commands
 
-Every alarm of `infra/modules/observability` (#11) publishes to the environment's SNS topic (`kuutti-<env>-alerts`, eu-central-1) and the billing guard rails to `kuutti-billing-alerts` (us-east-1). Both mail the subscribed address; OK transitions mail as well, so a single "ALARM" without an "OK" means it is still broken. Sign in first: `pnpm aws:login`. `<env>` is `staging` or `prod`, `<id>` the instance id from `tofu output instance_id` in `infra/envs/<env>`.
+Every alarm of `infra/modules/observability` (#11) publishes to the environment's SNS topic (`kuutti-<env>-alerts`, eu-central-1) and the billing guard rails to `kuutti-billing-alerts` (us-east-1). Both mail the subscribed address; OK transitions mail as well, so a single "ALARM" without an "OK" means it is still broken. Sign in first: `pnpm aws:login`; a shell on a box, a reboot or a restart needs `AWS_PROFILE=kuutti-operate` (`infra/README.md`, Tools). `<env>` is `staging` or `prod`, `<id>` the instance id from `tofu output instance_id` in `infra/envs/<env>`.
 
 | alarm | it means | first three commands |
 |---|---|---|

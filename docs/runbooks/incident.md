@@ -2,7 +2,7 @@
 
 What to do when Kuutti breaks or leaks (#191): how an incident is noticed, how bad it is, who does what in an association with one maintainer, what the code can do to stop it, whom to tell, and the review afterwards. The staging outage of 2026-09-27 is the worked example. The last section is the restore drill, written and not yet run.
 
-Companions: `alerts.md` (each alarm and its first three commands), `abuse.md` (the limits, a flood, and what to do), `custody.md` (who holds which account and key), `rotation.md` (each key's rotation), `police-disclosure.md` (a lawful request from the police is not an incident), `SECURITY.md` (how outsiders report a vulnerability). `<env>` is `staging` or `prod`, `<id>` the box's instance id (`tofu output -raw instance_id` in `infra/envs/<env>`). Every AWS and box command needs the maintainer's session (`pnpm aws:login`); an agent never runs them.
+Companions: `alerts.md` (each alarm and its first three commands), `abuse.md` (the limits, a flood, and what to do), `custody.md` (who holds which account and key), `rotation.md` (each key's rotation), `police-disclosure.md` (a lawful request from the police is not an incident), `SECURITY.md` (how outsiders report a vulnerability). `<env>` is `staging` or `prod`, `<id>` the box's instance id (`tofu output -raw instance_id` in `infra/envs/<env>`). Every AWS and box command needs a person's session (`pnpm aws:login`), with `AWS_PROFILE=kuutti-operate` for a shell, a restart and a database snapshot and `AWS_PROFILE=kuutti-admin` for the rest: keys, rights, restores, a snapshot of a box's volume, deleting any snapshot (`infra/README.md`, Tools); an agent never runs them.
 
 Staging holds no real person (ADR-018 §1), and production has nobody until the first release (#25). Until then an incident is an outage or an exposed key, never a personal data breach. The sections on people and the Data Protection Ombudsman are written for the day production has people.
 
@@ -245,7 +245,7 @@ The chain of events, not a person.
 
 The data module keeps 35 days of point-in-time recovery, a daily automated snapshot in the window 23:30 to 00:00 UTC, and, in production only, a final snapshot `kuutti-prod-final` when the instance is destroyed (`infra/modules/data`). A restore always makes a new instance; the old one is not touched.
 
-1. `pnpm aws:login`. Note the start time.
+1. `pnpm aws:login`, then `export AWS_PROFILE=kuutti-admin`. Note the start time.
 2. Read what the new instance needs from the old one:
 
    ```sh

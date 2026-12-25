@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Counts the website's visitors from Amplify Hosting's access logs, on this
 # computer: a CSV of visitors per hour (or day, Helsinki time) on stdout and a
-# summary on stderr. Needs node and a signed-in AWS session (pnpm aws:login).
+# summary on stderr. Needs node and a signed-in AWS session (pnpm aws:login,
+# then AWS_PROFILE=kuutti-operate).
 # The raw logs hold visitors' network addresses: they stay in a temporary
 # directory that is removed on exit, and no address, browser string or full
 # referrer is printed. Pages, referring sites and query parameters print only

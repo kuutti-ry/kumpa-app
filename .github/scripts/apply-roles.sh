@@ -2,7 +2,8 @@
 # Asks IAM what the apply roles and staging's box may do, against the table
 # below (ADR-083): staging's apply role acts on staging alone, neither apply
 # role can widen itself or the other, staging's box may do what the API needs,
-# and its boundary, taken by itself, lets through nothing of production's. And
+# and its boundary, taken by itself, lets through nothing of production's. No
+# apply role, nor a role production's makes, touches people's access. And
 # the plan role's denies that plan-role-denies.sh cannot show by a call.
 #
 # IAM simulates the roles as they are now, so a policy changed in
@@ -166,7 +167,14 @@ ci-apply|refuse|iam:PutRolePolicy iam:AttachRolePolicy iam:DeleteRole iam:Update
 ci-apply|refuse|iam:PutRolePolicy iam:DeleteRole iam:UpdateAssumeRolePolicy|$role-ci-export|$bounded
 ci-apply|refuse|iam:CreatePolicyVersion iam:SetDefaultPolicyVersion iam:DeletePolicy|$policy-boundary-staging|
 ci-apply|refuse|iam:CreatePolicyVersion iam:SetDefaultPolicyVersion iam:DeletePolicy|$policy-boundary|
+ci-apply|refuse|sso:CreateAccountAssignment sso:PutInlinePolicyToPermissionSet identitystore:CreateUser identitystore:CreateGroupMembership account-access:CreateEntitlement|*|
 ci-apply|allow|iam:PutRolePolicy|$role-api-prod|$bounded
+
+# Nor may a role it makes: the boundary it has to give one, under a policy that
+# allows everything, lets through neither people's access nor IAM.
+boundary|refuse|sso:CreateAccountAssignment sso:PutInlinePolicyToPermissionSet identitystore:CreateUser identitystore:CreateGroupMembership account-access:CreateEntitlement|*|
+boundary|refuse|iam:PutRolePolicy iam:AttachRolePolicy|$role-ci-apply|
+boundary|allow|ssm:GetParameter|$param/prod/session-ttl|
 
 # The plan role, on what a call to Performance Insights does not tell apart.
 ci-plan|refuse|pi:GetDimensionKeyDetails pi:GetResourceMetrics pi:GetResourceMetadata pi:DescribeDimensionKeys|*|
@@ -224,10 +232,10 @@ simulate() {
   local who=$1 actions=$2 resource=$3 entries=()
   while IFS= read -r line; do entries+=("$line"); done < <(context "$4")
   local principal=(simulate-principal-policy --policy-source-arn "$role-$who")
-  if [ "$who" = boundary-staging ]; then
+  case "$who" in boundary*)
     principal=(simulate-custom-policy --policy-input-list "$anything"
-      --permissions-boundary-policy-input-list "file://$work/boundary.json")
-  fi
+      --permissions-boundary-policy-input-list "file://$work/$who.json") ;;
+  esac
   # shellcheck disable=SC2086 # the actions are words
   aws iam "${principal[@]}" \
     --action-names $actions --resource-arns "$resource" \
@@ -235,24 +243,41 @@ simulate() {
     --query 'EvaluationResults[].[EvalActionName,EvalDecision]' --output text
 }
 
-# The boundary as it is attached now. A policy that is not there leaves an empty
+# The boundaries as they are attached now. A policy that is not there leaves an empty
 # file, which no simulation takes, so its rows fail. A list of one, because the
 # CLI takes a file's bare object for a list of its keys.
 anything='{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"*","Resource":"*"}]}'
-version=$(aws iam get-policy --policy-arn "$policy-boundary-staging" --query Policy.DefaultVersionId --output text) || version=
-aws iam get-policy-version --policy-arn "$policy-boundary-staging" --version-id "${version:-v0}" \
-  --query PolicyVersion.Document --output json | jq -c '[tojson]' >"$work/boundary.json" || true
+for who in boundary boundary-staging; do
+  version=$(aws iam get-policy --policy-arn "$policy-$who" --query Policy.DefaultVersionId --output text) || version=
+  aws iam get-policy-version --policy-arn "$policy-$who" --version-id "${version:-v0}" \
+    --query PolicyVersion.Document --output json | jq -c '[tojson]' >"$work/$who.json" || true
+done
+
+# Asks IAM about one row and keeps the answer, or the reason there is none.
+ask() {
+  local who actions resource given
+  IFS='|' read -r who _ actions resource given <"$work/$1.row"
+  rm -f "$work/$1.bad"
+  simulate "$who" "$actions" "$resource" "$given" >"$work/$1.out" 2>"$work/$1.err" || echo failed >"$work/$1.bad"
+}
 
 rows=0
 while IFS='|' read -r who want actions resource given; do
   case "$who" in '' | '#'*) continue ;; esac
   rows=$((rows + 1))
   printf '%s|%s|%s|%s|%s\n' "$who" "$want" "$actions" "$resource" "$given" >"$work/$rows.row"
-  { simulate "$who" "$actions" "$resource" "$given" >"$work/$rows.out" 2>"$work/$rows.err" || echo failed >"$work/$rows.bad"; } &
+  ask "$rows" &
   # Eight at a time: a burst of the whole table is throttled.
   [ $((rows % 8)) -ne 0 ] || wait
 done <"$work/table"
 wait
+
+# The simulator's limit is the account's, so another run or a person asking at
+# the same time can throttle a row past the CLI's own retries. That says nothing
+# of the role: ask again, alone. Any other failure stands.
+for n in $(seq 1 "$rows"); do
+  if [ -e "$work/$n.bad" ] && grep -q '(Throttling)' "$work/$n.err"; then ask "$n"; fi
+done
 
 failures=0 judged=0
 for n in $(seq 1 "$rows"); do

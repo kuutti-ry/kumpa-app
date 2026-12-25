@@ -13,7 +13,8 @@ trap 'rm -rf "$work"' EXIT
 # The stand-in. AWS_SAYS is a decision for every action, or "table": allowed for
 # the lines of $AWS_ALLOWED ("role: action on resource with context"), as the
 # script itself writes them, and implicitDeny for the rest. AWS_FAIL is an
-# action whose call fails, AWS_OMIT one that is left out of the answer.
+# action whose call fails, AWS_OMIT one that is left out of the answer, and
+# AWS_THROTTLE one that is throttled the first AWS_TIMES times it is asked.
 cat >"$work/aws" <<'STANDIN'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -30,8 +31,8 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --policy-source-arn) who=${2##*/}; reading=''; shift ;;
     --permissions-boundary-policy-input-list)
-      # The boundary's rows are judged by its own text or not at all.
-      grep -q 'kuutti-boundary-staging' "${2#file://}" && who=kuutti-boundary-staging
+      # A boundary's rows are judged by its own text or not at all.
+      who=$(grep -oE 'kuutti-boundary[a-z-]*' "${2#file://}" | head -n 1)
       reading=''; shift ;;
     --resource-arns) resource=$2; reading=''; shift ;;
     --action-names) reading=actions ;;
@@ -54,6 +55,13 @@ for action in "${actions[@]}"; do
   if [ -z "$who" ] || [ "$action" = "${AWS_FAIL:-}" ]; then
     echo "An error occurred (NoSuchEntity) when calling the SimulatePrincipalPolicy operation" >&2
     exit 254
+  fi
+  if [ "$action" = "${AWS_THROTTLE:-}" ]; then
+    echo asked >>"$AWS_ASKED"
+    if [ "$(wc -l <"$AWS_ASKED")" -le "$AWS_TIMES" ]; then
+      echo "An error occurred (Throttling) when calling the SimulatePrincipalPolicy operation (reached max retries: 7): Rate exceeded" >&2
+      exit 254
+    fi
   fi
   [ "$action" = "${AWS_OMIT:-}" ] && continue
   says=$AWS_SAYS
@@ -99,6 +107,10 @@ sed -i.bak '$d' "$work/allowed"
 
 judges fail AWS_SAYS=table AWS_FAIL=cloudwatch:DisableAlarmActions
 check "a call that fails is no refusal" '[ "$status" -eq 1 ] && [ "$(errors fail)" -eq 1 ] && grep -q "could not be simulated on .*cloudwatch:DisableAlarmActions.*NoSuchEntity" "$work/fail.out"'
+judges throttled AWS_SAYS=table AWS_THROTTLE=cloudwatch:DisableAlarmActions AWS_TIMES=1 AWS_ASKED="$work/asked-once"
+check "a row throttled in the burst is asked again" '[ "$status" -eq 0 ] && [ "$(wc -l <"$work/asked-once")" -eq 2 ]'
+judges choked AWS_SAYS=table AWS_THROTTLE=cloudwatch:DisableAlarmActions AWS_TIMES=99 AWS_ASKED="$work/asked-often"
+check "one throttled again is no refusal" '[ "$status" -eq 1 ] && [ "$(errors choked)" -eq 1 ] && grep -q "could not be simulated on .*Throttling" "$work/choked.out"'
 judges omit AWS_SAYS=table AWS_OMIT=kms:Decrypt
 check "an action left out of the answer is no refusal" '[ "$status" -eq 1 ] && grep -q "kms:Decrypt on .* is not answered, and the table says refuse$" "$work/omit.out"'
 

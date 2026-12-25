@@ -23,7 +23,7 @@ Everything in this section is click-ops by design: it is the part ADR-001 allows
 2. **Secure root.** Hardware MFA on root, no root access keys. `aws iam get-account-summary` must later show `AccountMFAEnabled: 1` and `AccountAccessKeysPresent: 0`.
 3. **Paid account plan**, chosen at sign-up. Free-plan accounts close after six months or when the credits run out (TD-19), and enabling Identity Center (step 5) creates an organisation, which force-upgrades a free-plan account anyway and expires the sign-up credits on either plan. Billing must show no free-plan banner.
 4. **Enable billing metrics.** Billing and Cost Management → Billing preferences → Alert preferences → *Receive CloudWatch Billing Alerts*. One-way switch; the metric appears about 15 minutes later. The bootstrap's billing alarm reads it.
-5. **Admin access for the bootstrap apply.** **IAM Identity Center** (ADR-001, admin access): one user for the maintainer, one permission set (`AdministratorAccess`), MFA required by the identity store, sessions issued by `aws configure sso`. No IAM user and no long-lived access key ever exist. Enabling Identity Center creates an organisation with this account as its management account; see step 6 for what that means at transfer time. A single IAM user with MFA and console-issued session credentials is the fallback only if Identity Center cannot be enabled.
+5. **Admin access for the bootstrap apply.** **IAM Identity Center** (ADR-001, admin access): one user per person in the group `admins`, one permission set made by hand (`AdministratorAccess`, given to the group by hand; the bootstrap adds `Read` and `Operate` and gives the group both), MFA required by the identity store, sessions issued by `aws configure sso`. No IAM user and no long-lived access key ever exist. Enabling Identity Center creates an organisation with this account as its management account; see step 6 for what that means at transfer time. A single IAM user with MFA and console-issued session credentials is the fallback only if Identity Center cannot be enabled.
 6. **The domain.** `kuutti.app`, registered 2026-09-17 through Route 53 in this account (Registered domains, Register domains) with the project mailbox as registrant contact; auto-renew, transfer lock and privacy protection on. ICANN requires the registrant address to be verified within 15 days of registration or the domain is suspended: `aws route53domains get-contact-reachability-status --region us-east-1 --domain-name kuutti.app` must say `DONE`; while it says `PENDING`, click the link in the mail to the project mailbox (`resend-contact-reachability-email` if it has lapsed). A purchase with contact details cannot be code. The hosted zone Route 53 creates at registration is adopted by the bootstrap (`bootstrap/dns.tf`, an import block), and every record is declared by the environment that owns its target (`envs/<env>/dns.tf`). The domain moves with the account; it is one variable (`domain`) per root if it ever changes, which stays cheap until verified links bind it (#36; in the native batch, #184).
 7. **Later, nothing to do now:** the account moves under an organisation owned by the association (TD-4). Because Identity Center made this account the management account of its own organisation, that move means deleting this one-account organisation and its Identity Center instance first, then accepting the association's invitation and re-creating admin access there (ADR-001). Root email and alternate contacts re-point; nothing under `infra/` changes.
 
@@ -34,7 +34,13 @@ brew install opentofu awscli
 pnpm aws:login
 ```
 
-`aws:login` (`scripts/aws-login`) writes the Identity Center profile on first use and signs in whenever the session has expired; the runbook's section 6 describes what it configures.
+`aws:login` (`scripts/aws-login`) writes the Identity Center profiles on first use and signs in whenever the session has expired; the runbook's section 6 describes what it configures. One sign-in opens three levels (`bootstrap/people.tf`, ADR-001), and a command that is refused wants the next one:
+
+| profile | level | for |
+|---|---|---|
+| none named | `Read` | looking, logs, `tofu output`, `tofu plan -lock=false` |
+| `AWS_PROFILE=kuutti-operate` | `Operate` | `aws ssm start-session` and `send-command`, `dokploy-setup.sh`, a reboot, a database snapshot, `site-traffic.sh` |
+| `AWS_PROFILE=kuutti-admin` | `AdministratorAccess` | `tofu apply`, `aws ssm put-parameter` and every secret, `db-app-role.sh`, `db-audit-owner.sh`, `telia-keys.sh --put`, an upload to a bucket, a snapshot of a box's volume |
 
 Sign in from your own terminal. An agent working in this repository never types, reads or prints credentials and never opens `~/.aws/*`; it only runs `tofu` and `aws` commands that use the session you already hold.
 
@@ -51,7 +57,7 @@ Then:
 ```sh
 cd infra/bootstrap
 cp terraform.tfvars.example terraform.tfvars
-tofu init
+tofu init -lockfile=readonly
 tofu apply
 ```
 
@@ -822,7 +828,7 @@ import getpass, json, subprocess
 
 email = getpass.getpass("Email to remove: ").strip().lower()
 subprocess.run([
-    "aws", "--profile", "kuutti", "--region", "eu-central-1", "dynamodb", "delete-item",
+    "aws", "--profile", "kuutti-admin", "--region", "eu-central-1", "dynamodb", "delete-item",
     "--table-name", "kuutti-prod-launch-waitlist", "--key", "file:///dev/stdin",
     "--return-values", "NONE", "--no-cli-pager",
 ], input=json.dumps({"email": {"S": email}}), text=True, check=True)
