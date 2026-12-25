@@ -122,6 +122,8 @@ ci-apply-staging|refuse|ec2:StopInstances ec2:RebootInstances ec2:TerminateInsta
 
 # The ways round a name or a tag.
 ci-apply-staging|refuse|ec2:CreateTags|$ec2:instance/i-0|$prod aws:RequestTag/Environment=staging
+ci-apply-staging|refuse|ec2:CreateTags|$ec2:subnet/subnet-0|$prod aws:RequestTag/Environment=staging
+ci-apply-staging|refuse|ec2:CreateTags|$ec2:security-group-rule/sgr-0|$prod aws:RequestTag/Environment=staging
 ci-apply-staging|refuse|ec2:CreateTags ec2:AuthorizeSecurityGroupIngress|$ec2:security-group/sg-0|aws:RequestTag/Environment=staging
 ci-apply-staging|refuse|ec2:CreateTags|$ec2:instance/i-0|ec2:CreateAction=CreateSubnet
 ci-apply-staging|refuse|cloudfront:TagResource cloudfront:AssociateAlias|$cf:distribution/E0|aws:RequestTag/Environment=staging
