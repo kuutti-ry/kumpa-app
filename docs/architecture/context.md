@@ -145,7 +145,7 @@ flowchart TB
     n37["kuutti-ry/kumpa-app-fonts, private: Saiga"]
   end
   subgraph aws3["AWS"]
-    n29["STS: kuutti-ci-plan and kuutti-ci-apply, by OIDC"]
+    n29["STS: the plan role and an apply role per environment, by OIDC"]
     n30["The staging box: Dokploy (current; Kamal open)"]
     n38["S3, the panel's bucket: fonts/"]
   end
@@ -186,7 +186,7 @@ flowchart TB
 26. The repository `kuutti-ry/kumpa-app` on GitHub: `main` changes only through a reviewed pull request, squash-merged.
 27. GitHub Actions: the workflows of [Delivery](delivery.md). No AWS credential exists in any secret: AWS is reached by OIDC, the other vendors by tokens kept in GitHub environments.
 28. GHCR: `ghcr.io/kuutti-ry/kuutti-api`, one image per commit, built for arm64. The package is public, so the box pulls it without a credential.
-29. AWS STS: a job exchanges its GitHub OIDC token for `kuutti-ci-plan` (read-only, without data; trusts pull requests and `main`) or `kuutti-ci-apply` (trusts the GitHub environments `staging` and `prod` only). Both roles are made by `infra/bootstrap`, which only the maintainer applies.
+29. AWS STS: a job exchanges its GitHub OIDC token for `kuutti-ci-plan` (read-only, without data; trusts pull requests and `main`), `kuutti-ci-apply-staging` (writes on staging alone; trusts the GitHub environment `staging` on `main`) or `kuutti-ci-apply` (production's; trusts the environment `prod` only) (ADR-083). The roles are made by `infra/bootstrap`, which only the maintainer applies.
 30. The staging box: Dokploy (current; Kamal open) deploys the image `deploy.yml` names, through its API on `dokploy.staging.kuutti.app`.
 31. EAS Build: the native apps, built on Expo's servers when the app's fingerprint has changed on `main`, when a release is tagged, or by hand, while the repository variable `EAS_ENABLED` is on. Before the install it fetches Saiga (37), which the build embeds; without it the app is in the system font.
 32. EAS Update: the JavaScript, published after each staging deploy to the `staging` channel and after a production deploy to `production`, while `EAS_ENABLED` is on.

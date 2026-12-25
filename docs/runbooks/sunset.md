@@ -100,7 +100,7 @@ Empty the media bucket `kuutti-media-prod-<account>`. Versioning is off, so a de
 1. Production's instance is protected: `db_deletion_protection` defaults to `true` (`infra/envs/prod/variables.tf`). While it is on, AWS refuses to delete the instance, and the module would take a final snapshot `kuutti-prod-final` (`infra/modules/data/main.tf`). Lift it with a local apply, right before the destroy of 4.7 and under the same ADR:
 
    ```sh
-   cd infra/envs/prod && tofu init
+   cd infra/envs/prod && tofu init -lockfile=readonly
    tofu apply -target=module.data -var db_deletion_protection=false
    ```
 
@@ -138,7 +138,7 @@ Destroy the private halves on the offline medium and on the laptop (`custody.md`
 
 ### 4.7 The infrastructure
 
-The maintainer runs `tofu destroy` in `infra/envs/prod`, after the apply of 4.4, then in `infra/envs/staging`, with his own session. This is a local destroy, not the CI path, and it changes the infrastructure, so it carries an ADR (CLAUDE.md, Decisions). What stands in the way today:
+The maintainer runs `tofu destroy` in `infra/envs/prod`, after the apply of 4.4, then in `infra/envs/staging`, with his own session and after `tofu init -lockfile=readonly` in each (ADR-083 §4). This is a local destroy, not the CI path, and it changes the infrastructure, so it carries an ADR (CLAUDE.md, Decisions). What stands in the way today:
 
 - `prevent_destroy` on the API security group (`infra/modules/network/main.tf`), and in the bootstrap on the hosted zone and the state bucket. Removing those lines is part of that change.
 - Buckets with objects in them; none has `force_destroy`. Empty them first, as in 4.3: production's media bucket (4.3); before the staging destroy, staging's media bucket `kuutti-media-staging-<account>` (synthetic photos; staging's `media_enabled` defaults to `true`, `infra/envs/staging/variables.tf`); and the panel's bucket `kuutti-admin-staging-<account>` (production's, once #25 adds one). The panel's bucket keeps no versions either (`infra/modules/admin/main.tf`).

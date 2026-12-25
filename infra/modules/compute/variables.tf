@@ -29,7 +29,7 @@ variable "security_group_id" {
 }
 
 variable "permissions_boundary_arn" {
-  description = "Bootstrap output permissions_boundary_arn. The apply role refuses to create a role without it (ADR-001)."
+  description = "The boundary of the box's role: kuutti-boundary-staging or kuutti-boundary, both the bootstrap's. The environment's apply role refuses to change a role without its own (ADR-001, ADR-083). A right added to the box's role is added to staging's boundary first, or staging refuses it at run time (infra/bootstrap/apply-staging.tf)."
   type        = string
 }
 
@@ -56,12 +56,6 @@ variable "swap_mb" {
 variable "root_volume_gb" {
   type    = number
   default = 30
-}
-
-variable "manage_session_preferences" {
-  description = "Session Manager preferences (the SSM-SessionManagerRunShell document and the shared session log group) are account-wide, so exactly one environment declares them: staging, which always exists."
-  type        = bool
-  default     = false
 }
 
 variable "demo_reset" {
