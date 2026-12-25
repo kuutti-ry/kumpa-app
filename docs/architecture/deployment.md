@@ -300,11 +300,11 @@ flowchart TB
 71. The website's script automatically requests a challenge at `POST /challenge`, computes its SHA-256 proof and submits it to `POST /join` with the email and language. The two POST routes on the default stage invoke the collector Lambda. Production provisions the certificate, DNS, regional API and Lambda independently of the product API.
 72. The Lambda can write a signup, and create and consume challenge rows. The separate production tables expire signups after 365 days and challenges after ten minutes. The operator handles withdrawals and the launch-related updates as described in [Website launch notifications](../../infra/README.md#website-launch-notifications).
 
-## Part 7. Automatic recovery after staging proves it (#741)
+## Part 7. Automatic production API recovery (#741)
 
 ```mermaid
 flowchart TB
-  accTitle: Proposed replacement of the API server
+  accTitle: Replacement of the production API server
   accDescr: The group launches one host in either zone. Docker starts the approved image. The process holding the database lock takes the Elastic IP and serves through Caddy. A second contender is optional.
   n74["Auto Scaling across both public subnets (#741)"]
   n75["One API host with Docker and systemd"]
@@ -313,20 +313,20 @@ flowchart TB
   n78["Existing Elastic IP and Caddy on 443"]
   n79["CloudWatch and outside probe"]
   n80["Optional warm peer in the other zone (#741)"]
-  n74 -.->|"replaces a failed instance"| n75
-  n75 -.->|"reads and pulls"| n76
-  n75 -.->|"contends"| n77
-  n75 -.->|"only after readiness"| n78
-  n75 -.->|"reports"| n79
+  n74 -->|"replaces a failed instance"| n75
+  n75 -->|"reads and pulls"| n76
+  n75 -->|"contends"| n77
+  n75 -->|"only after readiness"| n78
+  n75 -->|"reports"| n79
   n80 -.->|"contends only in warm mode"| n77
   n80 -.->|"only after promotion"| n78
   classDef planned stroke-dasharray: 5 5
-  class n74,n75,n76,n77,n78,n79,n80 planned
+  class n80 planned
 ```
 
 ### Steps
 
-74. The [failover module](../../infra/modules/failover/main.tf) is off in both environments. In the chosen single-server mode EC2 health triggers replacement in either subnet. The current reboot action retires with the standalone server. A protected manual [production infrastructure run](delivery.md) checks the selected phase and the actions in its saved plan before changing the service.
+74. The [failover module](../../infra/modules/failover/main.tf) targets `live` in production and stays `off` in staging. Read the applied `api_recovery` output to check progress through the protected rollout. In the chosen single-server mode EC2 health triggers replacement in either subnet. The reboot action retires with the standalone server. A protected manual [production infrastructure run](delivery.md) checks the selected phase and the actions in its saved plan before changing the service.
 75. One arm64 instance, with an encrypted disk, IMDSv2 and no swap, starts a loopback-only container. Its private HEAD probe works during a database outage. The host timer retries setup and restarts unhealthy containers.
 76. The timer checks the versioned approval against the running digest. The API reads secrets through its existing role. The [deployment workflow](delivery.md) waits for fresh metrics and public health before publishing the phone update.
 77. One PostgreSQL session grants permission to serve. Only the serving host polls its mail feedback queue. On detected loss the server exits, dropping its sockets. A separate lock serialises the nightly batch.

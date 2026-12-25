@@ -1,1 +1,6 @@
-{ "phase": "off", "capacity": "single", "initial_image": "", "ami": "" }
+{
+  "phase": "live",
+  "capacity": "single",
+  "initial_image": "ghcr.io/kuutti-ry/kuutti-api@sha256:8ee8f74395587a4cccfec805939c33bb5982f5e7ed68a6b67b9b4ec26b08118e",
+  "ami": "ami-0e79e661e73ddfac9"
+}
