@@ -49,7 +49,9 @@ The first login on the test bed (2026-10-08) showed what was left to watch: `acr
 
 ### The second name, `kumpa.fi` (#703, ADR-072)
 
-The app is called Kumpa since 2026-11-16, and its hosts get names under `kumpa.fi` beside the `kuutti.app` ones (ADR-072). Telia matches the redirect URI exactly, so the bank's callback moves only once Telia has registered `https://api.staging.kumpa.fi/auth/callback` beside the present one; production's client carries `https://api.kumpa.fi/auth/callback` beside `https://api.kuutti.app/auth/callback` when it is requested. Since 2026-12-24 production's API sends `https://api.kumpa.fi/auth/callback`, the first name of its configuration (ADR-072 §7). Production's metadata (`telia-keys.sh prod`) carries both callbacks and the name Kumpa from its first registration. The pre-production client keeps Kuutti and its one `kuutti.app` callback until the store reviews are through, then swaps (the maintainer, 24/11/2026); until each client's yes, `oidc-redirect-uri` keeps `kuutti.app`'s callback (#700). Asking Telia is the maintainer's, and the correspondence stays off GitHub.
+Telia matches the redirect URI exactly. Production's client has carried both callbacks and the name Kumpa since registration. The production API has used `https://api.kumpa.fi/auth/callback` since 2026-12-24 (ADR-072 §7).
+
+Staging still uses `https://api.staging.kuutti.app/auth/callback`. Before changing `oidc-redirect-uri` and the staging metadata in `telia-keys.sh`, the maintainer must confirm that the pre-production client is named Kumpa and accepts `https://api.staging.kumpa.fi/auth/callback` alongside the existing callback (§6). Keep both callbacks until retirement (§8). Correspondence stays off GitHub.
 
 ## What Telia gives us
 

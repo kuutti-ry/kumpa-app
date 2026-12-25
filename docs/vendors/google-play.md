@@ -144,7 +144,7 @@ Internal testing needs none of this. A closed or public track does, and Google r
 | Icon, 512 by 512 | the app's own icon, a placeholder |
 | Feature graphic, 1024 by 500 | a placeholder |
 | Phone screenshots, eight | the App Store's first three, cut to 1320 by 2682: Kumpa's choice between two people, the card in one scroll, the bank sign-in; then five screens of the staging app at 1080 by 1920 with a caption each: the bank sign-in, what you seek, a conversation, your profile, settings. Placeholders until #413 |
-| Contact | `hello@kumpa.fi` (`hello@kuutti.app` until 2026-11-21, changed in the console), `https://kumpa.fi/` |
+| Contact | `hello@kumpa.fi`, published for the app on 2026-12-25 (#703), and `https://kumpa.fi/`. The developer account changed its address separately on 2026-11-21. |
 | Category | Dating |
 
 The listing's last step, Review, asks for the AI asset declaration: "Don't label assets", or "Label assets as created or edited using AI", then asset by asset ("This asset was generated or edited with AI", in each asset's details). A screenshot that shows a generated picture carries the label (the maintainer, 2026-12-09): the first two and the conversation.
@@ -163,7 +163,7 @@ The listing's last step, Review, asks for the AI asset declaration: "Don't label
 | Health | No health features |
 | Advertising ID | No |
 | Sign in details | all or some functionality is restricted; two entries, each a user ID of the broker's test bank with an empty password and the steps in English in at most 500 characters, as reworded on 2026-12-09 (`docs/runbooks/store-review.md`, What the forms say): "Member with a history" (`DEMOUSER4`, Sanna) and "Second member" (`DEMOUSER1`, Onni) |
-| Child safety standards | the published standards at `https://kumpa.fi/child-safety/`, the in-app reporting, a named point of contact, and the self-certification (#188) |
+| Child safety standards | the published standards at `https://kumpa.fi/child-safety/`, the in-app reporting, a named point of contact, and the self-certification (#188). The maintainer saved `hello@kumpa.fi` for this contact on 2026-12-25. It goes to Google with the next submission (#703). |
 
 While a page is unsaved the app's setup is incomplete, and nothing is reviewed by itself (ADR-057 §6); the last pages were saved only when the review was wanted.
 
