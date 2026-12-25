@@ -17,9 +17,9 @@
 # Everything it sets is what infra/README.md "After the first apply" lists:
 # project <env>, application api from the GHCR image, the three environment
 # lines, the api.<env> domains with Let's Encrypt, Dokploy's own domain, and
-# one deployment. While the hosts have two names, kuutti.app's and kumpa.fi's
-# (ADR-072), the application gets both API hosts and the pin keeps both of
-# each; Dokploy's own domain, the one deploy.yml calls, is the first. Run it
+# one deployment. While the API has two names, kuutti.app's and kumpa.fi's
+# (ADR-072), the application gets both hosts and the pin keeps both;
+# Dokploy's own domain, the one deploy.yml calls, is under kumpa.fi. Run it
 # after the apply that made the kumpa.fi records: Traefik asks Let's Encrypt
 # for their certificates as soon as their routers exist. The container's log driver is the Docker daemon default (awslogs, set by
 # user_data), not an application setting.
@@ -40,8 +40,9 @@ esac
 # §7): kumpa.fi in production since its names moved on 2026-12-24, kuutti.app
 # on staging until its own switch.
 api_hosts=("api.${sub}${first}" "api.${sub}${second}")
-dokploy_hosts=("dokploy.${sub}${first}" "dokploy.${sub}${second}")
-dokploy_host=${dokploy_hosts[0]}
+# Dokploy has one name, in both: no installed build ever called it, so its
+# kuutti.app one went first (ADR-072 §8).
+dokploy_host="dokploy.${sub}kumpa.fi"
 
 # Staging and production share the account, so Run Command would take either
 # box's id; the Name tag (modules/compute) says whose it is. This also proves
@@ -147,7 +148,7 @@ pin() { # <host> <service>: the two routers that keep <host> with <service>
 YAML
 }
 routers=$(
-  for h in "${dokploy_hosts[@]}"; do pin "$h" control-plane-dokploy; done
+  pin "$dokploy_host" control-plane-dokploy
   for h in "${api_hosts[@]}"; do pin "$h" control-plane-api; done
 )
 file=$(cat <<YAML
@@ -178,7 +179,7 @@ for _ in $(seq 1 60); do
   case "$st" in Success|Failed|TimedOut|Cancelled) break ;; esac
   sleep 3
 done
-echo "Traefik control-plane routers for ${dokploy_hosts[*]} and ${api_hosts[*]} -> $app_name: $st"
+echo "Traefik control-plane routers for $dokploy_host and ${api_hosts[*]} -> $app_name: $st"
 if [ "$st" != Success ]; then
   echo "control-plane routers not written (ADR-048); run again" >&2
   exit 1

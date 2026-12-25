@@ -97,6 +97,9 @@ module "media" {
   # Dokploy's control plane behind the same distribution, so that the box can
   # admit CloudFront alone (ADR-005 §7, #198), and the second names of the API
   # and of Dokploy (ADR-072, dns.tf), each with the zone it lives in.
+  # Dokploy's first name here has no record since 2026-12-25 (ADR-072 §8). Its
+  # alias and its place in the certificate go with api.staging's: changing
+  # either is the maintainer's local apply (ADR-083 §4), and neither does harm.
   extra_aliases = merge(
     { "dokploy.staging.${var.domain}" = data.aws_route53_zone.main.zone_id },
     { for fqdn, host in local.extra_hosts : fqdn => host.zone_id if host.distribution },
