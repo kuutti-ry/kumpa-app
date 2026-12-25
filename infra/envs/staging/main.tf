@@ -1,5 +1,7 @@
 # The staging environment: network, database and the API box (#7, TD-19).
-# Applied by CI through kuutti-ci-apply from the GitHub environment "staging" (#8).
+# Applied by CI through kuutti-ci-apply-staging from the GitHub environment
+# "staging" (#8). That role may write only what infra/bootstrap/apply-staging.tf
+# lists, so a new kind of resource here is added there first (ADR-083).
 
 data "aws_caller_identity" "current" {}
 
@@ -8,7 +10,7 @@ locals {
   account_id  = data.aws_caller_identity.current.account_id
 
   # Bootstrap outputs, reconstructed by name rather than read from its state.
-  permissions_boundary_arn = "arn:aws:iam::${local.account_id}:policy/kuutti/kuutti-boundary"
+  permissions_boundary_arn = "arn:aws:iam::${local.account_id}:policy/kuutti/kuutti-boundary-staging"
   state_bucket             = "kuutti-tfstate-${local.account_id}"
 }
 
@@ -34,22 +36,39 @@ module "data" {
 module "compute" {
   source = "../../modules/compute"
 
-  environment                = local.environment
-  instance_type              = var.instance_type
-  subnet_id                  = module.network.public_subnet_id
-  security_group_id          = module.network.api_security_group_id
-  permissions_boundary_arn   = local.permissions_boundary_arn
-  backup_bucket              = local.state_bucket
-  dokploy_version            = var.dokploy_version
-  mail_recipients            = var.mail_recipients # testers only: Telia's test persons are public (#385, ADR-043 §6)
-  mail_domains               = concat([var.domain], var.extra_domains)
-  cpu_credits                = "standard" # a pegged staging box slows down instead of costing extra
-  manage_session_preferences = true
-  demo_reset                 = true # the demo lives here (ADR-018); demo-reset.yml sends its document (#613)
+  environment              = local.environment
+  instance_type            = var.instance_type
+  subnet_id                = module.network.public_subnet_id
+  security_group_id        = module.network.api_security_group_id
+  permissions_boundary_arn = local.permissions_boundary_arn
+  backup_bucket            = local.state_bucket
+  dokploy_version          = var.dokploy_version
+  mail_recipients          = var.mail_recipients # testers only: Telia's test persons are public (#385, ADR-043 §6)
+  mail_domains             = concat([var.domain], var.extra_domains)
+  cpu_credits              = "standard" # a pegged staging box slows down instead of costing extra
+  demo_reset               = true       # the demo lives here (ADR-018); demo-reset.yml sends its document (#613)
 
   # Swap (#77, ADR-046): the size the box has had by hand since 2026-10-08.
   # Its people are Telia's test persons (ADR-018), so no real hetu can be paged.
   swap_mb = 2048
+}
+
+# The session preferences and their log group are the bootstrap's since ADR-083:
+# forgotten here, never destroyed.
+removed {
+  from = module.compute.aws_ssm_document.session_preferences
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = module.compute.aws_cloudwatch_log_group.ssm_sessions
+
+  lifecycle {
+    destroy = false
+  }
 }
 
 # Photos (#48, ADR-005): the media bucket and the CloudFront distribution that

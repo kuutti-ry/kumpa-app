@@ -2,7 +2,9 @@ name: Infra
 
 # OpenTofu through the bootstrap roles (ADR-001, #8): plans for both
 # environments on pull requests and on main with kuutti-ci-plan, the staging
-# apply with kuutti-ci-apply behind the staging environment. The bootstrap is
+# apply with staging's own role, kuutti-ci-apply-staging, which may write on
+# staging alone (ADR-083): AWS_APPLY_ROLE_ARN is a variable of each GitHub
+# environment, and the job of an environment reads its own. The bootstrap is
 # not planned here: its inputs live in the maintainer's gitignored tfvars and
 # it is only ever applied by the maintainer, since it owns these roles.
 # The prod apply lives in infra-prod.yml: it runs on release tags, and a
@@ -75,7 +77,7 @@ jobs:
       - name: init and validate
         working-directory: infra/${{ matrix.dir }}
         run: |
-          tofu init -input=false -no-color
+          tofu init -lockfile=readonly -input=false -no-color
           tofu validate -no-color
 
       - name: plan
@@ -148,6 +150,6 @@ jobs:
           # Whom staging may mail, as in the plan above (#385, ADR-043 §6).
           TF_VAR_mail_recipients: ${{ vars.MAIL_TESTERS || '["noreply@kuutti.app","noreply@kumpa.fi"]' }}
         run: |
-          tofu init -input=false -no-color
+          tofu init -lockfile=readonly -input=false -no-color
           tofu plan -input=false -no-color -out=plan.bin
           tofu apply -input=false -no-color plan.bin

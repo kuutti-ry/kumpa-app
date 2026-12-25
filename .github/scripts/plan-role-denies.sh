@@ -47,6 +47,7 @@ unprobed() {
     logs:GetQueryResults) echo "Logs answers an unknown query id as invalid before it asks IAM, a known one would hand out its results, and StartQuery, denied in the same statement, cannot make one" ;;
     rds:DownloadCompleteDBLogFile) echo "a REST call the CLI does not make, denied in the same statement" ;;
     cloudfront-keyvaluestore:List\*) echo "ListKeys would hand out the store's values if it were allowed, and no store without values is there to aim at; GetKey shows the statement in force" ;;
+    pi:Get\* | pi:Describe\*) echo "Performance Insights answers NotAuthorizedException to a refused call and to an unknown database alike, so apply-roles.sh asks IAM's simulator" ;;
     *) return 1 ;;
   esac
 }
@@ -67,6 +68,19 @@ probe() {
       end=$(date -u +%s)
       aws logs start-query --log-group-name "/$none" --start-time $((end - 300)) --end-time "$end" \
         --query-string 'fields @timestamp | limit 1' ;;
+    logs:StartLiveTail)
+      # A group that does not exist, so that an allowed call ends at once.
+      aws logs start-live-tail --log-group-identifiers "arn:aws:logs:eu-central-1:$account:log-group:/$none" ;;
+    ses:GetSuppressedDestination)
+      aws sesv2 get-suppressed-destination --email-address "$none@example.invalid" ;;
+    ses:ListSuppressedDestinations)
+      # A day before the account existed.
+      aws sesv2 list-suppressed-destinations --start-date 2020-01-01T00:00:00Z --end-date 2020-01-02T00:00:00Z ;;
+    amplify:Get\*)
+      # An app that does not exist: found missing if the call were allowed.
+      aws amplify get-app --app-id "d${none//-/}" ;;
+    amplify:List\*)
+      aws amplify list-branches --app-id "d${none//-/}" ;;
     rds:DownloadDBLogFilePortion)
       aws rds download-db-log-file-portion --db-instance-identifier "$none" --log-file-name "$none" ;;
     cloudfront-keyvaluestore:Get\*)

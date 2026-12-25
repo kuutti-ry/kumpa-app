@@ -228,7 +228,8 @@ data "aws_iam_policy_document" "github_assume_apply" {
 }
 
 # ---------------------------------------------------------------------------
-# CI roles: plan is read-only, apply can change things.
+# CI roles: plan is read-only, apply can change things. Staging's apply role is
+# in apply-staging.tf.
 # ---------------------------------------------------------------------------
 
 # Native S3 locking writes and removes a <key>.tflock object next to the state,
@@ -282,6 +283,7 @@ data "aws_iam_policy_document" "ci_plan_deny_data" {
       "logs:FilterLogEvents",
       "logs:StartQuery",
       "logs:GetQueryResults",
+      "logs:StartLiveTail",
       "rds:DownloadDBLogFilePortion",
       "rds:DownloadCompleteDBLogFile",
       # The proof of Kuutti's distribution lives in a CloudFront key value
@@ -301,6 +303,15 @@ data "aws_iam_policy_document" "ci_plan_deny_data" {
       # on. A plan reads the web ACL and its IP sets, nothing of the traffic.
       "wafv2:GetRateBasedStatementManagedKeys",
       "wafv2:GetSampledRequests",
+      # SES's suppression list (ADR-043): the addresses mail bounced from.
+      "ses:GetSuppressedDestination",
+      "ses:ListSuppressedDestinations",
+      # The website's app: its environment variables and its build logs.
+      "amplify:Get*",
+      "amplify:List*",
+      # Performance Insights: the text of the statements a database ran.
+      "pi:Get*",
+      "pi:Describe*",
     ]
     resources = ["*"]
   }
@@ -462,6 +473,8 @@ resource "aws_iam_role_policy" "ci_plan_demo_reset" {
   policy = data.aws_iam_policy_document.ci_plan_demo_reset.json
 }
 
+# Production's apply role, behind prod's reviewer. Staging's is of its own
+# (apply-staging.tf, ADR-083).
 resource "aws_iam_role" "ci_apply" {
   name                 = "${var.project}-ci-apply"
   path                 = local.iam_path
@@ -480,9 +493,10 @@ resource "aws_iam_role_policy_attachment" "ci_apply_poweruser" {
 # Permissions boundary for every role the apply role creates. Without it the
 # apply role could create a role that trusts it, attach AdministratorAccess, and
 # assume it. The boundary has the same shape as PowerUserAccess, so a bounded
-# role can never do more than the apply role itself. Every role in infra/modules
-# must set permissions_boundary to this policy; the apply role's IAM permissions
-# below refuse to create or modify a role without it.
+# role can never do more than the apply role itself. Every role of production in
+# infra/ must set permissions_boundary to this policy; the apply role's IAM
+# permissions below refuse to create or modify a role without it. Staging's box
+# has a narrower one (apply-staging.tf, ADR-083).
 data "aws_iam_policy_document" "boundary" {
   statement {
     effect      = "Allow"
@@ -613,7 +627,7 @@ data "aws_iam_policy_document" "ci_apply_iam" {
   }
 
   # The apply role must not be able to rewrite its own trust policy or that of
-  # the plan role, nor change the boundary policy itself.
+  # any other CI role, nor change a boundary policy.
   statement {
     effect = "Deny"
     actions = [
@@ -623,10 +637,7 @@ data "aws_iam_policy_document" "ci_apply_iam" {
       "iam:AttachRolePolicy",
       "iam:PutRolePermissionsBoundary",
     ]
-    resources = [
-      aws_iam_role.ci_plan.arn,
-      "arn:aws:iam::${local.account_id}:role${local.iam_path}${var.project}-ci-apply",
-    ]
+    resources = ["arn:aws:iam::${local.account_id}:role${local.iam_path}${var.project}-ci-*"]
   }
 
   statement {
@@ -637,7 +648,7 @@ data "aws_iam_policy_document" "ci_apply_iam" {
       "iam:DeletePolicyVersion",
       "iam:SetDefaultPolicyVersion",
     ]
-    resources = [aws_iam_policy.boundary.arn]
+    resources = ["arn:aws:iam::${local.account_id}:policy${local.iam_path}${var.project}-boundary*"]
   }
 
   # No role under the project path may lose its boundary.

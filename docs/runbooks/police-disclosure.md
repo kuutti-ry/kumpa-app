@@ -118,7 +118,7 @@ Sentry receives errors from the API and the app with the request data and the us
 The maintainer looks up, from their own machine, never in a shell on the box: a shell session streams what is typed to `/kuutti/ssm-sessions` (`infra/README.md`). Sign in first: `pnpm aws:login`. The port forward is the one `infra/scripts/db-app-role.sh` opens:
 
 ```sh
-cd infra/envs/prod && tofu init
+cd infra/envs/prod && tofu init -lockfile=readonly
 aws ssm start-session --target "$(tofu output -raw instance_id)" \
   --document-name AWS-StartPortForwardingSessionToRemoteHost \
   --parameters "host=$(tofu output -raw db_host),portNumber=5432,localPortNumber=15432"

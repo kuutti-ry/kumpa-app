@@ -55,7 +55,7 @@ There is no rotation calendar. Rotate when a value may have been seen by someone
 **Steps.** Terminal one, the tunnel (the same port forward the script opens):
 
 ```sh
-cd infra/envs/<env> && tofu init
+cd infra/envs/<env> && tofu init -lockfile=readonly
 aws ssm start-session --target "$(tofu output -raw instance_id)" \
   --document-name AWS-StartPortForwardingSessionToRemoteHost \
   --parameters "host=$(tofu output -raw db_host),portNumber=5432,localPortNumber=15432"
@@ -268,7 +268,7 @@ Personal Sentry tokens made for settings work are revoked when the work is done 
 ## 12. GitHub: secrets, variables, AWS access
 
 - **Environment secrets** are the three above: `DOKPLOY_TOKEN`, `EXPO_TOKEN`, `SENTRY_AUTH_TOKEN`. `FONTS_TOKEN` is EAS's alone (13). The workflows read no other secret and none at repository or organisation level. Setting one needs admin rights on the repository (the organisation's owners).
-- **Variables** are not secrets: role ARNs, the state bucket, URLs, ids and switches (`AWS_REGION`, `TF_STATE_BUCKET`, `AWS_PLAN_ROLE_ARN`, `AWS_APPLY_ROLE_ARN`, `AWS_PERMISSIONS_BOUNDARY_ARN`, `AWS_EXPORT_ROLE_ARN`, `ALERT_EMAIL`, `STAGING_ENABLED`, `EAS_ENABLED`, `EAS_PLATFORMS`, `EAS_BUILDS_ISSUE`, `DOKPLOY_URL`, `DOKPLOY_APPLICATION_ID`, `DOKPLOY_ENVIRONMENT_ID`, `API_URL`, `ADMIN_URL`, `ADMIN_BUCKET`, `ADMIN_DISTRIBUTION_ID`, `ADMIN_API_URL`). Nothing to rotate; a wrong one is set again with `gh variable set` from the commands in `infra/README.md`.
+- **Variables** are not secrets: role ARNs, the state bucket, URLs, ids and switches (`AWS_REGION`, `TF_STATE_BUCKET`, `AWS_PLAN_ROLE_ARN`, `AWS_APPLY_ROLE_ARN` (the repository's is production's, the environment `staging` has its own, ADR-083), `AWS_PERMISSIONS_BOUNDARY_ARN`, `AWS_EXPORT_ROLE_ARN`, `ALERT_EMAIL`, `STAGING_ENABLED`, `EAS_ENABLED`, `EAS_PLATFORMS`, `EAS_BUILDS_ISSUE`, `DOKPLOY_URL`, `DOKPLOY_APPLICATION_ID`, `DOKPLOY_ENVIRONMENT_ID`, `API_URL`, `ADMIN_URL`, `ADMIN_BUCKET`, `ADMIN_DISTRIBUTION_ID`, `ADMIN_API_URL`). Nothing to rotate; a wrong one is set again with `gh variable set` from the commands in `infra/README.md`.
 - **AWS access from CI** is OIDC only: the roles trust this repository's numeric ids and an environment or branch, and no AWS key exists anywhere in GitHub (`infra/README.md`, After bootstrap). Nothing to rotate. `GITHUB_TOKEN` lives for one run.
 - **Owners' own tokens and second factors** follow `SECURITY.md`, Maintainer accounts.
 

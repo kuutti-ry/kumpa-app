@@ -33,9 +33,9 @@ variable "github_repository_id" {
 }
 
 variable "deploy_environments" {
-  description = "GitHub environments allowed to assume the apply role."
+  description = "GitHub environments allowed to assume kuutti-ci-apply. Production's alone: staging has a role of its own (apply-staging.tf, ADR-083). The first apply of ADR-083 passes both, until staging's role is proven (ADR-083, Carrying it out)."
   type        = list(string)
-  default     = ["staging", "prod"]
+  default     = ["prod"]
 }
 
 variable "billing_alert_email" {
