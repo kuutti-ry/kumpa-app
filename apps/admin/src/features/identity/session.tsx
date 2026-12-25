@@ -161,6 +161,7 @@ export function StaffSessionProvider({ children }: { children: React.ReactNode }
     token.current = null;
     writeStored(null);
     setState({ status: "signed-out" });
+    // A network failure must leave the panel signed out. The server session expires on its own.
     await logout.catch(() => undefined);
   }, []);
 

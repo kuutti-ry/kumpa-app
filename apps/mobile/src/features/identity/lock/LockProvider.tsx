@@ -152,6 +152,7 @@ export function LockProvider({ children }: { children: React.ReactNode }) {
       if (settings !== null || unreadable) {
         setSettings(null);
         setUnreadable(false);
+        // The session is already gone. Leftover settings can only ask for the lock again.
         void clearLock().catch(() => undefined);
       }
       return;
@@ -250,6 +251,7 @@ export function LockProvider({ children }: { children: React.ReactNode }) {
   const unlockWithBiometrics = React.useCallback(async (): Promise<BiometricAnswer> => {
     const answer = await ask();
     if (answer === "ok") {
+      // A failed reset leaves fewer tries next time, as after a correct passcode below.
       await writeTries(0).catch(() => undefined);
       open();
     }

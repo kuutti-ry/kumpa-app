@@ -3186,7 +3186,7 @@ async function standIn(
     upgraded.add(socket);
     socket.on("close", () => upgraded.delete(socket));
     // A connection the client or the stand-in tore down: nothing to answer.
-    socket.on("error", () => {});
+    socket.on("error", () => undefined);
     if (behaviour.socket === "refuse-upgrade") {
       socket.end(
         "HTTP/1.1 429 Too Many Requests\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",

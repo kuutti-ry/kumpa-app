@@ -57,6 +57,7 @@ export async function transaction<T>(db: Queryable, fn: (tx: Queryable) => Promi
     await db.query(`RELEASE SAVEPOINT ${savepoint}`);
     return result;
   } catch (error) {
+    // Preserve the original failure for the caller that owns the outer transaction.
     await db.query(`ROLLBACK TO SAVEPOINT ${savepoint}`).catch(() => undefined);
     throw error;
   }

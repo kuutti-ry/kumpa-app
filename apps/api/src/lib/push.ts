@@ -134,6 +134,7 @@ export function expoPusher(
     } catch (error) {
       throw new PushFailed(errorName(error), undefined);
     }
+    // Keep the HTTP status on refusal. A non-JSON success fails the response schema.
     const answer: unknown = await response.json().catch(() => null);
     const refused = RequestRefusal.safeParse(answer);
     if (!response.ok || refused.success) {

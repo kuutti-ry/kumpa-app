@@ -220,6 +220,17 @@ async function alive(pid: number): Promise<boolean> {
   }
 }
 
+function signalIfRunning(pid: number, signal: "SIGTERM" | "SIGKILL"): void {
+  try {
+    process.kill(pid, signal);
+  } catch (error) {
+    // A child or its process group can exit between the check and the signal.
+    if ((error as NodeJS.ErrnoException).code !== "ESRCH") {
+      console.error(`Could not send ${signal} to ${pid}`, error);
+    }
+  }
+}
+
 async function freePort(service: Pick<Service, "name" | "port">): Promise<void> {
   const owners = await listeners(service.port);
   if (owners.length === 0) return;
@@ -234,16 +245,12 @@ async function freePort(service: Pick<Service, "name" | "port">): Promise<void> 
     env(
       `port ${service.port} (${service.name}) held by a stale copy of ours, stopping pid ${tree.join(" < ")}`,
     );
-    for (const pid of tree.reverse()) {
-      try {
-        process.kill(pid, "SIGTERM");
-      } catch {}
-    }
+    for (const pid of tree.reverse()) signalIfRunning(pid, "SIGTERM");
     const deadline = Date.now() + 5_000;
     while (Date.now() < deadline && (await Promise.all(tree.map(alive))).some(Boolean)) {
       await sleep(200);
     }
-    for (const pid of tree) if (await alive(pid)) process.kill(pid, "SIGKILL");
+    for (const pid of tree) if (await alive(pid)) signalIfRunning(pid, "SIGKILL");
   }
   const still = await listeners(service.port);
   if (still.length > 0)
@@ -424,9 +431,7 @@ const children = new Map<string, ChildProcess>();
 function killChildrenNow(): void {
   for (const child of children.values()) {
     if (!child.pid) continue;
-    try {
-      process.kill(-child.pid, "SIGTERM");
-    } catch {}
+    signalIfRunning(-child.pid, "SIGTERM");
   }
 }
 
@@ -481,9 +486,7 @@ async function stopChildren(): Promise<void> {
   for (const [name, child] of children) {
     if (child.pid && (await alive(child.pid))) {
       env(`stopping ${name}`);
-      try {
-        process.kill(-child.pid, "SIGTERM");
-      } catch {}
+      signalIfRunning(-child.pid, "SIGTERM");
     }
   }
   const deadline = Date.now() + 5_000;
@@ -496,9 +499,7 @@ async function stopChildren(): Promise<void> {
   }
   for (const child of children.values()) {
     if (child.pid && (await alive(child.pid))) {
-      try {
-        process.kill(-child.pid, "SIGKILL");
-      } catch {}
+      signalIfRunning(-child.pid, "SIGKILL");
     }
   }
 }

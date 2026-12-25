@@ -47,7 +47,7 @@ export type ErrorReporter = (
   context: { requestId: string; route?: string },
 ) => void;
 
-const noReporter: ErrorReporter = () => {};
+const noReporter: ErrorReporter = () => undefined;
 
 export function envelope(code: string, message: string, requestId: string): ErrorResponse {
   return { error: { code, message, requestId } };
