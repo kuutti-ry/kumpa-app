@@ -103,7 +103,7 @@ flowchart TB
 
 10. Another admin, not the one who wrote it, opens Announcements and reads the draft under Waiting for a second admin, in each language.
 11. "Approve and send": 12. "Delete", which either admin may press, the one who wrote it too: 18.
-12. The step "Send this announcement to everybody?" shows the English title and says, with the numbers of the moment, how many accounts it goes to as a notice in the app, how many confirmed addresses by e-mail and how many people as a push, "or once the quiet hours end if they hold. Nothing takes it back." The accounts are those not erased, the addresses those confirmed whose Announcements switch is on, and the people those with a signed-in phone and the switch on. The step itself takes focus, so a second Enter does not send it. Cancel or Escape leaves the draft as it was before submission; while sending, both are unavailable and the step stays open.
+12. The step "Send this announcement to everybody?" shows the English title and says, with the numbers of the moment, how many accounts it goes to as a notice in the app, how many confirmed addresses by e-mail and how many people as a push, "or once the quiet hours end if they hold. Nothing takes it back." Every account still present gets a notice. The e-mail count includes confirmed addresses outside the suppression list where the person has Announcements on. The push count includes people with a signed-in phone and that switch on. The step itself takes focus, so a second Enter does not send it. Cancel or Escape leaves the draft as it was before submission; while sending, both are unavailable and the step stays open.
 13. The admin presses "Send to everybody".
 14. The API refuses an approval by the admin who wrote it, which a check in the database holds too, and one of an announcement already sent, writing nothing. Refused: 15. Taken: 16.
 15. "You wrote this announcement, so another admin approves it." or "This announcement went to everybody already."; and when nothing answers, "That did not go through. Try again."
@@ -119,7 +119,7 @@ flowchart TB
 ```mermaid
 flowchart TB
   accTitle: Announcements, part 3: everybody is told
-  accDescr: After the approval, the API e-mails every confirmed address whose Announcements switch is on, in the language of the person's terms, and pushes everybody whose notice is still unread and whose switch is on, once the quiet hours end if they hold. Whatever the switch, the notice waits on the home screen, in the language of the app, until Got it.
+  accDescr: After the approval, the API e-mails each confirmed address outside the suppression list whose Announcements switch is on, in the language of the person's terms, and pushes everybody whose notice is still unread and whose switch is on, once the quiet hours end if they hold. Whatever the switch, the notice waits on the home screen, in the language of the app, until Got it.
   subgraph person["The person"]
     s24(["Gets the e-mail: its title as the subject, its text, and why it came"])
     s28["Taps the push, or opens the app"]
@@ -131,7 +131,7 @@ flowchart TB
   end
   subgraph api["The API"]
     s22(["An announcement is approved: part 2"])
-    s23["E-mails every confirmed address whose switch is on, one at a time"]
+    s23["E-mails one confirmed address at a time, skipping suppressed addresses and switches turned off"]
     s25{"In the quiet hours?"}
     s26{{"Waits for the quiet hours to end"}}
     s27["Pushes An announcement from Kumpa to everybody whose notice is unread and whose switch is on"]
@@ -152,7 +152,7 @@ flowchart TB
 ### Steps
 
 22. A second admin has approved the announcement, and its notice is written for every account (part 2). After the approval's answer, the API's own process sends the e-mails and the pushes.
-23. The API e-mails every person its notice reached whose address is confirmed ([E-mail and its confirmation](email.md)) and whose Announcements switch is on, each read again just before their e-mail, one at a time and spaced to stay within the mail service's pace. The e-mail uses the language recorded when the person accepted the terms. The Swedish interface currently shows the terms in English, so a person who accepts them there receives the e-mail in English even when the in-app notice is in Swedish. A recorded Swedish choice gets Swedish when available and English otherwise. A failed e-mail is not tried again, and the rest go on.
+23. The API sends one e-mail at a time, spaced to stay within the mail service’s limits. Just before each send it checks that the person who got the notice still has Announcements on and a [confirmed address outside the suppression list](email.md#part-3-changing-removing-and-what-the-address-is-for). The e-mail uses the language recorded when the person accepted the terms. The Swedish interface currently shows the terms in English, so a person who accepts them there receives the e-mail in English even when the in-app notice is in Swedish. A recorded Swedish choice gets Swedish when available and English otherwise. A failed e-mail is not tried again, and the rest go on.
 24. The e-mail's subject is "Kumpa: " and the title; its body is the title, the text, "You’re receiving this announcement because you confirmed your e-mail address in Kumpa. You can turn off announcements in Settings under Notifications." and "Kuutti ry". Plain text, with no link in its words; its headers carry the person's own unsubscribe (part 4). An address not confirmed gets nothing.
 25. In the quiet hours, from `push_quiet_from_hour` to `push_quiet_to_hour` in Helsinki: 26. Otherwise: 27.
 26. Unlike a message's or a match's, the push is not dropped: it waits until the quiet hours end, and then goes to those who have not read the notice meanwhile: 27.
@@ -189,7 +189,7 @@ flowchart TB
 
 ### Steps
 
-32. Beside an announcement's e-mail, a mail app that reads its headers shows an Unsubscribe of its own, as the large mail services do. The e-mail's words carry no link: the link is in its headers, `List-Unsubscribe` and `List-Unsubscribe-Post`, made for the person at their first announcement e-mail and the same in every later one. Only an announcement's e-mail carries it; a code's and a sanction's do not. The person presses it.
+32. Beside an announcement's e-mail, a mail app that reads its headers shows an Unsubscribe of its own, as the large mail services do. The e-mail's words carry no link: the link is in its headers, `List-Unsubscribe` and `List-Unsubscribe-Post`, made for the person at their first announcement e-mail and the same in every later one. The [optional reminder](email.md#part-4-one-optional-reminder) has a separate unsubscribe. A code and a sanction have none. The person presses it.
 33. The mail app posts to the link from its own servers, with no sign-in and the same words for everybody, so the link alone says whose switch it is.
 34. The link is the API's own address and a secret of 43 characters, the person's alone. Held by an account not erased: 35. Otherwise: 36.
 35. The API turns the person's Announcements switch off, the push's and the e-mail's, exactly as Settings would; the notice of an announcement still reaches them. It answers with nothing, and a second press answers the same. Settings shows the switch off, and turning it on there again is the way back; the link of an older e-mail keeps working.
@@ -203,7 +203,7 @@ flowchart TB
 - API: `GET` and `POST /admin/announcements`, `DELETE /admin/announcements/{id}` and `POST /admin/announcements/{id}/approve` in the notifications slice's [admin-routes.ts](../../apps/api/src/notifications/admin-routes.ts) ([README](../../apps/api/src/notifications/README.md)), with [announcements.ts](../../apps/api/src/notifications/announcements.ts) (the words a reader gets, the approval, the e-mail) and [repo.ts](../../apps/api/src/notifications/repo.ts) (a notice for every account, and how many it reaches); the push in [push.ts](../../apps/api/src/notifications/push.ts); the one-click unsubscribe, `POST /mail/unsubscribe/{secret}`, in [unsubscribe.ts](../../apps/api/src/notifications/unsubscribe.ts), its headers in [mail.ts](../../apps/api/src/lib/mail.ts); the notice's words through `GET /notices` in [notifications.ts](../../apps/api/src/notifications/notifications.ts); the e-mail through [lib/mail.ts](../../apps/api/src/lib/mail.ts)
 - Spec: [announcements.feature](../../features/notifications/announcements.feature)
 - Maestro: no flow sends an announcement; [notification-settings.yaml](../../apps/mobile/e2e/flows/notification-settings.yaml) opens the Notifications row, whose line names announcements
-- ADRs: [ADR-068](../adr/068-announcements.md) (§1 the texts, §2 two admins, §3 everybody's notice, §4 the push, §5 the e-mail and its one-click unsubscribe, §6 the switch, §8 what is kept), [ADR-055](../adr/055-push.md) §1 and §7 (amended for the announcement's push), [ADR-032](../adr/032-notification-choices-and-notices.md) §1 and §2 (amended for its switch and notice), [ADR-043](../adr/043-email-confirmation.md) §1 (amended for its e-mail)
+- ADRs: [ADR-068](../adr/068-announcements.md) (§1 the texts, §2 two admins, §3 everybody's notice, §4 the push, §5 the e-mail and its one-click unsubscribe, §6 the switch, §8 what is kept), [ADR-055](../adr/055-push.md) §1 and §7 (amended for the announcement's push), [ADR-032](../adr/032-notification-choices-and-notices.md) §1 and §2 (amended for its switch and notice), [ADR-043](../adr/043-email-confirmation.md) §1 (amended for its e-mail), [ADR-084](../adr/084-mail-suppression-and-inactivity.md) (mail suppression and the opt-in reminder)
 - Rules: the register's [Notifications](../decisions.md#notifications) and [E-mail](../decisions.md#e-mail) rows
 
 ## History
@@ -215,3 +215,4 @@ flowchart TB
 - 2026-11-16 (#700, PR #701): the e-mail's subject and its last lines, and the push, name the app Kumpa.
 - 2026-11-18 (#196): part 4, the one-click unsubscribe: the e-mail's headers carry the person's own link, and their mail app's Unsubscribe turns their Announcements switch off, as Settings would.
 - 2026-12-25 (#55): the e-mail explains why it arrived and where to turn announcements off.
+- 2026-12-25 (#196) The panel count and the send both exclude addresses suppressed after permanent bounces and complaints.

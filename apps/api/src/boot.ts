@@ -27,7 +27,7 @@ import {
   sweepOrphanedObjects,
   sweepPendingPhotos,
 } from "./media/index.ts";
-import { createPush, type Push, unsubscribeBase } from "./notifications/index.ts";
+import { createPush, mailInactive, type Push, unsubscribeBase } from "./notifications/index.ts";
 import {
   auditBoundary,
   endSuspensions,
@@ -263,6 +263,15 @@ export async function boot({
     // Conversations silent for silent_match_archive_days are put away (#348, TD-13).
     archiveJob({ db: pool, logger, now }),
   ];
+  // A reminder needs one-click unsubscribe. Use one SES attempt even on
+  // an ambiguous network failure, so an SDK retry cannot send a second copy.
+  const reminderMailer = mailer && unsubscribe ? mailerFor(config, logger, 1) : undefined;
+  if (reminderMailer && unsubscribe) {
+    jobs.push({
+      name: "inactivity-mail",
+      run: () => mailInactive({ db: pool, now, logger, mailer: reminderMailer, unsubscribe }),
+    });
+  }
   // Photos the automatic check missed get one more look (#49); none without a moderator.
   const mediaDeps = media.deps;
   const moderator = mediaDeps?.moderator;

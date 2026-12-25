@@ -4,6 +4,7 @@ import { describe, expect } from "vitest";
 import { createApp } from "../app.ts";
 import { AppError } from "../lib/errors.ts";
 import { type Mailer, MailFailed, type MailMessage } from "../lib/mail.ts";
+import { addressHash, suppressHash } from "../lib/mail-suppression.ts";
 import { dayWindow } from "../media/index.ts";
 import { signedInAccount } from "../test/account.ts";
 import { exportOf } from "../test/export.ts";
@@ -327,6 +328,26 @@ describe("confirming the optional e-mail", () => {
     expect(code).toMatch(/^\d{6}$/);
     expect(JSON.stringify(logs())).not.toContain("confirm@");
     expect(logsHoldCode(logs(), code)).toBe(false);
+  });
+
+  test("A suppressed address gets no confirmation code", async ({ ctx }) => {
+    const { app, sent, logs } = await appWith(ctx);
+    const a = await signedInAccount(ctx.client);
+    await suppressHash(ctx.client, addressHash(ADDRESS));
+    await setAddress(app, a.headers, ADDRESS.toUpperCase());
+    const refused = await sendCode(app, a.headers);
+    expect(refused.status).toBe(503);
+    const error = await errorOf(refused);
+    expect(error.code).toBe("mail_unavailable");
+    expect(JSON.stringify(error)).not.toMatch(/suppress|bounc|complain/i);
+    expect(JSON.stringify([error, logs()])).not.toMatch(/confirm@/i);
+    expect(sent).toEqual([]);
+    expect(await rowsOf(ctx, "email_code", a.accountId)).toBe(0);
+    expect(await rowsOf(ctx, "email_send", a.accountId)).toBe(0);
+
+    await setAddress(app, a.headers, OTHER);
+    expect((await sendCode(app, a.headers)).status).toBe(200);
+    expect(sent.map((message) => message.to)).toEqual([OTHER]);
   });
 
   test("Where no mail is sent, asking for a code answers so", async ({ ctx }) => {

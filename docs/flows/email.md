@@ -5,12 +5,18 @@ apps/mobile/app/account/email.tsx
 apps/mobile/src/features/settings/SettingsScreen.tsx
 apps/mobile/src/features/identity/EmailCard.tsx
 apps/mobile/src/features/identity/email-client.ts
+apps/mobile/src/features/notifications/InactivityMailChoice.tsx
 apps/api/src/identity/account-routes.ts
 apps/api/src/identity/email.ts
 apps/api/src/notifications/announcements.ts
+apps/api/src/notifications/routes.ts
+apps/api/src/notifications/inactivity.ts
+apps/api/src/notifications/unsubscribe.ts
+apps/api/src/lib/mail-suppression.ts
+apps/api/src/lib/mail-feedback.ts
 -->
 
-Members can add an optional e-mail address in Settings or after the last of the [profile questions](profile.md#part-4-the-later-questions). Kumpa sends a confirmation code, then account decisions and any announcements the member has enabled. Other members never see the address, and it cannot be used to sign in.
+Members can add an optional e-mail address in Settings or after the last of the [profile questions](profile.md#part-4-the-later-questions). Kumpa sends a confirmation code, then account decisions, any announcements the member has enabled and one reminder after a long absence if they ask for it. Other members never see the address, and it cannot be used to sign in.
 
 ## Part 1: adding an address
 
@@ -85,7 +91,7 @@ flowchart TB
   s10 --> s11
   s11 --> s12
   s12 -->|"email_codes_per_day spent"| s13
-  s12 -->|"no mail, or the send failed"| s14
+  s12 -->|"mail unavailable, address suppressed or send failed"| s14
   s12 -->|"yes"| s15
   s15 --> s16
   s16 --> s17
@@ -103,7 +109,7 @@ flowchart TB
 
 10. The person taps "Send a code", shown while the address is unconfirmed and no code waits, or "Send a new code", shown while one does; or step 9 asks by itself after an address was sent.
 11. The app asks the API for a code.
-12. The API checks whether a code may go. The codes sent today, by the Finnish day, reach `email_codes_per_day`: 13. No mail is sent in this environment, or SES refused the message: 14. Otherwise: 15. An address removed or confirmed on another phone meanwhile is no refusal the person sees: the app reads the address again and shows what the API holds, with "The address is confirmed." when it was confirmed there.
+12. The API checks whether a code may go. The codes sent today, by the Finnish day, reach `email_codes_per_day`: 13. If mail is unavailable, the address is on the suppression list (33) or SES refused the message, go to 14. Otherwise: 15. An address removed or confirmed on another phone meanwhile is no refusal the person sees: the app reads the address again and shows what the API holds, with "The address is confirmed." when it was confirmed there.
 13. The app says "You’ve reached today’s limit. Try again after midnight.", after "Saved." when the address was just sent: the address is kept.
 14. The app says "The code could not be sent just now. Try again later.", after "Saved." when the address was just sent. Nothing was stored or counted.
 15. The API makes a code of digits, replaces any code that waited, keeps only the code's hash, good for `email_code_minutes` and `email_code_attempts` wrong tries, counts the send, and sends the message through SES, all in one step: a send that fails leaves no code and counts nothing. Neither the address nor the code reaches a log line.
@@ -121,7 +127,7 @@ flowchart TB
 ```mermaid
 flowchart TB
   accTitle: Changing or removing the address
-  accDescr: Changing an address starts confirmation again. Removing it also clears the code. A confirmed address receives moderator decisions about the account and, unless the person opts out, announcements.
+  accDescr: Changing an address starts confirmation again. Removing it also clears the code. A confirmed address can receive account decisions, announcements and one optional reminder. A permanent bounce or complaint stops all mail.
   subgraph person["The person"]
     s24(["Has an address, confirmed or not"])
     s25{"Change it, remove it, or keep it?"}
@@ -135,8 +141,8 @@ flowchart TB
   subgraph api["The API"]
     s27["Stores it unconfirmed; a code that waited for the old address stops working"]
     s30["Removes the address with its confirmation and its code"]
-    s32["Sends account decisions to confirmed addresses and announcements while enabled"]
-    s33["Further mail to a confirmed address, each kind under its own consent: not built yet, #196"]:::notbuilt
+    s32["Sends account decisions to confirmed addresses, announcements while enabled and one reminder on request"]
+    s33(["Stops all mail to an address after a permanent bounce or complaint"])
   end
   s24 --> s25
   s25 -->|"change"| s26
@@ -147,7 +153,6 @@ flowchart TB
   s30 --> s31
   s25 -->|"keep"| s32
   s32 --> s33
-  classDef notbuilt stroke-dasharray: 5 5
 ```
 
 ### Steps
@@ -160,17 +165,74 @@ flowchart TB
 29. The person taps "Remove the address".
 30. The API removes the address with its confirmation and any code that waited.
 31. The app shows the field empty, with no code to confirm and nothing to remove; "Removed." is heard, not drawn, and in Settings the row says "Add your e-mail" again.
-32. Before confirmation, Kumpa sends only the code. A confirmed address receives moderator decisions about the account regardless of notification preferences. Announcements are on by default. Members can turn them off under Notifications in Settings or use the unsubscribe option in their mail app. The API uses the language in which the member read the terms. See [Announcements](announcements.md#part-3-everybody-is-told). The data export includes the address and when it was confirmed. Deleting the account removes the address, the code and the day’s count of sends.
-33. Other mail to a confirmed address, such as one mail after a long absence, each kind under its own consent, is not built yet: #196.
+32. Before confirmation, Kumpa sends only the code. A confirmed address outside the suppression list receives moderator decisions about the account regardless of notification preferences. Announcements are on by default. Members can turn them off under Notifications in Settings or use the unsubscribe option in their mail app. The API uses the language in which the member read the terms. See [Announcements](announcements.md#part-3-everybody-is-told). The data export includes the address and when it was confirmed. Deleting the account removes the address, the code and the day’s count of sends.
+33. If SES reports a permanent delivery failure or any complaint, Kumpa keeps a fingerprint of the address and skips it for all mail, including new codes. A temporary delivery failure does not add the address to the list. Changing the capitalisation or deleting the account does not remove that protection. The reminder has its own switch (part 4).
+
+## Part 4: one optional reminder
+
+```mermaid
+flowchart TB
+  accTitle: Choosing one e-mail reminder
+  accDescr: The E-mail row in Settings offers a reminder, off by default. After a long absence the night sends one reminder to an eligible confirmed address. Using Unsubscribe in the mail app turns off only the reminder.
+  subgraph person["The person"]
+    s34(["Opens E-mail in Settings"])
+    s36["Changes the E-mail reminder switch"]
+    s43["Reads Your Kumpa account"]
+    s44["Chooses Unsubscribe in the mail app"]
+  end
+  subgraph app["The app"]
+    s35["Shows E-mail reminder and the number of days away"]
+    s38["Keeps the previous choice and says That didn’t work. Try again."]
+  end
+  subgraph api["The API"]
+    s37{"Choice saved?"}
+    s39(["Leaves the reminder off"])
+    s45(["Turns off the reminder alone"])
+  end
+  subgraph night["The night's jobs"]
+    s40{{"Waits for the nightly check"}}
+    s41{"Eligible after inactivity_mail_days away?"}
+    s42["Records the one attempt and sends the reminder"]
+  end
+  s34 --> s35
+  s35 --> s36
+  s36 --> s37
+  s37 -->|"failed"| s38
+  s38 --> s36
+  s37 -->|"off"| s39
+  s37 -->|"on"| s40
+  s40 --> s41
+  s41 -->|"no"| s40
+  s41 -->|"yes"| s42
+  s42 -->|"delivered"| s43
+  s43 -->|"optional"| s44
+  s44 --> s45
+```
+
+### Steps
+
+34. The person opens "E-mail" in Settings. They can choose a reminder even before adding an address. The card after the profile questions has no such switch.
+35. The app reads the choice, off by default, and shows "E-mail reminder" and "If you don’t use Kumpa for (`inactivity_mail_days`) days, we’ll send one reminder to your confirmed e-mail address." If the read fails, the person can try again.
+36. The person changes the switch. It waits for the save before it can change again.
+37. The API saves the choice independently of announcements. A failed save leads to 38, switching off to 39 and switching on to 40.
+38. The app keeps the previous choice and says "That didn’t work. Try again." The person can try again (36).
+39. No reminder is due while the switch is off.
+40. The next night checks who may receive a reminder.
+41. The switch must still be on and the address confirmed and outside the suppression list. The account must be registered, active or shadow-banned. A break, suspension, ban or deletion rules out a reminder. At least `inactivity_mail_days` must have passed since the latest of switching on, confirming the address and using Kumpa on any device. Signing out does not shorten that wait. If eligible and no attempt has been made, go to 42. Otherwise the night skips the account (40).
+42. The night checks again just before sending and records the attempt first. It sends in the language of the terms the person read. A failed send, another absence or changing the switch again never gives that account another attempt.
+43. If delivered, the person reads "Your Kumpa account", "It’s been a while since you used Kumpa. You can return whenever you like. You can manage your email preferences in Settings." and "Kuutti ry".
+44. The person can choose "Unsubscribe" in their mail app without signing in to Kumpa.
+45. The API turns off the reminder alone. Simply opening the link changes nothing.
 
 ## Where it lives
 
 - Screens: [account/email.tsx](../../apps/mobile/app/account/email.tsx) (after the later questions); the E-mail row of Settings in [SettingsScreen.tsx](../../apps/mobile/src/features/settings/SettingsScreen.tsx), at [settings/index.tsx](../../apps/mobile/app/settings/index.tsx)
-- App: [EmailCard.tsx](../../apps/mobile/src/features/identity/EmailCard.tsx) (the card, the screen after the questions and the row's value), [email-client.ts](../../apps/mobile/src/features/identity/email-client.ts)
+- App: [EmailCard.tsx](../../apps/mobile/src/features/identity/EmailCard.tsx) (the card, the screen after the questions and the row's value), [email-client.ts](../../apps/mobile/src/features/identity/email-client.ts), [InactivityMailChoice.tsx](../../apps/mobile/src/features/notifications/InactivityMailChoice.tsx)
 - API: `GET`, `PUT` and `DELETE /account/email`, `POST /account/email/code` and `POST /account/email/confirm` in the identity slice, [account-routes.ts](../../apps/api/src/identity/account-routes.ts), [email.ts](../../apps/api/src/identity/email.ts), [repo.ts](../../apps/api/src/identity/repo.ts); announcements in [announcements.ts](../../apps/api/src/notifications/announcements.ts) and account decisions in [sanction-mail.ts](../../apps/api/src/notifications/sanction-mail.ts); the mail itself through [mail.ts](../../apps/api/src/lib/mail.ts); `email_code_minutes`, `email_code_attempts` and `email_codes_per_day` in `matching_config` ([seed.ts](../../packages/db/src/seed.ts))
-- Spec: [email-confirmation.feature](../../features/identity/email-confirmation.feature), [announcements.feature](../../features/notifications/announcements.feature) (whom an announcement's e-mail reaches)
+- Reminder and suppression: `GET` and `PUT /account/mail-preferences` in [routes.ts](../../apps/api/src/notifications/routes.ts), the night's check in [inactivity.ts](../../apps/api/src/notifications/inactivity.ts), `POST /mail/unsubscribe/{token}` in [unsubscribe.ts](../../apps/api/src/notifications/unsubscribe.ts), [mail-feedback.ts](../../apps/api/src/lib/mail-feedback.ts), [mail-suppression.ts](../../apps/api/src/lib/mail-suppression.ts)
+- Spec: [email-confirmation.feature](../../features/identity/email-confirmation.feature), [announcements.feature](../../features/notifications/announcements.feature) (whom an announcement's e-mail reaches), [inactivity.feature](../../features/notifications/inactivity.feature)
 - Maestro: [email.yaml](../../apps/mobile/e2e/flows/email.yaml)
-- ADRs: [ADR-043](../adr/043-email-confirmation.md) (the confirmation, SES, where mail goes), [ADR-068](../adr/068-announcements.md) §5 and §6 (announcements), [ADR-073](../adr/073-telling-a-sanction.md) §4 (account decisions), [ADR-007](../adr/007-erasure-and-export.md) (the export and erasure)
+- ADRs: [ADR-043](../adr/043-email-confirmation.md) (the confirmation, SES, where mail goes), [ADR-068](../adr/068-announcements.md) §5 and §6 (announcements), [ADR-073](../adr/073-telling-a-sanction.md) §4 (account decisions), [ADR-007](../adr/007-erasure-and-export.md) (the export and erasure), [ADR-084](../adr/084-mail-suppression-and-inactivity.md) (mail suppression and the opt-in reminder)
 - Rules: the register's [E-mail](../decisions.md#e-mail) rows, and its [Other](../decisions.md#other) row on how Settings saves
 
 ## History
@@ -186,3 +248,4 @@ flowchart TB
 - 2026-11-16 (#700, PR #701): the screen, the code's e-mail and an announcement's subject and lines name the app Kumpa.
 - 2026-11-18 (#196): an announcement's e-mail carries the person's one-click unsubscribe in its headers, which turns their Announcements switch off.
 - 2026-12-25 (#55): the confirmation screen explains which e-mails arrive after confirmation and how to turn announcements off.
+- 2026-12-25 (#196) One optional reminder has its own switch and unsubscribe. A permanent bounce or complaint stops all mail to the address.

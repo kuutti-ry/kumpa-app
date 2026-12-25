@@ -12,8 +12,8 @@
 # nightly-failure one of #194, the box's free memory of #77, the bank
 # identifications of #471 and the API's refusals of #41), plus the box's
 # PutMetricData once a minute, about 44,000 calls a month at 0.01 USD a
-# thousand: about 3.70 USD a month per environment at list price, the edge's
-# alarm included; query definitions and the topic are free. The probe from
+# thousand: about 3.70 USD a month per environment at list price, including
+# the edge's alarm, before the feedback alarms in mail.tf. The probe from
 # outside the box, which is what catches a stopped container, is probe.tf
 # (#29): a Route 53 health check with its alarm and topic in us-east-1. The
 # edge's alarm, edge.tf, mails through that topic too (#41, ADR-067).

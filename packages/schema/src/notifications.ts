@@ -36,6 +36,15 @@ export const PutNotificationChoice = z
   .meta({ id: "PutNotificationChoice" });
 export type PutNotificationChoice = z.infer<typeof PutNotificationChoice>;
 
+/** A separate email opt-in. The four kinds in older clients' choices stay the same. */
+export const InactivityMailPreference = z
+  .object({
+    enabled: z.boolean(),
+    days: z.int().positive(),
+  })
+  .meta({ id: "InactivityMailPreference" });
+export type InactivityMailPreference = z.infer<typeof InactivityMailPreference>;
+
 /** What a notice is about. Mirrors the database's enum; #312 and M5 add theirs. */
 export const NoticeKind = z
   .enum(["warning", "invitation_counted", "invitation_friend", "announcement", "shadow_ban"])
@@ -138,6 +147,12 @@ export const NoticeParams = z.object({ id: z.uuid() }).strict().meta({ id: "Noti
 /** The person's choices and notices in their export (#176, ADR-007): every kind as it stands, and every notice with when it was read. */
 export const ExportedNotifications = z
   .object({
+    inactivityMail: z.object({
+      enabled: z.boolean(),
+      updatedAt: z.iso.datetime().nullable(),
+      lastUseAt: z.iso.datetime().nullable(),
+      attemptedAt: z.iso.datetime().nullable(),
+    }),
     choices: z.array(NotificationChoice).max(NotificationKind.options.length),
     notices: z
       .array(

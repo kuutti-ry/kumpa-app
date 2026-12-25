@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { type Queryable, transaction } from "@kuutti/db";
-import { type ConfigChange, type ConfigKey, ConfigValue, InvitationReward } from "@kuutti/schema";
+import {
+  type ConfigChange,
+  type ConfigKey,
+  ConfigValue,
+  InactivityMailPreference,
+  InvitationReward,
+} from "@kuutti/schema";
 import { AppError } from "../lib/errors.ts";
 import { MATCHING_OPEN_KEY } from "../lib/matching-config.ts";
 import { KEPT_YEAR_KEYS, QUEUE_RETENTION_DAYS } from "../matching/index.ts";
@@ -131,7 +137,9 @@ export async function changeConfig(
   );
   const declared = unchanged[0]?.value ?? current.value;
   const readable =
-    input.key !== INVITATION_REWARD_KEY || InvitationReward.safeParse(input.value).success;
+    (input.key !== INVITATION_REWARD_KEY || InvitationReward.safeParse(input.value).success) &&
+    (input.key !== "inactivity_mail_days" ||
+      InactivityMailPreference.shape.days.safeParse(input.value).success);
   if (!readable || !sameShape(declared, input.value)) {
     throw new AppError(
       400,

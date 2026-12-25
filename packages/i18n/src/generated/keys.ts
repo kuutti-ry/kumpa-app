@@ -37,6 +37,8 @@ export type MessageParams = {
   "account.email.invalid": Record<never, never>;
   "account.email.label": Record<never, never>;
   "account.email.mailUnavailable": Record<never, never>;
+  "account.email.reminder.hint": { "days": number };
+  "account.email.reminder.label": Record<never, never>;
   "account.email.removed": Record<never, never>;
   "account.email.save": Record<never, never>;
   "account.email.saved": Record<never, never>;
@@ -706,6 +708,8 @@ export type MessageParams = {
   "mail.emailCode.code": { "code": string; "minutes": number };
   "mail.emailCode.ignore": Record<never, never>;
   "mail.emailCode.subject": Record<never, never>;
+  "mail.inactivity.body": Record<never, never>;
+  "mail.inactivity.subject": Record<never, never>;
   "mail.sanction.ban.what": Record<never, never>;
   "mail.sanction.subject.ban": Record<never, never>;
   "mail.sanction.subject.shadow_ban": Record<never, never>;

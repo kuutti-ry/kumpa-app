@@ -222,6 +222,15 @@ describe("boot", () => {
     }
   });
 
+  it("only schedules the reminder with email and a secure unsubscribe link", async () => {
+    const OIDC_REDIRECT_URI = "https://api.example.test/auth/callback";
+    const { jobs } = await booted({ OIDC_REDIRECT_URI });
+    const job = jobs.find((entry) => entry.name === "inactivity-mail");
+    expect(await job?.run()).toEqual({ sent: 0, failed: 0 });
+    const off = await booted({ OIDC_REDIRECT_URI, MAIL: "off" });
+    expect(off.jobs.map((entry) => entry.name)).not.toContain("inactivity-mail");
+  });
+
   it("arms the nightly jobs, each of which runs against the database it was given", async () => {
     const { jobs } = await booted();
     expect(jobs.map((j) => j.name)).toEqual([

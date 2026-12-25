@@ -193,8 +193,8 @@ resource "aws_ssm_parameter" "config" {
     # Photo moderation through Rekognition (#49, ADR-006); the instance role allows the three calls.
     "moderation" = "rekognition"
     # Mail through SES (#385, ADR-043 §4): the instance role sends as noreply@
-    # through the domain's identity in infra/bootstrap. In SES's sandbox until
-    # production access, one for both environments.
+    # through the domain's identity in infra/bootstrap. Only MAIL_TESTERS
+    # limits recipients since both environments left the sandbox (ADR-043 §6).
     "mail" = "ses"
     # Push through Expo (#102, ADR-055 §8): the API sends to Expo's push
     # service over HTTPS, with the SecureString expo-access-token, never a

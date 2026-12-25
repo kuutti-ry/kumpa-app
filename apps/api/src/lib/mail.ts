@@ -1,11 +1,12 @@
 import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
-import type { Config } from "./config.ts";
+import { type Config, developmentOrTest } from "./config.ts";
 import { errorName } from "./errors.ts";
 import type { Logger } from "./logger.ts";
+import { addressHash } from "./mail-suppression.ts";
 
 /**
  * One plain-text message to one address (#385, ADR-043). `unsubscribe` is an
- * announcement's one-click link (#196, ADR-068 §5), which goes in the headers
+ * optional message's one-click link (#196, ADR-068 §5), which goes in the headers
  * RFC 8058 names and never in the text.
  */
 export type MailMessage = { to: string; subject: string; text: string; unsubscribe?: string };
@@ -35,13 +36,23 @@ export class MailFailed extends Error {
 }
 
 /** SES through the instance role (ADR-043 §5), from the configured sender. */
-export function sesMailer(client: Pick<SESv2Client, "send">, from: string): Mailer {
+export function sesMailer(
+  client: Pick<SESv2Client, "send">,
+  from: string,
+  configurationSet?: string,
+): Mailer {
   return {
     send: async ({ to, subject, text, unsubscribe }) => {
       try {
         await client.send(
           new SendEmailCommand({
             FromEmailAddress: from,
+            ...(configurationSet
+              ? {
+                  ConfigurationSetName: configurationSet,
+                  EmailTags: [{ Name: "suppression", Value: addressHash(to) }],
+                }
+              : {}),
             Destination: { ToAddresses: [to] },
             Content: {
               Simple: {
@@ -77,17 +88,22 @@ export function logMailer(logger: Logger): Mailer {
 }
 
 /** The mailer the configuration names; none when MAIL is off, and the routes that send answer 503. */
-export function mailerFor(config: Config, logger: Logger): Mailer | undefined {
+export function mailerFor(config: Config, logger: Logger, maxAttempts = 2): Mailer | undefined {
   if (config.MAIL === "ses") {
+    const configurationSet = config.MAIL_FEEDBACK_QUEUE_URL?.split("/").at(-1);
+    if (!configurationSet && !developmentOrTest(config.APP_ENV)) {
+      logger.error("mail disabled until feedback is configured");
+      return undefined;
+    }
     // The send runs inside the transaction that holds the account's row and a
     // pool connection (identity/email.ts), so a hanging SES is cut short:
     // at most two tries of five seconds, then 503 and the rollback.
     const client = new SESv2Client({
       region: config.S3_REGION,
-      maxAttempts: 2,
+      maxAttempts,
       requestHandler: { connectionTimeout: 2_000, requestTimeout: 5_000 },
     });
-    return sesMailer(client, config.MAIL_FROM);
+    return sesMailer(client, config.MAIL_FROM, configurationSet);
   }
   if (config.MAIL === "log") return logMailer(logger);
   return undefined;

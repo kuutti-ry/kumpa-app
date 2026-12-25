@@ -76,6 +76,11 @@ const Env = z.object({
   // the message to the log so its code can be typed; off sends nothing. Unset,
   // it is log in development and test and off everywhere else.
   MAIL: z.enum(["ses", "log", "off"]).optional(),
+  // The regional SQS URL and SES configuration set share a name (ADR-084).
+  MAIL_FEEDBACK_QUEUE_URL: z
+    .string()
+    .regex(/^https:\/\/sqs\.eu-central-1\.amazonaws\.com\/\d{12}\/kuutti-(prod|staging)-mail$/)
+    .optional(),
   // The sender of every message: the SES identity kumpa.fi since 24/12/2026
   // (infra/bootstrap/mail.tf; ADR-072 §7, the mail's part of the switch). The
   // instance role may still send as noreply@kuutti.app, the sender before it,
@@ -351,6 +356,15 @@ export function parseConfig(raw: Record<string, string | undefined>): Config {
   // A deployed log is no place for a confirmation code (ADR-043 §4).
   if (env.MAIL === "log" && !developmentOrTest(env.APP_ENV)) {
     throw new ConfigError(["MAIL"], [`MAIL: log is for development and test, not ${env.APP_ENV}`]);
+  }
+  if (
+    env.MAIL_FEEDBACK_QUEUE_URL &&
+    (developmentOrTest(env.APP_ENV) ||
+      !env.MAIL_FEEDBACK_QUEUE_URL.endsWith(
+        env.APP_ENV === "production" ? "/kuutti-prod-mail" : "/kuutti-staging-mail",
+      ))
+  ) {
+    throw new ConfigError([], ["MAIL_FEEDBACK_QUEUE_URL: wrong environment"]);
   }
   const mail = env.MAIL ?? (developmentOrTest(env.APP_ENV) ? "log" : "off");
   // As mail's: a deployed environment sends through Expo or not at all (ADR-055 §8).

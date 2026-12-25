@@ -136,27 +136,26 @@ data "aws_iam_policy_document" "api" {
     resources = ["*"]
   }
 
-  # Mail (#385, ADR-043 §5): the code that confirms an address. SESv2
-  # SendEmail with simple content is authorised as ses:SendEmail against the
-  # sending identity, so neither ses:SendRawEmail nor a configuration set is
-  # granted. The identities are the domains' (infra/bootstrap/mail.tf, in this
-  # region, the API's S3_REGION), and the From address is pinned to noreply@
-  # of one of them: a MAIL_FROM of any other address is refused here, and the
-  # API answers 503. SES checks a send against the identity of the From
-  # address's own domain, so naming both pairs in one statement lets no
-  # address send through the other's identity.
+  # Mail (#385, ADR-043 §5, #196). SESv2 SendEmail with simple content uses
+  # the sending identity and this environment's configuration set, both under
+  # the same sender and recipient conditions. The identities are the domains'
+  # in infra/bootstrap/mail.tf, in the API's S3_REGION. Only noreply@ of
+  # either domain is a valid sender. SES checks the From domain's identity,
+  # so neither can send through the other's identity.
   # Staging also names whom it may mail (#385, ADR-043 §6): every account there
   # is one of Telia's test persons, whose credentials are published, so without
-  # the list anyone could have codes sent to addresses of their choosing once
-  # SES leaves the sandbox, signed as kuutti.app from the account and region
-  # production shares, and the complaints would reach production's reputation
-  # and suppression list. Production passes null: its accounts are people the
-  # bank verified. A recipient outside the list is AccessDenied, answered 503.
+  # the list anyone could have codes sent to addresses of their choosing,
+  # signed as kumpa.fi from the account and region production shares.
+  # Complaints affect production's reputation and suppression list too.
+  # Production passes null. A recipient outside the list gets a 503.
   statement {
-    sid       = "SesSendAsNoreply"
-    effect    = "Allow"
-    actions   = ["ses:SendEmail"]
-    resources = [for d in var.mail_domains : "arn:aws:ses:${local.region}:${local.account_id}:identity/${d}"]
+    sid     = "SesSendAsNoreply"
+    effect  = "Allow"
+    actions = ["ses:SendEmail"]
+    resources = concat(
+      [for d in var.mail_domains : "arn:aws:ses:${local.region}:${local.account_id}:identity/${d}"],
+      ["arn:aws:ses:${local.region}:${local.account_id}:configuration-set/${local.name}-mail"],
+    )
 
     condition {
       test     = "StringEquals"
@@ -172,6 +171,15 @@ data "aws_iam_policy_document" "api" {
         values   = condition.value
       }
     }
+  }
+
+  # Consume only hashes from this box's queue. No send and no read of SES's
+  # list of addresses, which is shared by the two environments (#196).
+  statement {
+    sid       = "OwnMailFeedback"
+    effect    = "Allow"
+    actions   = ["sqs:ReceiveMessage", "sqs:DeleteMessage"]
+    resources = ["arn:aws:sqs:${local.region}:${local.account_id}:${local.name}-mail"]
   }
 
   statement {

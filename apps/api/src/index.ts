@@ -5,6 +5,7 @@ import { activeFetch, startFailover } from "./failover.ts";
 import { scheduleNightly } from "./jobs/nightly.ts";
 import { type Config, ConfigError, loadConfig } from "./lib/config.ts";
 import { createLogger } from "./lib/logger.ts";
+import { startMailFeedback } from "./lib/mail-feedback.ts";
 import { flushSentry } from "./lib/sentry.ts";
 import { buildInfo } from "./lib/version.ts";
 
@@ -37,6 +38,7 @@ async function main(): Promise<void> {
   const wss = createSocketServer();
   let listener: ReturnType<typeof startChatListener> | undefined;
   let stopNightly: (() => void) | undefined;
+  let stopFeedback: ReturnType<typeof startMailFeedback>;
   let draining = false;
   const election = await startFailover({
     config,
@@ -44,12 +46,14 @@ async function main(): Promise<void> {
     activate() {
       if (draining) return;
       listener = startChatListener({ pool, logger, live });
+      stopFeedback = startMailFeedback(config, pool, logger);
       stopNightly = scheduleNightly(jobs, logger, config.databaseUrl);
     },
     lost() {
       // No drain after losing leadership. Leave no requests, jobs or
       // sockets alive. Docker restarts this process as a contender.
       stopNightly?.();
+      void stopFeedback?.();
       for (const client of wss.clients) client.terminate();
       process.exit(1);
     },
@@ -87,6 +91,7 @@ async function main(): Promise<void> {
     }
     // The listener holds one of the pool's connections: let it go first, or the pool's end waits for it.
     flushSentry()
+      .then(() => stopFeedback?.())
       .then(() => listener?.stop())
       .then(() => pool.end())
       .finally(() => process.exit(1));
@@ -109,6 +114,7 @@ async function main(): Promise<void> {
       // The pushes the last requests started (#102), at most five seconds of Expo's each, before the pool goes.
       push
         .settled()
+        .then(() => stopFeedback?.())
         .then(() => listener?.stop())
         .then(() => pool.end())
         .then(() => election.stop())

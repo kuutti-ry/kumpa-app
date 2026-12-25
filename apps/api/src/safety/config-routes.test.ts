@@ -292,6 +292,21 @@ describe("POST /admin/config/{key}", () => {
     expect(await footprint(ctx)).toEqual(before);
   });
 
+  test("the inactivity email cannot be made immediate (#196)", async ({ ctx, api }) => {
+    const staff = await admin(ctx);
+    const before = await footprint(ctx);
+    await refused(
+      await change(api, staff.headers, "inactivity_mail_days", { value: 0, reason: REASON }),
+      400,
+      "config_shape",
+    );
+    expect(await footprint(ctx)).toEqual(before);
+    expect(
+      (await change(api, staff.headers, "inactivity_mail_days", { value: 180, reason: REASON }))
+        .status,
+    ).toBe(200);
+  });
+
   test("the invitation's reward takes the shape its latest migration gave it, not the one its first version had (#503, ADR-044 §4)", async ({
     ctx,
     api,

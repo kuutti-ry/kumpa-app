@@ -13,9 +13,14 @@ const announcementsOn = (account: string) =>
   `NOT EXISTS (SELECT 1 FROM notification_preference p
                 WHERE p.account_id = ${account} AND p.kind = 'announcement' AND NOT p.enabled)`;
 
-/** An address an announcement is mailed to: the account live, its address confirmed, the switch on. */
-const MAILED = `a.state <> 'deleted' AND a.email IS NOT NULL AND a.email_confirmed_at IS NOT NULL
-  AND ${announcementsOn("a.id")}`;
+// Keep the panel's count and every send to a confirmed address on the same
+// rule (#196). Fold ASCII case as lib/mail-suppression.ts does, independent
+// of the database locale. No addresses leave Postgres to compute the count.
+export const CONFIRMED = `a.state <> 'deleted' AND a.email IS NOT NULL AND a.email_confirmed_at IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM mail_suppression m
+                   WHERE m.address_hash = encode(sha256(convert_to(lower(a.email COLLATE "C"), 'UTF8')), 'hex'))`;
+
+const MAILED = `${CONFIRMED} AND ${announcementsOn("a.id")}`;
 
 // The notification choices and the notices (#176, ADR-032). Raw
 // parameterised SQL, as in the other slices; every statement names the
@@ -196,6 +201,7 @@ export async function deleteOf(
   const choices = await db.query("DELETE FROM notification_preference WHERE account_id = $1", [
     accountId,
   ]);
+  await db.query("DELETE FROM inactivity_mail WHERE account_id = $1", [accountId]);
   await db.query("DELETE FROM unsubscribe_token WHERE account_id = $1", [accountId]);
   return { choices: choices.rowCount ?? 0, notices: notices.rowCount ?? 0 };
 }
@@ -407,7 +413,7 @@ export async function announcementAccounts(db: Queryable, id: string): Promise<s
 /**
  * The person's confirmed address and the language they read the terms in,
  * read fresh just before the send: null when the account is erased, the
- * address unconfirmed or gone, or the announcements switch off (ADR-068 §5).
+ * address unconfirmed, suppressed or gone, or the announcements switch off (ADR-068 §5).
  */
 export async function announcementMailOf(
   db: Queryable,
@@ -442,7 +448,7 @@ export type SanctionMail = {
  * sanction committed (#715, ADR-073 §4): the sanction's own keys, and its
  * account's confirmed address with the language the terms were read in.
  * Null when the sanction is lifted or gone, the account erased, or its
- * address unconfirmed or gone. No switch is read: a decision about the
+ * address unconfirmed, suppressed or gone. No switch is read: a decision about the
  * account is told whatever the person turned off. Staff's note is never read.
  */
 export async function sanctionMailOf(
@@ -463,7 +469,7 @@ export async function sanctionMailOf(
        FROM sanction s
        JOIN account a ON a.id = s.account_id
       WHERE s.id = $1 AND s.account_id = $2 AND s.lifted_at IS NULL
-        AND a.state <> 'deleted' AND a.email IS NOT NULL AND a.email_confirmed_at IS NOT NULL`,
+        AND ${CONFIRMED}`,
     [input.sanctionId, input.accountId],
   );
   const row = rows[0];
