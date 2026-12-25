@@ -41,6 +41,10 @@ resource "aws_route53_record" "box" {
 # and dokploy point at the Elastic IP. The distribution still connects to the
 # box by origin.api.staging.<domain>: its second name is there for the day
 # kuutti.app's retire, when the origin moves to it.
+# Dokploy's name hangs on extra_domains here. The change that makes kumpa.fi
+# this environment's domain, as production's did, moves dokploy.staging to the
+# box's records above, or the apply would bring kuutti.app's name back and
+# delete the one deploy.yml calls.
 locals {
   extra_hosts = merge([
     for d in var.extra_domains : {
