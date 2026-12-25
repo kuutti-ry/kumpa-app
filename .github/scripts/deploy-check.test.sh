@@ -238,11 +238,19 @@ check "a missing setting stops it" '[ "$code" -ne 0 ] && grep -q ENVIRONMENT "$w
 # The answer's starter is half of a rule; the other half is the workflow's:
 # every job of deploy-button.yml that deploys runs only for that person.
 button="$here/../workflows/deploy-button.yml"
+deploy="$here/../workflows/deploy.yml"
+starter='    if: needs.check.outputs.starter == github.triggering_actor'
 check "each deploying job of deploy-button.yml runs only for the starter the check admitted" \
   '[ "$(grep -c "^    uses: \./\.github/workflows/" "$button")" -eq 2 ] &&
-   [ "$(grep -c "^    if: needs\.check\.outputs\.starter == github\.triggering_actor$" "$button")" -eq 2 ] &&
    grep -q "^      starter: \${{ steps\.check\.outputs\.starter }}$" "$button" &&
-   ! grep -B1 "^    uses: \./\.github/workflows/" "$button" | grep -v -e "^    uses:" -e "^--$" | grep -qv "^    if: needs\.check\.outputs\.starter == github\.triggering_actor$"'
+   grep -B1 -Fx "    uses: ./.github/workflows/deploy.yml" "$button" | grep -Fxq "$starter" &&
+   grep -B1 -Fx "    uses: ./.github/workflows/admin-deploy.yml" "$button" | grep -Fxq "$starter && !inputs.api_only"'
+check "API only is opt-in and skips the install, EAS Update, source maps and panel" \
+  'grep -A3 "^      api_only:$" "$button" | grep -Fxq "        default: false" &&
+   grep -A3 "^      api_only:$" "$deploy" | grep -Fxq "        default: false" &&
+   grep -Fxq "      api_only: \${{ inputs.api_only }}" "$button" &&
+   grep -Eq "needs.failover.result == .success. && !inputs.api_only" "$deploy" &&
+   [ "$(grep -c "^        if: .*vars.EAS_ENABLED.* && !inputs.api_only$" "$deploy")" -eq 3 ]'
 
 if [ "$failed" -gt 0 ]; then
   echo "$failed failed"

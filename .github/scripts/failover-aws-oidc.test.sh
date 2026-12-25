@@ -23,6 +23,50 @@ STUB
 cat >"$work/aws" <<'STUB'
 #!/usr/bin/env bash
 set -eu
+if [[ "$1 $2" == 'cloudwatch describe-alarms' ]]; then
+  printf a >>"$work/steps"
+  [[ "$ENVIRONMENT" == prod && "$AWS_ACCESS_KEY_ID" == sentinel-id && "$AWS_SESSION_TOKEN" == sentinel-session ]] || exit 1
+  [[ -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN+x}${AWS_ROLE_ARN+x}" ]] || exit 1
+  shift 2
+  while (( $# )); do
+    case "$1" in
+      --alarm-names) names="$2 $3"; shift 3; continue ;;
+      --alarm-types) types=$2 ;;
+      --no-paginate) paging=off; shift; continue ;;
+      --region) region=$2 ;;
+      --output) format=$2 ;;
+      --cli-connect-timeout|--cli-read-timeout) ;;
+      *) exit 1 ;;
+    esac
+    shift 2
+  done
+  [[ "$names" == "kuutti-prod-instance-status-check-failed kuutti-prod-instance-rebooted" ]] || exit 1
+  [[ "$paging" == off && "$region" == eu-central-1 && "$types" == MetricAlarm && "$format" == json ]] || exit 1
+  case "$scenario" in
+    describe_failed) exit 1 ;;
+    malformed) echo 'not JSON'; exit 0 ;;
+  esac
+  jq -cn --arg scenario "$scenario" '
+    {MetricAlarms:[{
+      AlarmName:"kuutti-prod-instance-status-check-failed",
+      AlarmArn:"arn:aws:cloudwatch:eu-central-1:123456789012:alarm:kuutti-prod-instance-status-check-failed",
+      Namespace:"AWS/EC2", MetricName:"StatusCheckFailed",
+      Dimensions:[{Name:"AutoScalingGroupName",Value:"kuutti-prod-failover"}]
+    }]}
+    | if $scenario=="warm" or $scenario=="warm_as_single" then .MetricAlarms[0].Dimensions[0].Value += "-a"
+      elif $scenario=="legacy" then .MetricAlarms[0].Dimensions = [{Name:"InstanceId",Value:"i-0123456789abcdef0"}]
+      elif $scenario=="extra_dimension" then .MetricAlarms[0].Dimensions += [{Name:"Slot",Value:"a"}]
+      elif $scenario=="wrong_group" then .MetricAlarms[0].Dimensions[0].Value = "kuutti-staging-failover"
+      elif $scenario=="wrong_metric" then .MetricAlarms[0].MetricName = "StatusCheckFailed_Instance"
+      elif $scenario=="wrong_namespace" then .MetricAlarms[0].Namespace = "Kuutti/prod/box"
+      elif $scenario=="wrong_alarm" then .MetricAlarms[0].AlarmName = "kuutti-prod-instance-rebooted"
+      elif $scenario=="wrong_arn" then .MetricAlarms[0].AlarmArn = "arn:aws:cloudwatch:eu-central-1:000000000000:alarm:kuutti-prod-instance-status-check-failed"
+      elif $scenario=="reboot" then .MetricAlarms += [{AlarmName:"kuutti-prod-instance-rebooted"}]
+      elif $scenario=="missing" then .MetricAlarms = []
+      elif $scenario=="more_pages" then .NextToken = "next"
+      else . end'
+  exit 0
+fi
 printf s >>"$work/steps"
 [[ "$AWS_REGION" == eu-central-1 && "$1 $2" == 'sts assume-role-with-web-identity' ]] || exit 1
 shift 2
@@ -42,12 +86,16 @@ done
 [[ "$jwt" == sentinel-jwt && "$format" == json ]] || exit 1
 # Reject any extra permissions, including cross-environment and cross-region access.
 jq -e --arg p "arn:aws:ssm:eu-central-1:123456789012:parameter/kuutti/$ENVIRONMENT/api-image" \
-  --arg scenario "$scenario" '
-  (if $scenario == "warm" then [$p+"-a",$p+"-b"] else [$p] end) as $allowed |
+  --arg capacity "$API_CAPACITY" --arg env "$ENVIRONMENT" '
+  (if $capacity == "warm" then [$p+"-a",$p+"-b"] else [$p] end) as $allowed |
   . == {Version:"2012-10-17",Statement:[
     {Effect:"Allow",Action:["ssm:GetParameter","ssm:PutParameter"],Resource:$allowed},
     {Effect:"Allow",Action:"cloudwatch:GetMetricData",Resource:"*",
-      Condition:{StringEquals:{"aws:RequestedRegion":"eu-central-1"}}}
+      Condition:{StringEquals:{"aws:RequestedRegion":"eu-central-1"}}},
+    (if $env == "prod" then {Effect:"Allow",Action:"cloudwatch:DescribeAlarms",Resource:[
+      "arn:aws:cloudwatch:eu-central-1:123456789012:alarm:kuutti-prod-instance-status-check-failed",
+      "arn:aws:cloudwatch:eu-central-1:123456789012:alarm:kuutti-prod-instance-rebooted"
+    ]} else empty end)
   ]}' <<<"$policy" >/dev/null
 [[ "$scenario" != sts_failure ]] || exit 1
 jq -cn --arg scenario "$scenario" '
@@ -97,11 +145,17 @@ run() {
   echo "ok - $scenario"
 }
 
-run prod 0 csd
+run prod 0 csad
 run staging 0 csd ENVIRONMENT=staging AWS_ROLE_ARN="$staging"
-run warm 0 csd API_CAPACITY=warm
+run warm 0 csad API_CAPACITY=warm
+run warm 0 csd ENVIRONMENT=staging AWS_ROLE_ARN="$staging" API_CAPACITY=warm
+for bad in describe_failed malformed legacy extra_dimension wrong_group wrong_metric wrong_namespace \
+  wrong_alarm wrong_arn reboot missing more_pages warm_as_single; do
+  run "$bad" reject csa
+done
+run single_as_warm reject csa API_CAPACITY=warm
 run invalid_capacity reject '' API_CAPACITY=unknown
-run deploy_failure 27 csd
+run deploy_failure 27 csad
 run wrong_region reject '' AWS_REGION=us-east-1
 run wrong_environment reject '' ENVIRONMENT=production
 run staging_role_on_prod reject '' AWS_ROLE_ARN="$staging"
