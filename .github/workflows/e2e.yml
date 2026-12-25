@@ -312,8 +312,11 @@ jobs:
             adb shell "run-as fi.kumpa sh -c 'mkdir -p shared_prefs && cat /data/local/tmp/devmenu.xml > shared_prefs/expo.modules.devmenu.sharedpreferences.xml'" || return 1
             adb shell run-as fi.kumpa cat shared_prefs/expo.modules.devmenu.sharedpreferences.xml | grep -q 'name="showFab" value="false"'
           }
+          # Only a process's name is let through to the log, where the runner
+          # reads `##[...]` anywhere in a line as a command of its own.
           not_responding() {
-            adb shell dumpsys window windows 2> /dev/null | grep -o 'Window{[^}]* Application Not Responding: [^}]*}' | sort -u || true
+            adb shell dumpsys window windows 2> /dev/null \
+              | grep -o 'Window{[0-9a-f]* u[0-9]* Application Not Responding: [A-Za-z0-9._:]*}' | sort -u || true
           }
           booted
           for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
