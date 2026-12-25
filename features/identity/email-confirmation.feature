@@ -48,6 +48,12 @@ Feature: Confirming the optional e-mail by a code
     When "A" asks for a code
     Then the answer is 503 mail_unavailable, no code waits, and the day's count is unspent
 
+  Scenario: A suppressed address gets no confirmation code
+    Given "A" set an address on the suppression list with different capitalisation
+    When "A" asks for a code
+    Then no mail goes out and the answer is 503 mail_unavailable, with no code or send recorded
+    And "A" can still request a code at another address
+
   Scenario: Where no mail is sent, asking for a code answers so
     Given an environment where MAIL is off
     When "A" asks for a code

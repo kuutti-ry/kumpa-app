@@ -466,18 +466,27 @@ data "aws_iam_policy_document" "boundary_staging" {
   }
 
   # Whom staging may mail is the role's own policy (ADR-043 §6): the testers'
-  # list is a repository variable and changes with them. So this holds the
-  # sender alone (ADR-083, What it does not do).
+  # list is a repository variable and changes with them. The boundary holds
+  # the sender and which configuration set it may use (ADR-083, ADR-084).
   statement {
-    sid       = "MailAsNoreply"
-    actions   = ["ses:SendEmail"]
-    resources = [for z in [aws_route53_zone.main, aws_route53_zone.kumpa] : "arn:aws:ses:${var.region}:${local.account_id}:identity/${z.name}"]
+    sid     = "MailAsNoreply"
+    actions = ["ses:SendEmail"]
+    resources = concat(
+      [for z in [aws_route53_zone.main, aws_route53_zone.kumpa] : "arn:aws:ses:${var.region}:${local.account_id}:identity/${z.name}"],
+      [aws_sesv2_configuration_set.mail["staging"].arn],
+    )
 
     condition {
       test     = "StringEquals"
       variable = "ses:FromAddress"
       values   = [for z in [aws_route53_zone.main, aws_route53_zone.kumpa] : "noreply@${z.name}"]
     }
+  }
+
+  statement {
+    sid       = "OwnMailFeedback"
+    actions   = ["sqs:ReceiveMessage", "sqs:DeleteMessage"]
+    resources = [aws_sqs_queue.feedback["staging"].arn]
   }
 
   statement {

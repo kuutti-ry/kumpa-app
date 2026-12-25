@@ -165,7 +165,7 @@ export async function approveAnnouncement(
 }
 
 /** The least time between two emails of one announcement: ten a second at most (ADR-068 §5). */
-const MAIL_SPACING_MS = 100;
+export const MAIL_SPACING_MS = 100;
 
 /**
  * The email of an announcement (ADR-068 §5): to everybody its notice reached
@@ -191,14 +191,17 @@ export async function mailAnnouncement(
   if (!texts) return 0;
   let sent = 0;
   for (const accountId of await repo.announcementAccounts(deps.db, announcementId)) {
-    const to = await repo.announcementMailOf(deps.db, accountId);
-    if (!to) continue;
+    if (!(await repo.announcementMailOf(deps.db, accountId))) continue;
     const unsubscribe = deps.unsubscribe
       ? await unsubscribeLinkOf(deps.db, deps.unsubscribe, accountId)
       : undefined;
     // Erased since its address was read.
     if (unsubscribe === null) continue;
     if (sent > 0) await deps.pause(MAIL_SPACING_MS);
+    // A bounce, a switch or an address change may have landed while waiting
+    // for the secret or spacing the sends. Only the fresh address can go.
+    const to = await repo.announcementMailOf(deps.db, accountId);
+    if (!to) continue;
     const { locale, text } = announcementTextFor(texts, to.locale);
     const t = tFor(locale);
     try {

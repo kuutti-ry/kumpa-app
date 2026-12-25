@@ -1,4 +1,5 @@
 import {
+  InactivityMailPreference,
   Notices,
   NotificationChoices,
   type NotificationKind,
@@ -10,6 +11,21 @@ import { api, failed } from "@/lib/api";
 // The notification choices, the notices and this phone's push token as the
 // app calls them (#176, ADR-032; #102, ADR-055), through the typed client;
 // the zod contracts guard the runtime.
+
+/** The optional reminder has its own switch, independent of every push choice (#196). */
+export async function fetchMailPreference(): Promise<InactivityMailPreference> {
+  const { data, error, response } = await api.GET("/account/mail-preferences");
+  if (!data) throw failed(response, error, "mail preference");
+  return readAnswer(InactivityMailPreference, data);
+}
+
+export async function saveMailPreference(enabled: boolean): Promise<InactivityMailPreference> {
+  const { data, error, response } = await api.PUT("/account/mail-preferences", {
+    body: { enabled },
+  });
+  if (!data) throw failed(response, error, "mail preference");
+  return readAnswer(InactivityMailPreference, data);
+}
 
 /** Every kind and whether it is on. */
 export async function fetchChoices(): Promise<NotificationChoices> {

@@ -9,8 +9,8 @@
 # regional: these live in var.region, which must stay the region the API's
 # SES client uses (S3_REGION, eu-central-1 by default, TD-4). Staging and
 # production are one account in that region, so they share the identities,
-# the suppression list and the sandbox; production access is the
-# maintainer's request, once for both (README, Mail).
+# the suppression list and production access since 24/12/2026. Each has
+# its own event destination and queue (mail-feedback.tf, #196).
 # ---------------------------------------------------------------------------
 
 locals {

@@ -52,7 +52,7 @@ flowchart TB
     s12(["Support when it's hard: 112, then four services with their numbers, hours and sites"])
     s13(["Part 2: the sensitive answers"])
     s14(["Part 3: Give feedback"])
-    s15(["Another row: its own flow"])
+    s15(["Other rows have their own flows, including the reminder under E-mail"])
   end
   s1 --> s2
   s2 --> s3
@@ -87,7 +87,7 @@ flowchart TB
 12. "Support when it's hard" opens a page of its own, signed in or not: "You don't have to carry everything alone. Here you'll find people who listen. If a line is busy, try again in a moment.", the button "In immediate danger, call 112", then four services one under another, MIELI Crisis Helpline, Nollalinja, Victim Support Finland and Tukinainen, each with its logo, what it is for, its hours, the number to call and its website (in Swedish, MIELI's Swedish line first and its main line beside it), and last "These services are not part of Kumpa. Kumpa doesn't see who opens this page or who you call." The page asks nothing of the API, and no crash report names it. A link, "Support when it's hard", leads to it also where a block or a report goes through ([Report and block](report-and-block.md#part-1-blocking-and-reporting)) and in an ended conversation ([Chat](chat.md#part-4-ending-a-conversation)).
 13. Sensitive answers: part 2.
 14. Give feedback: part 3.
-15. The other rows. Photo descriptions: [Photos](photos.md). Like and Pass: [People](queue.md#part-2-a-card-and-its-decision). Notifications: [Notifications and notices](notifications.md#part-2-the-switches). E-mail: [E-mail and its confirmation](email.md). Ways to reach you: [Chat](chat.md#part-3-sharing-a-contact). Lock: [The app lock](app-lock.md). Download my data: [Downloading one's data](erasure-and-export.md#part-2-downloading-ones-data). Invitations: [Inviting a friend](invitations.md#part-1-making-and-sharing-an-invitation). Logging out: [Signing in](sign-in.md#part-2-sessions-and-logging-out). Your account: [Found them](found-them.md), [Taking a break](break.md) and [Deleting the account](erasure-and-export.md#part-1-deleting-the-account).
+15. The other rows. Photo descriptions: [Photos](photos.md). Like and Pass: [People](queue.md#part-2-a-card-and-its-decision). Notifications: [Notifications and notices](notifications.md#part-2-the-switches). E-mail: [E-mail and its confirmation](email.md), including [one optional reminder](email.md#part-4-one-optional-reminder). Ways to reach you: [Chat](chat.md#part-3-sharing-a-contact). Lock: [The app lock](app-lock.md). Download my data: [Downloading one's data](erasure-and-export.md#part-2-downloading-ones-data). Invitations: [Inviting a friend](invitations.md#part-1-making-and-sharing-an-invitation). Logging out: [Signing in](sign-in.md#part-2-sessions-and-logging-out). Your account: [Found them](found-them.md), [Taking a break](break.md) and [Deleting the account](erasure-and-export.md#part-1-deleting-the-account).
 
 ## Part 2: the sensitive answers
 
@@ -204,7 +204,7 @@ flowchart TB
 - Config: `feedback_per_day` in `matching_config` (defaults in [seed.ts](../../packages/db/src/seed.ts))
 - Spec: [onboarding.feature](../../features/identity/onboarding.feature) (the sensitive-answers consent withdrawn), [feedback.feature](../../features/safety/feedback.feature)
 - Maestro: [sensitive-answers-withdrawal.yaml](../../apps/mobile/e2e/flows/sensitive-answers-withdrawal.yaml), [language.yaml](../../apps/mobile/e2e/flows/language.yaml), [settings-survive-relaunch.yaml](../../apps/mobile/e2e/flows/settings-survive-relaunch.yaml) (the theme, the language and the rows closed after a restart), [give-feedback.yaml](../../apps/mobile/e2e/flows/give-feedback.yaml); the shared steps [open-settings-row.yaml](../../apps/mobile/e2e/common/open-settings-row.yaml) and [close-settings-row.yaml](../../apps/mobile/e2e/common/close-settings-row.yaml). No flow opens the legal texts, the source code, the licences or the support page from Settings
-- ADRs: [ADR-010](../adr/010-onboarding-and-consents.md) §4 (a consent bound to its version), [ADR-019](../adr/019-profile-fields-and-roles.md) §4 (the sensitive-answers consent), [ADR-013](../adr/013-waitlist-counter.md) §20 (the consent names the shares on home), [ADR-023](../adr/023-feedback-from-the-app.md)
+- ADRs: [ADR-010](../adr/010-onboarding-and-consents.md) §4 (a consent bound to its version), [ADR-019](../adr/019-profile-fields-and-roles.md) §4 (the sensitive-answers consent), [ADR-013](../adr/013-waitlist-counter.md) §20 (the consent names the shares on home), [ADR-023](../adr/023-feedback-from-the-app.md), [ADR-084](../adr/084-mail-suppression-and-inactivity.md) (mail suppression and the opt-in reminder)
 - Rules: the register's [Other](../decisions.md#other) rows (Settings, the languages, the legal texts, feedback), its [Profile](../decisions.md#profile) rows (the sensitive answers), its [Safety](../decisions.md#safety) row on the page of support, and its [Limits](../decisions.md#limits) rows
 
 ## History
@@ -239,3 +239,4 @@ flowchart TB
 - 2026-12-08 (#796): on an iPhone the full legal texts open in a browser sheet inside Kumpa; Android opens the phone's browser as before. The source code's address and the support page's lines still open outside the app.
 - 2026-12-23 (#560): on Android the full legal texts open in a tab of the phone's own browser over Kumpa, as the bank's pages do.
 - 2026-12-25 (#55): Language offers English, Suomi and Svenska, and the consent switch explains which answers turning it off deletes.
+- 2026-12-25 (#196) The E-mail row also offers a reminder switch.

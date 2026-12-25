@@ -52,6 +52,7 @@ data "aws_iam_policy_document" "person_deny_data" {
       "wafv2:GetSampledRequests",
       "ses:GetSuppressedDestination",
       "ses:ListSuppressedDestinations",
+      "sqs:ReceiveMessage", # Mail feedback holds address hashes (#196).
       "pi:Get*",
       "pi:Describe*",
     ]

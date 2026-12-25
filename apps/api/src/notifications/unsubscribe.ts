@@ -5,13 +5,12 @@ import type { Deps } from "../app.ts";
 import type { Config } from "../lib/config.ts";
 import type { AppEnv } from "../lib/env.ts";
 import { AppError } from "../lib/errors.ts";
+import { unsubscribeReminder } from "./inactivity.ts";
 import * as repo from "./repo.ts";
 
-// One-click unsubscribe from the announcement email (#196, RFC 8058; ADR-068
-// §5): the email's List-Unsubscribe header names a link of this API, and the
-// mail app's Unsubscribe posts to it. The link carries the account's secret,
-// 256 random bits, and nothing else; the POST turns the Announcements switch
-// off, as Settings would (the maintainer, 18/11/2026). A machine caller's
+// One-click unsubscribe (#196, RFC 8058, ADR-068 §5 and ADR-084). The mail
+// app posts to the link in List-Unsubscribe. Each 256-bit secret turns off
+// only its own choice, announcements or reminders. A machine caller's
 // plain route, no page (rule 8): a GET, which mail scanners and browsers
 // make, changes nothing and is answered 405. The request line names the
 // route, never the secret (lib/logger.ts).
@@ -57,11 +56,15 @@ export function unsubscribeRoutes(deps: Pick<Deps, "db" | "logger" | "now">) {
   app.post(path, async (c) => {
     c.header("cache-control", "no-store");
     const token = c.req.param("token");
-    const accountId = TOKEN.test(token)
-      ? await repo.unsubscribeByToken(deps.db, token, now())
-      : null;
+    if (!TOKEN.test(token)) throw new AppError(404, "not_found", "No such unsubscribe link");
+    const at = now();
+    const announcement = await repo.unsubscribeByToken(deps.db, token, at);
+    const accountId = announcement ?? (await unsubscribeReminder(deps.db, token, at));
     if (!accountId) throw new AppError(404, "not_found", "No such unsubscribe link");
-    deps.logger.info({ accountId }, "announcements unsubscribed");
+    deps.logger.info(
+      { accountId },
+      announcement ? "announcements unsubscribed" : "inactivity mail unsubscribed",
+    );
     return c.body(null, 200);
   });
 

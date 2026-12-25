@@ -121,6 +121,15 @@ const REGISTER: Record<string, Entry> = {
       "acr amr authenticated_at broker_session_index broker_subject broker_token_id created_at deletion_count hetu_hmac id refused_attempts reregister_after standing standing_changed_at suspension_ends_at",
     exported: ["identity"],
   },
+  inactivity_mail: { erasure: "goes", by: "eraseNotificationsOf", exported: ["notifications"] },
+  mail_suppression: {
+    erasure: "stays",
+    why: "A bounce or complaint stops every account using that address, including after erasure (ADR-084).",
+    stays: "address_hash",
+    exported: {
+      not: "An address-wide refusal, with no account link. An unverified address can belong to someone else.",
+    },
+  },
   invitation: {
     erasure: "stays",
     why: "A redeemed one stays for its redeemer, the link to the person cut (ADR-044 §10).",

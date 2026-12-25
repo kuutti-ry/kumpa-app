@@ -10,6 +10,7 @@ import {
 } from "@kuutti/schema";
 import { AppError, noLiveAccount } from "../lib/errors.ts";
 import { announcementTextFor } from "./announcements.ts";
+import { exportInactivityMail } from "./inactivity.ts";
 import * as repo from "./repo.ts";
 
 // The notification choices and the notices in the app (#176, ADR-032). A
@@ -110,6 +111,7 @@ export async function exportNotifications(
 ): Promise<ExportedNotifications> {
   return {
     choices: await choicesOf(db, accountId),
+    inactivityMail: await exportInactivityMail(db, accountId),
     notices: (await repo.exportedNotices(db, accountId)).map((row) => ({
       kind: row.kind,
       at: row.at.toISOString(),
