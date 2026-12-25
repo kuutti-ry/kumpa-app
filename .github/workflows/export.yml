@@ -74,7 +74,7 @@ jobs:
           gh api "repos/$REPO/rulesets" --jq '.[].id' | while read -r id; do gh api "repos/$REPO/rulesets/$id"; done | jq -s '.' > "$out/rulesets.json"
           gh api "repos/$REPO/environments" > "$out/environments.json"
           # Which refs an environment admits is a list of its own, and the part
-          # that matters: staging admits main, prod admits v* tags.
+          # that matters: staging admits main, prod admits main and v* tags.
           jq -r '.environments[].name' "$out/environments.json" | while read -r name; do
             gh api "repos/$REPO/environments/$name/deployment-branch-policies" 2>/dev/null \
               | jq --arg name "$name" '{environment: $name, policies: .branch_policies}' || true
