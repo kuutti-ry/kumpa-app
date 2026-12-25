@@ -585,7 +585,7 @@ The first origin is answered with itself, the other two are refused.
 
 3. **Saiga**, as in step 4 above, with production's bucket and address.
 
-Done when that run's checks are green: the headers, a deep path, `licenses.txt` and the API's CORS. Nobody can sign in to production's panel until production has bank identification (ADR-049).
+Done when that run's checks are green: the headers, a deep path, `licenses.txt` and the API's CORS. Production has had bank identification configured since 2026-12-24 (#25, ADR-072 §7).
 
 ### Observability (#11)
 
@@ -601,28 +601,41 @@ TD-4 budgets 50 EUR a month. One environment is roughly 30 EUR (instance, databa
 
 ### Two names (#703, ADR-072)
 
-Every host has a second name under `kumpa.fi`, the app's name, beside its `kuutti.app` one, until no installed build calls `kuutti.app`: `api`, `origin.api` and `admin` (staging's under `staging.`). Dokploy had two as well until 2026-12-25; it answers under `kumpa.fi` alone, since no build ever called it (ADR-072 §8). Each environment's `extra_domains` (`["kumpa.fi"]`) gives them: `dns.tf` writes their records in that zone, the API's and the panel's distributions carry them as aliases, and each certificate names both, every name validated in its own zone. `domain` stays `kuutti.app` and is still the one the configuration names: the API's parameters, the bank's callback, the panel's API origin and its CSP, the outputs and the GitHub variables, `DOKPLOY_URL` apart. With `media_enabled`, the second `api` and Dokploy's name are the distribution's and the second `origin.api` the box's, though the distribution still connects by `origin.api.<env>.kuutti.app`; without it, as in production before its cutover, the second `api` and Dokploy's name point at the Elastic IP. `cors-allowed-origins` holds both of the panel's origins, and the box may send mail as `noreply@` of both domains (Mail, above).
+The API and panel answer on both domains in each environment. Keep the old names working while installed builds depend on them (ADR-072 §8). The bootstrap, the initial applies and the checks for both domains were completed on 2026-11-17 (#713). Each environment's `domain` names its primary hosts and `extra_domains` adds the second names. Each certificate validates its names in their own zones. Both panel origins stay in `cors-allowed-origins`.
 
-**Production's names moved on 2026-12-24** (ADR-072 §7, the maintainer's word). There `domain` is `kumpa.fi` and `extra_domains` is `["kuutti.app"]`, so the parameters, the bank's callback, the panel's address, the API origin its CSP allows, the probe and the outputs name `kumpa.fi`, and the `kuutti.app` names are the second ones; `dokploy-setup.sh prod` puts `kumpa.fi` first as well. Staging stays as this section describes until Telia has registered its callback. The apply that moves them deletes and makes again the eight records of `api`, `dokploy` and `admin` under both domains, by different resources and in no fixed order, and replaces the panel's certificate, the new one first: if it stops on a record that already exists, run it again. After it, by the maintainer: the `prod` environment's `API_URL`, `DOKPLOY_URL` and `ADMIN_URL` set to the `kumpa.fi` addresses, a redeploy of the API, which reads the callback and the panel's address at boot, and a deploy of the panel, whose build must call `https://api.kumpa.fi`, the one origin its CSP allows from then on.
+**Checked on 2026-12-25** (#703). GitHub's `API_URL` and `ADMIN_URL` match the API and panel below. The API reads `oidc-redirect-uri` and `admin-app-url` at boot. The panel's build and its CSP use the same API under either panel name.
 
-In this order, maintainer only:
+| Setting | Staging | Production |
+| --- | --- | --- |
+| API and bank callback host | `api.staging.kuutti.app` | `api.kumpa.fi` |
+| Panel host | `admin.staging.kuutti.app` | `admin.kumpa.fi` |
+| Dokploy host (`DOKPLOY_URL`) | `dokploy.staging.kumpa.fi` | `dokploy.kumpa.fi` |
+| Signed photo base (`media-url-base`) | `https://api.staging.kuutti.app` | Set at the media cutover (#25) |
 
-1. **The bootstrap**, by hand (Bootstrap, run once): the `kumpa.fi` SES identity, its MAIL FROM and five records (Mail, above), and `kumpa_caa` changed in place to admit `letsencrypt.org`, which Traefik needs for the names below. Then `aws sesv2 get-email-identity --email-identity kumpa.fi` as in Mail, step 2.
-2. **Staging**, by the merge (`infra.yml`): the records, the two certificates replaced by ones that name both (created before the old ones go), both distributions' aliases, the instance role's statement and `cors-allowed-origins`. The API reads the origins at boot, so redeploy it once in Dokploy after the apply.
-3. **Dokploy**, `dokploy-setup.sh staging` again, as in After the first apply, step 2: the application gets `api.staging.kumpa.fi`, and the pin is written again with a pair of routers for each name of the API's and one for Dokploy's. Traefik asks Let's Encrypt for the new names at once, by HTTP-01 through the distribution's ACME behaviour, so the apply comes first.
-4. **Checks**, from anywhere:
+Production switched on 2026-12-24 (#823). Mail in both environments uses `Kumpa <noreply@kumpa.fi>` (#818). The role may still send from either domain until §8.
 
-   ```sh
-   curl -fsS https://api.staging.kumpa.fi/health                      # "originProof":"valid", as through kuutti.app
-   curl -fsS -o /dev/null -D - https://admin.staging.kumpa.fi/ | grep -i '^content-security-policy'   # connect-src https://api.staging.kuutti.app
-   curl -fsS -o /dev/null -D - -X OPTIONS -H 'Origin: https://admin.staging.kumpa.fi' \
-     -H 'Access-Control-Request-Method: GET' https://api.staging.kuutti.app/health | grep -i '^access-control-allow-origin'
-   curl -fsS -o /dev/null -w '%{http_code}\n' https://dokploy.staging.kumpa.fi/   # Dokploy's sign-in page
-   ```
+**Dokploy** moved separately (#841). Staging's old DNS records are gone. Production's old record goes at its next approved infrastructure apply. When running `dokploy-setup.sh` again on each box, check that only the new Dokploy host is pinned and remove the old host's certificate entry from Traefik's `acme.json` by hand (ADR-072 History). The script leaves that file alone. Staging's old Dokploy alias and certificate name can go with the old API name.
 
-5. **Production** at its next release tag (`infra-prod.yml`), then `dokploy-setup.sh prod`. Its 443 is open until its cutover, so Traefik gets the certificates of `api.kumpa.fi` and `dokploy.kumpa.fi` straight from the box's port 80.
+**Switch staging after the maintainer confirms Telia's registration** (ADR-072 §6 and §7).
 
-What waits (ADR-072 §7 and §8): staging's names, with the bank's callback once Telia has registered its `kumpa.fi` one (`MAIL_FROM` moved on 2026-12-24, production's names the same day), the builds' addresses, the invitation link; then, once no installed build calls `kuutti.app`, the `kuutti.app` hosts go.
+1. Update the staging metadata and self-test in `telia-keys.sh` to name Kumpa and list both callbacks. Keep the current callback registered. The new one is `https://api.staging.kumpa.fi/auth/callback`.
+2. Review the staging plan for the API, panel, probe, photo base and callback. Keep both API and panel names serving traffic. In particular, `dns.tf` and `outputs.tf` currently derive Dokploy's name from `extra_domains`. If changing `domain`, preserve `dokploy.staging.kumpa.fi` and its aliases without restoring the old record. Update the primary API in `dokploy-setup.sh` while keeping both API routes. Keep the existing CloudFront origin until the replacement has its own working certificate (§8). Distribution or certificate changes require the maintainer's local apply (ADR-083 §4).
+3. Coordinate the apply with the staging deploy. Set GitHub's staging `API_URL` and `ADMIN_URL` from the new outputs. In EAS change `EXPO_PUBLIC_API_URL` in `preview` and `EXPO_PUBLIC_REVIEW_API_URL` in **both** `preview` and `production` to `https://api.staging.kumpa.fi` (ADR-081 §9). Keep production's own API URL at `https://api.kumpa.fi`. Redeploy the API and panel and publish the update for each affected channel through its usual approval path. Invitations use the active API.
+4. Update the staging target in `scripts/load-smoke.ts`, the runbooks and the drawings. Verify a test bank login and a staff login, reviewer mode, an invitation and a signed photo. Check the [verified links](../docs/runbooks/devices.md#verified-links-app-links-and-universal-links-36) on both domains.
+
+**Checks before and after the staging switch.** Both API names should report the same version and a valid origin proof. The API should allow both panel origins and Dokploy should return 200. The panel's `connect-src` should name the API its build uses, changing from `https://api.staging.kuutti.app` to `https://api.staging.kumpa.fi` at the switch.
+
+```sh
+for domain in kuutti.app kumpa.fi; do
+  curl -fsS "https://api.staging.$domain/health"
+  curl -fsS -o /dev/null -D - "https://admin.staging.$domain/" | grep -i '^content-security-policy'
+  curl -fsS -o /dev/null -D - -X OPTIONS -H "Origin: https://admin.staging.$domain" \
+    -H 'Access-Control-Request-Method: GET' https://api.staging.kumpa.fi/health | grep -i '^access-control-allow-origin'
+done
+curl -fsS -o /dev/null -w '%{http_code}\n' https://dokploy.staging.kumpa.fi/
+```
+
+**Retirement** needs the maintainer's evidence that installed builds no longer depend on the old hosts (ADR-072, Open 5). Include review mode and native link verification (ADR-074). Remove each old panel origin from CORS with its DNS record. Keep the `kuutti.app` zone for the website and Workspace.
 
 ### After the first apply, once per environment
 
