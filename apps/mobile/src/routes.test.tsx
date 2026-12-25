@@ -58,6 +58,10 @@ import TechRoute from "../app/tech";
 
 // The stylesheet is NativeWind's, compiled by Metro; the test runner has no use for it.
 jest.mock("../global.css", () => ({}));
+jest.mock("expo-constants", () => ({
+  __esModule: true,
+  default: { expoConfig: { version: "0.127.0", extra: { version: "0.145.7", commit: "05af68d" } } },
+}));
 // The root layout's providers stand in as views named after themselves, so a
 // test can read which one holds which.
 jest.mock("@/features/identity", () => {
@@ -467,6 +471,12 @@ describe("the profile's routes with a param", () => {
 });
 
 describe("the root layout", () => {
+  it("initialises Sentry with the running JavaScript's counted version and commit (#201)", () => {
+    expect(Sentry.init).toHaveBeenCalledWith(
+      expect.objectContaining({ release: "0.145.7-05af68d" }),
+    );
+  });
+
   it("keeps error reporting off in a build without a DSN", () => {
     // _layout.tsx calls Sentry.init when it loads, with the options of src/lib/sentry.ts.
     expect(Sentry.init).toHaveBeenCalledWith(
