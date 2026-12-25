@@ -82,6 +82,9 @@ function requestFor(
             hetu: FIXTURES.hetu,
             personal_identity_code: FIXTURES.hetu,
             email: FIXTURES.email,
+            // A strict object reports the names of unexpected keys, too (#809).
+            [FIXTURES.email]: 1,
+            seeks: FIXTURES.seeks,
             message: FIXTURES.message,
             text: FIXTURES.message,
             note: FIXTURES.message,
@@ -120,6 +123,24 @@ const MODES_AND_CLIENTS = TRUSTED_PROXIES.flatMap((mode) =>
 
 describe("PII in logs", () => {
   afterAll(closeTestPool);
+
+  it("redacts whom a person seeks and the identity key as hex or bytes", async () => {
+    const { logger, lines } = await captureLogger();
+    logger.info(
+      {
+        seeks: FIXTURES.seeks,
+        config: { HETU_HMAC_KEY: FIXTURES.hmacKey },
+        hmacKey: Buffer.from(FIXTURES.hmacKey, "hex"),
+      },
+      "probe",
+    );
+    expect(lines()[0]).toMatchObject({
+      seeks: "[redacted]",
+      config: { HETU_HMAC_KEY: "[redacted]" },
+      hmacKey: "[redacted]",
+    });
+    expect(leakedFixtures(lines())).toEqual([]);
+  });
 
   // The sweep above sends JSON, which the photo route refuses before its
   // handler (#350): a multipart send of its own, sent and refused.
@@ -616,7 +637,7 @@ describe("PII in logs", () => {
       },
     };
     const app = createApp({
-      config: testConfig({ HETU_HMAC_KEY: "47".repeat(32) }),
+      config: testConfig({ HETU_HMAC_KEY: FIXTURES.hmacKey }),
       logger,
       db: ctx.client,
       broker: bank,
@@ -685,7 +706,11 @@ describe("PII in logs", () => {
     const password = FIXTURES.reviewPassword;
     expect((await send(JSON.stringify({ password }))).status).toBe(204);
     expect((await send(JSON.stringify({ password: `${password}x` }))).status).toBe(403);
-    expect((await send(JSON.stringify({ password, email: FIXTURES.email }))).status).toBe(400);
+    const extra = { password, email: FIXTURES.email, [FIXTURES.email]: 1 };
+    expect((await send(JSON.stringify(extra))).status).toBe(400);
+    expect(lines().find((l) => l.msg === "request validation failed")?.issues).toEqual([
+      { code: "unrecognized_keys", path: [] },
+    ]);
     expect((await send(`{"password":"${password}"`)).status).toBe(400);
     expect((await send(JSON.stringify({ password }))).status).toBe(429);
     expect(lines().filter((l) => l.msg === "request")).toHaveLength(5);
@@ -826,7 +851,7 @@ describe("PII in logs", () => {
       return c.json({ ok: true });
     });
     await exercise(app, [{ method: "POST", path: "/leak" }], CLIENTS.ipv4);
-    expect(leakedFixtures(lines())).toEqual(["hetu", "email", "message"]);
+    expect(leakedFixtures(lines())).toEqual(["hetu", "email", "message", "seeks"]);
   });
 
   it("would catch a route that logs the client's address, as sent or as the limiter counts it", async () => {

@@ -483,6 +483,7 @@ describe("boot: bank identification (#32, ADR-017)", () => {
         },
       });
       expect(JSON.stringify(lines())).not.toContain("PRIVATE KEY");
+      expect(JSON.stringify(lines())).not.toContain(HMAC_KEY);
       const res = await startLogin(app);
       expect(res.status).toBe(302);
       const location = new URL(res.headers.get("location") ?? "");

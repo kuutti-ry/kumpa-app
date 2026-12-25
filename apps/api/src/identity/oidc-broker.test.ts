@@ -15,9 +15,8 @@ import { BrokerError } from "./broker.ts";
 import { deriveIdentity, hmacKeyFromHex } from "./hetu.ts";
 import { brokerOptionsFromConfig, OidcBroker, teliaKeyIds } from "./oidc-broker.ts";
 
-// What the adapter adds to the kit (ADR-017): the dialect itself is proven in
-// the kit's own repository, kuutti-ry/tunnistus-oidc; here only Kuutti's part
-// of a login is checked.
+// The adapter's part of a login (ADR-017) and the refusals we depend on
+// when upgrading the kit, against the same double as the kit's own tests.
 
 const random = () => randomBytes(24).toString("base64url");
 
@@ -63,14 +62,18 @@ describe("OidcBroker, the adapter over @kuutti-ry/tunnistus-oidc", () => {
     expect(JSON.stringify(answer)).not.toContain("1970-01-01");
   });
 
-  it("turns the kit's refusal into the API's error with the reason as its detail", async () => {
+  it.each([
+    ["without an identity code", { omitHetu: true }, "no identity code"],
+    ["signed by an unknown key", { rogueKey: true }, "invalid response encountered"],
+    ["with another nonce", { wrongNonce: true }, "unexpected JWT claim value encountered"],
+    ["for another audience", { wrongAudience: true }, "unexpected JWT claim value encountered"],
+    ["without encryption", { plainIdToken: true }, "ID token was not encrypted"],
+  ] as const)("refuses an ID token %s", async (_, misbehave, detail) => {
     const broker = await brokerFor(telia);
-    telia.misbehave = { omitHetu: true };
-    await expect(login(broker, telia)).rejects.toBeInstanceOf(BrokerError);
-    telia.misbehave = { omitHetu: true };
-    await expect(login(broker, telia)).rejects.toMatchObject({
-      detail: { detail: "no identity code" },
-    });
+    telia.misbehave = misbehave;
+    const attempt = login(broker, telia);
+    await expect(attempt).rejects.toBeInstanceOf(BrokerError);
+    await expect(attempt).rejects.toMatchObject({ detail: { detail } });
   });
 
   it("does not boot against a Telia issuer without both keys, naming the parameters", async () => {

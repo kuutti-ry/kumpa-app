@@ -447,12 +447,37 @@ function allowedOrigins(env: z.infer<typeof Env>): ReadonlySet<string> {
     : new Set();
 }
 
-/** SSM parameters fill in what the process environment does not set. */
+// TD-19, #809. A credential in Dokploy would also be in its backups. Refuse
+// it even if SSM holds no such parameter, before the SDK picks credentials.
+const DEPLOYED_CREDENTIALS = [
+  "DATABASE_URL",
+  "DB_APP_PASSWORD",
+  "S3_ACCESS_KEY",
+  "S3_SECRET_KEY",
+  "CLOUDFRONT_SIGNING_KEY",
+  "EXPO_ACCESS_TOKEN",
+  "TELIA_SIGNING_KEY",
+  "TELIA_ENCRYPTION_KEY",
+  "HETU_HMAC_KEY",
+  "ORIGIN_SECRET",
+  "REVIEW_PASSWORD",
+  "AWS_ACCESS_KEY_ID",
+  "AWS_SECRET_ACCESS_KEY",
+  "AWS_SESSION_TOKEN",
+];
+
+/** The process may override non-secret settings, such as the log level. */
 export async function loadConfig(
   raw: Record<string, string | undefined> = process.env,
 ): Promise<Config> {
   const appEnv = raw.APP_ENV ?? "development";
   const deployed = appEnv === "staging" || appEnv === "production";
+  if (deployed) {
+    const issues = DEPLOYED_CREDENTIALS.filter((key) => raw[key] !== undefined).map(
+      (key) => `${key}: remove credentials from the deployed environment`,
+    );
+    if (issues.length > 0) throw new ConfigError([], issues);
+  }
   const prefix = raw.SSM_PARAMETER_PREFIX ?? (deployed ? ssmPrefix(appEnv) : undefined);
   const fromSsm = prefix ? await loadSsmParameters(prefix) : {};
   return parseConfig({ ...fromSsm, ...raw });

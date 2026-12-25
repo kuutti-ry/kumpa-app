@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Kuutti API",
-    "version": "0.150.0",
+    "version": "0.150.1",
     "description": "Free, non-commercial dating app for Finland. Every account is verified through a Finnish bank. Source: AGPL-3.0 with App Store exception."
   },
   "components": {
@@ -8010,6 +8010,7 @@
         "summary": "Exchange the one-time code for a session",
         "description": "Single use, within 60 seconds of the callback, and only with the verifier whose SHA-256 the attempt's /auth/start carried (ADR-027); a wrong verifier leaves the code unspent. An iPhone adds its attestation (ADR-069), verified before the code is spent, and a refused one leaves the code unspent too. Answers with this device's access and refresh tokens; the app keeps both in secure storage.",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -8077,6 +8078,7 @@
         "summary": "Rotate the session's tokens",
         "description": "Presents the refresh token, receives a new pair; the old refresh token is retired. Presenting a retired token ends the device's session (session_revoked): sign in through the bank again. A session that attested a key at its exchange also presents that key's assertion over the refresh token (ADR-069), and without a good one it is refused and left as it is.",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -8255,6 +8257,7 @@
         "summary": "Exchange a staff one-time code for an admin session",
         "description": "Single use, within 60 seconds. Eight hours, no refresh; sign in again afterwards.",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -8379,6 +8382,7 @@
         "summary": "Check the reviewers' password",
         "description": "For the stores' reviewers, who have no Finnish bank (#560, ADR-081). The app's signed-out screens carry a labelled lock; what is typed there is checked here, by the API the build was made for, against the password this environment holds, and on a yes the app works against the test environment, among invented people, and says so. Nothing is created or looked up: no session, no account, no row. The bank login there is the same as anywhere.",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {

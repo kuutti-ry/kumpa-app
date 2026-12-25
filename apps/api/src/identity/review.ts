@@ -14,7 +14,7 @@ const unlockRoute = createRoute({
   summary: "Check the reviewers' password",
   description:
     "For the stores' reviewers, who have no Finnish bank (#560, ADR-081). The app's signed-out screens carry a labelled lock; what is typed there is checked here, by the API the build was made for, against the password this environment holds, and on a yes the app works against the test environment, among invented people, and says so. Nothing is created or looked up: no session, no account, no row. The bank login there is the same as anywhere.",
-  request: { body: json(ReviewUnlockRequest) },
+  request: { body: { required: true, ...json(ReviewUnlockRequest) } },
   responses: {
     204: { description: "It is the password this environment holds." },
     400: errorContent("Validation failed."),

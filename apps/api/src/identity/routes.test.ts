@@ -194,6 +194,15 @@ async function attemptOf(ctx: { client: Queryable }, state: string) {
   return rows[0];
 }
 
+test.for(["/auth/exchange", "/auth/refresh", "/admin/auth/exchange", "/review/unlock"])(
+  "POST %s without a body or Content-Type fails validation before the handler",
+  async (path, { ctx }) => {
+    const res = await ctx.app.request(path, { method: "POST" });
+    expect(res.status).toBe(400);
+    expect(await errorCode(res)).toBe("validation_failed");
+  },
+);
+
 describe("bank login", () => {
   test("A login starts with the platform recorded and the browser sent to the bank chooser", async ({
     ctx,

@@ -5,7 +5,7 @@ import type { LogLine } from "./harness.ts";
 const VERIFIER_PROBE = "4711beef".repeat(8);
 
 /**
- * The enforcement behind "logs never carry hetu, message text or email"
+ * The enforcement behind "logs never carry hetu, message text, email or seeks"
  * (CLAUDE.md security defaults, rule 5, #11), nor the client's address
  * (ADR-026 §7), nor what binds a sign-in code to its phone (ADR-027). Every
  * route the app registers is exercised with fixtures in the body, the query
@@ -17,6 +17,8 @@ export const FIXTURES = {
   hetu: "010190-123A",
   email: "pii.probe@example.fi",
   message: "private message text 4711",
+  seeks: ["woman", "non_binary"],
+  hmacKey: "47".repeat(32),
   // The shape of a session token, so the middleware's lookup path runs on it.
   token: `piitoken4711${"x".repeat(31)}`,
   ipv4: "203.0.113.47",
@@ -54,7 +56,11 @@ export function leakedFixtures(lines: LogLine[]): string[] {
   const structured = out.replace(/\\+"/g, '"');
   const found = new Set(
     Object.entries(FIXTURES)
-      .filter(([, value]) => out.includes(value.toLowerCase()))
+      .filter(([, value]) =>
+        typeof value === "string"
+          ? out.includes(value.toLowerCase())
+          : structured.includes(JSON.stringify(value)),
+      )
       .map(([name]) => name),
   );
   if (/\b\d{6}[+\-abcdefyxwvu]\d{3}[0-9a-y]\b/i.test(out)) found.add("hetu");

@@ -1,8 +1,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // loadConfig on a deployed box (TD-19, #7): the parameters under the
-// environment's prefix, read through the instance role, filled in beneath
-// what the process environment sets. The SDK client is replaced: no request
+// environment's prefix, read through the instance role. Only non-secrets
+// may be overridden. The SDK client is replaced: no request
 // leaves the test, and what it was asked is read back.
 const ssm = vi.hoisted(() => ({
   clients: [] as unknown[],
@@ -97,7 +97,49 @@ describe("loadConfig", () => {
     },
   );
 
-  it("what the process sets wins over the parameter store", async () => {
+  it.each(["staging", "production"])(
+    "on %s refuses credentials in the environment before opening SSM, naming only the key",
+    async (APP_ENV) => {
+      for (const key of [
+        "DATABASE_URL",
+        "DB_APP_PASSWORD",
+        "HETU_HMAC_KEY",
+        "TELIA_SIGNING_KEY",
+        "TELIA_ENCRYPTION_KEY",
+        "CLOUDFRONT_SIGNING_KEY",
+        "S3_ACCESS_KEY",
+        "S3_SECRET_KEY",
+        "EXPO_ACCESS_TOKEN",
+        "ORIGIN_SECRET",
+        "REVIEW_PASSWORD",
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN",
+      ]) {
+        await expect(loadConfig({ APP_ENV, [key]: "never-print-this" })).rejects.toMatchObject({
+          name: "ConfigError",
+          issues: [`${key}: remove credentials from the deployed environment`],
+        });
+      }
+      expect(ssm.clients).toEqual([]);
+    },
+  );
+
+  it("refuses both valid and blank overrides of a key in the store", async () => {
+    ssm.parameters["/kuutti/staging/"] = parameters("/kuutti/staging/", {
+      ...database,
+      "hetu-hmac-key": "ab".repeat(32),
+    });
+    for (const HETU_HMAC_KEY of ["cd".repeat(32), ""]) {
+      await expect(loadConfig({ APP_ENV: "staging", HETU_HMAC_KEY })).rejects.toThrow(
+        /^Invalid configuration: HETU_HMAC_KEY: remove credentials from the deployed environment$/,
+      );
+    }
+    const config = await loadConfig({ APP_ENV: "staging" });
+    expect(config.HETU_HMAC_KEY).toBe("ab".repeat(32));
+  });
+
+  it("lets the process override non-secret settings in the parameter store", async () => {
     ssm.parameters["/kuutti/staging/"] = parameters("/kuutti/staging/", {
       ...database,
       "log-level": "debug",

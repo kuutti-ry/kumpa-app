@@ -117,7 +117,7 @@ const exchangeRoute = createRoute({
   summary: "Exchange the one-time code for a session",
   description:
     "Single use, within 60 seconds of the callback, and only with the verifier whose SHA-256 the attempt's /auth/start carried (ADR-027); a wrong verifier leaves the code unspent. An iPhone adds its attestation (ADR-069), verified before the code is spent, and a refused one leaves the code unspent too. Answers with this device's access and refresh tokens; the app keeps both in secure storage.",
-  request: { body: json(AuthExchangeRequest) },
+  request: { body: { required: true, ...json(AuthExchangeRequest) } },
   responses: {
     200: { description: "The device's session.", ...json(AuthExchangeResponse) },
     400: errorContent("Validation failed."),
@@ -139,7 +139,7 @@ const refreshRoute = createRoute({
   summary: "Rotate the session's tokens",
   description:
     "Presents the refresh token, receives a new pair; the old refresh token is retired. Presenting a retired token ends the device's session (session_revoked): sign in through the bank again. A session that attested a key at its exchange also presents that key's assertion over the refresh token (ADR-069), and without a good one it is refused and left as it is.",
-  request: { body: json(AuthRefreshRequest) },
+  request: { body: { required: true, ...json(AuthRefreshRequest) } },
   responses: {
     200: { description: "The new pair.", ...json(SessionTokens) },
     400: errorContent("Validation failed."),
@@ -205,7 +205,7 @@ const adminExchangeRoute = createRoute({
   path: "/admin/auth/exchange",
   summary: "Exchange a staff one-time code for an admin session",
   description: "Single use, within 60 seconds. Eight hours, no refresh; sign in again afterwards.",
-  request: { body: json(AdminAuthExchangeRequest) },
+  request: { body: { required: true, ...json(AdminAuthExchangeRequest) } },
   responses: {
     200: { description: "The admin session.", ...json(AdminSession) },
     400: errorContent("Validation failed."),

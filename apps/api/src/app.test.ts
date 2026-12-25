@@ -161,6 +161,47 @@ async function bareApp() {
  * route is checked the day it is added.
  */
 describe("route table", () => {
+  it("requires every declared body and admits only the listed routes outside OpenAPI", async () => {
+    const app = await bareApp();
+    // Machine callers, redirects, the socket and the development tools (ADR-003).
+    const plain = [
+      "GET /.well-known/assetlinks.json",
+      "GET /.well-known/apple-app-site-association",
+      "GET /auth/return",
+      "GET /legal/terms",
+      "GET /legal/privacy",
+      "GET /i",
+      "GET /i/:code",
+      "POST /mail/unsubscribe/:token",
+      "GET /mail/unsubscribe/:token",
+      "GET /ws",
+      "GET /openapi.json",
+      "GET /docs",
+    ];
+    const contracts: string[] = [];
+    for (const definition of app.openAPIRegistry.definitions) {
+      if (definition.type !== "route") continue;
+      const { method, path, request } = definition.route;
+      const key = `${method.toUpperCase()} ${path.replace(/\{([^}]+)\}/g, ":$1")}`;
+      // With an optional body, zod-openapi skips validation on a bodyless request (#809).
+      if (request?.body) expect(request.body.required, key).toBe(true);
+      contracts.push(key);
+    }
+    // Hono registers validators and handlers separately under the same key.
+    // Even a plain handler taking (c, next) must have a listed method and path.
+    const handlers = guardedRoutes(app);
+    // ALL is also how Hono records middleware. It may cover the whole
+    // app or a handler's own path, never introduce another path.
+    const paths = new Set(["/*", ...handlers.map(({ path }) => path)]);
+    const registered = app.routes
+      .filter(({ method, path }) => method !== "ALL" || !paths.has(path))
+      .map(({ method, path }) => `${method} ${path}`);
+    const expected = [...contracts, ...plain].sort();
+    expect([...new Set(registered)].sort()).toEqual(expected);
+    // A duplicate handler or an all-methods handler must not hide in the set.
+    expect(handlers.map(({ key }) => key).sort()).toEqual(expected);
+  });
+
   it("every route outside PUBLIC_ROUTES sits behind requireSession", async () => {
     const routes = guardedRoutes(await bareApp());
     expect(routes.length).toBeGreaterThan(0);
