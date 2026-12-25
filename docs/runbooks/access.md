@@ -32,7 +32,7 @@ Read from the live accounts on **2026-12-25**. Read them again when somebody joi
 | Google Workspace | **people's data**: what members and authorities write to the association | the maintainer, `OlliKiljunen` | enforced for administrators |
 | Google Cloud (`kuutti-play`, `kumpa-app`) | the service accounts for Google Play and Android's push | the maintainer, both backups | each person's own setting, on their Google account |
 | Google Play Console | the app on Google Play | the maintainer (account owner), `OlliKiljunen`; `hilalnurgercek` invited | each person's own setting, on their Google account |
-| App Store Connect | the app on Apple's side | the maintainer (Account Holder); both backups invited, each with their own Apple Account | each person's own setting |
+| App Store Connect | the app on Apple's side | the maintainer (Account Holder); both backups invited, each with their own Apple Account | required by Apple of every user |
 | Sentry organisation `kuutti-ry` | error reports | the maintainer; the plan has one login | on |
 
 Telia has no portal and no login: a change goes by mail from the technical contact (`custody.md`). The domain at Zoner has a row in `custody.md`. The npm organisation `kuutti-ry`, which publishes the login kit, has not been read for this page.
