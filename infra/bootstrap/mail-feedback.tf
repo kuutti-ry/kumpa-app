@@ -10,6 +10,10 @@ resource "aws_sesv2_configuration_set" "mail" {
   for_each = local.mail_feedback
 
   configuration_set_name = each.value
+
+  # SES returns empty delivery options even with all defaults. Keep the
+  # block so each refresh agrees with AWS without setting a delivery limit.
+  delivery_options {}
 }
 
 resource "aws_sesv2_configuration_set_event_destination" "feedback" {

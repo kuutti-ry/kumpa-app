@@ -45,6 +45,13 @@ run "mail_feedback" {
   }
 
   assert {
+    condition = alltrue([for config in aws_sesv2_configuration_set.mail :
+      length(config.delivery_options) == 1
+    ])
+    error_message = "Keep the delivery options block that SES returns even with default settings."
+  }
+
+  assert {
     condition = alltrue([for env in ["staging", "prod"] :
       jsondecode(aws_cloudwatch_event_rule.feedback[env].event_pattern) == {
         account = ["123456789012"]
