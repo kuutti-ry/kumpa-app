@@ -27,8 +27,13 @@ output "ci_export_role_arn" {
 }
 
 output "ci_apply_role_arn" {
-  description = "Assumed by the apply job, only from a GitHub environment."
+  description = "Production's apply role, assumed only from the prod environment."
   value       = aws_iam_role.ci_apply.arn
+}
+
+output "ci_apply_staging_role_arn" {
+  description = "Staging's apply role, assumed only from the staging environment on main: AWS_APPLY_ROLE_ARN of that environment (ADR-083)."
+  value       = aws_iam_role.ci_apply_staging.arn
 }
 
 output "oidc_provider_arn" {
@@ -36,7 +41,7 @@ output "oidc_provider_arn" {
 }
 
 output "permissions_boundary_arn" {
-  description = "Every role created by the apply role must set permissions_boundary to this ARN, or the create call is refused."
+  description = "Every role created by production's apply role must set permissions_boundary to this ARN, or the create call is refused."
   value       = aws_iam_policy.boundary.arn
 }
 

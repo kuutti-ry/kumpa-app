@@ -1,22 +1,25 @@
 name: Infra OIDC
 
-# Keeps three properties of the bootstrap roles proven (ADR-001, #6): the plan
+# Keeps four properties of the bootstrap roles proven (ADR-001, #6): the plan
 # role is assumable from a pull request and from main, it cannot decrypt a
-# SecureString even though ReadOnlyAccess alone would let it, and it is
-# refused every other data read that the bootstrap's ci_plan_deny_data denies
-# it (ADR-066, ADR-067; .github/scripts/plan-role-denies.sh). A deny declared
-# in infra/bootstrap but not yet applied fails the run until the maintainer
-# has applied it. The gate job is
-# for the one-time check of the GitHub environments: dispatched from a v* tag
-# with gate=prod it waits for the reviewer; from a branch with gate=staging
-# GitHub refuses the ref before it starts.
+# SecureString even though ReadOnlyAccess alone would let it, it is refused
+# every other data read that the bootstrap's ci_plan_deny_data denies it
+# (ADR-066, ADR-067; .github/scripts/plan-role-denies.sh), and the apply roles
+# and staging's box may do what one table says and no more (ADR-083;
+# .github/scripts/apply-roles.sh). A policy declared in infra/bootstrap but not
+# yet applied fails the run until the maintainer has applied it.
+#
+# The gate job is the check by hand of the GitHub environments: from main with
+# gate=staging it shows that staging is refused production's role and state;
+# from a v* tag with gate=prod it waits for the reviewer; from any other ref
+# GitHub refuses it before it starts.
 
 on:
   pull_request:
-    paths: ["infra/**", ".github/workflows/infra-oidc.yml"]
+    paths: ["infra/**", ".github/workflows/infra-oidc.yml", ".github/scripts/apply-roles.sh"]
   push:
     branches: [main]
-    paths: ["infra/**", ".github/workflows/infra-oidc.yml"]
+    paths: ["infra/**", ".github/workflows/infra-oidc.yml", ".github/scripts/apply-roles.sh"]
   workflow_dispatch:
     inputs:
       gate:
@@ -85,6 +88,11 @@ jobs:
       - name: Every other data read the bootstrap denies is refused
         run: .github/scripts/plan-role-denies.sh infra/bootstrap/main.tf
 
+      # Whatever the step before found: the two say different things.
+      - name: The apply roles and staging's box may do what the table says
+        if: always()
+        run: .github/scripts/apply-roles.sh
+
   gate:
     name: apply role from the ${{ inputs.gate }} environment
     if: github.event_name == 'workflow_dispatch' && inputs.gate != 'none'
@@ -105,5 +113,32 @@ jobs:
             | jq -r .value > "$RUNNER_TEMP/oidc-token"
           echo "AWS_WEB_IDENTITY_TOKEN_FILE=$RUNNER_TEMP/oidc-token" >> "$GITHUB_ENV"
 
-      - name: Assume kuutti-ci-apply
-        run: aws sts get-caller-identity --query Arn --output text | tee /dev/stderr | grep -q 'assumed-role/kuutti-ci-apply/'
+      - name: Assume the environment's own apply role
+        env:
+          ROLE: ${{ inputs.gate == 'staging' && 'kuutti-ci-apply-staging' || 'kuutti-ci-apply' }}
+        run: aws sts get-caller-identity --query Arn --output text | tee /dev/stderr | grep -q "assumed-role/$ROLE/"
+
+      # Tried for real: who may assume a role is what apply-roles.sh cannot ask,
+      # and the state is what production is. If the write were allowed it would
+      # leave an empty object nothing reads.
+      - name: Staging is refused production's role and production's state
+        if: inputs.gate == 'staging'
+        env:
+          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: |
+          refused() {
+            local what=$1 out
+            shift
+            # Never print what a call answered: a role's credentials are an answer.
+            if out=$("$@" 2>&1); then echo "::error::staging may $what"; return 1; fi
+            grep -q AccessDenied <<< "$out" || { echo "::error::'$what' failed, and not because it is refused"; return 1; }
+            echo "refused: $what"
+          }
+          account=$(aws sts get-caller-identity --query Account --output text)
+          failed=0
+          refused "assume kuutti-ci-apply" aws sts assume-role-with-web-identity \
+            --role-arn "arn:aws:iam::$account:role/kuutti/kuutti-ci-apply" --role-session-name gate \
+            --web-identity-token "$(cat "$AWS_WEB_IDENTITY_TOKEN_FILE")" || failed=1
+          refused "write under prod/ of the state bucket" aws s3api put-object \
+            --bucket "$BUCKET" --key prod/kuutti-ci-probe || failed=1
+          exit "$failed"

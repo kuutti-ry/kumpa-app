@@ -1,0 +1,83 @@
+# ADR-083: Staging applies as a role of its own
+
+- Status: proposed (#25, on the maintainer's choice of 2026-12-25 in chat among the ways to close the path: a role limited to staging, with no click added; built as written here and applied nowhere yet: the bootstrap's applies and the variable, "Carrying it out" below, are his, and so is accepting it)
+- Date: 2026-12-25
+- Follows: TD-4 (one vendor, one account), TD-19 (the parameter store and the instance role), ADR-001 (the CI roles and the permissions boundary, amended here), ADR-018 (staging holds invented people), ADR-025 (its Open list named this), ADR-043 §6 (whom staging may mail), ADR-049 (production is applied from a tag, behind a reviewer), ADR-066 and ADR-067 (what the plan role may not read), ADR-078 (the reboot alarm), CLAUDE.md rule 2; issue #25
+
+## Context
+
+`kuutti-ci-apply` applied both environments. It is AWS's `PowerUserAccess` with scoped IAM, and its trust admitted the GitHub environments `staging` and `prod` alike. `prod` waits for a reviewer. `staging` takes `main` and waits for nobody, so the approval stood in front of a job and not of the role: whatever ran on `main` in the environment `staging` could change or delete anything of production's. Three jobs could be made to, `apply staging`, the panel's upload and any new workflow that names the environment, and the review of the pull request was all that stood in the way.
+
+Two roles with the same rights would change nothing, since a right in AWS is over the account and not over an environment. What has to differ is the policy, and only staging's, because staging is the side with no person in front of it.
+
+CloudTrail's ninety days to 2026-12-25 show how little staging's applies need: 125 runs, of which 28 wrote anything, and one of the 27 since 2026-11-18.
+
+## Decision
+
+1. **Staging has an apply role of its own, `kuutti-ci-apply-staging`,** declared in `infra/bootstrap/apply-staging.tf`. Its trust asks for the environment `staging` and for the ref `refs/heads/main`, so that the environment's setting is not the only thing that says `main`. No reviewer is added: every merge still applies and deploys staging by itself.
+
+2. **It reads what the plan role reads,** less two things. Of the state bucket it reads `staging/*` alone, so neither production's state nor any backup of Dokploy. `kms:Decrypt` is refused except through EC2 and ACM, which start a box on its encrypted volume and issue a certificate with it.
+
+3. **It writes from an allow-list held to staging.** A write is held by the first of these that the service offers:
+
+   | held by | what |
+   |---|---|
+   | a name in the ARN | the state object, the two buckets, SSM parameters and documents, log groups, topics, alarms, the database, the edge's web ACL and address sets, CloudFront Functions, the box's IAM role |
+   | the tag `Environment` already on the resource | EC2 and the network, CloudFront distributions, certificates |
+   | the name of a host | Route 53 records and new certificates: `*.staging.` of both domains |
+   | an id written in the policy | CloudFront's cache, origin-request and response-headers policies, the health check |
+   | nothing, because the act touches nothing until something names it | creating one of those policies or a function, and saved log queries |
+
+   A tag in the request holds nothing, since the caller writes it. It is `PowerUserAccess` with denies that was refused here, not the length of the list: a deny list fails open on the way nobody thought of (a snapshot of production's volume, a command on its box, a new box under its role), and an allow-list fails closed, as a red `apply staging`.
+
+4. **Some rare acts stay the maintainer's,** by a local apply of `envs/staging` after reading the plan, because nothing could hold them to staging or because they hand over more than staging: rebuilding the box (`ec2:RunInstances` with `iam:PassRole`), a new distribution, a signing key or key group (CloudFront's take no resource, so a role that changes staging's changes production's), a new IAM role, a snapshot or a restore, and the one alarm that reboots a box (ADR-078), since an alarm acts on whatever box it names. `infra/README.md` (Staging's own apply role) has the command.
+
+5. **Staging's box has a boundary of its own, `kuutti-boundary-staging`.** The staging role edits the box's policies, so what keeps those to staging has to stand where it may not reach. The account's boundary has `PowerUserAccess`'s shape and would let a policy naming `/kuutti/prod/*` through. The new one lists what the box does on staging and the Session Manager agent's calls. The staging role may change the box's role only while it carries this boundary, and may set no other. Neither apply role may change a `kuutti-ci-*` role or a `kuutti-boundary*` policy.
+
+6. **Production keeps `kuutti-ci-apply` with its rights as they were,** behind `prod`'s reviewer, and that role stops trusting `staging`. Scoping it too would protect staging, which holds invented people, at the price of a second list on a path a person approves each time.
+
+7. **The session preferences move to the bootstrap** (`sessions.tf`): the document `SSM-SessionManagerRunShell` and the log group `/kuutti/ssm-sessions` are the account's, and a role that could edit them could turn off the log of a shell on production's box. They are imported there and forgotten by staging's state, never destroyed.
+
+8. **One table says what the roles may do, and CI asks AWS.** `.github/scripts/apply-roles.sh` holds rows of role, answer, actions and resource, and `infra-oidc.yml` puts each to IAM's policy simulator on every change of `infra/`, as the plan role: staging's writes are allowed, the same writes on production are refused, and so are the ways round a tag or a boundary. `apply-roles.test.sh` shows that the check can fail and that every write of the policy has a row. The gate of `infra-oidc.yml`, by hand from `main`, tries for real what the simulator cannot judge: assuming production's role, and a write under production's state.
+
+9. **The plan role loses three reads** found on the way: tailing a log live (`logs:StartLiveTail`) and SES's suppression list, one address or all (`ses:GetSuppressedDestination`, `ses:ListSuppressedDestinations`). `ReadOnlyAccess` holds them, and any pull request could have used them on production.
+
+## Carrying it out
+
+All of it is the maintainer's, with the pull request open, and steps 1 to 3 in one sitting: between them the session preferences belong to two states.
+
+1. `pnpm aws:login`, then in `infra/bootstrap` on the pull request's branch `tofu plan -var 'deploy_environments=["staging","prod"]'`, and `tofu apply` with the same `-var` once the plan reads as expected: the new role, its policies and the boundary added, the two session objects imported, nothing destroyed. With the `-var`, `kuutti-ci-apply` keeps `staging` until the new role is proven.
+2. `gh variable set AWS_APPLY_ROLE_ARN --env staging --repo kuutti-ry/kumpa-app --body "$(tofu output -raw ci_apply_staging_role_arn)"`. The environment's variable wins over the repository's, which production goes on using.
+3. Run the pull request's `Infra OIDC` again, which is red until step 1, then merge. `apply staging` puts the box's role under its boundary and forgets the two session objects.
+4. `tofu apply` in `infra/bootstrap` on `main`, without the `-var`: `kuutti-ci-apply` now trusts `prod` alone.
+5. `gh workflow run infra-oidc.yml --repo kuutti-ry/kumpa-app --ref main -f gate=staging`: green means that staging runs as its own role and is refused production's role and state.
+6. The next morning, that staging's API answers and that the night's Dokploy backup is in the bucket: a right missing from the boundary shows there and not in a run.
+
+Merged before step 1, `apply staging` goes red at the box's boundary, which does not exist yet, and changes nothing of production; it is run again after step 1.
+
+## Consequences
+
+- No run on `main` can reach production's AWS resources through the environment `staging`, whoever wrote the workflow.
+- A red `apply staging` is now an ordinary event: a write or an id the policy lacks. It is fixed in `apply-staging.tf` with a row in the table, and applied by the maintainer, whose apply the bootstrap always is. An agent cannot finish such a run, so a change that needs it says so in its pull request.
+- A policy of CloudFront's or a health check that staging replaces has a new id, which the list does not know until it is written there.
+- A right added to the box's role in `modules/compute` or `modules/media` is added to staging's boundary first. Without it nothing turns red: the call is refused on the box. The table's rows for the box are where a missing one is found before that.
+- Nothing is added to the bill.
+
+**What it does not do.** Production runs `main`'s code at the next release, so a person still reads what lands there. Whoever may apply production may reach its HMAC key by replacing its box, which the reviewer and the tag guard (CLAUDE.md rule 2). SES's reputation, the account's quotas and the bill stay shared. The staging role still reads production's metadata, as any pull request's plan does.
+
+## Open, the maintainer's
+
+- Which refs `prod` admits (`v*` tags today, `main` as well once the deploy button is to take it, ADR-049 §7). The trust of `kuutti-ci-apply` names no ref until that is settled.
+- A customer-managed KMS key for `/kuutti/prod/*`, whose policy names the instance role and the maintainer: about 1 USD a month, and a second lock on rule 2 against everything but an approved apply.
+
+## Alternatives considered
+
+- **Two roles with the same rights:** changes the name in CloudTrail and nothing else.
+- **A reviewer in front of `apply staging`,** with a small role for the panel's upload: about forty lines and no list to keep, and it closes the unattended path. The approved run would still hold all of production, and a click asked at every change of `infra/` stops being read. It was the agent's recommendation this close to the opening, for its smaller risk of a red run; the maintainer chose no clicks.
+- **A second AWS account for staging:** the strongest, and it needs none of the list. It means a second bootstrap, staging rebuilt, its zones delegated and two accounts to keep, against the rule of one account. Nothing here stands in its way later.
+- **Scoping production's role as well:** point 6.
+- **An SCP:** service control policies do not reach the organisation's management account, which this one is.
+
+## History
+
+- 2026-12-25: written, and built in the same pull request.

@@ -1,6 +1,6 @@
 # ADR-001: Infrastructure as code with OpenTofu
 
-- Status: proposed (built in `infra/` and applied to staging, and to production on 2026-10-24, ADR-049; accepting it is the maintainer's), amended 2026-09-13 (#6: admin access through IAM Identity Center), 2026-09-17 and 2026-09-18 (the domain; the placeholder page), 2026-09-28 (the site moved to a repository of its own) 2026-10-03 (#110: the organisation renamed), 2026-11-16 (#697: the second domain `kumpa.fi`, its zone adopted) and 2026-11-18 (#726: the misspelling `kunpa.fi`, registered at Zoner, its zone created in code; see History)
+- Status: proposed (built in `infra/` and applied to staging, and to production on 2026-10-24, ADR-049; accepting it is the maintainer's), amended 2026-09-13 (#6: admin access through IAM Identity Center), 2026-09-17 and 2026-09-18 (the domain; the placeholder page), 2026-09-28 (the site moved to a repository of its own) 2026-10-03 (#110: the organisation renamed), 2026-11-16 (#697: the second domain `kumpa.fi`, its zone adopted), 2026-11-18 (#726: the misspelling `kunpa.fi`, registered at Zoner, its zone created in code) and by ADR-083 on 2026-12-25 (CI: staging has an apply role and a boundary of its own, #25; see History)
 - Date: 2026-09-12
 - Follows: TD-4 (single-vendor AWS, eu-central-1), TD-19 (RDS, SSM, instance role)
 
@@ -40,7 +40,7 @@ State: one S3 bucket, one key per environment, versioned and encrypted, `use_loc
 
 CI: GitHub Actions assumes an AWS role by OIDC. `tofu plan` runs on every pull request and posts the plan. Apply to staging happens on merge to `main`; apply to production requires approval through a GitHub environment protection rule.
 
-Two roles. The plan role has `ReadOnlyAccess` minus data: it is explicitly denied `kms:Decrypt` (so it cannot read SecureString parameters under the default key), Secrets Manager reads, CloudWatch log reads, `s3:GetObject` outside the state bucket and, since ADR-066, the values of the CloudFront key value stores, because it is assumable from any pull request. The apply role has `PowerUserAccess` plus scoped IAM, and can only create or modify roles that carry a permissions boundary shaped like `PowerUserAccess`, so it cannot mint a role more powerful than itself.
+Three roles (two until ADR-083). The plan role has `ReadOnlyAccess` minus data: it is explicitly denied `kms:Decrypt` (so it cannot read SecureString parameters under the default key), Secrets Manager reads, CloudWatch log reads, `s3:GetObject` outside the state bucket and, since ADR-066, the values of the CloudFront key value stores, because it is assumable from any pull request. The apply role has `PowerUserAccess` plus scoped IAM, and can only create or modify roles that carry a permissions boundary shaped like `PowerUserAccess`, so it cannot mint a role more powerful than itself.
 
 ### Out of scope, deliberately
 
@@ -95,6 +95,7 @@ Added 2026-10-03. The organisation was renamed from `kuutti-fi` to `kuutti-ry` o
 
 ## History
 
+- 2026-12-25 (#25, ADR-083): the apply role was one for both environments, and staging has no reviewer. Staging now applies as `kuutti-ci-apply-staging`, an allow-list of writes on staging alone, its box under `kuutti-boundary-staging`; the apply role described above, `kuutti-ci-apply`, is production's. The account-wide Session Manager preferences moved from staging to the bootstrap.
 - 2026-11-18 (#726): the zone of `kunpa.fi`, the misspelling of `kumpa.fi`, created in `infra/bootstrap/dns.tf` with records that say it has no mail (The domain, the paragraph of that day). The name is registered at Zoner, whose own forwarding has no certificate for it, so the Amplify app answers for it.
 - 2026-11-16 (#697): the zone of `kumpa.fi` and its Google Workspace records adopted in `infra/bootstrap/dns.tf` (The domain, the paragraph of that day). The records were made with the CLI that morning, ahead of the code, for Gmail's activation.
 - 2026-10-24 (#397): the layout's `email/` module was never built. Mail's SES identity belongs to the domain, so it went to `bootstrap/mail.tf` with #385 (ADR-043 §5). The modules that came later, `admin` (ADR-025) and `research` (ADR-029), and the deployment they make are in `infra/README.md`'s layout and in `docs/architecture/`.

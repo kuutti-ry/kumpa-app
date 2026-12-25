@@ -23,7 +23,7 @@ locals {
   iam_path          = "/${var.project}/"
   ssm_prefix        = "/${var.project}/${var.environment}/"
   log_group_name    = "/${var.project}/${var.environment}/api"
-  session_log_group = "/${var.project}/ssm-sessions"
+  session_log_group = "/${var.project}/ssm-sessions" # the bootstrap's (sessions.tf, ADR-083)
   backup_prefix     = "dokploy-backup/${var.environment}/"
   # The API's MAIL_FROM (apps/api/src/lib/config.ts) without its display
   # name, which ses:FromAddress does not include: noreply@ of each mail
@@ -256,44 +256,6 @@ resource "aws_iam_instance_profile" "api" {
   name = aws_iam_role.api.name
   path = local.iam_path
   role = aws_iam_role.api.name
-}
-
-# ---------------------------------------------------------------------------
-# Session Manager logging, account-wide, declared once (see the variable).
-# ---------------------------------------------------------------------------
-
-resource "aws_cloudwatch_log_group" "ssm_sessions" {
-  count = var.manage_session_preferences ? 1 : 0
-
-  name              = local.session_log_group
-  retention_in_days = 90
-}
-
-resource "aws_ssm_document" "session_preferences" {
-  count = var.manage_session_preferences ? 1 : 0
-
-  name            = "SSM-SessionManagerRunShell"
-  document_type   = "Session"
-  document_format = "JSON"
-
-  content = jsonencode({
-    schemaVersion = "1.0"
-    description   = "Session Manager preferences: every shell is streamed to CloudWatch Logs (#7)."
-    sessionType   = "Standard_Stream"
-    inputs = {
-      cloudWatchLogGroupName      = aws_cloudwatch_log_group.ssm_sessions[0].name
-      cloudWatchEncryptionEnabled = false
-      cloudWatchStreamingEnabled  = true
-      idleSessionTimeout          = "20"
-      maxSessionDuration          = "120"
-      runAsEnabled                = false
-      # Sessions run as ssm-user; `sudo -i` for root. Every keystroke and
-      # every line of output is streamed, so never echo a secret in one.
-      shellProfile = {
-        linux = "bash"
-      }
-    }
-  })
 }
 
 # ---------------------------------------------------------------------------

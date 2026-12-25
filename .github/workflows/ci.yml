@@ -390,6 +390,8 @@ jobs:
         run: .github/scripts/check-workflow-permissions.test.sh
       - name: what the plan role's probes decide, against a stand-in aws
         run: .github/scripts/plan-role-denies.test.sh
+      - name: what the table of the apply roles decides, against a stand-in aws
+        run: .github/scripts/apply-roles.test.sh
       - name: what the deploy button's check decides, against a stand-in gh
         run: .github/scripts/deploy-check.test.sh
       - name: what a release's reuse of main's image decides, against a stand-in docker and gh

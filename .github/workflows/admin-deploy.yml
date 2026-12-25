@@ -105,9 +105,8 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    # kuutti-ci-apply, as the infrastructure apply has it. It is one role for
-    # both environments, so prod's reviewer gates this job and not the role
-    # (ADR-025, Open).
+    # The environment's own apply role, as the infrastructure apply has it: a
+    # run of staging cannot write production's bucket (ADR-083).
     env:
       AWS_REGION: ${{ vars.AWS_REGION }}
       AWS_ROLE_ARN: ${{ vars.AWS_APPLY_ROLE_ARN }}

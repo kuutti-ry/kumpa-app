@@ -38,15 +38,14 @@ module "data" {
 module "compute" {
   source = "../../modules/compute"
 
-  environment                = local.environment
-  instance_type              = var.instance_type
-  subnet_id                  = module.network.public_subnet_id
-  security_group_id          = module.network.api_security_group_id
-  permissions_boundary_arn   = local.permissions_boundary_arn
-  backup_bucket              = local.state_bucket
-  dokploy_version            = var.dokploy_version
-  mail_domains               = concat([var.domain], var.extra_domains)
-  manage_session_preferences = false
+  environment              = local.environment
+  instance_type            = var.instance_type
+  subnet_id                = module.network.public_subnet_id
+  security_group_id        = module.network.api_security_group_id
+  permissions_boundary_arn = local.permissions_boundary_arn
+  backup_bucket            = local.state_bucket
+  dokploy_version          = var.dokploy_version
+  mail_domains             = concat([var.domain], var.extra_domains)
 
   # No swap: a page can hold a hetu or the HMAC key, and the file outlives the
   # process that let go of it (rule 1). The t4g.medium's 4 GB stands in for it

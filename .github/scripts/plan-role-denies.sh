@@ -67,6 +67,14 @@ probe() {
       end=$(date -u +%s)
       aws logs start-query --log-group-name "/$none" --start-time $((end - 300)) --end-time "$end" \
         --query-string 'fields @timestamp | limit 1' ;;
+    logs:StartLiveTail)
+      # A group that does not exist, so that an allowed call ends at once.
+      aws logs start-live-tail --log-group-identifiers "arn:aws:logs:eu-central-1:$account:log-group:/$none" ;;
+    ses:GetSuppressedDestination)
+      aws sesv2 get-suppressed-destination --email-address "$none@example.invalid" ;;
+    ses:ListSuppressedDestinations)
+      # A day before the account existed.
+      aws sesv2 list-suppressed-destinations --start-date 2020-01-01T00:00:00Z --end-date 2020-01-02T00:00:00Z ;;
     rds:DownloadDBLogFilePortion)
       aws rds download-db-log-file-portion --db-instance-identifier "$none" --log-file-name "$none" ;;
     cloudfront-keyvaluestore:Get\*)
