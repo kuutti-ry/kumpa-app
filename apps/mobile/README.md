@@ -22,6 +22,14 @@ Channels follow the deploy promotion (#8): a merge to `main` deploys the staging
 
 Phones, step by step (Android without a cable, the iPhone's registration and first build, the dev client against a Mac): `docs/runbooks/devices.md`.
 
+### iOS build image (#843)
+
+Every profile pins [Expo's Xcode 27.2 image](https://docs.expo.dev/build-reference/infrastructure/#ios-server-images) in `eas.json`. Expo SDK 57 defaults to Xcode 26, and App Store Connect requires the iOS 27 SDK or later from April 2027, including for TestFlight (ITMS-90725). Keep [`enableSceneSupport`](https://docs.expo.dev/versions/v57.0.0/sdk/build-properties/#enablescenesupport) on SDK 57 so the app launches on iOS 27.
+
+At the next Expo upgrade, remove the pins and the image check in `plugins/ios-build.test.js` if the default image meets Apple's requirement. SDK 58 includes scene support, so remove the opt-in then and keep the scene manifest test.
+
+An image change alone leaves the fingerprint unchanged. After merging, start `gh workflow run eas-build.yml --ref main -f profile=staging -f platform=ios`. Check the image under **Spin up build environment** in the EAS build log and confirm Apple processes the upload without ITMS-90725. On iOS 27 and an older supported iOS version, cold-start the same TestFlight build, sign in through the test bank and return to Kumpa, open an app link and tap a push notification.
+
 ### Installing the dev client
 
 Builds are listed on the project's builds page, https://expo.dev/accounts/kuutti/projects/kuutti/builds (an Expo account that is a member of the `kuutti` organisation is needed). If the repository variable `EAS_BUILDS_ISSUE` names an issue, the links are mirrored there too as sticky comments, one per profile.
