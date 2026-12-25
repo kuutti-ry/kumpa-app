@@ -1,12 +1,12 @@
 # ADR-079: The box replaces itself
 
-- Status: proposed (#741, the maintainer chose automatic replacement of one API and direct startup on 2026-12-25, implementation gated on staging, trials and acceptance open)
+- Status: accepted for single-server production replacement (#741, 2026-12-25). Activation requires separate protected infrastructure runs.
 - Date: 2026-12-02
 - Follows: ADR-078 (the database standby and two public subnets, amends §6 at cutover), TD-3 (one serving API), TD-4 (budget), TD-19 (parameter store and instance role), ADR-001 (recovery), ADR-046 (no production swap), ADR-048 and ADR-054 (Dokploy owner and backups), ADR-031 §9 (chat), ADR-070 (deployment), ADR-083 (staging boundary), #741, #191
 
 ## Context
 
-A lost server used to require restoring Dokploy, enrolling the owner and deploying with fresh keys. The maintainer chose to wait for a new server to boot, provided it can come back without a person. Keep the existing service until staging demonstrates this. The [rollout](../../infra/README.md#automatic-api-replacement-741) is off in both environments at this change.
+A lost server used to require restoring Dokploy, enrolling the owner and deploying with fresh keys. The maintainer chose to wait for a new server to boot, provided it can come back without a person. Keep the existing service until staging demonstrates this. The [rollout](../../infra/README.md#automatic-api-replacement-741) targets one production server. Staging remains on Dokploy. Check the applied phase before resuming releases.
 
 ## Decision
 
@@ -27,11 +27,11 @@ A lost server used to require restoring Dokploy, enrolling the owner and deployi
 ## Consequences
 
 - #741 estimates both environments at 147–152 USD per month before credits and VAT with Multi-AZ and a single production API. A permanent second production host would bring that estimate to 182–187 USD. Allow for metrics, traffic and temporary overlap during cutover. The proposed budget is 175 USD. The current alert budget stays at 150 USD.
-- Phone outage includes detection, capacity, cloud-init, package and image downloads, secrets, database recovery, leadership, IP movement, certificate issuance and reconnection. There is no measured AWS recovery time yet. Repeated fresh boots risk [certificate limits](https://letsencrypt.org/docs/rate-limits/#new-certificates-per-exact-set-of-identifiers). A healthy host can still be isolated from clients while it reaches RDS. The external probe alerts in that case.
+- Phone outage includes detection, capacity, cloud-init, package and image downloads, secrets, database recovery, leadership, IP movement, certificate issuance and reconnection. A controlled staging replacement cannot predict production failure detection or client recovery time. Repeated fresh boots risk [certificate limits](https://letsencrypt.org/docs/rate-limits/#new-certificates-per-exact-set-of-identifiers). A healthy host can still be isolated from clients while it reaches RDS. The external probe alerts in that case.
 - Chat reconnects and resumes by sequence. Retrying a send retains its client ID. As with a restart, transient limits, presence and push intervals reset. Measure these in the [trials](../runbooks/incident.md#recovery-trials-for-741), including the visible gap on phones. A restore from backup (#191) is a separate exercise.
 
 ## History
 
 - 2026-12-02: the outside engineer proposed a group of one on #741. The maintainer asked for a design.
 - 2026-12-23: merged as a proposal.
-- 2026-12-25: the maintainer chose direct startup, automatic replacement in either zone, a staging trial first and one running production API. The database standby is live. Host replacement and the optional warm path still need the cloud trial.
+- 2026-12-25: the maintainer chose direct startup, automatic replacement in either zone, a staging trial first and one running production API. The database standby is live. The production target pins the reviewed boot image and AMI. The optional warm path stays disabled.
