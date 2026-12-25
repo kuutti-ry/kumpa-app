@@ -38,6 +38,8 @@ param=arn:aws:ssm:$here:parameter/kuutti
 document=arn:aws:ssm:$here:document
 logs=arn:aws:logs:$here:log-group:/kuutti
 topic=arn:aws:sns:$here:kuutti
+queue=arn:aws:sqs:$here:kuutti
+config=arn:aws:ses:$here:configuration-set/kuutti
 alarm=arn:aws:cloudwatch:$here:alarm:kuutti
 db=arn:aws:rds:$here
 ec2=arn:aws:ec2:$here
@@ -158,6 +160,8 @@ ci-apply-staging|refuse|iam:PutRolePolicy iam:AttachRolePolicy iam:UpdateAssumeR
 ci-apply-staging|refuse|iam:PutRolePolicy iam:AttachRolePolicy iam:UpdateAssumeRolePolicy|$role-ci-apply-staging|$bounded-staging
 ci-apply-staging|refuse|iam:CreatePolicyVersion iam:SetDefaultPolicyVersion iam:DeletePolicy|$policy-boundary-staging|
 ci-apply-staging|refuse|ses:SendEmail|arn:aws:ses:$here:identity/kumpa.fi|ses:FromAddress=noreply@kumpa.fi
+ci-apply-staging|refuse|sqs:ReceiveMessage sqs:SendMessage sqs:SetQueueAttributes|$queue-prod-mail|
+ci-apply-staging|refuse|events:PutRule events:PutTargets|arn:aws:events:$here:rule/kuutti-staging-mail|
 ci-apply-staging|refuse|iam:CreateUser iam:CreateAccessKey|arn:aws:iam::$account:user/x|
 ci-apply-staging|refuse|iam:CreateRole|$role-x|$bounded-staging
 ci-apply-staging|refuse|organizations:LeaveOrganization|*|
@@ -176,8 +180,9 @@ boundary|refuse|sso:CreateAccountAssignment sso:PutInlinePolicyToPermissionSet i
 boundary|refuse|iam:PutRolePolicy iam:AttachRolePolicy|$role-ci-apply|
 boundary|allow|ssm:GetParameter|$param/prod/session-ttl|
 
-# The plan role, on what a call to Performance Insights does not tell apart.
+# Where a probe would be ambiguous or borrow an actual message.
 ci-plan|refuse|pi:GetDimensionKeyDetails pi:GetResourceMetrics pi:GetResourceMetadata pi:DescribeDimensionKeys|*|
+ci-plan|refuse|sqs:ReceiveMessage|$queue-prod-mail|
 
 # Staging's box: what the API and the box's scripts call, within the boundary.
 api-staging|allow|ssm:GetParameter ssm:GetParameters ssm:GetParametersByPath|$param/staging/session-ttl|
@@ -187,6 +192,9 @@ api-staging|allow|s3:GetObject s3:PutObject s3:DeleteObject|$media-staging-$acco
 api-staging|allow|s3:ListBucket|$media-staging-$account|s3:prefix=media/
 api-staging|allow|s3:PutObject|$state/dokploy-backup/staging/0|s3:x-amz-server-side-encryption=aws:kms
 api-staging|allow|ses:SendEmail|arn:aws:ses:$here:identity/kumpa.fi|ses:FromAddress=noreply@kumpa.fi ses:Recipients=nobody@kuutti.app,
+api-staging|allow|ses:SendEmail|$config-staging-mail|ses:FromAddress=noreply@kumpa.fi ses:Recipients=nobody@kuutti.app,
+api-staging|refuse|ses:SendEmail|$config-staging-mail|ses:FromAddress=noreply@kumpa.fi ses:Recipients=nobody@example.invalid,
+api-staging|allow|sqs:ReceiveMessage sqs:DeleteMessage|$queue-staging-mail|
 api-staging|allow|logs:CreateLogStream logs:PutLogEvents|$logs/staging/api:log-stream:0|
 api-staging|allow|logs:CreateLogStream logs:PutLogEvents|$logs/ssm-sessions:log-stream:0|
 api-staging|allow|cloudwatch:PutMetricData|*|cloudwatch:namespace=Kuutti/staging/box
@@ -205,6 +213,9 @@ boundary-staging|refuse|logs:PutLogEvents logs:CreateLogStream|$logs/prod/api:lo
 boundary-staging|refuse|logs:GetLogEvents logs:FilterLogEvents logs:PutMetricFilter|$logs/prod/api:*|
 boundary-staging|refuse|cloudwatch:PutMetricData|*|cloudwatch:namespace=Kuutti/prod/box
 boundary-staging|refuse|ses:SendEmail|arn:aws:ses:$here:identity/kumpa.fi|ses:FromAddress=hello@kumpa.fi
+boundary-staging|refuse|ses:SendEmail|$config-prod-mail|ses:FromAddress=noreply@kumpa.fi ses:Recipients=nobody@kuutti.app,
+boundary-staging|refuse|sqs:ReceiveMessage sqs:DeleteMessage sqs:SendMessage|$queue-prod-mail|
+boundary-staging|refuse|sqs:SendMessage sqs:SetQueueAttributes|$queue-staging-mail|
 boundary-staging|refuse|kms:Decrypt|arn:aws:kms:$here:key/0|kms:ViaService=secretsmanager.eu-central-1.amazonaws.com
 boundary-staging|refuse|iam:PutRolePolicy iam:PassRole sts:AssumeRole|$role-api-prod|iam:PassedToService=ec2.amazonaws.com
 boundary-staging|refuse|secretsmanager:GetSecretValue|arn:aws:secretsmanager:$here:secret:rds!db-0|

@@ -20,7 +20,11 @@ import {
   useLock,
   useSession,
 } from "@/features/identity";
-import { NotificationChoices, useNotificationsSummary } from "@/features/notifications";
+import {
+  InactivityMailChoice,
+  NotificationChoices,
+  useNotificationsSummary,
+} from "@/features/notifications";
 import { ConfirmLeaveDialog, useConfirmLeave } from "@/features/profile";
 import { Invitations, useInvitationsSummary } from "@/features/rewards";
 import { buildInfo } from "@/lib/build";
@@ -266,7 +270,13 @@ export function SettingsScreen() {
                   mark: notifications.alert ? ALERT : undefined,
                 },
                 {
-                  ...holding("email", <EmailCard inRow onStored={email.stored} />),
+                  ...holding(
+                    "email",
+                    <>
+                      <EmailCard inRow onStored={email.stored} />
+                      <InactivityMailChoice />
+                    </>,
+                  ),
                   title: t("settings.email.label"),
                   summary: email.summary,
                   value: email.summary,

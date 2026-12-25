@@ -44,6 +44,7 @@ iso() { date -u -d "@$1" +%FT%TZ 2>/dev/null || date -u -r "$1" +%FT%TZ; }
 unprobed() {
   case "$1" in
     kms:Decrypt) echo "the step before asks to decrypt the canary parameter" ;;
+    sqs:ReceiveMessage) echo "an allowed read would hide a real feedback message from the API, so apply-roles.sh asks IAM's simulator" ;;
     logs:GetQueryResults) echo "Logs answers an unknown query id as invalid before it asks IAM, a known one would hand out its results, and StartQuery, denied in the same statement, cannot make one" ;;
     rds:DownloadCompleteDBLogFile) echo "a REST call the CLI does not make, denied in the same statement" ;;
     cloudfront-keyvaluestore:List\*) echo "ListKeys would hand out the store's values if it were allowed, and no store without values is there to aim at; GetKey shows the statement in force" ;;

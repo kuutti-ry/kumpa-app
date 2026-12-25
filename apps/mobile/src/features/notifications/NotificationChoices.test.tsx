@@ -3,8 +3,10 @@ import { useLocales } from "expo-localization";
 import * as Notifications from "expo-notifications";
 import { clearSession, saveSession } from "@/lib/session";
 import { noProblems } from "@/test/a11y";
+import { deferred } from "@/test/deferred";
 import { FAILED_TO_LOAD } from "@/test/failed";
 import { renderWithTheme } from "@/test/render";
+import { InactivityMailChoice } from "./InactivityMailChoice";
 import { NotificationChoices } from "./NotificationChoices";
 
 // What a person may be notified of (#176, ADR-032): what this phone's answer
@@ -63,6 +65,84 @@ beforeEach(async () => {
     accessExpiresAt: "2030-01-01T00:15:00.000Z",
     refreshToken: `${token("family")}.${token("refresh")}`,
     refreshExpiresAt: "2030-04-01T00:00:00.000Z",
+  });
+});
+
+describe("InactivityMailChoice", () => {
+  const label = "E-mail reminder";
+  const control = () => screen.getByRole("switch", { name: label });
+
+  it.each([
+    [
+      "fi-FI",
+      "Yksi muistutus",
+      "Jos et käytä Kumpa-sovellusta 120 päivään, lähetämme muistutuksen vahvistamaasi osoitteeseen. Saat vain yhden muistutuksen tiliä kohden.",
+    ],
+    [
+      "sv-FI",
+      "Påminnelse via e-post",
+      "Om du inte har använt Kumpa på 120 dagar skickar vi en påminnelse till din bekräftade e-postadress. Du får bara en påminnelse per konto.",
+    ],
+  ])(
+    "shows the current interval and the address requirement in %s",
+    async (languageTag, name, hint) => {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
+      api(() => json({ enabled: true, days: 120 }));
+      await renderWithTheme(<InactivityMailChoice />);
+      expect(await screen.findByRole("switch", { name })).toBeChecked();
+      expect(screen.getByText(hint)).toBeTruthy();
+      noProblems();
+    },
+  );
+
+  it("waits for the server to accept an opt-in and lets the person turn it off again", async () => {
+    const read = deferred<Response>();
+    const save = deferred<Response>();
+    const seen = api(({ method, body }) => {
+      if (method === "GET") return read.promise;
+      if ((body as { enabled: boolean }).enabled) return save.promise;
+      return json({ enabled: false, days: 90 });
+    });
+    await renderWithTheme(<InactivityMailChoice />);
+    expect(screen.getByText("Loading…")).toBeTruthy();
+    expect(screen.queryByRole("switch")).toBeNull();
+    await act(async () => read.resolve(json({ enabled: false, days: 90 })));
+    expect(control()).not.toBeChecked();
+    await fireEvent.press(screen.getByText(label));
+    expect(control()).toBeDisabled();
+    expect(control()).not.toBeChecked();
+    await fireEvent.press(screen.getByText(label));
+    await act(async () => save.resolve(json({ enabled: true, days: 90 })));
+    expect(control()).toBeChecked();
+    await fireEvent.press(control());
+    expect(control()).not.toBeChecked();
+    expect(seen.map((request) => request.body)).toEqual([
+      null,
+      { enabled: true },
+      { enabled: false },
+    ]);
+    noProblems();
+  });
+
+  it("offers a retry on a failed read and keeps the last saved choice after a failed change", async () => {
+    let first = true;
+    api(({ method }) => {
+      if (first || method === "PUT") {
+        first = false;
+        return json({}, 500);
+      }
+      return json({ enabled: true, days: 90 });
+    });
+    await renderWithTheme(<InactivityMailChoice />);
+    expect(await screen.findByText(FAILED_TO_LOAD)).toBeTruthy();
+    expect(screen.queryByRole("switch")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("switch", { name: label })).toBeChecked();
+    await fireEvent.press(control());
+    expect(await screen.findByText("That didn’t work. Try again.")).toBeTruthy();
+    expect(control()).toBeChecked();
+    expect(control()).toBeEnabled();
+    noProblems();
   });
 });
 

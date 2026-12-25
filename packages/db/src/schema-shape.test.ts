@@ -66,8 +66,10 @@ describe("the tables", () => {
       // "Löysin hänet": a count by day and reason, naming nobody (#83, ADR-040).
       "found_them_count",
       "identity",
+      "inactivity_mail",
       // An invitation, and the units it earned its two (#107, #503, ADR-044).
       "invitation",
+      "mail_suppression",
       "matching_config",
       "message",
       "moderator_roles",
@@ -98,13 +100,17 @@ describe("the tables", () => {
     ]);
   });
 
-  it("each have one uuid primary key, but the counter, whose one row a constant keys (#607)", () => {
+  it("have one uuid key except the single counter and the address digest (#196)", () => {
+    const exceptions = new Map([
+      ["pond_counter", "boolean"],
+      ["mail_suppression", "text"],
+    ]);
     for (const table of tables) {
       const keys = table.columns.filter((column) => column.primary);
       expect(
         keys.map((column) => column.getSQLType()),
         table.name,
-      ).toEqual([table.name === "pond_counter" ? "boolean" : "uuid"]);
+      ).toEqual([exceptions.get(table.name) ?? "uuid"]);
       expect(table.primaryKeys, table.name).toEqual([]);
     }
   });
@@ -242,6 +248,7 @@ describe("the foreign keys", () => {
       "email_code",
       "email_send",
       "feedback",
+      "inactivity_mail",
       // The inviter and the redeemer of an invitation (#107): at either's
       // erasure the row goes, or that side's link is cut to null.
       "invitation",

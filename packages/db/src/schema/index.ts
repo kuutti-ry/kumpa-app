@@ -56,6 +56,8 @@ export {
 } from "./media.ts";
 export {
   announcement,
+  inactivityMail,
+  mailSuppression,
   notice,
   noticeKind,
   notificationKind,

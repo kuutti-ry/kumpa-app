@@ -8,6 +8,7 @@ apps/mobile/src/features/identity/SignInScreen.tsx
 apps/api/src/identity/account-routes.ts
 apps/api/src/identity/erasure.ts
 apps/api/src/identity/export.ts
+apps/api/src/notifications/inactivity.ts
 apps/api/src/identity/registration.ts
 apps/api/src/media/erasure.ts
 apps/api/src/safety/reports.ts
@@ -36,9 +37,9 @@ flowchart TB
     s18(["A new account, with nothing of the old one"])
   end
   subgraph api["The API"]
-    s6["Deletes in one go everything that is only the person's"]
+    s6["Deletes personal records including the reminder and unsubscribe choices"]
     s8["Keeps an empty account row and starts the cooldown on the identity"]
-    s9["Keeps what others need: their copy of conversations, reports, blocks, open bans, the anonymous counts"]
+    s9["Keeps required records, including unlinked e-mail suppression fingerprints"]
     s10["Removes the photo files that no other account holds"]
     s16{"Cooldown over?"}
   end
@@ -75,10 +76,10 @@ flowchart TB
 3. The app asks "Delete your account?" It explains that confirming permanently removes the profile, photos, matches and contacts. Recipients can still read messages under “Deleted user”. The confirmation explains why some data is kept temporarily and how many days the person must wait to create a new account.
 4. The person chooses "Keep my account" (5) or "Delete account" (6).
 5. The question closes and nothing is deleted.
-6. The app says "Deleting your account…". In one go, the API deletes everything that is only the person's: every session and sign-in under way, with each phone's registration for notifications; the photos with the log of their fetches and the cards the person was shown; the photo check's notes; the profile, the answers and the deal-breakers; whom they seek and the ages; the consents; the record of the people they went through in People and their places on other people's, others' likes on them included; the stars they put and those put on them; the e-mail and its codes; the copies of their data they took; the feedback they sent; the contacts kept to share; the notification choices and notices; the sanctions except an open ban or suspension; and the invitations still open and the rewards they earned. Their conversations close. If anything fails, nothing is deleted (7); otherwise 8.
+6. The app says "Deleting your account…". In one go, the API deletes everything that is only the person's: every session and sign-in under way, with each phone's registration for notifications; the photos with the log of their fetches and the cards the person was shown; the photo check's notes; the profile, the answers and the deal-breakers; whom they seek and the ages; the consents; the record of the people they went through in People and their places on other people's, others' likes on them included; the stars they put and those put on them; the e-mail, its codes, the reminder choice and dates and the unsubscribe secrets; the copies of their data they took; the feedback they sent; the contacts kept to share; the notification choices and notices; the sanctions except an open ban or suspension; and the invitations still open and the rewards they earned. Their conversations close. If anything fails, nothing is deleted (7); otherwise 8.
 7. The app says "The deletion did not go through. Try again." The person stays signed in.
 8. The account row stays as a tombstone with nothing personal on it: no year and month of birth, no gender, no home, no e-mail, no answer to "I found someone", no state kept aside for a break. The identity, which knows the person only by a code that cannot be turned back into them, counts one more deletion and starts the cooldown ([ADR-007](../adr/007-erasure-and-export.md) §2; the register's [Break and erasure](../decisions.md#break-and-erasure) rows).
-9. What others need, or the rules keep, stays, each for its own time ([Retention](../decisions.md#retention) rows): the other person's copy of each conversation; the reports the person filed and those filed about them; the blocks either way, on the two identities; an open ban or suspension, on the identity; an invitation somebody redeemed, for its redeemer, without the person; the anonymous count of people who found someone; the audit log; and a moderator's role, if the person had one.
+9. What others need, or the rules keep, stays, each for its own time ([Retention](../decisions.md#retention) rows): the other person's copy of each conversation; the reports the person filed and those filed about them; the blocks either way, on the two identities; an open ban or suspension, on the identity; an invitation somebody redeemed, for its redeemer, without the person; the anonymous count of people who found someone; the audit log; and a moderator's role, if the person had one. A permanent bounce or complaint leaves a fingerprint of the address on the suppression list, with no link to the account.
 10. After the rows, the API removes the photo files that no remaining row holds, so a picture another account also uploaded stays for them.
 11. The app signs the phone out to the sign-in screen. Every other device is signed out at its next request, since every session is gone.
 12. Somebody the person was talking to reads "This person deleted their account." and every message they could read before, under "Deleted user", and no longer the parts either like named. The conversation is closed, so they cannot write, and a photo the person sent reads "Photo removed" ([Chat](chat.md)).
@@ -113,7 +114,7 @@ flowchart TB
   end
   subgraph api["The API"]
     s25{"A copy left this Finnish day, within exports_per_day?"}
-    s27["Records the copy and builds one zip: the document and the photos at full size"]
+    s27["Records the copy and builds one zip with the document, including the reminder choice, and full-size photos"]
   end
   s19 --> s20
   s20 -->|"Android"| s21
@@ -141,7 +142,7 @@ flowchart TB
 24. The app says "Preparing your data…" and asks the API for the file.
 25. The API counts the copies the person took this Finnish day. Fewer than `exports_per_day`: 27. Otherwise: 26.
 26. The app says "You’ve reached today’s limit. Try again after midnight." Nothing is built.
-27. The API records the copy and builds one zip, named in the person's language and with nothing about them in its name: a document with everything Kuutti holds about them (below), and beside it the full-size file of each of their profile photos and of the newest photos they sent in conversations. Each photo read is written to the person's log of photo fetches, as any look at a photo is; a profile photo's read counts toward the day's `photo_fetches_per_day` like any other, but is never refused. The copy is counted first, so the document lists it with the earlier ones, and given back if building fails (28). Otherwise: on an iPhone 29, on Android 32.
+27. The API records the copy and builds one zip, named in the person's language and with nothing about them in its name: a document with everything Kuutti holds about them (below), and beside it the full-size file of each of their profile photos and of the newest photos they sent in conversations. Each photo read is written to the person's log of photo fetches, as any look at a photo is; a profile photo's read counts toward the day's `photo_fetches_per_day` like any other, but is never refused. The copy is counted first, so the document lists it with the earlier ones, and given back if building fails (28). Otherwise: on an iPhone 29, on Android 32. The copy includes the [reminder](email.md#part-4-one-optional-reminder) choice, when it changed, the latest use kept from expired or ended sessions and when a reminder was attempted, where those times exist. Unsubscribe secrets and suppression fingerprints stay out.
 28. The app says "That didn’t work. Try again."
 29. On an iPhone the app writes the file to its own cache and hands it to the system's share sheet.
 30. The person saves the file, to Files for example, or sends it, or closes the sheet.
@@ -160,7 +161,7 @@ The document carries, in the person's language where there are words: the accoun
 - API: `POST /account/delete` and `GET /account/export` in [account-routes.ts](../../apps/api/src/identity/account-routes.ts); the erasure and the document in [erasure.ts](../../apps/api/src/identity/erasure.ts), the tombstone in [repo.ts](../../apps/api/src/identity/repo.ts), the zip and the day's copies in [export.ts](../../apps/api/src/identity/export.ts), the cooldown in [registration.ts](../../apps/api/src/identity/registration.ts) (the [identity slice](../../apps/api/src/identity/README.md)); the photos, their files and the night's sweep in [media/erasure.ts](../../apps/api/src/media/erasure.ts); the conversations' part in the [chat slice](../../apps/api/src/chat/README.md); the night's prune of reports in [reports.ts](../../apps/api/src/safety/reports.ts) (the [safety slice](../../apps/api/src/safety/README.md)); `exports_per_day` and `photo_fetches_per_day` in `matching_config` ([seed.ts](../../packages/db/src/seed.ts))
 - Spec: [erasure.feature](../../features/identity/erasure.feature), [re-registration.feature](../../features/identity/re-registration.feature) (the cooldown)
 - Maestro: [account-deletion.yaml](../../apps/mobile/e2e/flows/account-deletion.yaml), [data-export.yaml](../../apps/mobile/e2e/flows/data-export.yaml), [sign-in-refusals.yaml](../../apps/mobile/e2e/flows/sign-in-refusals.yaml) (a login inside the cooldown)
-- ADRs: [ADR-007](../adr/007-erasure-and-export.md) (§1 the erasure, §2 the tombstone and the cooldown, §3 the export; its History lists what each later change added to both halves), [ADR-030](../adr/030-reports-and-blocks.md) §8, [ADR-031](../adr/031-chat.md) §5, [ADR-024](../adr/024-sanctions.md) §8, [ADR-040](../adr/040-found-them.md), [ADR-044](../adr/044-invitations.md) §10, [ADR-055](../adr/055-push.md) §11, [ADR-061](../adr/061-one-home-no-ponds.md) §9, [ADR-064](../adr/064-a-star.md) §9
+- ADRs: [ADR-007](../adr/007-erasure-and-export.md) (§1 the erasure, §2 the tombstone and the cooldown, §3 the export; its History lists what each later change added to both halves), [ADR-030](../adr/030-reports-and-blocks.md) §8, [ADR-031](../adr/031-chat.md) §5, [ADR-024](../adr/024-sanctions.md) §8, [ADR-040](../adr/040-found-them.md), [ADR-044](../adr/044-invitations.md) §10, [ADR-055](../adr/055-push.md) §11, [ADR-061](../adr/061-one-home-no-ponds.md) §9, [ADR-064](../adr/064-a-star.md) §9, [ADR-084](../adr/084-mail-suppression-and-inactivity.md) (mail suppression and the opt-in reminder)
 - Rules: the register's [Break and erasure](../decisions.md#break-and-erasure) and [Retention](../decisions.md#retention) rows, and its [Limits](../decisions.md#limits) row on the copies a day
 
 ## History
@@ -191,3 +192,4 @@ The document carries, in the person's language where there are words: the accoun
 - 2026-11-17 (#695): each day in People in the document says when it began, and no longer when it was first opened or when nothing was left undecided.
 - 2026-11-26 (#463): the document says in words the part of a card each of the person's likes named, and a deletion takes the parts both likes named out of every conversation.
 - 2026-12-25 (#55): the deletion prompt explains what others can still see, and sign-in gives the earliest date for a new account.
+- 2026-12-25 (#196) Erasure clears reminder records and leaves unlinked suppression fingerprints. The export includes the choice and dates.

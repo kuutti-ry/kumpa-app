@@ -263,6 +263,7 @@ function anExport(): Record<string, unknown> {
     // The contacts the person keeps to share (#103).
     contacts: [{ kind: "phone", value: "+358401234567", updatedAt: at }],
     notifications: {
+      inactivityMail: { enabled: true, updatedAt: at, lastUseAt: null, attemptedAt: null },
       choices: [
         { kind: "message", enabled: false },
         { kind: "match", enabled: true },

@@ -4,7 +4,8 @@ Feature: An announcement tells everybody what they must know, once two admins ag
   service break or a change in the rules (#573, ADR-068). One admin writes it
   in English and Finnish, and in Swedish or not; another admin approves it,
   and only then does it go: a notice in the app to every account that is not
-  erased, an email to every confirmed address, and a push that says only that
+  erased, an email to each confirmed address outside the suppression list,
+  and a push that says only that
   there is an announcement, in the app's own words. A Swedish reader of one
   written without Swedish reads the English. The Announcements switch stops
   the push and the email, never the notice. Nothing takes it back once sent.
@@ -36,6 +37,11 @@ Feature: An announcement tells everybody what they must know, once two admins ag
     Given "A" confirmed an address and read the terms in Swedish, "B" confirmed one and switched announcements off, and "C" left theirs unconfirmed
     When an announcement written without Swedish is approved
     Then only "A" is mailed, in English, its title as the subject, no link in its words and its own unsubscribe in its headers
+
+  Scenario: Suppression stops the announcement email and leaves the push and notice alone
+    Given "A" has a phone and a confirmed address on the suppression list
+    When an admin checks the reach and another approves the announcement
+    Then the address is neither counted nor mailed and "A" gets the push and the notice
 
   Scenario: One click on an announcement email's Unsubscribe turns that person's announcements off
     Given "A" and "B" were each mailed an announcement

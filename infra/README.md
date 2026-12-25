@@ -13,7 +13,7 @@ Commands below use `tofu`. Terraform is command-compatible if you have it instea
 | `envs/staging`, `envs/prod` | one composition per environment: the modules plus the non-secret parameters | #7 |
 | `github/` | repository settings, branch protection, environments | not adopted; `gh api` below until the GitHub provider question is settled |
 
-Modules arrive with the work that needs them: network, compute and data (#7); observability (#11); media and delivery (#48, ADR-005); the moderation panel's host (#313, ADR-025). Mail needed no module: its SES identity belongs to the domain rather than an environment, so it went to the bootstrap, and each environment adds a statement to its instance role and a parameter (Mail, below; #385, ADR-043, TD-18). `scripts/` holds the one-time procedures that are deliberately not resources.
+Modules arrive with the work that needs them: network, compute and data (#7); observability (#11); media and delivery (#48, ADR-005); the moderation panel's host (#313, ADR-025). Mail uses the bootstrap for the domain identities and both environments’ feedback paths, and each environment for its role, alarms and sending switch (Mail, below, #385, #196, ADR-043, ADR-084, TD-18). `scripts/` holds the one-time procedures that are deliberately not resources.
 
 ## Account, once (console, maintainer only)
 
@@ -424,36 +424,34 @@ The owner script first holds the table and its two functions to the shape the mi
 
 A later migration that touches `audit_log` or one of its two functions would fail as `kuutti_app`, and with it the boot, with the migrations before it applied (ADR-075). The sequence for such a change is: `db-audit-owner.sh <env> release` (ownership back to `kuutti_app`), deploy, `db-audit-owner.sh <env>` again. The pull request that carries the migration says so in its body, and writes the new shape's hash into `db-audit-owner.sql`, which the owner test refuses until it does. Migration 0014, which made the prune, is one (#714).
 
-### Mail (#385, ADR-043)
+### Mail
 
-Kuutti sends one kind of message, the code that confirms the optional e-mail address, from `noreply@kumpa.fi` through SES (ADR-043 §1, §5; `noreply@kuutti.app` until 2026-12-24, ADR-072 §7). That address is an alias at the association's Google Workspace, so a reply reaches a person; the alarms mail `admin@kuutti.app`, a Workspace mailbox as well (`bootstrap/dns.tf`, #450). Three pieces, each in code:
+Kumpa sends through SES in eu-central-1 as `Kumpa <noreply@kumpa.fi>` (ADR-072 §7). The address is an alias at the association's Google Workspace, so a reply reaches a person. See ADR-043 and ADR-084 for who gets which message (#385, #196).
 
-- **The identity**, `bootstrap/mail.tf`, since it belongs to the domain and to no environment: `kuutti.app` as an SES identity in eu-central-1, the region the API's SES client uses (`S3_REGION`); Easy DKIM with 2048-bit keys that SES holds, signing every message as `d=kuutti.app`, through three CNAMEs `<token>._domainkey`; the custom MAIL FROM `mail.kuutti.app`, an MX to `feedback-smtp.eu-central-1.amazonses.com` and the SPF `v=spf1 include:amazonses.com -all`, where SES refuses to send while it cannot see that MX rather than fall back to `amazonses.com`; and the account's suppression list for bounces and complaints. The root's MX and SPF are the Workspace's, which SES does not need: its envelope is `mail.kuutti.app`. The reject DMARC holds for both senders (`bootstrap/dns.tf`), since each signs as `d=kuutti.app`, which aligns under `adkim=s`.
-- **The permission**, `modules/compute`, statement `SesSendAsNoreply`: `ses:SendEmail` on the identities of `mail_domains` alone, with `ses:FromAddress` equal to `noreply@` of one of them; on staging, also every recipient within its testers (`ses:Recipients`, Staging's testers, below). Since #703 the list is both of the hosts' domains (ADR-072), and since 2026-12-24 the API's `MAIL_FROM` is `Kumpa <noreply@kumpa.fi>`, its default (`apps/api/src/lib/config.ts`); a parameter `mail-from` would say otherwise.
-- **The switch**, the parameter `mail=ses` under `/kuutti/<env>/`, which the API reads as `MAIL` (ADR-043 §4). Without it a deployed API sends nothing and the code route answers 503 `mail_unavailable`.
+- **Domains.** `bootstrap/mail.tf` declares the identities `kumpa.fi` and `kuutti.app`. SES holds the 2048-bit Easy DKIM keys. Each zone has three DKIM CNAMEs, its own `mail.<domain>` MAIL FROM with MX to `feedback-smtp.eu-central-1.amazonses.com` and SPF `v=spf1 include:amazonses.com -all`. SES refuses to send if the MX fails. DKIM aligns with the From domain under the strict DMARC policy in `bootstrap/dns.tf`. Google Workspace keeps the root MX and SPF. The old identity stays until that name retires (ADR-072 §8).
+- **Permissions.** `modules/compute` grants `ses:SendEmail` on these domains and the environment's configuration set. `SesSendAsNoreply` limits `ses:FromAddress` to `noreply@` of either domain. On staging every recipient must also match `MAIL_TESTERS` (ADR-043 §6). Both environments share the account and its suppression list. AWS granted production access on 2026-12-24 at 50,000 messages a day and 14 a second.
+- **Feedback.** `bootstrap/mail-feedback.tf` creates a configuration set, an EventBridge rule and an encrypted SQS queue named `kuutti-<env>-mail` for each of `staging` and `prod`. The [SES destination](https://docs.aws.amazon.com/ses/latest/dg/event-publishing-add-event-destination-eventbridge.html) publishes bounces and complaints to the shared default bus. Its events can contain addresses and headers, including unsubscribe secrets. Keep its rules and targets in the bootstrap, beyond staging's apply role. Never archive or log these events.
+- **Parameters.** Under `/kuutti/<env>/`, the environment writes `mail=ses` and the bootstrap writes `mail-feedback-queue-url` after the target is ready. The API reads them at boot as `MAIL` and `MAIL_FEEDBACK_QUEUE_URL`. A deployed API missing either sends nothing. A code request then answers 503 `mail_unavailable`.
 
-`kumpa.fi` is a second identity of the same shape in `bootstrap/mail.tf` (#703, ADR-072): Easy DKIM as `d=kumpa.fi`, the MAIL FROM `mail.kumpa.fi` with its MX and SPF, in the `kumpa.fi` zone. Since 2026-12-24 every message leaves through it: `MAIL_FROM` is `Kumpa <noreply@kumpa.fi>`, an alias at the Workspace as the first address is, so that a reply reaches a person. The `kuutti.app` identity stays until that name retires (ADR-072 §8).
+**Rollout for the maintainer**
 
-Staging and production are one account in one region, so they share the identities, the suppression list and production access: AWS grants it per account and region, and granted it on 2026-12-24 (50,000 messages a day, 14 a second), so staging left the sandbox with production. SES bills 0.10 USD a thousand messages; the codes are a few a day.
-
-In this order, maintainer only:
-
-1. **The bootstrap.** CI never applies it, since it owns the CI roles. The plan adds the identity, its MAIL FROM, the suppression attributes and five records. After #450 it also moves the root's MX and TXT to `root_mx` and `root_txt`, imports Google's DKIM key (`google_dkim`) and adds the CAA's `iodef`, all without changing a mail record. Read it whole first: it may also hold other changes merged since the last apply.
+1. Before merging, review and apply the whole bootstrap plan from `infra/bootstrap`. It includes the two feedback paths, the staging role boundary, and the restrictions on CI and human access. Check unrelated pending changes first. CI tests the mail route with a mock provider and leaves the real bootstrap to the maintainer.
 
    ```sh
-   cd infra/bootstrap
    tofu plan
    tofu apply
    ```
 
-2. **Verification.** SES looks for the DKIM records and the MX by itself, usually within minutes; AWS gives it up to 72 hours. Ready when this prints `True SUCCESS SUCCESS`:
+2. Check both identities. Each must return `True SUCCESS SUCCESS`.
 
    ```sh
-   aws sesv2 get-email-identity --email-identity kuutti.app \
-     --query '[VerifiedForSendingStatus, DkimAttributes.Status, MailFromAttributes.MailFromDomainStatus]' --output text
+   for domain in kumpa.fi kuutti.app; do
+     aws sesv2 get-email-identity --email-identity "$domain" \
+       --query '[VerifiedForSendingStatus, DkimAttributes.Status, MailFromAttributes.MailFromDomainStatus]' --output text
+   done
    ```
 
-3. **The environments.** Merging applies `envs/staging` (the statement and the parameter), and the deploy after it reads `MAIL=ses` at boot; production follows at its next release tag. A send before step 2 is done answers 503 `mail_unavailable`, writes nothing, and logs `email code not sent` with the SDK's error name: `MessageRejected` while the domain is unverified, `MailFromDomainNotVerifiedException` while its MAIL FROM is.
+3. Apply the environment's instance permissions and alarms before relying on mail there. Staging applies on merge. Production needs its infrastructure apply before deploying this API, including when using the deploy button. The Infra OIDC check simulates the live permissions and will fail until the bootstrap and staging's role have both changed. Run it again after both applies. Restart an API that booted before its queue parameter existed.
 
 **Out of the sandbox since 2026-12-24.** A new SES account delivers only to verified identities (an address, or any address of a verified domain), at most 200 messages a day and one a second, and refuses a code for anybody else (`MessageRejected`, answered 503). AWS granted this account production access on 2026-12-24, so SES delivers to any address, and whom an environment may mail is its role's. To try it on staging, list an address of your own in `MAIL_TESTERS` (Staging's testers, below); it needs no identity of its own any more. In a new account or region the sandbox stands again, and a tester's address is verified there for the while. It is a personal address, so it never enters the code; the identity is made and removed from your own session:
 
@@ -469,12 +467,11 @@ aws sesv2 send-email --from-email-address noreply@kumpa.fi --destination ToAddre
   --content 'Simple={Subject={Data=kuutti-mail-check},Body={Text={Data=delivery-check}}}'
 ```
 
-**The suppression list** keeps every address that bounced or complained, for staging and production alike, Kuutti's own included: SES then accepts each message to it and drops it, while the API logs `email code sent` and nothing arrives. A code sent to an alias before the alias exists does that (2026-10-25). Once the address receives again, take it off:
+**Suppression and recovery.** The configuration sets [inherit SES's account suppression](https://docs.aws.amazon.com/ses/latest/dg/sending-email-suppression-list-config-level.html) for hard bounces and complaints, including earlier ones. The [EventBridge rule](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-create-pattern-operators.html) matches every complaint or a bounce whose `bounce.bounceType` is `Permanent`. Transient and undetermined bounces, including [automatic replies](https://docs.aws.amazon.com/ses/latest/dg/monitoring-eventbridge.html), leave the address eligible. Each send has one recipient and a `suppression` tag containing the lowercase address's SHA-256 digest. The rule checks the account, region, source, configuration set and event type. Only the digest and event type enter the queue. Only the matching API role may receive and delete them. The API stores only the digest in `mail_suppression`, then acknowledges the message. Replaying a delivery is safe. Erasure keeps the digest and leaves SES's list intact.
 
-```sh
-aws sesv2 list-suppressed-destinations
-aws sesv2 delete-suppressed-destination --email-address <address>
-```
+- `kuutti-<env>-mail-feedback-failed` means EventBridge exhausted delivery to SQS. Check the target ARN, transformer and queue policy in `bootstrap/mail-feedback.tf`. The original event cannot be replayed from Kumpa. Treat this as a possible gap in the local list. Leave SES suppression enabled.
+- `kuutti-<env>-mail-feedback-waiting` means the queue held waiting or in-flight messages in each of five consecutive minutes. Check the API for `mail feedback failed` or `invalid mail feedback`, the deployed permissions and the database. Keep the queue intact and recover the consumer within the 14-day retention period.
+- **Staging check.** Temporarily add three fresh [SES simulator](https://docs.aws.amazon.com/ses/latest/dg/send-an-email-from-console.html) addresses to the existing testers, for example `bounce+check1@simulator.amazonses.com`, `complaint+check1@simulator.amazonses.com` and `ooto+check1@simulator.amazonses.com`. Apply staging and request a code at each in the app. Expect a `mail suppressed` log entry for the permanent bounce and the complaint only, without an address or digest. Duplicate events can repeat the log entry. Another code request should return 503 `mail_unavailable` for the first two and succeed for the automatic reply (`ooto`). Restore the original testers and reapply staging. Use fresh labels next time because the hashes remain.
 
 **Staging's testers.** Every account on staging is one of Telia's test persons, whose credentials are published (`docs/vendors/telia.md`), so anybody could have staging send codes to addresses of their choosing, and their complaints would count against the reputation and the suppression list production shares. Staging's role therefore mails only the addresses of its variable `mail_recipients` (ADR-043 §6), which CI fills from the repository variable `MAIL_TESTERS`, a JSON list; a pattern such as `*@example.fi` takes a whole domain. Unset, the list is `noreply@kuutti.app` and `noreply@kumpa.fi`, the senders (ADR-072): staging mails those addresses only, and a code asked for any other is answered 503 `mail_unavailable` (the log line says `AccessDeniedException`). Since 2026-10-25 the list is `["*@kuutti.app"]` (ADR-043 Open 7), which shows no tester's address; its ceiling is that anybody on staging can ask for codes to made-up addresses of the domain, whose bounces count against the reputation and the suppression list production shares (#196). To let testers in, set the list, then apply staging by re-running `main`'s latest infra run (GitHub re-runs a run for 30 days; past that, the next merge under `infra/` applies it):
 
@@ -495,7 +492,7 @@ aws sesv2 put-account-details --production-access-enabled --mail-type TRANSACTIO
 aws sesv2 get-account --query '[ProductionAccessEnabled, SendQuota]'   # once granted: true, and a quota above 200 a day
 ```
 
-What AWS asks, and what is true here (ADR-043 Open 5): what is sent (one plain-text message with a six-digit code, when a person asks to confirm the address they typed in the app; at most `email_codes_per_day`, five, a Finnish day per account; to a confirmed address also an announcement to everybody that two admins approved, while its person's switch for it is on, and the statement of a sanction staff applied to its account, ADR-068 §5 and ADR-073 §4); how the addresses are collected (each person types their own, optionally; none is bought, and none is a login); how bounces and complaints are handled (SES's account-level suppression list records every hard bounce and complaint and delivers nothing more to that address, `bootstrap/mail.tf`; #196 adds the events and Kuutti's own list); how a person stops it (removing the address in the app; announcements by their switch in Settings, or by the one-click Unsubscribe every announcement e-mail carries in its headers, RFC 8058, #196; a sanction's statement is about the person's own account and goes whatever the switches say; an unconfirmed address receives nothing but its confirmation); and the volume, a few messages a day, and on the rare day of an announcement one to every confirmed address.
+For the request, describe the optional addresses people enter in the app. A six-digit confirmation code is available up to five times per account per Finnish day (`email_codes_per_day`). A confirmed address can receive a service announcement approved by two admins, a statement about a sanction on that account and a single reminder after inactivity. Announcements and reminders have separate switches and one-click unsubscribe. Reminders require opt-in. The sanction statement is a service message independent of those switches (ADR-073 §4). Removing the address stops all mail. Describe both suppression lists above. Volume is a few messages on an ordinary day and up to one per eligible address for a rare announcement.
 
 Staging's personas have no address and stay unconfirmed (ADR-043 §6): one-time addresses under `kuutti.app` would need SES receiving, an MX and a receipt rule, to read their codes, for one card on the demo.
 

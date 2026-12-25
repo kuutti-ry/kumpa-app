@@ -5,6 +5,7 @@ import { type AccountEmailResponse, EMAIL_CODE_LENGTH } from "@kuutti/schema";
 import { AppError, noLiveAccount } from "../lib/errors.ts";
 import type { Logger } from "../lib/logger.ts";
 import { type Mailer, MailFailed } from "../lib/mail.ts";
+import { isMailSuppressed } from "../lib/mail-suppression.ts";
 import { matchingConfigNumbers } from "../lib/matching-config.ts";
 import { dayWindow, secondsUntil } from "../media/index.ts";
 import * as repo from "./repo.ts";
@@ -134,6 +135,11 @@ export async function sendEmailCode(
         limit,
       });
       if (!recorded.recorded) return { kind: "budget" as const, used: recorded.used };
+      // Check the locked address just before sending. Roll back the code and
+      // its count with the same answer a failed send gives (#196).
+      if (await isMailSuppressed(tx, state.email)) {
+        throw new AppError(503, "mail_unavailable", "The code could not be sent");
+      }
       await mailer.send({
         to: state.email,
         subject: t("mail.emailCode.subject"),

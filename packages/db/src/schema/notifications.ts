@@ -201,3 +201,27 @@ export const unsubscribeToken = pgTable("unsubscribe_token", {
   token: text("token").notNull().unique(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+// A bounce or complaint outlives every account sharing the address (ADR-084).
+// The digest is the entire record. No address, foreign key, event or timestamp.
+export const mailSuppression = pgTable(
+  "mail_suppression",
+  {
+    addressHash: text("address_hash").primaryKey(),
+  },
+  (table) => [check("mail_suppression_hash_check", sql`${table.addressHash} ~ '^[0-9a-f]{64}$'`)],
+);
+
+// An absent row means off. A claim survives later switches and changes of
+// address, so there is at most one reminder per account. Erasure deletes it.
+export const inactivityMail = pgTable("inactivity_mail", {
+  accountId: uuid("account_id")
+    .primaryKey()
+    .references(() => account.id),
+  enabled: boolean("enabled").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  // Only for pending reminders, when the last use would disappear in the sweep.
+  lastUseAt: timestamp("last_use_at", { withTimezone: true }),
+  attemptedAt: timestamp("attempted_at", { withTimezone: true }),
+  unsubscribeHash: text("unsubscribe_hash").unique(),
+});
