@@ -24,7 +24,7 @@ How a person steps away from Kuutti for a while without deleting anything: their
 ```mermaid
 flowchart TB
   accTitle: Taking a break
-  accDescr: The person starts a break from Your account after turning on the switch that says they understand it. The API hides the account, signs out every device and deletes nothing. Meanwhile nobody meets their card, their conversations wait, the clocks run on, and an announcement still reaches a confirmed address. Their next bank login brings the account back, and the app says welcome back.
+  accDescr: The person starts a break from Your account after turning on the switch that says they understand it. The API hides the account, signs out every device and deletes nothing. Meanwhile nobody meets their card, their conversations wait, the clocks run on, and announcements can still reach a confirmed address. No inactivity reminder goes during a break. Their next bank login brings the account back, and the app says welcome back.
   subgraph person["The person"]
     s1(["Opens Your account in Settings"])
     s2["Chooses Take a break"]
@@ -44,7 +44,7 @@ flowchart TB
     s9["Ends every session of the account, and with each its phone's registration for notifications"]
     s10["Deletes nothing: profile, photos, answers, consents, e-mail, likes and Later lists stay"]
     s14{{"A like waiting for the person runs out once like_expiry_days have passed"}}
-    s16["E-mails an announcement made meanwhile to a confirmed address, and keeps its notice for the return"]
+    s16["Skips reminders and keeps announcement notices for the return, with e-mail where eligible"]
     s18["Brings the account back to the state it had"]
   end
   subgraph other["The other person"]
@@ -91,7 +91,7 @@ flowchart TB
 13. Somebody the person matched with keeps the conversation, with the person's name but without their photo, and can still write; the messages wait for the person's return, pushed to nobody, since the person has no session.
 14. The clocks run on as at any other time: a like waiting for the person runs out once `like_expiry_days` have passed since it was given.
 15. The night moves a conversation silent for `silent_match_archive_days` to Archived, the person's as anybody's ([Chat](chat.md)). Writing in it brings it back.
-16. An announcement to everybody made meanwhile is e-mailed to the person's confirmed address while their Announcements switch is on, and its notice waits on home until they are back ([Announcements](announcements.md#part-3-everybody-is-told)).
+16. An announcement to everybody made meanwhile is e-mailed to the person's confirmed address while their Announcements switch is on and the address is outside the suppression list, and its notice waits on home until they are back ([Announcements](announcements.md#part-3-everybody-is-told)). No [e-mail reminder](email.md#part-4-one-optional-reminder) goes during a break.
 17. Whenever they want, the person signs in with their bank again, as in [Signing in](sign-in.md#part-1-signing-in). There is no waiting time: a break may end a minute after it began.
 18. The API sees the break and brings the account back to the state it had before it.
 19. The app goes home, which says once "Welcome back. Your profile is visible again."; someone who had not finished their profile lands on the step they left. The person's card is in People again from the next read, and People opens for them again, while matching is open for them ([People on Kumpa](people-on-kuutti.md#part-2-an-admin-opens-or-closes-matching)).
@@ -102,7 +102,7 @@ flowchart TB
 - API: `POST /account/pause` in [account-routes.ts](../../apps/api/src/identity/account-routes.ts), the break and its end in [pause.ts](../../apps/api/src/identity/pause.ts), the bank login that ends it in [login.ts](../../apps/api/src/identity/login.ts) (the [identity slice](../../apps/api/src/identity/README.md)); who is in the pool in [pool.ts](../../apps/api/src/jobs/pool.ts), the Starred list in [stars.ts](../../apps/api/src/jobs/stars.ts), the card refused in [card.ts](../../apps/api/src/profile/card.ts), the archive in [archive.ts](../../apps/api/src/chat/archive.ts); a push only to a phone whose session is live, [push.ts](../../apps/api/src/notifications/push.ts); an announcement's e-mail, [announcements.ts](../../apps/api/src/notifications/announcements.ts)
 - Spec: [pause.feature](../../features/identity/pause.feature); "A break stops no clock" in [conversations.feature](../../features/chat/conversations.feature); the paused person no card in anybody's queue in [opening.feature](../../features/pond/opening.feature), left out of the count in [counter.feature](../../features/pond/counter.feature), and out of Starred until back in [stars.feature](../../features/matching/stars.feature)
 - Maestro: [take-a-break.yaml](../../apps/mobile/e2e/flows/take-a-break.yaml)
-- ADRs: [ADR-022](../adr/022-taking-a-break.md), [ADR-060](../adr/060-no-waiting-at-the-pond.md) §3 (who matching is open for), [ADR-013](../adr/013-waitlist-counter.md) §2 (who is counted), [ADR-064](../adr/064-a-star.md) (a paused person's stars wait), [ADR-031](../adr/031-chat.md) §8 (the archive), [ADR-055](../adr/055-push.md) (a token goes with its session)
+- ADRs: [ADR-022](../adr/022-taking-a-break.md), [ADR-060](../adr/060-no-waiting-at-the-pond.md) §3 (who matching is open for), [ADR-013](../adr/013-waitlist-counter.md) §2 (who is counted), [ADR-064](../adr/064-a-star.md) (a paused person's stars wait), [ADR-031](../adr/031-chat.md) §8 (the archive), [ADR-055](../adr/055-push.md) (a token goes with its session), [ADR-084](../adr/084-mail-suppression-and-inactivity.md) (mail suppression and the opt-in reminder)
 - Rules: the register's [Break and erasure](../decisions.md#break-and-erasure) rows, with the clocks of its [Likes and fish](../decisions.md#likes-and-fish) and [Chat](../decisions.md#chat) rows
 
 ## History
@@ -126,3 +126,4 @@ flowchart TB
 - 2026-11-18 (#681): the star is the Later list, which Later puts people on: the person leaves it during a break and is back on it after.
 - 2026-11-19 (#681): opened again after a break, the signed-out app shows its first screen, with I already have an account, in the plain sign-in screen's place.
 - 2026-12-25 (#55): the screen explains who can see the profile during a break and how to come back.
+- 2026-12-25 (#196) A break pauses reminders. Suppression also applies to announcements during a break.

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Kuutti API",
-    "version": "0.150.2",
+    "version": "0.151.0",
     "description": "Free, non-commercial dating app for Finland. Every account is verified through a Finnish bank. Source: AGPL-3.0 with App Store exception."
   },
   "components": {
@@ -2241,6 +2241,35 @@
       "ExportedNotifications": {
         "type": "object",
         "properties": {
+          "inactivityMail": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "updatedAt": {
+                "type": "string",
+                "nullable": true,
+                "format": "date-time"
+              },
+              "lastUseAt": {
+                "type": "string",
+                "nullable": true,
+                "format": "date-time"
+              },
+              "attemptedAt": {
+                "type": "string",
+                "nullable": true,
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "enabled",
+              "updatedAt",
+              "lastUseAt",
+              "attemptedAt"
+            ]
+          },
           "choices": {
             "type": "array",
             "items": {
@@ -2276,6 +2305,7 @@
           }
         },
         "required": [
+          "inactivityMail",
           "choices",
           "notices"
         ]
@@ -4753,6 +4783,23 @@
           "enabled"
         ],
         "additionalProperties": false
+      },
+      "InactivityMailPreference": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          }
+        },
+        "required": [
+          "enabled",
+          "days"
+        ]
       },
       "Notices": {
         "type": "object",
@@ -10721,6 +10768,98 @@
           },
           "404": {
             "description": "not_found: the account was erased while the request was on its way.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/account/mail-preferences": {
+      "get": {
+        "summary": "The caller’s opt-in for one email after inactivity",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Whether the reminder is on and after how many days.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InactivityMailPreference"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated, session_expired or session_revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Choose whether to receive one inactivity email",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutNotificationChoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The reminder choice and its delay.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InactivityMailPreference"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "validation_failed: expected a boolean enabled and no other key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated, session_expired or session_revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: account erased during the request.",
             "content": {
               "application/json": {
                 "schema": {

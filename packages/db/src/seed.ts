@@ -83,6 +83,7 @@ export const MATCHING_CONFIG_V1 = {
   email_code_minutes: 30,
   email_code_attempts: 3,
   email_codes_per_day: 5,
+  inactivity_mail_days: 90,
   // #107, #503 (ADR-044 §4): what an invitation that counted earns its inviter and
   // the friend who used it, a fish each, the maintainer's of 29/10 and 31/10/2026,
   // 0 switching a side off; the unredeemed invitations a person may hold at once;

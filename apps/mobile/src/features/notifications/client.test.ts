@@ -1,5 +1,13 @@
 import { saveSession } from "@/lib/session";
-import { fetchChoices, fetchNotices, markNoticeRead, saveChoice, savePushToken } from "./client";
+import {
+  fetchChoices,
+  fetchMailPreference,
+  fetchNotices,
+  markNoticeRead,
+  saveChoice,
+  saveMailPreference,
+  savePushToken,
+} from "./client";
 
 // The notifications routes as the app calls them (#176, #102): methods, paths,
 // the body, the language a push token is registered in, the answers parsed,
@@ -54,6 +62,32 @@ beforeEach(async () => {
 });
 
 describe("the notifications client", () => {
+  it("reads and writes the reminder independently of the notification kinds", async () => {
+    const off = { enabled: false, days: 90 };
+    const on = { enabled: true, days: 120 };
+    const seen = answering(
+      json({ ...off, futureKey: true }),
+      json(on),
+      json({ enabled: "yes", days: 90 }),
+      json({ enabled: false }),
+      refusal("not_found", 404),
+      refusal("validation_failed", 400),
+    );
+    expect(await fetchMailPreference()).toEqual(off);
+    expect(await saveMailPreference(true)).toEqual(on);
+    expect(seen).toEqual([
+      { method: "GET", path: "/account/mail-preferences", body: null },
+      { method: "PUT", path: "/account/mail-preferences", body: { enabled: true } },
+    ]);
+    await expect(fetchMailPreference()).rejects.toThrow();
+    await expect(saveMailPreference(false)).rejects.toThrow();
+    await expect(fetchMailPreference()).rejects.toMatchObject({ status: 404, code: "not_found" });
+    await expect(saveMailPreference(false)).rejects.toMatchObject({
+      status: 400,
+      code: "validation_failed",
+    });
+  });
+
   it("reads and saves the choices, the kind in the path and the state in the body", async () => {
     const seen = answering(json(CHOICES), json(CHOICES), refusal("not_found", 404));
     expect(await fetchChoices()).toEqual(CHOICES);

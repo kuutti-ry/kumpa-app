@@ -4,9 +4,9 @@ name: Infra
 # environments on pull requests and on main with kuutti-ci-plan, the staging
 # apply with staging's own role, kuutti-ci-apply-staging, which may write on
 # staging alone (ADR-083): AWS_APPLY_ROLE_ARN is a variable of each GitHub
-# environment, and the job of an environment reads its own. The bootstrap is
-# not planned here: its inputs live in the maintainer's gitignored tfvars and
-# it is only ever applied by the maintainer, since it owns these roles.
+# environment, and the job of an environment reads its own. CI only tests the
+# bootstrap's mail route with a mock provider. The maintainer alone plans and
+# applies the real bootstrap, since it owns these roles.
 # The prod apply lives in infra-prod.yml: it runs on release tags, and a
 # release-time workflow must not share a cache with pull-request runs.
 
@@ -54,6 +54,12 @@ jobs:
           sed -n '/^provider "registry.opentofu.org\/hashicorp\/aws"/,$p' infra/envs/prod/.terraform.lock.hcl > infra/modules/failover/.terraform.lock.hcl
           tofu -chdir=infra/modules/failover init -backend=false -input=false -lockfile=readonly
           tofu -chdir=infra/modules/failover test
+      - name: Test the mail feedback route with a mock provider
+        working-directory: infra/bootstrap
+        run: |
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
+          tofu init -backend=false -lockfile=readonly -input=false -no-color
+          tofu test -filter=mail-feedback.tftest.hcl -no-color
       - name: Test the waitlist handler and CAPTCHA
         run: python3 -B -m unittest discover -s infra/envs/prod/waitlist -v
 

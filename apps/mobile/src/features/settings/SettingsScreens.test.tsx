@@ -86,6 +86,7 @@ beforeEach(async () => {
     if (url.pathname === "/account/email") {
       return json({ email: null, confirmed: false, codeExpiresAt: null });
     }
+    if (url.pathname === "/account/mail-preferences") return json({ enabled: false, days: 90 });
     if (url.pathname === "/contacts") return json({ contacts: [] });
     if (url.pathname === "/invitations") {
       return json({
@@ -690,7 +691,7 @@ describe("this device, under its row", () => {
     await saveSession(tokens);
     const answers = globalThis.fetch;
     let failing = true;
-    let answer = () => undefined as void;
+    let answer: () => void = () => undefined;
     const answered = new Promise<void>((resolve) => {
       answer = resolve;
     });
@@ -770,6 +771,12 @@ describe("the account's rows", () => {
     ).toBeTruthy();
     // The field's name is in sight, not only for a screen reader.
     expect(screen.getByText("E-mail address")).toBeTruthy();
+    expect(await screen.findByRole("switch", { name: "E-mail reminder" })).not.toBeChecked();
+    expect(
+      screen.getByText(
+        "If you don’t use Kumpa for 90 days, we’ll send a reminder to your confirmed e-mail address. Only one reminder per account.",
+      ),
+    ).toBeTruthy();
     noProblems();
   });
 

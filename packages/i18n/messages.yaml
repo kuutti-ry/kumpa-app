@@ -7051,6 +7051,18 @@ account.email.explain:
   fi: "Sähköpostiosoite on vapaaehtoinen. Se ei näy muille, eikä sillä voi kirjautua. Kun vahvistat osoitteen koodilla, saat siihen tiedotteet ja tiliäsi koskevat moderaattorien päätökset. Voit valita asetuksissa, haluatko ilmoituksia tiedotteista."
   sv: "Du väljer själv om du vill ange din e-postadress. Andra kan inte se den och du kan inte logga in med den. När du har bekräftat adressen med en kod får du information från Kumpa och beslut som gäller ditt konto via e-post. Under Aviseringar i inställningarna kan du välja bort informationsutskicken."
 
+account.email.reminder.label:
+  en: "E-mail reminder"
+  description: "Opt-in switch under E-mail in Settings for one reminder after a long absence (#196)."
+  fi: "Yksi muistutus"
+  sv: "Påminnelse via e-post"
+
+account.email.reminder.hint:
+  en: "If you don’t use Kumpa for {days, plural, one {# day} other {# days}}, we’ll send a reminder to your confirmed e-mail address. Only one reminder per account."
+  description: "What turning the reminder on allows (#196). The server sets {days}, the length of the absence. An unconfirmed address never gets a reminder."
+  fi: "Jos et käytä Kumpa-sovellusta {days, plural, one {# päivään} other {# päivään}}, lähetämme muistutuksen vahvistamaasi osoitteeseen. Saat vain yhden muistutuksen tiliä kohden."
+  sv: "Om du inte har använt Kumpa på {days, plural, one {# dag} other {# dagar}} skickar vi en påminnelse till din bekräftade e-postadress. Du får bara en påminnelse per konto."
+
 account.email.label:
   en: "E-mail address"
   description: "Label of the e-mail input (#148)."
@@ -7176,6 +7188,18 @@ mail.emailCode.ignore:
   description: "Second paragraph of the confirmation message (#385): it names nobody, since the address may be somebody else's, and asks nothing but to ignore it."
   fi: "Tämä osoite lisättiin Kumpa-sovellukseen yhteydenpitoa varten. Jos et lisännyt osoitetta itse, voit jättää tämän viestin huomiotta."
   sv: "Någon lade till den här adressen i Kumpa-appen för att hålla kontakten. Om det inte var du kan du bortse från det här meddelandet."
+
+mail.inactivity.subject:
+  en: "Your Kumpa account"
+  description: "Subject of the one reminder a person can ask to receive after a long absence (#196)."
+  fi: "Kumpa-tilisi"
+  sv: "Ditt Kumpa-konto"
+
+mail.inactivity.body:
+  en: "It’s been a while since you used Kumpa. You can return whenever you like. You can manage your email preferences in Settings."
+  description: "One reminder by e-mail after a long absence (#196). No names, deadlines or links."
+  fi: "Viime käynnistäsi Kumpa-sovelluksessa on jo aikaa. Voit palata milloin haluat. Asetuksista voit valita, mitä sähköpostia saat."
+  sv: "Det var ett tag sedan du använde Kumpa. Du kan komma tillbaka när du vill. I inställningarna kan du välja vilken e-post du vill få."
 
 mail.announcement.subject:
   en: "Kumpa: {title}"

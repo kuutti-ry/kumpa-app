@@ -354,6 +354,7 @@ describe("the choices and the notices in the export and the erasure", () => {
     expect((await read(ctx.app, a, notice?.id as string)).status).toBe(204);
     const exported = await exportOf(ctx.app, a.headers);
     expect(exported.notifications).toEqual({
+      inactivityMail: { enabled: false, updatedAt: null, lastUseAt: null, attemptedAt: null },
       choices: ALL_ON.map((c) => (c.kind === "message" ? { ...c, enabled: false } : c)),
       notices: [{ kind: "warning", at: notice?.at, readAt: expect.any(String) }],
     });

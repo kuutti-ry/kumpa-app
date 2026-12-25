@@ -7,6 +7,12 @@ apps/api/src/identity/oidc-broker.ts
 apps/api/src/identity/sessions.ts
 apps/api/src/lib/auth-middleware.ts
 apps/api/src/lib/push.ts
+apps/api/src/lib/mail.ts
+apps/api/src/lib/mail-feedback.ts
+apps/api/src/lib/mail-suppression.ts
+apps/api/src/notifications/inactivity.ts
+apps/api/src/notifications/unsubscribe.ts
+infra/bootstrap/mail-feedback.tf
 apps/api/src/notifications/push.ts
 apps/api/src/notifications/tokens.ts
 apps/api/src/pond/home.ts
@@ -22,14 +28,14 @@ infra/modules/data/
 infra/modules/media/
 -->
 
-Where a person's data lives, who can read it, and what crosses from one place to another: the phone, Telia, the box, the database and AWS's managed services. Part 1 follows the person's identity and the secrets that guard it; part 2 follows photos and what leaves the box for logs and error reports. It is written for a reviewer of a change to identity, uploads, signed URLs or infrastructure, and for the `security-reviewer` agent, as the map behind `docs/security-checklist.md` and its four surfaces: the OIDC exchange with Telia, the hetu HMAC, session tokens, and signed URL issuance. It draws rules 1 to 6 and 8, TD-1, ADR-001 (secrets are never resources), ADR-005 (media delivery), ADR-006 (the check, staff, the audit), ADR-008 (the exposure budget), ADR-017 (the Telia kit), ADR-025 (the panel's host and CORS), ADR-027 (the bound code), ADR-056 (attestation later), ADR-061 (the home) and ADR-062 (no ceiling on cards). What is drawn is staging's. [Deployment](deployment.md), part 5 covers production, which uses its own Telia client.
+Where a person's data lives, who can read it, and what crosses from one place to another: the phone, Telia, the box, the database and AWS's managed services. Part 1 follows the person's identity and the secrets that guard it; part 2 follows photos and what leaves the box for logs and error reports. Part 3 follows mail and delivery feedback. It is written for a reviewer of a change to identity, uploads, signed URLs or infrastructure, and for the `security-reviewer` agent, as the map behind `docs/security-checklist.md` and its four surfaces: the OIDC exchange with Telia, the hetu HMAC, session tokens, and signed URL issuance. It draws rules 1 to 6 and 8, TD-1, ADR-001 (secrets are never resources), ADR-005 (media delivery), ADR-006 (the check, staff, the audit), ADR-008 (the exposure budget), ADR-017 (the Telia kit), ADR-025 (the panel's host and CORS), ADR-027 (the bound code), ADR-056 (attestation later), ADR-061 (the home), ADR-062 (no ceiling on cards) and ADR-084 (mail). What is drawn is staging's. [Deployment](deployment.md), part 5 covers production, which uses its own Telia client.
 
 ## Part 1: the person's identity and the secrets
 
 ```mermaid
 flowchart TB
   accTitle: Data and trust boundaries, part 1: the person's identity and the secrets
-  accDescr: The hetu travels from the bank through Telia to the API's callback inside an ID token encrypted to Kuutti's key, server to server, and never through the phone. In the callback's memory it becomes an HMAC under a key read from SSM, a year and month of birth and an age, and is dropped. The database keeps the HMAC, the year and month and the last login's references, and only hashes of tokens and codes. It also keeps a person's one home, a place the API works out in memory from the postal code the app sends. The phone keeps its own session tokens and each sign-in's verifier in its secure store. The instance role reads its own SSM prefix and is denied every other.
+  accDescr: The hetu travels from the bank through Telia to the API's callback inside an ID token encrypted to Kuutti's key, server to server, and never through the phone. In the callback's memory it becomes an HMAC under a key read from SSM, a year and month of birth and an age, and is dropped. The database keeps the HMAC, the year and month and the last login's references, and only hashes of sign-in tokens and codes. It also keeps a person's one home, a place the API works out in memory from the postal code the app sends. The phone keeps its own session tokens and each sign-in's verifier in its secure store. The instance role reads its own SSM prefix and is denied every other.
   subgraph phone["The phone"]
     b1["The app: its session tokens and each sign-in's verifier, in the secure store, this device only"]
     b2["The browser, never the app's own: the bank login, with what is typed and its cookies kept out of the app"]
@@ -81,7 +87,7 @@ flowchart TB
 2. **The browser.** The bank login runs in a browser that is not the app's own: on an iPhone Safari's sheet inside the app, which runs in Safari's process and keeps a cookie jar of its own, apart from Safari's, and on Android a Custom Tab of the phone's own browser over the app, which runs in that browser's process with that browser's cookies, or the browser itself where none draws such a tab (ADR-080). Never in a WebView, so what is typed at the bank and the bank's cookies stay out of the app. What crosses it: the signed request object on its way to Telia, Telia's code and state on the way back, and the one-time code to the app by deep link: a verified https link at the API's own address where the phone has checked it, which the phone hands to Kumpa's app alone, and the app's own scheme otherwise, which another app can declare too (ADR-074 §2; ADR-027 binds the code to the phone either way). The hetu never passes through the phone: Telia hands it to the API server to server (4).
 3. **An iPhone proves it runs the app** (ADR-069, #580). At the exchange the API verifies Apple's attestation of a key the phone made, asked for over the one-time code, and keeps the key's public half with the session; from then on that session is refreshed only with the key's assertion over the refresh token, so tokens read off the phone are worth the access token's fifteen minutes. The app's side reaches for Expo's native module by its name (`apps/mobile/src/lib/app-attest.ts`), and the module and the App Attest entitlement are in the build since #184's native batch (ADR-074 §7); a build from before it, and any build until the App ID has the capability, attests nothing, and its sessions are ones without a key. **Not yet:** anything for Android; and refusing an iPhone that sends none, which is each environment's switch and asked nowhere. It tells the app from a script, never a person from a machine driving the app. Screenshots are never noticed, on either platform (ADR-056 §4).
 4. **Telia's broker and the bank** know the person: the hetu, the names, the date of birth. Telia keeps the log of each identification for five years in a sealed environment, opened on a police request only (`docs/vendors/telia.md`). From the API it receives the request object signed with our `sig` key and the token request's `private_key_jwt`; to the API it sends, server to server, the ID token encrypted to our `enc` key, with the hetu and the other claims inside. This is the first of the four surfaces.
-5. **The API's routes.** Every route outside the public list sits behind the session check, which hashes the bearer token and looks the hash up, and says `no-store` on the answer, so that nothing on the way and no HTTP cache on the phone keeps what a session reads (ADR-010 §16); everything a product route reads about the caller comes from there, and every query on a person's data carries the session's `account_id` in the query itself (rule 6). One public route writes a person's data with no session: an announcement e-mail's one-click unsubscribe (#196, ADR-068 §5), scoped by the secret its link carries, 256 random bits per account, kept as they are and found by the database's unique index, which turns that person's Announcements switch off and nothing else; a GET of it opens no page. Another public route takes the reviewers' password (`POST /review/unlock`, #560, ADR-081): it answers a yes or a no, compared in constant time against the value the environment holds, after a count of the address's tries, and reads or writes nothing of anybody. The third surface, session tokens, is this check and the exchange that issues them. Browser origins are refused unless allowlisted (rule 8; part 2, step 23).
+5. **The API's routes.** Every route outside the public list sits behind the session check, which hashes the bearer token and looks the hash up, and says `no-store` on the answer, so that nothing on the way and no HTTP cache on the phone keeps what a session reads (ADR-010 §16); everything a product route reads about the caller comes from there, and every query on a person's data carries the session's `account_id` in the query itself (rule 6). The public one-click unsubscribe works without a session. The secret in the link identifies both the account and the one switch it can turn off (part 3). Another public route takes the reviewers' password (`POST /review/unlock`, #560, ADR-081): it answers a yes or a no, compared in constant time against the value the environment holds, after a count of the address's tries, and reads or writes nothing of anybody. The third surface, session tokens, is this check and the exchange that issues them. Browser origins are refused unless allowlisted (rule 8; part 2, step 23).
 6. **The callback** is the only place the hetu exists: in memory, while one callback runs. What leaves it is `hetu_hmac`, the HMAC-SHA256 under the key of step 7, the year and month of birth, and whether the person is 18 (rules 1 to 3). Legal sex is never read: the kit derives none, and the callback keeps only the year and month of birth of what the parser returns, never the individual number. The names and the date of birth stay in the adapter's frame and go with it. No log line carries the hetu, and a test sends one through every route and fails on any line that does. This is the second surface, the hetu HMAC.
 7. **The API's memory** holds what it read at boot from its own SSM prefix through the instance role: the HMAC key, the two Telia private keys, the CloudFront signing key and the database password. Dokploy's application environment carries only `NODE_ENV`, `APP_ENV` and `PORT`; everything else comes from SSM.
 9. **SSM Parameter Store** holds the secrets as SecureStrings under `/kuutti/staging/`: `hetu-hmac-key`, `telia-signing-key`, `telia-encryption-key`, `cloudfront-signing-key`, `origin-secret` (ADR-066) and `db-app-password`; `review-password` (ADR-081) joins them, in both environments, once the maintainer has written it. `/kuutti/prod/` holds `db-app-password` alone until bank identification and the media cutover (ADR-049 §1). They are created by hand, never as OpenTofu resources, so no value is in state (ADR-001). The plan role can list them and is denied `kms:Decrypt`. The non-secret configuration sits beside them as plain Strings that the apply writes.
@@ -149,6 +155,51 @@ flowchart TB
 24. **Sentry** receives unhandled errors only, with the request's body, headers, cookies and query, the event's name the SDK takes from the raw path (which can carry an id or a secret, #196), local variables and extra data stripped before sending, the route's pattern as a tag instead, and no tracing.
 25. **Expo's push service** (#102, ADR-055) receives, per push, the device's Expo token, one line of the app's own words in the device's language and its kind, never a message's text, a name, an account, a profile's field, the words of an announcement to everybody (ADR-068 §4) or the conversation, whose id both phones would share, and hands it to Apple's APNs or Google's FCM, which wake the phone. The tokens are `push_token` rows, one per session, deleted the moment the session is revoked or deleted and at erasure; the export names which sessions have one, never the token. The API sends where the parameter `push` says `expo`, with the access token from SSM: EAS's enhanced push security is on since 2026-12-24, so Expo refuses a send without it, and a device's token alone lets nobody else send. What Expo receives and keeps: `docs/vendors/expo.md`.
 
+## Part 3: mail and delivery feedback
+
+```mermaid
+flowchart TB
+  accTitle: Mail, one-click unsubscribe and address suppression
+  accDescr: The API checks the address hash before sending one message through SES. EventBridge forwards only permanent bounces and all complaints to SQS, with just the kind and hash. The API keeps the hash after erasure so it can still block mail. An unsubscribe link turns off only its own kind.
+  subgraph box3["The box"]
+    b26["API checks the address and the kind of mail"]
+    b32["API polls the queue and saves the address hash"]
+  end
+  subgraph database3["PostgreSQL"]
+    b27["Account, confirmation, choices and unsubscribe secrets"]
+    b33["Suppression list with address hashes alone"]
+  end
+  subgraph aws3["AWS in eu-central-1"]
+    b28["SES with the environment’s configuration set"]
+    b30["EventBridge default bus"]
+    b31["Encrypted SQS queue for this environment"]
+  end
+  subgraph recipient["Outside AWS"]
+    b29["Recipient’s mail service"]
+  end
+  b26 <-->|"one account"| b27
+  b26 -->|"check before sending"| b33
+  b26 -->|"one address, message, headers and hash tag"| b28
+  b28 -->|"message"| b29
+  b29 -->|"unsubscribe by HTTPS POST"| b26
+  b28 -->|"bounce or complaint with the original envelope"| b30
+  b30 -->|"permanent bounces and complaints, kind and hash only"| b31
+  b31 -->|"long poll"| b32
+  b32 -->|"insert once"| b33
+  b32 -->|"acknowledge after commit"| b31
+```
+
+### Steps
+
+26. **Sending.** A code can go to an unconfirmed address. Account decisions require confirmation. Announcements also require their switch to be on. A reminder requires a separate opt-in. The API checks the suppression list for every kind, including the code.
+27. **Account records.** The API stores the optional address privately and keeps only a hash of a waiting code. The announcement secret must work in future messages, so the database keeps it as issued. A reminder goes once and needs only a hash of its own secret. Erasure deletes both secrets and the reminder record and clears the address.
+28. **SES.** For each recipient, the API sends one message from `noreply@kumpa.fi` through the instance role. It tags the message with the SHA-256 hash of the lowercased address. Staging’s role enforces `MAIL_TESTERS`. SES’s account-level suppression list remains in force across both environments and can retain an address after account erasure.
+29. **The recipient’s mail service** receives the message and its headers. The RFC 8058 headers on an announcement or reminder let it post to `/mail/unsubscribe/{token}` over HTTPS. A valid secret turns off that choice alone. Opening the link with GET changes nothing. API request logs and Sentry keep the route pattern without the secret.
+30. **EventBridge** receives SES feedback on the shared regional bus. The envelope can include the address and headers, including unsubscribe links. The bootstrap controls the rules and targets. Each rule checks the source, account, region and configuration set. It accepts all complaints and only bounces with type `Permanent`. Transient and undetermined bounces stop here. The target extracts just the kind and suppression tag.
+31. **SQS.** Each encrypted queue accepts writes only from its own rule. Only that environment’s instance role can receive and delete its messages. The queue contains no address, header or account ID.
+32. **The feedback consumer** validates the kind and hash and acknowledges a message only after the database write succeeds. Duplicate deliveries are safe. It logs the kind on success and a generic message on failure. The [deployment view](deployment.md#part-3-staging-the-services-around-the-box) covers the failure and backlog alarms.
+33. **The suppression list** retains just the address hash without an account link, even when the member deletes their account. It can still match a known address, including one another account later enters. Neither the hash nor the unsubscribe secrets appear in an export.
+
 ## Where it lives
 
 - Identity: [login.ts](../../apps/api/src/identity/login.ts), [hetu.ts](../../apps/api/src/identity/hetu.ts), [oidc-broker.ts](../../apps/api/src/identity/oidc-broker.ts), [broker.ts](../../apps/api/src/identity/broker.ts), [sessions.ts](../../apps/api/src/identity/sessions.ts), [auth-middleware.ts](../../apps/api/src/lib/auth-middleware.ts); the app's store in [lib/session.ts](../../apps/mobile/src/lib/session.ts)
@@ -159,12 +210,13 @@ flowchart TB
 - The schema's words: [scripts/check-schema-words.ts](../../scripts/check-schema-words.ts); the tables in [packages/db/src/schema/identity.ts](../../packages/db/src/schema/identity.ts)
 - The home: [apps/api/src/pond/home.ts](../../apps/api/src/pond/home.ts), [apps/api/src/pond/places.ts](../../apps/api/src/pond/places.ts)
 - The checklist: [docs/security-checklist.md](../security-checklist.md); the Telia side: [docs/vendors/telia.md](../vendors/telia.md)
-- ADRs: [ADR-001](../adr/001-infrastructure-as-code.md), [ADR-005](../adr/005-media-pipeline-and-delivery.md), [ADR-006](../adr/006-photo-moderation.md), [ADR-008](../adr/008-exposure-budget-and-client-address.md), [ADR-014](../adr/014-demo-mode.md) §1, [ADR-017](../adr/017-tunnistus-oidc-package.md), [ADR-025](../adr/025-admin-host.md), [ADR-027](../adr/027-sign-in-code-bound-to-the-device.md), [ADR-056](../adr/056-attestation-later-no-screenshot-notice.md), [ADR-059](../adr/059-refresh-token-carries-its-session.md), [ADR-061](../adr/061-one-home-no-ponds.md), [ADR-070](../adr/070-no-pull-request-previews.md) (no pull-request previews), [ADR-072](../adr/072-two-names-then-kumpa-alone.md) (two names, then `kumpa.fi` alone)
-- Issues: #32, #33 (the bank login), #35 (sessions), #490 (the refresh token's secret), #48, #49, #52 (photos), #86 (anti-scraping: attestation later, ADR-056), #198 (CloudFront-only ingress), #514 (the home), #703 (the second names)
+- ADRs: [ADR-001](../adr/001-infrastructure-as-code.md), [ADR-005](../adr/005-media-pipeline-and-delivery.md), [ADR-006](../adr/006-photo-moderation.md), [ADR-008](../adr/008-exposure-budget-and-client-address.md), [ADR-014](../adr/014-demo-mode.md) §1, [ADR-017](../adr/017-tunnistus-oidc-package.md), [ADR-025](../adr/025-admin-host.md), [ADR-027](../adr/027-sign-in-code-bound-to-the-device.md), [ADR-056](../adr/056-attestation-later-no-screenshot-notice.md), [ADR-059](../adr/059-refresh-token-carries-its-session.md), [ADR-061](../adr/061-one-home-no-ponds.md), [ADR-070](../adr/070-no-pull-request-previews.md) (no pull-request previews), [ADR-072](../adr/072-two-names-then-kumpa-alone.md) (two names, then `kumpa.fi` alone), [ADR-084](../adr/084-mail-suppression-and-inactivity.md) (mail suppression and the opt-in reminder)
+- Mail in [lib/mail.ts](../../apps/api/src/lib/mail.ts), [notifications](../../apps/api/src/notifications/) and [lib/mail-feedback.ts](../../apps/api/src/lib/mail-feedback.ts), with [bootstrap routing](../../infra/bootstrap/mail-feedback.tf) and [feedback alarms](../../infra/modules/observability/mail.tf)
+- Issues: #196 (mail), #32, #33 (the bank login), #35 (sessions), #490 (the refresh token's secret), #48, #49, #52 (photos), #86 (anti-scraping: attestation later, ADR-056), #198 (CloudFront-only ingress), #514 (the home), #703 (the second names)
 
 ## Open
 
-- **Mail** is drawn in [Context](context.md), step 21. The API sends through SES as `noreply@kumpa.fi` since 2026-12-24. The instance role retains both sender addresses until retirement (ADR-072 §8). `MAIL_TESTERS` limits staging recipients.
+- Check that Traefik’s access logs omit unsubscribe paths before sending announcements or reminders (step 29, [security checklist](../security-checklist.md)).
 - **#198** is the issue #397 names for CloudFront-only ingress. The repository names the switch (`cloudfront_only_ingress`, ADR-005 §7) but no issue number.
 - **Rule 6.** The checklist's line for rule 6 (every user-data query scoped by the session's `account_id`) is still unticked; steps 5 and 22 draw what the code does.
 - **Session tokens.** The checklist's line for them is still unticked; steps 5 and 13 draw what the code does.

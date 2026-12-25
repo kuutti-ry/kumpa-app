@@ -1,0 +1,39 @@
+# ADR-084: Stop undeliverable mail and offer one reminder
+
+- Status: proposed (#196, built on the maintainer's mail and retention choices of 2026-12-25, pending infrastructure rollout and acceptance)
+- Date: 2026-12-25
+- Follows: TD-4 (AWS in one region), TD-7 (erasure), TD-18 (reasons for mail), TD-19 (instance roles and parameters), ADR-058, ADR-082 and ADR-083. Amends ADR-007 §§3–4, ADR-043 §§1, 3–7, ADR-068 §5 and ADR-073 §4.
+
+## Context
+
+A person can confirm an address with a code. Several accounts can confirm the same address. SES already suppresses hard bounces and complaints on the shared account. Kumpa needs to stop a send locally too, even after the account that first gave the address is gone. A person may also ask for one reminder if they stop using Kumpa.
+
+## Decision
+
+1. **Check the address first.** A suppressed address gets nothing, including codes and mandatory statements. An unconfirmed address can receive only a requested code. A confirmed one receives service announcements while the Announcements switch is on, and a statement when staff apply a sanction, regardless of either switch. The panel counts only eligible addresses. Push and notices do not depend on email delivery. A blocked code gets the existing 503 `mail_unavailable` and rolls back both the code and its budget charge. The answer gives no suppression reason, though a refusal can be distinguished from an accepted send.
+2. **One separate choice.** Settings › E-mail reads and writes `/account/mail-preferences` with the caller's session. A missing row means off. A PUT takes only `enabled`. Both methods return the switch and the current number of days. This leaves the four existing notification kinds intact for older apps. Version 1 of `matching_config.inactivity_mail_days` is 90 (migration 0019, also in the seed). The panel accepts positive whole days. The choice belongs to the account, even before the person gives an address.
+3. **Measure silence from the latest use of any device, opt-in or address confirmation.** Use the existing session touch, including a signed-out device. As the session sweep removes rows it keeps only the latest time still needed for an enabled, pending reminder. Changing the choice or claiming the reminder clears that time. The nightly `inactivity-mail` job excludes breaks, bans, suspensions and deleted accounts. It checks all conditions again in the update that claims each account. It commits the attempt before sending, makes one SES attempt and never retries, even after a timeout, another opt-in or an address change. Delivery can be lost on a crash. This favors the limit of one over a possible duplicate. The job uses the announcement spacing and the language of the latest terms, falling back to English. The subject and words are in `mail.inactivity.*` with the usual signature.
+4. **Each unsubscribe affects only its own choice.** The reminder requires an HTTPS unsubscribe base. Its RFC 8058 headers name a fresh 256-bit secret. Only its SHA-256 hash is needed since there is just one send. A POST to the existing unsubscribe path looks up the announcement secret first, then the reminder hash. Each lookup can only switch its own kind off. GET and HEAD do nothing. Nothing identifies a person in the text, and neither a code nor a statement carries these headers.
+5. **Keep the address out of the queue.** Each [SES send](https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_SendEmail.html) names its environment's configuration set and tags its one recipient with the SHA-256 digest of the ASCII address in lower case. Keep plus tags and dots. The same digest is the sole primary key and column of `mail_suppression` (migration 0018). It supports idempotent inserts and comparisons inside PostgreSQL without a second copy of the address. It is still sensitive because someone who knows an address can test a guess. No identity key is used.
+6. **Route feedback inside AWS.** [SES events](https://docs.aws.amazon.com/ses/latest/dg/monitoring-eventbridge.html) reach the regional default EventBridge bus, including the envelope and potentially headers. Treat access to rules on that bus as access to email data. The bootstrap owns both rules. They check account, region, source and configuration set, and select all complaints and only `Permanent` bounces. Automatic replies and temporary failures do not suppress. The input transformer hands only a hash and event kind to an encrypted SQS queue for that environment. No dead-letter copy of the original event. Each instance role may receive and delete only in its own queue. Staging's recipient constraint still applies. The SSM queue URL also identifies the configuration set. A deployed API without the URL disables sending.
+7. **Acknowledge after storage.** The API [long polls](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_ReceiveMessage.html) independently of nightly work, including while sending is off. It validates the two fields and [deletes](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_DeleteMessage.html) the message only after the insert commits. Duplicate events are harmless. Invalid input stays for the backlog alarm. Queue retention is 14 days. The logs carry neither address, hash, secret nor receipt. The shared SES suppression list remains in force before feedback arrives and for older entries. Each database learns from its own events only. Removing addresses from SES or copying its address list into either environment is outside this decision.
+8. **Export and erase.** The existing notification choices include announcements. The export adds `notifications.inactivityMail` with the choice, change time, any retained latest use and attempt time. The unsubscribe credentials and the shared address digest are excluded. Suppression is independent of account membership and the address on an account may belong to another person. Erasure deletes the reminder row, both unsubscribe credentials and the address and its confirmation. The address digest remains indefinitely, with no account, timestamps or reason. Feedback arriving after erasure can still stop mail.
+
+## Consequences
+
+The service can suppress an address across re-registration without retaining its spelling in Kumpa. The hash cannot distinguish case-sensitive mailboxes. Mail already submitted cannot be recalled. An event lost before the queue or during a prolonged outage may leave the provider as the only suppression record. Alarms cover failed rule deliveries and an outstanding queue. See [the rollout and recovery steps](../../infra/README.md#mail).
+
+## Open
+
+The maintainer applies bootstrap before merge and each environment's permissions before relying on mail, then checks simulator events, the sender and DKIM coverage of both unsubscribe headers. Review other rules on the default bus and access logs for the unsubscribe path. The website's privacy notice should explain the reminder, each switch and the retained digest. Its wording and this record's acceptance remain with the maintainer.
+
+## Alternatives considered
+
+- Polling the shared SES list would grant staging access to production addresses and require processing every address in the account.
+- A public webhook would add an incoming trust boundary and expose delivery metadata to HTTP infrastructure.
+- Using the notification enum for the reminder would change the default and break readers that only understand the four existing choices.
+- Scheduling a reminder from the latest surviving session alone loses recent activity on cleanup.
+
+## History
+
+- 2026-12-25 (#196). The maintainer chose one opt-in reminder per account after 90 days, approved the English text and asked for Finnish and Swedish versions, kept announcements and sanction statements as established, and chose permanent bounces and all complaints. Kumpa keeps the unlinked digest after erasure and leaves the shared SES list intact.

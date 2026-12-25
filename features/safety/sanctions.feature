@@ -108,6 +108,11 @@ Feature: Sanctions
     When a moderator warns "A", and warns "B" and lifts it before the mail goes
     Then neither address is sent anything
 
+  Scenario: A suppressed address gets no sanction email
+    Given "A" confirmed an address that was later suppressed
+    When a moderator warns "A"
+    Then the warning appears in the app and no mail goes out
+
   Scenario: Lifting or reviewing a sanction sends nothing
     Given "A" confirmed an address and a moderator suspended "A"
     When another moderator looks at it again and keeps it, and an admin lifts it

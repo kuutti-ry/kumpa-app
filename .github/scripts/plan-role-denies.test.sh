@@ -54,8 +54,8 @@ policy="$root/infra/bootstrap/main.tf"
 probes "" "$policy"
 check "with every call refused, the run passes" '[ "$status" -eq 0 ] && [ "$(errors)" -eq 0 ]'
 check "the policy's first and last actions are read" 'grep -q "^· kms:Decrypt: not probed" "$work/out" && grep -q "^✔ s3:GetObjectVersion denied" "$work/out"'
-check "the six that cannot be probed say why" '[ "$(grep -c ": not probed, " "$work/out")" -eq 6 ]'
-check "what is left to the simulator is in its table" 'grep -q "^ci-plan|refuse|.*pi:Get.* pi:Describe" "$here/apply-roles.sh"'
+check "the seven that cannot be probed say why" '[ "$(grep -c ": not probed, " "$work/out")" -eq 7 ]'
+check "what is left to the simulator is in its table" 'grep -q "^ci-plan|refuse|.*pi:Get.* pi:Describe" "$here/apply-roles.sh" && grep -q "^ci-plan|refuse|sqs:ReceiveMessage|" "$here/apply-roles.sh"'
 denied=$(grep -c '^✔ ' "$work/out")
 
 probes all "$policy"

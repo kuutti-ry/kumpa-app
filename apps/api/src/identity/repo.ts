@@ -711,17 +711,26 @@ export async function deleteDeadSessions(
   endedBefore: Date,
   now: Date,
 ): Promise<number> {
-  const result = await db.query(
+  const result = await db.query<{ removed: number }>(
     `WITH locked AS MATERIALIZED (
        SELECT id FROM session
         WHERE (revoked_at IS NOT NULL AND revoked_at < $1) OR expires_at < $2
           OR account_id IN (SELECT id FROM account WHERE state = 'deleted')
        ORDER BY id FOR UPDATE
+     ), removed AS (
+       DELETE FROM session WHERE id IN (SELECT id FROM locked)
+       RETURNING account_id, last_used_at
+     ), remembered AS (
+       -- Retain just the latest use for a pending reminder, never the device (ADR-084).
+       UPDATE inactivity_mail i SET last_use_at = r.latest
+         FROM (SELECT account_id, max(last_used_at) AS latest FROM removed GROUP BY account_id) r
+        WHERE i.account_id = r.account_id AND i.enabled AND i.attempted_at IS NULL
+          AND r.latest > greatest(i.updated_at, i.last_use_at)
      )
-     DELETE FROM session WHERE id IN (SELECT id FROM locked)`,
+     SELECT count(*)::int AS removed FROM removed`,
     [endedBefore, now],
   );
-  return result.rowCount ?? 0;
+  return result.rows[0]?.removed ?? 0;
 }
 
 export async function deleteExpiredAuthRequests(db: Queryable, now: Date): Promise<number> {

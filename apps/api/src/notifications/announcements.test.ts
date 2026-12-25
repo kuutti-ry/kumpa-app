@@ -11,6 +11,7 @@ import { it } from "vitest";
 import { type App, createApp } from "../app.ts";
 import { eraseAccount } from "../identity/index.ts";
 import { MailFailed, type MailMessage } from "../lib/mail.ts";
+import { addressHash, suppressHash } from "../lib/mail-suppression.ts";
 import { confirmedAddress, type SignedIn, signedInAccount, staffSession } from "../test/account.ts";
 import {
   captureLogger,
@@ -54,7 +55,7 @@ const UNSUBSCRIBE_BASE = "https://api.example.test/mail/unsubscribe/";
 type Headers = Record<string, string>;
 
 /** The app with a push of its own over a memory pusher and a memory mailer, a held schedule and a clock. */
-async function appWith(ctx: TestContext, at = NOON) {
+async function appWith(ctx: TestContext, at = NOON, pause = async () => {}) {
   const { logger, lines } = await captureLogger();
   const pusher = memoryPusher();
   const sent: MailMessage[] = [];
@@ -69,7 +70,7 @@ async function appWith(ctx: TestContext, at = NOON) {
     mailer,
     online: () => false,
     schedule: schedule.schedule,
-    pause: async () => {},
+    pause,
     unsubscribe: UNSUBSCRIBE_BASE,
   });
   const app = createApp({
@@ -414,6 +415,32 @@ describe("announcements", () => {
     }
   });
 
+  test("Suppression stops the announcement email and leaves the push and notice alone", async ({
+    ctx,
+  }) => {
+    const { app, sent, pusher, settled } = await appWith(ctx);
+    const writer = await staffSession(ctx.client, "admin");
+    const other = await staffSession(ctx.client, "admin");
+    const a = await signedInAccount(ctx.client);
+    const phone = await phoneOf(app, a);
+    await confirmedAddress(ctx.client, a, "MixedCase@example.test", "en");
+    const { reach } = await list(app, writer.headers);
+    await suppressHash(ctx.client, addressHash("mixedcase@EXAMPLE.TEST"));
+    expect((await list(app, writer.headers)).reach).toEqual({
+      ...reach,
+      addresses: reach.addresses - 1,
+    });
+
+    const { id } = await written(app, writer.headers);
+    expect((await approve(app, other.headers, id)).status).toBe(200);
+    await settled();
+    expect(sent.map((message) => message.to)).not.toContain("MixedCase@example.test");
+    expect(await unsubscribeTokenOf(ctx, a)).toBeNull();
+    expect(await announcementsOn(app, a)).toBe(true);
+    expect(pusher.sent().map((push) => push.to)).toEqual([phone]);
+    expect(await noticesOf(app, a)).toEqual([expect.objectContaining({ kind: "announcement" })]);
+  });
+
   test("One click on an announcement email's Unsubscribe turns that person's announcements off", async ({
     ctx,
   }) => {
@@ -629,6 +656,22 @@ describe("the panel's announcements", () => {
 });
 
 describe("the email of an announcement", () => {
+  test("a suppression received between sends stops the next email", async ({ ctx }) => {
+    const { app, sent, settled } = await appWith(ctx, NOON, async () => {
+      await suppressHash(ctx.client, addressHash("shared@example.test"));
+    });
+    const writer = await staffSession(ctx.client, "admin");
+    const other = await staffSession(ctx.client, "admin");
+    // Both people confirmed the same address. The first send gets a permanent bounce.
+    for (const who of [await signedInAccount(ctx.client), await signedInAccount(ctx.client)]) {
+      await confirmedAddress(ctx.client, who, "shared@example.test", "en");
+    }
+    const { id } = await written(app, writer.headers);
+    expect((await approve(app, other.headers, id)).status).toBe(200);
+    await settled();
+    expect(sent.map((message) => message.to)).toEqual(["shared@example.test"]);
+  });
+
   test("a send that fails is logged by its reason alone, and the rest go on", async ({ ctx }) => {
     const { logger, lines } = await captureLogger();
     const sent: string[] = [];

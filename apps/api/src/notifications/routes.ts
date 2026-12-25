@@ -1,6 +1,7 @@
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
 import { DEFAULT_LOCALE } from "@kuutti/i18n";
 import {
+  InactivityMailPreference,
   NoticeParams,
   Notices,
   NotificationChoices,
@@ -13,6 +14,7 @@ import type { Deps } from "../app.ts";
 import { callerOf } from "../lib/auth-middleware.ts";
 import type { AppEnv } from "../lib/env.ts";
 import { bearer, errorContent, json, unauthenticated } from "../lib/openapi.ts";
+import { mailPreference } from "./inactivity.ts";
 import { choicesOf, noticesOf, readNotice, setChoice } from "./notifications.ts";
 import { registerPushToken } from "./tokens.ts";
 
@@ -48,6 +50,34 @@ const setChoiceRoute = createRoute({
     400: errorContent("validation_failed: an unknown kind, enabled not a boolean, an unknown key."),
     401: unauthenticated,
     404: errorContent("not_found: the account was erased while the request was on its way."),
+  },
+});
+
+const mailPreferenceRoute = createRoute({
+  method: "get",
+  path: "/account/mail-preferences",
+  summary: "The caller’s opt-in for one email after inactivity",
+  ...bearer,
+  responses: {
+    200: {
+      description: "Whether the reminder is on and after how many days.",
+      ...json(InactivityMailPreference),
+    },
+    401: unauthenticated,
+  },
+});
+
+const setMailPreferenceRoute = createRoute({
+  method: "put",
+  path: "/account/mail-preferences",
+  summary: "Choose whether to receive one inactivity email",
+  ...bearer,
+  request: { body: { required: true, ...json(PutNotificationChoice) } },
+  responses: {
+    200: { description: "The reminder choice and its delay.", ...json(InactivityMailPreference) },
+    400: errorContent("validation_failed: expected a boolean enabled and no other key."),
+    401: unauthenticated,
+    404: errorContent("not_found: account erased during the request."),
   },
 });
 
@@ -102,6 +132,7 @@ export function notificationRoutes(deps: Deps, guard: MiddlewareHandler<AppEnv>)
   for (const route of [
     choicesRoute,
     setChoiceRoute,
+    mailPreferenceRoute,
     noticesRoute,
     readNoticeRoute,
     pushTokenRoute,
@@ -123,6 +154,20 @@ export function notificationRoutes(deps: Deps, guard: MiddlewareHandler<AppEnv>)
       200,
     );
   });
+
+  // Both methods share the guard on this path.
+  app.openapi(mailPreferenceRoute, async (c) =>
+    c.json(await mailPreference(deps.db, callerOf(c).accountId), 200),
+  );
+  app.openapi(setMailPreferenceRoute, async (c) =>
+    c.json(
+      await mailPreference(deps.db, callerOf(c).accountId, {
+        enabled: c.req.valid("json").enabled,
+        at: now(),
+      }),
+      200,
+    ),
+  );
 
   app.openapi(noticesRoute, async (c) => {
     const { accountId } = callerOf(c);

@@ -306,6 +306,7 @@ data "aws_iam_policy_document" "ci_plan_deny_data" {
       # SES's suppression list (ADR-043): the addresses mail bounced from.
       "ses:GetSuppressedDestination",
       "ses:ListSuppressedDestinations",
+      "sqs:ReceiveMessage", # Mail feedback holds address hashes (#196).
       # The website's app: its environment variables and its build logs.
       "amplify:Get*",
       "amplify:List*",

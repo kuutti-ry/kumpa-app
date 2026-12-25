@@ -127,6 +127,20 @@
       "when": 1795681456413,
       "tag": "0017_anchored_like",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798223348723,
+      "tag": "0018_mail_suppression_and_reminder",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798223360780,
+      "tag": "0019_inactivity_mail_days",
+      "breakpoints": true
     }
   ]
 }

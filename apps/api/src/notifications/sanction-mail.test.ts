@@ -3,6 +3,7 @@ import { Sanction } from "@kuutti/schema";
 import { createApp } from "../app.ts";
 import { eraseAccount } from "../identity/index.ts";
 import { MailFailed, type MailMessage } from "../lib/mail.ts";
+import { addressHash, suppressHash } from "../lib/mail-suppression.ts";
 import { applySanction } from "../safety/index.ts";
 import {
   confirmedAddress,
@@ -204,6 +205,20 @@ describe("Sanctions", () => {
     await settled();
     expect(sent).toEqual([]);
     expect(logs().filter((line) => String(line.msg).startsWith("sanction mail"))).toEqual([]);
+  });
+
+  test("A suppressed address gets no sanction email", async ({ ctx }) => {
+    const { app, sent, settled } = await mailingApp(ctx.client, () => T);
+    const a = await signedInAccount(ctx.client);
+    await confirmedAddress(ctx.client, a, ADDRESS, "en");
+    await suppressHash(ctx.client, addressHash(ADDRESS));
+    await applied(ctx, app, a, "warn");
+    await settled();
+    expect(sent).toEqual([]);
+    const notices = await app.request("/notices", { headers: a.headers });
+    expect(await notices.json()).toMatchObject({
+      notices: [{ kind: "warning", reason: "harassment" }],
+    });
   });
 
   test("Lifting or reviewing a sanction sends nothing", async ({ ctx }) => {

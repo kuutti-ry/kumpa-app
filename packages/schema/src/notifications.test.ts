@@ -150,6 +150,7 @@ describe("the notices", () => {
 
   it("are exported with their kind and dates, never a reason", () => {
     const exported = ExportedNotifications.parse({
+      inactivityMail: { enabled: true, updatedAt: at, lastUseAt: null, attemptedAt: null },
       choices: [{ kind: "message", enabled: false }],
       notices: [
         { kind: "warning", at, readAt: at, reason: "other" },

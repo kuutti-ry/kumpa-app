@@ -3237,6 +3237,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/account/mail-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller’s opt-in for one email after inactivity */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Whether the reminder is on and after how many days. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InactivityMailPreference"];
+                    };
+                };
+                /** @description unauthenticated, session_expired or session_revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        /** Choose whether to receive one inactivity email */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PutNotificationChoice"];
+                };
+            };
+            responses: {
+                /** @description The reminder choice and its delay. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InactivityMailPreference"];
+                    };
+                };
+                /** @description validation_failed: expected a boolean enabled and no other key. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description unauthenticated, session_expired or session_revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description not_found: account erased during the request. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notices": {
         parameters: {
             query?: never;
@@ -7958,6 +8054,15 @@ export interface components {
             updatedAt: string;
         };
         ExportedNotifications: {
+            inactivityMail: {
+                enabled: boolean;
+                /** Format: date-time */
+                updatedAt: string | null;
+                /** Format: date-time */
+                lastUseAt: string | null;
+                /** Format: date-time */
+                attemptedAt: string | null;
+            };
             choices: components["schemas"]["NotificationChoice"][];
             notices: {
                 kind: components["schemas"]["NoticeKind"];
@@ -8636,6 +8741,10 @@ export interface components {
         };
         PutNotificationChoice: {
             enabled: boolean;
+        };
+        InactivityMailPreference: {
+            enabled: boolean;
+            days: number;
         };
         Notices: {
             notices: components["schemas"]["Notice"][];
