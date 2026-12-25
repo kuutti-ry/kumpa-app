@@ -25,7 +25,7 @@ The service can suppress an address across re-registration without retaining its
 
 ## Open
 
-The maintainer applies bootstrap before merge and each environment's permissions before relying on mail, then checks simulator events, the sender and DKIM coverage of both unsubscribe headers. Review other rules on the default bus and access logs for the unsubscribe path. The website's privacy notice should explain the reminder, each switch and the retained digest. Its wording and this record's acceptance remain with the maintainer.
+Publish privacy notice `2026-12-1` on the website before merging the corresponding app update (ADR-010 §4). Apply the production role's permissions with the release and verify the production proxy's logging settings before relying on mail there. Acceptance of this record remains with the maintainer.
 
 ## Alternatives considered
 
@@ -37,3 +37,6 @@ The maintainer applies bootstrap before merge and each environment's permissions
 ## History
 
 - 2026-12-25 (#196). The maintainer chose one opt-in reminder per account after 90 days, approved the English text and asked for Finnish and Swedish versions, kept announcements and sanction statements as established, and chose permanent bounces and all complaints. Kumpa keeps the unlinked digest after erasure and leaves the shared SES list intact.
+- 2026-12-25 (#196). The maintainer chose privacy notice `2026-12-1` and a new acknowledgement. The full notice on the website explains the reminder and suppression. The app links to that version and keeps its existing summary. Acknowledging the notice leaves the reminder switch unchanged.
+- 2026-12-25 (#196). After bootstrap and the staging apply, the staging mailer sent to the SES simulator. The API recorded one permanent bounce and one complaint. A test account's subsequent code requests returned 503 for those addresses and 200 for the automatic reply. The original staging recipient list was restored. The only active event patterns on the regional default bus were the two mail rules.
+- 2026-12-25 (#196). A delivered staging message passed SPF, DKIM and DMARC. The verified `kumpa.fi` signature covered both unsubscribe headers. A synthetic unsubscribe path showed up as a route template in the API log. Neither staging proxy (Caddy or Traefik) logged the marker. CloudFront access logging, WAF logging and request sampling were off.
