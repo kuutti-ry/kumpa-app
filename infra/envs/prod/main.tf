@@ -78,8 +78,7 @@ module "media" {
 
   # Dokploy's control plane behind the same distribution, so that the box can
   # admit CloudFront alone from the cutover on (ADR-005 §7, #198), and the
-  # second names of the API and of Dokploy (ADR-072, dns.tf), each with the
-  # zone it lives in.
+  # second name of the API (ADR-072, dns.tf), each with the zone it lives in.
   extra_aliases = merge(
     { "dokploy.${var.domain}" = data.aws_route53_zone.main.zone_id },
     { for fqdn, host in local.extra_hosts : fqdn => host.zone_id if host.distribution },
