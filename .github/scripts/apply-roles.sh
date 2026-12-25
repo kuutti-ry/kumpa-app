@@ -253,16 +253,31 @@ for who in boundary boundary-staging; do
     --query PolicyVersion.Document --output json | jq -c '[tojson]' >"$work/$who.json" || true
 done
 
+# Asks IAM about one row and keeps the answer, or the reason there is none.
+ask() {
+  local who actions resource given
+  IFS='|' read -r who _ actions resource given <"$work/$1.row"
+  rm -f "$work/$1.bad"
+  simulate "$who" "$actions" "$resource" "$given" >"$work/$1.out" 2>"$work/$1.err" || echo failed >"$work/$1.bad"
+}
+
 rows=0
 while IFS='|' read -r who want actions resource given; do
   case "$who" in '' | '#'*) continue ;; esac
   rows=$((rows + 1))
   printf '%s|%s|%s|%s|%s\n' "$who" "$want" "$actions" "$resource" "$given" >"$work/$rows.row"
-  { simulate "$who" "$actions" "$resource" "$given" >"$work/$rows.out" 2>"$work/$rows.err" || echo failed >"$work/$rows.bad"; } &
+  ask "$rows" &
   # Eight at a time: a burst of the whole table is throttled.
   [ $((rows % 8)) -ne 0 ] || wait
 done <"$work/table"
 wait
+
+# The simulator's limit is the account's, so another run or a person asking at
+# the same time can throttle a row past the CLI's own retries. That says nothing
+# of the role: ask again, alone. Any other failure stands.
+for n in $(seq 1 "$rows"); do
+  if [ -e "$work/$n.bad" ] && grep -q '(Throttling)' "$work/$n.err"; then ask "$n"; fi
+done
 
 failures=0 judged=0
 for n in $(seq 1 "$rows"); do
