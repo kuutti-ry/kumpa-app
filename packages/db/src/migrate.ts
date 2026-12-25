@@ -87,7 +87,11 @@ export async function migrate(pool: Pool, migrationsFolder: string): Promise<Mig
     }
     return { state: applied > 0 ? "applied" : "nothing-to-do", applied };
   } finally {
-    await client.query("SELECT pg_advisory_unlock($1)", [MIGRATE_LOCK_KEY]).catch(() => undefined);
-    client.release();
+    // Preserve the migration error. If unlocking fails, close the session
+    // so the pool cannot lend out a connection that still holds the lock.
+    const unlocked = await client
+      .query("SELECT pg_advisory_unlock($1)", [MIGRATE_LOCK_KEY])
+      .catch(() => null);
+    client.release(unlocked === null);
   }
 }
