@@ -2,7 +2,8 @@
 # Asks IAM what the apply roles and staging's box may do, against the table
 # below (ADR-083): staging's apply role acts on staging alone, neither apply
 # role can widen itself or the other, staging's box may do what the API needs,
-# and its boundary, taken by itself, lets through nothing of production's.
+# and its boundary, taken by itself, lets through nothing of production's. And
+# the plan role's denies that plan-role-denies.sh cannot show by a call.
 #
 # IAM simulates the roles as they are now, so a policy changed in
 # infra/bootstrap and not yet applied is judged once it is. Nothing is called
@@ -166,6 +167,9 @@ ci-apply|refuse|iam:PutRolePolicy iam:DeleteRole iam:UpdateAssumeRolePolicy|$rol
 ci-apply|refuse|iam:CreatePolicyVersion iam:SetDefaultPolicyVersion iam:DeletePolicy|$policy-boundary-staging|
 ci-apply|refuse|iam:CreatePolicyVersion iam:SetDefaultPolicyVersion iam:DeletePolicy|$policy-boundary|
 ci-apply|allow|iam:PutRolePolicy|$role-api-prod|$bounded
+
+# The plan role, on what a call to Performance Insights does not tell apart.
+ci-plan|refuse|pi:GetDimensionKeyDetails pi:GetResourceMetrics pi:GetResourceMetadata pi:DescribeDimensionKeys|*|
 
 # Staging's box: what the API and the box's scripts call, within the boundary.
 api-staging|allow|ssm:GetParameter ssm:GetParameters ssm:GetParametersByPath|$param/staging/session-ttl|

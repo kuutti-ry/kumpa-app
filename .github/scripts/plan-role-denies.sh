@@ -47,6 +47,7 @@ unprobed() {
     logs:GetQueryResults) echo "Logs answers an unknown query id as invalid before it asks IAM, a known one would hand out its results, and StartQuery, denied in the same statement, cannot make one" ;;
     rds:DownloadCompleteDBLogFile) echo "a REST call the CLI does not make, denied in the same statement" ;;
     cloudfront-keyvaluestore:List\*) echo "ListKeys would hand out the store's values if it were allowed, and no store without values is there to aim at; GetKey shows the statement in force" ;;
+    pi:Get\* | pi:Describe\*) echo "Performance Insights answers NotAuthorizedException to a refused call and to an unknown database alike, so apply-roles.sh asks IAM's simulator" ;;
     *) return 1 ;;
   esac
 }
@@ -80,16 +81,6 @@ probe() {
       aws amplify get-app --app-id "d${none//-/}" ;;
     amplify:List\*)
       aws amplify list-branches --app-id "d${none//-/}" ;;
-    pi:Get\*)
-      # An instance the account does not have. Allowed, Performance Insights
-      # answers NotAuthorizedException, which is not a refusal of IAM's.
-      aws pi get-dimension-key-details --service-type RDS --identifier db-KUUTTICIPROBE \
-        --group db.sql --group-identifier "$none" ;;
-    pi:Describe\*)
-      local until
-      until=$(date -u +%s)
-      aws pi describe-dimension-keys --service-type RDS --identifier db-KUUTTICIPROBE \
-        --start-time $((until - 300)) --end-time "$until" --metric db.load.avg --group-by Group=db.user ;;
     rds:DownloadDBLogFilePortion)
       aws rds download-db-log-file-portion --db-instance-identifier "$none" --log-file-name "$none" ;;
     cloudfront-keyvaluestore:Get\*)
