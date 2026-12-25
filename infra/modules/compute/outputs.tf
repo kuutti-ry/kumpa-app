@@ -1,5 +1,5 @@
 output "instance_id" {
-  value = aws_instance.api.id
+  value = one(aws_instance.api[*].id)
 }
 
 output "public_ip" {
@@ -35,4 +35,12 @@ output "headroom_document" {
 output "demo_reset_document" {
   description = "Name of the Run Command document demo-reset.yml sends to return the demo personas to where they begin (#613); null where the demo does not live."
   value       = var.demo_reset ? aws_ssm_document.demo_reset[0].name : null
+}
+
+output "allocation_id" {
+  value = aws_eip.api.id
+}
+
+output "instance_profile" {
+  value = aws_iam_instance_profile.api.name
 }

@@ -2,12 +2,12 @@ name: Deploy button
 
 # A deploy that a person starts (ADR-049 §7, #192): the commit this run is
 # started on goes to one environment, the way build.yml's own deploy jobs take
-# it there. deploy.yml points Dokploy at the image, waits for /health and
+# it there. deploy.yml rolls out the image, waits for /health and
 # publishes the commit's JavaScript to the environment's channel; then
 # admin-deploy.yml takes the panel. No app is built here and nothing goes to a
 # store: those are eas-build.yml's.
 #
-# Between releases the deploy button uses the environment's Dokploy key.
+# Between releases the button uses the same path as a tag.
 # It creates no tag, retag or release draft (ADR-049 §7).
 #
 # Who: the check job lets the people it names start a production deploy, and
@@ -36,8 +36,8 @@ permissions:
   contents: read
 
 # One at a time per environment, and never cut short: a deploy stopped half-way
-# leaves Dokploy on one commit and the channel on another. build.yml's own
-# deploys are in its group, not this one (docs/architecture/delivery.md, Open).
+# leaves the API on one commit and the channel on another. deploy.yml also
+# serialises the API rollout with the deploys from build.yml.
 concurrency:
   group: deploy-button-${{ inputs.environment }}
   cancel-in-progress: false
@@ -82,6 +82,9 @@ jobs:
     needs: check
     if: needs.check.outputs.starter == github.triggering_actor
     uses: ./.github/workflows/deploy.yml
+    permissions:
+      contents: read
+      id-token: write
     with:
       environment: ${{ inputs.environment }}
       image: ${{ needs.check.outputs.image }}

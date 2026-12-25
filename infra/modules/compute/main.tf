@@ -295,9 +295,9 @@ resource "aws_ssm_document" "demo_reset" {
           "set -eu",
           "export PATH=\"$PATH:/snap/bin\"",
           # By id, not by a Go template: {{ }} is a parameter to Run Command.
-          "c=$(docker ps -q --filter \"name=^${var.environment}-api-\" | head -n 1)",
+          var.keep_legacy ? "c=$(docker ps -q --filter \"name=^${var.environment}-api-\" | head -n 1)" : "c=$(docker ps -q --filter name=^/kuutti-api$)",
           "[ -n \"$c\" ] || { echo \"no running ${var.environment}-api container\"; exit 3; }",
-          "docker ps --filter \"name=^${var.environment}-api-\"",
+          var.keep_legacy ? "docker ps --filter \"name=^${var.environment}-api-\"" : "docker ps --filter id=\"$c\"",
           "docker exec \"$c\" node dist/demo-assets.js",
           "docker exec \"$c\" node dist/demo-reset.js --env ${var.environment}",
         ]
@@ -348,7 +348,13 @@ resource "aws_ssm_document" "headroom" {
 # The box.
 # ---------------------------------------------------------------------------
 
+moved {
+  from = aws_instance.api
+  to   = aws_instance.api[0]
+}
+
 resource "aws_instance" "api" {
+  count                  = var.keep_legacy ? 1 : 0
   ami                    = data.aws_ssm_parameter.ubuntu_arm64.value
   instance_type          = var.instance_type
   subnet_id              = var.subnet_id
@@ -397,7 +403,7 @@ resource "aws_instance" "api" {
 
   # A newer AMI or an edited first-boot script must not replace the running
   # box: Dokploy's configuration is the one manual island (ADR-001). Rebuild on
-  # purpose with `tofu apply -replace=module.compute.aws_instance.api`.
+  # purpose with `tofu apply -replace=module.compute.aws_instance.api[0]`.
   lifecycle {
     ignore_changes = [ami, user_data]
   }
@@ -411,7 +417,13 @@ resource "aws_eip" "api" {
   tags = { Name = local.name }
 }
 
+moved {
+  from = aws_eip_association.api
+  to   = aws_eip_association.api[0]
+}
+
 resource "aws_eip_association" "api" {
-  instance_id   = aws_instance.api.id
+  count         = var.legacy_address ? 1 : 0
+  instance_id   = aws_instance.api[0].id
   allocation_id = aws_eip.api.id
 }

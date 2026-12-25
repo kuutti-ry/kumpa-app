@@ -78,10 +78,10 @@ jobs:
         env:
           RUN_ID: ${{ github.run_id }}
         run: |
-          instance=$(aws ec2 describe-instances \
-            --filters Name=tag:Name,Values=kuutti-staging Name=instance-state-name,Values=running \
-            --query 'Reservations[].Instances[].InstanceId' --output text)
-          [ -n "$instance" ] || { echo "::error::no running kuutti-staging instance"; exit 1; }
+          # During a trial or with a warm standby only the address holder serves.
+          instance=$(aws ec2 describe-addresses --filters Name=tag:Name,Values=kuutti-staging \
+            --query 'Addresses[].InstanceId' --output text)
+          [[ "$instance" =~ ^i-[0-9a-f]+$ ]] || { echo "::error::expected one staging address holder"; exit 1; }
           id=$(aws ssm send-command --document-name kuutti-staging-demo-reset \
             --instance-ids "$instance" --comment "demo-reset.yml: run $RUN_ID" \
             --query Command.CommandId --output text)

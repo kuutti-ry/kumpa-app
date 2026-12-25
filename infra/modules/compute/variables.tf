@@ -95,3 +95,15 @@ variable "mail_recipients" {
     error_message = "mail_recipients is null (no limit) or names at least one address."
   }
 }
+
+variable "keep_legacy" {
+  description = "Retain the Dokploy instance until the automatic replacement trial passes."
+  type        = bool
+  default     = true
+}
+
+variable "legacy_address" {
+  description = "OpenTofu holds the address on Dokploy only before the supervised API takes over."
+  type        = bool
+  default     = true
+}

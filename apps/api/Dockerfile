@@ -28,6 +28,8 @@ COPY apps/api apps/api
 RUN pnpm --filter @kuutti/api build
 
 FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS runtime
+# ADR-079. Older images ignore standby mode and must never join the pair.
+LABEL fi.kumpa.api.failover="1"
 # One region (TD-4); the SDK never reads it from instance metadata. The RDS
 # bundle (apps/api/certs, sha256 in its README) lets pg verify the database.
 ENV NODE_ENV=production PORT=3000 MIGRATIONS_DIR=/app/drizzle \
@@ -51,6 +53,7 @@ COPY --chown=node:node LICENSE LICENSE-EXCEPTION ./
 COPY --chown=node:node apps/api/certs ./certs
 USER node
 EXPOSE 3000
+# A database failover must not make Swarm replace the API (#741).
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:3000/health',{method:'HEAD',headers:{'x-kuutti-probe':'live'},redirect:'error'}).then(r => process.exit(r.status === 204 && r.headers.get('x-kuutti-probe') === 'live' ? 0 : 1)).catch(() => process.exit(1))"
 CMD ["node", "dist/index.js"]

@@ -2,6 +2,8 @@
 
 <!-- draws
 apps/api/src/index.ts
+apps/api/src/failover.ts
+apps/api/src/health/index.ts
 apps/api/src/jobs/nightly.ts
 apps/api/src/chat/ws.ts
 apps/api/src/chat/listen.ts
@@ -71,14 +73,14 @@ flowchart TB
 9. **Notices** (`packages/notices`, `@kuutti/notices`): reads the licence files and NOTICE files of what a bundle ships. Two build scripts use it: the phone app's licences screen and the API image's `THIRD_PARTY_NOTICES`. No app imports it at run time.
 10. **The Telia kit** (`@kuutti-ry/tunnistus-oidc`): the OIDC client in Telia's dialect, discovery, key helpers, the hetu format and the broker's test double. It comes from npm and lives in its own repository, kuutti-ry/tunnistus-oidc, MIT (ADR-017 §6); it is not a workspace package. The API's identity slice holds the adapter that keeps Kuutti's part of a login. Deployed, the kit talks to Telia's broker (the context view); on a developer's machine, to the mock bank (11).
 11. **The mock bank** (`services/mock-idp`): navikt/mock-oauth2-server with one issuer, `ftn`, started by `docker compose` beside PostgreSQL and the S3 stand-in. Its login page names the demo personas (ADR-014). It runs on a developer's machine and on CI's runners (`ci.yml`'s compose job and `e2e.yml`'s jobs) only; no mock bank is ever deployed.
-12. **PostgreSQL**: the one database. The API reaches it through one pool; the migrations reach it through the database package's runner, which the API calls at boot before it listens.
+12. **PostgreSQL**: the one database. The API uses a pool for its queries and calls the database package's migration runner before it listens. Part 2 shows the separate sessions proposed for recovery (#741).
 
 ## Part 2: inside the API's one process
 
 ```mermaid
 flowchart TB
   accTitle: Components, part 2: inside the API's one process
-  accDescr: One Node process serves HTTP and the chat's WebSocket on the same server, and runs the nightly jobs on a timer. Requests pass the app-wide middleware, then a guard, then a slice's route. The socket's upgrade passes the same middleware, then authenticates by its first frame and registers with the live hub. The slices, the hub and the jobs reach PostgreSQL through one pool. The chat's triggers notify on commit, and one pooled connection listens and hands each notification to the hub.
+  accDescr: One Node process serves HTTP and the chat's WebSocket on the same server, and runs the nightly jobs on a timer. Requests pass the app-wide middleware, then a guard, then a slice's route. The socket's upgrade passes the same middleware, then authenticates by its first frame and registers with the live hub. The slices, the hub and the jobs reach PostgreSQL through one pool. The chat's triggers notify on commit, and one pooled connection listens and hands each notification to the hub. Two dashed arrows show the proposed PostgreSQL locks for the right to serve and for the nightly batch.
   subgraph process["The API's one process"]
     c13["The server: serve() from @hono/node-server on PORT"]
     c14["Boot: error reporting, the bank's discovery, the pool, migrations, media, mail, push, the app and the jobs"]
@@ -103,7 +105,10 @@ flowchart TB
   c18 -->|"registers the socket"| c19
   c17 --> c24
   c19 --> c24
+  c13 -.->|"planned #741, cold or warm, hold the API lock before serving"| c25
+  c13 -->|"starts the listener"| c20
   c13 -->|"arms"| c21
+  c21 -.->|"planned #741, try the nightly lock for this batch"| c25
   c21 -->|"runs"| c22
   c22 --> c24
   c24 --> c25
@@ -114,6 +119,11 @@ flowchart TB
 ### Steps
 
 13. **The server.** `index.ts` loads the configuration through `lib/` (23), boots (14), arms the night's timer (21), and serves the app on `PORT` with `serve()` from `@hono/node-server`, whose own WebSocket upgrade runs over `ws` on the same server (ADR-031 §9). Every request goes to the app-wide middleware (15). On SIGTERM it tells every socket `restarting`, drains the requests in flight within ten seconds, then stops the listener and the pool.
+
+    Under the proposed recovery plan (#741), cold recovery keeps one host and waits for a replacement to boot in either zone. Warm recovery keeps one host in each zone. Both use the same election, with one API serving at a time. With `API_FAILOVER=on`, `failover.ts` tries a PostgreSQL advisory lock on a dedicated connection. The process starts the listener (20), arms the timer (21) and admits HTTP and WebSocket traffic only after holding the lock for at least five seconds and confirming the connection again. It checks every two seconds. Loss of that session or expiry of the five-second heartbeat deadline makes the active process close its sockets and exit.
+
+    The warm spare keeps polling for the lock in `on` mode. During preparation (`standby`), a host checks the database without competing. Both return 503 even for public `GET /health` while inactive. Docker's loopback `HEAD /health` probe can report liveness and a recent database poll on either. Only a successful `GET /health` lets the host claim the Elastic IP. The existing Dokploy process (`off`) starts without an election. The environment's `api-mode` parameter blocks a legacy restart once set to `on` and blocks a replacement starting in serving mode after rollback to `standby`.
+
 14. **Boot** (`boot.ts`) turns error reporting on where a DSN is configured, reads the bank's discovery document through the kit, opens the pool, runs the migrations under their advisory lock, builds media (S3 and the photo check), makes the live hub, builds mail and push, builds the app, and lists the nightly jobs. A deployed box with half a bank configuration fails here rather than serving a login that answers 503.
 15. **The app-wide middleware**, in order: the request id, the request's language, the request log, secure headers, `X-Robots-Tag: noindex`, the CORS allowlist, the body cap (the two photo uploads have their own 10 MB cap on their routes), and the limiter keyed by the client address (ADR-026). A request goes on to a guard (16), or straight to its route when the route answers without a session (the health probe, the sign-in's own routes, the public counter); the socket's upgrade goes to the socket (18).
 16. **The guards.** One session guard for every route that reads a person's data (rule 6), and three staff guards: any member of staff (moderator or admin), moderators and admins, and admins alone. Each hands the request it admits to one limiter keyed by the person, and the address gets its count back. The routes that answer without a session are listed in `PUBLIC_ROUTES`; a test checks that no other route lacks a guard. The counter is the one of them that takes a session when one is offered, through the same guard, for the bar of the caller's own pond (ADR-013 §18).
@@ -121,8 +131,8 @@ flowchart TB
 18. **The chat's socket**, `GET /ws`. The upgrade passes the app-wide middleware (15), so the address's limiter counts it, but no guard: the token comes in the first frame and is checked by the session guard's own code. A browser's Origin must be the API's own host or on the allowlist. A frame is at most 256 KiB, bounded before it is read. The socket only tells; writing stays on the HTTP routes. The socket registers with the hub (19). The Chat view has the steps.
 19. **The live hub** (`chat/live.ts`, `chat/presence.ts`): which accounts have a socket open, in the process's memory and never in a table, and the frames each person may see, read through that person's own participant row. It reads PostgreSQL through the pool (24).
 20. **The chat listener** (`chat/listen.ts`) holds one connection of the pool for `LISTEN kuutti_chat`. The triggers of `0001_baseline_sql.sql` notify on that channel when a transaction commits, with ids and numbers only (25). The listener hands each notification to the hub, one at a time, in the order Postgres delivers them (19).
-21. **The timer** (`jobs/nightly.ts`): one timer to the next 04:00 in Helsinki, armed again after each run, which runs the jobs (22). The queue is read, never built, and no push waits for an hour (ADR-062 §1, §12).
-22. **What the timer runs.** The nightly jobs, listed in `boot.ts` and run one after another; a failure is logged and the next job runs. They reach PostgreSQL through the pool (24). The Night's jobs view has the order and the steps.
+21. **The timer** (`jobs/nightly.ts`) wakes at the next 04:00 in Helsinki and arms again after each run. Under #741 it tries a second advisory lock on a session of its own for the whole batch (22). If another process holds it, this timer skips the batch without waiting. The queue is read, never built, and no push waits for an hour (ADR-062 §1, §12).
+22. **What the timer runs.** The jobs listed in `boot.ts` run one at a time through the pool (24). A job error is logged and the next job runs. Under #741 a failed check of the batch session after a job stops the remaining jobs and raises the same failure alarm. [The night's jobs](sequence-night.md) gives the order and the steps.
 23. **`lib/`**: horizontal code every slice uses and none owns. The configuration is validated with zod at start; on AWS its values come from SSM through the instance role. Also the logger, Sentry, the S3 client, mail, push out to Expo (`lib/push.ts`), the rate limits, the error envelope and the session check the guard and the socket share.
 24. **The pool**: `DB_POOL_MAX` connections, one of them held by the chat listener (20).
 25. **PostgreSQL**: the tables, and the chat's triggers, which send a notification when their transaction commits and none when it rolls back. Its notifications go to the listener (20).
@@ -194,16 +204,17 @@ flowchart LR
 
 ## Where it lives
 
-- Apps: `apps/mobile` (`app.json`, `src/lib/api.ts`, `src/features/`), `apps/admin` (`src/lib/api.ts`, `src/features/`), `apps/api` (`src/index.ts`, `src/boot.ts`, `src/app.ts`, `src/jobs/nightly.ts`, `src/chat/ws.ts`, `src/chat/live.ts`, `src/chat/listen.ts`, `src/lib/`)
+- Apps: `apps/mobile` (`app.json`, `src/lib/api.ts`, `src/features/`), `apps/admin` (`src/lib/api.ts`, `src/features/`), `apps/api` (`src/index.ts`, `src/boot.ts`, `src/failover.ts`, `src/health/index.ts`, `src/app.ts`, `src/jobs/nightly.ts`, `src/chat/ws.ts`, `src/chat/live.ts`, `src/chat/listen.ts`, `src/lib/`)
 - Packages: `packages/schema` (`src/index.ts`, `src/chat-frames.ts`, `src/api.generated.ts`), `packages/i18n`, `packages/db` (`src/migrate.ts`, `drizzle/`), `packages/notices`; the kit: `@kuutti-ry/tunnistus-oidc` in `apps/api/package.json` and `packages/db/package.json`
 - Local services: `services/mock-idp`, `docker-compose.yml`
 - The boundary: `biome.json` (overrides), `.claude/rules/layout.md`, `package.json` (`lint`)
 - The generated client: `apps/api/scripts/openapi.ts`, `apps/api/openapi.json`, `.github/workflows/ci.yml` (the drift check)
 - The web target: `scripts/dev-env.ts` (Metro on 8081 serves it), `apps/mobile/package.json` (`web`)
 - Specs: `features/identity`, `features/media`, `features/pond`, `features/matching`, `features/chat`, `features/safety`, `features/notifications`
-- ADRs: [ADR-003](../adr/003-types-across-the-client-server-boundary.md) (the generated client), [ADR-014](../adr/014-demo-mode.md) (the mock bank and the demo tools), [ADR-017](../adr/017-tunnistus-oidc-package.md) §6 (the kit's own repository), [ADR-021](../adr/021-tests-at-every-level.md) (the levels the packages carry), [ADR-026](../adr/026-limits-per-person-and-sign-in-doors.md) (the limiters), [ADR-031](../adr/031-chat.md) §9 (the socket in the process), [ADR-070](../adr/070-no-pull-request-previews.md) (the web target is local only)
-- Issues: #1 and #2 (the slices and their boundary), #44 (the kit to npm), #349 (the socket), #416 (the notices package)
+- ADRs: [ADR-003](../adr/003-types-across-the-client-server-boundary.md) (the generated client), [ADR-014](../adr/014-demo-mode.md) (the mock bank and the demo tools), [ADR-017](../adr/017-tunnistus-oidc-package.md) §6 (the kit's own repository), [ADR-021](../adr/021-tests-at-every-level.md) (the levels the packages carry), [ADR-026](../adr/026-limits-per-person-and-sign-in-doors.md) (the limiters), [ADR-031](../adr/031-chat.md) §9 (the socket in the process), [ADR-070](../adr/070-no-pull-request-previews.md) (the web target is local only), [ADR-079](../adr/079-the-box-replaces-itself.md) (proposed recovery and nightly locks)
+- Issues: #1 and #2 (the slices and their boundary), #44 (the kit to npm), #349 (the socket), #416 (the notices package), #741 (automatic replacement)
 
 ## Open
 
+- **Automatic replacement (#741)** awaits rollout. The dashed paths in part 2 show the proposed locks.
 - **An eleventh name in the boundary.** `biome.json`'s patterns also guard a slice named `smoke`, and no directory of that name exists. Not drawn.

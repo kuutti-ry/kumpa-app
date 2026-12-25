@@ -146,7 +146,9 @@ flowchart TB
   end
   subgraph aws3["AWS"]
     n29["STS: the plan role and an apply role per environment, by OIDC"]
-    n30["The staging box: Dokploy (current; Kamal open)"]
+    n30["The staging box: Dokploy today"]
+    n42["SSM image approval for automatic replacement (#741)"]
+    n43["Replacement API in either zone (#741)"]
     n38["S3, the panel's bucket: fonts/"]
   end
   subgraph expo["Expo"]
@@ -166,6 +168,11 @@ flowchart TB
   n27 -->|"pushes the image, GITHUB_TOKEN"| n28
   n27 -->|"deploys through Dokploy's API, DOKPLOY_TOKEN"| n30
   n30 -->|"pulls the image, no credential"| n28
+  n29 -.->|"scoped deployment session"| n42
+  n43 -.->|"reads the approved digest"| n42
+  n43 -.->|"pulls that image"| n28
+  classDef pending stroke-dasharray: 5 5
+  class n42,n43 pending
   n27 -->|"exchanges its OIDC token for a role"| n29
   n27 -->|"starts native builds, EXPO_TOKEN"| n31
   n27 -->|"publishes updates, EXPO_TOKEN"| n32
@@ -187,7 +194,7 @@ flowchart TB
 27. GitHub Actions: the workflows of [Delivery](delivery.md). No AWS credential exists in any secret: AWS is reached by OIDC, the other vendors by tokens kept in GitHub environments.
 28. GHCR: `ghcr.io/kuutti-ry/kuutti-api`, one image per commit, built for arm64. The package is public, so the box pulls it without a credential.
 29. AWS STS: a job exchanges its GitHub OIDC token for `kuutti-ci-plan` (read-only, without data; trusts pull requests and `main`), `kuutti-ci-apply-staging` (writes on staging alone; trusts the GitHub environment `staging` on `main`) or `kuutti-ci-apply` (production's; trusts the environment `prod` only) (ADR-083). The roles are made by `infra/bootstrap`, which only the maintainer applies.
-30. The staging box: Dokploy (current; Kamal open) deploys the image `deploy.yml` names, through its API on `dokploy.staging.kumpa.fi`.
+30. The staging box: Dokploy today deploys the image `deploy.yml` names, through its API on `dokploy.staging.kumpa.fi`.
 31. EAS Build: the native apps, built on Expo's servers when the app's fingerprint has changed on `main`, when a release is tagged, or by hand, while the repository variable `EAS_ENABLED` is on. Before the install it fetches Saiga (37), which the build embeds; without it the app is in the system font.
 32. EAS Update: the JavaScript, published after each staging deploy to the `staging` channel and after a production deploy to `production`, while `EAS_ENABLED` is on.
 34. Sentry: `deploy.yml` uploads the published update's source maps, so that Sentry can read the app's stack traces.
@@ -199,6 +206,9 @@ flowchart TB
 40. App Store Connect, the association's Apple team (Kuutti ry): the same build's iOS side is submitted by EAS with an App Store Connect API key that EAS holds and no workflow sees, and reaches TestFlight's internal testing ([Delivery](delivery.md), part 4; ADR-063). The team installs it with TestFlight. A production build is uploaded the same way (ADR-063 §6), and none has been made yet. What Apple receives: `docs/vendors/app-store.md`.
 
 41. The launch notification form automatically solves a challenge from the association's production collector before submitting the address. API Gateway, Lambda and DynamoDB keep the contact list separate from app accounts. Its deployment and access are shown in [Deployment](deployment.md).
+
+42. The planned deploy path uses an OIDC session scoped to the environment’s image approval and health metrics. The staging boundary limits address movement to its own allocation and tagged interfaces (ADR-079).
+43. The new host would pull the approved image directly, run it behind Caddy and take the Elastic IP on readiness. [Deployment, part 7](deployment.md#part-7-automatic-recovery-after-staging-proves-it-741) shows the rollout. Dokploy remains in use until the trial.
 
 ## Where it lives
 

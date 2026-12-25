@@ -409,6 +409,26 @@ resource "aws_iam_role_policy" "ci_apply_staging_write" {
 # ---------------------------------------------------------------------------
 
 data "aws_iam_policy_document" "boundary_staging" {
+  # Only the existing staging allocation and an interface carrying the
+  # launch template's tag. CI cannot launch hosts or tag production interfaces.
+  statement {
+    sid       = "StagingAddress"
+    actions   = ["ec2:AssociateAddress"]
+    resources = ["${local.staging_ec2}:elastic-ip/eipalloc-0d75374ce4278c036"]
+  }
+
+  statement {
+    sid       = "StagingApiInterface"
+    actions   = ["ec2:AssociateAddress"]
+    resources = ["${local.staging_ec2}:network-interface/*"]
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/KuuttiGroup"
+      values   = ["${local.staging}-failover"]
+    }
+  }
+
+
   statement {
     sid       = "OwnParameters"
     actions   = ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath"]

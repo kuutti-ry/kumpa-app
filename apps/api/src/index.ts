@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { boot } from "./boot.ts";
 import { createSocketServer, startChatListener } from "./chat/index.ts";
+import { activeFetch, startFailover } from "./failover.ts";
 import { scheduleNightly } from "./jobs/nightly.ts";
 import { type Config, ConfigError, loadConfig } from "./lib/config.ts";
 import { createLogger } from "./lib/logger.ts";
@@ -31,15 +32,32 @@ async function main(): Promise<void> {
   // Everything from the configuration to the app, the pool and the jobs is
   // boot.ts, where the tests run it; this file is the process around it.
   const { app, pool, jobs, live, push } = await boot({ config, logger });
-  scheduleNightly(jobs, logger);
   // The chat's sockets (#349): upgrades on the same server, a frame bounded
   // before it is parsed, and the committed changes from Postgres's channel.
   const wss = createSocketServer();
-  const listener = startChatListener({ pool, logger, live });
+  let listener: ReturnType<typeof startChatListener> | undefined;
+  let stopNightly: (() => void) | undefined;
+  let draining = false;
+  const election = await startFailover({
+    config,
+    logger,
+    activate() {
+      if (draining) return;
+      listener = startChatListener({ pool, logger, live });
+      stopNightly = scheduleNightly(jobs, logger, config.databaseUrl);
+    },
+    lost() {
+      // No drain after losing leadership. Leave no requests, jobs or
+      // sockets alive. Docker restarts this process as a contender.
+      stopNightly?.();
+      for (const client of wss.clients) client.terminate();
+      process.exit(1);
+    },
+  });
 
   const server = serve(
     {
-      fetch: app.fetch,
+      fetch: activeFetch(app, election),
       port: config.PORT,
       hostname: "0.0.0.0",
       // Idle connections stay open past what a client or proxy keeps them for (#225).
@@ -69,7 +87,7 @@ async function main(): Promise<void> {
     }
     // The listener holds one of the pool's connections: let it go first, or the pool's end waits for it.
     flushSentry()
-      .then(() => listener.stop())
+      .then(() => listener?.stop())
       .then(() => pool.end())
       .finally(() => process.exit(1));
   });
@@ -79,6 +97,9 @@ async function main(): Promise<void> {
   // closed, so the phones reconnect to the next process and resume, and one
   // that does not finish its closing handshake in a second is cut.
   const shutdown = (signal: string) => {
+    if (draining) return;
+    draining = true;
+    stopNightly?.();
     logger.info({ signal }, "shutting down");
     live.closeAll(1012, "restarting");
     setTimeout(() => {
@@ -88,8 +109,9 @@ async function main(): Promise<void> {
       // The pushes the last requests started (#102), at most five seconds of Expo's each, before the pool goes.
       push
         .settled()
-        .then(() => listener.stop())
+        .then(() => listener?.stop())
         .then(() => pool.end())
+        .then(() => election.stop())
         .finally(() => process.exit(0));
     });
     setTimeout(() => process.exit(1), 10_000).unref();

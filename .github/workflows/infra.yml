@@ -41,6 +41,18 @@ jobs:
           persist-credentials: false
       - run: .github/scripts/install-tofu.sh
       - run: tofu fmt -check -recursive -diff infra
+      - name: Test API replacement, polling and rollback without AWS
+        run: |
+          infra/modules/failover/startup.test.sh
+          infra/modules/failover/address.test.sh
+          .github/scripts/deploy-failover.test.sh
+          .github/scripts/failover-aws-oidc.test.sh
+      - name: Plan the replacement API against a mock provider
+        run: |
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
+          sed -n '/^provider "registry.opentofu.org\/hashicorp\/aws"/,$p' infra/envs/prod/.terraform.lock.hcl > infra/modules/failover/.terraform.lock.hcl
+          tofu -chdir=infra/modules/failover init -backend=false -input=false -lockfile=readonly
+          tofu -chdir=infra/modules/failover test
       - name: Test the waitlist handler and CAPTCHA
         run: python3 -B -m unittest discover -s infra/envs/prod/waitlist -v
 

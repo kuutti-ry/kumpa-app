@@ -209,6 +209,9 @@ boundary-staging|refuse|kms:Decrypt|arn:aws:kms:$here:key/0|kms:ViaService=secre
 boundary-staging|refuse|iam:PutRolePolicy iam:PassRole sts:AssumeRole|$role-api-prod|iam:PassedToService=ec2.amazonaws.com
 boundary-staging|refuse|secretsmanager:GetSecretValue|arn:aws:secretsmanager:$here:secret:rds!db-0|
 boundary-staging|refuse|rds:ModifyDBInstance rds:CreateDBSnapshot|$db:db:kuutti-prod|
+boundary-staging|refuse|ec2:AssociateAddress ec2:ReleaseAddress|$ec2:elastic-ip/eipalloc-0|$prod
+boundary-staging|refuse|ec2:AssociateAddress|$ec2:network-interface/eni-0|aws:ResourceTag/KuuttiGroup=kuutti-prod-failover
+boundary-staging|refuse|ec2:AssociateAddress|$ec2:network-interface/eni-0|$staging
 boundary-staging|refuse|ec2:RunInstances ec2:StopInstances|$ec2:instance/i-0|$prod
 boundary-staging|refuse|cloudfront:UpdateDistribution|$cf:distribution/E0|$prod
 boundary-staging|refuse|cloudfront-keyvaluestore:GetKey|$cf:key-value-store/0|

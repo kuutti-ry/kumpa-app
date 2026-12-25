@@ -13,6 +13,10 @@ const AppEnv = z.enum(["development", "test", "staging", "production"]);
 const Env = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   APP_ENV: AppEnv.default("development"),
+  // Docker sets API_FAILOVER only on the supervised API host.
+  API_FAILOVER: z.enum(["off", "standby", "on"]).default("off"),
+  // SSM's api-mode applies to both the supervised and legacy API.
+  API_MODE: z.enum(["standby", "on"]).optional(),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "fatal", "silent"]).default("info"),
   APP_VERSION: z.string().min(1).default("0.0.0-dev"),
@@ -283,6 +287,12 @@ export function parseConfig(raw: Record<string, string | undefined>): Config {
     throw new ConfigError(missing, issues);
   }
   const env = result.data;
+  if (env.API_MODE === "on" && env.API_FAILOVER === "off") {
+    throw new ConfigError([], ["API_MODE: legacy API disabled during failover"]);
+  }
+  if (env.API_MODE === "standby" && env.API_FAILOVER === "on") {
+    throw new ConfigError([], ["API_MODE: election disabled during standby"]);
+  }
   const databaseUrl = env.DATABASE_URL ?? composeDatabaseUrl(env);
   if (!databaseUrl) {
     throw new ConfigError(
