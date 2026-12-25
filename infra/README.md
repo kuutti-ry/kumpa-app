@@ -311,7 +311,7 @@ The staging apply and the staging deploy run only while the repository variable 
 
 **A refused write.** `apply staging` goes red with `AccessDenied` (or `UnauthorizedOperation`) and the action's name. If the write is staging's own, and not one of the next paragraph's: add the action to `apply-staging.tf`, held to staging as its neighbours are and never to `*`, and a row for it to `.github/scripts/apply-roles.sh`, with a row that refuses the same write on production; the maintainer applies the bootstrap and runs the job again. A cache, origin-request or response-headers policy or a health check that was replaced has a new id: write it in `staging_pinned`. A right for the box's role goes into `kuutti-boundary-staging` in the same file, and is applied before the change that uses it: a gap there turns no run red, the call is refused on the box.
 
-**What the role leaves to the maintainer.** CloudFront's distributions, functions, signing keys and new policies, certificates, metric filters, saved log queries, rebuilding the box, a new IAM role, a snapshot or a restore, and the alarm that reboots the box (why: ADR-083 §4). A merge that changes one turns `apply staging` red, and the rest is applied from the maintainer's own machine, with the two inputs CI gives, or the plan takes the alert mail's subscription and the testers away. Read the diff of `infra/` and the plan first, for anything named or numbered as production's: this apply has every right, and staging's state is a file the staging role may write. For the same reason `init` takes `-lockfile=readonly`: without it, it installs any provider the state names, and the plan runs it. If it stops at "Provider dependency changes detected", do not go on: look at what the state names (`aws s3 cp` it to a file, never `tofu`).
+**What the role leaves to the maintainer.** CloudFront's distributions, functions, signing keys and new policies, certificates, metric filters, the edge's web ACL, saved log queries, rebuilding the box, a new IAM role, a snapshot or a restore, and the alarm that reboots the box (why: ADR-083 §4). A merge that changes one turns `apply staging` red, and the rest is applied from the maintainer's own machine, with the two inputs CI gives, or the plan takes the alert mail's subscription and the testers away. Read the diff of `infra/` and the plan first, for anything named or numbered as production's: this apply has every right, and staging's state is a file the staging role may write. For the same reason `init` takes `-lockfile=readonly`: without it, it installs any provider the state names, and the plan runs it. If it stops at "Provider dependency changes detected", do not go on: look at what the state names (`aws s3 cp` it to a file, never `tofu`).
 
 ```sh
 cd infra/envs/staging && git switch main && git pull && tofu init -lockfile=readonly
@@ -564,7 +564,7 @@ The first origin is answered with itself, the other two are refused.
 
    ```sh
    cd infra/envs/prod
-   tofu init
+   tofu init -lockfile=readonly
    gh variable set ADMIN_URL --env prod --body "$(tofu output -raw admin_url)"
    gh variable set ADMIN_BUCKET --env prod --body "$(tofu output -raw admin_bucket)"
    gh variable set ADMIN_DISTRIBUTION_ID --env prod --body "$(tofu output -raw admin_distribution_id)"

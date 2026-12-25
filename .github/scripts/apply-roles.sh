@@ -12,7 +12,8 @@
 #
 # A row: role | allow or refuse | actions | one resource | context. A refused
 # row carries the context an attempt would have, so that it is refused for what
-# it is and not for a value left out. A write added to staging's policy gets a
+# it is and not for a value left out, and names an ARN wherever the action takes
+# one: a right held to an ARN is not seen from "*". A write added to staging's policy gets a
 # row here, and so does the same write on production (apply-roles.test.sh holds
 # both).
 #
@@ -63,7 +64,6 @@ ci-apply-staging|allow|cloudwatch:PutMetricAlarm|$alarm-staging-api-5xx|cloudwat
 ci-apply-staging|allow|rds:ModifyDBInstance rds:RebootDBInstance rds:AddTagsToResource rds:RemoveTagsFromResource|$db:db:kuutti-staging|
 ci-apply-staging|allow|rds:ModifyDBSubnetGroup|$db:subgrp:kuutti-staging|
 ci-apply-staging|allow|rds:CreateDBParameterGroup rds:ModifyDBParameterGroup rds:ResetDBParameterGroup rds:DeleteDBParameterGroup|$db:pg:kuutti-staging-postgres17-0|
-ci-apply-staging|allow|wafv2:UpdateWebACL|arn:aws:wafv2:$global:global/webacl/kuutti-staging-edge/0|
 ci-apply-staging|allow|wafv2:CreateIPSet wafv2:UpdateIPSet wafv2:DeleteIPSet wafv2:TagResource wafv2:UntagResource|arn:aws:wafv2:$global:global/ipset/kuutti-staging-edge-unlimited/0|
 ci-apply-staging|allow|cloudfront:CreateInvalidation cloudfront:GetInvalidation|$cf:distribution/E0|$staging
 ci-apply-staging|allow|cloudfront:UpdateResponseHeadersPolicy|$cf:response-headers-policy/fce3ce87-1518-41c4-8e4f-35fcf2c3852c|
@@ -127,6 +127,7 @@ ci-apply-staging|refuse|ec2:ModifyVolume|$ec2:volume/vol-0|$prod
 ci-apply-staging|refuse|cloudfront:UpdateDistribution|$cf:distribution/E0|$staging
 ci-apply-staging|refuse|cloudfront:UpdateFunction cloudfront:PublishFunction|$cf:function/kuutti-staging-origin-proof|
 ci-apply-staging|refuse|logs:PutMetricFilter|$logs/staging/api:*|
+ci-apply-staging|refuse|wafv2:UpdateWebACL|arn:aws:wafv2:$global:global/webacl/kuutti-staging-edge/0|
 ci-apply-staging|refuse|cloudfront:CreateFunction logs:PutQueryDefinition acm:RequestCertificate|*|
 
 # The ways round a name or a tag.
@@ -139,11 +140,13 @@ ci-apply-staging|refuse|cloudfront:TagResource cloudfront:AssociateAlias|$cf:dis
 ci-apply-staging|refuse|cloudwatch:PutMetricAlarm|$alarm-staging-x|cloudwatch:AlarmActions=arn:aws:automate:eu-central-1:ec2:stop,
 ci-apply-staging|refuse|cloudwatch:PutMetricAlarm|$alarm-staging-x|cloudwatch:AlarmActions=$topic-staging-alerts,arn:aws:automate:eu-central-1:ec2:reboot
 ci-apply-staging|refuse|rds:CreateDBSnapshot rds:RestoreDBInstanceToPointInTime rds:CreateDBInstanceReadReplica rds:DeleteDBInstance|$db:db:kuutti-staging|
-ci-apply-staging|refuse|ec2:CreateSnapshot ec2:CreateVolume ec2:CreateImage ec2:RunInstances|*|$staging aws:RequestTag/Environment=staging
-ci-apply-staging|refuse|cloudfront:CreateDistribution cloudfront:UpdateKeyGroup cloudfront:CreateKeyGroup cloudfront:CreatePublicKey cloudfront:UpdatePublicKey|*|
+ci-apply-staging|refuse|ec2:CreateSnapshot ec2:CreateVolume|$ec2:volume/vol-0|$staging aws:RequestTag/Environment=staging
+ci-apply-staging|refuse|ec2:CreateImage ec2:RunInstances|$ec2:instance/i-0|$staging aws:RequestTag/Environment=staging
+ci-apply-staging|refuse|cloudfront:CreateDistribution|$cf:distribution/E0|$staging aws:RequestTag/Environment=staging
+ci-apply-staging|refuse|cloudfront:UpdateKeyGroup cloudfront:CreateKeyGroup cloudfront:CreatePublicKey cloudfront:UpdatePublicKey|*|
 ci-apply-staging|refuse|ssm:SendCommand ssm:StartSession|$ec2:instance/i-0|$staging
 ci-apply-staging|refuse|kms:Decrypt|arn:aws:kms:$here:key/0|kms:ViaService=ssm.eu-central-1.amazonaws.com
-ci-apply-staging|refuse|kms:Decrypt secretsmanager:GetSecretValue logs:GetLogEvents logs:StartLiveTail logs:StartQuery ses:ListSuppressedDestinations ses:SendEmail amplify:GetApp pi:GetDimensionKeyDetails|*|
+ci-apply-staging|refuse|kms:Decrypt secretsmanager:GetSecretValue logs:GetLogEvents logs:StartLiveTail logs:StartQuery ses:ListSuppressedDestinations amplify:GetApp pi:GetDimensionKeyDetails|*|
 ci-apply-staging|refuse|dynamodb:Scan dynamodb:PutItem|arn:aws:dynamodb:$here:table/kuutti-prod-launch-waitlist|
 ci-apply-staging|refuse|lambda:UpdateFunctionCode lambda:InvokeFunction|arn:aws:lambda:$here:function:kuutti-prod-launch-waitlist|
 ci-apply-staging|refuse|iam:PutRolePolicy iam:AttachRolePolicy iam:PutRolePermissionsBoundary|$role-api-staging|$bounded
@@ -152,7 +155,10 @@ ci-apply-staging|refuse|iam:PutRolePolicy iam:DeleteRolePolicy iam:AttachRolePol
 ci-apply-staging|refuse|iam:PutRolePolicy iam:AttachRolePolicy iam:UpdateAssumeRolePolicy sts:AssumeRole|$role-ci-apply|$bounded-staging
 ci-apply-staging|refuse|iam:PutRolePolicy iam:AttachRolePolicy iam:UpdateAssumeRolePolicy|$role-ci-apply-staging|$bounded-staging
 ci-apply-staging|refuse|iam:CreatePolicyVersion iam:SetDefaultPolicyVersion iam:DeletePolicy|$policy-boundary-staging|
-ci-apply-staging|refuse|iam:CreateUser iam:CreateAccessKey iam:CreateRole organizations:LeaveOrganization|*|
+ci-apply-staging|refuse|ses:SendEmail|arn:aws:ses:$here:identity/kumpa.fi|ses:FromAddress=noreply@kumpa.fi
+ci-apply-staging|refuse|iam:CreateUser iam:CreateAccessKey|arn:aws:iam::$account:user/x|
+ci-apply-staging|refuse|iam:CreateRole|$role-x|$bounded-staging
+ci-apply-staging|refuse|organizations:LeaveOrganization|*|
 
 # Production's apply role, which is wide, still cannot touch CI's own.
 ci-apply|refuse|iam:PutRolePolicy iam:AttachRolePolicy iam:DeleteRole iam:UpdateAssumeRolePolicy iam:PutRolePermissionsBoundary|$role-ci-apply-staging|$bounded
@@ -189,7 +195,15 @@ boundary-staging|refuse|cloudwatch:PutMetricData|*|cloudwatch:namespace=Kuutti/p
 boundary-staging|refuse|ses:SendEmail|arn:aws:ses:$here:identity/kumpa.fi|ses:FromAddress=hello@kumpa.fi
 boundary-staging|refuse|kms:Decrypt|arn:aws:kms:$here:key/0|kms:ViaService=secretsmanager.eu-central-1.amazonaws.com
 boundary-staging|refuse|iam:PutRolePolicy iam:PassRole sts:AssumeRole|$role-api-prod|iam:PassedToService=ec2.amazonaws.com
-boundary-staging|refuse|secretsmanager:GetSecretValue rds:ModifyDBInstance ec2:RunInstances cloudfront:UpdateDistribution cloudfront-keyvaluestore:GetKey dynamodb:Scan lambda:InvokeFunction route53:ChangeResourceRecordSets iam:CreateUser|*|
+boundary-staging|refuse|secretsmanager:GetSecretValue|arn:aws:secretsmanager:$here:secret:rds!db-0|
+boundary-staging|refuse|rds:ModifyDBInstance rds:CreateDBSnapshot|$db:db:kuutti-prod|
+boundary-staging|refuse|ec2:RunInstances ec2:StopInstances|$ec2:instance/i-0|$prod
+boundary-staging|refuse|cloudfront:UpdateDistribution|$cf:distribution/E0|$prod
+boundary-staging|refuse|cloudfront-keyvaluestore:GetKey|$cf:key-value-store/0|
+boundary-staging|refuse|dynamodb:Scan dynamodb:GetItem|arn:aws:dynamodb:$here:table/kuutti-prod-launch-waitlist|
+boundary-staging|refuse|lambda:InvokeFunction|arn:aws:lambda:$here:function:kuutti-prod-launch-waitlist|
+boundary-staging|refuse|route53:ChangeResourceRecordSets|$zone|$names=api.kumpa.fi,
+boundary-staging|refuse|iam:CreateUser iam:CreateAccessKey|arn:aws:iam::$account:user/x|
 TABLE
 
 # "key=a,b" is a list, "key=a," a list of one, "key=a" a string.

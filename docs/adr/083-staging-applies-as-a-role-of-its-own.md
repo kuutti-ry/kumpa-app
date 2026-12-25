@@ -22,7 +22,7 @@ CloudTrail's ninety days to 2026-12-25 show how little staging's applies need: 1
 
    | held by | what |
    |---|---|
-   | a name in the ARN | the state object, the two buckets, SSM parameters and documents, log groups, topics, alarms, the database, the edge's web ACL and address sets, the box's IAM role |
+   | a name in the ARN | the state object, the two buckets, SSM parameters and documents, log groups, topics, alarms, the database, the edge's address sets, the box's IAM role |
    | the tag `Environment` already on the resource | EC2 and the network, a distribution's invalidations |
    | the name of a host | Route 53 records: `*.staging.` of both domains |
    | an id written in the policy | CloudFront's cache, origin-request and response-headers policies, the health check |
@@ -32,10 +32,10 @@ CloudTrail's ninety days to 2026-12-25 show how little staging's applies need: 1
 4. **Some rare acts stay the maintainer's,** by a local apply of `envs/staging` after reading the plan, because nothing could hold them to staging or because they hand over more than staging:
 
    - **CloudFront's distributions and functions, with their certificates and new policies.** A function of staging's may name production's key value store, and a distribution of staging's production's function, and IAM asks about the store and the function in neither call. So a role that changes staging's could have a page print production's origin proof (ADR-066).
-   - **Metric filters and saved log queries.** A filter on staging's log writes into any namespace, production's as well, where a forged value would raise an alarm or hold one quiet; a saved query is changed by its id alone, whosever it is.
+   - **Metric filters, the edge's web ACL and saved log queries.** A filter on staging's log writes into any namespace, production's as well, where a forged value would raise an alarm or hold one quiet; a web ACL counts under a metric's name it gives itself; a saved query is changed by its id alone, whosever it is.
    - **What makes a box or hands on a right:** rebuilding the box (`ec2:RunInstances` with `iam:PassRole`), a signing key or key group (CloudFront's take no resource, so a role that changes staging's changes production's), a new IAM role, a snapshot or a restore, and the one alarm that reboots a box (ADR-078), since an alarm acts on whatever box it names.
 
-   Staging's applies made such a write in 13 runs of the ninety days, the last on 2026-11-17. `infra/README.md` (Staging's own apply role) has the command. It begins with `tofu init -lockfile=readonly`, and so do the workflows: the staging role may write staging's state, a plain `init` installs any provider a state names, and the plan then runs it with the rights of whoever plans.
+   Staging's applies made a write of the first two kinds in 13 runs of the ninety days, the last on 2026-11-17. `infra/README.md` (Staging's own apply role) has the command. It begins with `tofu init -lockfile=readonly`, and so do the workflows: the staging role may write staging's state, a plain `init` installs any provider a state names, and the plan then runs it with the rights of whoever plans.
 
 5. **Staging's box has a boundary of its own, `kuutti-boundary-staging`.** The staging role edits the box's policies, so what keeps those to staging has to stand where it may not reach. The account's boundary has `PowerUserAccess`'s shape and would let a policy naming `/kuutti/prod/*` through. The new one lists what the box does on staging and the Session Manager agent's calls. The staging role may change the box's role only while it carries this boundary, and may set no other. Neither apply role may change a `kuutti-ci-*` role or a `kuutti-boundary*` policy.
 
@@ -62,18 +62,19 @@ Merged before step 1, `apply staging` goes red at the box's boundary, which does
 
 ## Consequences
 
-- A run on `main` in the environment `staging` holds no write on production's AWS resources, whoever wrote the workflow; what the two still share is under What it does not do.
+- A run on `main` in the environment `staging` holds no write on production's AWS resources, whoever wrote the workflow, but for production's metrics; that and what the two still share are under What it does not do.
 - A red `apply staging` is now an ordinary event: a write or an id the policy lacks. It is fixed in `apply-staging.tf` with a row in the table, and applied by the maintainer, whose apply the bootstrap always is. An agent cannot finish such a run, so a change that needs it, or one of point 4's, says so in its pull request.
 - A policy of CloudFront's or a health check that staging replaces has a new id, which the list does not know until it is written there.
 - A right added to the box's role in `modules/compute` or `modules/media` is added to staging's boundary first. Without it nothing turns red: the call is refused on the box. The table's rows for the box are where a missing one is found before that.
 - Nothing is added to the bill.
 
-**What it does not do.** Production runs `main`'s code at the next release, so a person still reads what lands there. Whoever may apply production may reach its HMAC key by replacing its box, which the reviewer and the tag guard (CLAUDE.md rule 2). SES's reputation, the account's quotas and the bill stay shared. Staging's box may mail its testers alone, but by its role's own policy, which staging's apply role may rewrite; the boundary holds the sender, `noreply@` of the two domains, and not the recipient, since the testers' list is a repository variable. The token that sends pushes is one value in both environments (`docs/runbooks/rotation.md`), of no use without a device's own token. The staging role still reads production's metadata, as any pull request's plan does.
+**What it does not do.** Production runs `main`'s code at the next release, so a person still reads what lands there. Whoever may apply production may reach its HMAC key by replacing its box, which the reviewer and the tag guard (CLAUDE.md rule 2). SES's reputation, the account's quotas and the bill stay shared. Staging's box may mail its testers alone, but by its role's own policy, which staging's apply role may rewrite; the boundary holds the sender, `noreply@` of the two domains, and not the recipient, since the testers' list is a repository variable. The token that sends pushes is one value in both environments, which sends nothing without a device's own token and may view the organisation's projects at Expo (`docs/runbooks/rotation.md`). And staging's box can still write a metric of production's: CloudWatch makes metrics of log lines in its embedded format, in whatever namespace the line names, and asks for `logs:PutLogEvents` alone, so a forged value could raise an alarm of production's or hold one quiet. No policy sees that; an account setting stops it (Open). The staging role still reads production's metadata, as any pull request's plan does.
 
 ## Open, the maintainer's
 
 - Which refs `prod` admits (`v*` tags today, `main` as well once the deploy button is to take it, ADR-049 §7). The trust of `kuutti-ci-apply` names no ref until that is settled.
 - A customer-managed KMS key for `/kuutti/prod/*`, whose policy names the instance role and the maintainer: about 1 USD a month, and a second lock on rule 2 against everything but an approved apply.
+- Turning off CloudWatch's metrics from log lines for the account, which nothing of Kuutti's uses: `aws logs put-account-policy --policy-type METRIC_EXTRACTION_POLICY --policy-name no-metrics-from-log-lines --policy-document '{"EmbeddedMetricFormat":{"Status":"Disabled"}}'`. By the CLI, since OpenTofu's AWS provider does not document that type yet. Until then the last sentence of What it does not do stands.
 
 ## Alternatives considered
 

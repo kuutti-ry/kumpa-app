@@ -245,17 +245,18 @@ data "aws_iam_policy_document" "ci_apply_staging_write" {
     ]
   }
 
+  # The address sets alone: a web ACL counts under a metric's name it gives
+  # itself, which could be production's.
   statement {
-    sid = "OwnFirewall"
+    sid = "OwnAddressSets"
     actions = [
-      "wafv2:UpdateWebACL",
       "wafv2:CreateIPSet",
       "wafv2:UpdateIPSet",
       "wafv2:DeleteIPSet",
       "wafv2:TagResource",
       "wafv2:UntagResource",
     ]
-    resources = [for kind in ["webacl", "ipset"] : "arn:aws:wafv2:us-east-1:${local.account_id}:global/${kind}/${local.staging}-*"]
+    resources = ["arn:aws:wafv2:us-east-1:${local.account_id}:global/ipset/${local.staging}-*"]
   }
 
   # The panel's upload, held by the tag every resource of envs/staging carries.
