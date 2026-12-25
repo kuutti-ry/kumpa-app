@@ -76,7 +76,7 @@ attested() { # one digest per attestation
 # names what it changes.
 ENVIRONMENT=prod
 STARTER=superseacat
-DEPLOYERS="superseacat OlliKiljunen"
+DEPLOYERS="superseacat OlliKiljunen hilalnurgercek"
 COMMIT=$sha
 GH_ENVIRONMENT=$(reviewers superseacat)
 GH_RUNS=$(runs completed success)
@@ -117,6 +117,10 @@ check "the summary says who started it, what goes and who approves" \
 
 STARTER=ollikiljunen check_run
 check "a login is the same person in any case of letters" '[ "$code" -eq 0 ]'
+
+STARTER=hilalnurgercek check_run
+check "the last person named starts one too, and it waits for the maintainer's approval" \
+  '[ "$code" -eq 0 ] && grep -q "^starter=hilalnurgercek$" "$work/output" && grep -q "approval by one of: \`superseacat\`" "$work/summary"'
 
 STARTER=gaianep check_run
 check "somebody the workflow does not name starts no production deploy" 'refused "gaianep does not start a production deploy"'

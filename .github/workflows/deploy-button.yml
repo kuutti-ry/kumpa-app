@@ -13,7 +13,7 @@ name: Deploy button
 # Who: the check job lets the people it names start a production deploy, and
 # the environment prod then waits for its reviewer, as for a tag. Which
 # reviewers prod has, whether a person may approve a run they started, and
-# which refs prod admits (v* tags; main once the maintainer adds it) are the
+# which refs prod admits (main and v* tags since 2026-12-25) are the
 # environment's settings on GitHub, not this file (infra/README.md, After
 # bootstrap: GitHub). The names below change by a pull request.
 #
@@ -71,7 +71,7 @@ jobs:
           ENVIRONMENT: ${{ inputs.environment }}
           # Whoever started this attempt: a re-run is its re-runner's.
           STARTER: ${{ github.triggering_actor }}
-          DEPLOYERS: superseacat OlliKiljunen
+          DEPLOYERS: superseacat OlliKiljunen hilalnurgercek
           COMMIT_SHA: ${{ github.sha }}
           REPOSITORY: ${{ github.repository }}
           IMAGE: ghcr.io/kuutti-ry/kuutti-api

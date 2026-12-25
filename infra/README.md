@@ -123,12 +123,15 @@ gh api -X POST "$R/environments/staging/deployment-branch-policies" --input - <<
 {"name":"main","type":"branch"}
 JSON
 
-# prod: the maintainer approves, tags v* only
+# prod: the maintainer approves, main and tags v* only
 gh api -X PUT "$R/environments/prod" --input - <<'JSON'
 {"wait_timer":0,"prevent_self_review":false,"reviewers":[{"type":"User","id":9991098}],"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}
 JSON
 gh api -X POST "$R/environments/prod/deployment-branch-policies" --input - <<'JSON'
 {"name":"v*","type":"tag"}
+JSON
+gh api -X POST "$R/environments/prod/deployment-branch-policies" --input - <<'JSON'
+{"name":"main","type":"branch"}
 JSON
 
 # check
@@ -144,15 +147,7 @@ gh variable set AWS_APPLY_ROLE_ARN --env staging --body "$(tofu output -raw ci_a
 
 `9991098` is the maintainer's user id (`gh api users/superseacat --jq .id`). `prevent_self_review` stays off while the maintainer is the only reviewer.
 
-**The deploy button** (`deploy-button.yml`, ADR-049 §7) rests on these two settings of `prod`, which no workflow can make for itself. The reviewer: the maintainer alone, as above, with `prevent_self_review` false (self-review allowed, or nobody could approve the maintainer's own deploy), is the maintainer's rule of 2026-12-24, by which the backup's deploy waits for the maintainer and the maintainer's waits for nobody; with more reviewers and self-review allowed, each of them can approve a run they started. Read it back with the check above. The refs: `prod` admits `v*` tags, so the button reaches production from `main` only once `main` is admitted too:
-
-```sh
-gh api -X POST "$R/environments/prod/deployment-branch-policies" --input - <<'JSON'
-{"name":"main","type":"branch"}
-JSON
-```
-
-That lets every workflow on `main` that names `prod` ask for it (`eas-build.yml` with the profile `production`, `admin-deploy.yml`, `infra-oidc.yml`'s gate), each still behind the reviewer; what is on `main` got there through a pull request. Until then the button deploys production only when started on a `v*` tag (`gh workflow run deploy-button.yml --ref <tag> -f environment=prod`). Who may start a production deploy is the list in `deploy-button.yml` itself, changed by a pull request.
+**The deploy button** (`deploy-button.yml`, ADR-049 §7) rests on these two settings of `prod`, which no workflow can make for itself. The reviewer: the maintainer alone, as above, with `prevent_self_review` false (self-review allowed, or nobody could approve the maintainer's own deploy), is the maintainer's rule of 2026-12-24, by which a backup's deploy waits for the maintainer and the maintainer's waits for nobody; with more reviewers and self-review allowed, each of them can approve a run they started. Read it back with the check above. The refs: `prod` admits `main` beside `v*` tags, so the button reaches production from `main` (both settings made on 2026-12-25). That lets every workflow on `main` that names `prod` ask for it (`eas-build.yml` with the profile `production`, `admin-deploy.yml`, `infra-oidc.yml`'s gate), each still behind the reviewer; what is on `main` got there through a pull request. Who may start a production deploy is the list in `deploy-button.yml` itself, changed by a pull request.
 
 ### Ruleset switch (#8, last)
 
