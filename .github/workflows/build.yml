@@ -7,10 +7,19 @@ name: Build
 # no other. Only a tag on a commit main never built, such as a hotfix, builds
 # its own. Deploys and the release draft are the reusable workflows this one
 # calls, and each is told the image by its digest: a tag in the registry is a
-# name that a pull request's own copy of this file can move. A pull request's
-# image is built and smoke-tested, never pushed: nothing deploys a pull
-# request (ADR-070). After each deploy, admin-deploy.yml takes the moderation
-# panel to its own host (#313, ADR-025 §5).
+# name that a branch's own copy of this file can move. A pull request's image
+# is built and smoke-tested, never pushed: nothing deploys a pull request
+# (ADR-070). After each deploy, admin-deploy.yml takes the moderation panel to
+# its own host (#313, ADR-025 §5).
+#
+# Who may write the registry (#25). The job that builds the image and runs it
+# holds no right to, so no job a pull request starts does. The release gate,
+# the one place a release installs the tag's dependencies on a runner, is a
+# job of its own with no credential. The job that holds packages: write runs
+# for main and for tags alone, builds nothing and installs nothing: it copies
+# the image that was smoke-tested, by its digest, or retags main's. That is
+# this file as main has it; a branch's copy sets its own scopes, which is why
+# an image is believed by its attestation and never by its tag.
 
 on:
   push:
@@ -27,21 +36,28 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/kuutti-ry/kuutti-api
+  # The image between its build and its push: in a registry on the runner's
+  # loopback (.github/scripts/local-registry.sh).
+  LOCAL_IMAGE: localhost:5000/kuutti-api
 
 jobs:
+  # Builds the image and runs it, for every event, with no right to write
+  # anything: a pull request's code and its dependencies run here, inside the
+  # build and in the container the smoke test starts. What it hands on is the
+  # digest of what it tested, and the registry's storage as an artifact of
+  # this run; on a release tag, first, which image of main's the release takes.
   image:
     name: image
     runs-on: ubuntu-24.04-arm
-    permissions:
-      contents: read
-      packages: write
     outputs:
       short_sha: ${{ steps.identity.outputs.short_sha }}
-      # What this run pushed, or what it verified and then retagged: never
-      # what a tag names by the time a later job reads it. The check answers
-      # before the release gate, so its digest goes out only once the retag
-      # has succeeded: a release the gate refuses hands no digest on.
-      digest: ${{ steps.push.outputs.digest || (steps.retag.outcome == 'success' && steps.reuse.outputs.digest) || '' }}
+      # A release of a commit main built: reused is true, and mains is the
+      # digest main attested. Otherwise tested is the digest built and
+      # smoke-tested here. Neither is an image anybody deploys: the push job
+      # answers with the digest GHCR holds, and only once the gate has passed.
+      reused: ${{ steps.reuse.outputs.reused }}
+      mains: ${{ steps.reuse.outputs.digest }}
+      tested: ${{ steps.build.outputs.digest }}
     services:
       postgres:
         image: postgres:17
@@ -86,17 +102,22 @@ jobs:
             echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           } >> "$GITHUB_OUTPUT"
 
+      # network=host: the builder is a container, and the registry it pushes
+      # to listens on the runner's loopback.
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: network=host
 
       # Which image a release takes: the one this workflow attested from main
       # at this commit, by its digest. Any other image under the commit's tag
       # stops the release, and so does none at all while main is still
-      # building it; only a commit main never built is built here. Asked
-      # before the release gate and changing nothing, so that a rehearsal tag,
-      # which the gate stops, has asked it too. It needs no login: the image
-      # is public, and so are a public repository's attestations and workflow
-      # runs (GitHub's REST reference, List attestations and List workflow
-      # runs for a workflow), so the job holds no scope for it.
+      # building it; only a commit main never built is built here. This job
+      # waits for nobody and changes nothing, so every v* tag asks it, a
+      # rehearsal tag that the gate stops as well, and the gate's install is
+      # on another runner. It needs no login: the image is public, and so are
+      # a public repository's attestations and workflow runs (GitHub's REST
+      # reference, List attestations and List workflow runs for a workflow),
+      # so the job holds no scope for it.
       - name: Which image a release takes
         id: reuse
         if: startsWith(github.ref, 'refs/tags/v')
@@ -106,68 +127,49 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: .github/scripts/reuse-main-image.sh check
 
-      # A release carries no Finnish text that is still machine-translated (#13,
-      # rules/i18n.md). Checked here, before anything is tagged: a refused
-      # release must not leave a vX.Y.Z image behind, and the production deploy
-      # and the release both wait for this job.
-      - uses: ./.github/actions/pnpm
-        if: startsWith(github.ref, 'refs/tags/v')
-      - name: Every Finnish text has had its native review
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: pnpm i18n:check --release
+      - name: A registry of the runner's own
+        if: steps.reuse.outputs.reused != 'true'
+        run: .github/scripts/local-registry.sh start
 
-      - name: Log in to GHCR
-        if: github.event_name == 'push'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # A release tag on a commit that main built: retag, do not rebuild. The
-      # image is the one the check above took, named by its digest, so a tag
-      # moved since then changes nothing.
-      - name: Reuse the image main built for this commit
-        id: retag
-        if: steps.reuse.outputs.reused == 'true'
-        env:
-          TAG: ${{ github.ref_name }}
-          DIGEST: ${{ steps.reuse.outputs.digest }}
-        run: .github/scripts/reuse-main-image.sh retag
-
-      - name: Image tags
+      # The labels alone: what the image is called in GHCR is push-image.sh's
+      # to say, from the ref.
+      - name: Image labels
         id: meta
         if: steps.reuse.outputs.reused != 'true'
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE }}
-          # The commit's tag is main's name for its image, and the one the
-          # release and the deploy button read: a tag's own build, a hotfix,
-          # goes under its release tag alone. Nor under latest, which the
-          # action adds for a tag unless told not to; nothing reads it.
-          flavor: |
-            latest=false
-          tags: |
-            type=sha,prefix=,format=long,enable=${{ !startsWith(github.ref, 'refs/tags/') }}
-            type=ref,event=branch
-            type=ref,event=tag
 
-      - name: Build for the smoke test
+      # Built once, with its provenance and its SBOM, and pushed to the
+      # runner's registry: the smoke test below and the push job both take it
+      # from there by this step's digest, so nothing is built a second time.
+      - name: Build, with provenance and SBOM
+        id: build
         if: steps.reuse.outputs.reused != 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: apps/api/Dockerfile
           platforms: linux/arm64
-          load: true
-          tags: kuutti-api:ci
-          provenance: false
+          push: true
+          tags: ${{ env.LOCAL_IMAGE }}:ci
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: true
+          sbom: true
           build-args: |
             APP_VERSION=${{ steps.identity.outputs.version }}
             GIT_COMMIT=${{ steps.identity.outputs.short_sha }}
             BUILT_AT=${{ steps.identity.outputs.built_at }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: The image as a registry hands it out
+        if: steps.reuse.outputs.reused != 'true'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          docker pull --quiet "$LOCAL_IMAGE@$DIGEST"
+          docker tag "$LOCAL_IMAGE@$DIGEST" kuutti-api:ci
 
       # Every copy of the image carries its own licence and the notices of what
       # it carries, written by the API's build for this platform (#416, ADR-005).
@@ -194,24 +196,158 @@ jobs:
           done
           echo "no healthy answer"; docker logs api; exit 1
 
-      - name: Push with provenance and SBOM
-        id: push
-        if: github.event_name == 'push' && steps.reuse.outputs.reused != 'true'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      # The registry's storage in one file, after the smoke test and with the
+      # registry stopped. overwrite: a re-run of this job uploads under the
+      # same name in the same run. A day: the push follows within minutes, and
+      # a push job run again later than that fails for want of it, having
+      # pushed nothing.
+      - name: Pack the registry's storage
+        if: steps.reuse.outputs.reused != 'true'
+        run: .github/scripts/local-registry.sh pack "$RUNNER_TEMP/api-image.tar"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.reuse.outputs.reused != 'true'
         with:
-          context: .
-          file: apps/api/Dockerfile
-          platforms: linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          provenance: true
-          sbom: true
-          build-args: |
-            APP_VERSION=${{ steps.identity.outputs.version }}
-            GIT_COMMIT=${{ steps.identity.outputs.short_sha }}
-            BUILT_AT=${{ steps.identity.outputs.built_at }}
-          cache-from: type=gha
+          name: api-image
+          path: ${{ runner.temp }}/api-image.tar
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+          overwrite: true
+
+  # A release carries no Finnish text that is still machine-translated (#13,
+  # rules/i18n.md). A job of its own, with no credential: it is the one place
+  # a release installs the tag's dependencies on a runner, and nothing they
+  # could leave behind is on the runner that logs in to the registry. The
+  # push job waits for it, so a refused release leaves no vX.Y.Z image behind
+  # and hands no digest on, and the production deploy and the release wait
+  # for the push. It runs for every push and only checks on a tag, so the
+  # push job's `needs` is never a skipped job (eas-build.yml's gate does the
+  # same).
+  gate:
+    name: release gate
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04-arm
+    env:
+      RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RELEASE == 'true'
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm
+        if: env.RELEASE == 'true'
+      - name: Every Finnish text has had its native review
+        if: env.RELEASE == 'true'
+        run: pnpm i18n:check --release
+
+  # The one job that writes the image to GHCR, for main and for tags alone,
+  # after the image job and the gate. It checks out the scripts it runs and
+  # nothing else, builds nothing and installs nothing: main's image, and a
+  # tag's own, is the one the image job smoke-tested, copied out of that job's
+  # registry storage by its digest (push-image.sh); a release of a commit main
+  # built is main's image, named by the digest the image job verified
+  # (reuse-main-image.sh retag). The login is the last thing before the write.
+  push:
+    name: push
+    needs: [image, gate]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      short_sha: ${{ needs.image.outputs.short_sha }}
+      # What this run pushed, or what it verified and then retagged: never
+      # what a tag names by the time a later job reads it. The image job
+      # verifies before the release gate, so its digest goes out only once
+      # the retag has succeeded: a release the gate refuses hands no digest on.
+      digest: ${{ steps.push.outputs.digest || (steps.retag.outcome == 'success' && needs.image.outputs.mains) || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Not cone mode, which would add every file of the top level.
+          sparse-checkout: /.github/scripts/
+          sparse-checkout-cone-mode: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.image.outputs.reused != 'true'
+        with:
+          name: api-image
+          path: ${{ runner.temp }}
+      - name: The image job's registry, served again
+        if: needs.image.outputs.reused != 'true'
+        run: .github/scripts/local-registry.sh unpack "$RUNNER_TEMP/api-image.tar"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # A release tag on a commit that main built: retag, do not rebuild. The
+      # image is the one the image job took, named by its digest, so a tag
+      # moved since then changes nothing.
+      - name: Reuse the image main built for this commit
+        id: retag
+        if: needs.image.outputs.reused == 'true'
+        env:
+          TAG: ${{ github.ref_name }}
+          DIGEST: ${{ needs.image.outputs.mains }}
+        run: .github/scripts/reuse-main-image.sh retag
+
+      # Main's image under the commit's hash and `main`; a tag's own build, a
+      # hotfix, under its release tag alone (push-image.sh).
+      - name: Push the image that was smoke-tested, by its digest
+        id: push
+        if: needs.image.outputs.reused != 'true'
+        env:
+          SOURCE: ${{ env.LOCAL_IMAGE }}
+          DIGEST: ${{ needs.image.outputs.tested }}
+          REF: ${{ github.ref }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: .github/scripts/push-image.sh
+
+  # The push job's steps on every pull request, with a registry of the
+  # runner's own in GHCR's place and no login: the artifact fetched on another
+  # runner, its registry served again, the image copied by its digest as
+  # main's would be, and pulled back whole. A pull request cannot run the push
+  # itself, so this is where a change to those steps, to the registry's image
+  # or to an action they use is tried before it meets main.
+  rehearse:
+    name: push rehearsal
+    needs: image
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: /.github/scripts/
+          sparse-checkout-cone-mode: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: api-image
+          path: ${{ runner.temp }}
+      - name: The image job's registry, served again
+        run: .github/scripts/local-registry.sh unpack "$RUNNER_TEMP/api-image.tar"
+      - name: A registry in GHCR's place
+        env:
+          REGISTRY_PORT: 5001
+        run: .github/scripts/local-registry.sh start
+      - name: Push as main's image is pushed, and pull it back by the digest that was tested
+        env:
+          IMAGE: localhost:5001/kuutti-api
+          SOURCE: ${{ env.LOCAL_IMAGE }}
+          DIGEST: ${{ needs.image.outputs.tested }}
+          REF: refs/heads/main
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          .github/scripts/push-image.sh
+          docker pull --quiet "$IMAGE@$DIGEST"
 
   # A signed statement, kept by GitHub and next to the image, that this digest
   # was built by this workflow from this ref (#16 A.7). BuildKit's provenance in
@@ -221,12 +357,12 @@ jobs:
   # and the job that builds and runs a pull request's code holds neither the
   # OIDC token nor the right to attest. It runs for main and for tags, so a
   # release that retags main's digest is attested under its tag as well. What
-  # it signs for a tag is the digest the image job verified as main's, or the
-  # one it built itself from a tag off main.
+  # it signs is the digest the push job answered with: for a tag, the one the
+  # image job verified as main's, or the one built from a tag off main.
   attest:
     name: attest
-    needs: image
-    if: github.event_name == 'push' && needs.image.outputs.digest != ''
+    needs: push
+    if: github.event_name == 'push' && needs.push.outputs.digest != ''
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
@@ -242,20 +378,20 @@ jobs:
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ env.IMAGE }}
-          subject-digest: ${{ needs.image.outputs.digest }}
+          subject-digest: ${{ needs.push.outputs.digest }}
           push-to-registry: true
 
   deploy-staging:
     name: deploy staging
-    needs: image
+    needs: push
     # STAGING_ENABLED: set by the maintainer once staging is applied and its
     # Dokploy is configured (infra/README.md).
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.STAGING_ENABLED == 'true'
     uses: ./.github/workflows/deploy.yml
     with:
       environment: staging
-      image: ghcr.io/kuutti-ry/kuutti-api@${{ needs.image.outputs.digest }}
-      commit: ${{ needs.image.outputs.short_sha }}
+      image: ghcr.io/kuutti-ry/kuutti-api@${{ needs.push.outputs.digest }}
+      commit: ${{ needs.push.outputs.short_sha }}
     # Environment-scoped secrets (DOKPLOY_TOKEN) only reach the called job
     # through inherit; an explicit pass would resolve at the caller, which
     # has no environment.
@@ -275,13 +411,13 @@ jobs:
 
   deploy-prod:
     name: deploy prod
-    needs: image
+    needs: push
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     uses: ./.github/workflows/deploy.yml
     with:
       environment: prod
-      image: ghcr.io/kuutti-ry/kuutti-api@${{ needs.image.outputs.digest }}
-      commit: ${{ needs.image.outputs.short_sha }}
+      image: ghcr.io/kuutti-ry/kuutti-api@${{ needs.push.outputs.digest }}
+      commit: ${{ needs.push.outputs.short_sha }}
     secrets: inherit # zizmor: ignore[secrets-inherit]
 
   admin-prod:
@@ -296,11 +432,11 @@ jobs:
 
   release:
     name: release
-    needs: image
+    needs: push
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     uses: ./.github/workflows/release.yml
     permissions:
       contents: write
     with:
       tag: ${{ github.ref_name }}
-      image: ghcr.io/kuutti-ry/kuutti-api@${{ needs.image.outputs.digest }}
+      image: ghcr.io/kuutti-ry/kuutti-api@${{ needs.push.outputs.digest }}

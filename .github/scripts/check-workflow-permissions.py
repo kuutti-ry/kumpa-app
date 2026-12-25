@@ -6,6 +6,14 @@
 - packages: write and attestations: write only in build.yml, contents: write
   only in release.yml, security-events: write only in scorecard.yml,
   id-token: write only in jobs that exchange the OIDC token;
+- packages: write and attestations: write in no job a pull request starts
+  (#25): in a workflow that a pull request triggers, such a job's `if` must
+  require a push;
+- a job that holds packages: write installs nothing and runs none of the
+  checkout's dependencies on its runner: no pnpm, npm, npx, yarn, corepack or
+  node in its steps or in a script of .github/scripts they name, no
+  setup-node, and no action of this repository's own, whose steps are not
+  read here;
 - actions: write in no job: its one use, cancelling the preview runs that
   waited for a reviewer, went with the previews (ADR-070), and the scope
   also re-runs and deletes runs, starts and disables workflows, approves the
@@ -34,6 +42,48 @@ problems: list[str] = []
 
 def steps_text(job: dict) -> str:
     return "\n".join(str(step.get("run", "")) for step in job.get("steps", []) or [])
+
+
+PUSH_ONLY = "github.event_name == 'push'"
+
+
+def conjuncts(condition: object) -> list[str]:
+    """The parts of a job's `if` that must all hold: the condition split at
+    each && outside brackets and strings. One with an || outside brackets has
+    none, since either side alone could let the job run."""
+    text = str(condition or "").strip()
+    if text.startswith("${{") and text.endswith("}}"):
+        text = text[3:-2]
+    parts, depth, start, in_string = [], 0, 0, False
+    for at, char in enumerate(text):
+        if char == "'":
+            in_string = not in_string
+        elif in_string:
+            continue
+        elif char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+        elif depth == 0 and text.startswith("||", at):
+            return []
+        elif depth == 0 and text.startswith("&&", at):
+            parts.append(text[start:at].strip())
+            start = at + 2
+    parts.append(text[start:].strip())
+    return parts
+
+
+# What installs or runs a dependency of the checkout, as a word of a command.
+INSTALLS = re.compile(r"(?<![\w./-])(pnpm|npm|npx|yarn|corepack|node)(?![\w./-])")
+SCRIPT = re.compile(r"\.github/scripts/([\w.-]+)")
+
+
+def commands(text: str) -> str:
+    """A step's script, and each script of .github/scripts it names, without
+    their comment lines: a comment may say pnpm, a command may not."""
+    named = [ROOT.parent / "scripts" / name for name in SCRIPT.findall(text)]
+    texts = [text, *(path.read_text() for path in named if path.is_file())]
+    return "\n".join(line for each in texts for line in each.splitlines() if not line.lstrip().startswith("#"))
 
 
 # Both spellings: GitHub runs a .yaml as it runs a .yml.
@@ -76,9 +126,26 @@ for path in WORKFLOWS:
             problems.append(f"{name}/{job_id}: contents: write belongs only in release.yml")
         if perms.get("actions") == "write":
             problems.append(f"{name}/{job_id}: actions: write belongs in no job (ADR-070)")
+        writes_images = perms.get("packages") == "write" or perms.get("attestations") == "write"
+        if writes_images and "pull_request" in triggers and PUSH_ONLY not in conjuncts(job.get("if")):
+            problems.append(
+                f"{name}/{job_id}: packages: write or attestations: write in a job a pull request can start; its `if` must require {PUSH_ONLY}"
+            )
         if "uses" in job:  # a reusable-workflow call; its steps are in its own file, checked on its own
             continue
         text = steps_text(job)
+        if perms.get("packages") == "write":
+            ran = sorted(set(INSTALLS.findall(commands(text))))
+            if ran:
+                problems.append(
+                    f"{name}/{job_id}: holds packages: write and runs {', '.join(ran)}; the job that may write the registry installs nothing"
+                )
+            for step in job.get("steps", []) or []:
+                uses = str(step.get("uses", ""))
+                if uses.startswith("./") or uses.startswith("actions/setup-node@"):
+                    problems.append(
+                        f"{name}/{job_id}: holds packages: write and uses {uses.split('@')[0]}; the job that may write the registry installs nothing"
+                    )
         # Two actions use the job's OIDC token themselves (#16): Scorecard to
         # publish its result, attest-build-provenance to sign the attestation.
         attests = name == "build.yml" and any(

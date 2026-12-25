@@ -10,7 +10,7 @@
 #   its /health said so.
 # - The image under the commit's tag is the one build.yml attested from
 #   refs/heads/main at this very commit (attested-digest.sh, which a release's
-#   retag asks too). A pull request's own copy of build.yml can push any tag
+#   retag asks too). A branch's own copy of build.yml can push any tag
 #   (docs/architecture/delivery.md, Open); its attestation names another ref
 #   and another commit. The answer is the attested digest, so a tag moved
 #   while the run waits for its approval changes nothing.

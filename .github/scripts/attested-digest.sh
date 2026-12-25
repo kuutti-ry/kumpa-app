@@ -6,8 +6,8 @@
 # refs/heads/main at this very commit; otherwise it says why on stderr and
 # fails.
 #
-# The commit's tag in the registry is a name: a pull request's own copy of
-# build.yml holds packages: write and can put any image under it
+# The commit's tag in the registry is a name: a branch's own copy of
+# build.yml can give itself packages: write and put any image under it
 # (docs/architecture/delivery.md, Open). Its attestation names another ref and
 # another commit, so it does not pass here, and whoever asks goes on with the
 # digest this prints, never with the tag.

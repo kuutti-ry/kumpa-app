@@ -6,10 +6,13 @@
 # main built the commit, stops the release, and that the check itself writes
 # nothing. Its retag: by the digest it is handed and never by a tag. The gh
 # stand-in runs the scripts' own jq filters over GitHub's shapes, so a filter
-# that reads the wrong field fails here. Then build.yml's half: the check
-# stands before the release gate and the retag after it, every job handed an
-# image is handed a digest, and the commit's tag is main's alone. Run by the
-# workflows job of ci.yml.
+# that reads the wrong field fails here. Then build.yml's half, job by job:
+# the check is asked by a job that waits for nobody and holds nothing, the
+# release gate's install is in a job of its own, the one job that writes the
+# registry runs for main and for tags alone, after both, and neither installs
+# nor builds, the image it pushes is the one that was smoke-tested, and every
+# job handed an image is handed that job's digest. Run by the workflows job of
+# ci.yml.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
@@ -286,44 +289,125 @@ for missing in IMAGE COMMIT_SHA REPOSITORY; do
   check "attested-digest.sh without $missing stops, having asked nothing" '[ "$code" -ne 0 ] && grep -q "$missing" "$work/out" && [ ! -s "$work/calls" ]'
 done
 
-# The script's answer is half of a rule; the other half is the workflow's: what
-# build.yml hands on is the digest this run pushed or the one the script
-# verified, and every job that is handed an image is handed that digest.
+# The script's answer is half of a rule; the other half is the workflow's:
+# which job asks, which job may write, and what each is handed. build.yml is
+# read job by job: a job's own lines, from its name to the next job's.
 build="$here/../workflows/build.yml"
-check "build.yml's image job answers with the digest it pushed, or the one it verified once the retag has succeeded: none for a release the gate refused" \
-  'grep -q -x -F "      digest: \${{ steps.push.outputs.digest || (steps.retag.outcome == '"'success'"' && steps.reuse.outputs.digest) || '"''"' }}" "$build"'
-check "and reads no digest back from a tag" '! grep -q "imagetools" "$build"'
-# Where a line of build.yml stands: its number, or nothing a number matches
-# when it is there twice or not at all.
-line() { grep -n -- "$1" "$build" | cut -d: -f1; }
-asks=$(line '^        run: \.github/scripts/reuse-main-image\.sh check$')
-install=$(line '^      - uses: \./\.github/actions/pnpm$')
-gate=$(line '^        run: pnpm i18n:check --release$')
-login=$(line '^      - name: Log in to GHCR$')
-retags=$(line '^        run: \.github/scripts/reuse-main-image\.sh retag$')
-check "which image a release takes is asked before the release gate, so a rehearsal tag asks it too" \
-  '[[ "$asks" =~ ^[0-9]+$ && "$gate" =~ ^[0-9]+$ ]] && [ "$asks" -lt "$gate" ]'
-check "and before the gate's install, so nothing the tag's dependencies run has a say in the answer" \
-  '[[ "$install" =~ ^[0-9]+$ ]] && [ "$asks" -lt "$install" ] && [ "$install" -lt "$gate" ]'
-check "no step of build.yml goes on after it fails: a refusal stays a refusal" '! grep -q "continue-on-error" "$build"'
-check "the registry login comes after the gate, so the check holds no login, and the retag after both" \
-  '[[ "$login" =~ ^[0-9]+$ && "$retags" =~ ^[0-9]+$ ]] && [ "$gate" -lt "$login" ] && [ "$login" -lt "$retags" ]'
-check "the check is the step the digest is read from, on every release tag" \
-  '[ "$(grep -B8 "^        run: \.github/scripts/reuse-main-image\.sh check$" "$build" | grep -c -F -e "        id: reuse" -e "        if: startsWith(github.ref, '"'refs/tags/v'"')")" -eq 2 ]'
+job() { awk -v id="$1" '/^jobs:$/ { jobs = 1; next } jobs && $0 == "  " id ":" { on = 1; next } on && /^  [a-z-]+:$/ { exit } on' "$build"; }
+# How many lines of a job are exactly one of the lines given.
+lines() {
+  local id=$1 args=()
+  shift
+  for line in "$@"; do args+=(-e "$line"); done
+  job "$id" | grep -c -x -F "${args[@]}" || true
+}
+# Where a line stands in build.yml: its number, or nothing a number matches
+# when it is there twice or not at all. A line that is not there is for the
+# check to say, so the search itself does not fail.
+line() { { grep -n -- "$1" "$build" || true; } | cut -d: -f1; }
+jobs_of_build=$(awk '/^jobs:$/ { jobs = 1; next } jobs && /^  [a-z-]+:$/' "$build" | tr -d ' :' | tr '\n' ' ')
+check "build.yml's jobs are the ones held here" \
+  '[ "$jobs_of_build" = "image gate push rehearse attest deploy-staging admin-staging deploy-prod admin-prod release " ]'
+
+# Who may write the registry: no job a pull request starts, and no job that
+# installs or builds.
+check "packages: write is held by the push job and the attest job, and by no other" \
+  '[ "$(grep -v "^ *#" "$build" | grep -c "packages: write")" -eq 2 ] && [ "$(lines push "      packages: write")" -eq 1 ] && [ "$(lines attest "      packages: write")" -eq 1 ]'
+check "the push job runs for a push alone, main's or a tag's: never for a pull request" \
+  '[ "$(lines push "    if: github.event_name == '"'push'"'")" -eq 1 ] && [ "$(job push | grep -c "^    if: ")" -eq 1 ]'
+check "and so does the attest job" \
+  '[ "$(lines attest "    if: github.event_name == '"'push'"' && needs.push.outputs.digest != '"''"'")" -eq 1 ]'
+for id in image gate rehearse; do
+  check "the $id job holds no scope of its own, no secret and no login" \
+    '[ "$(job '"$id"' | grep -c -e "permissions:" -e "secrets\." -e "docker/login-action")" -eq 0 ]'
+done
+check "the registry is logged in to by the two jobs that may write it, and by no other" \
+  '[ "$(grep -c "docker/login-action@" "$build")" -eq 2 ] && [ "$(job push | grep -c "docker/login-action@")" -eq 1 ] && [ "$(job attest | grep -c "docker/login-action@")" -eq 1 ]'
+for id in push attest; do
+  check "the $id job installs nothing and runs none of the checkout's dependencies on its runner" \
+    '[ "$(job '"$id"' | grep -v "^ *#" | grep -c -E -e "\./\.github/actions/" -e "setup-node" -e "(^|[^A-Za-z0-9_-])(pnpm|npm|npx|yarn|corepack|node)([^A-Za-z0-9_-]|\$)")" -eq 0 ]'
+  check "and builds nothing" '[ "$(job '"$id"' | grep -v "^ *#" | grep -c -e "build-push-action" -e "docker build" -e "buildx build")" -eq 0 ]'
+done
+check "the push job checks out the scripts it runs and nothing else of the commit" \
+  '[ "$(lines push "          sparse-checkout: /.github/scripts/" "          sparse-checkout-cone-mode: false")" -eq 2 ] && [ "$(job push | grep -c "sparse-checkout")" -eq 2 ] && [ "$(job push | grep -c "actions/checkout@")" -eq 1 ]'
+check "what it runs is the registry, the retag and the push, each a script of .github/scripts" \
+  '[ "$(job push | grep "^        run: " | tr -s " " | sort | tr "\n" ",")" = " run: .github/scripts/local-registry.sh unpack \"\$RUNNER_TEMP/api-image.tar\", run: .github/scripts/push-image.sh, run: .github/scripts/reuse-main-image.sh retag," ] && [ "$(job push | grep -c "^        run: |")" -eq 0 ]'
+
+# The release gate: its install is the gate job's alone, and the push waits for it.
+check "the release gate's install and its check are in the gate job, and nowhere else in build.yml" \
+  '[ "$(grep -c -e "\./\.github/actions/pnpm" -e "pnpm i18n:check" "$build")" -eq 2 ] && [ "$(lines gate "      - uses: ./.github/actions/pnpm" "        run: pnpm i18n:check --release")" -eq 2 ]'
+# In a variable: written into the check, a line with a comma between braces is
+# taken apart by the shell.
+on_a_release_tag='      RELEASE: ${{ startsWith(github.ref, '"'refs/tags/v'"') }}'
+check "the gate checks on every release tag: its three steps run when the ref is a v tag" \
+  '[ "$(lines gate "$on_a_release_tag")" -eq 1 ] && [ "$(lines gate "        if: env.RELEASE == '"'true'"'")" -eq 3 ] && [ "$(job gate | grep -c "^        if: ")" -eq 3 ] && [ "$(job gate | grep -c -e "^      - uses: " -e "^      - name: ")" -eq 3 ]'
+check "and runs for every push, so the push job never waits for a job that was skipped" \
+  '[ "$(lines gate "    if: github.event_name == '"'push'"'")" -eq 1 ]'
+check "the push job waits for the image job and for the gate" '[ "$(lines push "    needs: [image, gate]")" -eq 1 ]'
+check "no job of build.yml goes on after a job it waits for has failed or been skipped, and no step after one that failed: a refusal stays a refusal" \
+  '! grep -v "^ *#" "$build" | grep -q -E -e "always\(\)" -e "cancelled\(\)" -e "failure\(\)" -e "success\(\)" -e "continue-on-error"'
+for id in attest deploy-staging deploy-prod release; do
+  check "the $id job waits for the push job, so a release the gate refuses reaches none of it" '[ "$(lines '"$id"' "    needs: push")" -eq 1 ]'
+done
+
+# Which image a release takes: asked by the image job, before and apart from the gate.
+check "which image a release takes is asked in the image job, on every release tag, and is the step its answer is read from" \
+  '[ "$(job image | grep -B8 "^        run: \.github/scripts/reuse-main-image\.sh check$" | grep -c -x -F -e "        id: reuse" -e "        if: startsWith(github.ref, '"'refs/tags/v'"')")" -eq 2 ] && [ "$(grep -c "reuse-main-image\.sh check" "$build")" -eq 1 ]'
+check "the image job waits for nobody, so a rehearsal tag, which the gate stops, asks it too" '[ "$(job image | grep -c "^    needs:")" -eq 0 ]'
+check "what the image job answers with is not called a digest: reused, main's digest, and the digest it tested" \
+  '[ "$(lines image "      reused: \${{ steps.reuse.outputs.reused }}" "      mains: \${{ steps.reuse.outputs.digest }}" "      tested: \${{ steps.build.outputs.digest }}")" -eq 3 ] && [ "$(job image | grep -c "^      digest:")" -eq 0 ]'
+check "and only the push job and its rehearsal read it" \
+  '[ "$(grep -c "needs\.image\.outputs\." "$build")" -eq "$(($(job push | grep -c "needs\.image\.outputs\.") + $(job rehearse | grep -c "needs\.image\.outputs\.")))" ]'
+
+# What the push job hands on.
+check "the push job answers with the digest it pushed, or the one the image job verified once the retag has succeeded: none for a release the gate refused" \
+  '[ "$(lines push "      digest: \${{ steps.push.outputs.digest || (steps.retag.outcome == '"'success'"' && needs.image.outputs.mains) || '"''"' }}")" -eq 1 ]'
+check "and reads no digest back from a tag: build.yml asks the registry nothing itself" '! grep -q "imagetools" "$build"'
 check "the retag runs only over an image the check took, is handed the check's digest, and is the step the job's answer waits for" \
-  '[ "$(grep -B6 "^        run: \.github/scripts/reuse-main-image\.sh retag$" "$build" | grep -c -x -F -e "        id: retag" -e "        if: steps.reuse.outputs.reused == '"'true'"'" -e "          DIGEST: \${{ steps.reuse.outputs.digest }}")" -eq 3 ]'
-check "staging, production and the release are each handed the image by that digest" \
-  '[ "$(grep -c "^      image: ghcr\.io/kuutti-ry/kuutti-api@\${{ needs\.image\.outputs\.digest }}$" "$build")" -eq 3 ]'
+  '[ "$(job push | grep -B6 "^        run: \.github/scripts/reuse-main-image\.sh retag$" | grep -c -x -F -e "        id: retag" -e "        if: needs.image.outputs.reused == '"'true'"'" -e "          DIGEST: \${{ needs.image.outputs.mains }}")" -eq 3 ]'
+check "the push is the step the digest is read from, does not run over a reused image, and is handed the digest that was tested, the ref and the commit" \
+  '[ "$(job push | grep -B8 "^        run: \.github/scripts/push-image\.sh$" | grep -c -x -F -e "        id: push" -e "        if: needs.image.outputs.reused != '"'true'"'" -e "          SOURCE: \${{ env.LOCAL_IMAGE }}" -e "          DIGEST: \${{ needs.image.outputs.tested }}" -e "          REF: \${{ github.ref }}" -e "          COMMIT_SHA: \${{ github.sha }}")" -eq 6 ]'
+check "the push job names no image itself: IMAGE is GHCR's, from the workflow, and the names are push-image.sh's" \
+  '[ "$(job push | grep -c -e "IMAGE:" -e "tags:" -e " -t ")" -eq 0 ] && [ "$(grep -c -x "  IMAGE: ghcr.io/kuutti-ry/kuutti-api" "$build")" -eq 1 ]'
+login=$(line '^      - name: Log in to GHCR$')
+unpacks=$(job push | grep -c -x -F '        run: .github/scripts/local-registry.sh unpack "$RUNNER_TEMP/api-image.tar"')
+served=$({ grep -n -x -F '        run: .github/scripts/local-registry.sh unpack "$RUNNER_TEMP/api-image.tar"' "$build" || true; } | head -1 | cut -d: -f1)
+retags=$(line '^        run: \.github/scripts/reuse-main-image\.sh retag$')
+pushes=$({ grep -n -x -F '        run: .github/scripts/push-image.sh' "$build" || true; } | head -1 | cut -d: -f1)
+check "the registry login is the last thing before the write: after the image job's registry is served again, before the retag and the push" \
+  '[[ "$login" =~ ^[0-9]+$ && "$served" =~ ^[0-9]+$ && "$retags" =~ ^[0-9]+$ && "$pushes" =~ ^[0-9]+$ ]] && [ "$unpacks" -eq 1 ] && [ "$served" -lt "$login" ] && [ "$login" -lt "$retags" ] && [ "$login" -lt "$pushes" ]'
+check "staging, production and the release are each handed the image by the push job's digest" \
+  '[ "$(grep -c "^      image: ghcr\.io/kuutti-ry/kuutti-api@\${{ needs\.push\.outputs\.digest }}$" "$build")" -eq 3 ]'
 check "and no job of build.yml is handed an image any other way" \
   '[ "$(grep -c "^      image: " "$build")" -eq 3 ]'
 check "what the attest job signs is that digest" \
-  '[ "$(grep -c "^          subject-digest: " "$build")" -eq 1 ] && grep -q "^          subject-digest: \${{ needs\.image\.outputs\.digest }}$" "$build"'
-check "the push is the step the digest is read from, and it does not run over a reused image" \
-  '[ "$(grep -A2 "^      - name: Push with provenance and SBOM$" "$build" | grep -c -F -e "        id: push" -e "        if: github.event_name == '"'push'"' && steps.reuse.outputs.reused != '"'true'"'")" -eq 2 ]'
-check "a tag's own build does not take the commit's tag, which is main's name for its image" \
-  'grep -q -F "            type=sha,prefix=,format=long,enable=\${{ !startsWith(github.ref, '"'refs/tags/'"') }}" "$build" && [ "$(grep -c "type=sha" "$build")" -eq 1 ]'
-check "nor latest, which the metadata action would add for a tag" \
-  '[ "$(grep -A1 -x -F "          flavor: |" "$build" | grep -c -x -F "            latest=false")" -eq 1 ]'
+  '[ "$(grep -c "^          subject-digest: " "$build")" -eq 1 ] && grep -q "^          subject-digest: \${{ needs\.push\.outputs\.digest }}$" "$build"'
+
+# The image that is pushed is the image that was smoke-tested: built once,
+# run from the registry it was built into, and that registry's storage is
+# what the push job is handed.
+build_step=$(line '^        uses: docker/build-push-action@')
+pulled=$(line '^          docker pull --quiet "\$LOCAL_IMAGE@\$DIGEST"$')
+healthy=$(line '^      - name: Image starts, migrates, and answers /health with db ok$')
+packed=$(line '^        run: \.github/scripts/local-registry\.sh pack "\$RUNNER_TEMP/api-image\.tar"$')
+uploaded=$(line '^      - uses: actions/upload-artifact@')
+check "the image is built once, in the image job, into the runner's own registry: nothing is loaded, and nothing is built a second time" \
+  '[ "$(grep -c "build-push-action@" "$build")" -eq 1 ] && [ "$(lines image "          push: true" "          tags: \${{ env.LOCAL_IMAGE }}:ci" "        id: build")" -eq 3 ] && ! grep -q "load: true" "$build" && [ "$(grep -c -x "  LOCAL_IMAGE: localhost:5000/kuutti-api" "$build")" -eq 1 ]'
+check "the smoke test runs the image the build's digest names, pulled from that registry" \
+  '[ "$(job image | grep -A5 "^      - name: The image as a registry hands it out$" | grep -c -x -F -e "          DIGEST: \${{ steps.build.outputs.digest }}" -e "          docker pull --quiet \"\$LOCAL_IMAGE@\$DIGEST\"")" -eq 2 ] && [ "$(lines image "          docker tag \"\$LOCAL_IMAGE@\$DIGEST\" kuutti-api:ci")" -eq 1 ] && [ "$(job image | grep -c "kuutti-api:ci")" -eq 3 ]'
+check "the registry's storage is packed after the smoke test, and uploaded after that" \
+  '[[ "$build_step" =~ ^[0-9]+$ && "$pulled" =~ ^[0-9]+$ && "$healthy" =~ ^[0-9]+$ && "$packed" =~ ^[0-9]+$ && "$uploaded" =~ ^[0-9]+$ ]] && [ "$build_step" -lt "$pulled" ] && [ "$pulled" -lt "$healthy" ] && [ "$healthy" -lt "$packed" ] && [ "$packed" -lt "$uploaded" ]'
+check "one artifact, which the push job and the rehearsal fetch by its name" \
+  '[ "$(grep -c "^          name: api-image$" "$build")" -eq 3 ] && [ "$(lines image "          name: api-image" "          path: \${{ runner.temp }}/api-image.tar" "          if-no-files-found: error")" -eq 3 ] && [ "$(lines push "          name: api-image")" -eq 1 ] && [ "$(lines rehearse "          name: api-image")" -eq 1 ]'
+check "a release of main's image builds, tests and uploads nothing: each of the eight steps after the check is skipped over a reused image" \
+  '[ "$(job image | grep -c -x -F "        if: steps.reuse.outputs.reused != '"'true'"'")" -eq 8 ] && [ "$(job image | grep -c "^      - ")" -eq 12 ]'
+
+# The rehearsal: the push job's steps where a pull request can run them.
+check "the rehearsal runs for a pull request alone, after the image job" \
+  '[ "$(lines rehearse "    if: github.event_name == '"'pull_request'"'" "    needs: image")" -eq 2 ]'
+check "it pushes as main's image is pushed, by the digest that was tested, into a registry of the runner's own, and pulls it back by that digest" \
+  '[ "$(lines rehearse "          IMAGE: localhost:5001/kuutti-api" "          SOURCE: \${{ env.LOCAL_IMAGE }}" "          DIGEST: \${{ needs.image.outputs.tested }}" "          REF: refs/heads/main" "          REGISTRY_PORT: 5001" "          .github/scripts/push-image.sh" "          docker pull --quiet \"\$IMAGE@\$DIGEST\"")" -eq 7 ]'
+check "and names GHCR nowhere" '[ "$(job rehearse | grep -v "^ *#" | grep -c -e "ghcr" -e "env\.IMAGE")" -eq 0 ]'
 
 if [ "$failed" -gt 0 ]; then
   echo "$failed failed"
