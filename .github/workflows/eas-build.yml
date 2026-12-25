@@ -15,7 +15,10 @@ name: EAS build
 # Play's internal testing track and to TestFlight's internal testing once they
 # are built (ADR-057, ADR-063, #193); EAS holds the Play service account's key
 # and the App Store Connect API key, so no GitHub environment holds a Google or
-# an Apple credential.
+# an Apple credential. The production builds are submitted the same way, behind
+# the release check and the prod reviewer who let them start: the bundle to
+# Play's closed testing track as a draft, the iOS build to App Store Connect,
+# and each waits there for a person (ADR-057 §7, ADR-063 §6).
 
 on:
   push:
@@ -168,10 +171,12 @@ jobs:
                     pnpm exec eas build:cancel "$id" --non-interactive || echo "could not cancel $id (finished meanwhile)"
                   done
             done
-            # EAS submits the staging bundle itself once it is built (eas.json's
-            # submit profile staging), so the job does not wait for the build.
+            # EAS submits a store build itself once it is built, to the submit
+            # profile of the build profile's own name in eas.json, so the job
+            # does not wait for the build. A production build got this far past
+            # the release check and prod's reviewer (ADR-057 §7, ADR-063 §6).
             submit=()
-            if [ "$profile" = staging ]; then submit=(--auto-submit); fi
+            case "$profile" in staging | production) submit=(--auto-submit) ;; esac
             pnpm exec eas build --profile "$profile" --platform "$PLATFORM" "${submit[@]}" \
               --message "${GITHUB_REF_NAME} ${GITHUB_SHA::7}" --no-wait --json --non-interactive \
               | jq -c --arg profile "$profile" '.[] | {profile: $profile, id, platform, status}' >> "$RUNNER_TEMP/builds.json"
@@ -200,7 +205,7 @@ jobs:
               jq -r --arg profile "$profile" --arg project "$project" \
                 'select(.profile == $profile) | "| \(.platform | ascii_downcase) | https://expo.dev/projects/\($project)/builds/\(.id) |"' "$RUNNER_TEMP/builds.json"
               echo
-              echo "<sub>Android: install the APK from the build page. iOS: registered devices only (apps/mobile/README.md). The staging builds go to Play and TestFlight instead. Started by [this run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).</sub>"
+              echo "<sub>Android: install the APK from the build page. iOS: registered devices only (apps/mobile/README.md). The staging and production builds go to Play and to App Store Connect instead. Started by [this run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID).</sub>"
             } > "$body"
             MARKER="eas-builds-$profile" BODY_FILE="$body" .github/scripts/sticky-comment.sh
           done
