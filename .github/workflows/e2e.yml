@@ -261,37 +261,89 @@ jobs:
       # The dev client draws a floating Tools button over the top right of
       # every screen, where a header's own buttons sit (Share contact, #103):
       # a tap on one opened the dev menu instead. Its preference, `showFab`,
-      # written before the app first starts, keeps it off for the run.
+      # written before the app first starts, keeps it off for the run. It is
+      # written within each try of the install: after an install that passed
+      # on its second try the app's folder was not there yet, and the step
+      # failed on the write (#831; main's run 48134714353 of 8/12/2026).
+      #
+      # Android freezes an app about a minute after another has come over it:
+      # here the dev client under the bank's tab, at each job's first sign-in,
+      # where Chrome's own first screens keep the tab up for longer (52 of the
+      # 64 jobs of 24/12/2026). Frozen for a minute more it loses its sockets
+      # to Metro, and as it thaws React Native's debugger connection, which
+      # only a debug build has, takes a message for the connection it has just
+      # closed and brings the app down (#831; main's runs 51617896265 and
+      # 51642775358). So this emulator waits a day before it freezes anything,
+      # where it ships with ten seconds, and the app runs on under the tab as
+      # it does for its first minute there. By the freezer's delay and not its
+      # switch (`cached_apps_freezer`), which, turned off on a running phone,
+      # leaves frozen for good what it had frozen. Android's flags are kept
+      # from a sync meanwhile, which would put the delay back.
+      #
+      # An emulator that boots while the runner is busy can come up with a
+      # dialog saying that something of its own is not responding. One alone
+      # the flows answer (open-app.yaml). Over System UI's, though, the system
+      # put another about itself, which came back five seconds after each
+      # Wait for as long as the first stood under it, and all six flows of the
+      # job ended there (#831; main's run 51642775358, part 2). The dialogs
+      # are the running system's and go with it, so an emulator that shows one
+      # once the app is installed is started again, once, and says so. The
+      # forwards are made last, since a restart drops them.
       - name: Wait for the emulator
         timeout-minutes: 14
         run: |
-          timeout 300 adb wait-for-device || { cat emulator.log; exit 1; }
-          for _ in $(seq 1 150); do
-            [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
-            sleep 2
-          done
-          [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -50 emulator.log; exit 1; }
-          for _ in $(seq 1 60); do
-            adb shell pm path android 2> /dev/null | grep -q '^package:' && break
-            sleep 2
-          done
-          adb shell pm path android | grep -q '^package:' || { tail -50 emulator.log; exit 1; }
+          booted() {
+            timeout 300 adb wait-for-device || { cat emulator.log; exit 1; }
+            for _ in $(seq 1 150); do
+              [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
+              sleep 2
+            done
+            [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -50 emulator.log; exit 1; }
+            for _ in $(seq 1 60); do
+              adb shell pm path android 2> /dev/null | grep -q '^package:' && break
+              sleep 2
+            done
+            adb shell pm path android | grep -q '^package:' || { tail -50 emulator.log; exit 1; }
+          }
+          install() {
+            adb install -r dev-client/app-debug.apk || return 1
+            adb push devmenu.xml /data/local/tmp/devmenu.xml || return 1
+            adb shell chmod 644 /data/local/tmp/devmenu.xml || return 1
+            adb shell "run-as fi.kumpa sh -c 'mkdir -p shared_prefs && cat /data/local/tmp/devmenu.xml > shared_prefs/expo.modules.devmenu.sharedpreferences.xml'" || return 1
+            adb shell run-as fi.kumpa cat shared_prefs/expo.modules.devmenu.sharedpreferences.xml | grep -q 'name="showFab" value="false"'
+          }
+          not_responding() {
+            adb shell dumpsys window windows 2> /dev/null | grep -o 'Window{[^}]* Application Not Responding: [^}]*}' | sort -u || true
+          }
+          booted
           for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
             adb shell settings put global "$scale" 0
           done
           adb shell settings put secure stylus_handwriting_enabled 0
-          for port in 3000 8080 8081 9000; do adb reverse "tcp:$port" "tcp:$port"; done
+          adb shell device_config set_sync_disabled_for_tests persistent
+          adb shell device_config put activity_manager_native_boot freeze_debounce_timeout 86400000
+          printf '%s\n' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>" \
+            '<map><boolean name="showFab" value="false" /></map>' > devmenu.xml
           for attempt in 1 2 3; do
-            adb install -r dev-client/app-debug.apk && break
+            install && break
             [ "$attempt" = 3 ] && { tail -50 emulator.log; exit 1; }
             sleep 10
           done
-          printf '%s\n' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>" \
-            '<map><boolean name="showFab" value="false" /></map>' > devmenu.xml
-          adb push devmenu.xml /data/local/tmp/devmenu.xml
-          adb shell chmod 644 /data/local/tmp/devmenu.xml
-          adb shell "run-as fi.kumpa sh -c 'mkdir -p shared_prefs && cat /data/local/tmp/devmenu.xml > shared_prefs/expo.modules.devmenu.sharedpreferences.xml'"
-          adb shell run-as fi.kumpa cat shared_prefs/expo.modules.devmenu.sharedpreferences.xml | grep -q 'name="showFab" value="false"'
+          dialogs="$(not_responding)"
+          if [ -n "$dialogs" ]; then
+            echo "::warning::e2e: the emulator came up saying that something is not responding; starting it again"
+            echo "$dialogs"
+            adb reboot
+            # The old boot's answer stands for a moment after the command.
+            for _ in $(seq 1 30); do
+              [ "$(adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ] || break
+              sleep 1
+            done
+            booted
+          fi
+          adb shell dumpsys activity | grep -q 'freeze_debounce_timeout=86400000' \
+            || { echo "::error::e2e: the emulator did not take the freezer's delay"; exit 1; }
+          for port in 3000 8080 8081 9000; do adb reverse "tcp:$port" "tcp:$port"; done
 
       # An adb server that restarts during the run drops every `adb reverse`,
       # and each flow after it reaches neither the API nor Metro (#359). A
