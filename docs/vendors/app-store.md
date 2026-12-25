@@ -105,7 +105,7 @@ While the version waits for review, Apple lets "certain app information" be edit
 
 Left for the release submission (#193): the listing in Finnish and Swedish (#55), the real screenshots (#413), the notes written again for the production build, with the lock of its sign-in screens and the review password (#560, ADR-081; `docs/runbooks/store-review.md`, The production build) and what is different (#374), and the production build itself.
 
-**The production build's way here** (ADR-063 §6, since 2026-12-25). A `v*` tag builds the production app, and so does `gh workflow run eas-build.yml --ref <tag> -f profile=production` on one: in the environment `prod`, after the release check of the Finnish texts and the reviewer. EAS then uploads the build into this record, as it does a staging build. Putting it on a version and submitting that version to App Review is the maintainer's, on the website. The internal group takes the build too, so the team's TestFlight copy is the production app until the next staging build. Not run yet: no production build has passed the release check.
+**The production build's way here** (ADR-063 §6, since 2026-12-25). A `v*` tag builds the production app, and so does `gh workflow run eas-build.yml --ref <tag> -f profile=production` on one: in the environment `prod`, after catalogue validation and production environment approval. EAS then uploads the build into this record, as it does a staging build. Putting it on a version and submitting that version to App Review is the maintainer's, on the website. The internal group takes the build too, so the team's TestFlight copy is the production app until the next staging build. The first production build is still to come.
 
 ## When something goes wrong
 

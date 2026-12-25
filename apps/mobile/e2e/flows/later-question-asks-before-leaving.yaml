@@ -9,7 +9,7 @@ name: A later question left unsaved asks first, on the arrow and on a link from 
 - runFlow: ../common/sign-in.yaml
 - openLink: fi.kumpa://profile/later/drugsAttitude
 - extendedWaitUntil:
-    visible: "Drugs, your attitude|Suhtautuminen huumeisiin|Inställning till droger"
+    visible: "Views on drug use|Suhtautuminen huumeisiin|Inställning till droger"
     timeout: 15000
 - waitForAnimationToEnd
 - tapOn: "Not my thing|Ei minun juttuni|Inte min grej"
@@ -30,7 +30,7 @@ name: A later question left unsaved asks first, on the arrow and on a link from 
 # Home, by the profile's button under the gate's card: the card of how many
 # people are on Kuutti comes last (#581), and may lie below the fold.
 - extendedWaitUntil:
-    visible: "See people|Katso ihmisiä|Se människor"
+    visible: "See people|Katso ihmisiä|Se profiler"
     timeout: 15000
 
 # Nothing of it is stored: its words without the tick.

@@ -39,23 +39,23 @@ name: Withdrawing the sensitive-answers consent asks whom one seeks again with t
 # Home asks whom she seeks again, nothing chosen, and waits for the consent.
 - openLink: fi.kumpa://
 - extendedWaitUntil:
-    visible: "Whom are you looking for\\?|Ketä etsit\\?|Vem söker du\\?"
+    visible: "Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?"
     timeout: 15000
 # No step number after the bank (#681).
 - assertNotVisible: "Step \\d+ of \\d+|Vaihe \\d+ / \\d+|Steg \\d+ av \\d+"
 # A row chosen carries its tick in its name, so the words alone find one not chosen (README).
-- assertVisible: "Anyone|Kenet tahansa|Vem som helst"
-- tapOn: "Anyone|Kenet tahansa|Vem som helst"
+- assertVisible: "Anyone|Ketä tahansa|Vem som helst"
+- tapOn: "Anyone|Ketä tahansa|Vem som helst"
 # Anyone is all three; one dropped, it is not anyone any more, and back again.
 - tapOn: "✓ Men|✓ Miehiä|✓ Män"
-- assertVisible: "Anyone|Kenet tahansa|Vem som helst"
+- assertVisible: "Anyone|Ketä tahansa|Vem som helst"
 - tapOn: "Men|Miehiä|Män"
-- assertVisible: "✓ Anyone|✓ Kenet tahansa|✓ Vem som helst"
+- assertVisible: "✓ Anyone|✓ Ketä tahansa|✓ Vem som helst"
 - assertVisible: "✓ Women|✓ Naisia|✓ Kvinnor"
 - assertVisible: "✓ Men|✓ Miehiä|✓ Män"
 - assertVisible: "✓ Non-binary people|✓ Muunsukupuolisia|✓ Icke-binära personer"
 - scrollUntilVisible:
-    element: "I consent to Kuutti ry storing whom I seek|Annan Kuutti ry:lle luvan tallentaa, kenen seuraa etsin|Jag samtycker till att Kuutti ry lagrar vem jag söker"
+    element: "I agree to Kuutti ry processing these sensitive answers|Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja|Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna"
     direction: DOWN
     centerElement: true
     timeout: 60000
@@ -63,8 +63,8 @@ name: Withdrawing the sensitive-answers consent asks whom one seeks again with t
     text: "Continue|Jatka|Fortsätt"
     enabled: false
 - tapOn:
-    text: "0|(I consent to Kuutti ry storing whom I seek|Annan Kuutti ry:lle luvan tallentaa, kenen seuraa etsin|Jag samtycker till att Kuutti ry lagrar vem jag söker), off"
-    rightOf: "I consent to Kuutti ry storing whom I seek|Annan Kuutti ry:lle luvan tallentaa, kenen seuraa etsin|Jag samtycker till att Kuutti ry lagrar vem jag söker"
+    text: "0|(I agree to Kuutti ry processing these sensitive answers|Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja|Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna), off"
+    rightOf: "I agree to Kuutti ry processing these sensitive answers|Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja|Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna"
 - extendedWaitUntil:
     visible:
       text: "Continue|Jatka|Fortsätt"
@@ -86,9 +86,9 @@ name: Withdrawing the sensitive-answers consent asks whom one seeks again with t
     timeout: 15000
 - tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
-    visible: "Matching opens for finished profiles\\. Yours still lacks something\\.|Seuranhaku avautuu valmiille profiileille\\. Sinun profiilistasi puuttuu vielä jotakin\\.|Matchningen öppnar för färdiga profiler\\. I din saknas ännu något\\."
+    visible: "Complete your profile before you start matching\\.|Seuranhaku avautuu valmiille profiileille\\. Sinun profiilistasi puuttuu vielä jotakin\\.|Din profil behöver vara klar för att du ska kunna matcha med andra\\. Något saknas ännu\\."
     timeout: 15000
-- assertNotVisible: "What ages\\?|Minkä ikäisiä\\?|Vilka åldrar\\?"
+- assertNotVisible: "What age range\\?|Minkä ikäisiä\\?|Vilka åldrar\\?"
 - openLink: fi.kumpa://settings
 - extendedWaitUntil:
     visible: "Settings|Asetukset|Inställningar"

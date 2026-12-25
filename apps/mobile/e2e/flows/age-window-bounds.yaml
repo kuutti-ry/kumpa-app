@@ -38,18 +38,18 @@ name: At 99 the age window starts at 94 to 99 and neither end can leave the boun
 - tapOn: "Woman|Nainen|Kvinna"
 - tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
-    visible: "Whom are you looking for\\?|Ketä etsit\\?|Vem söker du\\?"
+    visible: "Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?"
     timeout: 15000
-- assertNotVisible: "A word for it, if you like|Sana sille, jos haluat|Ett ord för det, om du vill"
+- assertNotVisible: "Would you like to describe your gender in more detail\\?|Haluatko kuvailla sukupuoltasi tarkemmin\\?|Vill du beskriva din könsidentitet med ett ord\\?"
 - tapOn: "Men|Miehiä|Män"
 - scrollUntilVisible:
-    element: "I consent to Kuutti ry storing whom I seek|Annan Kuutti ry:lle luvan tallentaa, kenen seuraa etsin|Jag samtycker till att Kuutti ry lagrar vem jag söker"
+    element: "I agree to Kuutti ry processing these sensitive answers|Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja|Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna"
     direction: DOWN
     centerElement: true
     timeout: 60000
 - tapOn:
-    text: "0|(I consent to Kuutti ry storing whom I seek|Annan Kuutti ry:lle luvan tallentaa, kenen seuraa etsin|Jag samtycker till att Kuutti ry lagrar vem jag söker), off"
-    rightOf: "I consent to Kuutti ry storing whom I seek|Annan Kuutti ry:lle luvan tallentaa, kenen seuraa etsin|Jag samtycker till att Kuutti ry lagrar vem jag söker"
+    text: "0|(I agree to Kuutti ry processing these sensitive answers|Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja|Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna), off"
+    rightOf: "I agree to Kuutti ry processing these sensitive answers|Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja|Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna"
 - extendedWaitUntil:
     visible:
       text: "Continue|Jatka|Fortsätt"
@@ -76,35 +76,35 @@ name: At 99 the age window starts at 94 to 99 and neither end can leave the boun
 - extendedWaitUntil:
     visible: "On your card: Joensuu|Kortillasi: Joensuu|På ditt kort: Joensuu"
     timeout: 15000
-- assertNotVisible: "What should your card show\\?|Mitä korttisi näyttää\\?|Vad ska ditt kort visa\\?"
+- assertNotVisible: "What should your card show\\?|Mitä haluat näyttää kortillasi\\?|Vad ska ditt kort visa\\?"
 - assertNotVisible: "Your card shows the nearest town\\.|Korttisi näyttää lähimmän kaupungin\\.|Ditt kort visar närmaste stad\\."
 - tapOn: "Continue|Jatka|Fortsätt"
 
 # 94 to 99; the oldest is at the top already.
 - extendedWaitUntil:
-    visible: "What ages\\?|Minkä ikäisiä\\?|Vilka åldrar\\?"
+    visible: "What age range\\?|Minkä ikäisiä\\?|Vilka åldrar\\?"
     timeout: 15000
 - assertVisible: "94"
 - assertVisible: "99"
 - assertVisible:
-    text: "Oldest, one year older|Vanhin, vuotta vanhempi|Äldsta, ett år äldre"
+    text: "Oldest, one year older|Vanhin, vuotta vanhempi|Höj den högsta åldern med ett år"
     enabled: false
 # The youngest climbs to the oldest and no further.
 - repeat:
     times: 5
     commands:
-      - tapOn: "Youngest, one year older|Nuorin, vuotta vanhempi|Yngsta, ett år äldre"
+      - tapOn: "Youngest, one year older|Nuorin, vuotta vanhempi|Höj den lägsta åldern med ett år"
 - assertVisible:
-    text: "Youngest, one year older|Nuorin, vuotta vanhempi|Yngsta, ett år äldre"
+    text: "Youngest, one year older|Nuorin, vuotta vanhempi|Höj den lägsta åldern med ett år"
     enabled: false
 - assertNotVisible: "94"
-- tapOn: "Youngest, one year younger|Nuorin, vuotta nuorempi|Yngsta, ett år yngre"
+- tapOn: "Youngest, one year younger|Nuorin, vuotta nuorempi|Sänk den lägsta åldern med ett år"
 - assertVisible: "98"
 - tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
-    visible: "What are you here for\\?|Mitä etsit täältä\\?|Vad är du här för\\?"
+    visible: "What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?"
     timeout: 15000
-- tapOn: "Something casual|Jotain rentoa|Något avslappnat"
+- tapOn: "Something casual|Jotain rentoa|Något kravlöst"
 - tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
     visible: "Two photos of you|Kaksi kuvaa sinusta|Två bilder på dig"

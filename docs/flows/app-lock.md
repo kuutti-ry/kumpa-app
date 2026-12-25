@@ -67,13 +67,13 @@ flowchart TB
 ### Steps
 
 1. The person opens Settings and the row "Lock", whose value says "On" or "Off"; the row is there while they are signed in, on a phone and never in the web preview, and it opens in place. Or they meet the lock's one offer, "Lock Kumpa on this phone?", under "When you have a moment", right after the e-mail's screen that ends the later questions ([the profile](profile.md#part-4-the-later-questions)): it comes once on a phone, never while the lock is on and never in the web preview, and being shown counts as offered.
-2. Both say "The lock stays on this phone, and logging out turns it off." Below it stands the "Face or fingerprint" switch, whose words turn it too; or, on a phone without any, "This phone has no face or fingerprint unlock that Kumpa can use."; or, on an iPhone that does not let Kuutti use Face ID, "This iPhone does not let Kumpa use Face ID." with "Open the phone's settings". A switch already on stays, so that it can be turned off, even when the phone no longer has the face or finger. Then "Set a passcode", or while one is set "Change the passcode" and "Remove the passcode". Each time the app comes back from the background while this is open, it asks the phone again what it has, so a face or finger set up meanwhile shows.
+2. Both say "The lock only applies to this phone. Signing out turns it off." Below it stands the "Face or fingerprint" switch, whose words turn it too; or, on a phone without any, "Face or fingerprint unlock isn’t available for Kumpa on this phone."; or, on an iPhone that does not let Kuutti use Face ID, "This iPhone does not let Kumpa use Face ID." with "Open the phone's settings". A switch already on stays, so that it can be turned off, even when the phone no longer has the face or finger. Then "Set a passcode", or while one is set "Change the passcode" and "Remove the passcode". Each time the app comes back from the background while this is open, it asks the phone again what it has, so a face or finger set up meanwhile shows.
 3. The person chooses. The switch on: 4. "Set a passcode" or "Change the passcode": 7. "Remove the passcode", or the switch off: 12. "Not now", on the offer: 15. Changing or removing asks for nothing first: whoever has reached Settings is past the lock already.
 4. The phone's own face or fingerprint prompt, "Unlock Kumpa", is asked once. It never falls back to the phone's own code, which somebody close to the person may know.
 5. Yes: 9. Anything else, a cancel included: 6.
-6. "Your face or fingerprint was not confirmed, so it was not turned on."; or, when the phone has paused its face or fingerprint unlock after too many tries, "The phone has paused face or fingerprint unlock after too many tries, so it was not turned on. Lock the phone and open it with its own code, then try again."; or, when the iPhone answers that it keeps Face ID from Kuutti, the switch gives way to "This iPhone does not let Kumpa use Face ID." and the way to the phone's settings: 3.
-7. "Choose a passcode of six digits", then "Type the same six digits again". The last digit moves on by itself; there is no button. "Cancel" leaves everything as it was.
-8. The same digits: 9, and "A passcode is set." is heard. Two that differ: "The two did not match. Choose the passcode again.": 7.
+6. "Your phone couldn’t verify your face or fingerprint, so the setting is still off."; or, when the phone has paused its face or fingerprint unlock after too many tries, "Too many attempts. Face or fingerprint unlock is still off. Lock your phone, unlock it with your phone’s own code, then try again."; or, when the iPhone answers that it keeps Face ID from Kuutti, the switch gives way to "This iPhone does not let Kumpa use Face ID." and the way to the phone's settings: 3.
+7. "Choose a six-digit passcode", then "Type the same six digits again". The last digit moves on by itself; there is no button. "Cancel" leaves everything as it was.
+8. The same digits: 9, and "A passcode is set." is heard. Two that differ: "The passcodes didn’t match. Choose a passcode again.": 7.
 9. The lock is on. It is kept on this phone only, never in a backup, and the passcode only as a salted hash, never the digits. Nothing of it reaches the API, the export or the account.
 10. While the lock is on, the person can choose under "Lock again after Kumpa has been in the background": "Straight away" or one of the minutes offered, the shortest of them at first.
 11. The lock is on, and part 2 is what it does; the Lock row says On, and "Change the passcode" and "Remove the passcode" show that a passcode is set. On the offer, "Not now" has become "Done", which goes home.
@@ -87,7 +87,7 @@ flowchart TB
 ```mermaid
 flowchart TB
   accTitle: The app lock, part 2: locking and unlocking
-  accDescr: With the lock on, Kuutti locks at a cold start and when it comes back after the chosen time in the background. In between, a cover hides it in the app switcher. The person unlocks with the face or fingerprint or the passcode. A refusal or the phone's pause is said in words, a wrong passcode says how many tries are left, and the last wrong one, like Sign in with the bank instead, signs the phone out and turns the lock off.
+  accDescr: With the lock on, Kuutti locks at a cold start and when it comes back after the chosen time in the background. In between, a cover hides it in the app switcher. The person unlocks with the face or fingerprint or the passcode. A refusal or the phone's pause is said in words, a wrong passcode says how many tries are left, and the last wrong one, like Sign in with your bank instead, signs the phone out and turns the lock off.
   subgraph person["The person"]
     s16(["Opens Kuutti, or comes back to it, signed in with the lock on"])
     s21{"Which way in does the person take?"}
@@ -103,7 +103,7 @@ flowchart TB
     s25{"Is it the right passcode?"}
     s26{"Any tries left?"}
     s27["Signs this phone out as Log out does, and turns the lock off"]
-    s29(["The sign-in screen says Signed out by the lock: see Signing in"])
+    s29(["The sign-in screen says You’ve been signed out: see Signing in"])
     s30(["Open where it was; the wrong tries back to none"])
   end
   subgraph api["The API"]
@@ -118,7 +118,7 @@ flowchart TB
   s20 -->|"no: only the bank is offered"| s21
   s21 -->|"face or fingerprint"| s22
   s21 -->|"passcode"| s24
-  s21 -->|"Sign in with the bank instead"| s27
+  s21 -->|"Sign in with your bank instead"| s27
   s22 --> s23
   s23 -->|"yes"| s30
   s23 -->|"no: said in words"| s21
@@ -138,15 +138,15 @@ flowchart TB
 18. Kuutti is as it was left, with no lock screen. While it was in the app switcher or the background, a plain cover with the app's name lay over the screens for the switcher's picture; on Android the picture may still show the last screen, since the cover is drawn a moment after the phone is told.
 19. "Kumpa is locked" lies over every screen before any of them shows, above a photo picker or a share sheet too. Under it the app goes on as before: the session, the conversations arriving. At a cold start the cover stands until the phone has said whether it still has the face or finger the lock was set with, and the phone is asked again at every return. A lock that shows with its tries already spent, after a sign-out that never finished, goes to the bank at once: 27. Otherwise: 20.
 20. The phone reads the stored lock. Read: 21, with the ways in the person set. A lock that cannot be read keeps the app locked with no passcode field and no face or finger, only the bank: 21.
-21. The person takes a way in: the face or fingerprint where they chose it and the phone still has it: 22; the passcode where one is set: 24; "Sign in with the bank instead", always there, under "This signs Kumpa out of this phone and turns the lock off. Nothing on your account changes.": 27. A forgotten passcode, or a face the phone no longer knows, ends there too. Where the person chose the face and the iPhone does not let Kuutti use Face ID, the lock has no face button and says "This iPhone does not let Kumpa use Face ID. You can allow it in the phone's settings."
+21. The person takes a way in: the face or fingerprint where they chose it and the phone still has it: 22; the passcode where one is set: 24; "Sign in with your bank instead", always there, under "This signs you out on this phone and turns off the app lock. Your account stays the same.": 27. A forgotten passcode, or a face the phone no longer knows, ends there too. Where the person chose the face and the iPhone does not let Kuutti use Face ID, the lock has no face button and says "This iPhone does not let Kumpa use Face ID. You can allow it in the phone's settings."
 22. "Unlock with your face", "Unlock with your fingerprint" or "Unlock with your face or fingerprint": the phone's prompt is asked as the lock shows, and again on the button, never with the phone's own code. On Android the button stays while the phone pauses its unlock after too many tries, though the phone then answers as if it had none.
-23. Yes: 30. A failure says, in the kind the button names, "Your face did not unlock Kumpa.", "Your fingerprint did not unlock Kumpa." or "Your face or fingerprint did not unlock Kumpa."; the phone's pause after too many tries says, in the same kind, "The phone has paused face unlock after too many tries. Lock the phone and open it with its own code, then try again."; a cancel says nothing: 21.
+23. Yes: 30. A failure says, in the kind the button names, "Your face did not unlock Kumpa.", "Your fingerprint did not unlock Kumpa." or "Your face or fingerprint did not unlock Kumpa."; the phone's pause after too many tries says, in the same kind, "Face unlock is temporarily disabled after too many attempts. Lock your phone, unlock it with your phone’s own code, then try again."; a cancel says nothing: 21.
 24. The person types the passcode into "Your Kumpa passcode". Each try is counted before it is checked, and the count outlives closing the app.
 25. Right: 30. Wrong: 26.
 26. Tries left: "Wrong passcode." and how many tries are left, said in words, and to a screen reader, with nothing shaking: 21. The last try wrong: 27.
 27. The app signs this phone out as Log out does, and with the session the lock goes.
 28. The API ends this phone's session. The app waits a few seconds at most and, without an answer, signs the phone out anyway.
-29. The sign-in screen says "Signed out by the lock" and "Nothing on your account changed. The lock is off until you turn it on again in Settings.", over "Sign in with your bank". The person signs in with the bank as in [Signing in](sign-in.md#part-1-signing-in).
+29. The sign-in screen says "You’ve been signed out" and "Your account is unchanged. The app lock is off until you turn it back on in Settings.", over "Sign in with your bank". The person signs in with the bank as in [Signing in](sign-in.md#part-1-signing-in).
 30. Kuutti opens where it was, and the count of wrong tries is back at none.
 
 ## Where it lives
@@ -166,3 +166,4 @@ flowchart TB
 - 2026-10-30 (#511, PR #516): the lock becomes the Lock row of Settings' one list, opening in place, the passcode set there too.
 - 2026-10-30 (#505, PR #539): an iPhone that does not let Kuutti use Face ID is said so, in Settings with the way to the phone's settings and on the lock, rather than taken for a phone without any.
 - 2026-11-16 (#700, PR #701): the lock, its offer and its settings name the app Kumpa.
+- 2026-12-25 (#55): the lock screen explains how to sign in with a bank ID instead and what happens to the lock after sign-out.

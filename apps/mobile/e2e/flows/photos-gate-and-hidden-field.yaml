@@ -14,11 +14,11 @@ name: With one approved photo the gate says the profile lacks something, and a h
     file: ../common/sign-in.yaml
     env:
       PERSONA: Noa Salmi
-- assertVisible: "Matching opens for finished profiles\\. Yours still lacks something\\.|Seuranhaku avautuu valmiille profiileille\\. Sinun profiilistasi puuttuu vielä jotakin\\.|Matchningen öppnar för färdiga profiler\\. I din saknas ännu något\\."
+- assertVisible: "Complete your profile before you start matching\\.|Seuranhaku avautuu valmiille profiileille\\. Sinun profiilistasi puuttuu vielä jotakin\\.|Din profil behöver vara klar för att du ska kunna matcha med andra\\. Något saknas ännu\\."
 # Under it, what the profile lacks, in the profile's words, then the way there (#745).
 - assertVisible:
     text: "At least 2 approved photos|Vähintään 2 hyväksyttyä kuvaa|Minst 2 godkända foton"
-    below: "Matching opens for finished profiles\\. Yours still lacks something\\.|Seuranhaku avautuu valmiille profiileille\\. Sinun profiilistasi puuttuu vielä jotakin\\.|Matchningen öppnar för färdiga profiler\\. I din saknas ännu något\\."
+    below: "Complete your profile before you start matching\\.|Seuranhaku avautuu valmiille profiileille\\. Sinun profiilistasi puuttuu vielä jotakin\\.|Din profil behöver vara klar för att du ska kunna matcha med andra\\. Något saknas ännu\\."
 - assertVisible:
     text: "Your profile|Profiilisi|Din profil"
     below: "At least 2 approved photos|Vähintään 2 hyväksyttyä kuvaa|Minst 2 godkända foton"

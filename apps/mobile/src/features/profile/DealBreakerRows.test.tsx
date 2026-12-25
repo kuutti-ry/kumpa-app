@@ -219,9 +219,9 @@ describe("DealBreakerRows", () => {
       [
         ["Tupakointi", "Ei koskaan"],
         ["Lapset", "Kaikki"],
-        ["Lapset tulevaisuudessa", "Kerro ensin omasi"],
+        ["Lapset tulevaisuudessa", "Vastaa ensin itse"],
         ["Kielet", "Suomi, Ruotsi, Englanti ja 1 muu"],
-        ["Pituus", "Tauolla, kunnes vastaat siihen itse."],
+        ["Pituus", "Raja ei ole käytössä, ennen kuin vastaat itse."],
         ["Etäisyys", "Melko lähellä"],
       ],
     ],
@@ -230,9 +230,9 @@ describe("DealBreakerRows", () => {
       [
         ["Rökning", "Aldrig"],
         ["Barn", "Alla"],
-        ["Barn i framtiden", "Dela ditt eget först"],
+        ["Barn i framtiden", "Svara själv först"],
         ["Språk", "Finska, Svenska, Engelska och 1 till"],
-        ["Längd", "Pausad tills du själv svarar på det."],
+        ["Längd", "Pausad tills du själv svarar på frågan."],
         ["Avstånd", "Ganska nära"],
       ],
     ],

@@ -22,13 +22,13 @@ name: The messages switch in Settings, Notifications, goes off, is kept on the s
     file: ../common/open-settings-row.yaml
     env:
       ROW: "(Notifications|Ilmoitukset|Aviseringar)(, .*)?"
-      INSIDE: "A notification says that there is a new message, a new match or an announcement, never what it says or from whom\\.|Ilmoitus kertoo, että sinulle on uusi viesti, uusi mätsi tai tiedote, ei koskaan mitä siinä lukee tai keneltä se on\\.|En avisering säger att det finns ett nytt meddelande, en ny matchning eller ett meddelande från Kumpa, aldrig vad det står eller från vem\\."
+      INSIDE: "Notifications tell you about new messages, matches and announcements\\. They never show names or message text\\.|Ilmoituksesta näet, että olet saanut viestin, mätsin tai tiedotteen\\. Sisältö ja lähettäjä eivät näy siinä\\.|Aviseringen visar bara om du har fått ett nytt meddelande, en ny matchning eller ett meddelande från Kumpa\\. Innehållet och avsändaren syns aldrig\\."
 # The phone's button comes once the phone has been read; its answer has no line
 # of its own, and a change of it is said aloud, which Maestro cannot hear (#581).
 - extendedWaitUntil:
     visible: "Allow notifications|Salli ilmoitukset|Tillåt aviseringar"
     timeout: 15000
-- assertNotVisible: "This phone has not been asked yet whether Kumpa may notify it\\.|Tältä puhelimelta ei ole vielä kysytty, saako Kumpa lähettää sille ilmoituksia\\.|Den här telefonen har inte frågats än om Kumpa får skicka aviseringar till den\\."
+- assertNotVisible: "Kumpa hasn’t asked for permission to send notifications on this phone yet\\.|Kumpa ei ole vielä pyytänyt lupaa näyttää ilmoituksia tällä puhelimella\\.|Du har ännu inte fått frågan om du vill tillåta aviseringar på den här telefonen\\."
 # A switch's text, to Maestro, is its value ("0" off, "1" on) on iOS, and its
 # words with its state on Android. Every switch sits at the right edge, so the
 # Messages switch, the first, is found between the panel's line and the next
@@ -36,17 +36,17 @@ name: The messages switch in Settings, Notifications, goes off, is kept on the s
 - extendedWaitUntil:
     visible:
       text: "1|(Messages|Viestit|Meddelanden), on"
-      below: "A notification says that there is a new message, a new match or an announcement, never what it says or from whom\\.|Ilmoitus kertoo, että sinulle on uusi viesti, uusi mätsi tai tiedote, ei koskaan mitä siinä lukee tai keneltä se on\\.|En avisering säger att det finns ett nytt meddelande, en ny matchning eller ett meddelande från Kumpa, aldrig vad det står eller från vem\\."
+      below: "Notifications tell you about new messages, matches and announcements\\. They never show names or message text\\.|Ilmoituksesta näet, että olet saanut viestin, mätsin tai tiedotteen\\. Sisältö ja lähettäjä eivät näy siinä\\.|Aviseringen visar bara om du har fått ett nytt meddelande, en ny matchning eller ett meddelande från Kumpa\\. Innehållet och avsändaren syns aldrig\\."
       above: "Matches|Mätsit|Matchningar"
     timeout: 15000
 - tapOn: "Messages|Viestit|Meddelanden"
 - extendedWaitUntil:
     visible:
       text: "0|(Messages|Viestit|Meddelanden), off"
-      below: "A notification says that there is a new message, a new match or an announcement, never what it says or from whom\\.|Ilmoitus kertoo, että sinulle on uusi viesti, uusi mätsi tai tiedote, ei koskaan mitä siinä lukee tai keneltä se on\\.|En avisering säger att det finns ett nytt meddelande, en ny matchning eller ett meddelande från Kumpa, aldrig vad det står eller från vem\\."
+      below: "Notifications tell you about new messages, matches and announcements\\. They never show names or message text\\.|Ilmoituksesta näet, että olet saanut viestin, mätsin tai tiedotteen\\. Sisältö ja lähettäjä eivät näy siinä\\.|Aviseringen visar bara om du har fått ett nytt meddelande, en ny matchning eller ett meddelande från Kumpa\\. Innehållet och avsändaren syns aldrig\\."
       above: "Matches|Mätsit|Matchningar"
     timeout: 15000
-- assertNotVisible: "That did not go through\\. Try again\\.|Se ei onnistunut\\. Yritä uudelleen\\.|Det gick inte\\. Försök igen\\."
+- assertNotVisible: "That didn’t work\\. Try again\\.|Se ei onnistunut\\. Yritä uudelleen\\.|Det gick inte\\. Försök igen\\."
 
 # Kept on the server: home first, so Settings is read again rather than shown
 # as it was; the row comes back open, as it was left.
@@ -59,23 +59,23 @@ name: The messages switch in Settings, Notifications, goes off, is kept on the s
     file: ../common/open-settings-row.yaml
     env:
       ROW: "(Notifications|Ilmoitukset|Aviseringar)(, .*)?"
-      INSIDE: "A notification says that there is a new message, a new match or an announcement, never what it says or from whom\\.|Ilmoitus kertoo, että sinulle on uusi viesti, uusi mätsi tai tiedote, ei koskaan mitä siinä lukee tai keneltä se on\\.|En avisering säger att det finns ett nytt meddelande, en ny matchning eller ett meddelande från Kumpa, aldrig vad det står eller från vem\\."
+      INSIDE: "Notifications tell you about new messages, matches and announcements\\. They never show names or message text\\.|Ilmoituksesta näet, että olet saanut viestin, mätsin tai tiedotteen\\. Sisältö ja lähettäjä eivät näy siinä\\.|Aviseringen visar bara om du har fått ett nytt meddelande, en ny matchning eller ett meddelande från Kumpa\\. Innehållet och avsändaren syns aldrig\\."
 - extendedWaitUntil:
     visible:
       text: "0|(Messages|Viestit|Meddelanden), off"
-      below: "A notification says that there is a new message, a new match or an announcement, never what it says or from whom\\.|Ilmoitus kertoo, että sinulle on uusi viesti, uusi mätsi tai tiedote, ei koskaan mitä siinä lukee tai keneltä se on\\.|En avisering säger att det finns ett nytt meddelande, en ny matchning eller ett meddelande från Kumpa, aldrig vad det står eller från vem\\."
+      below: "Notifications tell you about new messages, matches and announcements\\. They never show names or message text\\.|Ilmoituksesta näet, että olet saanut viestin, mätsin tai tiedotteen\\. Sisältö ja lähettäjä eivät näy siinä\\.|Aviseringen visar bara om du har fått ett nytt meddelande, en ny matchning eller ett meddelande från Kumpa\\. Innehållet och avsändaren syns aldrig\\."
       above: "Matches|Mätsit|Matchningar"
     timeout: 15000
 - tapOn: "Messages|Viestit|Meddelanden"
 - extendedWaitUntil:
     visible:
       text: "1|(Messages|Viestit|Meddelanden), on"
-      below: "A notification says that there is a new message, a new match or an announcement, never what it says or from whom\\.|Ilmoitus kertoo, että sinulle on uusi viesti, uusi mätsi tai tiedote, ei koskaan mitä siinä lukee tai keneltä se on\\.|En avisering säger att det finns ett nytt meddelande, en ny matchning eller ett meddelande från Kumpa, aldrig vad det står eller från vem\\."
+      below: "Notifications tell you about new messages, matches and announcements\\. They never show names or message text\\.|Ilmoituksesta näet, että olet saanut viestin, mätsin tai tiedotteen\\. Sisältö ja lähettäjä eivät näy siinä\\.|Aviseringen visar bara om du har fått ett nytt meddelande, en ny matchning eller ett meddelande från Kumpa\\. Innehållet och avsändaren syns aldrig\\."
       above: "Matches|Mätsit|Matchningar"
     timeout: 15000
-- assertNotVisible: "That did not go through\\. Try again\\.|Se ei onnistunut\\. Yritä uudelleen\\.|Det gick inte\\. Försök igen\\."
+- assertNotVisible: "That didn’t work\\. Try again\\.|Se ei onnistunut\\. Yritä uudelleen\\.|Det gick inte\\. Försök igen\\."
 - runFlow:
     file: ../common/close-settings-row.yaml
     env:
       ROW: "(Notifications|Ilmoitukset|Aviseringar)(, .*)?"
-      INSIDE: "A notification says that there is a new message, a new match or an announcement, never what it says or from whom\\.|Ilmoitus kertoo, että sinulle on uusi viesti, uusi mätsi tai tiedote, ei koskaan mitä siinä lukee tai keneltä se on\\.|En avisering säger att det finns ett nytt meddelande, en ny matchning eller ett meddelande från Kumpa, aldrig vad det står eller från vem\\."
+      INSIDE: "Notifications tell you about new messages, matches and announcements\\. They never show names or message text\\.|Ilmoituksesta näet, että olet saanut viestin, mätsin tai tiedotteen\\. Sisältö ja lähettäjä eivät näy siinä\\.|Aviseringen visar bara om du har fått ett nytt meddelande, en ny matchning eller ett meddelande från Kumpa\\. Innehållet och avsändaren syns aldrig\\."

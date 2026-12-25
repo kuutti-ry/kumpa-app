@@ -22,9 +22,9 @@ name: I found someone tells Kuutti the reason once, thanks the person, and asks 
       INSIDE: "I found someone|Löysin hänet|Jag hittade någon"
 - tapOn: "I found someone|Löysin hänet|Jag hittade någon"
 - extendedWaitUntil:
-    visible: "Which is it\\?|Mikä on kyseessä\\?|Vilket gäller\\?"
+    visible: "Which is it\\?|Mikä on kyseessä\\?|Vilket alternativ passar bäst\\?"
     timeout: 15000
-- assertVisible: "Your answer is shown to nobody, and it is counted without your name\\.|Vastaustasi ei näytetä kenellekään, ja se lasketaan ilman nimeäsi\\.|Ditt svar visas inte för någon, och det räknas utan ditt namn\\."
+- assertVisible: "Your answer is private\\. We count it without your name\\.|Vastaustasi ei näytetä kenellekään, ja se lasketaan ilman nimeäsi\\.|Ingen får se ditt svar\\. Det räknas med i statistiken utan ditt namn\\."
 - assertVisible: "Nothing changes in the app\\.|Sovelluksessa mikään ei muutu\\.|Inget ändras i appen\\."
 - assertVisible:
     text: "Tell Kumpa|Kerro meille|Berätta för Kumpa"
@@ -37,7 +37,7 @@ name: I found someone tells Kuutti the reason once, thanks the person, and asks 
 - extendedWaitUntil:
     visible: "Thank you for telling us\\.|Kiitos, että kerroit meille\\.|Tack för att du berättade för oss\\."
     timeout: 15000
-- assertNotVisible: "Which is it\\?|Mikä on kyseessä\\?|Vilket gäller\\?"
+- assertNotVisible: "Which is it\\?|Mikä on kyseessä\\?|Vilket alternativ passar bäst\\?"
 
 # Opened again: thanked at once, nothing asked. Settings comes back with the
 # row open, told by the break's button under the one pressed: the screen's own
@@ -50,7 +50,7 @@ name: I found someone tells Kuutti the reason once, thanks the person, and asks 
 - extendedWaitUntil:
     visible: "Thank you for telling us\\.|Kiitos, että kerroit meille\\.|Tack för att du berättade för oss\\."
     timeout: 15000
-- assertNotVisible: "Which is it\\?|Mikä on kyseessä\\?|Vilket gäller\\?"
+- assertNotVisible: "Which is it\\?|Mikä on kyseessä\\?|Vilket alternativ passar bäst\\?"
 - tapOn: "Back|Takaisin|Tillbaka"
 - extendedWaitUntil:
     visible: "Take a break|Pidä tauko|Ta en paus"

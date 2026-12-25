@@ -1,6 +1,7 @@
 import { type ApiPaths, ErrorResponse, HealthResponse } from "@kuutti/schema";
 import createClient, { type Middleware } from "openapi-fetch";
 import { readAnswer, readAnswerSafely } from "./answer";
+import { apiLanguage } from "./api-language";
 import { apiBaseUrl } from "./api-url";
 import {
   accessTokenIsStale,
@@ -60,6 +61,9 @@ const retryable = new WeakMap<Request, { copy: Request; generation: number }>();
  */
 export const sessionMiddleware: Middleware = {
   async onRequest({ request, schemaPath }) {
+    // Default before the retry copy is made, preserving a caller's explicit choice (#55).
+    if (!request.headers.has("accept-language"))
+      request.headers.set("accept-language", apiLanguage);
     if (ANONYMOUS.has(schemaPath)) return undefined;
     const generation = sessionGeneration();
     let session = currentSession();

@@ -18,7 +18,7 @@ name: What you seek lists whom, the ages, why and the deal-breakers, and each ch
       PERSONA: Ritva Lahtinen
 - openLink: fi.kumpa://profile
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunderna)(, .*)?"
+    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
     timeout: 15000
 - waitForAnimationToEnd
 - scrollUntilVisible:
@@ -28,12 +28,12 @@ name: What you seek lists whom, the ages, why and the deal-breakers, and each ch
     timeout: 60000
 - tapOn: "(What you seek|Mitä etsit|Vad du söker)(, .*)?"
 - extendedWaitUntil:
-    visible: "These work both ways.*|Nämä toimivat molempiin suuntiin.*|De här gäller åt båda håll.*"
+    visible: "Your choices affect who you see and who sees you\\..*|Nämä toimivat molempiin suuntiin: ne ratkaisevat, keitä näet ja ketkä näkevät sinut\\..*|Dina svar avgör vilka du ser och vilka som ser dig\\..*"
     timeout: 15000
 - waitForAnimationToEnd
-- assertVisible: "(Whom are you looking for\\?|Ketä etsit\\?|Vem söker du\\?)(, .*)?"
-- assertVisible: "(What ages\\?|Minkä ikäisiä\\?|Vilka åldrar\\?)(, .*)?"
-- assertVisible: "(What are you here for\\?|Mitä etsit täältä\\?|Vad är du här för\\?)(, .*)?"
+- assertVisible: "(Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?)(, .*)?"
+- assertVisible: "(What age range\\?|Minkä ikäisiä\\?|Vilka åldrar\\?)(, .*)?"
+- assertVisible: "(What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?)(, .*)?"
 - scrollUntilVisible:
     element: "Deal-breakers|Ehdottomat rajat|Absoluta gränser"
     direction: DOWN
@@ -43,40 +43,40 @@ name: What you seek lists whom, the ages, why and the deal-breakers, and each ch
 # Beside the heading how many are in use, drawn as 0/7 and heard in words, which
 # is all Maestro reads of it on iOS; the sentence is behind the (i), not over the rows.
 - assertVisible: "0/7|0 of 7 in use|Käytössä 0, enintään 7|0 av 7 används"
-- assertNotVisible: "Up to 7\\. .*|Enintään 7\\. .*|Högst 7\\. .*"
+- assertNotVisible: "Choose up to 7 from the questions you’ve answered\\..*|Voit asettaa rajoja kysymyksiin, joihin olet itse vastannut\\..*|Välj bland frågor du själv har svarat på\\..*"
 - tapOn: "About deal-breakers|Tietoa ehdottomista rajoista|Om absoluta gränser"
 - extendedWaitUntil:
-    visible: "Up to 7\\. Only on what you answered yourself, and both ways: yours apply to others, theirs to you\\.|Enintään 7\\. Vain siitä, mihin vastasit itse, ja molempiin suuntiin: sinun rajasi koskevat muita, heidän rajansa sinua\\.|Högst 7\\. Bara om det du själv svarat på, och åt båda hållen: dina gäller andra, deras gäller dig\\."
+    visible: "Choose up to 7 from the questions you’ve answered\\. Deal-breakers work both ways\\. Your filters apply to others and theirs apply to you\\.|Voit asettaa rajoja kysymyksiin, joihin olet itse vastannut\\. Rajasi koskevat muita ja heidän rajansa sinua\\. Rajoja voi olla enintään 7\\.|Välj bland frågor du själv har svarat på\\. Dina gränser gäller för andra och deras för dig\\. Du kan välja högst 7\\."
     timeout: 15000
 - tapOn: "Close|Sulje|Stäng"
 - extendedWaitUntil:
-    notVisible: "Up to 7\\. .*|Enintään 7\\. .*|Högst 7\\. .*"
+    notVisible: "Choose up to 7 from the questions you’ve answered\\..*|Voit asettaa rajoja kysymyksiin, joihin olet itse vastannut\\..*|Välj bland frågor du själv har svarat på\\..*"
     timeout: 15000
 - scrollUntilVisible:
-    element: "These work both ways.*|Nämä toimivat molempiin suuntiin.*|De här gäller åt båda håll.*"
+    element: "Your choices affect who you see and who sees you\\..*|Nämä toimivat molempiin suuntiin: ne ratkaisevat, keitä näet ja ketkä näkevät sinut\\..*|Dina svar avgör vilka du ser och vilka som ser dig\\..*"
     direction: UP
     centerElement: true
     timeout: 60000
 
 # Whom: from the stored answer, with no line over it. The only one chosen stays chosen, and says why.
-- tapOn: "(Whom are you looking for\\?|Ketä etsit\\?|Vem söker du\\?)(, .*)?"
+- tapOn: "(Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?)(, .*)?"
 - extendedWaitUntil:
     visible: "✓ Men|✓ Miehiä|✓ Män"
     timeout: 15000
 - waitForAnimationToEnd
-- assertNotVisible: "Nobody outside your choice is ever shown to you.*|Ketään valintasi ulkopuolelta ei koskaan näytetä sinulle.*|Ingen utanför ditt val visas någonsin för dig.*"
+- assertNotVisible: "You’ll only see people of the genders you choose\\..*|Näet vain niitä, joiden sukupuolen olet valinnut\\..*|Du ser bara personer av de kön du valt\\..*"
 - tapOn: "✓ Men|✓ Miehiä|✓ Män"
-- assertVisible: "Keep at least one\\.|Pidä ainakin yksi\\.|Behåll minst en\\."
+- assertVisible: "Keep at least one\\.|Valitse vähintään yksi vaihtoehto\\.|Behåll minst en\\."
 - assertVisible: "✓ Men|✓ Miehiä|✓ Män"
 # A second one ends the refusal, and going back keeps it.
 - tapOn: "Women|Naisia|Kvinnor"
-- assertNotVisible: "Keep at least one\\.|Pidä ainakin yksi\\.|Behåll minst en\\."
+- assertNotVisible: "Keep at least one\\.|Valitse vähintään yksi vaihtoehto\\.|Behåll minst en\\."
 - tapOn: "Back to what you seek|Takaisin siihen, mitä etsit|Tillbaka till vad du söker"
 - extendedWaitUntil:
-    visible: "These work both ways.*|Nämä toimivat molempiin suuntiin.*|De här gäller åt båda håll.*"
+    visible: "Your choices affect who you see and who sees you\\..*|Nämä toimivat molempiin suuntiin: ne ratkaisevat, keitä näet ja ketkä näkevät sinut\\..*|Dina svar avgör vilka du ser och vilka som ser dig\\..*"
     timeout: 15000
 - waitForAnimationToEnd
-- tapOn: "(Whom are you looking for\\?|Ketä etsit\\?|Vem söker du\\?)(, .*)?"
+- tapOn: "(Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?)(, .*)?"
 - extendedWaitUntil:
     visible: "✓ Women|✓ Naisia|✓ Kvinnor"
     timeout: 15000
@@ -86,43 +86,43 @@ name: What you seek lists whom, the ages, why and the deal-breakers, and each ch
 - tapOn: "✓ Women|✓ Naisia|✓ Kvinnor"
 - tapOn: "Back to what you seek|Takaisin siihen, mitä etsit|Tillbaka till vad du söker"
 - extendedWaitUntil:
-    visible: "These work both ways.*|Nämä toimivat molempiin suuntiin.*|De här gäller åt båda håll.*"
+    visible: "Your choices affect who you see and who sees you\\..*|Nämä toimivat molempiin suuntiin: ne ratkaisevat, keitä näet ja ketkä näkevät sinut\\..*|Dina svar avgör vilka du ser och vilka som ser dig\\..*"
     timeout: 15000
 - waitForAnimationToEnd
 
 # The ages: a year at a time, kept by going back, with no line over them: the
 # buttons stop at the bounds themselves.
-- tapOn: "(What ages\\?|Minkä ikäisiä\\?|Vilka åldrar\\?)(, .*)?"
+- tapOn: "(What age range\\?|Minkä ikäisiä\\?|Vilka åldrar\\?)(, .*)?"
 - extendedWaitUntil:
     visible: "60"
     timeout: 15000
 - assertVisible: "72"
 - waitForAnimationToEnd
-- tapOn: "Youngest, one year older|Nuorin, vuotta vanhempi|Yngsta, ett år äldre"
+- tapOn: "Youngest, one year older|Nuorin, vuotta vanhempi|Höj den lägsta åldern med ett år"
 - assertVisible: "61"
 - tapOn: "Back to what you seek|Takaisin siihen, mitä etsit|Tillbaka till vad du söker"
 - extendedWaitUntil:
-    visible: "These work both ways.*|Nämä toimivat molempiin suuntiin.*|De här gäller åt båda håll.*"
+    visible: "Your choices affect who you see and who sees you\\..*|Nämä toimivat molempiin suuntiin: ne ratkaisevat, keitä näet ja ketkä näkevät sinut\\..*|Dina svar avgör vilka du ser och vilka som ser dig\\..*"
     timeout: 15000
 - waitForAnimationToEnd
-- tapOn: "(What ages\\?|Minkä ikäisiä\\?|Vilka åldrar\\?)(, .*)?"
+- tapOn: "(What age range\\?|Minkä ikäisiä\\?|Vilka åldrar\\?)(, .*)?"
 - extendedWaitUntil:
     visible: "61"
     timeout: 15000
 - waitForAnimationToEnd
-- tapOn: "Youngest, one year younger|Nuorin, vuotta nuorempi|Yngsta, ett år yngre"
+- tapOn: "Youngest, one year younger|Nuorin, vuotta nuorempi|Sänk den lägsta åldern med ett år"
 - assertVisible: "60"
 - tapOn: "Back to what you seek|Takaisin siihen, mitä etsit|Tillbaka till vad du söker"
 - extendedWaitUntil:
-    visible: "These work both ways.*|Nämä toimivat molempiin suuntiin.*|De här gäller åt båda håll.*"
+    visible: "Your choices affect who you see and who sees you\\..*|Nämä toimivat molempiin suuntiin: ne ratkaisevat, keitä näet ja ketkä näkevät sinut\\..*|Dina svar avgör vilka du ser och vilka som ser dig\\..*"
     timeout: 15000
 - waitForAnimationToEnd
 
 # What she is here for: its own screen, which says beside the answer what the
 # answer does, and where a second press clears nothing.
-- tapOn: "(What are you here for\\?|Mitä etsit täältä\\?|Vad är du här för\\?)(, .*)?"
+- tapOn: "(What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?)(, .*)?"
 - extendedWaitUntil:
-    visible: "This also decides who sees you: people who want the same thing\\.|Tämä ratkaisee myös, ketkä näkevät sinut: ne, jotka haluavat samaa\\.|Det här avgör också vilka som ser dig: de som vill samma sak\\."
+    visible: "Only people looking for the same thing will see your card\\.|Sinut näkevät vain ne, jotka etsivät samaa kuin sinä\\.|Du syns bara för personer som söker samma sak som du\\."
     timeout: 15000
 - waitForAnimationToEnd
 - assertVisible: "✓ Something long-term|✓ Jotain pitkäaikaista|✓ Något långvarigt"
@@ -130,7 +130,7 @@ name: What you seek lists whom, the ages, why and the deal-breakers, and each ch
 - assertVisible: "✓ Something long-term|✓ Jotain pitkäaikaista|✓ Något långvarigt"
 - tapOn: "Back to what you seek|Takaisin siihen, mitä etsit|Tillbaka till vad du söker"
 - extendedWaitUntil:
-    visible: "These work both ways.*|Nämä toimivat molempiin suuntiin.*|De här gäller åt båda håll.*"
+    visible: "Your choices affect who you see and who sees you\\..*|Nämä toimivat molempiin suuntiin: ne ratkaisevat, keitä näet ja ketkä näkevät sinut\\..*|Dina svar avgör vilka du ser och vilka som ser dig\\..*"
     timeout: 15000
 - waitForAnimationToEnd
 
@@ -158,7 +158,7 @@ name: What you seek lists whom, the ages, why and the deal-breakers, and each ch
 # One answer, one door: the profile's own section no longer asks it.
 - tapOn: "Back|Takaisin|Tillbaka"
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunderna)(, .*)?"
+    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
     timeout: 15000
 - waitForAnimationToEnd
 - tapOn: "(Relationship and kids|Parisuhde ja lapset|Relation och barn)(, .*)?"

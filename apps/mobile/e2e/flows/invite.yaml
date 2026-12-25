@@ -40,7 +40,7 @@ name: An invitation made in Settings shows its code once, is shared, and is with
 - extendedWaitUntil:
     visible: "[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}|(Invitation code|Kutsukoodi|Inbjudningskod): ([0-9A-HJKMNP-TV-Z] ){4}[0-9A-HJKMNP-TV-Z], ([0-9A-HJKMNP-TV-Z] ){4}[0-9A-HJKMNP-TV-Z]"
     timeout: 15000
-- assertVisible: "Kumpa shows this code only now\\. Share it with one friend\\.|Kumpa näyttää tämän koodin vain nyt\\. Jaa se yhdelle ystävälle\\.|Kumpa visar den här koden bara nu\\. Dela den med en vän\\."
+- assertVisible: "You’ll only see this code once\\. Share it with one friend\\.|Kumpa näyttää tämän koodin vain nyt\\. Jaa se yhdelle ystävälle\\.|Koden visas bara den här gången\\. Dela den med en vän\\."
 - assertNotVisible: "Your invitation is ready\\. Its code is below\\.|Kutsusi on valmis\\. Sen koodi on alla\\.|Din inbjudan är klar\\. Koden finns nedan\\."
 
 # The share sheet covers the app, and is closed again.
@@ -73,7 +73,7 @@ name: An invitation made in Settings shows its code once, is shared, and is with
     direction: DOWN
     centerElement: true
     timeout: 60000
-- assertNotVisible: "The share did not open\\..*|Jakaminen ei avautunut\\..*|Delningen öppnades inte\\..*"
+- assertNotVisible: "Couldn’t open the sharing menu\\..*|Jakovalikko ei auennut\\..*|Det gick inte att öppna delningsmenyn\\..*"
 
 # The newest open invitation, first under its heading, is the one just made:
 # its button reads Withdraw, or to a screen reader, which invitation it withdraws.
@@ -98,4 +98,4 @@ name: An invitation made in Settings shows its code once, is shared, and is with
     notVisible: "[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}|(Invitation code|Kutsukoodi|Inbjudningskod): .*"
     timeout: 15000
 - assertNotVisible: "The invitation was withdrawn\\. Its code no longer works\\.|Kutsu peruttiin\\. Sen koodi ei enää toimi\\.|Inbjudan drogs tillbaka\\. Koden fungerar inte längre\\."
-- assertNotVisible: "That did not go through\\. Try again\\.|Se ei onnistunut\\. Yritä uudelleen\\.|Det gick inte\\. Försök igen\\."
+- assertNotVisible: "That didn’t work\\. Try again\\.|Se ei onnistunut\\. Yritä uudelleen\\.|Det gick inte\\. Försök igen\\."

@@ -36,7 +36,7 @@ The association has one measure of success: people who find someone. #83 asked f
 
 ## Open, the maintainer's
 
-1. The words in the three languages ("I found someone", "Löysin hänet", "Jag hittade någon"), with the native review.
+1. Settled by #55. The three languages ship from `main`.
 2. The panel's thirty days (`FOUND_THEM_RECENT_DAYS`, `apps/api/src/safety/overview-routes.ts`).
 3. A count by week instead of by day, should the log's residual of the Consequences matter.
 4. The nightly rewrite of the closed days' count rows and the answered accounts' rows, should the database's residual of the Consequences matter.

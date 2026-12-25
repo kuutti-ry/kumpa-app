@@ -14,6 +14,8 @@ export function Choice(props: {
   /** What a screen reader says in its place, where the label is marks rather than words. */
   spoken?: string;
   flag?: string;
+  /** Keep short language names together beside the sign-in lock. */
+  compact?: boolean;
   chosen: boolean;
   /** One of several that can stand together, so a checkbox to a screen reader: a radio says the others go. */
   several?: boolean;
@@ -32,7 +34,7 @@ export function Choice(props: {
       // react-native-web reads the ARIA prop, not accessibilityState.
       aria-checked={props.chosen}
       accessibilityLabel={marked(props.spoken ?? props.label)}
-      className="grow"
+      className={props.compact ? "grow px-2" : "grow"}
       disabled={props.disabled}
       onPress={props.onPress}
     >

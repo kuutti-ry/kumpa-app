@@ -40,7 +40,7 @@ flowchart TB
     c11["The mock bank: navikt/mock-oauth2-server under docker compose"]
   end
   c12[("PostgreSQL: the one database")]
-  c1 -->|"HTTPS, and one WebSocket on GET /ws"| c4
+  c1 -->|"HTTPS with Accept-Language, and one WebSocket on GET /ws"| c4
   c1 -->|"served by Metro for the web"| c2
   c2 -->|"HTTPS and GET /ws, as the app"| c4
   c3 -->|"HTTPS on the /admin routes"| c4
@@ -60,13 +60,13 @@ flowchart TB
 
 ### Steps
 
-1. **The phone app** (`apps/mobile`): Expo with a dev client, for iOS and Android. It calls the API over HTTPS through `openapi-fetch`, typed by the generated paths (6), and holds one WebSocket to `GET /ws` while it is signed in and in front (see Chat). It imports the contracts (6) and the texts (7). Its build script for the licences screen uses the notices package (9). It is exported for the web as its web target (2).
+1. **The phone app** (`apps/mobile`): Expo with a dev client, for iOS and Android. It calls the API over HTTPS through `openapi-fetch`, typed by the generated paths (6), and holds one WebSocket to `GET /ws` while it is signed in and in front (see Chat). The client sends the selected language as `Accept-Language`, including on retries (#55). The app imports the contracts (6) and the texts (7). Its build script for the licences screen uses the notices package (9). It is exported for the web as its web target (2).
 2. **The web target** is the same code, served for the web by Metro on a developer's machine (`pnpm env:up`, or `expo start --web`). It exists for local runs only, never as a product web surface (rule 8), and nothing deploys it (ADR-070). It talks to the API as the phone app does; it cannot set a header on a WebSocket, which is why the socket takes its token in the first frame.
 3. **The admin panel** (`apps/admin`): Vite and React, with shadcn/ui's components on Tailwind compiled into one stylesheet (ADR-050), built to static files. It calls the API's `/admin` routes over HTTPS through `openapi-fetch`, typed by the same generated paths, and imports the contracts (6) and the texts (7).
 4. **The API** (`apps/api`): Hono on Node in one process, which serves HTTP, the chat's WebSocket and the nightly jobs (part 2). It imports the contracts (6), the texts (7), the database package (8) and the Telia kit (10), and keeps its data in PostgreSQL (12) through a pool. Its route contracts are written out as the OpenAPI document (5). Its build script for the image's third-party notices uses the notices package (9).
 5. **The OpenAPI document** (`apps/api/openapi.json`) is written by `pnpm openapi` from the routes the API declares with `createRoute`, and the same command turns it into the generated paths in the contracts package with `openapi-typescript` (ADR-003). CI runs the command and fails on a difference. The running API serves the document at `/openapi.json` everywhere except production.
 6. **Contracts** (`packages/schema`, `@kuutti/schema`): the zod schemas that validate every request at the API's boundary and type its answers, the socket's frames both ways, and the generated paths both clients are typed by. It is the only place a feature's code is shared between the apps (layout rules).
-7. **Texts** (`packages/i18n`, `@kuutti/i18n`): `messages.yaml`, a typed `t()`, i18next and ICU, for the phone app, the API and the admin panel. Horizontal: every slice uses it and none owns it.
+7. **Texts** (`packages/i18n`, `@kuutti/i18n`): `messages.yaml`, a typed `t()`, i18next and ICU, for the phone app, the API and the admin panel. The app and API use the same Finnish, English and Swedish catalogues on `main`. Every slice uses them.
 8. **The database package** (`packages/db`, `@kuutti/db`): the Drizzle schema, the migrations drizzle-kit generated, the runner that applies them under an advisory lock (rule 10), and the seed. Its demo tools (`@kuutti/db/demo`) are for command lines and tests only; the linter keeps them out of the apps (part 4). It depends on the contracts (6), and its seed uses the kit's hetu helpers (10) to write the personas.
 9. **Notices** (`packages/notices`, `@kuutti/notices`): reads the licence files and NOTICE files of what a bundle ships. Two build scripts use it: the phone app's licences screen and the API image's `THIRD_PARTY_NOTICES`. No app imports it at run time.
 10. **The Telia kit** (`@kuutti-ry/tunnistus-oidc`): the OIDC client in Telia's dialect, discovery, key helpers, the hetu format and the broker's test double. It comes from npm and lives in its own repository, kuutti-ry/tunnistus-oidc, MIT (ADR-017 §6); it is not a workspace package. The API's identity slice holds the adapter that keeps Kuutti's part of a login. Deployed, the kit talks to Telia's broker (the context view); on a developer's machine, to the mock bank (11).

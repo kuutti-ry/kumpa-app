@@ -41,30 +41,30 @@ name: A sign-in link not asked for is refused without touching the session, and 
 - runFlow: ../common/sign-out.yaml
 - openLink: fi.kumpa://auth?error=auth_suspended
 - extendedWaitUntil:
-    visible: "This account is suspended for now\\.|Tämä tili on toistaiseksi jäädytetty\\.|Det här kontot är tills vidare avstängt\\."
+    visible: "This account is suspended for now\\.|Tämä tili on toistaiseksi jäädytetty\\.|Kontot är avstängt tills vidare\\."
     timeout: 15000
-- assertVisible: "Sign-in did not complete|Kirjautuminen ei onnistunut|Inloggningen slutfördes inte"
-- assertVisible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med din bank"
+- assertVisible: "Couldn’t sign in|Kirjautuminen ei onnistunut|Inloggningen slutfördes inte"
+- assertVisible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med bankkoder"
 - assertNotVisible: "Try again|Yritä uudelleen|Försök igen"
 - openLink: fi.kumpa://auth?error=auth_state_mismatch
 - extendedWaitUntil:
-    notVisible: "This account is suspended for now\\.|Tämä tili on toistaiseksi jäädytetty\\.|Det här kontot är tills vidare avstängt\\."
+    notVisible: "This account is suspended for now\\.|Tämä tili on toistaiseksi jäädytetty\\.|Kontot är avstängt tills vidare\\."
     timeout: 15000
-- assertVisible: "Sign-in did not complete|Kirjautuminen ei onnistunut|Inloggningen slutfördes inte"
+- assertVisible: "Couldn’t sign in|Kirjautuminen ei onnistunut|Inloggningen slutfördes inte"
 - assertVisible: "Try again|Yritä uudelleen|Försök igen"
-- assertNotVisible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med din bank"
+- assertNotVisible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med bankkoder"
 # A suspension with its day (#307, ADR-024 §5): the start of 9.11.2026 in
 # Finland, winter time, still the 8th in UTC, so the day is Finland's in every
 # zone the phone could be in.
 - openLink: fi.kumpa://auth?error=auth_suspended&until=2026-11-08T22:00:00.000Z
 - extendedWaitUntil:
-    visible: "This account is suspended\\. You can sign in again from: 9\\.11\\.2026|Tämä tili on jäädytetty\\. Voit kirjautua taas sisään alkaen: 9\\.11\\.2026|Det här kontot är avstängt\\. Du kan logga in igen från och med: 9\\.11\\.2026"
+    visible: "This account is suspended\\. You can sign in again from: 9\\.11\\.2026|Tilisi on jäädytetty\\. Voit kirjautua uudelleen 9\\.11\\.2026 alkaen\\.|Det här kontot är avstängt\\. Du kan logga in igen från och med 9\\.11\\.2026\\."
     timeout: 15000
 - openLink: fi.kumpa://auth?error=auth_code_used
 - extendedWaitUntil:
-    notVisible: "This account is suspended\\. You can sign in again from: 9\\.11\\.2026|Tämä tili on jäädytetty\\. Voit kirjautua taas sisään alkaen: 9\\.11\\.2026|Det här kontot är avstängt\\. Du kan logga in igen från och med: 9\\.11\\.2026"
+    notVisible: "This account is suspended\\. You can sign in again from: 9\\.11\\.2026|Tilisi on jäädytetty\\. Voit kirjautua uudelleen 9\\.11\\.2026 alkaen\\.|Det här kontot är avstängt\\. Du kan logga in igen från och med 9\\.11\\.2026\\."
     timeout: 15000
-- assertVisible: "Sign-in did not complete|Kirjautuminen ei onnistunut|Inloggningen slutfördes inte"
+- assertVisible: "Couldn’t sign in|Kirjautuminen ei onnistunut|Inloggningen slutfördes inte"
 - assertVisible: "Try again|Yritä uudelleen|Försök igen"
 # Backed out at the bank: what the eye cannot see, that nothing stayed (#581).
 - openLink: fi.kumpa://auth?error=auth_cancelled
@@ -72,24 +72,24 @@ name: A sign-in link not asked for is refused without touching the session, and 
     visible: "Nothing was saved\\.|Mitään ei tallennettu\\.|Inget sparades\\."
     timeout: 15000
 - assertVisible: "Try again|Yritä uudelleen|Försök igen"
-- assertNotVisible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med din bank"
+- assertNotVisible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med bankkoder"
 - openLink: fi.kumpa://auth?error=auth_provider_error
 - extendedWaitUntil:
     notVisible: "Nothing was saved\\.|Mitään ei tallennettu\\.|Inget sparades\\."
     timeout: 15000
-- assertVisible: "Sign-in did not complete|Kirjautuminen ei onnistunut|Inloggningen slutfördes inte"
+- assertVisible: "Couldn’t sign in|Kirjautuminen ei onnistunut|Inloggningen slutfördes inte"
 - assertVisible: "Try again|Yritä uudelleen|Försök igen"
 # Midday UTC, so the same day in every zone the phone could be in.
 - openLink: fi.kumpa://auth?error=auth_cooldown&until=2026-11-09T12:00:00.000Z
 - extendedWaitUntil:
-    visible: ".*9\\.11\\.2026.*|.*11/9/2026.*|.*2026-11-09.*"
+    visible: "You deleted your account recently\\. The earliest day for a new one: 9\\.11\\.2026|Poistit tilisi äskettäin\\. Voit luoda uuden tilin aikaisintaan 9\\.11\\.2026\\.|Du tog nyligen bort ditt konto\\. Du kan skapa ett nytt tidigast 9\\.11\\.2026\\."
     timeout: 15000
-- assertVisible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med din bank"
+- assertVisible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med bankkoder"
 - assertNotVisible: "Try again|Yritä uudelleen|Försök igen"
 # A code the app does not know, named like a property every object has.
 - openLink: fi.kumpa://auth?error=toString
 - extendedWaitUntil:
-    notVisible: ".*9\\.11\\.2026.*|.*11/9/2026.*|.*2026-11-09.*"
+    notVisible: "You deleted your account recently\\. The earliest day for a new one: 9\\.11\\.2026|Poistit tilisi äskettäin\\. Voit luoda uuden tilin aikaisintaan 9\\.11\\.2026\\.|Du tog nyligen bort ditt konto\\. Du kan skapa ett nytt tidigast 9\\.11\\.2026\\."
     timeout: 15000
-- assertVisible: "Sign-in did not complete|Kirjautuminen ei onnistunut|Inloggningen slutfördes inte"
+- assertVisible: "Couldn’t sign in|Kirjautuminen ei onnistunut|Inloggningen slutfördes inte"
 - assertVisible: "Try again|Yritä uudelleen|Försök igen"

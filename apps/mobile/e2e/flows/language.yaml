@@ -1,14 +1,41 @@
-# The language choice in Settings changes the app's language at once, and
-# the phone's language takes it back (#164, the first feature flow; the
-# texts are those of packages/i18n/messages.yaml in all three languages).
-# The language's choices open under its row (#511).
+# The first screen offers all three languages before sign-in (#55). The choice
+# survives the bank login. Settings changes it again and restores the phone's
+# language for the next flow (#164, #511).
 appId: fi.kumpa
 name: The language choice in Settings changes the app's language at once
 ---
-- runFlow: ../common/sign-in.yaml
+- runFlow: ../common/open-app.yaml
+- runFlow: ../common/sign-out.yaml
+# Signing out through the app lock can leave us at the bank step.
+- runFlow:
+    when:
+      notVisible: "✓ (English|Suomi|Svenska)"
+    commands:
+      - tapOn: "Back|Takaisin|Tillbaka"
+# The selected language has a tick even when it comes from the phone.
+- extendedWaitUntil:
+    visible: "✓ (English|Suomi|Svenska)"
+    timeout: 15000
+- tapOn: "(✓ )?Suomi"
+- assertVisible: "✓ Suomi"
+- assertVisible: "Varmempi alku deittailuun"
+- tapOn: "English"
+- assertVisible: "✓ English"
+- assertVisible: "A more confident start to dating"
+- assertVisible: "Your answers stay on this phone until you create an account\\."
+- tapOn: "Svenska"
+- assertVisible: "✓ Svenska"
+- assertVisible: "Dejting som börjar med tillit"
+- runFlow:
+    file: ../common/bank-login.yaml
+    env:
+      PERSONA: Sanna Korhonen
+- extendedWaitUntil:
+    visible: "Din profil"
+    timeout: 30000
 - openLink: fi.kumpa://settings
 - extendedWaitUntil:
-    visible: "Settings|Asetukset|Inställningar"
+    visible: "Inställningar"
     timeout: 15000
 # Settings can come back scrolled down, and the row is in the first section:
 # back to the top first.
@@ -24,6 +51,7 @@ name: The language choice in Settings changes the app's language at once
     env:
       ROW: "(Language|Kieli|Språk)(, .*)?"
       INSIDE: ".*✓.*"
+- assertVisible: ".*✓.*Svenska.*"
 - tapOn: ".*Suomi.*"
 - assertVisible: "Ulkoasu ja kieli"
 - assertVisible: ".*✓.*Suomi.*"
@@ -33,6 +61,7 @@ name: The language choice in Settings changes the app's language at once
 - assertVisible: "Appearance and language"
 # Back to the phone's language and the row closed, so the next flow finds the app as a person would.
 - tapOn: "Same as the phone"
+- assertVisible: "✓ Same as the phone|✓ Sama kuin puhelimessa|✓ Samma som telefonen"
 - assertVisible: "Appearance and language|Ulkoasu ja kieli|Utseende och språk"
 - runFlow:
     file: ../common/close-settings-row.yaml

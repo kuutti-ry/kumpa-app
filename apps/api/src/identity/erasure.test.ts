@@ -984,7 +984,7 @@ describe("the sanctions in erasure and export (#307, ADR-024 §8)", () => {
         kind: "ban",
         kindInWords: "Banned from Kumpa",
         reason: "misrepresentation",
-        reasonInWords: "Pretending to be someone else, or telling untruths about oneself",
+        reasonInWords: "Impersonating someone or giving false information",
         appliedAt: after(4).toISOString(),
         endsAt: null,
         liftedAt: null,
@@ -1153,7 +1153,7 @@ describe("reports and blocks in erasure and export (#84, ADR-030 §8)", () => {
     const document = await exportOf(app, a.headers);
     expect(document.reports).toEqual({
       about:
-        "The reports you filed, with what came of them. The person you reported is not named here, and they were not told who reported them.",
+        "These are your reports and their outcomes. We’ve left out the names of the people you reported. We didn’t tell them who reported them.",
       items: [
         {
           at: "2026-10-20T10:00:00.000Z",
@@ -1182,17 +1182,17 @@ describe("reports and blocks in erasure and export (#84, ADR-030 §8)", () => {
       { at: "2026-10-20T10:00:00.000Z" },
       { at: "2026-10-20T09:00:00.000Z" },
     ]);
-    expect(document.blocks.about).toContain("Who it was is not written here");
+    expect(document.blocks.about).toContain("Their names are omitted.");
     const text = JSON.stringify(document);
     for (const who of Object.values(others)) expect(text).not.toContain(who.accountId);
     expect(text).not.toContain("Odd.");
 
-    // In the person's language, as the rest of the file (fi and sv machine text until reviewed).
+    // In the person's language, as the rest of the file.
     const { logger } = await captureLogger();
     const deps = { db: ctx.client, logger, now: () => clock, version: "0.0.0-test" };
     for (const [locale, waiting, harassment] of [
       ["fi", "Odottaa moderaattoria", "Häiritsevä, uhkaava tai vihamielinen"],
-      ["sv", "Väntar på en moderator", "Trakasserande, hotfull eller hatisk"],
+      ["sv", "Väntar på en moderator", "Trakasserier, hot eller hat"],
     ] as const) {
       const t = typedT(createI18n({ locale }), locale);
       const { document: translated } = await exportAccount(deps, a.accountId, t);

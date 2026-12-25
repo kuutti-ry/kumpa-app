@@ -168,7 +168,7 @@ describe("the Later list", () => {
     await press("Take off the list: Henna");
 
     expect(screen.queryByRole("button", { name: "Henna, 31" })).toBeNull();
-    expect(screen.queryByText("That did not go through. Try again.")).toBeNull();
+    expect(screen.queryByText("That didn’t work. Try again.")).toBeNull();
   });
 
   it("says a person who was not taken off, and keeps the row", async () => {
@@ -177,7 +177,7 @@ describe("the Later list", () => {
 
     await press("Take off the list: Henna");
 
-    expect(screen.getByText("That did not go through. Try again.")).toBeTruthy();
+    expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Henna, 31" })).toBeTruthy();
   });
 
@@ -348,7 +348,7 @@ describe("Kumpa on the list (ADR-064 §6)", () => {
       "Senare",
       "Inte jämförd än",
       "Minna, 28, inte jämförd än",
-      "Kumpa? Ordna din Senare-lista, två i taget.",
+      "Kumpa? Sortera din Senare-lista genom att jämföra två personer åt gången.",
     ],
   ])("marks and offers it in %s", async (languageTag, title, mark, label, offer) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);

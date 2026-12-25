@@ -22,12 +22,12 @@ name: Links to the card, photos and conversations cannot restore data after logo
     visible: "Your profile|Profiilisi|Din profil"
     timeout: 15000
 - runFlow: ../common/sign-out.yaml
-- assertVisible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med din bank|I already have an account|Minulla on jo tili|Jag har redan ett konto"
+- assertVisible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med bankkoder|I already have an account|Minulla on jo tili|Jag har redan ett konto"
 
 # attack: signed-out-card. The heading proves the link still reached its screen.
 - openLink: fi.kumpa://profile/card
 - extendedWaitUntil:
-    visible: "Something unexpected went wrong\\.|Jokin meni odottamatta pieleen\\.|Något oväntat gick fel\\."
+    visible: "Something unexpected went wrong\\.|Jokin meni pieleen\\.|Något oväntat gick fel\\."
     timeout: 15000
 - assertVisible: "Your card|Korttisi|Ditt kort"
 - assertNotVisible: "Sanna, \\d+"
@@ -36,7 +36,7 @@ name: Links to the card, photos and conversations cannot restore data after logo
 # attack: signed-out-photos.
 - openLink: fi.kumpa://photos
 - extendedWaitUntil:
-    visible: "That did not go through\\. Try again\\.|Se ei onnistunut\\. Yritä uudelleen\\.|Det gick inte\\. Försök igen\\."
+    visible: "That didn’t work\\. Try again\\.|Se ei onnistunut\\. Yritä uudelleen\\.|Det gick inte\\. Försök igen\\."
     timeout: 15000
 - assertNotVisible: "Main photo|Pääkuva|Huvudfoto"
 - assertNotVisible: "Open photo \\d+|Avaa kuva \\d+|Öppna foto \\d+"
@@ -44,10 +44,10 @@ name: Links to the card, photos and conversations cannot restore data after logo
 # attack: signed-out-conversations.
 - openLink: fi.kumpa://chats
 - extendedWaitUntil:
-    visible: "Something unexpected went wrong\\.|Jokin meni odottamatta pieleen\\.|Något oväntat gick fel\\."
+    visible: "Something unexpected went wrong\\.|Jokin meni pieleen\\.|Något oväntat gick fel\\."
     timeout: 15000
 - assertNotVisible: "Antti, \\d+(, .*)?"
 - openLink: fi.kumpa://
 - extendedWaitUntil:
-    visible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med din bank|I already have an account|Minulla on jo tili|Jag har redan ett konto"
+    visible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med bankkoder|I already have an account|Minulla on jo tili|Jag har redan ett konto"
     timeout: 15000

@@ -296,17 +296,22 @@ describe("PlacePicker", () => {
     it.each([
       [
         "fi-FI",
-        "1 alue sopii.",
+        "Löytyi 1 alue.",
         "Postinumero",
-        "Ensimmäiset 8 aluetta. Lisää numeroita tarkentaa listaa.",
+        "Näytetään ensimmäiset 8 aluetta. Tarkenna hakua kirjoittamalla lisää numeroita.",
       ],
       [
         "sv-FI",
-        "1 område passar.",
+        "1 område hittades.",
         "Postnummer",
-        "De första 8 områdena. Fler siffror begränsar listan.",
+        "Här visas de första 8 områdena. Skriv fler siffror för att begränsa sökningen.",
       ],
-      ["en-US", "1 area matches.", "Postal code", "The first 8 areas. More digits narrow them."],
+      [
+        "en-US",
+        "1 area matches.",
+        "Postal code",
+        "Showing the first 8 areas. Enter more digits to narrow the results.",
+      ],
     ])("says it in the %s of the catalogue", async (tag, one, label, more) => {
       speaking(tag);
       jest.replaceProperty(Platform, "OS", "android");
@@ -329,7 +334,7 @@ describe("PlacePicker", () => {
       expect(said.mock.calls).toEqual([["1 area matches.", { queue: true }]]);
       await typeDigits("0");
       expect(said.mock.calls.at(-1)).toEqual([
-        `The first ${PLACE_ROWS} areas. More digits narrow them.`,
+        `Showing the first ${PLACE_ROWS} areas. Enter more digits to narrow the results.`,
         { queue: true },
       ]);
       expect(announce).not.toHaveBeenCalled();
@@ -382,7 +387,7 @@ describe("PlacePicker", () => {
     });
 
     it.each([
-      ["fi-FI", "Postinumero", "Emme löydä tätä postinumeroa. Valitse lähin alue listalta."],
+      ["fi-FI", "Postinumero", "Postinumeroa ei löytynyt. Valitse luettelosta lähin alue."],
       ["sv-FI", "Postnummer", "Vi hittar inte det postnumret. Välj närmaste område i listan."],
     ])("says it in the %s of the catalogue", async (tag, label, words) => {
       speaking(tag);
@@ -510,7 +515,7 @@ describe("PlaceChoice", () => {
 
   it.each([
     ["en-US", "Helsinki", "Kallio", QUESTION, "On your card: Joensuu"],
-    ["fi-FI", "Helsinki", "Kallio", "Mitä korttisi näyttää?", "Kortillasi: Joensuu"],
+    ["fi-FI", "Helsinki", "Kallio", "Mitä haluat näyttää kortillasi?", "Kortillasi: Joensuu"],
     ["sv-FI", "Helsingfors", "Berghäll", "Vad ska ditt kort visa?", "På ditt kort: Joensuu"],
   ])("speaks %s", async (tag, townName, areaName, question, line) => {
     speaking(tag);

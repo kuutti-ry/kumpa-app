@@ -263,7 +263,7 @@ describe("PhotosScreen", () => {
     await show(<PhotosScreen />);
     expect(
       await screen.findByText(
-        "Not accepted. Nobody reviewed this photo in time; you can add it again.",
+        "Not accepted. We didn’t review this photo in time. You can add it again.",
       ),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Ask a person/ })).toBeNull();
@@ -368,7 +368,7 @@ describe("PhotosScreen", () => {
     await press(screen.getByRole("button", { name: "Ask a person to look at photo 2" }));
     expect(
       await screen.findByText(
-        "A person cannot be asked to look at this photo. Remove it and try another one.",
+        "You can’t request a moderator review for this photo. Remove it and try another one.",
       ),
     ).toBeTruthy();
   });
@@ -445,8 +445,8 @@ describe("PhotosScreen", () => {
   describe("as onboarding's photos step (#581)", () => {
     const EXPLAIN =
       "Hold a photo and drag it to change the order. A new photo is checked before anyone else sees it.";
-    const REFUSED = "Not accepted. This photo does not fit Kumpa; try another one.";
-    const FAILED = "That did not go through. Try again.";
+    const REFUSED = "Not accepted. Try another photo.";
+    const FAILED = "That didn’t work. Try again.";
     const showStep = async () => {
       const onContinue = jest.fn();
       await show(<PhotosScreen step={{ reading: false, onContinue }} />);
@@ -485,7 +485,7 @@ describe("PhotosScreen", () => {
       await screen.findByText(EXPLAIN);
       expect(drawn()).toEqual([
         "Two photos of you",
-        "Profiles with a face photo get seen.",
+        "A photo that shows your face helps people notice your profile.",
         EXPLAIN,
         "Add a photo",
         "Continue",
@@ -501,13 +501,13 @@ describe("PhotosScreen", () => {
     });
 
     it.each([
+      ["fi-FI", "Kaksi kuvaa sinusta", "Kasvokuva auttaa muita huomaamaan profiilisi.", "Jatka"],
       [
-        "fi-FI",
-        "Kaksi kuvaa sinusta",
-        "Profiilit, joissa on kasvokuva, tulevat nähdyiksi.",
-        "Jatka",
+        "sv-FI",
+        "Två bilder på dig",
+        "När ditt ansikte syns på bilden är det lättare att lägga märke till din profil.",
+        "Fortsätt",
       ],
-      ["sv-FI", "Två bilder på dig", "Profiler med en ansiktsbild blir sedda.", "Fortsätt"],
     ])("says it in %s", async (tag, question, line, onwardWord) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
       try {
@@ -529,7 +529,9 @@ describe("PhotosScreen", () => {
       expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
       expect(screen.queryByText("Two photos of you")).toBeNull();
-      expect(screen.queryByText("Profiles with a face photo get seen.")).toBeNull();
+      expect(
+        screen.queryByText("A photo that shows your face helps people notice your profile."),
+      ).toBeNull();
     });
 
     it.each<[string, boolean, string[]]>([
@@ -566,7 +568,7 @@ describe("PhotosScreen", () => {
       expect(readOnly()).toBe(true);
       expect(drawn()).toEqual([
         "Two photos of you",
-        "Profiles with a face photo get seen.",
+        "A photo that shows your face helps people notice your profile.",
         "Add a photo",
         "Continue",
       ]);
@@ -1077,7 +1079,7 @@ describe("PhotosScreen", () => {
       ],
       [
         "sv-FI",
-        "Håll ett foto nedtryckt och dra det för att ändra ordningen. Ett nytt foto granskas innan någon annan ser det.",
+        "Tryck länge på ett foto och dra det för att ändra ordningen. Nya foton granskas innan andra får se dem.",
         "Under granskning",
       ],
     ])("says it in %s, and the same words for both waits", async (tag, explain, inReview) => {
@@ -1182,9 +1184,9 @@ describe("PhotosScreen", () => {
     });
 
     it.each([
-      ["en-US", "Not accepted. A profile photo shows you alone."],
-      ["fi-FI", "Ei hyväksytty. Profiilikuvassa olet yksin."],
-      ["sv-FI", "Inte godkänt. På en profilbild är du ensam."],
+      ["en-US", "Not accepted. Only you should appear in your profile photos."],
+      ["fi-FI", "Ei hyväksytty. Valitse kuva, jossa olet yksin."],
+      ["sv-FI", "Inte godkänt. Bara du får synas på profilbilden."],
     ])("refuses a photo of several people in the fewest words, in %s", async (tag, words) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
       try {
@@ -1240,7 +1242,7 @@ describe("PhotosScreen", () => {
     FakeXhr.answers = [{ status: 502, body: "<html>Bad gateway</html>" }];
     await show(<PhotosScreen />);
     await press(await screen.findByRole("button", { name: "Add a photo" }));
-    expect(await screen.findByText("That did not go through. Try again.")).toBeTruthy();
+    expect(await screen.findByText("That didn’t work. Try again.")).toBeTruthy();
   });
 
   it("holds the buttons and the moves while the picker is open, with no line: the picker covers the screen (#581)", async () => {
@@ -1336,7 +1338,9 @@ describe("PhotosScreen", () => {
     fetchMock([answersList(list(1)), refusingThumbs("photo_budget_exceeded", 429)]);
     await show(<PhotosScreen />);
     expect(
-      await screen.findByText("That is enough photos for today. They load again after midnight."),
+      await screen.findByText(
+        "You’ve reached today’s limit for viewing photos. You can see photos again after midnight.",
+      ),
     ).toBeTruthy();
   });
 
@@ -1431,7 +1435,7 @@ describe("PhotosScreen", () => {
 
     await press(screen.getByRole("button", { name: "Caption of photo 1" }));
     await press(await screen.findByRole("radio", { name: "No caption" }));
-    expect(await screen.findByText("That did not go through. Try again.")).toBeTruthy();
+    expect(await screen.findByText("That didn’t work. Try again.")).toBeTruthy();
     // The photo keeps the line it had.
     expect(screen.getByText("Travelling")).toBeTruthy();
     expect(screen.getByLabelText("Photo 1 / 1. Travelling")).toBeTruthy();
@@ -1749,7 +1753,7 @@ describe("PhotosScreen in the Organic Pop try", () => {
     );
     expect(drawn().filter((each) => each !== "Main photo" && each !== "In review")).toEqual([
       "Two photos of you",
-      "Profiles with a face photo get seen.",
+      "A photo that shows your face helps people notice your profile.",
       "Hold a photo and drag it to change the order. A new photo is checked before anyone else sees it.",
       "Add a caption",
       "Add a caption",

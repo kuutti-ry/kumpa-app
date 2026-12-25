@@ -13,7 +13,7 @@ name: Field and work take as many choices as apply, Ask me later keeps what was 
     timeout: 15000
 - waitForAnimationToEnd
 - assertNotVisible: "Search|Hae|Sök"
-- assertVisible: "Hide me from people in my field|Piilota minut oman alani ihmisiltä|Dölj mig för folk inom mitt område"
+- assertVisible: "Hide me from people in my field|Piilota minut oman alani ihmisiltä|Dölj mig för andra i samma bransch"
 - assertVisible:
     text: "Arts and culture|Taide ja kulttuuri|Konst och kultur"
     selected: true

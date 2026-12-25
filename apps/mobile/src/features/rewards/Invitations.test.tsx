@@ -55,7 +55,7 @@ const TEXT = {
     "When a friend you invite finishes their profile, you get a flower and your friend gets a flower.",
   fish: "A flower is a like that comes first in the other person's queue, ahead of ordinary likes.",
   made: "Your invitation is ready. Its code is below.",
-  once: "Kumpa shows this code only now. Share it with one friend.",
+  once: "You’ll only see this code once. Share it with one friend.",
   withdrawn: "The invitation was withdrawn. Its code no longer works.",
   notYet: "You can invite friends once your profile is complete.",
   redeem: "Have an invitation code?",
@@ -63,7 +63,7 @@ const TEXT = {
   use: "Use the code",
   redeemEarns:
     "The code earns you a flower and your friend a flower once your profile is complete.",
-  done: "The code is in.",
+  done: "Invitation code accepted.",
 };
 
 const answer = (over: Partial<InvitationsAnswer> = {}): InvitationsAnswer => ({
@@ -142,7 +142,9 @@ describe("Invitations", () => {
     expect(screen.getByText("Loading…").props.accessibilityLiveRegion).toBe("polite");
     await act(async () => waiting.shift()?.(refusal("internal_error", 500)));
     expect(screen.getByText(FAILED_TO_LOAD)).toBeTruthy();
-    expect(screen.getByText("Kumpa's server had a problem. Try again in a moment.")).toBeTruthy();
+    expect(
+      screen.getByText("There’s a problem with Kumpa’s server. Try again in a moment."),
+    ).toBeTruthy();
     noProblems();
     await act(async () => fireEvent.press(button("Try again")));
     expect(screen.getByText("Loading…")).toBeTruthy();
@@ -237,11 +239,11 @@ describe("Invitations", () => {
 
   it.each([
     ["en", TEXT.fish],
+    ["fi", "Kukka on tykkäys, jonka vastaanottaja näkee ennen tavallisia tykkäyksiä."],
     [
-      "fi",
-      "Kukka on tykkäys, joka tulee toisen jonossa ensimmäisenä, tavallisten tykkäysten edellä.",
+      "sv",
+      "En blomma är en gillning som visas först i den andra personens kö, före vanliga gillningar.",
     ],
-    ["sv", "En blomma är ett gillande som kommer först i den andras kö, före vanliga gillanden."],
   ])("says in %s what a fish is, where many first meet the word (#616)", async (locale, words) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag: locale }]);
     fakeApi(answer());
@@ -266,8 +268,8 @@ describe("Invitations", () => {
   );
 
   it.each<[number, { fish: number }, string[]]>([
-    [1, { fish: 2 }, ["You have 2 earned flowers waiting."]],
-    [3, { fish: 1 }, ["You have an earned flower waiting."]],
+    [1, { fish: 2 }, ["You have 2 unused flowers from invitations."]],
+    [3, { fish: 1 }, ["You have one unused flower from an invitation."]],
     [2, { fish: 0 }, []],
   ])(
     "says what waits with %i counted, %j, and never the count (#581)",
@@ -377,7 +379,7 @@ describe("Invitations", () => {
       await press(button("Share the code"));
       expect(share).toHaveBeenCalledWith({ message });
       expect(
-        screen.queryByText("The share did not open. You can copy the code above instead."),
+        screen.queryByText("Couldn’t open the sharing menu. You can copy the code above instead."),
       ).toBeNull();
     },
   );
@@ -390,7 +392,7 @@ describe("Invitations", () => {
     await renderWithTheme(<Invitations share={share as never} />);
     await press(await screen.findByRole("button", { name: TEXT.make }));
     await press(button("Share the code"));
-    const words = "The share did not open. You can copy the code above instead.";
+    const words = "Couldn’t open the sharing menu. You can copy the code above instead.";
     expect(screen.getByText(words)).toBeTruthy();
     expect(AccessibilityInfo.announceForAccessibility).toHaveBeenLastCalledWith(words);
     expect(screen.getByText(CODE)).toBeTruthy();
@@ -428,7 +430,7 @@ describe("Invitations", () => {
     api.override.make = () => refusal("internal_error", 500);
     await renderWithTheme(<Invitations />);
     await press(await screen.findByRole("button", { name: TEXT.make }));
-    const words = "That did not go through. Try again.";
+    const words = "That didn’t work. Try again.";
     expect(screen.getByText(words).props.accessibilityLiveRegion).toBe("assertive");
     expect(plain()).toEqual([]);
     expect(queued()).toEqual([]);
@@ -438,10 +440,10 @@ describe("Invitations", () => {
     [
       "invitations_full",
       409,
-      "You have as many invitations waiting as you can have. Withdraw one, or wait until a friend uses one.",
+      "You’ve reached the limit for unused invitations. Withdraw one or wait until a friend uses one.",
     ],
     ["invitation_not_yet", 409, "You can invite friends once your profile is complete."],
-    ["internal_error", 500, "That did not go through. Try again."],
+    ["internal_error", 500, "That didn’t work. Try again."],
   ])(
     "says the refusal %s of a new invitation in words, and shows no code",
     async (code, status, words) => {
@@ -462,7 +464,7 @@ describe("Invitations", () => {
       json({ id: NEW.id, code: "ABCDEFGHJK", createdAt: NEW.createdAt }, 201);
     await renderWithTheme(<Invitations />);
     await press(await screen.findByRole("button", { name: TEXT.make }));
-    expect(screen.getByText("That did not go through. Try again.")).toBeTruthy();
+    expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy();
     expect(screen.queryByText("ABCDEFGHJK")).toBeNull();
   });
 
@@ -550,7 +552,7 @@ describe("Invitations", () => {
     api.override.withdraw = () => refusal("not_found", 404);
     api.state.invitations = answer({ open: [OLDER] });
     await press(button("Withdraw the invitation"));
-    expect(screen.getByText("That did not go through. Try again.")).toBeTruthy();
+    expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy();
     expect(screen.queryByText(CODE)).toBeNull();
     expect(screen.queryByRole("button", { name: "Share the code" })).toBeNull();
   });
@@ -611,7 +613,7 @@ describe("Invitations", () => {
     // Meanwhile a friend used it: the list read after the refusal no longer has it.
     api.state.invitations = answer({ open: [] });
     await press(button("Withdraw the invitation"));
-    const words = "That did not go through. Try again.";
+    const words = "That didn’t work. Try again.";
     expect(screen.getByText(words).props.accessibilityLiveRegion).toBe("assertive");
     expect(screen.queryByText(made(OLDER.createdAt))).toBeNull();
   });
@@ -702,7 +704,7 @@ describe("Invitations", () => {
     expect(await screen.findByRole("button", { name: "Skapa en inbjudan" })).toBeTruthy();
     expect(drawn()).toEqual([
       "När en vän du bjuder in gör klart sin profil får du en blomma och din vän får en blomma.",
-      "En blomma är ett gillande som kommer först i den andras kö, före vanliga gillanden.",
+      "En blomma är en gillning som visas först i den andra personens kö, före vanliga gillningar.",
       "Skapa en inbjudan",
     ]);
   });

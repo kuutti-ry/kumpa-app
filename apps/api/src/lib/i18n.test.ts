@@ -5,7 +5,7 @@ import { createApp } from "../app.ts";
 import { captureLogger, test, testConfig } from "../test/harness.ts";
 import type { AppEnv } from "./env.ts";
 import { AppError } from "./errors.ts";
-import { isLocalisedErrorCode, requestLocale, servedLocales, tFor, tOf } from "./i18n.ts";
+import { isLocalisedErrorCode, requestLocale, tFor, tOf } from "./i18n.ts";
 
 describe("localised responses", () => {
   test("an API error response for a request with Accept-Language: fi carries the Finnish message", async ({
@@ -37,24 +37,22 @@ describe("localised responses", () => {
     });
   });
 
-  test("production serves the released languages only: Swedish falls to the next preference, or English", async ({
-    ctx,
-  }) => {
-    expect(servedLocales("production")).toEqual(["en", "fi"]);
-    expect(servedLocales("staging")).toEqual(["en", "fi", "sv", "fi-x-stadi"]);
-    const production = new Hono<AppEnv>();
-    production.use("*", requestLocale(servedLocales("production")));
-    production.get("/x", (c) => c.text("ok"));
-    const language = async (header: string) =>
-      (await production.request("/x", { headers: { "accept-language": header } })).headers.get(
-        "content-language",
-      );
-    expect(await language("sv")).toBe("en");
-    expect(await language("sv-FI,fi;q=0.8")).toBe("fi");
-    expect(await language("fi")).toBe("fi");
-    // Staging keeps all three, so a reviewer can read Swedish there.
-    const res = await ctx.app.request("/nope", { headers: { "accept-language": "sv" } });
-    expect(res.headers.get("content-language")).toBe("sv");
+  test("a production request can select Swedish or fall back to the next language", async () => {
+    const { logger } = await captureLogger();
+    const app = createApp({
+      config: { ...testConfig(), APP_ENV: "production" },
+      logger,
+      db: { query: () => Promise.reject(new Error("no database in this test")) },
+    });
+    for (const [header, locale, message] of [
+      ["sv-FI,fi;q=0.8", "sv", "Hittades inte."],
+      ["et,fi;q=0.8", "fi", "Ei löytynyt."],
+      ["ar", "en", "Not found."],
+    ] as const) {
+      const res = await app.request("/nope", { headers: { "accept-language": header } });
+      expect(res.headers.get("content-language")).toBe(locale);
+      expect(ErrorResponse.parse(await res.json()).error.message).toBe(message);
+    }
   });
 
   test("a request naming Stadi is answered in Finnish everywhere: nothing the API says is in slang (#521)", async ({
@@ -64,11 +62,6 @@ describe("localised responses", () => {
     expect(res.headers.get("content-language")).toBe("fi");
     const body = ErrorResponse.parse(await res.json());
     expect(body.error.message).toBe("Ei löytynyt.");
-    const production = new Hono<AppEnv>();
-    production.use("*", requestLocale(servedLocales("production")));
-    production.get("/x", (c) => c.text("ok"));
-    const answer = await production.request("/x", { headers: { "accept-language": "fi-x-stadi" } });
-    expect(answer.headers.get("content-language")).toBe("fi");
   });
 
   test("no header: English", async ({ ctx }) => {
@@ -86,7 +79,7 @@ describe("localised responses", () => {
     const res = await ctx.app.request("/boom", { headers: { "accept-language": "fi" } });
     expect(res.status).toBe(500);
     const body = ErrorResponse.parse(await res.json());
-    expect(body.error.message).toBe("Jokin meni vikaan meidän päässämme.");
+    expect(body.error.message).toBe("Palvelussa tapahtui virhe.");
     expect(JSON.stringify(body)).not.toContain("accounts");
   });
 

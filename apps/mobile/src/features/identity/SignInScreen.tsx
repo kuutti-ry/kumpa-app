@@ -125,7 +125,7 @@ const LASTING_REFUSALS: ReadonlySet<string> = new Set([
  * The code is bound to this phone too: the start carries the SHA-256 of a
  * verifier kept with the mark, and the exchange sends the verifier, so a code
  * another app reads off the link is refused without it (ADR-027).
- * The API's language follows the browser's, which follows the phone.
+ * The bank chooser gets the app's selected language through /auth/start.
  * The bank is reached only past the terms and the privacy notice (#418,
  * ADR-010 §15): accepted in this run, or recorded by this phone before for
  * somebody with an account. The acceptances and the answers go with one

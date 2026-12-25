@@ -1,5 +1,6 @@
 /** Locales with a catalogue. English is the source; fi and sv fall back to it (TD-17). */
-export const LOCALES = ["en", "fi", "sv", "fi-x-stadi"] as const;
+export const RELEASED_LOCALES = ["en", "fi", "sv"] as const;
+export const LOCALES = [...RELEASED_LOCALES, "fi-x-stadi"] as const;
 export type Locale = (typeof LOCALES)[number];
 
 /**
@@ -21,16 +22,6 @@ export const PSEUDO_LOCALE = "en-XA";
 export type AnyLocale = Locale | typeof PSEUDO_LOCALE;
 
 export const DEFAULT_LOCALE: Locale = "en";
-
-/**
- * The languages a release ships (#55, TD-17): English and Finnish at launch.
- * `pnpm i18n:check --release` holds each of them to a native review; Swedish
- * waits in dev and staging, where a reviewer can read it, until one has cleared
- * it, and releasing it is adding it here. A production build of the app and
- * the production API pass it as `allowed` to resolveLocale; every other
- * environment serves all the catalogues.
- */
-export const RELEASED_LOCALES = ["en", "fi"] as const satisfies readonly Locale[];
 
 /** Each language under its own name, which is how a language picker lists them; never translated. */
 export const LOCALE_NAMES: Record<AnyLocale, string> = {

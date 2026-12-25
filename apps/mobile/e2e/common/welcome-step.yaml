@@ -25,7 +25,7 @@ appId: fi.kumpa
     commands:
       - assertNotVisible: "Step \\d+ of \\d+|Vaihe \\d+ / \\d+|Steg \\d+ av \\d+"
       # The line about keeping the answers is the newcomer's before the bank alone.
-      - assertNotVisible: "To keep your answers.*|Tallentaaksesi vastauksesi.*|För att spara dina svar.*"
+      - assertNotVisible: "To save your answers, accept the terms and verify your identity with your bank\\..*|Vastauksesi tallentuvat, kun luot tilin\\..*|Skapa ett konto för att spara dina svar\\..*"
       - scrollUntilVisible:
           element: "Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
           direction: DOWN

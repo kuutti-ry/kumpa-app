@@ -565,10 +565,10 @@ describe("whose turn it is (ADR-062 §5)", () => {
     it.each([
       ["en", 8, WORDS(8)],
       ["en", 1, WORDS(1)],
-      ["fi", 8, "Et voi tykätä kenestäkään uudesta, kun 8 keskustelua odottaa."],
-      ["fi", 1, "Et voi tykätä kenestäkään uudesta, kun 1 keskustelu odottaa."],
-      ["sv", 8, "Du kan inte gilla någon ny medan 8 samtal väntar."],
-      ["sv", 1, "Du kan inte gilla någon ny medan 1 samtal väntar."],
+      ["fi", 8, "Kun 8 keskustelua odottaa vastaustasi, et voi tykätä kenestäkään uudesta."],
+      ["fi", 1, "Kun 1 keskustelu odottaa vastaustasi, et voi tykätä kenestäkään uudesta."],
+      ["sv", 8, "Du kan inte gilla någon ny när 8 samtal väntar på ditt svar."],
+      ["sv", 1, "Du kan inte gilla någon ny när 1 samtal väntar på ditt svar."],
     ])(
       "says it in %s at a limit of %i, naming what it counts",
       async (languageTag, limit, said) => {

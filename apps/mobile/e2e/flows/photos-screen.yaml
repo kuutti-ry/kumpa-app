@@ -18,7 +18,7 @@ name: A photo opens full size and back, and removing one asks first
     visible: "Main photo|Pääkuva|Huvudfoto"
     timeout: 15000
 - waitForAnimationToEnd
-- assertVisible: "Hold a photo and drag it to change the order\\. A new photo is checked before anyone else sees it\\.|Vaihda järjestystä pitämällä kuvaa painettuna ja vetämällä se uuteen paikkaan\\. Uusi kuva tarkistetaan, ennen kuin kukaan muu näkee sen\\.|Håll ett foto nedtryckt och dra det för att ändra ordningen\\. Ett nytt foto granskas innan någon annan ser det\\."
+- assertVisible: "Hold a photo and drag it to change the order\\. A new photo is checked before anyone else sees it\\.|Vaihda järjestystä pitämällä kuvaa painettuna ja vetämällä se uuteen paikkaan\\. Uusi kuva tarkistetaan, ennen kuin kukaan muu näkee sen\\.|Tryck länge på ett foto och dra det för att ändra ordningen\\. Nya foton granskas innan andra får se dem\\."
 - assertNotVisible: "Visible to others|Näkyy muille|Syns för andra"
 - assertNotVisible: "In review|Tarkistuksessa|Under granskning"
 - assertNotVisible: "5 photos, at most 6|5 kuvaa, enintään 6|5 foton, högst 6"
@@ -27,7 +27,7 @@ name: A photo opens full size and back, and removing one asks first
 - extendedWaitUntil:
     visible: "Back to your photos|Takaisin kuviisi|Tillbaka till dina foton"
     timeout: 15000
-- assertVisible: "Photo 1 / 5, full size|Kuva 1 / 5, täysikokoinen|Foto 1 / 5, full storlek"
+- assertVisible: "Photo 1 / 5, full size|Kuva 1 / 5, täysikokoinen|Foto 1 av 5, i full storlek"
 - tapOn: "Back to your photos|Takaisin kuviisi|Tillbaka till dina foton"
 
 - extendedWaitUntil:

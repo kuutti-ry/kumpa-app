@@ -15,13 +15,13 @@ import { NotificationChoices } from "./NotificationChoices";
 // and every switch labelled.
 
 const INTRO =
-  "A notification says that there is a new message, a new match or an announcement, never what it says or from whom.";
+  "Notifications tell you about new messages, matches and announcements. They never show names or message text.";
 const KINDS = ["Messages", "Matches", "Moderators' decisions"];
-const HINT = "Nothing is sent to your phones for these yet.";
+const HINT = "Kumpa doesn’t send phone notifications for these yet.";
 /** Kuutti's announcements (#573, ADR-068 §6): off stops the push and the email, never the notice. */
 const ANNOUNCEMENTS = "Announcements from Kumpa";
 const ANNOUNCEMENTS_HINT =
-  "When this is off, an announcement still shows in the app, with no push and no email.";
+  "If you turn this off, you’ll still see announcements in the app. You won’t get notifications or e-mails about them.";
 /** Every text on the screen, in order. */
 const drawn = () => screen.queryAllByText(/./).map((node) => node.props.children);
 const token = (seed: string) => (seed + "x".repeat(43)).slice(0, 43);
@@ -125,19 +125,19 @@ describe("NotificationChoices", () => {
   it.each([
     [
       "fi-FI",
-      "Ilmoitus kertoo, että sinulle on uusi viesti, uusi mätsi tai tiedote, ei koskaan mitä siinä lukee tai keneltä se on.",
+      "Ilmoituksesta näet, että olet saanut viestin, mätsin tai tiedotteen. Sisältö ja lähettäjä eivät näy siinä.",
       "Viestit",
-      "Näistä ei vielä lähetetä puhelimillesi mitään.",
+      "Näistä päätöksistä ei vielä lähetetä ilmoituksia puhelimeen.",
       "Kumpa-tiedotteet",
-      "Kun tämä on pois päältä, tiedote näkyy silti sovelluksessa, mutta ilman ilmoitusta ja sähköpostia.",
+      "Vaikka poistat ilmoitukset käytöstä, näet tiedotteet sovelluksessa. Niistä ei silloin tule ilmoitusta puhelimeen eikä sähköpostia.",
     ],
     [
       "sv-FI",
-      "En avisering säger att det finns ett nytt meddelande, en ny matchning eller ett meddelande från Kumpa, aldrig vad det står eller från vem.",
+      "Aviseringen visar bara om du har fått ett nytt meddelande, en ny matchning eller ett meddelande från Kumpa. Innehållet och avsändaren syns aldrig.",
       "Meddelanden",
-      "Inget skickas till dina telefoner om detta än.",
+      "Kumpa skickar ännu inga aviseringar om sådana beslut till dina telefoner.",
       "Meddelanden från Kumpa",
-      "När det här är avstängt syns ett meddelande ändå i appen, utan avisering och utan e-post.",
+      "Om du stänger av det här ser du fortfarande meddelandena i appen, men du får varken aviseringar eller e-post om dem.",
     ],
   ])(
     "says what a notification says, and the lines of Moderators' decisions and Announcements, in %s",
@@ -165,7 +165,7 @@ describe("NotificationChoices", () => {
       fireEvent(screen.getByRole("switch", { name: "Matches" }), "onCheckedChange", false),
     );
     await settle();
-    expect(screen.getByText("That did not go through. Try again.")).toBeTruthy();
+    expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy();
     expect(checked("Matches")).toBe(true);
   });
 

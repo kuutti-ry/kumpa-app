@@ -1,10 +1,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { checkMessages, unreviewed } from "./check.ts";
+import { checkMessages } from "./check.ts";
 import { compile } from "./compile.ts";
 import { argumentsOf, inflectionProblems, pseudoLocalise } from "./icu.ts";
-import { reviewHash } from "./review-hash.ts";
 import { type Messages, parseMessages } from "./schema.ts";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
@@ -16,20 +15,15 @@ const base: Messages = {
     description: "Greeting.",
     fi: "Hei",
     sv: "Hej",
-    machine: { fi: true, sv: true },
   },
 };
-
-const machine = { fi: true, sv: true } as const;
 
 describe("messages.yaml schema", () => {
   it("accepts the committed file", () => {
     expect(Object.keys(parseMessages(SOURCE)).length).toBeGreaterThan(10);
   });
 
-  it("refuses a legal key with a machine flag, and one without a consent_version", () => {
-    const flagged = `legal.privacy:\n  en: Policy\n  description: d\n  fi: Seloste\n  consent_version: "1"\n  machine: { fi: true }\n`;
-    expect(() => parseMessages(flagged)).toThrow(/legal text is never machine-translated/);
+  it("requires a consent version for legal wording", () => {
     const unversioned = `legal.privacy:\n  en: Policy\n  description: d\n  fi: Seloste\n`;
     expect(() => parseMessages(unversioned)).toThrow(/needs a consent_version/);
   });
@@ -39,54 +33,39 @@ describe("messages.yaml schema", () => {
     expect(() => parseMessages(misfiled)).toThrow(/live under legal\.\*/);
   });
 
-  it("refuses English text as a key, an unknown field, and a flag without its text", () => {
+  it("refuses English text as a key, and an unknown field", () => {
     expect(() => parseMessages(`Hello world:\n  en: x\n  description: d\n`)).toThrow(/dotted/);
     expect(() => parseMessages(`a.b:\n  en: x\n  description: d\n  de: y\n`)).toThrow(/not valid/);
-    expect(() =>
-      parseMessages(`a.b:\n  en: x\n  description: d\n  machine: { fi: true }\n`),
-    ).toThrow(/machine.fi is set but there is no fi text/);
   });
 });
 
 describe("i18n:check", () => {
-  it("passes the committed file outside a release", () => {
-    expect(checkMessages(parseMessages(SOURCE), { release: false }).errors).toEqual([]);
+  it.each([false, true])("passes the committed file (release %s)", (release) => {
+    expect(checkMessages(parseMessages(SOURCE), { release }).errors).toEqual([]);
   });
 
-  it("fails on a missing fi and only warns on a missing sv", () => {
-    const { fi: _fi, ...withoutFi } = base["demo.greeting"] as Messages[string];
-    const { sv: _sv, ...withoutSv } = base["demo.greeting"] as Messages[string];
-    expect(checkMessages({ "demo.greeting": withoutFi }, { release: false })).toEqual({
-      errors: ["demo.greeting: no fi text (Finnish is required)"],
-      warnings: [],
-    });
-    expect(checkMessages({ "demo.greeting": withoutSv }, { release: false })).toEqual({
-      errors: [],
-      warnings: ["demo.greeting: no sv text"],
-    });
+  it.each([false, true])("requires both Finnish and Swedish (release %s)", (release) => {
+    for (const locale of ["fi", "sv"] as const) {
+      const entry = { ...(base["demo.greeting"] as Messages[string]) };
+      delete entry[locale];
+      expect(checkMessages({ "demo.greeting": entry }, { release }).errors).toEqual([
+        `demo.greeting: no ${locale} text`,
+      ]);
+    }
+  });
+
+  it("accepts versioned legal text in English and Finnish only", () => {
+    const terms = { en: "Terms", description: "d", fi: "Ehdot", consent_version: "1" };
+    expect(checkMessages({ "legal.terms.title": terms }, { release: true }).errors).toEqual([]);
+    const { fi: _fi, ...englishOnly } = terms;
+    expect(checkMessages({ "legal.terms.title": englishOnly }, { release: true }).errors).toEqual([
+      "legal.terms.title: no fi text",
+    ]);
   });
 
   it("lets admin.* stay English only", () => {
     const admin: Messages = { "admin.title": { en: "Admin", description: "d" } };
-    expect(checkMessages(admin, { release: false })).toEqual({ errors: [], warnings: [] });
-  });
-
-  it("blocks a release while Finnish is machine-translated, and not otherwise", () => {
-    const flagged = base;
-    expect(checkMessages(flagged, { release: false }).errors).toEqual([]);
-    expect(checkMessages(flagged, { release: true }).errors).toEqual([
-      "demo.greeting: fi is still machine-translated; a release needs a native review",
-    ]);
-    expect(unreviewed(flagged, "fi")).toEqual(["demo.greeting"]);
-    // Swedish is not a released language yet (RELEASED_LOCALES): its flag alone blocks nothing.
-    const svOnly: Messages = {
-      "demo.greeting": {
-        ...(base["demo.greeting"] as Messages[string]),
-        machine: { sv: true },
-        reviewed: { fi: reviewHash("Hello", "Hei") },
-      },
-    };
-    expect(checkMessages(svOnly, { release: true }).errors).toEqual([]);
+    expect(checkMessages(admin, { release: false })).toEqual({ errors: [] });
   });
 
   it("bans an inflected dynamic value: 'in {pond}' in English, a glued suffix anywhere", () => {
@@ -96,7 +75,6 @@ describe("i18n:check", () => {
         description: "d",
         fi: "Uusia ihmisiä: {pond}ssa",
         sv: "Nya personer: {pond}",
-        machine,
       },
     };
     const { errors } = checkMessages(messages, { release: false });
@@ -118,7 +96,6 @@ describe("i18n:check", () => {
         description: "d",
         fi: "{count, plural, one {# tykkäys} other {# tykkäystä}}",
         sv: "{count, plural, one {# gilla} other {# gillar}}",
-        machine,
       },
     };
     expect(checkMessages(messages, { release: false }).errors).toEqual([
@@ -133,7 +110,6 @@ describe("i18n:check", () => {
         description: "d",
         fi: "{määrä, plural, one {# tykkäys} other {# tykkäystä}}",
         sv: "{likes, plural, one {# gilla",
-        machine,
       },
     };
     const { errors } = checkMessages(messages, { release: false });
@@ -176,74 +152,9 @@ describe("generated modules", () => {
   });
 });
 
-describe("review states (#55)", () => {
-  const greeting = (extra: Partial<Messages[string]>): Messages => ({
-    "demo.greeting": { en: "Hello", description: "Greeting.", fi: "Hei", ...extra },
-  });
-
-  it("accepts a review hash in the file, and refuses one that is malformed, doubled or orphaned", () => {
-    const yaml = (extra: string): string =>
-      `demo.greeting:\n  en: Hello\n  description: d\n  fi: Hei\n${extra}`;
-    expect(
-      parseMessages(yaml(`  reviewed: { fi: "${reviewHash("Hello", "Hei")}" }\n`)),
-    ).toBeTruthy();
-    expect(() => parseMessages(yaml(`  reviewed: { fi: "xyz" }\n`))).toThrow(/sixteen hex digits/);
-    expect(() =>
-      parseMessages(yaml(`  machine: { fi: true }\n  reviewed: { fi: "0123456789abcdef" }\n`)),
-    ).toThrow(/both machine and reviewed/);
-    expect(() => parseMessages(yaml(`  reviewed: { sv: "0123456789abcdef" }\n`))).toThrow(
-      /reviewed.sv is set but there is no sv text/,
-    );
-    const legal = `legal.privacy:\n  en: Policy\n  description: d\n  fi: Seloste\n  consent_version: "1"\n  reviewed: { fi: "0123456789abcdef" }\n`;
-    expect(() => parseMessages(legal)).toThrow(/legal text takes no review hash/);
-  });
-
-  it("fails a translation that is neither machine text nor reviewed: nobody writes Finnish past the review", () => {
-    expect(checkMessages(greeting({}), { release: false }).errors).toEqual([
-      "demo.greeting: fi carries neither machine: nor reviewed:; new text carries machine: { fi: true } until a native reviewer approves it (pnpm i18n:review)",
-    ]);
-    expect(checkMessages(greeting({ machine: { fi: true } }), { release: false }).errors).toEqual(
-      [],
-    );
-    const reviewed = greeting({ reviewed: { fi: reviewHash("Hello", "Hei") } });
-    expect(checkMessages(reviewed, { release: true }).errors).toEqual([]);
-  });
-
-  it("fails a reviewed text once its English or its translation changes, and not for spacing", () => {
-    const hash = reviewHash("Hello", "Hei");
-    const english = greeting({ en: "Hello there", reviewed: { fi: hash } });
-    const finnish = greeting({ fi: "Moi", reviewed: { fi: hash } });
-    for (const edited of [english, finnish]) {
-      expect(checkMessages(edited, { release: false }).errors).toEqual([
-        "demo.greeting: fi changed since its native review (the English or the fi text); flag it for review again with pnpm i18n:review --reflag --locale fi demo.greeting",
-      ]);
-    }
-    expect(reviewHash(" Hello", "Hei ")).toBe(hash);
-    // The same letters, composed differently: NFC makes them one text.
-    expect(reviewHash("Hello", "Häh")).toBe(reviewHash("Hello", "Häh"));
-  });
-
-  it("keeps legal text out of the review: its Finnish is the source and needs no flag", () => {
-    const legal: Messages = {
-      "legal.privacy.title": {
-        en: "Privacy",
-        description: "d",
-        fi: "Tietosuoja",
-        consent_version: "2026-10-1",
-      },
-    };
-    expect(checkMessages(legal, { release: true })).toEqual({
-      errors: [],
-      warnings: [
-        "legal.privacy.title: no sv text (a legal text is the maintainer's decision, never the translator's)",
-      ],
-    });
-  });
-});
-
 describe("plural and select branches (#55)", () => {
   const likes = (fi: string, en = "{likes, plural, one {# like} other {# likes}}"): Messages => ({
-    "demo.likes": { en, description: "d", fi, machine: { fi: true } },
+    "demo.likes": { en, description: "d", fi, sv: en },
   });
 
   it("needs every plural form of the language, where =1 answers for one", () => {
@@ -262,7 +173,10 @@ describe("plural and select branches (#55)", () => {
           release: false,
         },
       ).errors,
-    ).toEqual(["demo.likes: en {likes} lacks the en plural forms one"]);
+    ).toEqual([
+      "demo.likes: en {likes} lacks the en plural forms one",
+      "demo.likes: sv {likes} lacks the sv plural forms one",
+    ]);
   });
 
   it("keeps the exact cases and the select options of the English", () => {
@@ -278,7 +192,7 @@ describe("plural and select branches (#55)", () => {
         en: "{gender, select, woman {Women} man {Men} other {Everyone}}",
         description: "d",
         fi: "{gender, select, woman {Naiset} other {Kaikki} nonbinary {Muunsukupuoliset}}",
-        machine: { fi: true },
+        sv: "{gender, select, woman {Kvinnor} man {Män} other {Alla}}",
       },
     };
     expect(checkMessages(gender, { release: false }).errors).toEqual([
@@ -294,15 +208,15 @@ describe("max_length and the release gate (#55)", () => {
         en: "Save",
         description: "d",
         fi: "Tallenna muutokset",
+        sv: "Spara",
         max_length: 10,
-        machine: { fi: true },
       },
       "demo.hello": {
         en: "Hi {name}",
         description: "d",
         fi: "Hei {name}",
+        sv: "Hej {name}",
         max_length: 10,
-        machine: { fi: true },
       },
     };
     expect(checkMessages(button, { release: false }).errors).toEqual([
@@ -328,18 +242,16 @@ describe("max_length and the release gate (#55)", () => {
 });
 
 describe("what the file itself may hold (#55)", () => {
-  it("fails a direction-changing character in any text, machine-flagged or not", () => {
+  it("fails a direction-changing character in any text", () => {
     const hidden: Messages = {
       "demo.greeting": {
         en: "Hello",
         description: "d",
         fi: "Hei",
         sv: "Hej ‮if.live‬",
-        machine: { fi: true, sv: true },
       },
     };
     expect(checkMessages(hidden, { release: true }).errors).toEqual([
-      "demo.greeting: fi is still machine-translated; a release needs a native review",
       "demo.greeting: sv contains control, bidirectional or line-separator characters",
     ]);
   });
@@ -391,7 +303,7 @@ legal.privacy.summary:
         en: "<b>Hello</b>",
         description: "d",
         fi: "<a>Hei</a>",
-        machine: { fi: true },
+        sv: "<b>Hej</b>",
       },
     };
     expect(checkMessages(messages, { release: false }).errors).toContain(
@@ -405,13 +317,13 @@ legal.privacy.summary:
         en: "{likes, plural, one {# like} other {# likes}}",
         description: "d",
         fi: "{likes, number} tykkäystä",
-        machine: { fi: true },
+        sv: "{likes, plural, one {# gillning} other {# gillningar}}",
       },
       "demo.who": {
         en: "{gender, select, woman {She} man {He} other {They}} liked you",
         description: "d",
         fi: "{gender} tykkäsi sinusta",
-        machine: { fi: true },
+        sv: "{gender, select, woman {Hon} man {Han} other {Hen}} gillade dig",
       },
     };
     const { errors } = checkMessages(messages, { release: false });

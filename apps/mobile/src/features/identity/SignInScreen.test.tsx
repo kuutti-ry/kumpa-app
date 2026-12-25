@@ -36,7 +36,7 @@ const IDENTIFY = [
   "Identification",
   "Use your Finnish bank ID to confirm your identity and age.",
   "This is an identity check, not a payment.",
-  "Kumpa does not keep your name or your identity code from the bank. Others see the name you choose.",
+  "Kumpa doesn’t store the name or personal identity code your bank provides. Others see the name you choose.",
 ];
 const IDENTIFY_FI = [
   "Tunnistautuminen",
@@ -46,14 +46,14 @@ const IDENTIFY_FI = [
 ];
 const IDENTIFY_SV = [
   "Identifiering",
-  "Bekräfta din identitet och ålder med finskt bank-ID.",
+  "Bekräfta din identitet och ålder med finländska bankkoder.",
   "Det här är en identitetskontroll, inte en betalning.",
   "Kumpa sparar inte ditt namn eller din personbeteckning från banken. Andra ser namnet du väljer.",
 ];
 /** The bank's screen with nothing more to say: those lines and its button (#581, #681). */
 const READY = [...IDENTIFY, "Sign in with your bank"];
 /** The card of a refusal with no fact of its own: its title and Try again say it all (#581). */
-const REFUSED = "Sign-in did not complete";
+const REFUSED = "Couldn’t sign in";
 const BARE_REFUSAL = [...IDENTIFY, REFUSED, "Try again"];
 const NOT_REQUESTED = "This sign-in link was not requested from this phone.";
 const UNDER_18 = "Kumpa is for adults. You are welcome once you are 18.";
@@ -218,11 +218,11 @@ describe("SignInScreen", () => {
     await saveSession(tokens);
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
     await renderWithTheme(<Leaving />);
-    expect(await screen.findByText("Signed out by the lock")).toBeTruthy();
-    expect(screen.getByLabelText("Signed out by the lock")).toBeTruthy();
+    expect(await screen.findByText("You’ve been signed out")).toBeTruthy();
+    expect(screen.getByLabelText("You’ve been signed out")).toBeTruthy();
     expect(
       screen.getByText(
-        "Nothing on your account changed. The lock is off until you turn it on again in Settings.",
+        "Your account is unchanged. The app lock is off until you turn it back on in Settings.",
       ),
     ).toBeTruthy();
     expect(screen.queryByText("Your account is on a break")).toBeNull();
@@ -238,12 +238,12 @@ describe("SignInScreen", () => {
     [
       "fi-FI",
       "Lukitus kirjasi sinut ulos",
-      "Tilillesi ei muuttunut mitään. Lukitus on pois päältä, kunnes otat sen taas käyttöön asetuksista.",
+      "Tilisi säilyi ennallaan. Voit ottaa lukituksen uudelleen käyttöön asetuksista.",
     ],
     [
       "sv-FI",
-      "Låset loggade ut dig",
-      "Ingenting ändrades på ditt konto. Låset är av tills du slår på det igen i inställningarna.",
+      "Applåset har loggat ut dig",
+      "Inget har ändrats på ditt konto. Applåset är avstängt tills du slår på det igen i inställningarna.",
     ],
   ])("says what the lock left behind on a %s phone (#581)", async (languageTag, title, body) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
@@ -491,12 +491,9 @@ describe("SignInScreen", () => {
   });
 
   it.each([
-    ["en-US", "Too many sign-ins were started just now. Wait a minute and try again."],
-    [
-      "fi-FI",
-      "Kirjautumisia on juuri nyt aloitettu liian monta. Odota minuutti ja yritä uudelleen.",
-    ],
-    ["sv-FI", "Just nu har för många inloggningar påbörjats. Vänta en minut och försök igen."],
+    ["en-US", "Too many sign-in attempts. Wait a minute and try again."],
+    ["fi-FI", "Liian monta kirjautumisyritystä. Odota minuutti ja yritä uudelleen."],
+    ["sv-FI", "För många försöker logga in just nu. Vänta en minut och försök igen."],
   ])(
     "says a start refused for the sign-in's rate in words on a %s phone (ADR-026 §4)",
     async (languageTag, text) => {
@@ -524,9 +521,7 @@ describe("SignInScreen", () => {
     );
     await renderWithTheme(<SignInScreen code={CODE} />);
     expect(
-      await screen.findByText(
-        "Too many sign-ins were started just now. Wait a minute and try again.",
-      ),
+      await screen.findByText("Too many sign-in attempts. Wait a minute and try again."),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(currentSession()).toBeNull();
@@ -707,7 +702,7 @@ describe("SignInScreen", () => {
 
     it.each([
       ["fi-FI", "Kirjaudu pankkitunnuksilla", "Yritä uudelleen"],
-      ["sv-FI", "Logga in med din bank", "Försök igen"],
+      ["sv-FI", "Logga in med bankkoder", "Försök igen"],
     ])("says each button in the language of a %s phone", async (languageTag, signIn, tryAgain) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
       try {
@@ -751,8 +746,8 @@ describe("SignInScreen", () => {
   });
 
   it.each([
-    ["fi-FI", "Tämä tili on jäädytetty. Voit kirjautua taas sisään alkaen: 9.11.2026"],
-    ["sv-FI", "Det här kontot är avstängt. Du kan logga in igen från och med: 9.11.2026"],
+    ["fi-FI", "Tilisi on jäädytetty. Voit kirjautua uudelleen 9.11.2026 alkaen."],
+    ["sv-FI", "Det här kontot är avstängt. Du kan logga in igen från och med 9.11.2026."],
   ])("names the suspension's day on a %s phone in its language", async (languageTag, text) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
     try {
@@ -830,11 +825,11 @@ describe("SignInScreen", () => {
         [
           ...IDENTIFY_FI,
           "Kirjautuminen ei onnistunut",
-          "Tämä tili on jäädytetty. Voit kirjautua taas sisään alkaen: 22.10.2026",
+          "Tilisi on jäädytetty. Voit kirjautua uudelleen 22.10.2026 alkaen.",
           "Syy: Muiden profiilien kopiointi tai kerääminen.",
           "Käyttöehdot, kohta 4: et saa käyttää Kumpa-sovellusta automaattisin keinoin etkä kopioida, tallentaa tai välittää toisen käyttäjän kuvia tai profiilia.",
           "Tämän päätti moderaattori.",
-          "Jos olemme mielestäsi erehtyneet, kirjoita osoitteeseen hello@kumpa.fi. Asian katsoo uudelleen joku muu kuin päätöksen tehnyt.",
+          "Jos päätös on mielestäsi virheellinen, kirjoita osoitteeseen hello@kumpa.fi. Joku muu kuin päätöksen tehnyt moderaattori käsittelee asian uudelleen.",
         ],
       ],
       [
@@ -842,11 +837,11 @@ describe("SignInScreen", () => {
         [
           ...IDENTIFY_SV,
           "Inloggningen slutfördes inte",
-          "Det här kontot är avstängt. Du kan logga in igen från och med: 22.10.2026",
+          "Det här kontot är avstängt. Du kan logga in igen från och med 22.10.2026.",
           "Skäl: Kopiering eller insamling av andras profiler.",
           "Användarvillkoren, punkt 4: du får inte använda Kumpa automatiserat eller kopiera, spara eller sprida en annan användares bilder eller profil.",
-          "Det här beslutade en moderator.",
-          "Om du tycker att vi har gjort fel, skriv till hello@kumpa.fi. Någon annan än den som beslutade går igenom det på nytt.",
+          "En moderator fattade beslutet.",
+          "Skriv till hello@kumpa.fi om du anser att beslutet är fel. Någon annan än den som fattade beslutet granskar då ärendet på nytt.",
         ],
       ],
     ])("says a suspension's reason on a %s phone in its language", async (languageTag, words) => {
@@ -959,11 +954,31 @@ describe("SignInScreen", () => {
     expect(currentSession()).toBeNull();
   });
 
+  it("lets someone on an unsupported phone choose Swedish before the terms and the bank", async () => {
+    (useLocales as jest.Mock).mockReturnValue([{ languageTag: "ar" }]);
+    store.delete(AGREED);
+    try {
+      await renderWithTheme(<SignInScreen />);
+      expect(await screen.findByRole("button", { name: HAVE_ACCOUNT })).toBeTruthy();
+      await fireEvent.press(screen.getByRole("radio", { name: "Svenska" }));
+      expect(await screen.findByRole("radio", { name: "✓ Svenska", checked: true })).toBeTruthy();
+      expect(store.get("kuutti.preference.locale")).toBe("sv");
+      await fireEvent.press(screen.getByRole("button", { name: "Jag har redan ett konto" }));
+      await fireEvent.press(await screen.findByRole("button", { name: "Godkänn och fortsätt" }));
+      expect(heldAgreements()?.locale).toBe("sv");
+      await fireEvent.press(await screen.findByRole("button", { name: "Logga in med bankkoder" }));
+      expect(lastStart().url).toBe(`${apiBaseUrl()}/auth/start?platform=ios&locale=sv`);
+    } finally {
+      store.delete("kuutti.preference.locale");
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+    }
+  });
+
   it("asks for the bank's chooser in the app's language", async () => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag: "sv-FI" }]);
     try {
       await atTheBank(<SignInScreen />, "Jag har redan ett konto");
-      await fireEvent.press(await screen.findByRole("button", { name: "Logga in med din bank" }));
+      await fireEvent.press(await screen.findByRole("button", { name: "Logga in med bankkoder" }));
       expect(lastStart()).toEqual({
         url: `${apiBaseUrl()}/auth/start?platform=ios&locale=sv`,
         challenge: expect.stringMatching(HEX_64),
@@ -1401,7 +1416,7 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
     const view = await atTheBank(<SignInScreen />);
     await agree();
     await view.rerender(underProviders(<SignInScreen error="auth_cancelled" />));
-    expect(await screen.findByText("Sign-in did not complete")).toBeTruthy();
+    expect(await screen.findByText("Couldn’t sign in")).toBeTruthy();
     await fireEvent.press(await screen.findByRole("button", { name: "Try again" }));
     expect(await screen.findByText(TERMS_TITLE)).toBeTruthy();
   });
@@ -1413,7 +1428,7 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
     "leads a refusal's %s back to the screens before the bank on a phone that never answered them",
     async (name, error) => {
       await renderWithTheme(<SignInScreen error={error} />);
-      expect(await screen.findByText("Sign-in did not complete")).toBeTruthy();
+      expect(await screen.findByText("Couldn’t sign in")).toBeTruthy();
       const button = await screen.findByRole("button", { name });
       // The way back, the reviewers' lock and the button.
       expect(pressables(screen.toJSON() as HostNode)).toHaveLength(3);
@@ -1422,7 +1437,7 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
       expect(sheet).not.toHaveBeenCalled();
       // Answered, the bank is one press away, with the refusal put behind.
       await agree();
-      expect(screen.queryByText("Sign-in did not complete")).toBeNull();
+      expect(screen.queryByText("Couldn’t sign in")).toBeNull();
       await pressStart();
     },
   );

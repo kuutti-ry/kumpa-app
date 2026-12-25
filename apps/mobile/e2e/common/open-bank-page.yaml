@@ -9,7 +9,7 @@ appId: fi.kumpa
 # "Try again" (#466), or the first screen's I already have an account, or the
 # terms (#681, ADR-010 §22) on a phone that has not recorded the current wordings.
 - extendedWaitUntil:
-    visible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med din bank|Try again|Yritä uudelleen|Försök igen|I already have an account|Minulla on jo tili|Jag har redan ett konto|Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
+    visible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med bankkoder|Try again|Yritä uudelleen|Försök igen|I already have an account|Minulla on jo tili|Jag har redan ett konto|Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
     timeout: 15000
 # The first screen and the terms when they come (before-sign-in.yaml), at the
 # top of each try. Then the button: a tap that lands while the screen still
@@ -47,9 +47,9 @@ appId: fi.kumpa
       - runFlow: before-sign-in.yaml
       - runFlow:
           when:
-            visible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med din bank|Try again|Yritä uudelleen|Försök igen"
+            visible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med bankkoder|Try again|Yritä uudelleen|Försök igen"
           commands:
-            - tapOn: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med din bank|Try again|Yritä uudelleen|Försök igen"
+            - tapOn: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med bankkoder|Try again|Yritä uudelleen|Försök igen"
       - extendedWaitUntil:
           visible: "Mock bank|Continue|Jatka|Fortsätt|Use without an account|Accept & continue|Don't allow|No thanks|Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
           timeout: 20000
@@ -58,7 +58,7 @@ appId: fi.kumpa
           when:
             true: ${output.beforeSignIn}
           commands:
-            - tapOn: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med din bank"
+            - tapOn: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med bankkoder"
             - extendedWaitUntil:
                 visible: "Mock bank|Continue|Jatka|Fortsätt|Use without an account|Accept & continue|Don't allow|No thanks"
                 timeout: 20000

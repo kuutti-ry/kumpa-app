@@ -50,12 +50,12 @@ name: With few people left, the queue's end offers the deal-breakers to relax fo
 - waitForAnimationToEnd
 - tapOn: "Never|Ei koskaan|Aldrig"
 - tapOn:
-    text: "1|(Also people who did not answer|Myös ne, jotka eivät vastanneet|Även de som inte svarade), on"
-    rightOf: "Also people who did not answer|Myös ne, jotka eivät vastanneet|Även de som inte svarade"
+    text: "1|(Include people who skipped this question|Myös ne, jotka eivät vastanneet|Även de som inte har svarat), on"
+    rightOf: "Include people who skipped this question|Myös ne, jotka eivät vastanneet|Även de som inte har svarat"
 - extendedWaitUntil:
     visible:
-      text: "0|(Also people who did not answer|Myös ne, jotka eivät vastanneet|Även de som inte svarade), off"
-      rightOf: "Also people who did not answer|Myös ne, jotka eivät vastanneet|Även de som inte svarade"
+      text: "0|(Include people who skipped this question|Myös ne, jotka eivät vastanneet|Även de som inte har svarat), off"
+      rightOf: "Include people who skipped this question|Myös ne, jotka eivät vastanneet|Även de som inte har svarat"
     timeout: 15000
 - tapOn: "Back|Takaisin|Tillbaka"
 - extendedWaitUntil:
@@ -75,26 +75,26 @@ name: With few people left, the queue's end offers the deal-breakers to relax fo
     visible: "That's everybody for now\\.|Siinä kaikki tällä erää\\.|Det var alla för tillfället\\."
     timeout: 15000
 - extendedWaitUntil:
-    visible: "Few people today|Tänään vähän ihmisiä|Få personer i dag"
+    visible: "Few people today|Tänään on vähän profiileja|Få personer i dag"
     timeout: 15000
 # Each way once, as a heading, those who did not answer first; a row under each,
 # which a screen reader hears whole. How many more is in the counter's steps: a
 # few, unless a population with faces (`demo:population -- --photos`) adds more.
 - assertVisible:
-    text: "Set aside for today|Jousta tänään|Släpp på för i dag"
-    below: "Include today those who did not answer|Ota tänään mukaan ne, jotka eivät vastanneet|Ta i dag med dem som inte svarade"
+    text: "Set aside for today|Jousta tänään|Pausa filtret för i dag"
+    below: "For today only, include people who skipped a question|Ota tänään mukaan ne, jotka eivät vastanneet|Visa också dem som inte har svarat, bara i dag"
 - assertVisible:
-    text: "(Include those who did not answer|Ota mukaan ne, jotka eivät vastanneet|Ta med dem som inte svarade): (Smoking|Tupakointi|Rökning)\\. (A few more people|About \\d+ more people|Muutama ihminen lisää|Noin \\d+ ihmistä lisää|Några fler personer|Ungefär \\d+ fler personer)"
-    below: "Include today those who did not answer|Ota tänään mukaan ne, jotka eivät vastanneet|Ta i dag med dem som inte svarade"
-    above: "Set aside for today|Jousta tänään|Släpp på för i dag"
+    text: "(Include those who did not answer|Ota mukaan ne, jotka eivät vastanneet|Ta med dem som inte har svarat): (Smoking|Tupakointi|Rökning)\\. (A few more people|About \\d+ more people|Muutama ihminen lisää|Noin \\d+ ihmistä lisää|Några fler personer|Ungefär \\d+ fler personer)"
+    below: "For today only, include people who skipped a question|Ota tänään mukaan ne, jotka eivät vastanneet|Visa också dem som inte har svarat, bara i dag"
+    above: "Set aside for today|Jousta tänään|Pausa filtret för i dag"
 - assertVisible:
-    text: "(Set aside for today|Jousta tänään|Släpp på för i dag): (Smoking|Tupakointi|Rökning)\\. (A few more people|About \\d+ more people|Muutama ihminen lisää|Noin \\d+ ihmistä lisää|Några fler personer|Ungefär \\d+ fler personer)"
-    below: "Set aside for today|Jousta tänään|Släpp på för i dag"
+    text: "(Set aside for today|Jousta tänään|Pausa filtret för i dag): (Smoking|Tupakointi|Rökning)\\. (A few more people|About \\d+ more people|Muutama ihminen lisää|Noin \\d+ ihmistä lisää|Några fler personer|Ungefär \\d+ fler personer)"
+    below: "Set aside for today|Jousta tänään|Pausa filtret för i dag"
 # The sentence is the label alone: no row draws it as its first line any more. What a
 # row does draw only Android shows Maestro, since on iOS a labelled button exposes
 # its label alone (README).
-- assertNotVisible: "(Include those who did not answer|Ota mukaan ne, jotka eivät vastanneet|Ta med dem som inte svarade): (Smoking|Tupakointi|Rökning)"
-- assertNotVisible: "(Set aside for today|Jousta tänään|Släpp på för i dag): (Smoking|Tupakointi|Rökning)"
+- assertNotVisible: "(Include those who did not answer|Ota mukaan ne, jotka eivät vastanneet|Ta med dem som inte har svarat): (Smoking|Tupakointi|Rökning)"
+- assertNotVisible: "(Set aside for today|Jousta tänään|Pausa filtret för i dag): (Smoking|Tupakointi|Rökning)"
 - runFlow:
     when:
       platform: Android

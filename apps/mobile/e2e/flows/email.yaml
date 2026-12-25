@@ -49,7 +49,7 @@ name: A malformed e-mail is refused in words, a valid one is saved, and it can b
 # Saved, and its code on the way without a tap of its own: the code's line
 # stands where Send stood, and nothing else is drawn of it.
 - extendedWaitUntil:
-    visible: "A code is on its way to the address\\.|Koodi on matkalla osoitteeseen\\.|En kod är på väg till adressen\\."
+    visible: "A code is on its way to the address\\.|Lähetimme vahvistuskoodin sähköpostiisi\\.|En kod är på väg till adressen\\."
     timeout: 15000
 - assertNotVisible: "Send a confirmation code|Lähetä vahvistuskoodi|Skicka en bekräftelsekod"
 - assertNotVisible: "Saved\\..*|Tallennettu\\..*|Sparad\\..*"
@@ -69,13 +69,13 @@ name: A malformed e-mail is refused in words, a valid one is saved, and it can b
     enabled: false
 # The code's field, below its label of the same name; an empty field has no text to match.
 - tapOn:
-    below: "The code from the message|Viestin koodi|Koden i meddelandet"
+    below: "The code from the message|Vahvistuskoodi|Koden i meddelandet"
 # Not the code the log holds, but for a chance in a million that it is: the
 # address would then be confirmed, and the wait for the refusal below fails.
 - inputText: "000000"
 # The number pad has no return key: a tap on the line above the field closes
 # it, and Confirm, below the field, is in reach again.
-- tapOn: "A code is on its way to the address\\.|Koodi on matkalla osoitteeseen\\.|En kod är på väg till adressen\\."
+- tapOn: "A code is on its way to the address\\.|Lähetimme vahvistuskoodin sähköpostiisi\\.|En kod är på väg till adressen\\."
 - scrollUntilVisible:
     element: "Confirm the address|Vahvista osoite|Bekräfta adressen"
     direction: DOWN
@@ -83,7 +83,7 @@ name: A malformed e-mail is refused in words, a valid one is saved, and it can b
     timeout: 60000
 - tapOn: "Confirm the address|Vahvista osoite|Bekräfta adressen"
 - extendedWaitUntil:
-    visible: "That is not the code\\. Check the message and try again\\.|Tuo ei ole koodi\\. Tarkista viesti ja yritä uudelleen\\.|Det är inte koden\\. Kontrollera meddelandet och försök igen\\."
+    visible: "That is not the code\\. Check the message and try again\\.|Koodi ei täsmää\\. Tarkista koodi sähköpostista ja yritä uudelleen\\.|Koden stämmer inte\\. Kontrollera koden i meddelandet och försök igen\\."
     timeout: 15000
 - scrollUntilVisible:
     element: "Remove the address|Poista osoite|Ta bort adressen"

@@ -7,12 +7,11 @@ import type { Messages } from "./schema.ts";
 // the strings the phone's own system shows for the app (#418).
 
 const base: Messages = {
-  "demo.hello": { en: "Hello {name}", description: "d", fi: "Hei {name}", machine: { fi: true } },
+  "demo.hello": { en: "Hello {name}", description: "d", fi: "Hei {name}" },
   "demo.count": {
     en: "{n, plural, one {# day} other {# days}}",
     description: "d",
     sv: "{n, plural, one {# dag} other {# dagar}}",
-    machine: { sv: true },
   },
   "demo.when": { en: "On {at, date, short}", description: "d" },
   "admin.title": { en: "Kuutti admin", description: "English only." },
@@ -58,7 +57,6 @@ describe("the catalogues", () => {
         description: "d",
         fi: "Päivän kierros",
         slangi: "Päivän rundi",
-        machine: { fi: true, slangi: true },
       },
     });
     expect(withSlang["slangi.ts"]).toContain("export const slangi:");

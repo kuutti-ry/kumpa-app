@@ -37,7 +37,7 @@ appId: fi.kumpa
             - assertNotVisible: "Read the Terms of Use|Lue käyttöehdot|Läs användarvillkoren"
             - tapOn: "I already have an account|Minulla on jo tili|Jag har redan ett konto"
             - extendedWaitUntil:
-                visible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med din bank|Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
+                visible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med bankkoder|Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
                 timeout: 15000
       # The terms in one line and two links, unless this phone recorded them.
       - evalScript: ${output.termsScreen = true}
@@ -57,5 +57,5 @@ appId: fi.kumpa
                 timeout: 60000
             - tapOn: "Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
       - extendedWaitUntil:
-          visible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med din bank"
+          visible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med bankkoder"
           timeout: 15000

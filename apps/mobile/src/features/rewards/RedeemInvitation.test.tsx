@@ -23,7 +23,7 @@ const refusal = (code: string, status: number) =>
   json({ error: { code, message: "x", requestId: "r" } }, status);
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
 
-const DONE = "The code is in.";
+const DONE = "Invitation code accepted.";
 const store = (SecureStore as unknown as { __store: Map<string, string> }).__store;
 const HELD = "kuutti.preference.invitationCode";
 const referrer = jest.mocked(getInstallReferrerAsync);
@@ -111,14 +111,10 @@ describe("RedeemInvitation", () => {
     [
       "invitation_not_for_you",
       409,
-      "This account cannot use an invitation code. A code is for someone new, before their profile is complete, and works once.",
+      "You can’t use an invitation code on this account. Only new members can use one, and only once, before completing their profile.",
     ],
-    [
-      "invitation_tries_exceeded",
-      429,
-      "That is enough for today. You can try again after midnight.",
-    ],
-    ["internal_error", 500, "That did not go through. Try again."],
+    ["invitation_tries_exceeded", 429, "You’ve reached today’s limit. Try again after midnight."],
+    ["internal_error", 500, "That didn’t work. Try again."],
   ])(
     "says the refusal %s in words, aloud on iOS, and keeps the field",
     async (code, status, words) => {
@@ -156,7 +152,7 @@ describe("RedeemInvitation", () => {
     await renderWithTheme(<RedeemInvitation onRedeemed={jest.fn()} />);
     await type("ABCDE-FGHJK");
     await send();
-    expect(screen.getByText("That did not go through. Try again.")).toBeTruthy();
+    expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy();
   });
 
   it("is dimmed while a code is on its way", async () => {

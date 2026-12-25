@@ -45,6 +45,6 @@ name: Download my data hands the person's file over
 - extendedWaitUntil:
     visible: "Download my data|Lataa tietoni|Ladda ner mina uppgifter"
     timeout: 15000
-- assertNotVisible: "That did not go through\\. Try again\\.|Se ei onnistunut\\. Yritä uudelleen\\.|Det gick inte\\. Försök igen\\."
-- assertNotVisible: "That is enough for today\\..*|Tältä päivältä riittää\\..*|Det räcker för i dag\\..*"
+- assertNotVisible: "That didn’t work\\. Try again\\.|Se ei onnistunut\\. Yritä uudelleen\\.|Det gick inte\\. Försök igen\\."
+- assertNotVisible: "You’ve reached today’s limit\\..*|Päivän raja on tullut vastaan\\..*|Du har nått gränsen för i dag\\..*"
 - assertNotVisible: "Done\\.|Valmis\\.|Klart\\."

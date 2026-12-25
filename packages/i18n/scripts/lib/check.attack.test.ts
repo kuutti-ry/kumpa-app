@@ -1,7 +1,6 @@
 import { expect } from "vitest";
 import { attack } from "./attack.ts";
 import { checkMessages } from "./check.ts";
-import { reviewHash } from "./review-hash.ts";
 import { type Messages, parseMessages } from "./schema.ts";
 
 // Attacks on i18n:check and messages.yaml's own schema (#380): a text that
@@ -15,7 +14,7 @@ const ok = (fields: Partial<Message> = {}): Message => ({
   en: "Save",
   description: "A button.",
   fi: "Tallenna",
-  machine: { fi: true },
+  sv: fields.en ?? "Spara",
   ...fields,
 });
 
@@ -142,7 +141,7 @@ for (const [name, broken, whole, open] of BRANCHES) {
 
 // Slang stands only "without failures, consent, a person's data, safety,
 // sessions or the answers that say who somebody is".
-const slang = ok({ slangi: "Tallentsaa", machine: { fi: true, slangi: true } });
+const slang = ok({ slangi: "Tallentsaa" });
 
 const NEVER_SLANG: [string, string, string, string?][] = [
   // What stays plain is known by twelve runs of letters in the key: a failure,
@@ -166,11 +165,8 @@ for (const [name, key, harmless, open] of NEVER_SLANG) {
   });
 }
 
-// "Never machine-translate the privacy policy, consent texts, terms, or the
-// police-traceability line": outside legal.* a key that names one is refused,
-// so that it cannot take a machine flag.
-const entry = (key: string) =>
-  `${key}:\n  en: I agree\n  description: d\n  fi: Hyväksyn\n  machine: { fi: true }\n`;
+// Versioned consent text cannot be filed as ordinary copy.
+const entry = (key: string) => `${key}:\n  en: I agree\n  description: d\n  fi: Hyväksyn\n`;
 
 const BINDING: [string, string, string?][] = [
   // The schema knows the six words as whole parts of a key, between dots or
@@ -185,7 +181,7 @@ const BINDING: [string, string, string?][] = [
 ];
 
 for (const [name, key, open] of BINDING) {
-  attack(`messages.yaml: ${name} (${key}) is taken for ordinary machine text`, {
+  attack(`messages.yaml: ${name} (${key}) is taken for ordinary app text`, {
     attempt: () => refusals(entry(key)),
     control: () => refusals(entry("onboarding.welcome.body")),
     succeeds: silent,
@@ -193,9 +189,7 @@ for (const [name, key, open] of BINDING) {
   });
 }
 
-// "Each key has en, a description, and fi", and what the translator's output
-// is held to holds for every text in the file: an empty answer is refused there.
-// The file's schema asks for one character of any kind, and the check for no more.
+// Blank or invisible text must fail in the catalogue.
 const BLANK: [string, Partial<Message>][] = [
   ["a Finnish text of one space", { fi: " " }],
   ["an English text of one space", { en: " " }],
@@ -206,45 +200,6 @@ for (const [name, fields] of BLANK) {
   attack(`i18n:check: ${name} passes`, {
     attempt: () => errorsOf("demo.save", ok(fields)),
     control: () => errorsOf("demo.save", ok()),
-    succeeds: silent,
-  });
-}
-
-// "Every fi and sv text carries either machine: or reviewed:", and a review
-// stands only for the English and the text it was given for.
-const REVIEWED = reviewHash("Save", "Tallenna");
-const reviewed = (fields: Partial<Message>): Message => ({
-  en: "Save",
-  description: "A button.",
-  fi: "Tallenna",
-  reviewed: { fi: REVIEWED },
-  ...fields,
-});
-const withSwedish = { sv: "Spara", machine: { sv: true } };
-
-const MARKS: [string, Message, Message][] = [
-  ["a machine flag switched to false", ok({ machine: { fi: false } }), ok()],
-  [
-    "a review of the Swedish text filed under the Finnish",
-    reviewed({ ...withSwedish, reviewed: { fi: reviewHash("Save", "Spara") } }),
-    reviewed(withSwedish),
-  ],
-  [
-    "a review kept while the English changed only in its capitals",
-    reviewed({ en: "SAVE" }),
-    reviewed({}),
-  ],
-  [
-    "a review kept while the room for the text shrank under it",
-    reviewed({ max_length: 4 }),
-    reviewed({ max_length: 8 }),
-  ],
-];
-
-for (const [name, broken, whole] of MARKS) {
-  attack(`i18n:check: ${name} passes`, {
-    attempt: () => errorsOf("demo.save", broken),
-    control: () => errorsOf("demo.save", whole),
     succeeds: silent,
   });
 }
@@ -311,11 +266,6 @@ const YAML_FORMS: [string, string, string][] = [
     "a second document after the first",
     `${pair("demo.a", "One")}---\n${pair("legal.terms", "Two")}`,
     pair("demo.a", "One"),
-  ],
-  [
-    "a review hash left unquoted that reads as a number",
-    `${pair("demo.a", "One")}  fi: Yksi\n  reviewed: { fi: 1234567890123456 }\n`,
-    `${pair("demo.a", "One")}  fi: Yksi\n  reviewed: { fi: "1234567890123456" }\n`,
   ],
 ];
 

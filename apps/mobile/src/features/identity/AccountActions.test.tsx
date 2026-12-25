@@ -178,7 +178,7 @@ describe("AccountActions", () => {
     await waitFor(() => expect(share).toHaveBeenCalled());
     await settle();
     expect(screen.queryByText(SAVED)).toBeNull();
-    expect(screen.queryByText("That did not go through. Try again.")).toBeNull();
+    expect(screen.queryByText("That didn’t work. Try again.")).toBeNull();
     expect(screen.queryByText("Preparing your data…")).toBeNull();
     expect(announced()).toEqual([]);
     expect(cache.has(`file:///cache/${ZIP_NAME}`)).toBe(false);
@@ -191,7 +191,7 @@ describe("AccountActions", () => {
     });
     await show(<ExportData share={share as never} />);
     await fireEvent.press(screen.getByRole("button", { name: "Download my data" }));
-    expect(await screen.findByText("That did not go through. Try again.")).toBeTruthy();
+    expect(await screen.findByText("That didn’t work. Try again.")).toBeTruthy();
     expect(cache.has(`file:///cache/${ZIP_NAME}`)).toBe(false);
   });
 
@@ -206,10 +206,10 @@ describe("AccountActions", () => {
     await show(<ExportData share={share as never} />);
     await fireEvent.press(screen.getByRole("button", { name: "Download my data" }));
     expect(
-      await screen.findByText("That is enough for today. You can try again after midnight."),
+      await screen.findByText("You’ve reached today’s limit. Try again after midnight."),
     ).toBeTruthy();
     expect(share).not.toHaveBeenCalled();
-    expect(screen.queryByText("That did not go through. Try again.")).toBeNull();
+    expect(screen.queryByText("That didn’t work. Try again.")).toBeNull();
   });
 
   it("says so when the export fails", async () => {
@@ -221,9 +221,9 @@ describe("AccountActions", () => {
     ]);
     await show(<ExportData share={jest.fn() as never} />);
     await fireEvent.press(screen.getByRole("button", { name: "Download my data" }));
-    const line = await screen.findByText("That did not go through. Try again.");
+    const line = await screen.findByText("That didn’t work. Try again.");
     expect(line.props.accessibilityLiveRegion).toBe("assertive");
-    expect(announced()).toEqual(["That did not go through. Try again."]);
+    expect(announced()).toEqual(["That didn’t work. Try again."]);
     expect(screen.queryByText(SAVED)).toBeNull();
   });
 
@@ -244,7 +244,7 @@ describe("AccountActions", () => {
     await show(<AccountActions />);
     await fireEvent.press(screen.getByRole("button", { name: "Delete my account" }));
     expect(await screen.findByText("Delete your account?")).toBeTruthy();
-    expect(screen.getByText(/A new account is possible after 30 days/)).toBeTruthy();
+    expect(screen.getByText(/You can create a new account after 30 days/)).toBeTruthy();
     expect(calls).toHaveLength(0);
     const found = pressables(screen.toJSON() as HostNode);
     expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
@@ -255,7 +255,7 @@ describe("AccountActions", () => {
     expect(currentSession()?.sessionId).toBe(session.sessionId);
 
     await fireEvent.press(screen.getByRole("button", { name: "Delete my account" }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Delete everything" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Delete account" }));
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(JSON.parse(await (calls.at(0) as Request).text())).toEqual({ confirm: true });
     await waitFor(() => expect(currentSession()).toBeNull());
@@ -272,7 +272,7 @@ describe("AccountActions", () => {
     ]);
     await show(<AccountActions />);
     await fireEvent.press(screen.getByRole("button", { name: "Delete my account" }));
-    await fireEvent.press(await screen.findByRole("button", { name: "Delete everything" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Delete account" }));
     expect(await screen.findByText("The deletion did not go through. Try again.")).toBeTruthy();
     expect(currentSession()?.sessionId).toBe(session.sessionId);
   });
@@ -348,7 +348,7 @@ describe("ExportData on Android", () => {
     expect(exportRequests(requests)).toHaveLength(0);
     expect(cache.size).toBe(0);
     expect(screen.queryByText(SAVED)).toBeNull();
-    expect(screen.queryByText("That did not go through. Try again.")).toBeNull();
+    expect(screen.queryByText("That didn’t work. Try again.")).toBeNull();
     expect(screen.queryByText("Preparing your data…")).toBeNull();
   });
 
@@ -407,7 +407,7 @@ describe("ExportData on Android", () => {
     await show(<ExportData />);
     await fireEvent.press(screen.getByRole("button", { name: "Download my data" }));
     expect(
-      await screen.findByText("That is enough for today. You can try again after midnight."),
+      await screen.findByText("You’ve reached today’s limit. Try again after midnight."),
     ).toBeTruthy();
     expect(cache.size).toBe(0);
     expect(screen.queryByText(SAVED)).toBeNull();

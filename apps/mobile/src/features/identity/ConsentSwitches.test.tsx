@@ -16,7 +16,7 @@ import { ConsentSwitch, useConsentStates } from "./ConsentSwitches";
 // withdrawable kind.
 
 const LABEL = "Store my sensitive answers";
-const FAILED = "That did not go through. Try again.";
+const FAILED = "That didn’t work. Try again.";
 const SENSITIVE = String(CONSENT_VERSIONS.special_category);
 
 const token = (seed: string) => (seed + "x".repeat(43)).slice(0, 43);
@@ -107,7 +107,9 @@ describe("ConsentSwitch", () => {
     await show(<ConsentSwitch kind="special_category" />);
     const toggle = await screen.findByLabelText(LABEL);
     expect(toggle.props.accessibilityState?.checked).toBe(true);
-    expect(screen.getByText(/Switching this off removes those answers/)).toBeTruthy();
+    expect(
+      screen.getByText(/Turning it off deletes these answers and pauses matching/),
+    ).toBeTruthy();
     await fireEvent(toggle, "press");
     await waitFor(() =>
       expect(screen.getByLabelText(LABEL).props.accessibilityState?.checked).toBe(false),
@@ -230,7 +232,9 @@ describe("ConsentSwitch", () => {
     const calls = fetchMock([serverError]);
     await show(<ConsentSwitch kind="special_category" />);
     expect(screen.getByText(FAILED_TO_LOAD)).toBeTruthy();
-    expect(screen.getByText("Kumpa's server had a problem. Try again in a moment.")).toBeTruthy();
+    expect(
+      screen.getByText("There’s a problem with Kumpa’s server. Try again in a moment."),
+    ).toBeTruthy();
     consentsApi({ given: true });
     await act(async () => {
       fireEvent.press(screen.getByRole("button", { name: "Try again" }));

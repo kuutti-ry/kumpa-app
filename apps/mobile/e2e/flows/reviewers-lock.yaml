@@ -28,7 +28,7 @@ name: The reviewers' lock refuses another password, and the right one turns the 
 - extendedWaitUntil:
     visible: "Open the test environment|Avaa testiympäristö|Öppna testmiljön"
     timeout: 15000
-- assertVisible: "Not reviewing the app\\? Go back\\. Kumpa is used with your own bank ID\\.|Etkö ole tarkastamassa sovellusta\\? Palaa takaisin\\. Kumpa toimii omilla pankkitunnuksillasi\\.|Granskar du inte appen\\? Gå tillbaka\\. Kumpa används med ditt eget bank-ID\\."
+- assertVisible: "Not reviewing the app\\? Go back\\. Kumpa is used with your own bank ID\\.|Etkö ole tarkastamassa sovellusta\\? Palaa takaisin\\. Kumpa toimii omilla pankkitunnuksillasi\\.|Granskar du inte appen\\? Gå tillbaka och logga in med dina egna bankkoder\\."
 - assertVisible:
     text: "Open the test environment|Avaa testiympäristö|Öppna testmiljön"
     enabled: false
@@ -54,7 +54,7 @@ name: The reviewers' lock refuses another password, and the right one turns the 
 - inputText: "not-the-reviewers-password"
 - tapOn: "Open the test environment|Avaa testiympäristö|Öppna testmiljön"
 - extendedWaitUntil:
-    visible: "That is not the review password\\. Check the review notes and try again\\.|Tämä ei ole tarkastussalasana\\. Tarkista se tarkastusohjeista ja yritä uudelleen\\.|Det där är inte granskningslösenordet\\. Kontrollera granskningsanteckningarna och försök igen\\."
+    visible: "That is not the review password\\. Check the review notes and try again\\.|Tämä ei ole tarkastussalasana\\. Tarkista se tarkastusohjeista ja yritä uudelleen\\.|Fel lösenord\\. Kontrollera granskningsanteckningarna och försök igen\\."
     timeout: 15000
 - assertNotVisible: "Test environment|Testiympäristö|Testmiljö"
 
@@ -71,7 +71,7 @@ name: The reviewers' lock refuses another password, and the right one turns the 
     commands:
       - tapOn: "Back|Takaisin|Tillbaka"
       - extendedWaitUntil:
-          visible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med din bank"
+          visible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med bankkoder"
           timeout: 15000
       - tapOn: "For app reviewers|Sovelluksen tarkastajille|För appgranskare"
       - extendedWaitUntil:

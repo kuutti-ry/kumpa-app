@@ -148,7 +148,7 @@ const LEFT = "This person deleted their account.";
 const SUPPORT = "Support when it's hard";
 /** The plain-text rule's refusal, with the way through it (#103). */
 const CONTACT_DETAILS =
-  "A message cannot carry an e-mail address, a link, a phone number or a social media handle. To give your number or a username, keep it in Settings, under Ways to reach you, and share it from the top of the conversation.";
+  "Messages can’t include e-mail addresses, links, phone numbers or social media handles. To share a number or username, save it in Settings under Ways to reach you. Then share it from the top of the conversation.";
 /** The picture above the field: with Remove photo beside it, all that shows a photo is attached (#581). */
 const attached = () => screen.queryByTestId("photo-attached", { includeHiddenElements: true });
 /** What a screen reader is told with no line drawn, queued behind what is being said on iOS (sayAloud, #581). */
@@ -512,7 +512,7 @@ describe("one conversation", () => {
     for (const [words, text] of [
       ["Soita 040 123 4567", CONTACT_DETAILS],
       ["Pitkä viesti", "The message is too long. Make it shorter and send it again."],
-      ["Taas", "You are sending messages very fast. Wait a moment and send again."],
+      ["Taas", "Too many messages in a row. Wait a moment and try again."],
     ] as const) {
       await type(words);
       await userEvent.setup().press(sendButton());
@@ -523,7 +523,7 @@ describe("one conversation", () => {
     // Typing takes the refusal away.
     await type("Taas uudestaan");
     expect(
-      screen.queryByText("You are sending messages very fast. Wait a moment and send again."),
+      screen.queryByText("Too many messages in a row. Wait a moment and try again."),
     ).toBeNull();
     // Nothing was read: there was nothing of theirs.
     expect(calls.filter((c) => c.path.endsWith("/read"))).toEqual([]);
@@ -876,10 +876,10 @@ describe("one conversation", () => {
 
 describe("contacts in a conversation (#103)", () => {
   const BODY =
-    "Sanna sees what you share at once. You can stop sharing at any time, but what Sanna already wrote down stays with them.";
+    "Sanna can see each detail as soon as you share it. You can stop sharing at any time, but Sanna may already have saved a copy.";
   const SHARED = "Shared. Sanna sees it now.";
   const STOPPED = "No longer shared here.";
-  const LIMITED = "That was a lot in a short time. Wait a moment and try again.";
+  const LIMITED = "Too many changes in a row. Wait a moment and try again.";
   const announced = () =>
     (AccessibilityInfo.announceForAccessibility as jest.Mock).mock.calls.map(([words]) => words);
   /** The labels of everything a finger can press: a value never stands in one. */
@@ -1048,9 +1048,9 @@ describe("contacts in a conversation (#103)", () => {
       "Jaa yhteystieto",
       "Jaa: Instagram",
       "Lopeta jakaminen: Instagram",
-      "Sanna näkee jakamasi heti. Voit lopettaa jakamisen milloin tahansa, mutta minkä Sanna on jo kirjoittanut muistiin, jää hänelle.",
-      "Jaettu. Sanna näkee sen nyt.",
-      "Ei enää jaettu tässä.",
+      "Sanna näkee yhteystietosi heti. Voit lopettaa jakamisen milloin tahansa. Jos Sanna on jo tallentanut tiedon, se jää hänelle.",
+      "Yhteystieto jaettu. Sanna näkee sen nyt.",
+      "Yhteystieto ei enää näy tässä keskustelussa.",
     ],
     [
       "sv-FI",
@@ -1058,7 +1058,7 @@ describe("contacts in a conversation (#103)", () => {
       "Dela kontaktuppgift",
       "Dela: Instagram",
       "Sluta dela: Instagram",
-      "Sanna ser det du delar direkt. Du kan sluta dela när som helst, men det som Sanna redan har skrivit ner finns kvar.",
+      "Sanna ser uppgiften direkt. Du kan sluta dela den när som helst, men Sanna kan redan ha sparat den.",
       "Delat. Sanna ser det nu.",
       "Delas inte längre här.",
     ],
@@ -1093,21 +1093,21 @@ describe("contacts in a conversation (#103)", () => {
     const before = detailReads();
     await press("Share your Instagram");
     expect(
-      screen.getByText("That was a lot in a short time. Wait a moment and try again.").props
+      screen.getByText("Too many changes in a row. Wait a moment and try again.").props
         .accessibilityLiveRegion,
     ).toBe("assertive");
     // The button is the same one, for the next try.
     expect(screen.getByRole("button", { name: "Share your Instagram" })).toBeTruthy();
     for (let i = 0; i < 2; i += 1) {
       await press("Share your Instagram");
-      expect(screen.getByText("That did not go through. Try again.")).toBeTruthy();
+      expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy();
     }
     expect(detailReads()).toBe(before);
     // Removed on another phone meanwhile: said, read again, and gone from the dialog and the header.
     set(detail({ contacts: { mine: [], theirs: [] } }));
     await press("Share your Instagram");
     expect(
-      screen.getByText("Save this contact under Settings, Ways to reach you, first."),
+      screen.getByText("First save this contact in Settings under Ways to reach you."),
     ).toBeTruthy();
     expect(detailReads()).toBe(before + 1);
     expect(screen.queryByText("Instagram: aino.k")).toBeNull();
@@ -1190,7 +1190,7 @@ describe("contacts in a conversation (#103)", () => {
     await answer();
     expect(announced()).toEqual([]);
     expect(
-      screen.queryByText("Save this contact under Settings, Ways to reach you, first."),
+      screen.queryByText("First save this contact in Settings under Ways to reach you."),
     ).toBeNull();
     expect(detailReads()).toBe(before + 1);
     expect(shareOffered()).toBe(false);
@@ -2414,7 +2414,7 @@ describe("a photo in a conversation (#350)", () => {
     [
       "message_photo_budget_exceeded",
       429,
-      "You have tried to send many photos today. You can send photos again after midnight.",
+      "You’ve reached today’s limit for sending photos. You can send more after midnight.",
       false,
     ],
     [
@@ -2432,7 +2432,7 @@ describe("a photo in a conversation (#350)", () => {
     [
       "message_budget_exceeded",
       429,
-      "You are sending messages very fast. Wait a moment and send again.",
+      "Too many messages in a row. Wait a moment and try again.",
       true,
     ],
     ["media_busy", 503, "Many photos are being processed right now. Try again in a moment.", true],

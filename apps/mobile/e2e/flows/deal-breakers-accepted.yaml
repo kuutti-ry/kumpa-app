@@ -14,7 +14,7 @@ name: A deal-breaker starts on Everyone, says what it accepts on its row, and go
 - runFlow: ../common/sign-in.yaml
 - openLink: fi.kumpa://profile/seek
 - extendedWaitUntil:
-    visible: "These work both ways.*|Nämä toimivat molempiin suuntiin.*|De här gäller åt båda håll.*"
+    visible: "Your choices affect who you see and who sees you\\..*|Nämä toimivat molempiin suuntiin: ne ratkaisevat, keitä näet ja ketkä näkevät sinut\\..*|Dina svar avgör vilka du ser och vilka som ser dig\\..*"
     timeout: 15000
 - waitForAnimationToEnd
 # Under whom, the ages and what one is here for.
@@ -29,7 +29,7 @@ name: A deal-breaker starts on Everyone, says what it accepts on its row, and go
     direction: DOWN
     centerElement: true
     timeout: 60000
-- assertNotVisible: "((Smoking|Tupakointi|Rökning), )?(Share yours first|Kerro ensin omasi|Dela ditt eget först)"
+- assertNotVisible: "((Smoking|Tupakointi|Rökning), )?(Share yours first|Vastaa ensin itse|Svara själv först)"
 - assertVisible: "((Kids|Lapset|Barn), )?(Everyone|Kaikki|Alla)"
 - assertNotVisible: "Save the deal-breakers|Tallenna rajat|Spara gränserna"
 
@@ -42,18 +42,18 @@ name: A deal-breaker starts on Everyone, says what it accepts on its row, and go
 - waitForAnimationToEnd
 - assertNotVisible: "It works both ways: it also decides who sees you\\.|Tämä toimii molempiin suuntiin: se ratkaisee myös, ketkä näkevät sinut\\.|Det här gäller åt båda håll: det avgör också vilka som ser dig\\."
 - assertVisible: "Fine with me|Sopii minulle|Okej för mig"
-- assertNotVisible: "Also people who did not answer|Myös ne, jotka eivät vastanneet|Även de som inte svarade"
+- assertNotVisible: "Include people who skipped this question|Myös ne, jotka eivät vastanneet|Även de som inte har svarat"
 
 # An answer takes Everyone off and brings the switch; taking it back returns:
 # Everyone fills by itself, and its words are heard and not drawn (#581).
 - tapOn: "No kids|Ei lapsia|Inga barn"
 - assertVisible: "✓ No kids|✓ Ei lapsia|✓ Inga barn"
 - assertVisible: "Everyone|Kaikki|Alla"
-- assertVisible: "Also people who did not answer|Myös ne, jotka eivät vastanneet|Även de som inte svarade"
+- assertVisible: "Include people who skipped this question|Myös ne, jotka eivät vastanneet|Även de som inte har svarat"
 - tapOn: "✓ No kids|✓ Ei lapsia|✓ Inga barn"
 - assertVisible: "✓ Everyone|✓ Kaikki|✓ Alla"
 - assertNotVisible: "Back to Everyone\\.|Takaisin kohtaan Kaikki\\.|Tillbaka till Alla\\."
-- assertNotVisible: "Also people who did not answer|Myös ne, jotka eivät vastanneet|Även de som inte svarade"
+- assertNotVisible: "Include people who skipped this question|Myös ne, jotka eivät vastanneet|Även de som inte har svarat"
 
 # Two answers, in the words of somebody else's: going back saves them, the row
 # says them, and the heading counts one in use.

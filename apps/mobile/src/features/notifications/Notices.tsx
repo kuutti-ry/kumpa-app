@@ -1,7 +1,7 @@
-import { sanctionStatement } from "@kuutti/i18n";
+import { realLocale, sanctionStatement } from "@kuutti/i18n";
 import type { Notice } from "@kuutti/schema";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { sayOnIos } from "@/components/Notice";
 import { Button } from "@/components/ui/button";
@@ -63,21 +63,26 @@ function wordsOf(
  * read is left out quietly: the home screen does not fail for it.
  */
 export function Notices() {
+  // Announcement text comes from the API. Drop old answers and refetch when the language changes.
+  const { locale } = useT();
+  return <LocalizedNotices key={realLocale(locale)} />;
+}
+
+function LocalizedNotices() {
   const { t } = useT();
   const tap = useHapticTap();
   const [notices, setNotices] = useState<Notice[]>([]);
   const [failed, setFailed] = useState<string | null>(null);
-  const focused = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
-      focused.current = true;
+      let focused = true;
       fetchNotices().then(
-        (answer) => focused.current && setNotices(answer.notices.filter((n) => !n.readAt)),
+        (answer) => focused && setNotices(answer.notices.filter((n) => !n.readAt)),
         () => undefined,
       );
       return () => {
-        focused.current = false;
+        focused = false;
       };
     }, []),
   );

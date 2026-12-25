@@ -53,7 +53,7 @@ flowchart TB
   s2 --> s3
   s3 --> s4
   s4 -->|"Keep my account"| s5
-  s4 -->|"Delete everything"| s6
+  s4 -->|"Delete account"| s6
   s6 -->|"fails"| s7
   s6 -->|"done"| s8
   s8 --> s9
@@ -72,8 +72,8 @@ flowchart TB
 
 1. The person opens Settings with the gear on home, and the row "Your account", there while they are signed in.
 2. They choose "Delete my account", the last button there, below a line, after "I found someone" and "Take a break".
-3. The app asks "Delete your account?": "Your profile, photos, matches and contacts go now and cannot be brought back. Messages you sent stay with the people who received them, under 'Deleted user'. What safety and the law require is kept for a time, as the privacy policy says. A new account is possible after" the cooldown, in days. The question is what names the wait; no line under the button says it first.
-4. The person chooses "Keep my account" (5) or "Delete everything" (6).
+3. The app asks "Delete your account?" It explains that confirming permanently removes the profile, photos, matches and contacts. Recipients can still read messages under “Deleted user”. The confirmation explains why some data is kept temporarily and how many days the person must wait to create a new account.
+4. The person chooses "Keep my account" (5) or "Delete account" (6).
 5. The question closes and nothing is deleted.
 6. The app says "Deleting your account…". In one go, the API deletes everything that is only the person's: every session and sign-in under way, with each phone's registration for notifications; the photos with the log of their fetches and the cards the person was shown; the photo check's notes; the profile, the answers and the deal-breakers; whom they seek and the ages; the consents; the record of the people they went through in People and their places on other people's, others' likes on them included; the stars they put and those put on them; the e-mail and its codes; the copies of their data they took; the feedback they sent; the contacts kept to share; the notification choices and notices; the sanctions except an open ban or suspension; and the invitations still open and the rewards they earned. Their conversations close. If anything fails, nothing is deleted (7); otherwise 8.
 7. The app says "The deletion did not go through. Try again." The person stays signed in.
@@ -86,7 +86,7 @@ flowchart TB
 14. A photo file that a failed delete left behind, or that no photo row names for any other reason, goes in the night's sweep once it is old enough not to be an upload still under way. Nothing of the person's photos stays in the store for good.
 15. Later, the person signs in with their bank again, as in [Signing in](sign-in.md#part-1-signing-in).
 16. The API checks the identity's cooldown. Not over: 17. Over: 18. A banned identity is refused there whatever the cooldown.
-17. The sign-in screen says "Sign-in did not complete" and "You deleted your account recently. The earliest day for a new one:" and the date, with "Sign in with your bank" under it rather than "Try again", since another try only repeats the refusal. Each such refusal is counted on the identity.
+17. The sign-in screen says "Couldn’t sign in" and "You deleted your account recently. The earliest day for a new one:" and the date, with "Sign in with your bank" under it rather than "Try again", since another try only repeats the refusal. Each such refusal is counted on the identity.
 18. A new account begins with nothing of the old one restored, at the start of [onboarding](onboarding.md#part-2-after-the-bank-arriving-the-terms-and-a-friends-code), or with the answers given before the bank on this phone.
 
 ## Part 2: downloading one's data
@@ -105,8 +105,8 @@ flowchart TB
     s21["Opens the system's folder picker"]
     s23(["Saves nothing; none of the day's copies is spent"])
     s24["Says Preparing your data… and asks the API for the file"]
-    s26(["Says That is enough for today. You can try again after midnight."])
-    s28(["Says That did not go through. Try again."])
+    s26(["Says You’ve reached today’s limit. Try again after midnight."])
+    s28(["Says That didn’t work. Try again."])
     s29["Hands the file to the system's share sheet"]
     s31(["Deletes its own copy of the file; says Done. once it was saved or sent"])
     s32(["Writes the file into the folder and says Done."])
@@ -140,9 +140,9 @@ flowchart TB
 23. Nothing is saved and nothing is said, and none of the day's copies is spent.
 24. The app says "Preparing your data…" and asks the API for the file.
 25. The API counts the copies the person took this Finnish day. Fewer than `exports_per_day`: 27. Otherwise: 26.
-26. The app says "That is enough for today. You can try again after midnight." Nothing is built.
+26. The app says "You’ve reached today’s limit. Try again after midnight." Nothing is built.
 27. The API records the copy and builds one zip, named in the person's language and with nothing about them in its name: a document with everything Kuutti holds about them (below), and beside it the full-size file of each of their profile photos and of the newest photos they sent in conversations. Each photo read is written to the person's log of photo fetches, as any look at a photo is; a profile photo's read counts toward the day's `photo_fetches_per_day` like any other, but is never refused. The copy is counted first, so the document lists it with the earlier ones, and given back if building fails (28). Otherwise: on an iPhone 29, on Android 32.
-28. The app says "That did not go through. Try again."
+28. The app says "That didn’t work. Try again."
 29. On an iPhone the app writes the file to its own cache and hands it to the system's share sheet.
 30. The person saves the file, to Files for example, or sends it, or closes the sheet.
 31. Once the sheet closes, the app deletes its own copy of the file: personal data does not wait in the phone's cache. A file saved or sent says "Done."; a sheet closed without either says nothing, and the day's copy counts all the same.
@@ -190,3 +190,4 @@ The document carries, in the person's language where there are words: the accoun
 - 2026-11-17 (#715, PR #719): the document lists a moderator's open shadow ban among the sanctions, since its owner is told of it; an automatic rule's still only once lifted, and the reports rule's never.
 - 2026-11-17 (#695): each day in People in the document says when it began, and no longer when it was first opened or when nothing was left undecided.
 - 2026-11-26 (#463): the document says in words the part of a card each of the person's likes named, and a deletion takes the parts both likes named out of every conversation.
+- 2026-12-25 (#55): the deletion prompt explains what others can still see, and sign-in gives the earliest date for a new account.

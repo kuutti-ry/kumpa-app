@@ -44,7 +44,7 @@ const BODY =
   "This phone uses Kumpa's test environment. Every person here is invented, and nothing reaches Kumpa itself. Sign in with a test bank user from the review notes.";
 const LEAVE = "Leave the test environment";
 const RESTART = "Close the app and open it again.";
-const FAILED = "That did not go through. Try again.";
+const FAILED = "That didn’t work. Try again.";
 
 /** Every text on the screen, in order. */
 const drawn = () => screen.queryAllByText(/./).map((node) => node.props.children as unknown);
@@ -153,7 +153,7 @@ describe("ReviewNotice", () => {
     [
       "sv-FI",
       "Testmiljö",
-      "Den här telefonen använder Kumpas testmiljö. Alla personer här är påhittade, och ingenting når den riktiga tjänsten. Logga in med en testbanksanvändare från granskningsanteckningarna.",
+      "Du använder Kumpas testmiljö på den här telefonen. Alla personer här är påhittade och inget skickas till den riktiga tjänsten. Logga in med ett av testbankens konton i granskningsanteckningarna.",
       "Lämna testmiljön",
     ],
   ])("says it in the language of a %s phone", async (languageTag, title, body, leaveLabel) => {

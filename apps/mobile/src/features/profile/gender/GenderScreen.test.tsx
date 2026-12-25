@@ -60,9 +60,9 @@ const envelope = (code: string, status: number) =>
 const FROM = "2026-12-01T12:00:00.000Z";
 const WHEN = (locale: "en" | "fi" | "sv") => formatDateTime(locale, new Date(FROM));
 const WAITING = `You changed this recently. Next change possible: ${WHEN("en")}.`;
-const LABEL_GOES = "This also takes away the word you chose for it.";
+const LABEL_GOES = "Changing your gender also clears the identity label you chose.";
 const LEAD =
-  "This is on your card. After a change, the next one is possible only after a waiting time.";
+  "Your gender appears on your card. After you change it, you’ll need to wait before changing it again.";
 
 /** What the API keeps; a save replaces what it names, unless a refusal answers it. */
 type Server = {
@@ -333,7 +333,7 @@ describe("GenderScreen", () => {
       await show();
       expect(
         screen.getByText(
-          "You changed this recently. A change is possible again once the waiting time has passed.",
+          "You changed this recently. You’ll need to wait before changing it again.",
         ),
       ).toBeTruthy();
     });
@@ -346,7 +346,7 @@ describe("GenderScreen", () => {
       await leaveAndGo(view);
       const again = await show();
       expect(selected("Man")).toBe(true);
-      expect(screen.getByText("That did not go through. Try again.")).toBeTruthy();
+      expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy();
       await press(screen.getByRole("button", { name: "Keep editing" }));
       api.server.genderRefusal = null;
       router.push.mockClear();
@@ -365,7 +365,7 @@ describe("GenderScreen", () => {
       await leaveAndGo(view);
       await show();
       expect(selected("Man")).toBe(true);
-      expect(screen.getByText("That did not go through. Try again.")).toBeTruthy();
+      expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy();
     });
 
     it("keeps a held change through a read that failed too, and tries it again on leaving", async () => {
@@ -511,7 +511,7 @@ describe("GenderScreen", () => {
   });
 
   describe("the identity label", () => {
-    const WORD = "A word for it, if you like";
+    const WORD = "Would you like to describe your gender in more detail?";
     const SHOWN = "The word is shown on your card and never used for matching.";
 
     it("is whole-width rows too, radios in a group of their own named by its heading, every one labelled (#581)", async () => {
@@ -653,7 +653,7 @@ describe("GenderScreen", () => {
     fakeApi({ gender: "non_binary", nextChange: FROM });
     await show();
     expect(screen.getByText(WAITING)).toBeTruthy();
-    expect(screen.getByText("A word for it, if you like")).toBeTruthy();
+    expect(screen.getByText("Would you like to describe your gender in more detail?")).toBeTruthy();
     expect(hasCutText(screen.toJSON() as HostNode)).toBe(false);
   });
 
@@ -662,15 +662,15 @@ describe("GenderScreen", () => {
       "fi-FI",
       "Sukupuoli",
       "Mies",
-      `Muutit tätä äskettäin. Seuraava muutos mahdollinen: ${WHEN("fi")}.`,
-      "Tämä näkyy kortillasi. Muutoksen jälkeen seuraava on mahdollinen vasta odotusajan jälkeen.",
+      `Muutit tätä äskettäin. Voit muuttaa sitä uudelleen ${WHEN("fi")}.`,
+      "Sukupuolesi näkyy kortillasi. Jos muutat sitä, sinun täytyy odottaa ennen seuraavaa muutosta.",
     ],
     [
       "sv-FI",
       "Kön",
       "Man",
-      `Du ändrade det här nyligen. Nästa ändring möjlig: ${WHEN("sv")}.`,
-      "Det här visas på ditt kort. Efter en ändring är nästa möjlig först efter en väntetid.",
+      `Du ändrade ditt svar nyligen. Du kan ändra det igen ${WHEN("sv")}.`,
+      "Ditt kön syns på kortet. Om du ändrar det behöver du vänta ett tag innan du kan ändra det igen.",
     ],
   ])("speaks %s", async (tag, title, man, waiting, lead) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);

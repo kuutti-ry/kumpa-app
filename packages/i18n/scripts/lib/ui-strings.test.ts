@@ -39,6 +39,15 @@ describe("check:ui-strings", () => {
     ]);
   });
 
+  it("reads accessibility text and screen titles nested in spread props", () => {
+    expect(
+      hits(
+        `<View {...{ options: { "title": "People" }, accessibilityValue: { text: "High" }, [field]: "data", ...props }} />`,
+      ),
+    ).toEqual(["title prop: People", "text prop: High"]);
+    expect(hits('<Text>{state === "ready"}</Text>')).toEqual([]);
+  });
+
   it("passes t(), symbols, and literals that nobody reads", () => {
     expect(
       hits(`const a = (

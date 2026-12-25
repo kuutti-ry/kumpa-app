@@ -222,7 +222,7 @@ describe("a match", () => {
     });
     expect(refused.status).toBe(409);
     expect(ErrorResponse.parse(await refused.json()).error.message).toBe(
-      "Tästä tykkäyksestä tuli mätsi, joten se pysyy. Voit silti lopettaa keskustelun Keskusteluissa.",
+      "Tykkäystä ei voi enää perua, koska teistä tuli mätsi. Voit silti lopettaa keskustelun kohdassa Keskustelut.",
     );
   });
 
@@ -593,7 +593,7 @@ describe("the your-turn limit (ADR-062 §5)", () => {
     });
 
     expect((await refusal(refused)).message).toBe(
-      "Keskustelut odottavat sinua. Vastaa tai lopeta yksi ensin.",
+      "Useassa keskustelussa on sinun vuorosi. Vastaa ensin yhdessä niistä tai lopeta yksi keskustelu.",
     );
   });
 

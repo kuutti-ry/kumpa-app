@@ -15,7 +15,7 @@ name: A deal-breaker is offered only on what the person answered, and a row that
       PERSONA: Noa Salmi
 - openLink: fi.kumpa://profile/seek
 - extendedWaitUntil:
-    visible: "These work both ways.*|Nämä toimivat molempiin suuntiin.*|De här gäller åt båda håll.*"
+    visible: "Your choices affect who you see and who sees you\\..*|Nämä toimivat molempiin suuntiin: ne ratkaisevat, keitä näet ja ketkä näkevät sinut\\..*|Dina svar avgör vilka du ser och vilka som ser dig\\..*"
     timeout: 15000
 - waitForAnimationToEnd
 # Under whom, the ages and what one is here for: Smoking in the middle has Kids and the languages in view.
@@ -25,8 +25,8 @@ name: A deal-breaker is offered only on what the person answered, and a row that
     centerElement: true
     timeout: 60000
 - assertVisible: "((Languages|Kielet|Språk), )?(Everyone|Kaikki|Alla)"
-- assertVisible: "((Kids|Lapset|Barn), )?(Share yours first|Kerro ensin omasi|Dela ditt eget först)"
-- assertVisible: "((Smoking|Tupakointi|Rökning), )?(Share yours first|Kerro ensin omasi|Dela ditt eget först)"
+- assertVisible: "((Kids|Lapset|Barn), )?(Share yours first|Vastaa ensin itse|Svara själv först)"
+- assertVisible: "((Smoking|Tupakointi|Rökning), )?(Share yours first|Vastaa ensin itse|Svara själv först)"
 - scrollUntilVisible:
     element: "(Distance|Etäisyys|Avstånd)(, .*)?"
     direction: DOWN
@@ -51,7 +51,7 @@ name: A deal-breaker is offered only on what the person answered, and a row that
 - assertVisible: "Finnish|Suomi|Finska"
 - tapOn: "Back|Takaisin|Tillbaka"
 - extendedWaitUntil:
-    visible: "((Kids|Lapset|Barn), )?(Share yours first|Kerro ensin omasi|Dela ditt eget först)"
+    visible: "((Kids|Lapset|Barn), )?(Share yours first|Vastaa ensin itse|Svara själv först)"
     timeout: 15000
 - waitForAnimationToEnd
 
@@ -69,18 +69,18 @@ name: A deal-breaker is offered only on what the person answered, and a row that
 - waitForAnimationToEnd
 - assertVisible: "Kids|Lapset|Barn"
 - assertVisible: "No kids|Ei lapsia|Inga barn"
-- assertNotVisible: "To filter on this, share yours first\\.|Suodattaaksesi tällä kerro ensin omasi\\.|För att filtrera på det här, dela ditt eget först\\."
+- assertNotVisible: "Answer this question before using it as a filter\\.|Voit asettaa rajan, kun olet itse vastannut tähän kysymykseen\\.|Svara själv på frågan innan du använder filtret\\."
 - assertNotVisible: "Fine with me|Sopii minulle|Okej för mig"
 - tapOn: "Back to your deal-breakers|Takaisin ehdottomiin rajoihisi|Tillbaka till dina absoluta gränser"
 - extendedWaitUntil:
-    visible: "((Kids|Lapset|Barn), )?(Share yours first|Kerro ensin omasi|Dela ditt eget först)"
+    visible: "((Kids|Lapset|Barn), )?(Share yours first|Vastaa ensin itse|Svara själv först)"
     timeout: 15000
 - waitForAnimationToEnd
 
 # A typed address has its screen: one line and one way to the answer, nothing to choose.
 - openLink: fi.kumpa://profile/deal-breakers/smoking
 - extendedWaitUntil:
-    visible: "To filter on this, share yours first\\.|Suodattaaksesi tällä kerro ensin omasi\\.|För att filtrera på det här, dela ditt eget först\\."
+    visible: "Answer this question before using it as a filter\\.|Voit asettaa rajan, kun olet itse vastannut tähän kysymykseen\\.|Svara själv på frågan innan du använder filtret\\."
     timeout: 15000
 - waitForAnimationToEnd
 - assertNotVisible: "Everyone|Kaikki|Alla"

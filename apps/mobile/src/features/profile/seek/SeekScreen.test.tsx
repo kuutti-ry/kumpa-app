@@ -111,8 +111,8 @@ const { __router: router, __focus: focus } = jest.requireMock("expo-router") as 
 };
 
 const ABOUT = "About deal-breakers";
-const WHOM = "Whom are you looking for?";
-const AGES = "What ages?";
+const WHOM = "Who are you looking for?";
+const AGES = "What age range?";
 const INTENT = "What are you here for?";
 const SMOKING = "Smoking";
 const KIDS = "Kids";
@@ -158,7 +158,7 @@ const opened = async (start?: Partial<Server>) => {
 
 /** The line behind the (i), and over nothing else. */
 const BEHIND_THE_I =
-  "Up to 2. Only on what you answered yourself, and both ways: yours apply to others, theirs to you.";
+  "Choose up to 2 from the questions you’ve answered. Deal-breakers work both ways. Your filters apply to others and theirs apply to you.";
 
 /** Comes back to the list, as a screen handing back does. */
 const handBack = () =>
@@ -200,7 +200,7 @@ describe("SeekScreen", () => {
     await opened();
     expect(
       screen.getByText(
-        "These work both ways: they decide whom you see and who sees you. Conversations you already have stay as they are.",
+        "Your choices affect who you see and who sees you. They won’t change your existing conversations.",
       ),
     ).toBeTruthy();
   });
@@ -334,7 +334,7 @@ describe("SeekScreen", () => {
       await show(<SeekScreen />);
       await waitFor(() => expect(about()).toBeTruthy());
       await press(about());
-      expect(screen.getByText(/^Up to 5\. Only on what you answered yourself/)).toBeTruthy();
+      expect(screen.getByText(/^Choose up to 5 from the questions you’ve answered/)).toBeTruthy();
     });
 
     it("goes when the deal-breakers cannot be vouched for, with the count, and comes back with them", async () => {
@@ -600,7 +600,9 @@ describe("SeekScreen", () => {
     await show(<SeekScreen />);
     await waitFor(() => expect(screen.getByText(FAILED_TO_LOAD)).toBeTruthy());
     // Why, in words: the API answered 500.
-    expect(screen.getByText("Kumpa's server had a problem. Try again in a moment.")).toBeTruthy();
+    expect(
+      screen.getByText("There’s a problem with Kumpa’s server. Try again in a moment."),
+    ).toBeTruthy();
     expect(screen.queryByRole("button", { name: WHOM })).toBeNull();
     const found = pressables(screen.toJSON() as HostNode);
     expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
@@ -654,9 +656,9 @@ describe("SeekScreen", () => {
         heading: "Ehdottomat rajat",
         count: "Käytössä 1, enintään 2",
         about: "Tietoa ehdottomista rajoista",
-        line: "Enintään 2. Vain siitä, mihin vastasit itse, ja molempiin suuntiin: sinun rajasi koskevat muita, heidän rajansa sinua.",
+        line: "Voit asettaa rajoja kysymyksiin, joihin olet itse vastannut. Rajasi koskevat muita ja heidän rajansa sinua. Rajoja voi olla enintään 2.",
         close: "Sulje",
-        paused: ["Tupakointi", "Tauolla, kunnes vastaat siihen itse."],
+        paused: ["Tupakointi", "Raja ei ole käytössä, ennen kuin vastaat itse."],
       },
     ],
     [
@@ -665,16 +667,16 @@ describe("SeekScreen", () => {
         title: "Vad du söker",
         back: "Tillbaka",
         explain:
-          "De här gäller åt båda håll: de avgör vilka du ser och vilka som ser dig. Samtal du redan har förblir som de är.",
+          "Dina svar avgör vilka du ser och vilka som ser dig. De påverkar inte samtal som redan är i gång.",
         whom: ["Vem söker du?", "Kvinnor, Icke-binära personer"],
-        ages: ["Vilka åldrar?", "Yngsta 25, äldsta 40"],
-        intent: ["Vad är du här för?", "Något långvarigt"],
+        ages: ["Vilka åldrar?", "Från 25 till 40 år"],
+        intent: ["Vad söker du här?", "Något långvarigt"],
         heading: "Absoluta gränser",
         count: "1 av 2 används",
         about: "Om absoluta gränser",
-        line: "Högst 2. Bara om det du själv svarat på, och åt båda hållen: dina gäller andra, deras gäller dig.",
+        line: "Välj bland frågor du själv har svarat på. Dina gränser gäller för andra och deras för dig. Du kan välja högst 2.",
         close: "Stäng",
-        paused: ["Rökning", "Pausad tills du själv svarar på det."],
+        paused: ["Rökning", "Pausad tills du själv svarar på frågan."],
       },
     ],
   ] as const)("speaks %s", async (tag, words) => {
@@ -701,7 +703,7 @@ describe("SeekScreen", () => {
   });
 
   it.each([
-    ["fi-FI", "Ketä etsit?", "Kenet tahansa", "Tupakointi", "Kaikki"],
+    ["fi-FI", "Ketä etsit?", "Ketä tahansa", "Tupakointi", "Kaikki"],
     ["sv-FI", "Vem söker du?", "Vem som helst", "Rökning", "Alla"],
   ])("says Anyone and Everyone in %s", async (tag, whom, anyone, smoking, everyone) => {
     await inLocale(tag, async () => {

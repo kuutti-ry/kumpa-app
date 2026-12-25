@@ -895,7 +895,7 @@ describe("erasure and the export", () => {
       a.accountId,
       englishT,
     );
-    expect(document.queue.about).toMatch(/is not written here/);
+    expect(document.queue.about).toMatch(/No names are included/);
     expect(document.queue.items).toEqual([
       {
         day: TODAY,

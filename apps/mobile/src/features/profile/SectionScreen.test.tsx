@@ -358,12 +358,12 @@ describe("SectionScreen", () => {
     await show(<SectionScreen section="basics" />);
     await waitFor(() => expect(screen.getByText("Leave without saving?")).toBeTruthy());
     expect(screen.getByLabelText("Name on your card").props.value).toBe("aino@example.com");
-    expect(screen.getAllByText(/e-mail address, a link/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Remove any e-mail addresses, links/).length).toBeGreaterThan(0);
 
     await press(screen.getByRole("button", { name: "Keep editing" }));
     expect(screen.queryByText("Leave without saving?")).toBeNull();
     // The reason stays on the screen while the person fixes it.
-    expect(screen.getByText(/e-mail address, a link/)).toBeTruthy();
+    expect(screen.getByText(/Remove any e-mail addresses, links/)).toBeTruthy();
     // Fixed, it saves on leaving like any other edit, and nothing opens again.
     const after = fakeApi();
     await type(screen.getByLabelText("Name on your card"), "Aino");
@@ -381,7 +381,7 @@ describe("SectionScreen", () => {
     await show(<SectionScreen section="basics" />);
     await waitFor(() => expect(screen.getByText("Leave without saving?")).toBeTruthy());
     // On the screen and in the dialog: the screen's own line stays once the dialog has gone.
-    expect(screen.getAllByText(/e-mail address, a link/)).toHaveLength(2);
+    expect(screen.getAllByText(/Remove any e-mail addresses, links/)).toHaveLength(2);
   });
 
   it("lets a refused draft go on the word, with no save on the way out", async () => {
@@ -461,8 +461,8 @@ describe("SectionScreen", () => {
   describe("the basics, with what they explained gone (#581)", () => {
     const LINES = [
       "I was too lazy to write anything here, so this placeholder says I am a nice fellow.",
-      "Ask me. I answer better than I write.",
-      "The photos say it. The rest over coffee.",
+      "Ask me. I’m better in conversation.",
+      "My photos tell half the story. How about coffee for the rest?",
     ];
 
     it("has the name's label and no hint: the field stops at its length by itself", async () => {
@@ -508,8 +508,12 @@ describe("SectionScreen", () => {
     });
 
     it.each([
-      ["fi-FI", "Tai valitse valmis rivi", "Kuvat kertovat. Loput kahvilla."],
-      ["sv-FI", "Eller välj en färdig rad", "Bilderna säger det. Resten över en kaffe."],
+      ["fi-FI", "Tai valitse valmis teksti", "Kuvat kertovat. Loput kahvilla."],
+      [
+        "sv-FI",
+        "Eller välj en färdig rad",
+        "Bilderna får tala för sig själva. Resten tar vi över en kopp kaffe.",
+      ],
     ])("names the group and its lines in %s", async (tag, heading, line) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
       try {
@@ -527,7 +531,7 @@ describe("SectionScreen", () => {
       fakeApi();
       await show(<SectionScreen section="work" />);
       await waitFor(() => expect(screen.getByLabelText("Job title")).toBeTruthy());
-      expect(screen.getByText("Without the employer's name")).toBeTruthy();
+      expect(screen.getByText("Leave out your employer’s name")).toBeTruthy();
       expect(screen.queryByText(/characters/)).toBeNull();
       expect(screen.getByLabelText("Job title").props.maxLength).toBe(40);
     });
@@ -564,9 +568,9 @@ describe("SectionScreen", () => {
     const { puts } = fakeApi({ profile: { ...stored({}), bioPreset: "photos_speak" } });
     await show(<SectionScreen section="basics" />);
     await waitFor(() => expect(screen.getByLabelText("About you")).toBeTruthy());
-    expect(preset("✓ The photos say it. The rest over coffee.")).toBeTruthy();
+    expect(preset("✓ My photos tell half the story. How about coffee for the rest?")).toBeTruthy();
     await type(screen.getByLabelText("About you"), "Long walks.");
-    expect(preset("The photos say it. The rest over coffee.")).toBeTruthy();
+    expect(preset("My photos tell half the story. How about coffee for the rest?")).toBeTruthy();
     await leave();
     expect(puts[0]).toMatchObject({ bio: "Long walks.", bioPreset: null });
   });
@@ -575,12 +579,12 @@ describe("SectionScreen", () => {
     const { puts } = fakeApi({ profile: { ...stored({}), bio: "Long walks." } });
     await show(<SectionScreen section="basics" />);
     await waitFor(() => expect(screen.getByLabelText("About you")).toBeTruthy());
-    await press(preset("The photos say it. The rest over coffee."));
+    await press(preset("My photos tell half the story. How about coffee for the rest?"));
     expect(screen.getByLabelText("About you").props.value).toBe("");
-    const chosen = preset("✓ The photos say it. The rest over coffee.");
+    const chosen = preset("✓ My photos tell half the story. How about coffee for the rest?");
     expect(chosen.props.accessibilityState?.checked).toBe(true);
     await press(chosen);
-    const taken = preset("The photos say it. The rest over coffee.");
+    const taken = preset("My photos tell half the story. How about coffee for the rest?");
     expect(taken.props.accessibilityState?.checked).toBe(false);
     await leave();
     expect(puts[0]).toMatchObject({ bio: null, bioPreset: null });
@@ -605,7 +609,9 @@ describe("SectionScreen", () => {
     await show(<SectionScreen section="lifestyle" />);
     expect(screen.getByText(FAILED_TO_LOAD)).toBeTruthy();
     // Why, in words: the API answered 500.
-    expect(screen.getByText("Kumpa's server had a problem. Try again in a moment.")).toBeTruthy();
+    expect(
+      screen.getByText("There’s a problem with Kumpa’s server. Try again in a moment."),
+    ).toBeTruthy();
     failing = false;
     await press(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(screen.getByText("Smoking")).toBeTruthy());
@@ -634,7 +640,8 @@ describe("SectionScreen", () => {
     await show(<SectionScreen section="lifestyle" />);
     await waitFor(() =>
       expect(
-        screen.getAllByText("Saving did not work. Check the fields and try again.").length,
+        screen.getAllByText("We couldn’t save your changes. Check your answers and try again.")
+          .length,
       ).toBeGreaterThan(0),
     );
     await press(screen.getByRole("button", { name: "Close" }));
@@ -651,7 +658,7 @@ describe("SectionScreen", () => {
   });
 
   describe("what one is here for, a section of its own (#542)", () => {
-    const LEAD = "This also decides who sees you: people who want the same thing.";
+    const LEAD = "Only people looking for the same thing will see your card.";
     const QUESTION = "What are you here for?";
     const BACK = "Back to what you seek";
     /** An answer by its word, chosen or not: the chosen one's name carries its mark. */
@@ -675,13 +682,13 @@ describe("SectionScreen", () => {
         "fi-FI",
         "Mitä etsit täältä?",
         "Takaisin siihen, mitä etsit",
-        "Tämä ratkaisee myös, ketkä näkevät sinut: ne, jotka haluavat samaa.",
+        "Sinut näkevät vain ne, jotka etsivät samaa kuin sinä.",
       ],
       [
         "sv-FI",
-        "Vad är du här för?",
+        "Vad söker du här?",
         "Tillbaka till vad du söker",
-        "Det här avgör också vilka som ser dig: de som vill samma sak.",
+        "Du syns bara för personer som söker samma sak som du.",
       ],
     ])("speaks %s", async (tag, title, back, lead) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
@@ -752,7 +759,7 @@ describe("SectionScreen", () => {
       await show(<SectionScreen section="intent" />);
       await waitFor(() => expect(screen.getByText("Leave without saving?")).toBeTruthy());
       expect(
-        screen.getAllByText("Saving did not work. Check the fields and try again."),
+        screen.getAllByText("We couldn’t save your changes. Check your answers and try again."),
       ).toHaveLength(2);
       expect(option("Something long-term").props.accessibilityState?.checked).toBe(true);
     });

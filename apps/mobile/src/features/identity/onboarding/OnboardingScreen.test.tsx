@@ -340,7 +340,7 @@ const AGREED = "kuutti.preference.agreedVersions";
 const OFFERED = "kuutti.preference.profileOffered";
 const OFFER = "Finish your profile";
 const OFFER_BODY =
-  "A fuller profile brings much better suggestions. Add a few words about yourself or answer a few questions, or go on as you are.";
+  "A fuller profile helps Kumpa suggest people to meet. You can add a few words about yourself, answer some questions or continue as you are.";
 const TERMS_TITLE = "Accept terms of use";
 const AGREE = "Agree and continue";
 
@@ -383,7 +383,7 @@ describe("OnboardingScreen", () => {
     checkA11y();
     await press(row("Woman"));
     await press(screen.getByRole("button", { name: "Continue" }));
-    await waitFor(() => expect(screen.getByText("Whom are you looking for?")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
     expect(server.gender).toBe("woman");
     checkA11y();
     await press(row("Men"));
@@ -396,7 +396,7 @@ describe("OnboardingScreen", () => {
     expect(
       screen.getByRole("link", { name: `Read the full text on the website (version ${SPECIAL})` }),
     ).toBeTruthy();
-    await press(screen.getByLabelText("I consent to Kuutti ry storing whom I seek"));
+    await press(screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers"));
     await flush();
     expect(server.consents.at(-1)).toEqual(consented("special_category"));
     await press(screen.getByRole("button", { name: "Continue" }));
@@ -416,7 +416,7 @@ describe("OnboardingScreen", () => {
     await flush();
     await press(screen.getByRole("button", { name: "Continue" }));
     await flush();
-    await waitFor(() => expect(screen.getByText("What ages?")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("What age range?")).toBeTruthy());
     expect(server.home?.showArea).toBe(true);
     // The window starts around the person's own age (36): 31 to 41, moved by buttons.
     expect(screen.getByText("31")).toBeTruthy();
@@ -489,13 +489,13 @@ describe("OnboardingScreen", () => {
     ]);
     checkA11y();
     await press(screen.getByRole("button", { name: "Skip" }));
-    await waitFor(() => expect(screen.getByText("What ages?")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("What age range?")).toBeTruthy());
     // Once a walk: the status read again on focus does not bring it back.
     await act(async () => {
       focus();
       await settle(120);
     });
-    expect(screen.getByText("What ages?")).toBeTruthy();
+    expect(screen.getByText("What age range?")).toBeTruthy();
     expect(calls.filter((c) => c.path === "/invitations")).toHaveLength(1);
     expect(calls.filter((c) => c.path === "/invitations/redeem")).toEqual([]);
   });
@@ -568,7 +568,7 @@ describe("OnboardingScreen", () => {
     expect(calls.filter((c) => c.path === "/invitations/redeem")).toEqual([
       { method: "POST", path: "/invitations/redeem", body: { code: "abcde-fghjk" } },
     ]);
-    expect(screen.getByText("The code is in.")).toBeTruthy();
+    expect(screen.getByText("Invitation code accepted.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
     checkA11y();
     await press(screen.getByRole("button", { name: "Continue" }));
@@ -627,8 +627,8 @@ describe("OnboardingScreen", () => {
     server.seeks = ["woman", "man", "non_binary"];
     server.home = IN_KALLIO;
     await show(<OnboardingScreen />);
-    await waitFor(() => expect(screen.getByText("What ages?")).toBeTruthy());
-    expect(screen.queryByText("Whom are you looking for?")).toBeNull();
+    await waitFor(() => expect(screen.getByText("What age range?")).toBeTruthy());
+    expect(screen.queryByText("Who are you looking for?")).toBeNull();
     expect(screen.queryByText("What should your card show?")).toBeNull();
     await press(screen.getByRole("button", { name: "Continue" }));
     await flush();
@@ -705,37 +705,37 @@ describe("OnboardingScreen", () => {
         "en-US",
         "gender",
         "How do you describe yourself?",
-        "Yours to choose, not the bank's. This is shown on your card.",
+        "You choose what appears on your card. This information doesn’t come from your bank.",
       ],
       [
         "fi-FI",
         "gender",
         "Miten kuvailet itseäsi?",
-        "Sinun valintasi, ei pankin. Tämä näkyy kortillasi.",
+        "Valitset itse, mitä kortillasi näkyy. Tieto ei tule pankilta.",
       ],
       [
         "sv-FI",
         "gender",
         "Hur beskriver du dig själv?",
-        "Ditt val, inte bankens. Det här visas på ditt kort.",
+        "Du väljer själv vad som ska stå på kortet. Uppgiften kommer inte från banken.",
       ],
       [
         "en-US",
         "seeks",
-        "Whom are you looking for?",
-        "Nobody outside your choice is ever shown to you, and you are never shown to anyone who did not pick you.",
+        "Who are you looking for?",
+        "You’ll only see people of the genders you choose. Your card is only shown to people looking for someone of your gender.",
       ],
       [
         "fi-FI",
         "seeks",
         "Ketä etsit?",
-        "Ketään valintasi ulkopuolelta ei koskaan näytetä sinulle, eikä sinua näytetä kenellekään, joka ei valinnut sinua.",
+        "Näet vain niitä, joiden sukupuolen olet valinnut. Sinut näkevät vain ne, jotka ovat valinneet sinun sukupuolesi.",
       ],
       [
         "sv-FI",
         "seeks",
         "Vem söker du?",
-        "Ingen utanför ditt val visas någonsin för dig, och du visas aldrig för någon som inte valde dig.",
+        "Du ser bara personer av de kön du valt. Du visas bara för personer som söker någon av ditt kön.",
       ],
       [
         "en-US",
@@ -747,39 +747,44 @@ describe("OnboardingScreen", () => {
         "fi-FI",
         "intent",
         "Mitä etsit täältä?",
-        "Sinut näytetään vain niille, jotka haluavat samaa.",
+        "Sinut näkevät vain ne, jotka etsivät samaa kuin sinä.",
       ],
-      ["sv-FI", "intent", "Vad är du här för?", "Du visas bara för dem som vill samma sak."],
+      ["sv-FI", "intent", "Vad söker du här?", "Du visas bara för dem som vill samma sak."],
       // The ages' line is gone: the steppers' own names come right under the question.
-      ["en-US", "age", "What ages?", "Youngest"],
+      ["en-US", "age", "What age range?", "Youngest"],
       ["fi-FI", "age", "Minkä ikäisiä?", "Nuorin"],
-      ["sv-FI", "age", "Vilka åldrar?", "Yngsta"],
+      ["sv-FI", "age", "Vilka åldrar?", "Lägsta ålder"],
       [
         "en-US",
         "home",
         "Where do you live?",
-        "Your postal code tells Kumpa how far people are. Others see a town or your area by name, never the digits.",
+        "Kumpa uses your postal code to work out how far away people live. Others see your town or area by name. Your postal code stays private.",
       ],
       [
         "fi-FI",
         "home",
         "Missä asut?",
-        "Postinumerostasi Kumpa tietää, kuinka kaukana ihmiset ovat. Muut näkevät kaupungin tai alueesi nimen, eivät koskaan numeroita.",
+        "Kumpa arvioi etäisyydet postinumeron perusteella. Muut näkevät vain kaupungin tai alueen nimen.",
       ],
       [
         "sv-FI",
         "home",
         "Var bor du?",
-        "Ditt postnummer berättar för Kumpa hur långt bort folk är. Andra ser en stad eller ditt område med namn, aldrig siffrorna.",
+        "Kumpa använder ditt postnummer för att beräkna avståndet till andra. De ser namnet på din ort eller ditt område, aldrig ditt postnummer.",
       ],
-      ["en-US", "photos", "Two photos of you", "Profiles with a face photo get seen."],
       [
-        "fi-FI",
+        "en-US",
         "photos",
-        "Kaksi kuvaa sinusta",
-        "Profiilit, joissa on kasvokuva, tulevat nähdyiksi.",
+        "Two photos of you",
+        "A photo that shows your face helps people notice your profile.",
       ],
-      ["sv-FI", "photos", "Två bilder på dig", "Profiler med en ansiktsbild blir sedda."],
+      ["fi-FI", "photos", "Kaksi kuvaa sinusta", "Kasvokuva auttaa muita huomaamaan profiilisi."],
+      [
+        "sv-FI",
+        "photos",
+        "Två bilder på dig",
+        "När ditt ansikte syns på bilden är det lättare att lägga märke till din profil.",
+      ],
     ])("on a %s phone, the %s step", async (tag, step, question, line) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
       try {
@@ -799,22 +804,22 @@ describe("OnboardingScreen", () => {
         "en-US",
         "Non-binary",
         "Continue",
-        "A word for it, if you like",
+        "Would you like to describe your gender in more detail?",
         "Shown on your card, never used for matching.",
       ],
       [
         "fi-FI",
         "Muunsukupuolinen",
         "Jatka",
-        "Sana sille, jos haluat",
-        "Näytetään kortillasi, ei koskaan käytetä yhdistämiseen.",
+        "Haluatko kuvailla sukupuoltasi tarkemmin?",
+        "Sana näkyy kortillasi. Se ei vaikuta seuranhakuun.",
       ],
       [
         "sv-FI",
         "Icke-binär",
         "Fortsätt",
-        "Ett ord för det, om du vill",
-        "Visas på ditt kort, används aldrig för matchning.",
+        "Vill du beskriva din könsidentitet med ett ord?",
+        "Ditt svar syns på kortet men används aldrig för matchning.",
       ],
     ])("on a %s phone, the word after %s", async (tag, gender, go, question, line) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
@@ -881,7 +886,7 @@ describe("OnboardingScreen", () => {
       asked("Two photos of you");
       expect(drawn()).toEqual([
         "Two photos of you",
-        "Profiles with a face photo get seen.",
+        "A photo that shows your face helps people notice your profile.",
         LEAD,
         "Add a photo",
         "Continue",
@@ -948,9 +953,7 @@ describe("OnboardingScreen", () => {
       await press(onward());
       await flush();
       expect(screen.getByText("Two photos of you")).toBeTruthy();
-      expect(
-        screen.getByText("Not accepted. This photo does not fit Kumpa; try another one."),
-      ).toBeTruthy();
+      expect(screen.getByText("Not accepted. Try another photo.")).toBeTruthy();
       expect(readOnly()).toBe(true);
       await addPhoto(server);
       expect(readOnly()).toBe(false);
@@ -964,9 +967,7 @@ describe("OnboardingScreen", () => {
       answeredBefore(server, "photos");
       const api = failingUntilOk("/photos");
       await show(<OnboardingScreen />);
-      await waitFor(() =>
-        expect(screen.getByText("That did not go through. Try again.")).toBeTruthy(),
-      );
+      await waitFor(() => expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy());
       expect(screen.getByText("Two photos of you")).toBeTruthy();
       expect(readOnly()).toBe(false);
       api.ok();
@@ -976,7 +977,7 @@ describe("OnboardingScreen", () => {
       await waitFor(() => expect(screen.getByText(LEAD)).toBeTruthy());
       expect(reads(calls, "/onboarding")).toBe(status + 1);
       expect(screen.getByText("Two photos of you")).toBeTruthy();
-      expect(screen.queryByText("That did not go through. Try again.")).toBeNull();
+      expect(screen.queryByText("That didn’t work. Try again.")).toBeNull();
       expect(readOnly()).toBe(true);
     });
 
@@ -1082,10 +1083,14 @@ describe("OnboardingScreen", () => {
       await press(row("Non-binary"));
       await press(screen.getByRole("button", { name: "Continue" }));
       await flush();
-      await waitFor(() => expect(screen.getByText("A word for it, if you like")).toBeTruthy());
-      asked("A word for it, if you like");
+      await waitFor(() =>
+        expect(
+          screen.getByText("Would you like to describe your gender in more detail?"),
+        ).toBeTruthy(),
+      );
+      asked("Would you like to describe your gender in more detail?");
       expect(drawn()[1]).toBe("Shown on your card, never used for matching.");
-      const group = screen.getByLabelText("A word for it, if you like");
+      const group = screen.getByLabelText("Would you like to describe your gender in more detail?");
       expect(group.props.accessibilityRole).toBe("radiogroup");
       expect(screen.getAllByRole("radio")).toHaveLength(7);
       expect(row("Genderfluid").parent).toBe(group);
@@ -1096,7 +1101,7 @@ describe("OnboardingScreen", () => {
       server.gender = "woman";
       await press(row("Woman"));
       await press(screen.getByRole("button", { name: "Continue" }));
-      await waitFor(() => expect(screen.getByText("Whom are you looking for?")).toBeTruthy());
+      await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
       expect(screen.getAllByRole("checkbox").map((r) => r.props.accessibilityLabel)).toEqual([
         "Women",
         "Men",
@@ -1116,12 +1121,16 @@ describe("OnboardingScreen", () => {
     await press(row("Non-binary"));
     await press(screen.getByRole("button", { name: "Continue" }));
     await flush();
-    await waitFor(() => expect(screen.getByText("A word for it, if you like")).toBeTruthy());
+    await waitFor(() =>
+      expect(
+        screen.getByText("Would you like to describe your gender in more detail?"),
+      ).toBeTruthy(),
+    );
     checkA11y();
     await press(row("Genderfluid"));
     await press(screen.getByRole("button", { name: "Continue" }));
     await flush();
-    await waitFor(() => expect(screen.getByText("Whom are you looking for?")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
     expect(server.profile?.fields).toEqual({ identityLabel: "genderfluid" });
   });
 
@@ -1148,9 +1157,13 @@ describe("OnboardingScreen", () => {
     await press(row("Non-binary"));
     await press(screen.getByRole("button", { name: "Continue" }));
     await flush();
-    await waitFor(() => expect(screen.getByText("A word for it, if you like")).toBeTruthy());
+    await waitFor(() =>
+      expect(
+        screen.getByText("Would you like to describe your gender in more detail?"),
+      ).toBeTruthy(),
+    );
     await press(screen.getByRole("button", { name: "Skip" }));
-    await waitFor(() => expect(screen.getByText("Whom are you looking for?")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
     expect(server.profile?.fields).toEqual({});
   });
 
@@ -1170,10 +1183,10 @@ describe("OnboardingScreen", () => {
     server.gender = "man";
     server.home = IN_KALLIO;
     await show(<OnboardingScreen />);
-    await waitFor(() => expect(screen.getByText("Whom are you looking for?")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
     await press(row("Anyone"));
     await press(screen.getByRole("button", { name: "Continue" }));
-    await waitFor(() => expect(screen.getByText("What ages?")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("What age range?")).toBeTruthy());
     const disabled = (name: string) =>
       screen.getByRole("button", { name }).props.accessibilityState?.disabled === true;
     expect(disabled("Youngest, one year younger")).toBe(true);
@@ -1203,7 +1216,7 @@ describe("OnboardingScreen", () => {
     server.seeks = ["woman"];
     server.home = IN_KALLIO;
     await show(<OnboardingScreen />);
-    await waitFor(() => expect(screen.getByText("What ages?")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("What age range?")).toBeTruthy());
     const stepperOf = (name: string) => screen.getByText(name).parent;
     const column = stepperOf("Youngest")?.parent;
     expect(stepperOf("Oldest")?.parent).toBe(column);
@@ -1228,12 +1241,12 @@ describe("OnboardingScreen", () => {
     server.ageWindow = { min: 35, max: 50 };
     server.home = IN_KALLIO;
     await show(<OnboardingScreen />);
-    await waitFor(() => expect(screen.getByText("Whom are you looking for?")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
     await press(row("Anyone"));
-    await press(screen.getByLabelText("I consent to Kuutti ry storing whom I seek"));
+    await press(screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers"));
     await press(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(screen.getByText("Two photos of you")).toBeTruthy());
-    expect(screen.queryByText("What ages?")).toBeNull();
+    expect(screen.queryByText("What age range?")).toBeNull();
     expect(server.seeks).toEqual(["woman", "man", "non_binary"]);
     expect(server.ageWindow).toEqual({ min: 35, max: 50 });
     expect(calls.filter((c) => c.path === "/preferences" && c.method === "PUT")).toEqual([
@@ -1312,8 +1325,10 @@ describe("OnboardingScreen", () => {
       await show(<OnboardingScreen />);
       await waitFor(() => expect(screen.getByText("Ketä etsit?")).toBeTruthy());
       expect(screen.getByText("Arkaluonteiset tiedot")).toBeTruthy();
-      expect(screen.getByText("Englanninkielinen teksti on sitova; tämä on käännös.")).toBeTruthy();
-      await press(screen.getByLabelText("Annan Kuutti ry:lle luvan tallentaa, kenen seuraa etsin"));
+      expect(screen.getByText("Tämä on käännös. Englanninkielinen teksti on sitova.")).toBeTruthy();
+      await press(
+        screen.getByLabelText("Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja"),
+      );
       await flush();
       expect(server.consents.at(-1)).toEqual({ ...consented("special_category"), locale: "fi" });
     } finally {
@@ -1324,8 +1339,16 @@ describe("OnboardingScreen", () => {
   // The legal texts are written in English and Finnish: a Swedish phone reads
   // the English, which binds, so nothing there is a translation (#208).
   it.each([
-    ["en-US", "Whom are you looking for?", "I consent to Kuutti ry storing whom I seek"],
-    ["sv-FI", "Vem söker du?", "Jag samtycker till att Kuutti ry lagrar vem jag söker"],
+    [
+      "en-US",
+      "Who are you looking for?",
+      "I agree to Kuutti ry processing these sensitive answers",
+    ],
+    [
+      "sv-FI",
+      "Vem söker du?",
+      "Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna",
+    ],
   ])(
     "asks a %s phone for the sensitive answers' consent in the English text itself, and calls nothing a translation",
     async (tag, question, allow) => {
@@ -1444,9 +1467,9 @@ describe("OnboardingScreen", () => {
     );
     server.seeks = null;
     await show(<OnboardingScreen />);
-    await waitFor(() => expect(screen.getByText("Whom are you looking for?")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
     await press(row("Men"));
-    await press(screen.getByLabelText("I consent to Kuutti ry storing whom I seek"));
+    await press(screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers"));
     await press(screen.getByRole("button", { name: "Continue" }));
     await flush();
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
@@ -1458,7 +1481,7 @@ describe("OnboardingScreen", () => {
     allAnswered(server);
     server.seeks = null;
     await show(<OnboardingScreen />);
-    await waitFor(() => expect(screen.getByText("Whom are you looking for?")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
     await press(row("Men"));
     // Taken back on another device while the step was open (ADR-010 §16).
     server.consents = server.consents.map((c) =>
@@ -1472,7 +1495,7 @@ describe("OnboardingScreen", () => {
     expect(server.seeks).toBeNull();
     // The status was read again, so the switch can be given once more.
     server.seeksRefused = false;
-    await press(screen.getByLabelText("I consent to Kuutti ry storing whom I seek"));
+    await press(screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers"));
     await press(screen.getByRole("button", { name: "Continue" }));
     await flush();
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
@@ -1622,7 +1645,7 @@ describe("OnboardingScreen", () => {
     await flush();
     await press(screen.getByRole("button", { name: "Continue" }));
     await flush();
-    await waitFor(() => expect(screen.getByText("What ages?")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("What age range?")).toBeTruthy());
     expect(server.home?.showArea).toBe(true);
     // Once: the screen took it, and another run goes on from what the account has.
     expect(takeSavedHome()).toBeNull();
@@ -1644,9 +1667,9 @@ describe("OnboardingScreen", () => {
       );
       server.seeks = null;
       await show(<OnboardingScreen />);
-      await waitFor(() => expect(screen.getByText("Whom are you looking for?")).toBeTruthy());
+      await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
       await press(row("Men"));
-      await press(screen.getByLabelText("I consent to Kuutti ry storing whom I seek"));
+      await press(screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers"));
       await press(screen.getByRole("button", { name: "Continue" }));
       await flush();
       await waitFor(() =>
@@ -1672,9 +1695,9 @@ describe("OnboardingScreen", () => {
       );
       server.seeks = null;
       await show(<OnboardingScreen />);
-      await waitFor(() => expect(screen.getByText("Whom are you looking for?")).toBeTruthy());
+      await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
       await press(row("Men"));
-      await press(screen.getByLabelText("I consent to Kuutti ry storing whom I seek"));
+      await press(screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers"));
       await press(screen.getByRole("button", { name: "Continue" }));
       await flush();
       await waitFor(() =>
@@ -1727,9 +1750,9 @@ describe("OnboardingScreen", () => {
       );
       server.seeks = null;
       await show(<OnboardingScreen />);
-      await waitFor(() => expect(screen.getByText("Whom are you looking for?")).toBeTruthy());
+      await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
       await press(row("Men"));
-      await press(screen.getByLabelText("I consent to Kuutti ry storing whom I seek"));
+      await press(screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers"));
       await press(screen.getByRole("button", { name: "Continue" }));
       await flush();
       await waitFor(() =>
@@ -1848,9 +1871,9 @@ describe("OnboardingScreen", () => {
       );
       server.seeks = null;
       await show(<OnboardingScreen />);
-      await waitFor(() => expect(screen.getByText("Whom are you looking for?")).toBeTruthy());
+      await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
       await press(row("Men"));
-      await press(screen.getByLabelText("I consent to Kuutti ry storing whom I seek"));
+      await press(screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers"));
       await press(screen.getByRole("button", { name: "Continue" }));
       await flush();
       const headline = await waitFor(() => screen.getByRole("heading", { name: "Profile ready!" }));
@@ -1866,8 +1889,8 @@ describe("OnboardingScreen", () => {
   });
 
   describe("the seeks step and a stored answer (#542)", () => {
-    const TITLE = "Whom are you looking for?";
-    const CONSENT = "I consent to Kuutti ry storing whom I seek";
+    const TITLE = "Who are you looking for?";
+    const CONSENT = "I agree to Kuutti ry processing these sensitive answers";
     const selected = checked;
     const continueDisabled = () =>
       screen.getByRole("button", { name: "Continue" }).props.accessibilityState?.disabled;
@@ -2030,7 +2053,9 @@ describe("OnboardingScreen", () => {
     const api = failingUntilOk("/onboarding");
     await show(<OnboardingScreen />);
     await waitFor(() => expect(screen.getByText(FAILED_TO_LOAD)).toBeTruthy());
-    expect(screen.getByText("Kumpa's server had a problem. Try again in a moment.")).toBeTruthy();
+    expect(
+      screen.getByText("There’s a problem with Kumpa’s server. Try again in a moment."),
+    ).toBeTruthy();
     api.ok();
     await press(screen.getByRole("button", { name: "Try again" }));
     await flush();
@@ -2056,7 +2081,7 @@ describe("OnboardingScreen", () => {
 
   describe("the home (#514, ADR-061)", () => {
     const EXPLAIN =
-      "Your postal code tells Kumpa how far people are. Others see a town or your area by name, never the digits.";
+      "Kumpa uses your postal code to work out how far away people live. Others see your town or area by name. Your postal code stays private.";
     const NOT_FOUND = "We can't find that code. Choose the nearest area from the list.";
     const homeCalls = (calls: ReturnType<typeof fakeApi>["calls"]) =>
       calls.filter((c) => c.path === "/account/home");
@@ -2329,7 +2354,13 @@ describe("OnboardingScreen", () => {
     });
 
     it.each([
-      ["fi-FI", "Missä asut?", "Postinumero", "0 0 5 3 0, Kallio", "Mitä korttisi näyttää?"],
+      [
+        "fi-FI",
+        "Missä asut?",
+        "Postinumero",
+        "0 0 5 3 0, Kallio",
+        "Mitä haluat näyttää kortillasi?",
+      ],
       ["sv-FI", "Var bor du?", "Postnummer", "0 0 5 3 0, Berghäll", "Vad ska ditt kort visa?"],
     ])("speaks %s", async (tag, title, label, area, choice) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
@@ -2358,7 +2389,11 @@ describe("OnboardingScreen", () => {
     await press(row("Non-binary"));
     await press(screen.getByRole("button", { name: "Continue" }));
     await flush();
-    await waitFor(() => expect(screen.getByText("A word for it, if you like")).toBeTruthy());
+    await waitFor(() =>
+      expect(
+        screen.getByText("Would you like to describe your gender in more detail?"),
+      ).toBeTruthy(),
+    );
     const continueDisabled = () =>
       screen.getByRole("button", { name: "Continue" }).props.accessibilityState?.disabled;
     await press(row("Genderfluid"));
@@ -2366,7 +2401,7 @@ describe("OnboardingScreen", () => {
     await press(row("Genderfluid"));
     expect(continueDisabled()).toBe(true);
     await press(screen.getByRole("button", { name: "Skip" }));
-    await waitFor(() => expect(screen.getByText("Whom are you looking for?")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
     await press(row("Women"));
     expect(checked("Women")).toBe(true);
     await press(row("Women"));
@@ -2390,9 +2425,11 @@ describe("OnboardingScreen", () => {
       });
     }) as unknown as typeof fetch;
     await show(<OnboardingScreen />);
-    await waitFor(() => expect(screen.getByText("Whom are you looking for?")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
     expect(screen.getByText(/Update the app to continue/)).toBeTruthy();
-    expect(screen.queryByLabelText("I consent to Kuutti ry storing whom I seek")).toBeNull();
+    expect(
+      screen.queryByLabelText("I agree to Kuutti ry processing these sensitive answers"),
+    ).toBeNull();
     await press(row("Women"));
     expect(
       screen.getByRole("button", { name: "Continue" }).props.accessibilityState?.disabled,

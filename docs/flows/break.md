@@ -78,7 +78,7 @@ flowchart TB
 
 1. The person opens Settings with the gear on home, and the row "Your account", there while they are signed in.
 2. They choose "Take a break", between "I found someone" and "Delete my account".
-3. The app opens "Take a break from Kumpa", a screen of its own, with three lines: "Your profile leaves everybody's view. Nobody new sees you while you are away.", "You are signed out on every device, this one included." and "Your next bank login brings you back. Nothing is deleted and nothing is asked again, though meanwhile a like waiting for you can run out, and a quiet conversation moves to Archived." The button "Start the break" waits for the switch.
+3. The app opens "Take a break from Kumpa", a screen of its own, with three lines: "Your profile will be hidden from everyone while you’re away.", "You are signed out on every device, this one included." and "Sign in with your bank to end your break. Your profile and answers are saved. While you’re away, likes can expire and quiet conversations can move to Archived." The button "Start the break" waits for the switch.
 4. The person turns on "I understand what a break means", a switch whose words turn it too.
 5. They choose "Start the break". The app says "Starting your break…".
 6. The API checks that the account is active, a shadow-banned one alike, so that the break tells nobody of the ban, which only a moderator's notice tells its owner and a rule's never: it becomes active once onboarding has the answers and the consents matching needs, and an account still at the start has nothing to hide yet. It checks too that no other device started a break a moment earlier. Yes: 8. No: 7.
@@ -125,3 +125,4 @@ flowchart TB
 - 2026-11-16 (#208): research leaves the app, so a break and a return note nothing for it.
 - 2026-11-18 (#681): the star is the Later list, which Later puts people on: the person leaves it during a break and is back on it after.
 - 2026-11-19 (#681): opened again after a break, the signed-out app shows its first screen, with I already have an account, in the plain sign-in screen's place.
+- 2026-12-25 (#55): the screen explains who can see the profile during a break and how to come back.

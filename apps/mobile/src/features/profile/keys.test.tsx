@@ -200,8 +200,8 @@ describe("completenessText", () => {
     const t = await english();
     expect(completenessText(t, "display_name")).toBe("A name on the card");
     expect(completenessText(t, "photos")).toBe("At least 2 approved photos");
-    expect(completenessText(t, "seeks")).toBe("Whom you are looking for");
-    expect(completenessText(t, "age_window")).toBe("Your age window");
+    expect(completenessText(t, "seeks")).toBe("Who you’re looking for");
+    expect(completenessText(t, "age_window")).toBe("Your preferred age range");
     const texts = CompletenessItem.options.map((item) => completenessText(t, item));
     expect(new Set(texts).size).toBe(CompletenessItem.options.length);
   });

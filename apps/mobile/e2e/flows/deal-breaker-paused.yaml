@@ -43,11 +43,11 @@ name: Taking one's own answer back pauses the deal-breaker on it, and answering 
 # its screen, where one that says to share first opens the question (#581).
 - openLink: fi.kumpa://profile/seek
 - extendedWaitUntil:
-    visible: "These work both ways.*|Nämä toimivat molempiin suuntiin.*|De här gäller åt båda håll.*"
+    visible: "Your choices affect who you see and who sees you\\..*|Nämä toimivat molempiin suuntiin: ne ratkaisevat, keitä näet ja ketkä näkevät sinut\\..*|Dina svar avgör vilka du ser och vilka som ser dig\\..*"
     timeout: 15000
 - waitForAnimationToEnd
 - scrollUntilVisible:
-    element: "((Smoking|Tupakointi|Rökning), )?(Paused until you answer it yourself\\.|Tauolla, kunnes vastaat siihen itse\\.|Pausad tills du själv svarar på det\\.)"
+    element: "((Smoking|Tupakointi|Rökning), )?(Paused until you answer it yourself\\.|Raja ei ole käytössä, ennen kuin vastaat itse\\.|Pausad tills du själv svarar på frågan\\.)"
     direction: DOWN
     centerElement: true
     timeout: 60000
@@ -58,7 +58,7 @@ name: Taking one's own answer back pauses the deal-breaker on it, and answering 
       enabled: false
     timeout: 15000
 - waitForAnimationToEnd
-- assertVisible: "Paused until you answer it yourself\\.|Tauolla, kunnes vastaat siihen itse\\.|Pausad tills du själv svarar på det\\."
+- assertVisible: "Paused until you answer it yourself\\.|Raja ei ole käytössä, ennen kuin vastaat itse\\.|Pausad tills du själv svarar på frågan\\."
 # Only what stands: the other answers come back with her own.
 - assertNotVisible: "Regularly|Säännöllisesti|Regelbundet"
 
@@ -81,7 +81,7 @@ name: Taking one's own answer back pauses the deal-breaker on it, and answering 
     timeout: 15000
 # The screen reads the answers again as it comes back, a breath after it shows.
 - extendedWaitUntil:
-    notVisible: "Paused until you answer it yourself\\.|Tauolla, kunnes vastaat siihen itse\\.|Pausad tills du själv svarar på det\\."
+    notVisible: "Paused until you answer it yourself\\.|Raja ei ole käytössä, ennen kuin vastaat itse\\.|Pausad tills du själv svarar på frågan\\."
     timeout: 15000
 - waitForAnimationToEnd
 - assertVisible:

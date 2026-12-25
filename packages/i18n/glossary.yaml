@@ -1,9 +1,5 @@
-# Product vocabulary for `pnpm i18n:translate` and for human translators (#13, TD-17).
-# A term with a fi or sv value is fixed: translations must use exactly that word.
-# A term without one is explained by its definition only, and the translation
-# is left to the translator until a native reviewer fixes the word here.
-# The Finnish and Swedish product terms are a naming decision, not a lookup:
-# they are empty until the maintainers and a native speaker choose them.
+# App vocabulary (#55). Use the form the sentence needs. Keep button labels
+# consistent across screens, including when a message names a button.
 
 Kumpa:
   definition: The name of the app (the maintainer, 16/11/2026). A proper noun; never translated and never inflected in a message. In Finnish it stands in the nominative, or as the first part of a compound whose last part takes the case (Kumpa-sovellus, Kumpa-sovelluksessa, Kumpa-palvelin); otherwise turn the sentence or leave the name out. A genitive that leaves the name whole is fine, as Kumpa's in English and Kumpas in Swedish. The messages' descriptions, like the code, still call the project Kuutti.
@@ -17,40 +13,76 @@ Kuutti ry:
 
 home:
   definition: The one place a member says they live, given as a postal code and asked of everybody. The postal code is what they type; others see a name, a town or their area, never the digits. Not a word for the app's home screen, and not a word for a town or an area in general.
+  fi: Koti
+  sv: Bostadsort
 
 distance bands:
   definition: How far another person lives, always one of four words, nearest first - Nearby, Close, Around, Far. They stand alone on a card and on the buttons of a filter, and never mean a number of kilometres, which is a setting behind them. Far says only that; it must not read as a judgement of the person.
+  fi: Lähellä, Melko lähellä, Samoilla seuduilla, Kauempana
+  sv: I närheten, Ganska nära, I trakten, Längre bort
 
 queue:
   definition: The profiles a member meets, read one card at a time, as far as they like, and each day's record of it. It has no fixed size and it ends; there is no feed. The word should sound finite and calm.
+  # The title above the cards. In running text the queue is jono or kö.
+  fi: Ihmiset
+  sv: Profiler
 
 like:
   definition: Telling the app you would like to talk to someone. A noun and a verb in English; never a score, never a count shown to others.
+  fi: tykkäys, Tykkää
+  sv: gillning, Gilla
 
 pass:
   definition: Deciding not to talk to someone in this queue. Neutral and kind; it must not read as rejection or as a judgement of the other person.
+  fi: Ohita
+  sv: Hoppa över
 
 Later list:
   definition: The people a member chose Later on, to come back to them without a like or a pass (#681; until then a star put them there). Only the member sees it; a bookmark, never a rating or a super like. Its name is the same word as the card's Later button.
+  fi: Myöhemmin
+  sv: Senare
 
 flower:
   definition: A like that says a little more and comes first in the other person's queue, only so many a week (ADR-039). Its icon is a dandelion's seed head. Never a gift, a purchase or a super like; nobody buys one.
   fi: kukka
+  sv: blomma
 
 standing:
   definition: Whether a verified person is in good standing, suspended or banned. Used in moderation and account notices; formal, factual register.
+  fi: tilin tila
+  sv: kontostatus
 
 block:
   definition: One person's choice that they and another person are never shown to each other again, in either direction, even if either deletes their account and comes back (#84, ADR-030). Final; the other person is not told. A noun and a verb; a private choice, never an accusation or a punishment, so not a word for banning or rejecting.
+  fi: esto, Estä
+  sv: blockering, Blockera
 
 report:
   definition: Telling the moderators that something about another person is wrong, with a reason from a closed list (#84, ADR-030). Sending one also blocks that person. The reported person is never told who sent it. A noun and a verb; the same word wherever a person reports, from a card now and from a conversation later (#101), and the word staff use for it in the panel.
+  fi: ilmoitus, Ilmoita
+  sv: anmälan, Anmäl
 
 moderator:
   definition: A person of the association who reads reports and checks photos, and may warn, suspend or ban (ADR-024). A person, never "the system" or an algorithm; plain register, not a legal or police word.
+  fi: moderaattori
+  sv: moderator
 
 contact:
   definition: A way to reach a person outside the app that they keep in Settings, under Ways to reach you (#103) - a phone number, WhatsApp, Telegram, Instagram or Snapchat. Nobody sees one until its owner shares it in one conversation, and it disappears there when they stop sharing it, change or remove it, or the conversation ends. Not an address-book entry and not a social "connection"; sharing asks nothing back. The brand names stay as they are in every language.
+  fi: yhteystieto
+  sv: kontaktuppgift
 
 end a conversation:
   definition: Either person's choice to close a conversation for both of them (#351, the unmatch of #101). Nobody can write in it again, nobody is blocked, and either can still report it for a while. Neither person is told who ended it or how. Plain and calm; not a word for rejecting, breaking up or blocking, and not "unmatch".
+  fi: Lopeta keskustelu
+  sv: Avsluta samtalet
+
+match:
+  definition: Two people have both liked each other and can start a conversation.
+  fi: mätsi
+  sv: matchning
+
+bank ID:
+  definition: What people use to identify themselves with a Finnish bank.
+  fi: pankkitunnukset
+  sv: bankkoder

@@ -9,7 +9,7 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 - runFlow: ../common/sign-in.yaml
 - openLink: fi.kumpa://profile
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunderna)(, .*)?"
+    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
     timeout: 15000
 # A row is one button named by its title, and how far it is filled its value,
 # which Android joins to the name after a comma (#239). What it holds is its
@@ -33,7 +33,7 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     timeout: 60000
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunderna)(, .*)?"
+    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
     timeout: 15000
 - waitForAnimationToEnd
 
@@ -57,7 +57,7 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 # the scroll, so it is in view however far the section was scrolled.
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunderna)(, .*)?"
+    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
     timeout: 15000
 # Exercise is at the card's end under Lifestyle, a chip heard with its question.
 - openLink: fi.kumpa://profile/card
@@ -79,7 +79,7 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 # back like any answer, and the card has no Exercise any more.
 - openLink: fi.kumpa://profile
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunderna)(, .*)?"
+    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
     timeout: 15000
 - waitForAnimationToEnd
 - tapOn: "(Lifestyle|Elämäntavat|Livsstil)(, .*)?"
@@ -92,14 +92,14 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     direction: DOWN
     centerElement: true
     timeout: 60000
-- tapOn: "Hide from your card: Exercise|Piilota kortiltasi: Liikunta|Dölj från ditt kort: Motion"
-- assertVisible: "Hidden from your card\\.|Piilotettu kortiltasi\\.|Dolt från ditt kort\\."
+- tapOn: "Hide from your card: Exercise|Piilota kortiltasi: Liikunta|Dölj på ditt kort: Motion"
+- assertVisible: "Hidden from your card\\.|Piilotettu kortiltasi\\.|Visas inte på ditt kort\\."
 - assertVisible:
     text: "Weekly|Viikoittain|Varje vecka"
     selected: true
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunderna)(, .*)?"
+    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
     timeout: 15000
 - openLink: fi.kumpa://profile/card
 - extendedWaitUntil:
@@ -117,7 +117,7 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 # Shown again from the same place, and back on the card.
 - openLink: fi.kumpa://profile
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunderna)(, .*)?"
+    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
     timeout: 15000
 - waitForAnimationToEnd
 - tapOn: "(Lifestyle|Elämäntavat|Livsstil)(, .*)?"
@@ -133,7 +133,7 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 - tapOn: "Show on your card: Exercise|Näytä kortillasi: Liikunta|Visa på ditt kort: Motion"
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunderna)(, .*)?"
+    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
     timeout: 15000
 - openLink: fi.kumpa://profile/card
 - extendedWaitUntil:
@@ -149,7 +149,7 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 # going back.
 - openLink: fi.kumpa://profile
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunderna)(, .*)?"
+    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
     timeout: 15000
 - waitForAnimationToEnd
 - tapOn: "(Lifestyle|Elämäntavat|Livsstil)(, .*)?"
@@ -168,7 +168,7 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     selected: false
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunderna)(, .*)?"
+    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
     timeout: 15000
 # Opened again, the section reads what was stored: nothing chosen.
 - waitForAnimationToEnd

@@ -44,7 +44,7 @@ const LINES = {
   allowed: "This phone shows Kumpa's notifications.",
   denied:
     "This phone does not show Kumpa's notifications. You can allow them in the phone's settings.",
-  undetermined: "This phone has not been asked yet whether Kumpa may notify it.",
+  undetermined: "Kumpa hasn’t asked for permission to send notifications on this phone yet.",
   unavailable: "This device cannot show Kumpa's notifications.",
 };
 

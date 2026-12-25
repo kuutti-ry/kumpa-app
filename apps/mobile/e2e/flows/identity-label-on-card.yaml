@@ -33,7 +33,7 @@ name: A label chosen after non-binary shows on the card after the gender
 - tapOn: "Non-binary|Muunsukupuolinen|Icke-binär"
 - tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
-    visible: "A word for it, if you like|Sana sille, jos haluat|Ett ord för det, om du vill"
+    visible: "Would you like to describe your gender in more detail\\?|Haluatko kuvailla sukupuoltasi tarkemmin\\?|Vill du beskriva din könsidentitet med ett ord\\?"
     timeout: 15000
 # Under the label's seven whole-width rows (#581), near the screen's bottom edge.
 - scrollUntilVisible:
@@ -48,7 +48,7 @@ name: A label chosen after non-binary shows on the card after the gender
 - assertVisible: "✓ Genderqueer"
 - tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
-    visible: "Whom are you looking for\\?|Ketä etsit\\?|Vem söker du\\?"
+    visible: "Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?"
     timeout: 15000
 
 - openLink: fi.kumpa://profile/card

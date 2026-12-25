@@ -10,7 +10,7 @@ name: Height takes one relation of its four buttons, kept by going back, and Eve
     visible: "✓ Everyone|✓ Kaikki|✓ Alla"
     timeout: 15000
 - waitForAnimationToEnd
-- assertNotVisible: "Also people who did not answer|Myös ne, jotka eivät vastanneet|Även de som inte svarade"
+- assertNotVisible: "Include people who skipped this question|Myös ne, jotka eivät vastanneet|Även de som inte har svarat"
 
 # One relation at a time: the second replaces the first, and those who did not
 # answer are let through until switched off.
@@ -19,12 +19,12 @@ name: Height takes one relation of its four buttons, kept by going back, and Eve
 - tapOn: "My height or taller|Yhtä pitkä tai pidempi|Lika lång eller längre"
 - assertVisible: "✓ My height or taller|✓ Yhtä pitkä tai pidempi|✓ Lika lång eller längre"
 - assertVisible: "Taller than me|Minua pidempi|Längre än jag"
-- assertVisible: "Also people who did not answer|Myös ne, jotka eivät vastanneet|Även de som inte svarade"
+- assertVisible: "Include people who skipped this question|Myös ne, jotka eivät vastanneet|Även de som inte har svarat"
 
 # Kept by going back: it is there when the screen opens again.
 - tapOn: "Back|Takaisin|Tillbaka"
 - extendedWaitUntil:
-    notVisible: "Also people who did not answer|Myös ne, jotka eivät vastanneet|Även de som inte svarade"
+    notVisible: "Include people who skipped this question|Myös ne, jotka eivät vastanneet|Även de som inte har svarat"
     timeout: 15000
 - openLink: fi.kumpa://profile/deal-breakers/height
 - extendedWaitUntil:
@@ -35,7 +35,7 @@ name: Height takes one relation of its four buttons, kept by going back, and Eve
 # Everyone takes it off, and going back, she is back as she began.
 - tapOn: "Everyone|Kaikki|Alla"
 - assertVisible: "✓ Everyone|✓ Kaikki|✓ Alla"
-- assertNotVisible: "Also people who did not answer|Myös ne, jotka eivät vastanneet|Även de som inte svarade"
+- assertNotVisible: "Include people who skipped this question|Myös ne, jotka eivät vastanneet|Även de som inte har svarat"
 - tapOn: "Back|Takaisin|Tillbaka"
 - extendedWaitUntil:
     notVisible: "Taller than me|Minua pidempi|Längre än jag"

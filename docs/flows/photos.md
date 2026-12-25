@@ -71,7 +71,7 @@ flowchart TB
 6. The app saves a copy of the picture, no larger than the size it uploads, without the camera and location data the original carried.
 7. The app sends the copy, saying "Uploading…" with the percent, or, when several were picked, "Uploading photo 1 of 3…" with the percent of that one. Each lands in the grid as its upload ends.
 8. Can the API use the picture, and is there room for it? It must be a JPEG, PNG or WebP it can read and not too large, the account must have fewer than `max_photos` photos, and the API must not be busy with too many photos at once. Yes: 10. No: 9.
-9. The app says why in words, such as "The photo is too large. Choose a smaller picture.", "This file is not a photo Kumpa can use. Choose a JPEG, PNG or WebP picture.", "You already have the maximum number of photos. Remove one to add another." or "Many photos are being processed right now. Try again in a moment."; anything else, "That did not go through. Try again." When several were picked, the rest are not sent, and those that landed before it stay. Nothing of the picture is kept: what a failure left in storage the API removes, and what even that misses the night sweeps (step 62). The flow ends here.
+9. The app says why in words, such as "The photo is too large. Choose a smaller picture.", "This file is not a photo Kumpa can use. Choose a JPEG, PNG or WebP picture.", "You already have the maximum number of photos. Remove one to add another." or "Many photos are being processed right now. Try again in a moment."; anything else, "That didn’t work. Try again." When several were picked, the rest are not sent, and those that landed before it stay. Nothing of the picture is kept: what a failure left in storage the API removes, and what even that misses the night sweeps (step 62). The flow ends here.
 10. The API makes three sizes of a clean copy (a small one for the grid, the card's, and the full size), with none of the original's metadata, and keeps no original.
 11. The API keeps the photo last in the person's order, seen by its owner only, and hands it to the automatic check at once: part 2.
 
@@ -132,7 +132,7 @@ flowchart TB
 19. What is the check sure of? Each hard group has two lines: from `photo_moderation_nudity_review` a person is asked and from `photo_moderation_nudity_reject` the check rejects, and likewise the pairs for violence, disturbing and hate. A face counts from `photo_moderation_face_threshold`, and a label the check does not know asks a person from `photo_moderation_label_threshold`. Swimwear, a bare chest, alcohol, a middle finger and the like never hold a photo back. One face and nothing flagged: 20. A hard label at or above its reject line, no face at all, or more than one face: 22. Unsure (a hard label between its two lines, a label it does not know, or faces found but none sure): 25. Where no automatic check is set up, every photo is unsure.
 20. The API approves the photo.
 21. The tile loses its hourglass and says nothing more: a photo that is through has no word of its own: part 4.
-22. The API rejects the photo itself, with a reason from a closed list and never a label's name: nudity, violence or weapons, "other" for something disturbing or hateful, no person ("Not accepted. A profile photo has to show you.") or several people ("Not accepted. A profile photo shows you alone.").
+22. The API rejects the photo itself, with a reason from a closed list and never a label's name: nudity, violence or weapons, "other" for something disturbing or hateful, no person ("Not accepted. A profile photo has to show you.") or several people ("Not accepted. Only you should appear in your profile photos.").
 23. When the usual lines were sure of a hard label, the API leaves a note of its kind and time, nothing of the picture; what only the closer look rejected leaves none. The night drops a note once it is older than the retention the code holds it to, and the notes go with the account; they are never shown in the admin panel, and the person reads them in plain words in their copy of their data. Nothing else follows from them: a ban stays a person's decision.
 24. The tile says why, such as "Not accepted. Photos with nudity cannot be used on Kumpa.", or "Not accepted" where there is no reason to give: part 3.
 25. The API queues the photo for a person.
@@ -169,7 +169,7 @@ flowchart TB
 28. Does the tile offer "Ask a person to look"? Only under the check's own rejection, never over a nudity label at or above `photo_moderation_nudity_no_appeal` (so no moderator is sent a picture the check was that sure of), and only once; a moderator's rejection, a take-down and the night's rejection offer none. Yes: 30. No: 29.
 29. The person removes the photo (step 59) and tries another. The flow ends here.
 30. The person chooses "Ask a person to look".
-31. The API puts the photo back in the queue, marked as appealed. A second ask is refused with "A person cannot be asked to look at this photo. Remove it and try another one."
+31. The API puts the photo back in the queue, marked as appealed. A second ask is refused with "You can’t request a moderator review for this photo. Remove it and try another one."
 32. The tile says "In review" under an hourglass again: part 6. If a moderator approves it, the check's note on it (step 23) goes and counts toward no closer look.
 
 ## Part 4: what an approved photo opens
@@ -214,7 +214,7 @@ flowchart TB
 35. "See your card", the eye at the top of "Your profile", opens "Your card" with the approved photos only, in the person's order, the main one first: one at a time, tapped through on either half ("Previous photo", "Next photo"), each with its caption and, where the setting asks, its automatic description under it. The rest of the card is [Profile](profile.md#part-3-the-card-as-others-see-it)'s.
 36. "Your photos" shows one tip at a time by the photos, under "A tip for your photos", when one applies: the API reads it from what the check saw in the approved photos (sunglasses, a mirror selfie, a tight crop, poor light, a blur, other people, and on the main photo a lot of skin or a fish), each against its `photo_tip_` line in `matching_config`, and suggests more photos below `photo_tip_photos_suggested`. A tip about the main photo is said once for that main photo, and a tip about every photo once for the photos there are, so a new order brings none back and a photo added or removed says it again; both are remembered on the phone, "Got it" or not. It is advice only and never holds a photo back.
 37. Does the profile have the approved photos a finished profile needs, a number the code fixes ([ADR-009](../adr/009-profile-and-card.md) §4; how many onboarding's photos step asks for is under [Onboarding's Open](onboarding.md#open)), and the rest of it done: a name, whom one seeks and the age window? Yes: 40. No: 38.
-38. "Your profile" lists what is missing under "Before your card can be shown", the approved photos among it, and so does "Your card" over the card; home's matching card says "Matching opens for finished profiles. Yours still lacks something." over the same lines, with "Your profile" on it.
+38. "Your profile" lists what is missing under "Before your card can be shown", the approved photos among it, and so does "Your card" over the card; home's matching card says "Complete your profile before you start matching." over the same lines, with "Your profile" on it.
 39. The person adds more photos (part 1) or waits for those in review. The flow ends here.
 40. Home's matching card asks again whenever home or the app comes to the front, so nothing waits for the night: "Your profile is finished. Matching has not opened yet." until an admin opens matching, then "Matching is open for you." with "See people" ([People on Kumpa](people-on-kuutti.md#part-1-what-home-shows)). "Your card" now says "This is what others see."
 41. Once matching is open, the card, with its approved photos only, comes into the People of whoever it fits, both ways, and into the Later list of whoever put the person there ([the queue](queue.md#part-2-a-card-and-its-decision), [the Later list](queue.md#part-4-the-later-list)): the photos one at a time, the main one first, each asked for only when it first comes to the front. The main photo is also the person's face in a conversation list ([Chat](chat.md)), and a row of the Later list shows the first approved photo the viewer was shown.
@@ -240,7 +240,7 @@ flowchart TB
     s52(["Reloads the order and asks to try the move again"])
     s53["Opens the photo full size and asks for that size"]
     s55(["Shows it full size, with its caption and automatic description"])
-    s56(["Says that is enough photos for today, until midnight"])
+    s56(["Explains the daily viewing limit and when photos are available again"])
     s58(["Shows each photo's automatic description under it, a choice kept on this phone"])
     s59["Asks Remove this photo? It cannot be brought back"]
   end
@@ -282,16 +282,16 @@ flowchart TB
 44. What does the person do? Give a photo a caption: 45. Change the order: 48. Open a photo: 53. Show the automatic descriptions: 57. Remove a photo: 59.
 45. "Add a caption", or the photo's present caption, opens "A caption for photo" and the photo's number: one line from a list ("Taken recently", "An old favourite", "Me in my element" and more), or "No caption"; the chosen line is marked in text.
 46. The API keeps the line's key, never words the person typed, so there is nothing to check.
-47. The tile shows the line; others read it under the photo on the card in their own language, and a screen reader says it with the photo. When it does not save, the app says "That did not go through. Try again." The flow ends here.
+47. The tile shows the line; others read it under the photo on the card in their own language, and a screen reader says it with the photo. When it does not save, the app says "That didn’t work. Try again." The flow ends here.
 48. The person holds a tile and drags it to its new place, or, with a screen reader or a switch, uses the tile's actions "Move earlier", "Move later" and "Make main photo", so a gesture is never the only way. Under reduced motion the tiles move without animation.
 49. The app moves the tile at once and sends the new order once, on the drop.
 50. Does the order name every photo once? Yes: 51. No, it was out of date: 52.
 51. The API keeps the order. The main photo is the first approved one in it (step 34), so a photo in review moved to the front becomes the main one only once it is approved. The flow ends here.
-52. The app reloads the order and says "The photo order was out of date, so it was reloaded. Try the move again." The flow ends here.
+52. The app reloads the order and says "The photo order has changed. Try moving the photo again." The flow ends here.
 53. The person taps a photo, heard as "Open photo" and its number; the app opens it full size and asks the API for that size, the one place the full size is asked for.
 54. Is the person within the day's `photo_fetches_per_day` for that size? Every size the app fetches counts, the grid's thumbs too, and the day turns at midnight in Finland ([ADR-008](../adr/008-exposure-budget-and-client-address.md)). Yes: 55. No: 56.
 55. The app shows the photo full size, with its caption, and with its automatic description when the setting asks; a screen reader hears the description after the caption in any case. "Back to your photos" returns to the grid. A photo that cannot be fetched for another reason says "The photo could not be shown." The flow ends here.
-56. The app says "That is enough photos for today. They load again after midnight.", under the full size or as the grid's notice when the thumbs run out. The flow ends here.
+56. The app says "You’ve reached today’s limit for viewing photos. You can see photos again after midnight.", under the full size or as the grid's notice when the thumbs run out. The flow ends here.
 57. In Settings, under "Appearance and language", the row "Photo descriptions" opens in place: "The description is automatic and can be wrong.", the switch "Show under photos", and under "Tell me about" three switches for what the descriptions say: "People and setting", "Face" and "Activity and objects". Closed, the row says "Shown under the photos" or "Not shown under the photos" ([Settings, consents and feedback](settings-and-feedback.md)). A person who uses a screen reader is told once, at the first launch with it on, that photos are read with a description, with "Got it" and "Open the setting", which opens Settings with this row open.
 58. The app shows the automatic description under each photo, on the person's own photos and on cards. The choices stay on the phone and are never sent. The flow ends here.
 59. The person chooses "Remove" on a tile, and the app asks "Remove this photo?": "It disappears from your profile at once and cannot be brought back."
@@ -366,7 +366,7 @@ flowchart TB
 75. The API rejects the photo with that reason and names the moderator on its review and in an audit row. A moderator's rejection leaves no note and offers no appeal. The panel says "Rejected" in the photo's place.
 76. The owner's grid says the reason in words, such as "Not accepted. Photos with children cannot be used on Kumpa.", the next time they open "Your photos". The flow ends here.
 77. The night's jobs reject the photo as not reviewed, naming nobody, with no appeal and no audit row; the moderators get no warning before. `photo_queue_reject_days` at 0 switches this off.
-78. The owner's grid says "Not accepted. Nobody reviewed this photo in time; you can add it again." The flow ends here.
+78. The owner's grid says "Not accepted. We didn’t review this photo in time. You can add it again." The flow ends here.
 
 ## Part 7: taking down an approved photo
 
@@ -419,7 +419,7 @@ flowchart TB
 85. The panel says "The photo is no longer approved: it was taken down meanwhile. Reload the page to see it as it is." or "The photo is gone: its owner removed it meanwhile." Nothing is written. The flow ends here.
 86. The API rejects the photo with that reason, keyed on its approved state, so of two decisions at once one is written, and names the moderator on its review and in an audit row. Nothing is deleted, and it is no sanction: the person's standing, their other photos and the check's notes stay as they are.
 87. The panel says "Taken down." in the photos' own line and shows the photo as it now stands: a person's page is read again, which is another look in the audit log, and a report's page takes the new state from the answer and is not read again. The completed take-down is not offered again while that page is being read. The flow ends here for the moderator.
-88. The owner's grid says the reason in words, such as "Not accepted. This photo does not fit Kumpa; try another one.", with no "Ask a person to look", the next time they open "Your photos"; nothing tells them sooner. The flow ends here.
+88. The owner's grid says the reason in words, such as "Not accepted. Try another photo.", with no "Ask a person to look", the next time they open "Your photos"; nothing tells them sooner. The flow ends here.
 89. From then on nobody else is given the photo, though a link handed out before works out its short while, and the card shows the person's other approved photos. Left with fewer approved photos than a finished profile needs, the person is shown to nobody and reads no queue until another photo is approved (step 37). The flow ends here.
 
 ## Where it lives
@@ -470,3 +470,4 @@ flowchart TB
 - 2026-11-18 (#681): Add a photo picks as many pictures as there is room for, sent one after another in the order picked, with which of how many is going; a tip about every photo is said once for the photos there are, so a new order brings none back.
 - 2026-11-19 (#681): a finished profile asks no words, so the approved photos open the card with the name, whom one seeks and the age window alone.
 - 2026-11-26 (#745): home's matching card lists what the profile lacks, as Your profile does, with the way there.
+- 2026-12-25 (#55): the app explains when the daily viewing limit resets and when a photo can be submitted again.

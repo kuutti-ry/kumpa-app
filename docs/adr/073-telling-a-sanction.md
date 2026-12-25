@@ -45,7 +45,7 @@ The panel has asked for a reason since #307: a closed list (harassment, misrepre
 - A moderator's decision now reaches an address the person confirmed. The mail names no reporter, no conversation and no other person, as the notice does not.
 - The bank login's refusal names its reason in the deep link, and the refusal's log line carries the reason's code; no note and no person reach either.
 - A rule's ban may hide a person for up to a week before it reads as Late on the list and the front page; past that it still stays until a moderator decides.
-- Today's English is the agent's; the Finnish and the Swedish are machine text, flagged for a native review (`pnpm i18n:review`).
+- The Finnish, English and Swedish statements use the app catalogues on `main` (#55).
 
 ## Open, the maintainer's
 

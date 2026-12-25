@@ -46,7 +46,7 @@ The issue's option A is that: a labelled entry on the sign-in screen, a code fro
 - **Everybody sees a lock on the sign-in screens.** It says what it is, and its screen sends anybody else back. Without the password nothing changes on the phone and nothing is sent but the tries.
 - **An iPhone keeps the mark through a reinstall**, as it keeps everything in its keychain: a phone turned once is still turned after the app is deleted and installed again. It says so on its first screen and leaves by the card; a build that names no test environment ignores the mark.
 - **A turned phone is production's in everything but its API.** Its errors land in production's Sentry project, told apart by the tag; its updates are production's; a push registers with staging's API under the same Expo project.
-- **The screens' words are in three languages**, the Finnish and the Swedish as machine drafts for the native review, like every new text (`.claude/rules/i18n.md`).
+- **The screens' words are in three languages** and ship from `main` (#55).
 - **What the simulator and the emulator showed** (iPhone 17 on iOS 27 and an Android 16 emulator, development builds, the mock bank, 2026-12-23). The lock stands in the corner of both screens; another password is refused in words and nothing turns; the placeholder turns the phone, the app starts again by itself with the card in the lock's place, and a persona signs in at the bank and is still signed in after the app is closed and opened; after the logout the card's button brings the lock back. At the largest text every control is reachable, the password wraps whole, and no word breaks inside (`apps/mobile/e2e/flows/reviewers-lock.yaml` walks the path on both platforms).
 
 ## Left out on purpose, and what would make it needed
@@ -66,13 +66,13 @@ The issue's option A is that: a labelled entry on the sign-in screen, a code fro
 2. The two parameters, `/kuutti/prod/review-password` and `/kuutti/staging/review-password` (§3; `docs/runbooks/rotation.md`, 18), and the restart that reads them.
 3. `EXPO_PUBLIC_REVIEW_API_URL` in the EAS environments `production` and `preview` (§9; `apps/mobile/README.md`).
 4. Apple's answer on whether this is a demo mode in the sense of 2.1(a), which needs approval before a submission, and the notes' text in both stores with the password in it (`docs/runbooks/store-review.md`).
-5. How production's API comes to carry the route: today a tag does not deploy it while Finnish texts await their review (ADR-049 §2).
+5. Deploy the API that carries the route to production through an approved release tag or the deploy button (ADR-049 §2 and §7).
 6. Whether the job that holds a change of the contract to the `main` it merges into joins the checks the ruleset requires (ADR-082, Open 1): until it does, a red one stops no merge (Consequences). Whether CI holds the contract at all was the question here until #807 answered it.
 7. The screen-reader walk of the lock, its screen and the card (`docs/accessibility-checklist.md`, Signing in), and a walk on a real iPhone and a real Android phone from a store build, with a real password, against staging and Telia's test bed. Nothing here has run outside a simulator, an emulator and the mock bank.
 
 ## Alternatives considered
 
-- **The staging build on the reviewed track** (#560's option C, and what was). It needs no change to the app and is a demo account in Apple's sense, not a demo mode. But the released build is then never the reviewed one, and a staging build shows the technical screen and machine-written texts.
+- **The staging build on the reviewed track** (#560's option C, and what was). It needs no change to the app and is a demo account in Apple's sense, not a demo mode. But the released build is then never the reviewed one, and a staging build shows the technical screen and preview language options.
 - **A reviewer's account in production** (option B). An account with no bank behind it, and a stranger among real people's profiles. Refused in #299.
 - **A second app or a second listing for reviewers.** Two apps to keep, and the stores review the one people install.
 - **The same password in the bundle, compared on the phone.** Anybody can read a bundle.

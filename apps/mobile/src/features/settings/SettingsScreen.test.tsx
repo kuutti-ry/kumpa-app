@@ -312,7 +312,13 @@ describe("the settings screen", () => {
       ["Theme", () => screen.queryByRole("switch", { name: "High contrast" })],
       ["Photo descriptions", () => screen.queryByRole("switch", { name: "Show under photos" })],
       ["Like and Pass", () => screen.queryByRole("radio", { name: "Left hand" })],
-      ["Notifications", () => screen.queryByText(/^A notification says that/)],
+      [
+        "Notifications",
+        () =>
+          screen.queryByText(
+            /^Notifications tell you about new messages, matches and announcements/,
+          ),
+      ],
       ["E-mail", () => screen.queryByLabelText("E-mail address")],
       ["Ways to reach you", () => screen.queryByLabelText("Your Instagram username")],
       ["Lock", () => screen.queryByRole("button", { name: "Set a passcode" })],
@@ -654,8 +660,8 @@ describe("the settings screen", () => {
         "fi-FI",
         "kiinni",
         [
-          ["Sähköposti", "Lisää sähköpostisi"],
-          ["Mistä sinut tavoittaa", "Lisää, mistä sinut tavoittaa"],
+          ["Sähköposti", "Lisää sähköpostiosoite"],
+          ["Mistä sinut tavoittaa", "Lisää yhteystieto"],
           ["Kutsut", "Tee kutsu"],
         ],
       ],
@@ -663,8 +669,8 @@ describe("the settings screen", () => {
         "sv-FI",
         "stängd",
         [
-          ["E-post", "Lägg till din e-post"],
-          ["Hur man når dig", "Lägg till hur man når dig"],
+          ["E-post", "Lägg till din e-postadress"],
+          ["Kontaktuppgifter", "Lägg till en kontaktuppgift"],
           ["Inbjudningar", "Skapa en inbjudan"],
         ],
       ],
@@ -950,7 +956,7 @@ describe("the lock's row (#418)", () => {
     expect(within(row("Lock")).getByText("Off")).toBeTruthy();
     await press(row("Lock"));
     expect(
-      screen.getByText("The lock stays on this phone, and logging out turns it off."),
+      screen.getByText("The lock only applies to this phone. Signing out turns it off."),
     ).toBeTruthy();
     expect(router.push).not.toHaveBeenCalled();
   });

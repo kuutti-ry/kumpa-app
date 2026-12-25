@@ -1,6 +1,6 @@
 # ADR-077: The anchored like: a like may name one part of the card
 
-- Status: proposed (#463, built as written here on the maintainer's decisions of 2026-11-26 in chat: a part picked by a tap, then Like or the flower; the ready line as the bio; a photo shown with a small copy of the person's own; stacked on #754's one-scroll card; the Finnish and Swedish words are machine drafts for the native review; accepting it is the maintainer's)
+- Status: proposed (#463, built as written here on the maintainer's decisions of 2026-11-26 in chat: a part picked by a tap, then Like or the flower; the ready line as the bio; a photo shown with a small copy of the person's own; stacked on #754's one-scroll card; accepting it is the maintainer's)
 - Date: 2026-11-26
 - Follows: TD-12 (what a decision on a card is), TD-6 (what a verified stranger learns before a match), TD-7 (what erasure removes), ADR-062 (one queue: a decision and its revisions until the day ends, §13 a day's entries kept a year), ADR-037 (the liked-you card), ADR-039 (the fish, a like with a mark), ADR-038 (the match, and its like final), ADR-031 (the conversation as the match's record), ADR-033 (the opener rules), ADR-064 (the Later list), ADR-007 (erasure and the export), ADR-008 (who is signed a photo), CLAUDE.md's Product constraints, issues #463 and #754
 
@@ -29,7 +29,7 @@ What this must not become: a comment, which row 464 refuses (a like carries no t
 - A part is a reference, so it shows nothing its owner has since taken off the card, and nothing stays of it once the owner is erased.
 - Installed store builds of 0.127.0 read `QueueEntry` and `ConversationDetail` without `.strict()`, so the two new keys are dropped there without an error; they send no part and show none. No opt-in like #745's `later` is needed.
 - The round decision buttons keep their words, and the line naming the part floats above them, rather than a button's own words changing.
-- A part's words are the app's: "Liked your photo", "Liked your answer to: {prompt}". The Finnish and Swedish are machine drafts until the native review.
+- A part's words are the app's: "Liked your photo", "Liked your answer to: {prompt}". All three languages ship from `main` (#55).
 
 ## Open, the maintainer's
 
@@ -48,4 +48,5 @@ What this must not become: a comment, which row 464 refuses (a like carries no t
 
 ## History
 
+- 2026-12-25 (#55). The same catalogue workflow applies to anchored likes as to other app text.
 - 2026-11-26 (#463): written and built as above, stacked on #754.

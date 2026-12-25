@@ -132,7 +132,7 @@ describe("error envelope for what Hono itself throws", () => {
   // HTTPException: each status that has a catalogue code keeps it, any other is
   // the generic http_error, and the status itself passes through.
   test.each([
-    [415, "unsupported_media_type", "The request body is not in a form the API accepts."],
+    [415, "unsupported_media_type", "Kumpa doesn’t support this file or data format."],
     [401, "unauthenticated", "Sign in to continue."],
     [413, "payload_too_large", "The request is too large."],
     [405, "http_error", "The request failed."],

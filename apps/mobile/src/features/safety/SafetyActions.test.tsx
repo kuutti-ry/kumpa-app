@@ -30,7 +30,7 @@ const ALSO_BLOCKS =
 const BLOCKED = "Blocked.";
 const THANKS = "Thank you. A moderator will look at it.";
 const CAP =
-  "That is enough reports for today. You can still block this person, but then you cannot report them later.";
+  "You’ve reached today’s reporting limit. You can still block this person, but you won’t be able to report them later if you do.";
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const refusal = (code: string, status: number) =>
@@ -96,8 +96,8 @@ const PHOTOS: readonly ReportPhoto[] = [
     text: "Photo 2 of 2. A summer day",
   },
 ];
-const QUESTION = "Is it about one photo?";
-/** The options of Is it about one photo?, as a screen reader hears them, in order. */
+const QUESTION = "Is your report about a specific photo?";
+/** The options of Is your report about a specific photo?, as a screen reader hears them, in order. */
 const photoChoices = () =>
   within(screen.getByLabelText(QUESTION))
     .getAllByRole("radio")
@@ -407,8 +407,8 @@ describe("SafetyActions", () => {
     // After the reasons, a question of its own, heard with each of its options.
     expect(screen.getByRole("heading", { name: QUESTION })).toBeTruthy();
     expect(screen.getByLabelText(QUESTION).props.accessibilityRole).toBe("radiogroup");
-    expect(photoChoices()).toEqual(["✓ Not one photo", "Photo 1 of 2", SECOND_HEARD]);
-    expect(checked("✓ Not one photo")).toBe(true);
+    expect(photoChoices()).toEqual(["✓ No specific photo", "Photo 1 of 2", SECOND_HEARD]);
+    expect(checked("✓ No specific photo")).toBe(true);
     // Seen beside each picture: its place and its caption, the check's words left to the label.
     expect(screen.getByText("Photo 2 of 2. A summer day")).toBeTruthy();
     // The pictures are the ones the card painted, from the phone's cache: nothing is asked of the API.
@@ -416,7 +416,7 @@ describe("SafetyActions", () => {
     expect(globalThis.fetch).not.toHaveBeenCalled();
     noProblems();
     await press(SECOND_HEARD, "radio");
-    expect(photoChoices()).toEqual(["Not one photo", "Photo 1 of 2", `✓ ${SECOND_HEARD}`]);
+    expect(photoChoices()).toEqual(["No specific photo", "Photo 1 of 2", `✓ ${SECOND_HEARD}`]);
     expect(checked(`✓ ${SECOND_HEARD}`)).toBe(true);
     expect(screen.getByText("✓ Photo 2 of 2. A summer day")).toBeTruthy();
     // The photo is an addition: a reason is still needed.
@@ -436,8 +436,8 @@ describe("SafetyActions", () => {
     await press("Report and block");
     await press("Photo 1 of 2", "radio");
     expect(checked("✓ Photo 1 of 2")).toBe(true);
-    await press("Not one photo", "radio");
-    expect(checked("✓ Not one photo")).toBe(true);
+    await press("No specific photo", "radio");
+    expect(checked("✓ No specific photo")).toBe(true);
     await press("Harassing, threatening or hateful", "radio");
     await press("Send report");
     await waitFor(() => expect(sent).toHaveLength(1));
@@ -454,7 +454,7 @@ describe("SafetyActions", () => {
     await press(SECOND_HEARD, "radio");
     await press("Something else", "radio");
     await press("Send report");
-    expect(await screen.findByText("That did not go through. Try again.")).toBeTruthy();
+    expect(await screen.findByText("That didn’t work. Try again.")).toBeTruthy();
     expect(checked(`✓ ${SECOND_HEARD}`)).toBe(true);
     // Every option waits while a report is on its way, the photos' too.
     answer = () => new Promise<Response>(() => undefined);
@@ -482,7 +482,7 @@ describe("SafetyActions", () => {
     await press("Cancel");
     await press("Block or report");
     await press("Report and block");
-    expect(photoChoices()).toEqual(["✓ Not one photo", "Photo 1 of 2", SECOND_HEARD]);
+    expect(photoChoices()).toEqual(["✓ No specific photo", "Photo 1 of 2", SECOND_HEARD]);
   });
 
   it("asks about no photo on a card without photos (#476)", async () => {
@@ -553,7 +553,7 @@ describe("SafetyActions", () => {
     await press("Seems automated, or collects people's details", "radio");
     await type("Sent the same opener to my friend.");
     await press("Send report");
-    expect(await screen.findByText("That did not go through. Try again.")).toBeTruthy();
+    expect(await screen.findByText("That didn’t work. Try again.")).toBeTruthy();
     expect(
       screen.getByRole("radio", { name: "✓ Seems automated, or collects people's details" }),
     ).toBeTruthy();
@@ -563,7 +563,7 @@ describe("SafetyActions", () => {
     // A 429 that is not the day's reports is no cap to explain: a failure like another.
     answer = () => refusal("rate_limited", 429);
     await press("Send report");
-    expect(screen.getByText("That did not go through. Try again.")).toBeTruthy();
+    expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy();
     expect(screen.queryByText(/enough reports for today/)).toBeNull();
     // Cancel forgets it all: the next report starts empty.
     await press("Cancel");
@@ -571,7 +571,7 @@ describe("SafetyActions", () => {
     await press("Report and block");
     expect(screen.queryByRole("radio", { name: /✓/ })).toBeNull();
     expect(screen.getByLabelText(NOTE_LABEL).props.value).toBe("");
-    expect(screen.queryByText("That did not go through. Try again.")).toBeNull();
+    expect(screen.queryByText("That didn’t work. Try again.")).toBeNull();
   });
 
   it.each([
@@ -646,7 +646,7 @@ describe("SafetyActions", () => {
       land(refusal("internal_error", 500));
       await new Promise<void>((resolve) => setTimeout(resolve, 20));
     });
-    expect(screen.getByText("That did not go through. Try again.")).toBeTruthy();
+    expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy();
     expect(screen.getByRole("radio", { name: "✓ May be under 18" })).toBeTruthy();
     expect(screen.getByLabelText(NOTE_LABEL).props.value).toBe("Says she is in year nine.");
     expect(disabled("Send report")).toBe(false);
@@ -761,8 +761,8 @@ describe("SafetyActions", () => {
       reason: "Jokin muu",
       send: "Lähetä ilmoitus",
       finish: "Valmis",
-      told: "Ette näe toisianne täällä enää, vaikka jompikumpi teistä poistaisi tilinsä ja palaisi. Estoa ei voi perua. Hänelle ei kerrota, kuka ilmoitti.",
-      thanks: "Kiitos. Moderaattori katsoo ilmoituksen.",
+      told: "Ette enää näe toisianne täällä, vaikka jompikumpi poistaisi tilinsä ja palaisi. Estoa ei voi perua. Toiselle ei kerrota, kuka teki ilmoituksen.",
+      thanks: "Kiitos. Moderaattori käsittelee ilmoituksesi.",
       blocked: "Estetty.",
     },
     {
@@ -773,7 +773,7 @@ describe("SafetyActions", () => {
       reason: "Något annat",
       send: "Skicka anmälan",
       finish: "Klar",
-      told: "Ni ser inte varandra här igen, även om någon av er raderar sitt konto och kommer tillbaka. En blockering kan inte ångras. Personen får inte veta vem som anmälde.",
+      told: "Ni kommer inte att se varandra här igen, även om någon av er tar bort sitt konto och kommer tillbaka. Du kan inte ångra en blockering. Personen får inte veta vem som gjorde anmälan.",
       thanks: "Tack. En moderator tittar på anmälan.",
       blocked: "Blockerad.",
     },
@@ -901,7 +901,7 @@ describe("ConversationActions", () => {
     expect(screen.queryByText(ALSO_BLOCKS)).toBeNull();
     // Points at nothing: a photo is pointed at from its own screen (#476).
     expect(screen.queryByText(POINTS)).toBeNull();
-    expect(screen.queryByText("Is it about one photo?")).toBeNull();
+    expect(screen.queryByText("Is your report about a specific photo?")).toBeNull();
     await press("Harassing, threatening or hateful", "radio");
     await type("  Uhkaili.  ");
     noProblems();
@@ -949,12 +949,12 @@ describe("ConversationActions", () => {
     expect(screen.getByText("End this conversation?")).toBeTruthy();
     expect(
       screen.getByText(
-        "Neither of you can write in it any more. It stays in the archive for both of you, and nobody is told who ended it. Nobody is blocked, and either of you can still report it for a while.",
+        "The conversation will move to Archived for both of you. You can still read it, but neither of you can send messages. Kumpa won’t say who ended it. Nobody is blocked, and you can both still report the conversation for a while.",
       ),
     ).toBeTruthy();
     expect(unmatch).not.toHaveBeenCalled();
     await press("End conversation");
-    expect(screen.getByText("That did not go through. Try again.")).toBeTruthy();
+    expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy();
     expect(onDone).not.toHaveBeenCalled();
     await press("End conversation");
     expect(unmatch).toHaveBeenCalledTimes(2);
@@ -1011,7 +1011,7 @@ describe("ConversationActions", () => {
     await type("Kept writing after I said no.");
     await press("Send report");
     // No promise about this conversation, whose window may close first.
-    const limited = "That is enough for today. You can try again after midnight.";
+    const limited = "You’ve reached today’s limit. Try again after midnight.";
     expect(screen.getByText(limited)).toBeTruthy();
     expect(screen.queryByText(CAP)).toBeNull();
     expect(screen.queryByRole("button", { name: "Block" })).toBeNull();
@@ -1115,15 +1115,15 @@ describe("ConversationActions", () => {
       "fi-FI",
       "Lisää",
       "Ilmoita ja estä",
-      "Keskustelu päättyy teiltä molemmilta, ettekä näe toisianne täällä enää, vaikka jompikumpi teistä poistaisi tilinsä ja palaisi. Estoa ei voi perua. Hänelle ei kerrota, kuka ilmoitti.",
-      "Ette näe toisianne täällä enää, vaikka jompikumpi teistä poistaisi tilinsä ja palaisi. Estoa ei voi perua. Hänelle ei kerrota, kuka ilmoitti.",
+      "Keskustelu päättyy molemmilta. Ette enää näe toisianne täällä, vaikka jompikumpi poistaisi tilinsä ja palaisi. Estoa ei voi perua. Toiselle ei kerrota, kuka teki ilmoituksen.",
+      "Ette enää näe toisianne täällä, vaikka jompikumpi poistaisi tilinsä ja palaisi. Estoa ei voi perua. Toiselle ei kerrota, kuka teki ilmoituksen.",
     ],
     [
       "sv-FI",
       "Mer",
       "Anmäl och blockera",
-      "Samtalet avslutas för er båda, och ni ser inte varandra här igen, även om någon av er raderar sitt konto och kommer tillbaka. En blockering kan inte ångras. Personen får inte veta vem som anmälde.",
-      "Ni ser inte varandra här igen, även om någon av er raderar sitt konto och kommer tillbaka. En blockering kan inte ångras. Personen får inte veta vem som anmälde.",
+      "Samtalet avslutas för er båda. Ni kommer inte att se varandra här igen, även om någon av er tar bort sitt konto och kommer tillbaka. Du kan inte ångra en blockering. Personen får inte veta vem som gjorde anmälan.",
+      "Ni kommer inte att se varandra här igen, även om någon av er tar bort sitt konto och kommer tillbaka. Du kan inte ångra en blockering. Personen får inte veta vem som gjorde anmälan.",
     ],
   ])(
     "says in %s who is told before a report goes, the end said while there is one to come (#581)",
@@ -1150,7 +1150,7 @@ describe("ConversationActions", () => {
 // saying first that the report points the moderators to the photo, then the
 // copy and the block as from More, and the report names the photo's place.
 
-const LIMITED = "That is enough for today. You can try again after midnight.";
+const LIMITED = "You’ve reached today’s limit. Try again after midnight.";
 const LATE = "This conversation can no longer be reported.";
 
 function PhotoHost({
@@ -1198,7 +1198,7 @@ describe("ConversationPhotoReport", () => {
     // Straight to the report: no choice before it, and no photo to choose.
     expect(screen.queryByRole("button", { name: "End conversation" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Block" })).toBeNull();
-    expect(screen.queryByText("Is it about one photo?")).toBeNull();
+    expect(screen.queryByText("Is your report about a specific photo?")).toBeNull();
     noProblems();
     await press("Harassing, threatening or hateful", "radio");
     await type("  Lähetti tämän pyytämättä.  ");
@@ -1304,7 +1304,7 @@ describe("ConversationPhotoReport", () => {
       release(refusal("internal_error", 500));
       await new Promise<void>((resolve) => setTimeout(resolve, 20));
     });
-    expect(await screen.findByText("That did not go through. Try again.")).toBeTruthy();
+    expect(await screen.findByText("That didn’t work. Try again.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Report this photo" })).toBeNull();
   });
 

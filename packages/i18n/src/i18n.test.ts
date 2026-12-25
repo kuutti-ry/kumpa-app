@@ -79,11 +79,10 @@ describe("locale resolution", () => {
     expect(() => resolveLocale(["fi"], [])).toThrow(/at least one/);
   });
 
-  it("offers only the released languages where it is told to: Swedish waits for its reviewer", () => {
-    expect(RELEASED_LOCALES).toEqual(["en", "fi"]);
-    expect(resolveLocale(["sv-FI", "fi-FI"], RELEASED_LOCALES)).toBe("fi");
-    expect(resolveLocale(["sv-FI"], RELEASED_LOCALES)).toBe("en");
-    expect(resolveLocale(["sv-FI"])).toBe("sv");
+  it("uses the first supported language on a phone, including Swedish in production", () => {
+    expect(resolveLocale(["sv-FI", "fi-FI"], RELEASED_LOCALES)).toBe("sv");
+    expect(resolveLocale(["ru", "fi-FI"], RELEASED_LOCALES)).toBe("fi");
+    expect(resolveLocale(["ar"], RELEASED_LOCALES)).toBe("en");
   });
 
   it("reads Accept-Language by weight and drops q=0 and the wildcard", () => {
