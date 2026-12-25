@@ -115,7 +115,7 @@ Sentry receives errors from the API and the app with the request data and the us
 | a name, a display name, an age, an area, a screenshot | none | not identifiers. Display names are not unique, and the panel has no search by design (`.claude/rules/admin.md`). A stored photo is a re-encoded file, so a screenshot matches nothing. Ask for one of the identifiers above |
 | a phone number, an IP address, a device id | none | no search by any of them: a phone number is held only as a contact a person stored, and a device id and an address not at all; for addresses, say only what step 4 allows |
 
-The maintainer looks up, from their own machine, never in a shell on the box: a shell session streams what is typed to `/kuutti/ssm-sessions` (`infra/README.md`). Sign in first: `pnpm aws:login`. The port forward is the one `infra/scripts/db-app-role.sh` opens:
+The maintainer looks up, from their own machine, never in a shell on the box: a shell session streams what is typed to `/kuutti/ssm-sessions` (`infra/README.md`). Sign in first: `pnpm aws:login`, then `export AWS_PROFILE=kuutti-admin`. The port forward is the one `infra/scripts/db-app-role.sh` opens:
 
 ```sh
 cd infra/envs/prod && tofu init -lockfile=readonly

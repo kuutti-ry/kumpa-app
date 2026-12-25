@@ -75,6 +75,8 @@ This is the only human login from here on. Root is used again only for billing, 
 8. Sign out of root.
 9. In the mailbox, open "Invitation to join IAM Identity Center", Accept invitation, set the user's password (another password-manager entry, `kuutti Identity Center`), and register the hardware key as MFA when prompted. Sign in to the access portal; it shows the `kuutti` account with the `AdministratorAccess` role. Choose the role link once to confirm the console opens.
 
+**A second person** (ADR-001, #192), by somebody of the group, with that person in the room: Users, Add user; username of their choice, their own address at the association; Send an email with password setup instructions; group `admins`; Add user. They accept the invitation, set their own password and register an MFA device at the first sign-in, then a second one. Then `pnpm aws:login` on their computer. When somebody leaves: Users, the user, Disable, then Active sessions, Delete; a level already open lasts until its session ends (eight hours at most).
+
 ## 6. The terminal
 
 In your own terminal, never in an agent session. One command does the whole section:
@@ -84,15 +86,15 @@ brew install awscli opentofu && brew install --cask session-manager-plugin
 pnpm aws:login
 ```
 
-The first run writes the SSO profile (`[sso-session kuutti]`, `[profile kuutti]` and `[default]` in `~/.aws/config`, start URL `https://d-99674f16c9.awsapps.com/start`, account `438298963814`, role `AdministratorAccess`, region `eu-central-1`), opens the browser for the access-portal sign-in, then prints the identity and the root check:
+The first run writes the SSO profiles (`[sso-session kuutti]`, `[default]` with the role `Read`, `[profile kuutti-operate]` with `Operate` and `[profile kuutti-admin]` with `AdministratorAccess` in `~/.aws/config`, start URL `https://d-99674f16c9.awsapps.com/start`, account `438298963814`, region `eu-central-1`), opens the browser for the access-portal sign-in, then prints the identity and the root check:
 
 ```
-signed in as arn:aws:sts::438298963814:assumed-role/AWSReservedSSO_AdministratorAccess_.../maintainer
+signed in as arn:aws:sts::438298963814:assumed-role/AWSReservedSSO_Read_.../maintainer
 ```
 
 It also runs the root checks of section 2 and warns only if root has no MFA or has an access key.
 
-Later runs only sign in again when the eight-hour session has expired. Because `[default]` is the SSO profile, `aws` and `tofu` need no `AWS_PROFILE` in any shell. For a bare `aws-login` on the PATH: `ln -s ~/WebstormProjects/kuutti/infra/scripts/aws-login /opt/homebrew/bin/aws-login`. No file under `~/.aws` ever contains a long-lived credential.
+Later runs only sign in again when the eight-hour session has expired. Because `[default]` is an SSO profile, `aws` and `tofu` read without an `AWS_PROFILE`; what changes something names one (`infra/README.md`, Tools). `Read` and `Operate` exist once the bootstrap has been applied, so the very first apply runs as `AWS_PROFILE=kuutti-admin`. For a bare `aws-login` on the PATH: `ln -s ~/WebstormProjects/kuutti/infra/scripts/aws-login /opt/homebrew/bin/aws-login`. No file under `~/.aws` ever contains a long-lived credential.
 
 ## 7. Hand over to the code
 
@@ -106,5 +108,5 @@ Everything from here is in `infra/README.md`, Bootstrap, run once: fill `infra/b
 - [ ] Root: two MFA devices, zero access keys, sign-in asks for the key
 - [ ] Alternate contacts set to the three plus-addresses
 - [ ] Receive CloudWatch Billing Alerts ticked
-- [ ] Identity Center in eu-central-1, user `maintainer` in group `admins` with `AdministratorAccess`, MFA required every sign-in
+- [ ] Identity Center in eu-central-1, user `maintainer` in group `admins`, the group assigned `AdministratorAccess` and, after the bootstrap, `Read` and `Operate`, no level assigned to a user by itself, MFA required every sign-in
 - [ ] `aws sts get-caller-identity` works from profile `kuutti`; account summary shows MFA 1, access keys 0

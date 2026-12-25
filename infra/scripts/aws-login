@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # aws-login: the terminal steps of docs/runbooks/aws-account-setup.md, section
-# 6, as one command. Configures the SSO profile once, signs in only when the
-# session has expired, and prints who you are plus the root-account check.
+# 6, as one command. Configures the SSO profiles once, one per level of
+# infra/bootstrap/people.tf, signs in only when the session has expired, and
+# prints who you are plus the root-account check. One sign-in opens all three.
 # Writes nothing but the AWS CLI's own config; credentials stay in the CLI's
 # cache under ~/.aws/sso where the CLI puts them itself.
 #
@@ -12,7 +13,6 @@
 set -euo pipefail
 
 account_id=438298963814
-role=AdministratorAccess
 region=eu-central-1
 session=kuutti
 start_url="${KUUTTI_SSO_START_URL:-https://d-99674f16c9.awsapps.com/start}"
@@ -24,9 +24,9 @@ command -v aws >/dev/null || { echo "aws is missing: brew install awscli" >&2; e
 command -v session-manager-plugin >/dev/null \
   || echo "note: session-manager-plugin is missing; port forwards and db-app-role.sh need it: brew install --cask session-manager-plugin" >&2
 
-# One sso-session, and two profiles that use it: "kuutti", the name the
-# runbook uses, and "default", so aws and tofu need no AWS_PROFILE in any
-# shell. Existing sections are never rewritten.
+# One sso-session and a profile per level: "default" only reads, so that a shell
+# or an agent that names no profile can change nothing (ADR-001, Admin access).
+# Existing sections are never rewritten.
 mkdir -p "$(dirname "$config")"
 touch "$config"
 if ! grep -q "^\[sso-session $session\]" "$config"; then
@@ -34,7 +34,8 @@ if ! grep -q "^\[sso-session $session\]" "$config"; then
     "$session" "$start_url" "$region" >> "$config"
   echo "added [sso-session $session] to $config"
 fi
-for section in "profile $session" "default"; do
+for level in "default:Read" "profile kuutti-operate:Operate" "profile kuutti-admin:AdministratorAccess"; do
+  section=${level%:*} role=${level##*:}
   if ! grep -q "^\[$section\]" "$config"; then
     printf '\n[%s]\nsso_session = %s\nsso_account_id = %s\nsso_role_name = %s\nregion = %s\noutput = json\n' \
       "$section" "$session" "$account_id" "$role" "$region" >> "$config"
@@ -52,6 +53,9 @@ if ! aws sts get-caller-identity --profile "$profile" >/dev/null 2>&1; then
 fi
 arn=$(aws sts get-caller-identity --profile "$profile" --query Arn --output text)
 echo "signed in as $arn"
+if [ "$(aws configure get sso_role_name --profile default)" != Read ]; then
+  echo "note: your default profile does more than read; once the levels are applied: aws configure set sso_role_name Read --profile default" >&2
+fi
 
 # The root checks of the runbook, silent while they hold.
 summary=$(aws iam get-account-summary --profile "$profile" \

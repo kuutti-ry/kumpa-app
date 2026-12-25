@@ -166,6 +166,7 @@ ci-apply|refuse|iam:PutRolePolicy iam:AttachRolePolicy iam:DeleteRole iam:Update
 ci-apply|refuse|iam:PutRolePolicy iam:DeleteRole iam:UpdateAssumeRolePolicy|$role-ci-export|$bounded
 ci-apply|refuse|iam:CreatePolicyVersion iam:SetDefaultPolicyVersion iam:DeletePolicy|$policy-boundary-staging|
 ci-apply|refuse|iam:CreatePolicyVersion iam:SetDefaultPolicyVersion iam:DeletePolicy|$policy-boundary|
+ci-apply|refuse|sso:CreateAccountAssignment sso:PutInlinePolicyToPermissionSet identitystore:CreateUser identitystore:CreateGroupMembership|*|
 ci-apply|allow|iam:PutRolePolicy|$role-api-prod|$bounded
 
 # The plan role, on what a call to Performance Insights does not tell apart.

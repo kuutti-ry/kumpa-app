@@ -657,6 +657,14 @@ data "aws_iam_policy_document" "ci_apply_iam" {
     actions   = ["iam:DeleteRolePermissionsBoundary"]
     resources = ["arn:aws:iam::${local.account_id}:role${local.iam_path}*"]
   }
+
+  # Nor may it make a person an admin: PowerUserAccess leaves out IAM and not
+  # Identity Center, whose group and permission sets are people.tf's.
+  statement {
+    effect    = "Deny"
+    actions   = ["sso:*", "sso-directory:*", "identitystore:*"]
+    resources = ["*"]
+  }
 }
 
 resource "aws_iam_role_policy" "ci_apply_iam" {

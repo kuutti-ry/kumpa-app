@@ -32,6 +32,7 @@ Staging first; production follows below.
 
 ```sh
 pnpm aws:login
+export AWS_PROFILE=kuutti-admin
 aws ssm put-parameter --name /kuutti/staging/sentry-dsn --type String --value '<api DSN>'
 cd apps/mobile
 pnpm exec eas env:create --environment preview --name EXPO_PUBLIC_SENTRY_DSN --value '<mobile DSN>' --visibility plaintext

@@ -8,7 +8,7 @@ There is no rotation calendar. Rotate when a value may have been seen by someone
 
 ## Before any rotation
 
-- Sign in: `pnpm aws:login`. For `gh`, an owner's login (environment secrets need admin rights on the repository).
+- Sign in: `pnpm aws:login`, then `export AWS_PROFILE=kuutti-admin` in that shell: the default profile neither reads nor writes a secret (`infra/README.md`, Tools). For `gh`, an owner's login (environment secrets need admin rights on the repository).
 - No merges to `main` while you rotate on staging. Every merge deploys staging (`build.yml` → `deploy.yml`) and so restarts the API with whatever SSM holds at that moment. Production deploys from a `v*` tag that passes the release gate, or by the deploy button (`deploy-button.yml`, ADR-049 §7), which a named person starts.
 - The API reads its parameters once, at boot (`loadConfig` in `apps/api/src/lib/config.ts`). A changed parameter does nothing until the API restarts.
 - **Restart** means: redeploy the `api` application from Dokploy (`https://dokploy.staging.kuutti.app`, prod `https://dokploy.kumpa.fi`; the admin login; `infra/README.md`, After the first apply). Re-running `main`'s latest `build.yml` run also redeploys staging (the `gh run rerun` command is in `infra/README.md`, Admin panel, step 4), but it rebuilds everything and publishes an update as well. The deploy button (`gh workflow run deploy-button.yml -f environment=<staging|prod>`, on a commit `main` built) restarts either environment's API on that commit without a Dokploy login, behind `prod`'s reviewer for production; it publishes that commit's update and the panel too, so for a restart alone on the commit already running, Dokploy's own redeploy is the smaller act.

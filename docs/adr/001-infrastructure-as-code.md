@@ -1,6 +1,6 @@
 # ADR-001: Infrastructure as code with OpenTofu
 
-- Status: proposed (built in `infra/` and applied to staging, and to production on 2026-10-24, ADR-049; accepting it is the maintainer's), amended 2026-09-13 (#6: admin access through IAM Identity Center), 2026-09-17 and 2026-09-18 (the domain; the placeholder page), 2026-09-28 (the site moved to a repository of its own) 2026-10-03 (#110: the organisation renamed), 2026-11-16 (#697: the second domain `kumpa.fi`, its zone adopted), 2026-11-18 (#726: the misspelling `kunpa.fi`, registered at Zoner, its zone created in code) and by ADR-083 on 2026-12-25 (CI: staging has an apply role and a boundary of its own, #25; see History)
+- Status: proposed (built in `infra/` and applied to staging, and to production on 2026-10-24, ADR-049; accepting it is the maintainer's), amended 2026-09-13 (#6: admin access through IAM Identity Center), 2026-09-17 and 2026-09-18 (the domain; the placeholder page), 2026-09-28 (the site moved to a repository of its own) 2026-10-03 (#110: the organisation renamed), 2026-11-16 (#697: the second domain `kumpa.fi`, its zone adopted), 2026-11-18 (#726: the misspelling `kunpa.fi`, registered at Zoner, its zone created in code), 2026-12-25 (#192: three levels of access for people, and more than one person) and by ADR-083 on 2026-12-25 (CI: staging has an apply role and a boundary of its own, #25; see History)
 - Date: 2026-09-12
 - Follows: TD-4 (single-vendor AWS, eu-central-1), TD-19 (RDS, SSM, instance role)
 
@@ -58,6 +58,20 @@ RDS uses `manage_master_user_password = true` so the master password is generate
 
 Added 2026-09-13 (#6). The one human identity in the account is an **IAM Identity Center** user for the maintainer with a single `AdministratorAccess` permission set; the CLI gets short-lived credentials through `aws configure sso`. No IAM user and no long-lived access key exist, which is what the "no static keys anywhere" rule requires. The cost is that Identity Center needs AWS Organizations, so enabling it makes this account the management account of a one-account organisation, and creating an organisation expires the USD 100 sign-up credits (AWS Free Tier FAQ); the credits are worth less than never holding a static key. When the account later moves under an organisation owned by the association, that organisation and its Identity Center instance are deleted first, the invitation is accepted, and admin access is re-created on the association's side. Everything under `infra/` survives that move unchanged; only the human login is rebuilt. The fallback, if Identity Center cannot be enabled, is one IAM user with MFA and console-issued session credentials, still with no access key.
 
+Added 2026-12-25 (#192). A second person of the association gets a login, so that no work on AWS waits for one, and what a login may do is in code from then on: `infra/bootstrap/people.tf`. The Identity Center group `admins` has three levels, and a person picks one per profile (`infra/scripts/aws-login`) or per console sign-in:
+
+| level | session | may | may not |
+|---|---|---|---|
+| `Read`, the default | 8 hours | look at every resource, the API's logs, the event history and the state files | change anything; read a secret, a photo, the waiting list, a backup or the record of a shell |
+| `Operate` | 4 hours | also open a shell on a box, send it a command, restart a box or a database, take a snapshot, change the load test's address set, fetch the website's access logs | change rights, names or logins, write a secret, delete |
+| `AdministratorAccess` | 1 hour | everything | |
+
+- `Read` is the default so that a terminal, or an agent working in it, that names no profile can change nothing. It is `ReadOnlyAccess` with explicit denies, because that policy alone reads every SecureString and every photo.
+- `Operate` is no smaller trust than `AdministratorAccess` where people's data is concerned: a shell on a box is root there, and the box's role reads that environment's secrets and photos. It keeps a slip or a stolen session away from rights, deletion and secrets' values being replaced.
+- Everybody in the group has all three. The levels guard against a mistake and a stolen session, not against a colleague; a person who should have less gets a group of their own when there is one.
+- Who is in the group is by hand, in Identity Center, and in no public file. So is the permission set `AdministratorAccess`: the bootstrap's own apply runs under it.
+- CI's apply roles may not touch Identity Center. Production's could, since `PowerUserAccess` leaves out IAM and not this; staging's allow-list never named it.
+
 ### The domain
 
 Added 2026-09-17. The project domain `kuutti.app` is registered through Route 53 in this account, so it transfers with the account (TD-4) and needs no second vendor. Registration is a purchase with registrant contact details and is done in the console, the same exception as creating the account. Route 53 creates the hosted zone at registration; the bootstrap adopts it with an import block instead of creating a second zone, whose name servers the registration would not point at. This is the one sanctioned import of a console-created resource. Records are declared by the environment that owns their target.
@@ -95,6 +109,7 @@ Added 2026-10-03. The organisation was renamed from `kuutti-fi` to `kuutti-ry` o
 
 ## History
 
+- 2026-12-25 (#192): people sign in to AWS at one of three levels, declared in `infra/bootstrap/people.tf`, and there may be more than one of them (Admin access, the paragraph of that day). Production's apply role is denied Identity Center.
 - 2026-12-25 (#25, ADR-083): the apply role was one for both environments, and staging has no reviewer. Staging now applies as `kuutti-ci-apply-staging`, an allow-list of writes on staging alone, its box under `kuutti-boundary-staging`; the apply role described above, `kuutti-ci-apply`, is production's. The account-wide Session Manager preferences moved from staging to the bootstrap.
 - 2026-11-18 (#726): the zone of `kunpa.fi`, the misspelling of `kumpa.fi`, created in `infra/bootstrap/dns.tf` with records that say it has no mail (The domain, the paragraph of that day). The name is registered at Zoner, whose own forwarding has no certificate for it, so the Amplify app answers for it.
 - 2026-11-16 (#697): the zone of `kumpa.fi` and its Google Workspace records adopted in `infra/bootstrap/dns.tf` (The domain, the paragraph of that day). The records were made with the CLI that morning, ahead of the code, for Gmail's activation.
