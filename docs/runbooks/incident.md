@@ -274,7 +274,7 @@ The data module keeps 35 days of point-in-time recovery, a daily automated snaps
 
    ```sh
    aws rds describe-db-instances --db-instance-identifier kuutti-staging-drill --query 'DBInstances[0].Endpoint.Address' --output text
-   aws ssm start-session --target "$(cd infra/envs/staging && tofu output -raw instance_id)"   # after tofu init there
+   aws ssm start-session --target "$(cd infra/envs/staging && tofu output -raw instance_id)"   # after tofu init -lockfile=readonly there
    # on the box, once with the drill's address and once with the live one (/kuutti/staging/db-host):
    PGPASSWORD="$(aws ssm get-parameter --name /kuutti/staging/db-app-password --with-decryption --query Parameter.Value --output text)" \
      psql "host=<address> dbname=kuutti user=kuutti_app sslmode=verify-full sslrootcert=/etc/kuutti/rds-ca.pem" \
@@ -298,7 +298,7 @@ The four steps of `infra/README.md`, "Backups and rebuilding the box", on stagin
 
    ```sh
    export TF_VAR_alert_email="$(gh variable get ALERT_EMAIL)"
-   cd infra/envs/staging && tofu init
+   cd infra/envs/staging && tofu init -lockfile=readonly
    tofu plan -replace=module.compute.aws_instance.api
    ```
 

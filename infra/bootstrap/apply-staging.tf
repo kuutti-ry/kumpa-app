@@ -7,7 +7,9 @@
 # An allow-list fails closed: a write it lacks is a red `apply staging`, added
 # here and applied by the maintainer. Never widen one to `*`, and never hold a
 # write by aws:RequestTag except on the ARN of the thing being made: a request
-# names its own tags, so on anything that exists it holds nothing.
+# names its own tags, so on anything that exists it holds nothing. A write that
+# names a second resource IAM does not ask about is not held at all: leave it to
+# the maintainer (infra/README.md, Staging's own apply role).
 
 # ARNs are written out by name, so that `tofu plan` shows each policy whole
 # before it is applied.
@@ -93,7 +95,7 @@ resource "aws_iam_role_policy_attachment" "ci_apply_staging_readonly" {
 
 # The plan role's denies (main.tf), with two differences: of the state bucket
 # only staging's own state is readable, and kms:Decrypt is left to EC2, which
-# starts a box on its encrypted volume with it, and to ACM.
+# starts a box on its encrypted volume with it.
 data "aws_iam_policy_document" "ci_apply_staging_deny" {
   statement {
     sid       = "NoDataReads"
@@ -111,7 +113,7 @@ data "aws_iam_policy_document" "ci_apply_staging_deny" {
     condition {
       test     = "StringNotEquals"
       variable = "kms:ViaService"
-      values   = ["ec2.${var.region}.amazonaws.com", "acm.us-east-1.amazonaws.com"]
+      values   = ["ec2.${var.region}.amazonaws.com"]
     }
   }
 
@@ -175,13 +177,13 @@ data "aws_iam_policy_document" "ci_apply_staging_write" {
     ]
   }
 
+  # No metric filter: one writes into any namespace, production's as well, and
+  # nothing here could hold it to staging's.
   statement {
     sid = "OwnLogGroups"
     actions = [
       "logs:CreateLogGroup",
       "logs:PutRetentionPolicy",
-      "logs:PutMetricFilter",
-      "logs:DeleteMetricFilter",
       "logs:TagResource",
       "logs:UntagResource",
     ]
@@ -256,21 +258,14 @@ data "aws_iam_policy_document" "ci_apply_staging_write" {
     resources = [for kind in ["webacl", "ipset"] : "arn:aws:wafv2:us-east-1:${local.account_id}:global/${kind}/${local.staging}-*"]
   }
 
+  # The panel's upload, held by the tag every resource of envs/staging carries.
+  # No distribution and no function is changed here: either may name production's
+  # key value store or function, and IAM asks about neither, so it would read
+  # the origin proof out of them (ADR-066). No cloudfront:TagResource, which
+  # could put the tag on production's distribution.
   statement {
-    sid = "OwnFunctions"
-    actions = [
-      "cloudfront:UpdateFunction",
-      "cloudfront:PublishFunction",
-      "cloudfront:DeleteFunction",
-    ]
-    resources = ["arn:aws:cloudfront::${local.account_id}:function/${local.staging}-*"]
-  }
-
-  # Held by the tag every resource of envs/staging carries. No
-  # cloudfront:TagResource, which could put it on production's distribution.
-  statement {
-    sid       = "OwnDistributions"
-    actions   = ["cloudfront:UpdateDistribution", "cloudfront:CreateInvalidation"]
+    sid       = "OwnInvalidations"
+    actions   = ["cloudfront:CreateInvalidation"]
     resources = ["arn:aws:cloudfront::${local.account_id}:distribution/*"]
 
     condition {
@@ -358,43 +353,6 @@ data "aws_iam_policy_document" "ci_apply_staging_write" {
   }
 
   statement {
-    sid       = "OwnCertificates"
-    actions   = ["acm:RequestCertificate"]
-    resources = ["*"]
-
-    condition {
-      test     = "ForAllValues:StringLike"
-      variable = "acm:DomainNames"
-      values   = local.staging_hosts
-    }
-  }
-
-  # A new certificate has no tag yet, and production's has one.
-  statement {
-    sid       = "TagNewCertificate"
-    actions   = ["acm:AddTagsToCertificate"]
-    resources = ["arn:aws:acm:us-east-1:${local.account_id}:certificate/*"]
-
-    condition {
-      test     = "Null"
-      variable = "aws:ResourceTag/Environment"
-      values   = ["true"]
-    }
-  }
-
-  statement {
-    sid       = "OwnOldCertificates"
-    actions   = ["acm:DeleteCertificate", "acm:AddTagsToCertificate", "acm:RemoveTagsFromCertificate"]
-    resources = ["arn:aws:acm:us-east-1:${local.account_id}:certificate/*"]
-
-    condition {
-      test     = "StringEquals"
-      variable = "aws:ResourceTag/Environment"
-      values   = ["staging"]
-    }
-  }
-
-  statement {
     sid = "OwnPinned"
     actions = [
       "cloudfront:UpdateCachePolicy",
@@ -404,22 +362,6 @@ data "aws_iam_policy_document" "ci_apply_staging_write" {
       "route53:ChangeTagsForResource",
     ]
     resources = local.staging_pinned
-  }
-
-  # These take no resource. A new policy or function touches nothing until a
-  # distribution names it, and a saved query holds no data. CloudFront's key
-  # groups and public keys take none either, and are left out: whoever may
-  # change staging's may change production's, and a key there signs its photos.
-  statement {
-    sid = "HarmlessWithoutAResource"
-    actions = [
-      "cloudfront:CreateCachePolicy",
-      "cloudfront:CreateFunction",
-      "cloudfront:CreateOriginRequestPolicy",
-      "cloudfront:CreateResponseHeadersPolicy",
-      "logs:PutQueryDefinition",
-    ]
-    resources = ["*"]
   }
 
   # The box's role, while it stays under staging's boundary; no iam:PassRole,
@@ -503,7 +445,8 @@ data "aws_iam_policy_document" "boundary_staging" {
   }
 
   # Whom staging may mail is the role's own policy (ADR-043 §6): the testers'
-  # list is a repository variable and changes with them.
+  # list is a repository variable and changes with them. So this holds the
+  # sender alone (ADR-083, What it does not do).
   statement {
     sid       = "MailAsNoreply"
     actions   = ["ses:SendEmail"]

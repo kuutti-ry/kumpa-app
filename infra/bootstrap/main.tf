@@ -306,6 +306,12 @@ data "aws_iam_policy_document" "ci_plan_deny_data" {
       # SES's suppression list (ADR-043): the addresses mail bounced from.
       "ses:GetSuppressedDestination",
       "ses:ListSuppressedDestinations",
+      # The website's app: its environment variables and its build logs.
+      "amplify:Get*",
+      "amplify:List*",
+      # Performance Insights: the text of the statements a database ran.
+      "pi:Get*",
+      "pi:Describe*",
     ]
     resources = ["*"]
   }

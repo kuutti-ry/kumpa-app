@@ -55,7 +55,7 @@ There is no rotation calendar. Rotate when a value may have been seen by someone
 **Steps.** Terminal one, the tunnel (the same port forward the script opens):
 
 ```sh
-cd infra/envs/<env> && tofu init
+cd infra/envs/<env> && tofu init -lockfile=readonly
 aws ssm start-session --target "$(tofu output -raw instance_id)" \
   --document-name AWS-StartPortForwardingSessionToRemoteHost \
   --parameters "host=$(tofu output -raw db_host),portNumber=5432,localPortNumber=15432"

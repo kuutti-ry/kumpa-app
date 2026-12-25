@@ -284,7 +284,7 @@ Done when: `aws iam get-account-summary` shows MFA on and no access keys; the te
 
 ```sh
 cd infra/envs/staging
-tofu init
+tofu init -lockfile=readonly
 tofu plan
 ```
 
@@ -309,12 +309,12 @@ The staging apply and the staging deploy run only while the repository variable 
 
 `apply staging` runs with nobody asked, so its role, `kuutti-ci-apply-staging` (`bootstrap/apply-staging.tf`), may write on staging's resources alone, from an allow-list. Two things follow.
 
-**A refused write.** `apply staging` goes red with `AccessDenied` (or `UnauthorizedOperation`) and the action's name. If the write is staging's own: add the action to `apply-staging.tf`, held to staging as its neighbours are and never to `*`, and a row for it to `.github/scripts/apply-roles.sh`, with the same write on production refused; the maintainer applies the bootstrap and runs the job again. A cache, origin-request or response-headers policy or a health check that was replaced has a new id: write it in `staging_pinned`. A right for the box's role goes into `kuutti-boundary-staging` in the same file, and is applied before the change that uses it: a gap there turns no run red, the call is refused on the box.
+**A refused write.** `apply staging` goes red with `AccessDenied` (or `UnauthorizedOperation`) and the action's name. If the write is staging's own, and not one of the next paragraph's: add the action to `apply-staging.tf`, held to staging as its neighbours are and never to `*`, and a row for it to `.github/scripts/apply-roles.sh`, with a row that refuses the same write on production; the maintainer applies the bootstrap and runs the job again. A cache, origin-request or response-headers policy or a health check that was replaced has a new id: write it in `staging_pinned`. A right for the box's role goes into `kuutti-boundary-staging` in the same file, and is applied before the change that uses it: a gap there turns no run red, the call is refused on the box.
 
-**What the role leaves to the maintainer.** Rebuilding the box, a new distribution, a signing key or key group, a new IAM role, a snapshot or a restore, and the alarm that reboots the box. These are applied from the maintainer's own machine, with the two inputs CI gives, or the plan takes the alert mail's subscription and the testers away. Read the diff of `infra/` and the plan first, for anything named or numbered as production's: this apply has every right, and staging's state is a file the staging role may write.
+**What the role leaves to the maintainer.** CloudFront's distributions, functions, signing keys and new policies, certificates, metric filters, saved log queries, rebuilding the box, a new IAM role, a snapshot or a restore, and the alarm that reboots the box (why: ADR-083 §4). A merge that changes one turns `apply staging` red, and the rest is applied from the maintainer's own machine, with the two inputs CI gives, or the plan takes the alert mail's subscription and the testers away. Read the diff of `infra/` and the plan first, for anything named or numbered as production's: this apply has every right, and staging's state is a file the staging role may write. For the same reason `init` takes `-lockfile=readonly`: without it, it installs any provider the state names, and the plan runs it. If it stops at "Provider dependency changes detected", do not go on: look at what the state names (`aws s3 cp` it to a file, never `tofu`).
 
 ```sh
-cd infra/envs/staging && git switch main && git pull && tofu init
+cd infra/envs/staging && git switch main && git pull && tofu init -lockfile=readonly
 export TF_VAR_alert_email="$(gh variable get ALERT_EMAIL)" TF_VAR_mail_recipients="$(gh variable get MAIL_TESTERS)"
 tofu plan -out=plan.bin     # with -replace=… for a rebuild
 tofu apply plan.bin
@@ -518,12 +518,12 @@ CI writes the bucket, but for Saiga's faces under `fonts/`, which the maintainer
 
 The first apply on staging, once, by the maintainer, in this order (ADR-025, Consequences):
 
-1. **The environment.** Merging applies `envs/staging` through `infra.yml`, as for every module: the bucket, the certificate (validated by a record in the zone, a few minutes), the distribution (about ten minutes), the alias records, and the two parameters. From here until step 3, a staff login on staging lands on an empty host.
+1. **The environment.** Merging applied `envs/staging` through `infra.yml`, as for every module (a distribution or a certificate of staging's is the maintainer's to apply since ADR-083): the bucket, the certificate (validated by a record in the zone, a few minutes), the distribution (about ten minutes), the alias records, and the two parameters. From here until step 3, a staff login on staging lands on an empty host.
 2. **GitHub variables**, from the environment's outputs (`pnpm aws:login` first). The panel's jobs do nothing until they are set:
 
    ```sh
    cd infra/envs/staging
-   tofu init
+   tofu init -lockfile=readonly
    gh variable set ADMIN_URL --env staging --body "$(tofu output -raw admin_url)"
    gh variable set ADMIN_BUCKET --env staging --body "$(tofu output -raw admin_bucket)"
    gh variable set ADMIN_DISTRIBUTION_ID --env staging --body "$(tofu output -raw admin_distribution_id)"

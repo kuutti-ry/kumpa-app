@@ -18,12 +18,21 @@ cat >"$work/aws" <<'STANDIN'
 #!/usr/bin/env bash
 set -euo pipefail
 [ "$1 $2" = "sts get-caller-identity" ] && { echo 123456789012; exit 0; }
-[ "$1 $2" = "iam simulate-principal-policy" ] || { echo "unexpected: $*" >&2; exit 2; }
+case "$1 $2" in
+  "iam get-policy") echo v1; exit 0 ;;
+  "iam get-policy-version") echo "{\"boundary\":\"$4\"}"; exit 0 ;;
+  "iam simulate-principal-policy" | "iam simulate-custom-policy") ;;
+  *) echo "unexpected: $*" >&2; exit 2 ;;
+esac
 shift 2
 who='' resource='' given='' actions=() reading=''
 while [ $# -gt 0 ]; do
   case "$1" in
     --policy-source-arn) who=${2##*/}; reading=''; shift ;;
+    --permissions-boundary-policy-input-list)
+      # The boundary's rows are judged by its own text or not at all.
+      grep -q 'kuutti-boundary-staging' "${2#file://}" && who=kuutti-boundary-staging
+      reading=''; shift ;;
     --resource-arns) resource=$2; reading=''; shift ;;
     --action-names) reading=actions ;;
     --context-entries) reading=entries ;;
@@ -42,7 +51,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 for action in "${actions[@]}"; do
-  if [ "$action" = "${AWS_FAIL:-}" ]; then
+  if [ -z "$who" ] || [ "$action" = "${AWS_FAIL:-}" ]; then
     echo "An error occurred (NoSuchEntity) when calling the SimulatePrincipalPolicy operation" >&2
     exit 254
   fi
@@ -88,21 +97,25 @@ judges one AWS_SAYS=table
 check "one right too many fails the run by its name" '[ "$status" -eq 1 ] && [ "$(errors one)" -eq 1 ] && grep -q "^::error::kuutti-ci-apply-staging: s3:PutObject on .*/prod/terraform.tfstate is allowed, and the table says refuse$" "$work/one.out"'
 sed -i.bak '$d' "$work/allowed"
 
-judges fail AWS_SAYS=table AWS_FAIL=sts:AssumeRole
-check "a call that fails is no refusal" '[ "$status" -eq 1 ] && [ "$(errors fail)" -eq 1 ] && grep -q "could not be simulated on .*sts:AssumeRole.*NoSuchEntity" "$work/fail.out"'
+judges fail AWS_SAYS=table AWS_FAIL=cloudwatch:DisableAlarmActions
+check "a call that fails is no refusal" '[ "$status" -eq 1 ] && [ "$(errors fail)" -eq 1 ] && grep -q "could not be simulated on .*cloudwatch:DisableAlarmActions.*NoSuchEntity" "$work/fail.out"'
 judges omit AWS_SAYS=table AWS_OMIT=kms:Decrypt
 check "an action left out of the answer is no refusal" '[ "$status" -eq 1 ] && grep -q "kms:Decrypt on .* is not answered, and the table says refuse$" "$work/omit.out"'
 
 # Every write of staging's policy is allowed somewhere in the table, or a wrong
-# resource in the policy is found by a red apply. Not s3:Put*, a pattern, and
-# not sns:Unsubscribe, which IAM's reference holds to a topic and its simulator
-# does not know as such.
+# resource in the policy is found by a red apply; and refused somewhere, or one
+# held to nothing passes for held. Not s3:Put*, a pattern, and not
+# sns:Unsubscribe among the allowed, which IAM's reference holds to a topic and
+# its simulator does not know as such.
 awk '/data "aws_iam_policy_document" "ci_apply_staging_write"/,/^}/' "$root/infra/bootstrap/apply-staging.tf" |
   awk '/actions *= *\[/,/\]/' | grep -v '^ *#' | grep -oE '"[a-z0-9-]+:[A-Za-z*]+"' | tr -d '"' | sort -u |
-  grep -vx -e 's3:Put\*' -e 'sns:Unsubscribe' >"$work/writes"
+  grep -vx -e 's3:Put\*' >"$work/writes"
 sed -nE 's/^kuutti-ci-apply-staging: ([^ ]+) on .*/\1/p' "$work/allowed" | sort -u >"$work/rows"
-missing=$(comm -23 "$work/writes" "$work/rows")
-check "every write of staging's policy has a row${missing:+, but not: $(tr '\n' ' ' <<<"$missing")}" '[ -s "$work/writes" ] && [ -z "$missing" ]'
+missing=$(comm -23 "$work/writes" "$work/rows" | grep -vx 'sns:Unsubscribe' || true)
+check "every write of staging's policy has a row that allows it${missing:+, but not: $(tr '\n' ' ' <<<"$missing")}" '[ -s "$work/writes" ] && [ -z "$missing" ]'
+sed -nE 's/^::error::kuutti-ci-apply-staging: ([^ ]+) on .*/\1/p' "$work/allow.out" | sort -u >"$work/refused"
+missing=$(comm -23 "$work/writes" "$work/refused")
+check "and a row that refuses it elsewhere${missing:+, but not: $(tr '\n' ' ' <<<"$missing")}" '[ -s "$work/refused" ] && [ -z "$missing" ]'
 
 if [ "$failed" -gt 0 ]; then
   echo "$failed failed"

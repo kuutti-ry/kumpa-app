@@ -75,6 +75,21 @@ probe() {
     ses:ListSuppressedDestinations)
       # A day before the account existed.
       aws sesv2 list-suppressed-destinations --start-date 2020-01-01T00:00:00Z --end-date 2020-01-02T00:00:00Z ;;
+    amplify:Get\*)
+      # An app that does not exist: found missing if the call were allowed.
+      aws amplify get-app --app-id "d${none//-/}" ;;
+    amplify:List\*)
+      aws amplify list-branches --app-id "d${none//-/}" ;;
+    pi:Get\*)
+      # An instance the account does not have. Allowed, Performance Insights
+      # answers NotAuthorizedException, which is not a refusal of IAM's.
+      aws pi get-dimension-key-details --service-type RDS --identifier db-KUUTTICIPROBE \
+        --group db.sql --group-identifier "$none" ;;
+    pi:Describe\*)
+      local until
+      until=$(date -u +%s)
+      aws pi describe-dimension-keys --service-type RDS --identifier db-KUUTTICIPROBE \
+        --start-time $((until - 300)) --end-time "$until" --metric db.load.avg --group-by Group=db.user ;;
     rds:DownloadDBLogFilePortion)
       aws rds download-db-log-file-portion --db-instance-identifier "$none" --log-file-name "$none" ;;
     cloudfront-keyvaluestore:Get\*)

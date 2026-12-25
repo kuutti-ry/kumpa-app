@@ -77,7 +77,7 @@ jobs:
       - name: init and validate
         working-directory: infra/${{ matrix.dir }}
         run: |
-          tofu init -input=false -no-color
+          tofu init -lockfile=readonly -input=false -no-color
           tofu validate -no-color
 
       - name: plan
@@ -150,6 +150,6 @@ jobs:
           # Whom staging may mail, as in the plan above (#385, ADR-043 §6).
           TF_VAR_mail_recipients: ${{ vars.MAIL_TESTERS || '["noreply@kuutti.app","noreply@kumpa.fi"]' }}
         run: |
-          tofu init -input=false -no-color
+          tofu init -lockfile=readonly -input=false -no-color
           tofu plan -input=false -no-color -out=plan.bin
           tofu apply -input=false -no-color plan.bin

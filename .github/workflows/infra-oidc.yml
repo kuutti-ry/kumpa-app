@@ -118,6 +118,14 @@ jobs:
           ROLE: ${{ inputs.gate == 'staging' && 'kuutti-ci-apply-staging' || 'kuutti-ci-apply' }}
         run: aws sts get-caller-identity --query Arn --output text | tee /dev/stderr | grep -q "assumed-role/$ROLE/"
 
+      # What apply-roles.sh judges is a boundary; that the box is under it, this.
+      - name: Staging's box is under staging's boundary
+        if: inputs.gate == 'staging'
+        run: |
+          aws iam get-role --role-name kuutti-api-staging \
+            --query Role.PermissionsBoundary.PermissionsBoundaryArn --output text \
+            | tee /dev/stderr | grep -q ':policy/kuutti/kuutti-boundary-staging$'
+
       # Tried for real: who may assume a role is what apply-roles.sh cannot ask,
       # and the state is what production is. If the write were allowed it would
       # leave an empty object nothing reads.
