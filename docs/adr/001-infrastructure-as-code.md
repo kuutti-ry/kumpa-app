@@ -62,15 +62,15 @@ Added 2026-12-25 (#192). A second person of the association gets a login, so tha
 
 | level | session | may | may not |
 |---|---|---|---|
-| `Read`, the default | 8 hours | look at every resource, the API's logs, the event history and the state files | change anything; read a secret, a photo, the waiting list, a backup or the record of a shell |
-| `Operate` | 4 hours | also open a shell on a box, send it a command, restart a box or a database, take a snapshot, change the load test's address set, fetch the website's access logs | change rights, names or logins, write a secret, delete |
+| `Read`, the default | 8 hours | look at every resource, the API's logs, the event history and the state files | change anything; read a secret, a photo, the waiting list, a backup, the record of a shell or what a command on a box printed |
+| `Operate` | 4 hours | also open a shell on a box, send it a command, stop, start or restart a box, restart a database, take a snapshot of one, change staging's load-test address set, read the website's app and its access logs | change rights, names or logins in AWS, write a secret in Parameter Store, delete a resource |
 | `AdministratorAccess` | 1 hour | everything | |
 
 - `Read` is the default so that a terminal, or an agent working in it, that names no profile can change nothing. It is `ReadOnlyAccess` with explicit denies, because that policy alone reads every SecureString and every photo.
-- `Operate` is no smaller trust than `AdministratorAccess` where people's data is concerned: a shell on a box is root there, and the box's role reads that environment's secrets and photos. It keeps a slip or a stolen session away from rights, deletion and secrets' values being replaced.
-- Everybody in the group has all three. The levels guard against a mistake and a stolen session, not against a colleague; a person who should have less gets a group of their own when there is one.
-- Who is in the group is by hand, in Identity Center, and in no public file. So is the permission set `AdministratorAccess`: the bootstrap's own apply runs under it.
-- CI's apply roles may not touch Identity Center. Production's could, since `PowerUserAccess` leaves out IAM and not this; staging's allow-list never named it.
+- `Operate` is no smaller trust than `AdministratorAccess` where people's data is concerned: a shell on a box is root there, the box's role reads that environment's secrets and may delete its photos, and the database's password is among those secrets. What it keeps out of a slip's reach is AWS itself: rights, resources and the secrets' values.
+- Everybody in the group has all three. The levels guard against a mistake, and against a stolen set of one level's credentials; not against a colleague, nor against a stolen sign-in, which opens all three until it is revoked. A person who should have less gets a group of their own when there is one.
+- Who is in the group is by hand, in Identity Center, and in no public file. So are the permission set `AdministratorAccess` and the group's hold on it: the bootstrap's own apply runs under it, and a mistake or a revert in code would leave root as the only way in.
+- CI's apply roles may not touch Identity Center, nor may a role that production's makes: it is denied to the one and kept out of the boundary of the other. Both could until this, since `PowerUserAccess` leaves out IAM and not this; staging's allow-list never named it.
 
 ### The domain
 
@@ -109,7 +109,7 @@ Added 2026-10-03. The organisation was renamed from `kuutti-fi` to `kuutti-ry` o
 
 ## History
 
-- 2026-12-25 (#192): people sign in to AWS at one of three levels, declared in `infra/bootstrap/people.tf`, and there may be more than one of them (Admin access, the paragraph of that day). Production's apply role is denied Identity Center.
+- 2026-12-25 (#192): people sign in to AWS at one of three levels, declared in `infra/bootstrap/people.tf`, and there may be more than one of them (Admin access, the paragraph of that day). Production's apply role and the boundary of the roles it makes are denied Identity Center.
 - 2026-12-25 (#25, ADR-083): the apply role was one for both environments, and staging has no reviewer. Staging now applies as `kuutti-ci-apply-staging`, an allow-list of writes on staging alone, its box under `kuutti-boundary-staging`; the apply role described above, `kuutti-ci-apply`, is production's. The account-wide Session Manager preferences moved from staging to the bootstrap.
 - 2026-11-18 (#726): the zone of `kunpa.fi`, the misspelling of `kumpa.fi`, created in `infra/bootstrap/dns.tf` with records that say it has no mail (The domain, the paragraph of that day). The name is registered at Zoner, whose own forwarding has no certificate for it, so the Amplify app answers for it.
 - 2026-11-16 (#697): the zone of `kumpa.fi` and its Google Workspace records adopted in `infra/bootstrap/dns.tf` (The domain, the paragraph of that day). The records were made with the CLI that morning, ahead of the code, for Gmail's activation.

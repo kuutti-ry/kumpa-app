@@ -30,8 +30,8 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --policy-source-arn) who=${2##*/}; reading=''; shift ;;
     --permissions-boundary-policy-input-list)
-      # The boundary's rows are judged by its own text or not at all.
-      grep -q 'kuutti-boundary-staging' "${2#file://}" && who=kuutti-boundary-staging
+      # A boundary's rows are judged by its own text or not at all.
+      who=$(grep -oE 'kuutti-boundary[a-z-]*' "${2#file://}" | head -n 1)
       reading=''; shift ;;
     --resource-arns) resource=$2; reading=''; shift ;;
     --action-names) reading=actions ;;

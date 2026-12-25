@@ -77,6 +77,8 @@ This is the only human login from here on. Root is used again only for billing, 
 
 **A second person** (ADR-001, #192), by somebody of the group, with that person in the room: Users, Add user; username of their choice, their own address at the association; Send an email with password setup instructions; group `admins`; Add user. They accept the invitation, set their own password and register an MFA device at the first sign-in, then a second one. Then `pnpm aws:login` on their computer. When somebody leaves: Users, the user, Disable, then Active sessions, Delete; a level already open lasts until its session ends (eight hours at most).
 
+**The group's `AdministratorAccess`** is given by hand and not by the bootstrap, whose own apply runs under it: AWS accounts, the account, Assign users or groups, the group `admins`, `AdministratorAccess`. An assignment of it to a user directly is removed only after `AWS_PROFILE=kuutti-admin aws sts get-caller-identity` has worked for a person whose only hold on it is the group: with neither, root is the way back in.
+
 ## 6. The terminal
 
 In your own terminal, never in an agent session. One command does the whole section:
@@ -108,5 +110,5 @@ Everything from here is in `infra/README.md`, Bootstrap, run once: fill `infra/b
 - [ ] Root: two MFA devices, zero access keys, sign-in asks for the key
 - [ ] Alternate contacts set to the three plus-addresses
 - [ ] Receive CloudWatch Billing Alerts ticked
-- [ ] Identity Center in eu-central-1, user `maintainer` in group `admins`, the group assigned `AdministratorAccess` and, after the bootstrap, `Read` and `Operate`, no level assigned to a user by itself, MFA required every sign-in
-- [ ] `aws sts get-caller-identity` works from profile `kuutti`; account summary shows MFA 1, access keys 0
+- [ ] Identity Center in eu-central-1, user `maintainer` in group `admins`, the group assigned `AdministratorAccess` by hand and, by the bootstrap, `Read` and `Operate`, no level assigned to a user by itself, MFA required every sign-in
+- [ ] `aws sts get-caller-identity` works without a profile and with `kuutti-admin`; account summary shows MFA 1, access keys 0

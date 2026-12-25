@@ -5,6 +5,10 @@
 # box or a database that needs a hand, AdministratorAccess for the rest. Who is
 # in the group is by hand and not here: a name is a person's data, and this
 # repository is public.
+#
+# AdministratorAccess is by hand too, the set and the group's hold on it: an
+# apply runs under it, so a mistake or a revert here would lock out everybody
+# but root (docs/runbooks/aws-account-setup.md §5).
 # ---------------------------------------------------------------------------
 
 data "aws_ssoadmin_instances" "this" {}
@@ -25,15 +29,9 @@ data "aws_identitystore_group" "admins" {
   }
 }
 
-# Made by hand with the instance and never managed here: an apply runs under it,
-# and a mistake in it would lock out everybody but root.
-data "aws_ssoadmin_permission_set" "admin" {
-  instance_arn = local.sso_instance
-  name         = "AdministratorAccess"
-}
-
 # ReadOnlyAccess is broader than its name (main.tf, ci_plan_deny_data): without
-# these it reads every secret, every photo and the waiting list. The list is
+# these, and the denies of kms:Decrypt in each level below, it reads every
+# secret, every photo and the waiting list. The list is
 # that one's, less what a person needs and a pull request's plan does not: the
 # API's logs, which carry no personal data but an account's id, and the event
 # history. A read added to one is considered for the other.
@@ -44,8 +42,6 @@ data "aws_iam_policy_document" "person_deny_data" {
     sid    = "NoSecretsNoPersonalData"
     effect = "Deny"
     actions = [
-      # Every SecureString of SSM and every object under a KMS key.
-      "kms:Decrypt",
       "secretsmanager:GetSecretValue",
       "rds:DownloadDBLogFilePortion",
       "rds:DownloadCompleteDBLogFile",
@@ -91,21 +87,44 @@ data "aws_iam_policy_document" "person_deny_data" {
 data "aws_iam_policy_document" "read" {
   source_policy_documents = [data.aws_iam_policy_document.person_deny_data.json]
 
-  # The website's app: its environment variables and its build logs.
+  # kms:Decrypt opens every SecureString of SSM and every object under a KMS key.
+  # Then what was run on a box and what it printed, and the website's app: its
+  # environment variables and its build logs.
   statement {
-    sid       = "NoWebsiteApp"
-    effect    = "Deny"
-    actions   = ["amplify:Get*", "amplify:List*"]
+    sid    = "NoDecryptionNoOutput"
+    effect = "Deny"
+    actions = [
+      "kms:Decrypt",
+      "ssm:ListCommands",
+      "ssm:ListCommandInvocations",
+      "ssm:GetCommandInvocation",
+      "amplify:Get*",
+      "amplify:List*",
+    ]
     resources = ["*"]
   }
 }
 
 # A shell on a box is root on it, and so its instance role, which reads that
 # environment's parameters and photos: on production Operate is trusted with
-# people's data as AdministratorAccess is. What it lacks is a way to change who
-# may do what, to delete, or to write a secret.
+# people's data as AdministratorAccess is. What it lacks is a way to change
+# rights in AWS, to delete a resource of AWS's, or to write a secret there.
 data "aws_iam_policy_document" "operate" {
   source_policy_documents = [data.aws_iam_policy_document.person_deny_data.json]
+
+  # Left to EC2, which starts a box on its encrypted volume with it.
+  statement {
+    sid       = "NoDecryptionOfOurs"
+    effect    = "Deny"
+    actions   = ["kms:Decrypt"]
+    resources = ["*"]
+
+    condition {
+      test     = "StringNotEquals"
+      variable = "kms:ViaService"
+      values   = ["ec2.${var.region}.amazonaws.com"]
+    }
+  }
 
   statement {
     sid    = "BoxesAndDatabases"
@@ -122,19 +141,26 @@ data "aws_iam_policy_document" "operate" {
       "ec2:StopInstances",
       "rds:RebootDBInstance",
       "rds:CreateDBSnapshot",
-      # The addresses the edge's rate rule does not count (capacity.md).
-      "wafv2:UpdateIPSet",
       # The website's visitor counts (infra/scripts/site-traffic.sh).
       "amplify:GenerateAccessLogs",
     ]
     resources = ["*"]
+  }
+
+  # The addresses staging's rate rule does not count, for a load test
+  # (docs/runbooks/capacity.md).
+  statement {
+    sid       = "LoadTestAddress"
+    effect    = "Allow"
+    actions   = ["wafv2:UpdateIPSet"]
+    resources = ["arn:aws:wafv2:us-east-1:${local.account_id}:global/ipset/${var.project}-staging-edge-unlimited/*"]
   }
 }
 
 locals {
   levels = {
     Read = {
-      description = "Look at everything but secrets and personal data"
+      description = "Look at everything but secrets and the data of the people of the app"
       session     = "PT8H"
       policy      = data.aws_iam_policy_document.read.json
     }
@@ -172,13 +198,10 @@ resource "aws_ssoadmin_permission_set_inline_policy" "level" {
 }
 
 resource "aws_ssoadmin_account_assignment" "admins" {
-  for_each = merge(
-    { for name, set in aws_ssoadmin_permission_set.level : name => set.arn },
-    { AdministratorAccess = data.aws_ssoadmin_permission_set.admin.arn },
-  )
+  for_each = local.levels
 
   instance_arn       = local.sso_instance
-  permission_set_arn = each.value
+  permission_set_arn = aws_ssoadmin_permission_set.level[each.key].arn
   principal_type     = "GROUP"
   principal_id       = data.aws_identitystore_group.admins.group_id
   target_type        = "AWS_ACCOUNT"
