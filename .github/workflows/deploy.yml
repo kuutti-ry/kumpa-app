@@ -24,6 +24,10 @@ on:
         description: Short commit /health must report
         type: string
         required: true
+      api_only:
+        description: Stop after verifying the API
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -96,7 +100,7 @@ jobs:
     needs: [target, failover]
     if: >-
       always() && !cancelled() && needs.target.result == 'success' &&
-      ((needs.target.outputs.phase == 'live' && needs.failover.result == 'success') ||
+      ((needs.target.outputs.phase == 'live' && needs.failover.result == 'success' && !inputs.api_only) ||
        (needs.target.outputs.phase != 'live' && needs.failover.result == 'skipped'))
     name: deploy ${{ inputs.environment }}
     runs-on: ubuntu-latest
@@ -116,10 +120,12 @@ jobs:
         env:
           DOKPLOY_URL: ${{ vars.DOKPLOY_URL }}
           PHASE: ${{ needs.target.outputs.phase }}
+          API_ONLY: ${{ inputs.api_only }}
         run: |
           if [[ "$PHASE" == live ]]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           elif [ -z "$DOKPLOY_URL" ]; then
+            if [[ "$API_ONLY" == true ]]; then echo "::error::API deployment requires Dokploy"; exit 1; fi
             echo "DOKPLOY_URL is not set for this environment; nothing deployed (infra/README.md, After the first apply)"
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
@@ -149,10 +155,10 @@ jobs:
       # (ADR-004). A native change is a build, not an update: eas-build.yml
       # watches the fingerprint.
       - uses: ./.github/actions/pnpm
-        if: steps.ready.outputs.ready == 'true' && vars.EAS_ENABLED == 'true'
+        if: steps.ready.outputs.ready == 'true' && vars.EAS_ENABLED == 'true' && !inputs.api_only
 
       - name: Publish the EAS Update to the ${{ inputs.environment == 'prod' && 'production' || 'staging' }} channel
-        if: steps.ready.outputs.ready == 'true' && vars.EAS_ENABLED == 'true'
+        if: steps.ready.outputs.ready == 'true' && vars.EAS_ENABLED == 'true' && !inputs.api_only
         working-directory: apps/mobile
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -183,7 +189,7 @@ jobs:
       # (docs/runbooks/sentry-setup.md, section 4). app.json's plugin block
       # names kuutti-ry since the seal-head icons' native change (#409).
       - name: Upload the update's source maps to Sentry
-        if: steps.ready.outputs.ready == 'true' && vars.EAS_ENABLED == 'true'
+        if: steps.ready.outputs.ready == 'true' && vars.EAS_ENABLED == 'true' && !inputs.api_only
         working-directory: apps/mobile
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}

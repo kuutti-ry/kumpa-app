@@ -29,6 +29,9 @@ module "failover" {
 # The apply guard compares this with the last applied phase in the plan.
 # No credentials, image approvals or keys belong in this output.
 output "api_recovery" {
+  # Include this root output in the targeted manual plan too. Without a
+  # resource dependency OpenTofu omits it, losing the phase transition.
+  depends_on = [module.failover]
   value = {
     phase    = local.api_failover.phase
     capacity = local.api_failover.capacity

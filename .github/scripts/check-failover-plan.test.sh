@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
-check="$(dirname "$0")/check-failover-plan.sh"
+here=$(cd "$(dirname "$0")" && pwd)
+check="$here/check-failover-plan.sh"
 trial() {
   local answer=deny
   if jq -nc --arg from "$2" --arg to "$3" --arg capacity "${4:-single}" '
     {output_changes:{api_recovery:{
       before:(if $from=="missing" then null else {phase:$from,capacity:"single"} end),
       after:{phase:$to,capacity:$capacity}
-    }}}' | "$check" 2>/dev/null; then answer=allow; fi
+    }}}' | "$check" ${release_flag:+"$release_flag"} 2>/dev/null; then answer=allow; fi
   [[ "$answer" == "$1" ]] || { echo "unexpected $answer for $*"; exit 1; }
 }
 trial allow missing off
@@ -27,5 +28,98 @@ trial deny live off
 trial deny elect live warm
 trial deny off invalid
 trial deny off standby invalid
+release_flag=--prod-release trial allow missing off
+release_flag=--prod-release trial allow live live
+release_flag=--prod-release trial deny elect live
+release_flag=--prod-release trial deny standby standby
+release_flag=--prod-release trial deny off standby
 if echo '{"secret":"never shown"}' | "$check" 2>/dev/null; then exit 1; fi
 echo 'API recovery transitions passed'
+
+# The manual production path only accepts the reviewed phase and exact
+# actions for one host. The generic tag path keeps the full plan.
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+manual() {
+  local expected=$1 from=$2 to=$3 result=deny
+  shift 3
+  jq -cn --arg phase "${phase:-$to}" --arg capacity "${capacity:-single}" \
+    '{phase:$phase,capacity:$capacity}' >api-failover.json
+  if jq -cn --arg from "$from" --arg to "$to" --args '
+    {output_changes:{api_recovery:{
+       before:{phase:$from,capacity:"single"},after:{phase:$to,capacity:"single"}}},
+     resource_changes:[$ARGS.positional[] | split(" ") |
+       {mode:"managed",address:.[1],change:{actions:(.[0]|split("+"))}}]}' "$@" |
+     "$check" --prod-dispatch 2>/dev/null; then result=allow; fi
+  [[ "$expected" == "$result" ]] || { echo "unexpected $result for $from -> $to ($*)"; exit 1; }
+}
+group='module.failover[0]'
+alarm=module.observability.aws_cloudwatch_metric_alarm
+address='module.compute.aws_eip_association.api[0]'
+grant="$group.aws_iam_role_policy.address[0]"
+mode="$group.aws_ssm_parameter.mode"
+health="$group.aws_cloudwatch_metric_alarm.unavailable[\"single\"]"
+resources=("$mode" "$health" "$group.aws_autoscaling_group.api[\"single\"]"
+  "$group.aws_launch_template.api[\"single\"]" "$group.aws_ssm_parameter.image[\"single\"]")
+elect=("delete $address" "update $mode" "update $health" "create $grant")
+manual allow off standby "${resources[@]/#/create }"
+manual allow standby elect "${elect[@]}"
+manual allow elect live 'delete module.compute.aws_instance.api[0]' "delete $alarm.instance_reboot[0]" \
+  "update $alarm.instance_status" "update $alarm.instance_credits"
+manual allow elect drain "delete $grant" "update $mode" "update $health"
+manual allow drain standby "create $address"
+manual allow standby off "${resources[@]/#/delete }"
+manual allow live live "no-op $mode"
+manual deny off elect "${elect[@]}"
+manual deny standby elect "delete $address"
+manual deny standby elect "${elect[@]}" 'delete aws_route53_record.extra_box["dokploy.kuutti.app"]'
+manual deny standby elect "${elect[@]}" 'update module.network.aws_security_group.api'
+manual deny drain standby "delete+create $address"
+manual deny live live 'delete module.compute.aws_instance.api[0]'
+phase=live manual deny standby elect "${elect[@]}"
+capacity=warm manual deny standby elect "${elect[@]}"
+workflow="$here/../workflows/infra-prod.yml"
+grep -Fxq '    tags: ["v*"]' "$workflow"
+grep -Fxq '  workflow_dispatch:' "$workflow"
+grep -Fxq "    if: github.event_name == 'push' || github.ref == 'refs/heads/main'" "$workflow"
+grep -Fxq '    environment: prod' "$workflow"
+grep -Fxq '  group: infra-prod' "$workflow"
+grep -Fxq '            tofu show -json plan.bin | ../../../.github/scripts/check-failover-plan.sh --prod-dispatch' "$workflow"
+grep -Fxq '  depends_on = [module.failover]' "$here/../../infra/envs/prod/failover.tf"
+echo 'Production API dispatch actions passed'
+
+select_step="$here/select-api-step.sh"
+digest="ghcr.io/kuutti-ry/kuutti-api@sha256:$(printf 'a%.0s' {1..64})"
+jq -cn --arg img "$digest" '{phase:"live",capacity:"single",initial_image:$img,ami:"ami-0123456789abcdef0"}' > target.json
+for next in standby elect drain off live; do
+  cp target.json api-failover.json
+  "$select_step" "$next"
+  jq -e --arg next "$next" --slurpfile approved target.json '. == ($approved[0] | .phase=$next)' api-failover.json >/dev/null
+done
+if "$select_step" unknown; then exit 1; fi
+if "$select_step" mail; then exit 1; fi
+echo '{"phase":"off","capacity":"single"}' > api-failover.json
+"$select_step" mail
+if "$select_step" standby; then exit 1; fi
+
+# Keep sender conditions and unrelated rights unchanged, including when AWS
+# returns the conditions or actions in a different order.
+mail_plan() {
+  jq -cn --argjson extra "$1" '
+    {Sid:"SesSendAsNoreply",Effect:"Allow",Action:"ses:SendEmail",Resource:["a","b"],
+      Condition:{StringEquals:{"ses:FromAddress":["one","two"]}}} as $sender |
+    ($sender|.Resource+=["arn:aws:ses:eu-central-1:438298963814:configuration-set/kuutti-prod-mail"]
+      |.Condition.StringEquals["ses:FromAddress"]=["two","one"]) as $new |
+    {Sid:"OwnMailFeedback",Effect:"Allow",Action:(["sqs:ReceiveMessage","sqs:DeleteMessage"]+$extra),
+      Resource:"arn:aws:sqs:eu-central-1:438298963814:kuutti-prod-mail"} as $receive |
+    {role:"kuutti-api-prod",name:"own-resources"} as $role |
+    {output_changes:{api_recovery:{before:null,after:{phase:"off",capacity:"single"}}},
+     resource_changes:[{mode:"managed",address:"module.compute.aws_iam_role_policy.api",
+       change:{actions:["update"],before:($role+{policy:({Statement:[$sender]}|tojson)}),
+         after:($role+{policy:({Statement:[$new,$receive]}|tojson)})}}]}'
+}
+mail_plan '[]' | API_STEP=mail "$check" --prod-dispatch
+if mail_plan '["sqs:SendMessage"]' | API_STEP=mail "$check" --prod-dispatch 2>/dev/null; then exit 1; fi
+if mail_plan '[]' | API_STEP=off "$check" --prod-dispatch 2>/dev/null; then exit 1; fi
+echo 'Protected phase selection and mail prerequisites passed'

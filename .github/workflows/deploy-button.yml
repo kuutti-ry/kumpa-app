@@ -5,7 +5,7 @@ name: Deploy button
 # it there. deploy.yml rolls out the image, waits for /health and
 # publishes the commit's JavaScript to the environment's channel; then
 # admin-deploy.yml takes the panel. No app is built here and nothing goes to a
-# store: those are eas-build.yml's.
+# store: those are eas-build.yml's. An API-only run ends at public readiness.
 #
 # Between releases the button uses the same path as a tag.
 # It creates no tag, retag or release draft (ADR-049 §7).
@@ -21,7 +21,7 @@ name: Deploy button
 # only the image build.yml attested from main at that commit, by its digest
 # (.github/scripts/deploy-check.sh).
 
-run-name: ${{ inputs.environment }} · ${{ github.sha }} · ${{ github.triggering_actor }}
+run-name: ${{ inputs.environment }} · ${{ inputs.api_only && 'API only' || 'Full deploy' }} · ${{ github.sha }} · ${{ github.triggering_actor }}
 
 on:
   workflow_dispatch:
@@ -31,6 +31,10 @@ on:
         type: choice
         options: [staging, prod]
         required: true
+      api_only:
+        description: Deploy the API only, skipping EAS Update and the admin panel
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -89,6 +93,7 @@ jobs:
       environment: ${{ inputs.environment }}
       image: ${{ needs.check.outputs.image }}
       commit: ${{ needs.check.outputs.commit }}
+      api_only: ${{ inputs.api_only }}
     # Environment-scoped secrets (DOKPLOY_TOKEN) only reach the called job
     # through inherit, as in build.yml.
     secrets: inherit # zizmor: ignore[secrets-inherit]
@@ -98,7 +103,7 @@ jobs:
   admin:
     name: admin ${{ inputs.environment }}
     needs: [check, deploy]
-    if: needs.check.outputs.starter == github.triggering_actor
+    if: needs.check.outputs.starter == github.triggering_actor && !inputs.api_only
     uses: ./.github/workflows/admin-deploy.yml
     permissions:
       contents: read

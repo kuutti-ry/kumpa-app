@@ -326,7 +326,7 @@ flowchart TB
 
 ### Steps
 
-74. The [failover module](../../infra/modules/failover/main.tf) is off in both environments. In the chosen single-server mode EC2 health triggers replacement in either subnet. The current reboot action retires with the standalone server.
+74. The [failover module](../../infra/modules/failover/main.tf) is off in both environments. In the chosen single-server mode EC2 health triggers replacement in either subnet. The current reboot action retires with the standalone server. A protected manual [production infrastructure run](delivery.md) checks the selected phase and the actions in its saved plan before changing the service.
 75. One arm64 instance, with an encrypted disk, IMDSv2 and no swap, starts a loopback-only container. Its private HEAD probe works during a database outage. The host timer retries setup and restarts unhealthy containers.
 76. The timer checks the versioned approval against the running digest. The API reads secrets through its existing role. The [deployment workflow](delivery.md) waits for fresh metrics and public health before publishing the phone update.
 77. One PostgreSQL session grants permission to serve. Only the serving host polls its mail feedback queue. On detected loss the server exits, dropping its sockets. A separate lock serialises the nightly batch.
