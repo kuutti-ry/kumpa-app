@@ -37,7 +37,7 @@ variable "domain" {
 }
 
 variable "extra_domains" {
-  description = "Domains every host also answers under, beside domain (#703, ADR-072): kumpa.fi, the app's name, until no installed build calls kuutti.app. Each one's hosted zone is declared in infra/bootstrap; each is also a domain the box may send mail from (modules/compute). Nothing in the configuration names them yet: the switch is its own change."
+  description = "Domains every host but Dokploy's, which has one name under kumpa.fi (§8), also answers under, beside domain (#703, ADR-072): kumpa.fi, the app's name, until no installed build calls kuutti.app. Each one's hosted zone is declared in infra/bootstrap; each is also a domain the box may send mail from (modules/compute). Nothing in the configuration names them yet: the switch is its own change."
   type        = list(string)
   default     = ["kumpa.fi"]
 }

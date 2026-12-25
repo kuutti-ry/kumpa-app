@@ -9,7 +9,8 @@
 # with it in modules/admin (ADR-025).
 # Every host has a second name under each of extra_domains: kuutti.app, the
 # first name until 2026-12-24, until its hosts retire (ADR-072 §7 and §8). The
-# same targets, in that domain's zone.
+# same targets, in that domain's zone. Dokploy's went on 2026-12-25, since no
+# installed build calls it.
 
 data "aws_route53_zone" "main" {
   name = var.domain
@@ -67,17 +68,16 @@ resource "aws_route53_record" "distribution_ipv6" {
   }
 }
 
-# The second names (ADR-072). With media_enabled, api and dokploy are the
-# distribution's aliases (module media's extra_aliases, main.tf) and
-# origin.api is the box; without it, as until the cutover, api and dokploy
-# point at the Elastic IP. The distribution connects to the box by
+# The second names (ADR-072), the API's alone. With media_enabled, api is the
+# distribution's alias (module media's extra_aliases, main.tf) and origin.api
+# is the box; without it, as until the cutover, api points at the Elastic IP. The distribution connects to the box by
 # origin.api.<domain>, under kumpa.fi from its first day, so production's
 # origin never moves; its second name serves nothing and goes with
 # kuutti.app's hosts (§8).
 locals {
   extra_hosts = merge([
     for d in var.extra_domains : {
-      for label in concat(["api", "dokploy"], var.media_enabled ? ["origin.api"] : []) :
+      for label in concat(["api"], var.media_enabled ? ["origin.api"] : []) :
       "${label}.${d}" => {
         zone_id      = data.aws_route53_zone.extra[d].zone_id
         distribution = var.media_enabled && label != "origin.api"

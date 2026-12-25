@@ -45,7 +45,7 @@ output "api_url" {
 
 output "dokploy_url" {
   description = "GitHub environment variable DOKPLOY_URL."
-  value       = "https://dokploy.staging.${var.domain}"
+  value       = "https://dokploy.staging.${var.extra_domains[0]}"
 }
 
 output "admin_url" {
