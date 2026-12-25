@@ -6273,6 +6273,18 @@ admin.audit.actorAutomatic:
   en: "The automatic rules"
   description: "Admin panel, the audit log and a person's page: who did it, when no person did: a shadow ban an automatic rule applied (#105)."
 
+admin.audit.roleGiven:
+  en: "Given the role {role}."
+  description: "Admin panel, the audit log, the detail of a role.grant row (#192): somebody who held no staff role was given one. {role} is the role's own word, moderator or admin, as the staff list shows it."
+
+admin.audit.roleChanged:
+  en: "Role changed: {from} before, {to} after."
+  description: "Admin panel, the audit log, the detail of a role.change row (#192). {from} and {to} are the roles' own words, moderator or admin."
+
+admin.audit.roleTakenAway:
+  en: "The role {role} taken away."
+  description: "Admin panel, the audit log, the detail of a role.revoke row (#192): the person holds no staff role after it. {role} is the role they held, moderator or admin."
+
 admin.audit.subject:
   en: "Subject"
   description: "Admin panel, audit log table column (#309)."

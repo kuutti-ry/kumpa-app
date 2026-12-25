@@ -150,7 +150,7 @@ async function talk(
 function sparedOrThrow(reset: ResetResult): void {
   if (reset.spared.length > 0) {
     throw new DemoError(
-      `left alone, because they hold a staff row on this machine: ${reset.spared.join(", ")}. Take the role away (pnpm --filter @kuutti/db moderator -- revoke), which ends the staff sessions too, and reset again; a persona that has looked at a photo or decided on one as a moderator is in the audit log and stays until the database is made anew`,
+      `left alone, because they hold a staff row on this machine: ${reset.spared.join(", ")}. Take the role away (pnpm --filter @kuutti/db moderator -- revoke <hetu_hmac> --as <identity id>, naming Mikael and not the persona itself), which ends the staff sessions too, and reset again; a persona that has looked at a photo or decided on one as a moderator, or was named by --as for a role given or taken away, is in the audit log and stays until the database is made anew`,
     );
   }
 }

@@ -241,6 +241,38 @@ describe("the audit log", () => {
     expect(within(table).queryByText(ACTOR)).toBeNull();
   });
 
+  it("says a staff role given, changed or taken away in words, about the whole identity id (#192)", async () => {
+    const about = { subjectType: "identity", subjectId: ACTOR, accountId: null };
+    fetchMock([
+      pages({
+        "": page([
+          row({ ...about, action: "role.revoke", detail: { from: "admin", to: null } }),
+          row({ ...about, action: "role.change", detail: { from: "moderator", to: "admin" } }),
+          row({ ...about, action: "role.grant", detail: { from: null, to: "moderator" } }),
+          // Not roles: another row's own `from` and `to` stay key and value.
+          row({ ...about, action: "config.write", detail: { from: "1", to: "2" } }),
+        ]),
+      }),
+    ]);
+    show();
+    const cells = within(await shown())
+      .getAllByRole("row")
+      .slice(1)
+      .map((tr) =>
+        within(tr)
+          .getAllByRole("cell")
+          .slice(3)
+          .map((cell) => cell.textContent),
+      );
+    expect(cells).toEqual([
+      ["role.revoke", `identity ${ACTOR}`, "The role admin taken away."],
+      ["role.change", `identity ${ACTOR}`, "Role changed: moderator before, admin after."],
+      ["role.grant", `identity ${ACTOR}`, "Given the role moderator."],
+      ["config.write", `identity ${ACTOR}`, "from1to2"],
+    ]);
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
   it("links an account or a photo to the person's page by the whole id, and no other subject or a photo that is gone", async () => {
     fetchMock([
       pages({

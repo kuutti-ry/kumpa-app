@@ -400,12 +400,14 @@ The instance role may call `rekognition:DetectModerationLabels`, `rekognition:De
 
 Staff are identities with a role (rules/admin.md): the person signs in once through the bank, on the panel (refused, since there is no role yet, but the login is recorded, #202) or in the app; a person the database has never seen signs in to the app once first, since the panel creates nothing (ADR-006 §5). The maintainer then grants the role to the identity at the top of `recent`, from a machine that reaches the database (the Session Manager tunnel of `db-app-role.sh`). The API never logs a `hetu_hmac`; `recent` lists the last five bank logins by it, the app's and the panel's, newest first, with the time of each: check that the top one's is that sign-in's before granting.
 
+A role given, changed or taken away writes a row to the panel's audit log, with the role and in the same transaction (#192, ADR-006 §5), and `--as` says by whom: your own identity id in that environment, never somebody else's. `recent` ends each line with it, and `list` and the panel's Staff screen show the staff's. So you have signed in with your bank there at least once yourself, the first time in the app; for your id, sign in right before and take the line of `recent` whose time is your sign-in's, never simply the top one. The first admin of a database grants themselves, with their own id after `--as`. `list` and `recent` print a hash beside its identity: their output is pasted nowhere. The tool cannot tell who holds the database's address, so the row is as true as what you type. `--by` is the name the Staff screen shows. Giving somebody the role they hold already, or taking away one nobody holds, changes nothing and writes no row.
+
 ```sh
 export DATABASE_URL="postgres://kuutti_app:...@127.0.0.1:15432/kuutti?uselibpqcompat=true&sslmode=verify-ca&sslrootcert=$PWD/apps/api/certs/rds-eu-central-1-bundle.pem"
 pnpm --filter @kuutti/db moderator -- recent
-pnpm --filter @kuutti/db moderator -- grant <hetu_hmac> moderator --by "Nikolai"
+pnpm --filter @kuutti/db moderator -- grant <hetu_hmac> moderator --by "<your name>" --as <your identity id>
 pnpm --filter @kuutti/db moderator -- list
-pnpm --filter @kuutti/db moderator -- revoke <hetu_hmac>
+pnpm --filter @kuutti/db moderator -- revoke <hetu_hmac> --as <your identity id>
 ```
 
 The parameters are there because RDS refuses a connection without TLS (`rds.force_ssl`) and, through the tunnel, the host is `127.0.0.1`, a name the server's certificate does not carry. `verify-ca` checks the certificate against the RDS roots bundled with the API and leaves the name out; `uselibpqcompat=true` makes pg read the mode as libpq does, since pg alone treats `verify-ca` as `verify-full` and refuses the connection. `sslrootcert` is absolute because pnpm runs the command from `packages/db`: export the variable from the repository's root.

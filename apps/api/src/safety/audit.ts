@@ -34,6 +34,9 @@ const AUDIT_ACTIONS = [
   "announcement.write",
   "announcement.approve",
   "announcement.delete",
+  // Not here, since no code of the API may write one: a staff role given,
+  // changed or taken away (`STAFF_ROLE_ACTIONS`, #192, ADR-006 §5), whose row
+  // the maintainer's command line writes (packages/db/src/cli/moderator.ts).
 ] as const;
 type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -42,7 +45,15 @@ export type AuditEntry = {
   actorIdentityId: string | null;
   action: AuditAction;
   /** "any": an audit read narrowed to a subject id of no named type (#309). */
-  subjectType: "photo" | "feedback" | "account" | "config" | "report" | "announcement" | "any";
+  subjectType:
+    | "photo"
+    | "feedback"
+    | "account"
+    | "config"
+    | "report"
+    | "announcement"
+    | "identity"
+    | "any";
   subjectId: string;
   detail?: Record<string, string | number | boolean | null>;
 };

@@ -186,6 +186,9 @@ export type MessageParams = {
   "admin.audit.noRole": Record<never, never>;
   "admin.audit.older": Record<never, never>;
   "admin.audit.role": Record<never, never>;
+  "admin.audit.roleChanged": { "from": string; "to": string };
+  "admin.audit.roleGiven": { "role": string };
+  "admin.audit.roleTakenAway": { "role": string };
   "admin.audit.subject": Record<never, never>;
   "admin.audit.subjectId": Record<never, never>;
   "admin.audit.subjectType": Record<never, never>;

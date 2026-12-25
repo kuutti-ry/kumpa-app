@@ -352,15 +352,13 @@ class Stack {
     // as the stories' last persona, Mikael could be listed second, and the role went to them.
     await new Promise((resolve) => setTimeout(resolve, 1100));
     await session(MODERATOR);
-    const recent = this.moderator(["recent"]).split("\n")[0]?.split(" ")[0] ?? "";
-    this.moderator(["grant", recent, "moderator", "--by", "e2e:admin"]);
+    this.grantToLatest("moderator");
     // Two admins, as an announcement needs one to write it and another to approve it (#573,
     // ADR-068 §2): each granted the role the same way, a second apart for the same reason.
     for (const admin of ADMINS) {
       await new Promise((resolve) => setTimeout(resolve, 1100));
       await session(admin);
-      const signedIn = this.moderator(["recent"]).split("\n")[0]?.split(" ")[0] ?? "";
-      this.moderator(["grant", signedIn, "admin", "--by", "e2e:admin"]);
+      this.grantToLatest("admin");
     }
 
     const laura = await session("laura");
@@ -390,6 +388,15 @@ class Stack {
     const riikka = read.entries?.find((entry) => entry.card.displayName === "Riikka");
     if (!riikka) throw new Error("Iida's queue has no Riikka: did the stories run?");
     return { personAccount: riikka.card.accountId };
+  }
+
+  /** The role to whoever signed in last, by their own hand, as a database's first admin is made (#192). */
+  private grantToLatest(role: "moderator" | "admin"): void {
+    const latest = this.moderator(["recent"]).split("\n")[0]?.split(" ") ?? [];
+    this.moderator([
+      ...["grant", latest[0] ?? "", role],
+      ...["--by", "e2e:admin", "--as", latest.at(-1) ?? ""],
+    ]);
   }
 
   private moderator(args: string[]): string {

@@ -14,6 +14,8 @@ import {
   PhotoReviewItem,
   PhotoReviewQueue,
   PhotoReviewQueueQuery,
+  STAFF_ROLE_ACTIONS,
+  StaffRoleChange,
 } from "./admin.ts";
 
 // The moderation panel's contracts (#49, rules/admin.md) at their boundaries.
@@ -216,6 +218,28 @@ describe("a moderator's decision", () => {
         .rejectionReason,
     ).toBeNull();
     expect(codes(PhotoDecisionResponse, { ...answer, photoId: "p1" })).toEqual(["invalid_format"]);
+  });
+});
+
+describe("the audit log's rows about a staff role (#192)", () => {
+  it.each(STAFF_ROLE_ACTIONS)(
+    "can be asked for by %s, as the log's filter takes an action",
+    (action) => {
+      expect(AuditQuery.parse({ action })).toMatchObject({ action });
+    },
+  );
+
+  it.each([
+    ["a role given", { from: null, to: "moderator" }, true],
+    ["a role changed", { from: "moderator", to: "admin" }, true],
+    ["a role taken away", { from: "admin", to: null }, true],
+    ["a role that does not exist", { from: null, to: "owner" }, false],
+    ["no role before said", { to: "admin" }, false],
+    ["no role after said", { from: "admin" }, false],
+    ["another row's detail", { reason: "spam", days: 7 }, false],
+    ["no detail", null, false],
+  ])("read %s: %s", (_, detail, ok) => {
+    expect(StaffRoleChange.safeParse(detail).success).toBe(ok);
   });
 });
 
