@@ -222,7 +222,9 @@ describe("ConsentSwitch", () => {
   });
 
   it("says it is reading the consent while the read is on its way", async () => {
-    globalThis.fetch = jest.fn(() => new Promise<Response>(() => {})) as unknown as typeof fetch;
+    globalThis.fetch = jest.fn(
+      () => new Promise<Response>(() => undefined),
+    ) as unknown as typeof fetch;
     await show(<ConsentSwitch kind="special_category" />);
     expect(screen.getByText("Loading…")).toBeTruthy();
     expect(screen.queryByLabelText(LABEL)).toBeNull();

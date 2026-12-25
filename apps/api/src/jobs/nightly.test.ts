@@ -122,7 +122,7 @@ describe("msUntilFinnishHour", () => {
 // Advancing the timer starts a real database round trip. Wait for the
 // scheduler to read its clock to arm the next night before advancing again.
 function scheduled(jobs: NightlyJob[], logger: Logger, url = TEST_DATABASE_URL) {
-  let rearmed = () => {};
+  let rearmed: () => void = () => undefined;
   const stop = scheduleNightly(jobs, logger, url, () => {
     rearmed();
     return new Date();

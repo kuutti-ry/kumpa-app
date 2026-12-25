@@ -348,7 +348,7 @@ describe("SeekAgesScreen", () => {
     await press(button(OLDER_YOUNGEST));
     await leaveAndGo(view);
     server.refusal = null;
-    server.wait = new Promise(() => {});
+    server.wait = new Promise(() => undefined);
     await show(<SeekAgesScreen />);
     expect(shownAges()).toEqual([26, 40]);
     await leave();
@@ -448,7 +448,7 @@ describe("SeekAgesScreen", () => {
   });
 
   it("says it is loading until the window is read, and leaving then sends nothing", async () => {
-    const { writes } = fakeApi({ wait: new Promise(() => {}) });
+    const { writes } = fakeApi({ wait: new Promise(() => undefined) });
     await show(<SeekAgesScreen />);
     expect(screen.getByText("Loading…").props.accessibilityLiveRegion).toBe("polite");
     expect(screen.queryByRole("button", { name: OLDER_YOUNGEST })).toBeNull();

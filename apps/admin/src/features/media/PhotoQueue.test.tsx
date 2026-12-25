@@ -329,7 +329,7 @@ describe("PhotoQueue", () => {
       (req) => {
         if (!/\/card$/.test(path(req))) return null;
         card = req;
-        return new Promise<Response>(() => {});
+        return new Promise<Response>(() => undefined);
       },
     ]);
     show();

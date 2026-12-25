@@ -349,7 +349,7 @@ describe("SeekWhomScreen", () => {
     await press(row("Men"));
     await leaveAndGo(view);
     server.refusal = null;
-    server.wait = new Promise(() => {});
+    server.wait = new Promise(() => undefined);
     await show(<SeekWhomScreen />);
     expect(chosen()).toEqual(["Women", "Men"]);
     await leave();
@@ -450,7 +450,7 @@ describe("SeekWhomScreen", () => {
   });
 
   it("says it is loading until the answer is read, and leaving then sends nothing", async () => {
-    const { writes } = fakeApi({ wait: new Promise(() => {}) });
+    const { writes } = fakeApi({ wait: new Promise(() => undefined) });
     await show(<SeekWhomScreen />);
     expect(screen.getByText("Loading…").props.accessibilityLiveRegion).toBe("polite");
     expect(screen.queryByRole("checkbox")).toBeNull();

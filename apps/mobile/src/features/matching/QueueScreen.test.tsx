@@ -732,7 +732,7 @@ describe("the queue", () => {
    * report answers.
    */
   const lateSeen = (late: () => Response) => {
-    let answer = () => {};
+    let answer: () => void = () => undefined;
     let reads = 0;
     const sent = api((call) => {
       if (call.path === "/queue/today") {
@@ -809,8 +809,8 @@ describe("the queue", () => {
   ])(
     "changes nothing of the new day when a decision answers after it was read: %s",
     async (_what, late) => {
-      let expire = () => {};
-      let answer = () => {};
+      let expire: () => void = () => undefined;
+      let answer: () => void = () => undefined;
       let reads = 0;
       const sent = api((call) => {
         if (call.path === "/queue/today") {
@@ -958,7 +958,7 @@ describe("the queue", () => {
   );
 
   it("takes one decision at a time: every button is dimmed while one is on its way", async () => {
-    let release = () => {};
+    let release: () => void = () => undefined;
     const sent = api((call) =>
       call.path.endsWith("/decision")
         ? new Promise<Response>((resolve) => {
@@ -990,7 +990,7 @@ describe("the queue", () => {
   });
 
   it("offers no block or report while a decision is on its way, so none races it (ADR-030 §11)", async () => {
-    let release = () => {};
+    let release: () => void = () => undefined;
     api((call) =>
       call.path.endsWith("/decision")
         ? new Promise<Response>((resolve) => {
@@ -1016,7 +1016,7 @@ describe("the queue", () => {
   });
 
   it("reads nothing more once the screen is left, even when a decision then finds the day ended", async () => {
-    let release = () => {};
+    let release: () => void = () => undefined;
     const sent = api((call) =>
       call.path.endsWith("/decision")
         ? new Promise<Response>((resolve) => {
@@ -1338,7 +1338,7 @@ const reading = (...reads: Read[]): Answer => {
 };
 /** A read that waits until the test answers it. */
 const waiting = () => {
-  let answer: (response: Response) => void = () => {};
+  let answer: (response: Response) => void = () => undefined;
   const read = () =>
     new Promise<Response>((resolve) => {
       answer = resolve;

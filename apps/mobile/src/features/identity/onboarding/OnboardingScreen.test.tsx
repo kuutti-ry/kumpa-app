@@ -505,7 +505,7 @@ describe("OnboardingScreen", () => {
     server.consents.push(consented("terms"), consented("privacy"));
     // The server above, but the invitations wait for the test.
     const answered = globalThis.fetch;
-    let release = () => {};
+    let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });

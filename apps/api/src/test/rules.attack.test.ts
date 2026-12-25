@@ -426,7 +426,7 @@ describe("Push attacks cannot bypass the person's delivery restrictions", () => 
                 !control && kind === "quiet_hours" ? new Date("2026-10-16T20:00:00.000Z") : AT,
               online: () => false,
               schedule: heldSchedule().schedule,
-              pause: async () => {},
+              pause: async () => undefined,
             });
             push.match({ accountId });
             await push.settled();

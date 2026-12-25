@@ -462,7 +462,7 @@ describe("GenderScreen", () => {
       await choose("Genderfluid");
       api.server.genderRefusal = () => envelope("server_error", 500);
       await leaveAndGo(view);
-      let answer = () => {};
+      let answer: () => void = () => undefined;
       api.server.reads = new Promise<void>((resolve) => {
         answer = resolve;
       });

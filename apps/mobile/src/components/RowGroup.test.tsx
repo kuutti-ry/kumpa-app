@@ -23,8 +23,8 @@ describe("RowGroup", () => {
             mark: <Text>mark</Text>,
             onPress: open,
           },
-          { key: "b", title: "Prompts", onPress: () => {} },
-          { key: "c", title: "Theme", summary: "Dark", value: "Dark", onPress: () => {} },
+          { key: "b", title: "Prompts", onPress: () => undefined },
+          { key: "c", title: "Theme", summary: "Dark", value: "Dark", onPress: () => undefined },
         ]}
       />,
     );
@@ -67,14 +67,14 @@ describe("RowGroup", () => {
     await renderWithTheme(
       <RowGroup
         rows={[
-          { key: "a", title: "The basics", hint: "Name and height", onPress: () => {} },
+          { key: "a", title: "The basics", hint: "Name and height", onPress: () => undefined },
           {
             key: "b",
             title: "Theme",
             hint: "Light, dark or the phone's",
             summary: "Dark",
             value: "Dark",
-            onPress: () => {},
+            onPress: () => undefined,
           },
         ]}
       />,
@@ -94,15 +94,15 @@ describe("RowGroup", () => {
     await renderWithTheme(
       <RowGroup
         rows={[
-          { key: "a", title: "Photos", needed: "Needed for the card", onPress: () => {} },
+          { key: "a", title: "Photos", needed: "Needed for the card", onPress: () => undefined },
           {
             key: "b",
             title: "What you seek",
             summary: "Women, 25 to 35",
             needed: "Needed for the card",
-            onPress: () => {},
+            onPress: () => undefined,
           },
-          { key: "c", title: "Hobbies", onPress: () => {} },
+          { key: "c", title: "Hobbies", onPress: () => undefined },
         ]}
       />,
     );
@@ -130,7 +130,7 @@ describe("RowGroup", () => {
         onPress: toggle,
         ...extra,
       },
-      { key: "licences", title: "Licences", onPress: () => {} },
+      { key: "licences", title: "Licences", onPress: () => undefined },
     ];
     const theme = () => screen.getByRole("button", { name: "Theme" });
     beforeEach(() => toggle.mockReset());

@@ -286,7 +286,7 @@ describe("a person's page", () => {
   });
 
   it("says it is loading until the answer comes", () => {
-    fetchMock([on(`/admin/accounts/${ID}`, () => new Promise<Response>(() => {}))]);
+    fetchMock([on(`/admin/accounts/${ID}`, () => new Promise<Response>(() => undefined))]);
     show();
     expect(screen.getByRole("heading", { level: 2, name: "Account 6f1c1c4e" })).toBeInTheDocument();
     expect(screen.getByText("Loading…")).toHaveAttribute("aria-busy", "true");
@@ -626,7 +626,7 @@ describe("a photo on a person's page", () => {
   });
 
   it("asks once for a photo pressed twice before its answer: one look, one photo.view row", async () => {
-    let release: (res: Response) => void = () => {};
+    let release: (res: Response) => void = () => undefined;
     const calls = fetchMock([
       pageOf(page()),
       sanctionsOf([]),

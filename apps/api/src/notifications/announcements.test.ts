@@ -69,7 +69,7 @@ async function appWith(ctx: TestContext, at = NOON) {
     mailer,
     online: () => false,
     schedule: schedule.schedule,
-    pause: async () => {},
+    pause: async () => undefined,
     unsubscribe: UNSUBSCRIBE_BASE,
   });
   const app = createApp({
@@ -646,7 +646,7 @@ describe("the email of an announcement", () => {
       now: () => NOON,
       mailer,
       online: () => false,
-      pause: async () => {},
+      pause: async () => undefined,
     });
     const app = createApp({ config: testConfig(), logger, db: ctx.client, now: () => NOON, push });
     const [writer, other] = [
@@ -704,7 +704,7 @@ describe("the email of an announcement, against an erasure", () => {
     };
     const sent: MailMessage[] = [];
     const mailer = { send: async (message: MailMessage) => void sent.push(message) };
-    const pause = async () => {};
+    const pause = async () => undefined;
     expect(
       await mailAnnouncement({ db, logger, mailer, pause, unsubscribe: UNSUBSCRIBE_BASE }, id),
     ).toBe(sent.length);
