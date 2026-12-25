@@ -45,4 +45,6 @@ jobs:
         run: |
           tofu init -lockfile=readonly -input=false -no-color
           tofu plan -input=false -no-color -out=plan.bin
+          set -o pipefail
+          tofu show -json plan.bin | ../../../.github/scripts/check-failover-plan.sh
           tofu apply -input=false -no-color plan.bin

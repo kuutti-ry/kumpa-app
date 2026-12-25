@@ -43,6 +43,7 @@ jobs:
       - run: tofu fmt -check -recursive -diff infra
       - name: Test API replacement, polling and rollback without AWS
         run: |
+          .github/scripts/check-failover-plan.test.sh
           infra/modules/failover/startup.test.sh
           infra/modules/failover/address.test.sh
           .github/scripts/deploy-failover.test.sh
@@ -164,4 +165,6 @@ jobs:
         run: |
           tofu init -lockfile=readonly -input=false -no-color
           tofu plan -input=false -no-color -out=plan.bin
+          set -o pipefail
+          tofu show -json plan.bin | ../../../.github/scripts/check-failover-plan.sh
           tofu apply -input=false -no-color plan.bin

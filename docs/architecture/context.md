@@ -225,4 +225,4 @@ flowchart TB
 - SES: out of its sandbox since 2026-12-24 (ADR-043 Open 5, #196). Still to build there: Kumpa's own suppression list, fed by SES's events for bounces and complaints, which today reach only the account's list. The identities are in `infra/bootstrap`, which CI never applies; the maintainer applied `kuutti.app`'s on 2026-10-25 and `kumpa.fi`'s on 2026-11-17 (ADR-072).
 - Sentry: whether `/kuutti/staging/sentry-dsn` and `EXPO_PUBLIC_SENTRY_DSN` are set is not in the repository. The Sentry organisation's slug is `kuutti-ry` (`kuutti-fi` until October 2026), which `deploy.yml` and the plugin block of `apps/mobile/app.json` name; this view names neither.
 - App attestation: built for iPhones on the maintainer's word of 2026-11-10 (ADR-069) and required nowhere; production's switch and Android's half are open there. Whether the App ID has the capability, and whether the verified links' parameters are set, is not in the repository (`docs/runbooks/devices.md`, Verified links).
-- Dokploy versus Kamal is open (CLAUDE.md, Decisions); the box is drawn with the tool it runs today.
+- The planned direct startup path (#741) remains off until the staging trial.

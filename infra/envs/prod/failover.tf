@@ -25,3 +25,12 @@ module "failover" {
   api_security_group_id = module.network.api_security_group_id
   api_hosts             = concat(local.api_names, var.media_enabled ? [for name in local.api_names : "origin.${name}"] : [])
 }
+
+# The apply guard compares this with the last applied phase in the plan.
+# No credentials, image approvals or keys belong in this output.
+output "api_recovery" {
+  value = {
+    phase    = local.api_failover.phase
+    capacity = local.api_failover.capacity
+  }
+}
