@@ -32,15 +32,19 @@ name: The home changes by a new postal code, the card says the name chosen, and 
     timeout: 15000
 - assertVisible: "Espoo|Esbo"
 - assertNotVisible: "Saved\\.|Tallennettu\\.|Sparat\\."
+# The name stands in the line under her name, at the card's top (#644), so it is
+# waited for and never scrolled to: the title is there before the card is read
+# from the API, and `scrollUntilVisible`, whose first look found no name on a
+# card not drawn yet, swiped the top out of sight 47 ms before the card came
+# and then swiped down to its end, where no name is (#831; main's run
+# 51639093597 of 24/12/2026, part 4).
 - openLink: fi.kumpa://profile/card
 - extendedWaitUntil:
     visible: "Your card|Korttisi|Ditt kort"
     timeout: 15000
-- scrollUntilVisible:
-    element: "Tapiola|Hagalund"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
+- extendedWaitUntil:
+    visible: "Tapiola|Hagalund"
+    timeout: 15000
 
 # A new postal code starts from the town again, and leaves the field empty.
 # Back, as a person goes: a link here would lay a second home screen over the
@@ -63,11 +67,9 @@ name: The home changes by a new postal code, the card says the name chosen, and 
 - extendedWaitUntil:
     visible: "Your card|Korttisi|Ditt kort"
     timeout: 15000
-- scrollUntilVisible:
-    element: "Tampere|Tammerfors"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
+- extendedWaitUntil:
+    visible: "Tampere|Tammerfors"
+    timeout: 15000
 
 # Back as she began: Tapiola, with the town on her card.
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
