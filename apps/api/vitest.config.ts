@@ -24,6 +24,8 @@ export default defineConfig({
         "src/test/**",
         "src/index.ts",
         "scripts/demo-*.ts",
+        // Local multi-process and PostgreSQL handovers, timed by hand (#741).
+        "scripts/failover-rehearsal.ts",
         "scripts/notices.ts",
         "scripts/notices-libvips.ts",
         "scripts/openapi.ts",

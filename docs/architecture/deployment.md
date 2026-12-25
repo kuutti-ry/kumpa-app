@@ -11,7 +11,7 @@ infra/scripts/db-app-role.sh
 .github/workflows/demo-reset.yml
 -->
 
-This view shows where Kuutti runs on a developer's machine, on staging, in production and on the website. Part 5 shows production as applied on 2026-12-25 from a rehearsal tag (ADR-049). Contributors and reviewers can compare the deployed services with `infra/`, the workflows and the compose file on `main`. Dashed outlines mark planned changes and name their issues. Dokploy runs today. The choice between Dokploy and Kamal stays open. The view draws ADR-001, ADR-005, ADR-008, ADR-014, ADR-018, ADR-025, ADR-043, ADR-046, ADR-048, ADR-049, ADR-054, ADR-066, ADR-067, ADR-070, ADR-072 and ADR-078.
+This view shows where Kuutti runs on a developer's machine, on staging, in production and on the website. Part 5 shows production as applied on 2026-12-25 from a rehearsal tag (ADR-049). Contributors and reviewers can compare the deployed services with `infra/`, the workflows and the compose file on `main`. Dashed outlines mark planned changes and name their issues. Dokploy runs today. Part 7 shows automatic replacement after its staging trial. The view draws ADR-001, ADR-005, ADR-008, ADR-014, ADR-018, ADR-025, ADR-043, ADR-046, ADR-048, ADR-049, ADR-054, ADR-066, ADR-067, ADR-070, ADR-072, ADR-078 and ADR-079.
 
 ## Part 1: a developer's machine
 
@@ -215,13 +215,13 @@ A pull request deploys nothing before it merges (ADR-070, #705): no copy of the 
 ```mermaid
 flowchart TB
   accTitle: Deployment, part 5: production
-  accDescr: Production uses api.kumpa.fi and dokploy.kumpa.fi. Both point to the instance running Traefik, Dokploy and the API. The old names still reach it. The API uses Telia's production client and returns staff to admin.kumpa.fi. CloudFront serves the panel under both domains. The database is in one zone pending a standby in the second. The API distribution and photo storage await the media cutover.
+  accDescr: Production uses api.kumpa.fi and dokploy.kumpa.fi. Both point to the instance running Traefik, Dokploy and the API. The old names still reach it. The API uses Telia's production client and returns staff to admin.kumpa.fi. CloudFront serves the panel under both domains. RDS has a primary in eu-central-1a and a standby in eu-central-1b. The API distribution and photo storage await the media cutover.
   subgraph prodenv["infra/envs/prod as applied on 2026-12-25 (ADR-049)"]
     n49["Route 53 points api and dokploy under both domains at the Elastic IP. The next apply removes dokploy.kuutti.app."]
     n50["VPC with two public and two private subnets, no NAT, ports 443 and 80 open to anyone"]
-    n73["Standby in the second zone, planned for the maintenance window (ADR-078, #741)"]:::notbuilt
-    n51["EC2 t4g.medium, arm64, unlimited CPU credits, no swap; Traefik, a certificate per name; Dokploy (current; Kamal open) running the API"]
-    n52["RDS PostgreSQL 17, single-AZ, db.t4g.small, deletion protection"]
+    n73["RDS standby in eu-central-1b (ADR-078, #741)"]
+    n51["EC2 t4g.medium, arm64, unlimited CPU credits, no swap; Traefik, a certificate per name; Dokploy (current) running the API"]
+    n52["RDS PostgreSQL 17, Multi-AZ, db.t4g.small, deletion protection"]
     n53["Parameters under /kuutti/prod/ include the api.kumpa.fi callback, Telia's keys, the HMAC key and Expo's access token"]
     n54["Alarms including automatic reboot, SNS topics and probe on api.kumpa.fi"]
     n56["The admin panel: S3 kuutti-admin-prod, CloudFront on admin.kumpa.fi and admin.kuutti.app"]
@@ -232,9 +232,9 @@ flowchart TB
   n50 -->|"holds"| n51
   n51 -->|"5432, TLS"| n52
   n51 -->|"reads at boot"| n53
-  n54 -->|"watches"| n51
+  n54 -->|"reboots on a failed instance check"| n51
   n56 -->|"the panel, in a browser, calls api.kumpa.fi"| n51
-  n73 -.->|"would stand by for"| n52
+  n52 -->|"synchronous replication"| n73
   n70 -.->|"would be read at the edge"| n55
   n55 -.->|"would front"| n51
   classDef notbuilt stroke-dasharray: 5 5
@@ -245,12 +245,12 @@ flowchart TB
 49. Route 53 points `api.kumpa.fi` and `dokploy.kumpa.fi` at the instance's Elastic IP with a five-minute TTL. Their `kuutti.app` names still resolve there. Production switched to `kumpa.fi` on 2026-12-24 (#703, ADR-072 §7). The next approved infrastructure apply removes `dokploy.kuutti.app` (#841). Both API names stay for installed builds. At the media cutover, both API names and `dokploy.kumpa.fi` become aliases of the API distribution. CloudFront then reaches the instance through `origin.api.kumpa.fi` (#198). The panel uses a separate distribution (step 56).
 50. Production has its own /16 with two public and two private subnets and no NAT. The second public subnet has been available for a rebuild in another zone since 2026-12-24 (ADR-078). The instance accepts ports 443 and 80 from anywhere while `cloudfront_only_ingress` is off. Port 22 is closed. Administrators use Session Manager.
 51. Production runs a `t4g.medium` with arm64 and unlimited CPU credits. It replaced a `t4g.small` on 2026-11-05 to give the API enough memory without paging a hetu or the HMAC key to disk. Swap stays off (rule 1, ADR-046). The `kuutti-api-prod` role reads only the `/kuutti/prod/` prefix and may send mail from either identity to any address (step 38). Traefik obtains one certificate per name through HTTP-01 on port 80. The owner set up Dokploy over a port forward before public access opened (ADR-048). The next run of `dokploy-setup.sh prod` keeps both API hosts pinned and drops the old Dokploy routers. The old certificate entry in `acme.json` still needs manual removal (ADR-072 §8). On 2026-12-25 the deploy button gave Dokploy the attested image of `0d6a5a9d` by digest. The API reported `0.147.0-0d6a5a9` at `/health` (ADR-049 §7, [#25](https://github.com/kuutti-ry/kumpa-app/issues/25#issuecomment-8059473544)).
-52. RDS PostgreSQL 17, single-AZ, `db.t4g.small`, with deletion protection and a final snapshot, `kuutti-prod-final`. The rest is staging's data module: gp3 storage from 20 GB growing to 100, encrypted, 35 days of point-in-time recovery, TLS forced, not publicly reachable.
+52. RDS PostgreSQL 17, Multi-AZ with primary in `eu-central-1a` on 2026-12-25 (step 73), `db.t4g.small`, with deletion protection and a final snapshot, `kuutti-prod-final`. The rest is staging's data module: gp3 storage from 20 GB growing to 100, encrypted, 35 days of point-in-time recovery, TLS forced, not publicly reachable.
 53. SSM holds `app-env` (`production`), `moderation` (`rekognition`), `mail` (`ses`) and `trusted-proxy` (`traefik`). The [2026-12-24 apply](https://github.com/kuutti-ry/kumpa-app/issues/25#issuecomment-8034727132) configured Telia's production issuer, client and assurance level. That day's [domain switch](https://github.com/kuutti-ry/kumpa-app/issues/703#issuecomment-8038776318) set `oidc-redirect-uri` to `https://api.kumpa.fi/auth/callback` and `admin-app-url` to `https://admin.kumpa.fi`. Both panel origins remain in `cors-allowed-origins`. The 2026-12-25 apply set `push` to `expo` (#102, ADR-055 §8). The API confirmed authenticated push and Sentry reporting at boot (#201). SSM holds the only copy of `expo-access-token` (`docs/vendors/expo.md`, step 4) and the API's `sentry-dsn`. The other secrets are `db-app-password` from `db-app-role.sh`, plus `telia-signing-key`, `telia-encryption-key` and `hetu-hmac-key` from the offline medium (`infra/README.md`, Secrets). The origin secret is in place (step 70). The CloudFront signing key is still pending (#25). The verified links use `ios-team-id` and `android-cert-fingerprints` (ADR-074).
 54. The alarms in eu-central-1 include `kuutti-prod-memory-low`, `kuutti-prod-bank-identifications` and `kuutti-prod-api-refusals`. Since 2026-12-24, `kuutti-prod-instance-rebooted` reboots the instance if its own status check fails (ADR-078). The probe alarm `kuutti-prod-api-unreachable` lives in us-east-1. The topic `kuutti-prod-alerts` and its twin in us-east-1 mail the address in `ALERT_EMAIL`. The outside probe asks `https://api.kumpa.fi/health` for `"status":"ok"` until the API distribution can supply the origin proof (ADR-066).
 55. The media module is declared, but `media_enabled` is off: no media bucket, no API distribution and no web ACL (ADR-067, 2,000 requests in five minutes as on staging), until production's own cutover, so the API boots with photos off. Its edge alarm comes with it.
 56. CloudFront serves the panel from `kuutti-admin-prod-<account>` on `admin.kumpa.fi` and `admin.kuutti.app` (ADR-025). Both names have A and AAAA aliases and share an ACM certificate in us-east-1. Under either name the build calls `https://api.kumpa.fi`, the only origin its CSP allows for connections. The API answers preflight requests from both origins (step 53). The deploy button ran `admin-deploy.yml` after approval in `prod` on 2026-12-25 ([Delivery](delivery.md), part 6). Saiga's faces are in `fonts/`, uploaded by hand (ADR-052).
-73. AWS [accepted the Multi-AZ change](https://github.com/kuutti-ry/kumpa-app/issues/741#issuecomment-8037704073) on 2026-12-24. The synchronous standby was still pending at the 2026-12-25 apply. The maintenance window is 2026-12-27 from 01:00 to 02:00 UTC. Once available, the standby in the second private subnet can take over under the same endpoint (ADR-078, #741).
+73. On 2026-12-25 AWS completed the conversion to Multi-AZ. It reported the secondary in `eu-central-1b` and no pending settings. [Time recovery](../runbooks/incident.md#recovery-trials-for-741) through the same endpoint during the approved failover trial.
 70. The maintainer [set the origin proof](https://github.com/kuutti-ry/kumpa-app/issues/25#issuecomment-8039064076) in both `kuutti-prod-origin-proof` and the SSM parameter `origin-secret` on 2026-12-24 (ADR-066). The API reads it at boot. Until a distribution sends it, `/health` reports `originProof` as `missing` and `trustedProxy` as `traefik`.
 
 The `infra-prod.yml` workflow applies production infrastructure from a `v*` tag after approval in `prod` ([Delivery](delivery.md), part 3). The first apply was `v0.64.8-rehearsal.1` on 2026-10-24 (ADR-049). This view shows [the apply of `v0.147.0-rehearsal.1`](https://github.com/kuutti-ry/kumpa-app/actions/runs/51642179162) on 2026-12-25. Later changes on `main` wait for the next approved tag (ADR-049 §5).
@@ -290,6 +290,40 @@ flowchart TB
 71. The website's script automatically requests a challenge at `POST /challenge`, computes its SHA-256 proof and submits it to `POST /join` with the email and language. The two POST routes on the default stage invoke the collector Lambda. Production provisions the certificate, DNS, regional API and Lambda independently of the product API.
 72. The Lambda can write a signup, and create and consume challenge rows. The separate production tables expire signups after 365 days and challenges after ten minutes. The operator handles withdrawals and the launch-related updates as described in [Website launch notifications](../../infra/README.md#website-launch-notifications).
 
+## Part 7. Automatic recovery after staging proves it (#741)
+
+```mermaid
+flowchart TB
+  accTitle: Proposed replacement of the API server
+  accDescr: The group launches one host in either zone. Docker starts the approved image. The process holding the database lock takes the Elastic IP and serves through Caddy. A second contender is optional.
+  n74["Auto Scaling across both public subnets (#741)"]
+  n75["One API host with Docker and systemd"]
+  n76["Parameter Store approvals and GHCR digest"]
+  n77["RDS advisory lock and nightly batch lock"]
+  n78["Existing Elastic IP and Caddy on 443"]
+  n79["CloudWatch and outside probe"]
+  n80["Optional warm peer in the other zone (#741)"]
+  n74 -.->|"replaces a failed instance"| n75
+  n75 -.->|"reads and pulls"| n76
+  n75 -.->|"contends"| n77
+  n75 -.->|"only after readiness"| n78
+  n75 -.->|"reports"| n79
+  n80 -.->|"contends only in warm mode"| n77
+  n80 -.->|"only after promotion"| n78
+  classDef planned stroke-dasharray: 5 5
+  class n74,n75,n76,n77,n78,n79,n80 planned
+```
+
+### Steps
+
+74. The [failover module](../../infra/modules/failover/main.tf) is off in both environments. In the chosen single-server mode EC2 health triggers replacement in either subnet. The current reboot action retires with the standalone server.
+75. One arm64 instance, with an encrypted disk, IMDSv2 and no swap, starts a loopback-only container. Its private HEAD probe works during a database outage. The host timer retries setup and restarts unhealthy containers.
+76. The timer checks the versioned approval against the running digest. The API reads secrets through its existing role. The [deployment workflow](delivery.md) waits for fresh metrics and public health before publishing the phone update.
+77. One PostgreSQL session grants permission to serve. On detected loss the server exits, dropping its sockets. A separate lock serialises the nightly batch.
+78. The ready owner attaches the existing allocation to its tagged interface, then Caddy obtains HTTP-01 certificates and proxies HTTPS and WebSockets. The API names and CloudFront challenge path stay in place. The former Dokploy names cease serving a control plane.
+79. Status and credits follow the group, the host reports liveness, active status, memory and digest, and the public probe watches the whole path. An unreachable registry or database never triggers EC2 replacement on its own.
+80. The optional warm configuration puts one contender in each zone with separate image approvals. The passive process serves no public requests. The production selection is a single instance.
+
 ## Where it lives
 
 - Local: [docker-compose.yml](../../docker-compose.yml), [scripts/dev-env.ts](../../scripts/dev-env.ts), [services/mock-idp](../../services/mock-idp), [apps/admin/src/lib/api.ts](../../apps/admin/src/lib/api.ts)
@@ -306,4 +340,4 @@ flowchart TB
 - Production has bank identification configured. A completed bank sign-in through the new callback and a staff return to `admin.kumpa.fi` still need verification (#25, #703).
 - SES (#196): out of the sandbox since 2026-12-24, so production mails any address and staging what its list matches. Not built: SES's events for bounces and complaints, and Kumpa's own suppression list; both reach only the account's list today.
 - Staging's API, panel and bank callback still use `kuutti.app` pending Telia's registration of the new callback and the name Kumpa (#703, ADR-072 §6–§8). Both environments use Dokploy under `kumpa.fi`. Staging's old Dokploy record is gone. Its distribution and certificate retain that name until the old API name retires. The old API and panel names stay until no installed build calls them.
-- Dokploy versus Kamal is open (CLAUDE.md, Decisions); Dokploy's configuration is the one part of the box outside code.
+- Direct startup replaces Dokploy for the API only after the staging trial. The trial also checks certificate renewal and delivery through CloudFront.

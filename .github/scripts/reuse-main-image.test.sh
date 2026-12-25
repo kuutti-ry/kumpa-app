@@ -359,8 +359,11 @@ check "and runs for every push, so the push job never waits for a job that was s
 check "the push job waits for the image job and for the gate" '[ "$(lines push "    needs: [image, gate]")" -eq 1 ]'
 check "no job of build.yml goes on after a job it waits for has failed or been skipped, and no step after one that failed: a refusal stays a refusal" \
   '! grep -v "^ *#" "$build" | grep -q -E -e "always\(\)" -e "cancelled\(\)" -e "failure\(\)" -e "success\(\)" -e "continue-on-error"'
-for id in attest deploy-staging deploy-prod release; do
+for id in attest release; do
   check "the $id job waits for the push job, so a release the gate refuses reaches none of it" '[ "$(lines '"$id"' "    needs: push")" -eq 1 ]'
+done
+for id in deploy-staging deploy-prod; do
+  check "the $id job waits for push and its attestation, so a release the gate refuses reaches none of it" '[ "$(lines '"$id"' "    needs: [push, attest]")" -eq 1 ]'
 done
 
 # Which image a release takes: asked by the image job, before and apart from the gate.

@@ -23,8 +23,9 @@ data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
 
 locals {
-  name      = "${var.project}-${var.environment}"
-  namespace = "Kuutti/${var.environment}"
+  name           = "${var.project}-${var.environment}"
+  namespace      = "Kuutti/${var.environment}"
+  api_dimensions = var.api_group != null ? tomap({ AutoScalingGroupName = var.api_group }) : tomap({ InstanceId = var.instance_id })
 }
 
 resource "aws_sns_topic" "alerts" {
@@ -75,7 +76,7 @@ resource "aws_cloudwatch_metric_alarm" "instance_status" {
   alarm_description   = "The API instance fails its EC2 status checks (hardware or OS). First steps: docs/runbooks/alerts.md."
   namespace           = "AWS/EC2"
   metric_name         = "StatusCheckFailed"
-  dimensions          = { InstanceId = var.instance_id }
+  dimensions          = local.api_dimensions
   statistic           = "Maximum"
   period              = 60
   evaluation_periods  = 3
@@ -95,12 +96,18 @@ resource "aws_cloudwatch_metric_alarm" "instance_status" {
 # a box that stays hung is not rebooted in a loop; the mail says it happened.
 # It does nothing for a box whose system is up and whose API is not (the
 # memory loops of #77): the probe and the memory alarm still only mail.
+moved {
+  from = aws_cloudwatch_metric_alarm.instance_reboot
+  to   = aws_cloudwatch_metric_alarm.instance_reboot[0]
+}
+
 resource "aws_cloudwatch_metric_alarm" "instance_reboot" {
+  count               = var.api_group != null ? 0 : 1
   alarm_name          = "${local.name}-instance-rebooted"
   alarm_description   = "The API instance failed EC2's instance status check for three minutes and was rebooted by this alarm (ADR-078). First steps: docs/runbooks/alerts.md."
   namespace           = "AWS/EC2"
   metric_name         = "StatusCheckFailed_Instance"
-  dimensions          = { InstanceId = var.instance_id }
+  dimensions          = local.api_dimensions
   statistic           = "Maximum"
   period              = 60
   evaluation_periods  = 3
@@ -120,7 +127,7 @@ resource "aws_cloudwatch_metric_alarm" "instance_credits" {
   alarm_description   = "The API instance's CPU credit balance is nearly spent; it is about to slow down or, in unlimited mode, cost extra."
   namespace           = "AWS/EC2"
   metric_name         = "CPUCreditBalance"
-  dimensions          = { InstanceId = var.instance_id }
+  dimensions          = local.api_dimensions
   statistic           = "Minimum"
   period              = 300
   evaluation_periods  = 2

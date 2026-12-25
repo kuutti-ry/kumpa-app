@@ -1,60 +1,37 @@
 # ADR-079: The box replaces itself
 
-- Status: proposed (#741; a design only: nothing of it is declared in `infra/` or built; §3 waits on Dokploy versus Kamal, which is the maintainer's, and the whole on how long the app may be down and on #191's drill; accepting it is the maintainer's)
+- Status: proposed (#741, the maintainer chose automatic replacement of one API and direct startup on 2026-12-25, implementation gated on staging, trials and acceptance open)
 - Date: 2026-12-02
-- Follows: ADR-078 (the standby database, the second public subnet and the reboot alarm, which this builds on and whose §6 it would change), TD-3 (one box serving: kept), TD-4 (the budget), TD-19 (the parameter store and the instance role), ADR-001 (recovery should be an apply and a restore), ADR-046 (no swap in production), ADR-048 and ADR-054 (Dokploy's owner, and who may read its backup), ADR-031 §9 (the chat's listener), #741, #191
+- Follows: ADR-078 (the database standby and two public subnets, amends §6 at cutover), TD-3 (one serving API), TD-4 (budget), TD-19 (parameter store and instance role), ADR-001 (recovery), ADR-046 (no production swap), ADR-048 and ADR-054 (Dokploy owner and backups), ADR-031 §9 (chat), ADR-070 (deployment), ADR-083 (staging boundary), #741, #191
 
 ## Context
 
-After ADR-078 the database survives its host and its zone by itself. The box does not. A box that is lost, or whose zone is out, comes back through `infra/README.md`'s rebuild: an apply, the Dokploy backup fetched through a link the maintainer presigns, the owner's password, two-factor authentication turned on again, new keys, `dokploy-setup.sh`. That takes the maintainer and has never been timed.
+A lost server used to require restoring Dokploy, enrolling the owner and deploying with fresh keys. The maintainer chose to wait for a new server to boot, provided it can come back without a person. Keep the existing service until staging demonstrates this. The [rollout](../../infra/README.md#automatic-api-replacement-741) is off in both environments at this change.
 
-An outside engineer's review of #741 (2026-12-02) recommended, for the box, an Auto Scaling group that keeps one API serving and replaces it on demand in either zone, the Elastic IP reused instead of a load balancer, and no second host running all month. The review names its own prerequisite: a replacement must boot the approved image, fetch its configuration from the parameter store and serve the existing names without the lost host, a Dokploy owner login or a manual certificate step, and the group does not provide that. The maintainer left this part for after the opening (ADR-078, Left out) and asked for it as a draft.
+## Decision
 
-This record is that draft: the shape, and what has to be decided before any of it is built.
+1. **Production uses one running API.** One Auto Scaling group has minimum, desired and maximum one, EC2 health checks, both public subnets and best-effort placement. It can replace the server in either zone. It need not move back when the first zone recovers. Keep a reviewed Ubuntu arm64 AMI, the environment's instance type, encrypted root disk, IMDSv2 and the current application role. No swap on the replacement.
 
-## Decision (proposed)
+2. **Boot from the approved digest.** A systemd timer retries setup, reads a non-secret image approval and mode from the environment's SSM prefix and runs the public arm64 image directly under Docker on loopback. It checks the digest syntax and image compatibility label before stopping anything. The application reads its own configuration under its existing role. No backup read, owner login, deployment key or secret in user data. The old service remains available for rollback during the trial.
 
-1. **An Auto Scaling group of exactly one** (minimum, maximum and desired 1) over ADR-078's two public subnets. Its launch template is today's box: the environment's instance type, arm64 Ubuntu, IMDSv2 with a hop limit of 2, the encrypted root volume, the same instance role and security group, and no swap in production (ADR-046). `aws_instance.api` goes; nothing serves beside the one box (TD-3).
+3. **One process may serve.** A dedicated PostgreSQL session holds an advisory lock, checks it by keeping that session alive every two seconds and times out idle sessions after ten. The new owner waits at least five seconds. The old owner rejects work on an expired five-second heartbeat, closes sockets and exits on detected loss. Only the owner accepts traffic, listens for chat changes or schedules jobs. Another session lock covers the nightly batch. It prevents overlap, without promising that an interrupted job completes or runs exactly once.
 
-2. **The new box takes the Elastic IP at boot.** The instance role may associate that one allocation and nothing else. No load balancer, no DNS change, and CloudFront's origin name keeps pointing where it does. With a group of one the old box is terminated by the group, so the handover needs no fence of its own beyond the order: the new box claims the address only once its API answers on the box itself.
+4. **Keep the Elastic IP and names.** After a successful local readiness check, the new owner checks IMDSv2 and associates the environment's allocation with its tagged interface if needed. The [role](../../infra/modules/failover/main.tf) can associate only that allocation and a tagged interface. A compromised process with the role can disrupt routing within that scope. Staging's separate boundary needs the maintainer's bootstrap apply. DNS and CloudFront stay in place. Caddy proxies HTTP and WebSocket traffic, obtains certificates with HTTP-01 and keeps keys on the encrypted volume. The existing CloudFront challenge path forwards Host over HTTP. Dokploy's UI leaves service at handover.
 
-3. **A new box serves without anybody.** It boots the image the last deploy approved, named by a parameter under `/kuutti/<env>/`, reads its configuration from the same prefix as today, and needs no owner, no two-factor enrolment and no key made by hand. **How is open, and it is the Dokploy versus Kamal question** (Open, below): Dokploy's configuration lives on the box and comes back only from a backup the box is forbidden to read (ADR-054).
+5. **Keep the health signals separate.** A loopback-only HEAD checks the process even if RDS is down. Docker restarts dead processes and the host timer retries unhealthy ones. GET /health measures readiness. A shared dependency outage must never recycle the fleet. EC2 replaces a lost host. Process, memory, credit and outside alarms still need a responder. A wedged installer, lost egress or failed certificate can outlast an EC2 check.
 
-4. **A certificate without a manual step.** A box that holds the address can answer HTTP-01 for its names, so a fresh certificate per boot works, until Let's Encrypt's limit of five identical certificates a week meets a box that is replaced in a loop. Either the certificates are kept off the box, which makes a second secret store to protect, or the limit is accepted and a loop is what §5 prevents. Open.
+6. **Deploy what CI approved.** Build waits for attestation. The button verifies a main build. The protected rollout serialises deployments, uses a scoped OIDC session, checks parameter versions, waits for fresh metrics for the exact digest and checks the public commit and database. A failed verification restores the previous approval if still owned. Confirm the old service actually returns. Migrations must remain compatible with rollback.
 
-5. **Two health signals, kept apart.** The group replaces on EC2's status checks, and on a signal from the box itself: a timer on the box asks the API on the loopback address and reports the instance unhealthy only after several failed minutes, never during the first boot's grace period, and never for a failure that is the database's, so that an RDS failover does not replace a healthy box. The outside probe of `/health` stays what it is, an alert. ADR-078 §5's reboot alarm goes: the group's replacement takes its place.
-
-6. **The nightly jobs take one lock.** The night's run holds a Postgres advisory lock for its length, so two API processes alive at once during a handover cannot both run it. Today only the pond counter locks.
-
-7. **Deploys name the image, and the box follows.** `deploy.yml` today tells Dokploy on the box. With a box that may be new at any time, the approved image is recorded where a booting box reads it (§3), and a deploy updates the running box by the same path a boot takes.
-
-8. **The alarms follow the group.** The alarms keyed on an instance id (status check, CPU credits) are keyed on the group, and the memory push names the group, so a replacement does not leave them watching a terminated box.
-
-9. **Chat stays as it is.** LISTEN/NOTIFY, no Redis, no sticky sessions. A replacement is a restart to the phones: they reconnect, resume from their last sequence, and repeat a send under its `clientId`. The in-process state (rate limits, push intervals, presence) is forgotten as at any restart, which the `shortcut:` comments already accept.
+7. **An optional warm standby uses the same election.** With `capacity=warm` one group of one runs in each zone. An unelected API refuses public traffic and never starts jobs. Deploy the passive server first, stop on a leadership change and verify both approvals. Losing a zone still leaves a contender. Only one owner claims the address. Both machines can read application secrets. This configuration is available for rehearsal, and production stays on `single`.
 
 ## Consequences
 
-- No monthly cost: the group, the template and the address are free, and no second box runs. The API is down while the replacement boots; how long is unmeasured, and is the number this record is judged by.
-- A running warm standby in the other zone, about 35 USD a month more (182 to 187 USD for both environments on #741's figures), is bought only if the measured replacement misses the outage the association accepts.
-- The rebuild by hand in `infra/README.md` and its Dokploy steps are replaced, not added to. ADR-001's "one manual island" ends or shrinks, depending on §3.
-- The role gains a right over the address. A compromised container on the box could move the address to another instance carrying the same role, which is itself; nothing wider.
-- Until it is built, ADR-078 stands as written, its reboot alarm included.
-
-## Open, and whose
-
-- **Dokploy versus Kamal, or neither** (§3, §7): the maintainer's. Three ways a new box could serve without anybody: Dokploy restored at boot from its backup, which needs ADR-054 reversed for a box that reads every certificate key and the owner's record; Kamal, which deploys an image to a host from CI and keeps nothing on the box; or no deploy tool on the box, a first-boot script that runs the image and Traefik from the parameter store. The agent's reading: the third is the least machinery for one image on one box, and the first undoes a security decision to keep a tool.
-- **How long the app may be down**: the maintainer's, on #741. It decides between this and the warm standby.
-- **The certificate** (§4): after §3, since Kamal and Traefik each have their own answer.
-- **Whether `/health` can tell the database's failure from the box's** (§5): to be read from the code before the timer is written.
-- **The numbers**: #191's drill, ADR-078's three trials, then a timed replacement on staging: the conversation resumes, an acknowledged message is still there, a repeated send appears once, a new message arrives.
-
-## Left out on purpose, and what would make it needed
-
-- **A load balancer in front of the group**: about 25 USD a month for one target. Needed only with two boxes serving, which departs from TD-3.
-- **Route 53 failover records between two boxes**: #741's option 5, the warm standby; see Consequences.
-- **Moving the in-process state into Postgres**: needed only with two boxes serving at once.
+- #741 estimates both environments at 147–152 USD per month before credits and VAT with Multi-AZ and a single production API. A permanent second production host would bring that estimate to 182–187 USD. Allow for metrics, traffic and temporary overlap during cutover. The proposed budget is 175 USD. The current alert budget stays at 150 USD.
+- Phone outage includes detection, capacity, cloud-init, package and image downloads, secrets, database recovery, leadership, IP movement, certificate issuance and reconnection. There is no measured AWS recovery time yet. Repeated fresh boots risk [certificate limits](https://letsencrypt.org/docs/rate-limits/#new-certificates-per-exact-set-of-identifiers). A healthy host can still be isolated from clients while it reaches RDS. The external probe alerts in that case.
+- Chat reconnects and resumes by sequence. Retrying a send retains its client ID. As with a restart, transient limits, presence and push intervals reset. Measure these in the [trials](../runbooks/incident.md#recovery-trials-for-741), including the visible gap on phones. A restore from backup (#191) is a separate exercise.
 
 ## History
 
-- 2026-12-02: the outside engineer's review of #741; the maintainer took the database's half (ADR-078) and asked for this half as a draft. Written as a design; nothing built.
-- 2026-12-23: merged as a design on the maintainer's word in chat, still proposed and still unbuilt; the opening has not moved what it waits on.
+- 2026-12-02: the outside engineer proposed a group of one on #741. The maintainer asked for a design.
+- 2026-12-23: merged as a proposal.
+- 2026-12-25: the maintainer chose direct startup, automatic replacement in either zone, a staging trial first and one running production API. The database standby is live. Host replacement and the optional warm path still need the cloud trial.

@@ -18,6 +18,10 @@ const config: KnipConfig = {
   // `cloudfront` is its runtime's own module, in no registry.
   ignoreDependencies: ["cloudfront"],
   workspaces: {
+    "apps/api": {
+      // Local-only rehearsal: node --import tsx scripts/failover-rehearsal.ts (#741).
+      entry: ["scripts/failover-rehearsal.ts"],
+    },
     "apps/mobile": {
       entry: [
         // Read by @expo/fingerprint by convention (e2e.yml, deploy.yml).

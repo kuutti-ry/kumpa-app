@@ -1,7 +1,9 @@
 import { resolve } from "node:path";
+import { getConnInfo } from "@hono/node-server/conninfo";
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
 import { migrationsStatus, type Queryable } from "@kuutti/db";
 import { HealthResponse } from "@kuutti/schema";
+import type { Context } from "hono";
 import type { Deps } from "../app.ts";
 import { checkDb } from "../lib/db.ts";
 import type { AppEnv } from "../lib/env.ts";
@@ -15,6 +17,19 @@ const DB_TIMEOUT_MS = 500;
 const KEPT_MS = 1_000;
 
 type DbState = Pick<HealthResponse, "db" | "migrations">;
+
+// Docker asks from inside the container (#741). A viewer can supply any
+// forwarded address, so only the peer on the socket identifies this probe.
+export function containerProbe(c: Context<AppEnv>): Response | undefined {
+  if (c.req.method !== "HEAD" || c.req.header("x-kuutti-probe") !== "live") return;
+  try {
+    if (getConnInfo(c).remote.address === "127.0.0.1") {
+      return c.body(null, 204, { "x-kuutti-probe": "live" });
+    }
+  } catch {
+    return;
+  }
+}
 
 /**
  * The migrations' state, or pending when their read takes longer than
@@ -92,6 +107,14 @@ export function healthRoutes(deps: Deps) {
     kept = entry;
     return entry.state;
   };
+
+  // Swarm replaces an unhealthy task. Keep the process alive through a
+  // database failover while ordinary GET and HEAD still report readiness.
+  app.use("/health", async (c, next) => {
+    const probe = containerProbe(c);
+    if (probe) return probe;
+    await next();
+  });
 
   app.openapi(healthRoute, async (c) => {
     const { db, migrations } = await dbState();

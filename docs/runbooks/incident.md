@@ -291,19 +291,21 @@ The data module keeps 35 days of point-in-time recovery, a daily automated snaps
 
 ### Part 2: the box, from the Dokploy backup
 
-The four steps of `infra/README.md`, "Backups and rebuilding the box", on staging. Staging is down while they run: tell the team first, and pick a time with no demo.
+Only while the original standalone instance is in use, follow “Backups and rebuilding the box” in `infra/README.md` on staging. Staging is down while they run: tell the team first, and pick a time with no demo.
 
 1. Check a backup exists: `aws s3 ls s3://kuutti-tfstate-438298963814/dokploy-backup/staging/`. Note the newest object.
-2. Give the local apply the same input as CI. CI hands the repository variable `ALERT_EMAIL` to OpenTofu as `TF_VAR_alert_email` (`.github/workflows/infra.yml`). Without it, `alert_email` is null and the apply destroys the e-mail subscriptions of both alert topics (`infra/modules/observability`): the alarms still fire, to nobody. A `-replace` plans the whole environment, not the one resource. From the repository root:
+2. This tests the legacy backup for #191. Never use a manual restore to claim automatic recovery for #741. The maintainer runs the [local apply](../../infra/README.md#stagings-own-apply-role-adr-083) from reviewed `main` (ADR-083 §4). Verify the backup's provenance as in the README **before** replacing the box. In a fresh shell from the repository root, stop if either variable is missing or empty. The plan covers the whole environment, including mail subscriptions and the list of testers.
 
    ```sh
-   export TF_VAR_alert_email="$(gh variable get ALERT_EMAIL)"
-   cd infra/envs/staging && tofu init -lockfile=readonly
-   tofu plan -replace=module.compute.aws_instance.api
+   TF_VAR_alert_email=$(gh variable get ALERT_EMAIL) &&
+   TF_VAR_mail_recipients=$(gh variable get MAIL_TESTERS) &&
+   test -n "$TF_VAR_alert_email" && test -n "$TF_VAR_mail_recipients" &&
+   export TF_VAR_alert_email TF_VAR_mail_recipients &&
+   cd infra/envs/staging && tofu init -lockfile=readonly &&
+   tofu plan '-replace=module.compute.aws_instance.api[0]' -out=rebuild.tfplan
    ```
 
-   Read the plan. It replaces the instance and changes what refers to it, and it destroys no `aws_sns_topic_subscription`. If it shows anything else, stop.
-3. In the same shell, run the four steps as written. Step 1 is a local `tofu apply -replace=module.compute.aws_instance.api`, while the README's Environments section otherwise keeps applies to CI, and the README's rebuild steps do not name the variable of step 2: write both down as gaps, and fix the README after the drill.
+3. Stop if the plan touches production, the subscriptions, the testers or anything beyond the staging instance and its references. The maintainer applies only the reviewed plan with `tofu apply rebuild.tfplan`. That replaces step 1's apply in the README. Keep the plan private and discard it afterwards. Wait for cloud-init and follow steps 2–4 there.
 4. The new box has its swap and the free-memory metric from first boot (#77, ADR-046). Once `cloud-init status --wait` reports done, `free -m` shows 2 GB of swap, and `kuutti-staging-memory-low` returns to OK within minutes; until then it says ALARM, since no data counts as breaching.
 5. Check: `curl -sS https://api.staging.kuutti.app/health` answers `"status":"ok"`; Dokploy's UI signs in at `https://dokploy.staging.kumpa.fi` with its two-factor login; re-run `main`'s latest `build.yml` run and see `deploy.yml` deploy; `/etc/cron.d/dokploy-backup` exists and the next night's object appears; the probe and the status-check alarm return to OK. The alarm state says nothing about delivery, so also check both subscriptions, still in `infra/envs/staging`:
 
@@ -315,9 +317,46 @@ The four steps of `infra/README.md`, "Backups and rebuilding the box", on stagin
 
    Each shows one e-mail subscription with an ARN, not `PendingConfirmation`. Then run the delivery test of `alerts.md`.
 
-### A failover is not a restore
+### Recovery trials for #741
 
-Production's database has a standby in the second zone (ADR-078 §1), which takes over under the same endpoint when the primary's host or zone fails: the API's connections break and come back by themselves, the chat's sockets close and the phones resume. It repeats every write, a mistaken delete and a bad migration included, so it replaces nothing in this drill. To try it, once and timed, from a phone in a conversation: `aws rds reboot-db-instance --db-instance-identifier kuutti-prod --force-failover`, then `aws rds describe-events --source-identifier kuutti-prod --source-type db-instance --duration 30` for the failover's start and end. The conversation resumes, an acknowledged message is still there, and a new one reaches the other person.
+Run these separately, in a maintenance window the maintainer has approved for the environment. Each interrupts service. Stop if a deploy, a migration or the night's jobs are running, the service is already unhealthy, or the two phones cannot exchange messages beforehand. A standby copies a mistaken delete too. Keep the point-in-time restore of #191 separate.
+
+**Time what the phones see.** Use two willing testers in an open conversation on the right build. Keep both screens open. Check an acknowledged message before the interruption. Note the UTC trigger time, first failed send, first healthy public `/health` with the expected commit, and first new message received on the other phone after reconnecting. Check that the earlier message is still there. Retry a failed draft once, unchanged on the same screen so it keeps its `clientId`. Verify one copy on both phones. If the draft cleared, do not type it again. Record a retry you could not exercise as untested.
+
+Record each result on #741 with the environment, version, date, time to infrastructure recovery, time to delivery, retry outcome and any intervention. Keep message text, identifiers, logs and credentials out. If recovery stalls, stop the trials and follow [the alarm runbook](alerts.md).
+
+**Reboot action on staging (ADR-078 §5).** Verify `kuutti-staging-instance-rebooted` is OK, its actions enabled and its `InstanceId` the running staging server. Record its Linux boot ID (`cat /proc/sys/kernel/random/boot_id`) through Session Manager. Only then, in the agreed window, the maintainer can [set the alarm state](https://docs.aws.amazon.com/AmazonCloudWatch/latest/APIReference/API_SetAlarmState.html) to ALARM once. This requests a real reboot. It bypasses the three-minute detection interval.
+
+```sh
+aws cloudwatch set-alarm-state --region eu-central-1 --alarm-name kuutti-staging-instance-rebooted \
+  --state-value ALARM --state-reason 'Staging reboot trial for #741'
+```
+
+Check the [EC2 action history](alerts.md), changed boot ID on the same instance and both status checks. Record how long service took to return. An SNS delivery or an alarm back in OK proves neither a reboot nor recovery.
+
+**Database failover in production (ADR-078 §1).** Check the standby first. This read is safe outside a trial.
+
+```sh
+aws rds describe-db-instances --region eu-central-1 --db-instance-identifier kuutti-prod \
+  --query 'DBInstances[0].{Status:DBInstanceStatus,Primary:AvailabilityZone,Secondary:SecondaryAvailabilityZone,MultiAZ:MultiAZ,Storage:StorageOperationStatus,Pending:PendingModifiedValues}'
+```
+
+**Stop** unless the status is `available`, `MultiAZ` is true, the secondary is in a different zone and no storage operation or modification is pending. Wait for writes to finish. With the production trial approved, the maintainer can [force one failover](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_RebootInstance.html). This interrupts database sessions.
+
+```sh
+aws rds reboot-db-instance --region eu-central-1 --db-instance-identifier kuutti-prod \
+  --force-failover --query 'DBInstance.DBInstanceStatus'
+```
+
+Use `aws rds describe-events --region eu-central-1 --source-identifier kuutti-prod --source-type db-instance --duration 30` for the [failover times](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.Failover.html). The zone label may lag. Verify the same API task recovers on the same server, without a redeploy or a change to `db-host`.
+
+**Server loss on staging (ADR-079).** Use only the [controlled staging handover](../../infra/README.md#automatic-api-replacement-741), with the legacy application stopped and its host retained. Never terminate the standalone instance to test the group. Check the account, region, environment, Auto Scaling membership and current address owner. For single capacity the group is `kuutti-staging-failover`. With warm capacity, identify which of `-a` or `-b` serves and prove the other is eligible first.
+
+In the approved staging window, record the starting host, zone, allocation, digest and UTC time. Terminate **only the verified staging group member** with the Auto Scaling terminate-instance action, leaving desired capacity unchanged. Measure detection, EC2 launch and zone, cloud-init, image start, GET 200, address association, valid public TLS and the first successful send separately. A same-zone replacement proves server recovery alone. To prove either zone, run again with the trial group restricted to the other subnet in a reviewed staging plan, then restore both subnets. Check the instance, its alarms, a single scheduler, valid origin proof and a deploy to the new host. A manual command needed to get service back fails the trial. Use the reversal procedure if the agreed window expires.
+
+For the warm option also time takeover and replacement separately. Check a former owner cannot resume serving when it returns. A host unreachable to phones that still has the database lock may keep it. Use the public alarm and check the owner and routing before taking any action. Avoid repeated termination attempts when the failure is certificate issuance, the registry or a shared dependency.
+
+**Local evidence only, 2026-12-25.** From `apps/api` run `node --import tsx scripts/failover-rehearsal.ts` with a loopback-only PostgreSQL test role allowed to create disposable databases. One run measured 1.62 seconds to liveness and 7.56 seconds to serving after spawning the replacement process. Losing the election session to next HTTP 200 took 7.69 seconds cold and 6.95 seconds warm. These figures exclude AWS host boot, SSM, image pull, address movement, TLS and phone recovery. The RDS conversion took 10 minutes 14 seconds. It did not trigger a failover trial.
 
 ### Bringing a restored database into service
 

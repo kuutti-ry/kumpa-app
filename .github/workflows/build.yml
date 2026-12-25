@@ -371,7 +371,7 @@ jobs:
   # was built by this workflow from this ref (#16 A.7). BuildKit's provenance in
   # the image job is unsigned metadata in the registry; this is what
   # `gh attestation verify` checks before a manual recovery deploy
-  # (infra/README.md). A job of its own: the deploys do not wait for Sigstore,
+  # (infra/README.md). Both deploys wait for the attestation,
   # and the job that builds and runs a pull request's code holds neither the
   # OIDC token nor the right to attest. It runs for main and for tags, so a
   # release that retags main's digest is attested under its tag as well. What
@@ -401,11 +401,14 @@ jobs:
 
   deploy-staging:
     name: deploy staging
-    needs: push
+    needs: [push, attest]
     # STAGING_ENABLED: set by the maintainer once staging is applied and its
     # Dokploy is configured (infra/README.md).
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.STAGING_ENABLED == 'true'
     uses: ./.github/workflows/deploy.yml
+    permissions:
+      contents: read
+      id-token: write
     with:
       environment: staging
       image: ghcr.io/kuutti-ry/kuutti-api@${{ needs.push.outputs.digest }}
@@ -429,9 +432,12 @@ jobs:
 
   deploy-prod:
     name: deploy prod
-    needs: push
+    needs: [push, attest]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     uses: ./.github/workflows/deploy.yml
+    permissions:
+      contents: read
+      id-token: write
     with:
       environment: prod
       image: ghcr.io/kuutti-ry/kuutti-api@${{ needs.push.outputs.digest }}

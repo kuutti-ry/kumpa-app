@@ -12,6 +12,35 @@ import {
 import { parameterNameToEnvKey } from "./ssm.ts";
 
 describe("parseConfig", () => {
+  it("only enters failover or preparation mode when explicitly configured", () => {
+    const config = { DATABASE_URL: "postgres://x" };
+    expect(parseConfig(config).API_FAILOVER).toBe("off");
+    for (const mode of ["off", "standby", "on"]) {
+      expect(parseConfig({ ...config, API_FAILOVER: mode }).API_FAILOVER).toBe(mode);
+    }
+    expect(() => parseConfig({ ...config, API_FAILOVER: "active" })).toThrow(/API_FAILOVER/);
+  });
+
+  it("refuses to elect a replacement after rollback to standby", () => {
+    const config = { DATABASE_URL: "postgres://x", API_MODE: "standby" };
+    expect(parseConfig({ ...config, API_FAILOVER: "standby" }).API_FAILOVER).toBe("standby");
+    expect(() => parseConfig({ ...config, API_FAILOVER: "on" })).toThrow(/API_MODE/);
+  });
+
+  it("refuses a legacy restart after the environment enables election", () => {
+    const config = { DATABASE_URL: "postgres://x" };
+    expect(parseConfig({ ...config, API_MODE: "standby" }).API_FAILOVER).toBe("off");
+    expect(() => parseConfig({ ...config, API_MODE: "on" })).toThrow(/API_MODE/);
+    expect(() => parseConfig({ ...config, API_MODE: "invalid" })).toThrow(/API_MODE/);
+    expect(
+      parseConfig({
+        ...config,
+        API_MODE: "on",
+        API_FAILOVER: "on",
+      }).API_FAILOVER,
+    ).toBe("on");
+  });
+
   it("fails without a database and names the key", () => {
     expect(() => parseConfig({})).toThrow(ConfigError);
     try {

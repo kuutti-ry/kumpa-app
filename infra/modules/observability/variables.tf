@@ -74,3 +74,9 @@ variable "health_search_string" {
   type        = string
   default     = "\"status\":\"ok\""
 }
+
+variable "api_group" {
+  type        = string
+  default     = null
+  description = "Follow this Auto Scaling group and let it replace unhealthy hosts (ADR-079)."
+}

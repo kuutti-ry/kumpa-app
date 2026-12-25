@@ -1,8 +1,7 @@
 name: Deploy
 
 # Called by build.yml, and by deploy-button.yml when a person starts a deploy
-# (ADR-049 §7): deploys an already-pushed image to one environment's
-# Dokploy, waits until /health runs that commit (#8), then publishes the same
+# (ADR-049 §7): deploys an already-pushed image to one environment, waits until /health runs that commit (#8), then publishes the same
 # commit's JavaScript as an EAS Update to the environment's channel (#10:
 # staging or production). The GitHub environment supplies DOKPLOY_URL,
 # DOKPLOY_APPLICATION_ID and API_URL as variables and DOKPLOY_TOKEN and
@@ -35,8 +34,70 @@ defaults:
     shell: bash
 
 
+# Shared across the button, main and tags. SSM PutParameter has no
+# compare-and-set. Do not interrupt a rollout between an approval and its verification.
+concurrency:
+  group: api-rollout-${{ inputs.environment }}
+  cancel-in-progress: false
+
 jobs:
+  target:
+    name: select API destination
+    runs-on: ubuntu-latest
+    outputs:
+      phase: ${{ steps.select.outputs.phase }}
+      capacity: ${{ steps.select.outputs.capacity }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: select
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          set -u
+          [[ "$ENVIRONMENT" == prod || "$ENVIRONMENT" == staging ]]
+          phase=$(jq -er '.phase' "infra/envs/$ENVIRONMENT/api-failover.json")
+          capacity=$(jq -er '.capacity' "infra/envs/$ENVIRONMENT/api-failover.json")
+          [[ "$capacity" == single || "$capacity" == warm ]] || exit 1
+          echo "capacity=$capacity" >> "$GITHUB_OUTPUT"
+          case "$phase" in
+            off|standby|live) echo "phase=$phase" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::API deployments paused for cutover or invalid phase"; exit 1 ;;
+          esac
+
+  # No package installs or project actions on the runner holding OIDC.
+  failover:
+    name: roll out the replaceable API
+    needs: target
+    if: needs.target.outputs.phase == 'live'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Update the API by digest and verify the running commit
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          API_CAPACITY: ${{ needs.target.outputs.capacity }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          AWS_ROLE_ARN: ${{ vars.AWS_APPLY_ROLE_ARN }}
+          IMAGE: ${{ inputs.image }}
+          COMMIT: ${{ inputs.commit }}
+          API_URL: ${{ vars.API_URL }}
+        run: .github/scripts/failover-aws-oidc.sh
+
   deploy:
+    needs: [target, failover]
+    if: >-
+      always() && !cancelled() && needs.target.result == 'success' &&
+      ((needs.target.outputs.phase == 'live' && needs.failover.result == 'success') ||
+       (needs.target.outputs.phase != 'live' && needs.failover.result == 'skipped'))
     name: deploy ${{ inputs.environment }}
     runs-on: ubuntu-latest
     environment:
@@ -50,12 +111,15 @@ jobs:
       # Between the first infra apply and the Dokploy setup (infra/README.md,
       # After the first apply) the environment has no DOKPLOY_URL yet: report
       # it and stop green rather than fail every merge in the meantime.
-      - name: Is Dokploy configured for this environment?
+      - name: Is the API deployed or Dokploy configured?
         id: ready
         env:
           DOKPLOY_URL: ${{ vars.DOKPLOY_URL }}
+          PHASE: ${{ needs.target.outputs.phase }}
         run: |
-          if [ -z "$DOKPLOY_URL" ]; then
+          if [[ "$PHASE" == live ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          elif [ -z "$DOKPLOY_URL" ]; then
             echo "DOKPLOY_URL is not set for this environment; nothing deployed (infra/README.md, After the first apply)"
             echo "ready=false" >> "$GITHUB_OUTPUT"
           else
@@ -63,7 +127,7 @@ jobs:
           fi
 
       - name: Point the Dokploy application at the image and deploy
-        if: steps.ready.outputs.ready == 'true'
+        if: steps.ready.outputs.ready == 'true' && needs.target.outputs.phase != 'live'
         env:
           DOKPLOY_URL: ${{ vars.DOKPLOY_URL }}
           DOKPLOY_TOKEN: ${{ secrets.DOKPLOY_TOKEN }}
@@ -72,7 +136,7 @@ jobs:
         run: .github/scripts/dokploy-deploy.sh
 
       - name: /health reports the commit with the database reachable
-        if: steps.ready.outputs.ready == 'true'
+        if: steps.ready.outputs.ready == 'true' && needs.target.outputs.phase != 'live'
         env:
           API_URL: ${{ vars.API_URL }}
           COMMIT: ${{ inputs.commit }}

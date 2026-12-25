@@ -1,3 +1,9 @@
+import { execFile } from "node:child_process";
+import { once } from "node:events";
+import { readFileSync } from "node:fs";
+import type { AddressInfo } from "node:net";
+import { promisify } from "node:util";
+import { serve } from "@hono/node-server";
 import { createPool, type Queryable } from "@kuutti/db";
 import { HealthResponse } from "@kuutti/schema";
 import type { QueryResultRow } from "pg";
@@ -10,6 +16,12 @@ import { watched } from "../test/races.ts";
 
 // The secret Kuutti's distribution sends (ADR-066).
 const SECRET = "origin-proof-of-the-test-4711-4711-4711";
+
+// What @hono/node-server hands a request: the socket it came in on.
+const socket = (remoteAddress: string) => ({
+  incoming: { socket: { remoteAddress, remotePort: 40000, remoteFamily: "IPv4" } },
+});
+const probe = { method: "HEAD", headers: { "x-kuutti-probe": "live" } };
 
 describe("GET /health", () => {
   test("answers 200 with the build identity, db ok and migrations current", async ({ ctx }) => {
@@ -153,6 +165,63 @@ describe("GET /health with the database unreachable", () => {
     const body = HealthResponse.parse(await res.json());
     expect(body).toMatchObject({ status: "degraded", db: "unreachable", migrations: "pending" });
   });
+
+  it("only the container's marked HEAD can skip readiness, even with forged viewer headers", async () => {
+    const { logger } = await captureLogger();
+    const app = createApp({ config: testConfig(), logger, db: unreachable });
+    const local = socket("127.0.0.1");
+    const forged = {
+      ...probe,
+      headers: {
+        ...probe.headers,
+        "x-forwarded-for": "127.0.0.1",
+        "cloudfront-viewer-address": "127.0.0.1:1234",
+      },
+    };
+    for (const response of [
+      await app.request("/health", { method: "HEAD" }, local),
+      await app.request(
+        "/health",
+        { method: "HEAD", headers: { "x-kuutti-probe": "other" } },
+        local,
+      ),
+      await app.request("/health", { headers: probe.headers }, local),
+      await app.request("/health", forged, socket("10.0.0.1")),
+      await app.request("/health", forged),
+    ]) {
+      expect(response.status).toBe(503);
+      expect(response.headers.has("x-kuutti-probe")).toBe(false);
+    }
+  });
+
+  it("Docker accepts the live API during a database outage and rejects an unrelated server", async () => {
+    // Run the image's actual check on a private port, including Node's real socket bindings.
+    const dockerfile = readFileSync(new URL("../../Dockerfile", import.meta.url), "utf8");
+    const code = dockerfile.match(/^\s*CMD node -e "(.+)"$/m)?.[1];
+    if (!code) throw new Error("Missing Docker HEALTHCHECK");
+    const { logger } = await captureLogger();
+    const app = createApp({ config: testConfig(), logger, db: unreachable });
+    let other: Response | undefined;
+    const server = serve({
+      fetch: (request, env) => other ?? app.fetch(request, env),
+      hostname: "127.0.0.1",
+      port: 0,
+    });
+    await once(server, "listening");
+    const { port } = server.address() as AddressInfo;
+    const run = () =>
+      promisify(execFile)(process.execPath, ["-e", code.replace(":3000/", `:${port}/`)]);
+    try {
+      await run();
+      other = new Response(null, { status: 204 });
+      await expect(run()).rejects.toMatchObject({ code: 1 });
+      other = new Response(null, { status: 200, headers: probe.headers });
+      await expect(run()).rejects.toMatchObject({ code: 1 });
+    } finally {
+      await new Promise((done) => server.close(done));
+    }
+    await expect(run()).rejects.toMatchObject({ code: 1 });
+  });
 });
 
 // ADR-026, History of 2026-11-06: /health is outside every window, and a
@@ -226,6 +295,19 @@ describe("GET /health asks the database at most once a second, one check at a ti
         }),
     };
   }
+
+  test("the container's check neither reads the database nor seeds the readiness cache", async ({
+    ctx,
+  }) => {
+    const counted = counting(ctx.client);
+    const { app } = await appAt(counted.db);
+    const live = await app.request("/health", probe, socket("127.0.0.1"));
+    expect(live.status).toBe(204);
+    expect(live.headers.get("x-kuutti-probe")).toBe("live");
+    expect(counted.statements()).toBe(0);
+    expect((await app.request("/health")).status).toBe(200);
+    expect(counted.checks()).toBe(1);
+  });
 
   test("answers every request within its second from one check of the database", async ({
     ctx,
@@ -441,11 +523,6 @@ describe("GET /health and the address's window", () => {
       ...(proof ? { [ORIGIN_PROOF_HEADER]: SECRET } : {}),
     },
   });
-  // What @hono/node-server hands a request: the socket it came in on.
-  const socket = (remoteAddress: string) => ({
-    incoming: { socket: { remoteAddress, remotePort: 40000, remoteFamily: "IPv4" } },
-  });
-
   async function appOneAMinute(mode: (typeof TRUSTED_PROXIES)[number], db: Queryable) {
     const { logger } = await captureLogger();
     return createApp({
@@ -482,7 +559,9 @@ describe("GET /health and the address's window", () => {
     const edge = socket("10.0.1.7");
     expect((await app.request("/openapi.json", elsewhere("198.51.100.1"), edge)).status).toBe(200);
     expect((await app.request("/openapi.json", elsewhere("198.51.100.2"), edge)).status).toBe(429);
-    // apps/api/Dockerfile's HEALTHCHECK: 127.0.0.1 from inside the container, and nothing else.
+    const live = await app.request("/health", probe, socket("127.0.0.1"));
+    expect(live.status).toBe(204);
+    // A normal request from that same socket still gets the full answer.
     const own = await app.request("/health", {}, socket("127.0.0.1"));
     expect(own.status).toBe(200);
     expect(HealthResponse.parse(await own.json())).toMatchObject({

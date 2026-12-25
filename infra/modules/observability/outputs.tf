@@ -16,5 +16,5 @@ output "alarm_names" {
     aws_cloudwatch_metric_alarm.bank_identifications.alarm_name,
     aws_cloudwatch_metric_alarm.refusals.alarm_name,
     aws_cloudwatch_metric_alarm.api_unreachable.alarm_name,
-  ], aws_cloudwatch_metric_alarm.edge_rate_limited[*].alarm_name)
+  ], aws_cloudwatch_metric_alarm.instance_reboot[*].alarm_name, aws_cloudwatch_metric_alarm.edge_rate_limited[*].alarm_name)
 }

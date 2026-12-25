@@ -37,6 +37,8 @@ module "compute" {
   source = "../../modules/compute"
 
   environment              = local.environment
+  keep_legacy              = local.api_failover.phase != "live"
+  legacy_address           = contains(["off", "standby"], local.api_failover.phase)
   instance_type            = var.instance_type
   subnet_id                = module.network.public_subnet_id
   security_group_id        = module.network.api_security_group_id
@@ -163,6 +165,7 @@ module "observability" {
 
   environment    = local.environment
   api_fqdn       = "api.staging.${var.domain}"
+  api_group      = local.api_failover.phase == "live" ? "kuutti-${local.environment}-failover${local.api_failover.capacity == "warm" ? "-a" : ""}" : null
   instance_id    = module.compute.instance_id
   db_identifier  = module.data.identifier
   log_group_name = module.compute.log_group_name
