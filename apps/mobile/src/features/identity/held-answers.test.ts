@@ -126,6 +126,9 @@ describe("held answers (#681, ADR-010 §22)", () => {
     // out, to be asked again, rather than narrowing it.
     keep({ at: NOW, name: "Aino", seeks: ["man", "robot", "woman"], attempt: "a".repeat(129) });
     expect(await readHeldAnswers(NOW)).toEqual({ at: NOW, name: "Aino" });
+    expect(stored()?.seeks).toEqual(["man", "robot", "woman"]);
+    await holdAnswers({ postalCode: "00530" }, NOW);
+    expect(stored()).toEqual({ at: NOW, name: "Aino", postalCode: "00530" });
     keep({ at: NOW, seeks: [] });
     expect(await readHeldAnswers(NOW)).toEqual({ at: NOW });
     keep({ at: NOW, seeks: ["man", "woman", "non_binary", "man"] });
@@ -201,8 +204,10 @@ describe("held answers (#681, ADR-010 §22)", () => {
   });
 
   it("asks the questions again when the keychain cannot be read", async () => {
+    keep({ ...STORED, at: NOW });
     (SecureStore.getItemAsync as jest.Mock).mockRejectedValueOnce(new Error("locked"));
     expect(await readHeldAnswers(NOW)).toBeNull();
+    expect(await readHeldAnswers(NOW)).toEqual({ ...STORED, at: NOW });
   });
 
   it("holds an answer for this run when the keychain refuses it, and keeps nothing older a bank attempt could take", async () => {
@@ -251,7 +256,8 @@ describe("held answers (#681, ADR-010 §22)", () => {
     keep({ ...STORED, at: NOW });
     (SecureStore.setItemAsync as jest.Mock).mockRejectedValueOnce(new Error("full"));
     expect(await bindHeldAnswers(A, NOW)).toBe(false);
-    expect(stored()).not.toHaveProperty("attempt");
+    expect(stored()).toEqual({ ...STORED, at: NOW });
+    expect(await takeHeldAnswers(A, NOW)).toBeNull();
   });
 
   describe("The consent for sensitive answers is the person's at the phone", () => {

@@ -9,8 +9,7 @@ import type { IdentityStanding, ModeratorRole, SanctionReason } from "@kuutti/sc
 import type { SessionLookup, SessionStanding } from "../lib/auth-middleware.ts";
 import { advisoryLock, lockLiveAccount } from "../lib/db.ts";
 
-// Raw parameterised SQL rather than the Drizzle builder (rules/api.md asks for
-// a reason): `Deps.db` is the `Queryable` seam through which the test harness
+// Parameterised SQL (rules/api.md). `Deps.db` is the `Queryable` seam through which the test harness
 // hands in one rolled-back transaction per test, and Drizzle's node-postgres
 // driver wants a Pool or Client, not that seam. Every statement here is keyed
 // by a primary or unique key; none reads user data by anything a request

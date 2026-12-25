@@ -234,7 +234,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Compare the merged change with its first parent, the PR base.
+          fetch-depth: 2
       - uses: ./.github/actions/pnpm
+
+      - name: Committed migrations and journal entries are immutable
+        run: |
+          # Generation checks the latest schema. It cannot catch a rewrite of
+          # SQL that a running database has already applied (rule 10).
+          git diff --exit-code --name-status --no-renames --diff-filter=a HEAD^1 HEAD -- \
+            packages/db/drizzle ':(exclude)packages/db/drizzle/meta/_journal.json'
+          journal=packages/db/drizzle/meta/_journal.json
+          git show "HEAD^1:$journal" | jq -e --slurpfile current "$journal" \
+            '.entries as $old | $current[0].entries[:($old | length)] == $old'
 
       - name: OpenAPI document and generated types are committed and current (ADR-003)
         run: |

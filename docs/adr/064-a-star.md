@@ -61,6 +61,13 @@ The maintainer's of 03/11/2026, each put to him with its alternatives: §2, the 
 
 - `0107_stars`, generated: the table, one row per pair, an index for the erasure of the person starred, and a check against a star on oneself.
 - `0108_stars_config`, custom (CLAUDE.md rule 10): `INSERT INTO "matching_config" ("version", "key", "value", "created_by") VALUES (1, 'stars_max', '10'::jsonb, 'migration:0108') ON CONFLICT ("key", "version") DO NOTHING`.
+- `0016_later_list_thirty` (#681, after the baseline of ADR-065) raises the limit in a new version, preserving any changes made in the panel. Its custom SQL follows.
+
+```sql
+INSERT INTO "matching_config" ("version", "key", "value", "created_by")
+SELECT "version" + 1, "key", '30'::jsonb, 'migration:0016' FROM "matching_config"
+WHERE "key" = 'stars_max' ORDER BY "version" DESC LIMIT 1;
+```
 
 ## Alternatives
 

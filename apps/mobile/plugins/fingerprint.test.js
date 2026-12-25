@@ -5,6 +5,7 @@ const { execFileSync } = require("node:child_process");
 const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
+const { getConfig } = require("expo/config");
 const saiga = require("../../../scripts/saiga.json");
 
 // One fingerprint with Saiga and without (ADR-052): EAS builds with it, the
@@ -38,6 +39,13 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "kuutti-saiga-"));
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+it("uses the native fingerprint as the runtime version on both platforms", () => {
+  const { exp } = getConfig(project, { skipSDKVersionRequirement: true });
+  for (const platform of [exp.ios, exp.android]) {
+    expect(platform?.runtimeVersion ?? exp.runtimeVersion).toEqual({ policy: "fingerprint" });
+  }
+});
 
 it("is one fingerprint whether the machine has Saiga or not", () => {
   const without = machine(join(dir, "without"));
