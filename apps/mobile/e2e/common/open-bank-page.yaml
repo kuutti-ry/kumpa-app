@@ -19,9 +19,31 @@ appId: fi.kumpa
 # heading. On a phone that has not recorded the wordings, the button after a
 # refusal leads back to the terms (#418, #681): they are tapped
 # through and the bank opened within the same try.
+# Chrome's tab now and then draws the page and hands Maestro a tree with the
+# page's title and nothing of what is on it, for as long as that page is open:
+# one sign-in in CI spent all three tries on such a tab (#837). The title is
+# the page's <title>, "Mock bank · …", which is not the heading the wait below
+# looks for. So a later try that finds the title without the heading has a page
+# that came and cannot be read: it closes the tab with Chrome's cross, as
+# bank-login.yaml does, and opens the bank anew. A page that has not come yet
+# has no title, and one that comes while the title is looked for has its heading
+# too: both are left open. A newcomer stays on the page there is
+# (KEEP_BANK_PAGE, bank-login.yaml).
+- evalScript: ${output.pageTry = 0}
 - retry:
     maxRetries: 2
     commands:
+      - evalScript: ${output.pageTry = output.pageTry + 1}
+      - runFlow:
+          when:
+            platform: Android
+            true: ${output.pageTry > 1 && (KEEP_BANK_PAGE || false) != 'true'}
+            visible: "Mock bank · .+"
+            notVisible: "Mock bank"
+          commands:
+            - tapOn:
+                id: "com.android.chrome:id/close_button"
+            - waitForAnimationToEnd
       - runFlow: before-sign-in.yaml
       - runFlow:
           when:
