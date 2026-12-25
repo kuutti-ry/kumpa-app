@@ -47,7 +47,7 @@ export type ErrorReporter = (
   context: { requestId: string; route?: string },
 ) => void;
 
-const noReporter: ErrorReporter = () => {};
+const noReporter: ErrorReporter = () => undefined;
 
 export function envelope(code: string, message: string, requestId: string): ErrorResponse {
   return { error: { code, message, requestId } };
@@ -109,14 +109,15 @@ export function notFound<E extends Env>(): NotFoundHandler<E> {
 
 /**
  * Runs after every contract validation. A failed body, query, or param never
- * reaches a handler: 400 in the envelope, the zod issues in the log line that
- * shares the requestId.
+ * reaches a handler. Keep only the code and path of each issue, since even
+ * the names of unrecognised keys can contain personal data (#809).
  */
 export function validationHook<E extends Env>(logger: Logger): Hook<unknown, E, string, unknown> {
   return (result, c) => {
     if (!result.success) {
+      const issues = result.error.issues.map(({ code, path }) => ({ code, path }));
       logger.warn(
-        { requestId: requestIdOf(c), route: c.req.routePath, issues: result.error.issues },
+        { requestId: requestIdOf(c), route: c.req.routePath, issues },
         "request validation failed",
       );
       return c.json(localisedEnvelope(c, "validation_failed"), 400);

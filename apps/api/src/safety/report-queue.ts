@@ -42,12 +42,10 @@ const visible = (r: string) =>
 // apart they were filed, until #105's rule names its window; and the closed
 // filter shows the newest page only, until the record outgrows one and needs
 // a keyset cursor like the audit log's (#309).
-const ORDER: Record<ReportQueueQuery["state"], string> = {
-  // The group whose oldest waited longest first, its reports oldest first.
-  open: `min(r.created_at) OVER (PARTITION BY r.reported_account_id),
-         r.reported_account_id, r.created_at, r.id`,
-  closed: "r.decided_at DESC, r.id DESC",
-};
+// The group whose oldest waited longest first, its reports oldest first.
+const OPEN_ORDER = `min(r.created_at) OVER (PARTITION BY r.reported_account_id),
+         r.reported_account_id, r.created_at, r.id`;
+const CLOSED_ORDER = "r.decided_at DESC, r.id DESC";
 
 /** The queue's item: the row and both people's figures, each counting only reports the reader may see. */
 const ITEM = `r.id, r.reason, r.source, r.created_at, r.outcome, r.decided_at,
@@ -102,7 +100,7 @@ export async function listReports(
   const { rows } = await db.query<ItemRow>(
     `${MINE} SELECT ${ITEM} FROM report r
       WHERE (r.decided_at IS NULL) = $2 AND ${visible("r")}
-      ORDER BY ${ORDER[state]}
+      ORDER BY ${open ? OPEN_ORDER : CLOSED_ORDER}
       LIMIT $3`,
     [staffIdentityId, open, limit],
   );

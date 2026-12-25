@@ -1,6 +1,7 @@
 import { generateHetu, parseHetu } from "@kuutti-ry/tunnistus-oidc/hetu";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { readersOf, withoutComments } from "../test/sources.ts";
 import { deriveIdentity, hmacKeyFromHex, InvalidHetuError } from "./hetu.ts";
 
 // Property tests for the derivation (CLAUDE.md Testing): what leaves the
@@ -31,6 +32,44 @@ const CHECK_CHARACTERS = "0123456789ABCDEFHJKLMNPRSTUVWXY";
 const SAME_CENTURY = ["-YXWVU", "ABCDEF"];
 
 describe("deriveIdentity", () => {
+  it("matches the HMAC-SHA256 of the canonical code under the decoded key (TD-1)", () => {
+    // OpenSSL dgst -sha256 -mac HMAC, hex key 11 repeated 32 times,
+    // input the artificial code 170677-924F with no trailing newline.
+    const identity = deriveIdentity(" 170677-924f\n", hmacKeyFromHex("11".repeat(32)), AT);
+    expect(identity.hetuHmac).toBe(
+      "1858c3e56528f6a2512977fbeb2519feedd51f263a0155891df880e86271a60f",
+    );
+  });
+
+  it("reserves HMAC for the identity code and limits who handles its key (TD-1, ADR-018)", () => {
+    let calls = 0;
+    const users = readersOf((source) => {
+      const code = withoutComments(source);
+      calls += code.match(/\bcreateHmac\s*\(/g)?.length ?? 0;
+      return /\bcreateHmac\b/.test(code);
+    });
+    expect(users).toEqual(["apps/api/src/identity/hetu.ts"]);
+    expect(calls).toBe(1);
+
+    // Include the decoded key and the names in strings (bracket access,
+    // diagnostics and the lists of fields to redact or refuse).
+    expect(
+      readersOf((source) => /\b(?:HETU_HMAC_KEY|hmacKey)\b/.test(withoutComments(source))),
+    ).toEqual([
+      "apps/api/scripts/demo-reset.ts",
+      "apps/api/scripts/demo-stories.ts",
+      "apps/api/scripts/demo/bank.ts",
+      "apps/api/scripts/demo/services.ts",
+      "apps/api/src/boot.ts",
+      "apps/api/src/identity/hetu.ts",
+      "apps/api/src/identity/login.ts",
+      "apps/api/src/identity/routes.ts",
+      "apps/api/src/lib/config.ts",
+      "apps/api/src/lib/logger.ts",
+      "packages/db/src/seed/command.ts",
+    ]);
+  });
+
   it("is deterministic, key-dependent, and keeps only the HMAC and the birth month", () => {
     fc.assert(
       fc.property(hetuArb, (hetu) => {

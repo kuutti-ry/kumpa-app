@@ -214,7 +214,7 @@ describe("staff session", () => {
   it("is loading while the code is being exchanged", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(() => new Promise<Response>(() => {})),
+      vi.fn(() => new Promise<Response>(() => undefined)),
     );
     window.history.replaceState(null, "", `/#code=${"g".repeat(43)}`);
     show();
@@ -301,7 +301,7 @@ describe("staff session", () => {
   });
 
   it("refuses to be used outside its provider", () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
     expect(() => render(<Probe />)).toThrow(
       "useStaffSession needs a StaffSessionProvider above it",
     );

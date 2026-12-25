@@ -554,7 +554,7 @@ describe("PhotosScreen", () => {
     });
 
     it("holds Continue until the list is read, with the grid's lead left for then", async () => {
-      let answer = () => {};
+      let answer: () => void = () => undefined;
       fetchMock([
         (req) =>
           isList(req)

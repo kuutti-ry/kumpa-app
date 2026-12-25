@@ -494,7 +494,7 @@ describe("usePhotos: removing", () => {
     // The read after the removal is held; meanwhile a photo is moved and the
     // move is answered. The held read, answering last, must not put the old order back.
     let reads = 0;
-    let answerStale: (response: Response) => void = () => {};
+    let answerStale: (response: Response) => void = () => undefined;
     const stale = new Promise<Response>((resolve) => {
       answerStale = resolve;
     });
@@ -547,7 +547,7 @@ describe("usePhotos: removing", () => {
       // ends without touching the list. The held read must still land: it is
       // the one that takes the fish tip away with its photo.
       let reads = 0;
-      let answerHeld: (response: Response) => void = () => {};
+      let answerHeld: (response: Response) => void = () => undefined;
       const held = new Promise<Response>((resolve) => {
         answerHeld = resolve;
       });

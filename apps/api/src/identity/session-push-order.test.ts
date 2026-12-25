@@ -116,7 +116,7 @@ test("logout-all and push lock multiple sessions in the same order before revoca
       pusher,
       online: () => false,
       schedule: schedule.schedule,
-      pause: async () => {},
+      pause: async () => undefined,
     });
     const writerPid = await pidOf(writer);
     const keeperPid = await pidOf(gateKeeper);

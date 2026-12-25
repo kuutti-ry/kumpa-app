@@ -8,7 +8,7 @@ import { renderWithTheme } from "./render";
 // The check the screens' tests use for a pinned header: it passes for a header
 // above the scroll and fails for one that scrolls away with the content.
 
-const header = <ScreenHeader title="Settings" backLabel="Back" onBack={() => {}} />;
+const header = <ScreenHeader title="Settings" backLabel="Back" onBack={() => undefined} />;
 
 describe("hasCutText", () => {
   const cut = async (ui: React.ReactElement) => {

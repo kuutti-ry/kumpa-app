@@ -14,6 +14,8 @@ export type { Logger };
 const REDACTED_KEYS = [
   "hetu",
   "personal_identity_code",
+  "HETU_HMAC_KEY",
+  "hmacKey",
   "email",
   "message",
   "text",

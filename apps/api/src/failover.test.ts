@@ -15,7 +15,7 @@ async function contender(databaseUrl: string) {
   let next: (() => Promise<void>) | undefined;
   const { logger, lines } = await captureLogger();
   const activate = vi.fn();
-  let resolveLoss = () => {};
+  let resolveLoss: () => void = () => undefined;
   const loss = new Promise<void>((resolve) => {
     resolveLoss = resolve;
   });

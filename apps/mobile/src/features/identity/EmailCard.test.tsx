@@ -171,7 +171,9 @@ afterEach(() => jest.restoreAllMocks());
 
 describe("EmailCard, reading the address", () => {
   it("says it is reading the address while the read is on its way", async () => {
-    globalThis.fetch = jest.fn(() => new Promise<Response>(() => {})) as unknown as typeof fetch;
+    globalThis.fetch = jest.fn(
+      () => new Promise<Response>(() => undefined),
+    ) as unknown as typeof fetch;
     await show(<EmailCard />);
     expect(screen.getByText("Loading…")).toBeTruthy();
     expect(screen.getByText("Loading…").props.accessibilityLiveRegion).toBe("polite");
@@ -203,7 +205,7 @@ describe("EmailCard, reading the address", () => {
 
   describe("a read that comes back after the card is gone changes nothing", () => {
     it.each(["answered", "refused"] as const)("%s", async (outcome) => {
-      let answer = (_: Response) => {};
+      let answer: (response: Response) => void = () => undefined;
       globalThis.fetch = jest.fn(
         () =>
           new Promise<Response>((resolve) => {
@@ -335,7 +337,9 @@ describe("EmailCard, Send a confirmation code (#581)", () => {
     // The save never comes back.
     globalThis.fetch = jest.fn(async (input: Request | string, init?: RequestInit) => {
       const request = input instanceof Request ? input : new Request(input, init);
-      return request.method === "PUT" ? new Promise<Response>(() => {}) : answer(input, init);
+      return request.method === "PUT"
+        ? new Promise<Response>(() => undefined)
+        : answer(input, init);
     }) as unknown as typeof fetch;
     await show(<EmailCard />);
     await type(field(), "aino@example.org");
@@ -750,7 +754,9 @@ describe("EmailCard, the code", () => {
     // The confirmation never comes back.
     globalThis.fetch = jest.fn(async (input: Request | string, init?: RequestInit) => {
       const request = input instanceof Request ? input : new Request(input, init);
-      return request.method === "POST" ? new Promise<Response>(() => {}) : answer(input, init);
+      return request.method === "POST"
+        ? new Promise<Response>(() => undefined)
+        : answer(input, init);
     }) as unknown as typeof fetch;
     await show(<EmailCard />);
     await type(screen.getByLabelText(TEXT.codeLabel), RIGHT_CODE);

@@ -355,7 +355,9 @@ describe("SessionProvider: signing out", () => {
     const { result } = await session();
     jest.useFakeTimers();
     try {
-      globalThis.fetch = jest.fn(() => new Promise<Response>(() => {})) as unknown as typeof fetch;
+      globalThis.fetch = jest.fn(
+        () => new Promise<Response>(() => undefined),
+      ) as unknown as typeof fetch;
       let done = false;
       await act(async () => {
         void result.current.signOut("lock").then(() => {
@@ -414,7 +416,9 @@ describe("SessionProvider: signing out", () => {
     const { result } = await session(unheard);
     jest.useFakeTimers();
     try {
-      globalThis.fetch = jest.fn(() => new Promise<Response>(() => {})) as unknown as typeof fetch;
+      globalThis.fetch = jest.fn(
+        () => new Promise<Response>(() => undefined),
+      ) as unknown as typeof fetch;
       await act(async () => {
         void result.current.signOut();
       });

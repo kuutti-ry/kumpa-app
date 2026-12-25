@@ -21,14 +21,14 @@ const checked = (name: string) => row(name).props.accessibilityState?.checked;
 
 describe("SeeksChips", () => {
   it("chooses nothing from no answer, Anyone included: the seeks step starts there", async () => {
-    await renderWithTheme(<SeeksChips chosen={[]} onChange={() => {}} />);
+    await renderWithTheme(<SeeksChips chosen={[]} onChange={() => undefined} />);
     for (const name of ["Women", "Men", "Non-binary people", "Anyone"]) {
       expect(checked(name)).toBe(false);
     }
   });
 
   it("draws each as a whole-width row, a checkbox: several can stand together (#581)", async () => {
-    await renderWithTheme(<SeeksChips chosen={["man"]} onChange={() => {}} />);
+    await renderWithTheme(<SeeksChips chosen={["man"]} onChange={() => undefined} />);
     expect(screen.getAllByRole("checkbox")).toHaveLength(4);
     expect(screen.queryByRole("radio")).toBeNull();
     expect(radioGroups()).toEqual([]);
@@ -64,7 +64,7 @@ describe("SeeksChips", () => {
   ])("speaks %s", async (tag, words) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
     try {
-      await renderWithTheme(<SeeksChips chosen={[]} onChange={() => {}} />);
+      await renderWithTheme(<SeeksChips chosen={[]} onChange={() => undefined} />);
       for (const word of words) expect(row(word)).toBeTruthy();
     } finally {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);

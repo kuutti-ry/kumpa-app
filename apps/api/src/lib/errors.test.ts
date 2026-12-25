@@ -41,7 +41,7 @@ describe("error envelope", () => {
 
     const line = ctx.logs().find((l) => l.msg === "request validation failed");
     expect(line?.requestId).toBe(body.error.requestId);
-    expect(JSON.stringify(line?.issues)).toContain("too_small");
+    expect(line?.issues).toEqual([{ code: "too_small", path: ["name"] }]);
   });
 
   test("valid body reaches the handler", async ({ ctx }) => {

@@ -84,7 +84,7 @@ export async function mailingApp(db: Queryable, now: () => Date = () => new Date
     pusher,
     mailer,
     online: () => false,
-    pause: async () => {},
+    pause: async () => undefined,
   });
   const app = createApp({ config: testConfig(), logger, db, now, pusher, mailer, push });
   return { app, push, pusher, mailer, sent, logs: lines, settled: () => push.settled() };
@@ -109,7 +109,7 @@ export function heldSchedule() {
 
 /** A gate the test opens: what waits on it goes on when it is opened. */
 export function gate(): { promise: Promise<void>; open: () => void } {
-  let open = () => {};
+  let open: () => void = () => undefined;
   const promise = new Promise<void>((resolve) => {
     open = resolve;
   });

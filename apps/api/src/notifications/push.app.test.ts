@@ -170,8 +170,8 @@ async function appWith(ctx: TestContext, options: { db?: Queryable } = {}) {
       accountId: who.accountId,
       sessionId: randomUUID(),
       hidden: false,
-      send: () => {},
-      close: () => {},
+      send: () => undefined,
+      close: () => undefined,
     };
     live.presence.add(socket);
     return () => live.presence.remove(socket);

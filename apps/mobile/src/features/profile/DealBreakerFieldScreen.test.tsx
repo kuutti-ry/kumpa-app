@@ -1101,7 +1101,7 @@ describe("DealBreakerFieldScreen", () => {
 
   describe("reading", () => {
     it("says it is loading until both reads are in, in a live region, and leaving sends nothing", async () => {
-      const { puts } = fakeApi({ wait: new Promise(() => {}) });
+      const { puts } = fakeApi({ wait: new Promise(() => undefined) });
       await show(<DealBreakerFieldScreen field="smoking" />);
       expect(screen.getByText(LOADING).props.accessibilityLiveRegion).toBe("polite");
       expect(screen.queryByRole("checkbox")).toBeNull();

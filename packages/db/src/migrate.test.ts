@@ -35,6 +35,26 @@ function runMigrateCli(
 }
 
 describe("migrate", () => {
+  it("discards the connection if an aborted transaction prevents unlocking", async () => {
+    await withTemporaryDatabase(async (url) => {
+      const pool = createPool({ connectionString: url, max: 1 });
+      try {
+        // Hand the migrator a session on which even the cleanup query must fail.
+        const client = await pool.connect();
+        try {
+          await client.query("BEGIN");
+          await expect(client.query("SELECT 1 / 0")).rejects.toMatchObject({ code: "22012" });
+        } finally {
+          client.release();
+        }
+        await expect(migrate(pool, MIGRATIONS)).rejects.toMatchObject({ code: "25P02" });
+        expect((await pool.query("SELECT 1 AS ok")).rows).toEqual([{ ok: 1 }]);
+      } finally {
+        await pool.end();
+      }
+    });
+  });
+
   it("two processes started at once against an empty database both exit 0 and apply each migration once", async () => {
     await withTemporaryDatabase(async (url) => {
       const [a, b] = await Promise.all([runMigrateCli(url), runMigrateCli(url)]);

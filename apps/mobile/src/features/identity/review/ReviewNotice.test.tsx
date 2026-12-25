@@ -188,7 +188,7 @@ describe("ReviewNotice", () => {
     });
     await renderWithTheme(<ReviewNotice />);
     await fireEvent.press(button());
-    await act(async () => {});
+    await act(async () => undefined);
     expect(leave).toHaveBeenCalledTimes(1);
     expect(heldAtTheTurn).toBeNull();
     expect(await readHeldAnswers()).toBeNull();

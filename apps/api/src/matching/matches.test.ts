@@ -828,11 +828,11 @@ describe("the same moment", () => {
       const secondPid = await pidOf(second);
       // A's like back pauses before it writes the conversation's people, its
       // entry written: the moment an erasure taking B's account would cross it.
-      let reached: () => void = () => {};
+      let reached: () => void = () => undefined;
       const atOpening = new Promise<void>((resolve) => {
         reached = resolve;
       });
-      let go: () => void = () => {};
+      let go: () => void = () => undefined;
       const resume = new Promise<void>((resolve) => {
         go = resolve;
       });

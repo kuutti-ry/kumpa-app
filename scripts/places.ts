@@ -411,11 +411,8 @@ async function selfTest(): Promise<void> {
       message = (error as Error).message;
     }
     same(`${name}: the refusal`, message.includes(words) ? words : message, words);
-    let wrote = false;
-    try {
-      wrote = statSync(join(root, "refused", POSTAL_FILE)).isFile();
-    } catch {}
-    same(`${name}: writes nothing`, wrote, false);
+    const output = statSync(join(root, "refused", POSTAL_FILE), { throwIfNoEntry: false });
+    same(`${name}: writes nothing`, output === undefined, true);
   };
 
   try {

@@ -55,7 +55,11 @@ const UNSUBSCRIBE_BASE = "https://api.example.test/mail/unsubscribe/";
 type Headers = Record<string, string>;
 
 /** The app with a push of its own over a memory pusher and a memory mailer, a held schedule and a clock. */
-async function appWith(ctx: TestContext, at = NOON, pause = async () => {}) {
+async function appWith(
+  ctx: TestContext,
+  at = NOON,
+  pause: () => Promise<void> = async () => undefined,
+) {
   const { logger, lines } = await captureLogger();
   const pusher = memoryPusher();
   const sent: MailMessage[] = [];
@@ -689,7 +693,7 @@ describe("the email of an announcement", () => {
       now: () => NOON,
       mailer,
       online: () => false,
-      pause: async () => {},
+      pause: async () => undefined,
     });
     const app = createApp({ config: testConfig(), logger, db: ctx.client, now: () => NOON, push });
     const [writer, other] = [
@@ -747,7 +751,7 @@ describe("the email of an announcement, against an erasure", () => {
     };
     const sent: MailMessage[] = [];
     const mailer = { send: async (message: MailMessage) => void sent.push(message) };
-    const pause = async () => {};
+    const pause = async () => undefined;
     expect(
       await mailAnnouncement({ db, logger, mailer, pause, unsubscribe: UNSUBSCRIBE_BASE }, id),
     ).toBe(sent.length);

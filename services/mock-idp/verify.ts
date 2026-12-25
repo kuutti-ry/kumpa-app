@@ -45,7 +45,9 @@ async function waitForDiscovery(): Promise<{
       });
       if (res.ok)
         return (await res.json()) as { authorization_endpoint: string; token_endpoint: string };
-    } catch {}
+    } catch {
+      // The mock may still be starting. Retry until the deadline below.
+    }
     await new Promise((r) => setTimeout(r, 1_000));
   }
   return fail(`no discovery document at ${issuer} within 60 s`);

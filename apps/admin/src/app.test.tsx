@@ -178,7 +178,7 @@ describe("App", () => {
 
   it("is busy while a sign-in is being completed", () => {
     window.history.replaceState(null, "", `/#code=${"c".repeat(43)}`);
-    renderApp(() => new Promise<Response>(() => {}));
+    renderApp(() => new Promise<Response>(() => undefined));
     expect(screen.getByText("Loading…")).toHaveAttribute("aria-busy", "true");
     expect(screen.queryByRole("button", { name: "Sign in with your bank" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();

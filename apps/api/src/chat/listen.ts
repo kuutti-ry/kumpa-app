@@ -18,7 +18,7 @@ export function startChatListener(deps: { pool: Pool; logger: Logger; live: Live
   let client: PoolClient | null = null;
   let stopped = false;
   let delay = 1_000;
-  let listening = () => {};
+  let listening: () => void = () => undefined;
   const ready = new Promise<void>((resolve) => {
     listening = resolve;
   });
@@ -88,6 +88,7 @@ export function startChatListener(deps: { pool: Pool; logger: Logger; live: Live
       const held = client;
       client = null;
       if (held) {
+        // Closing the connection below also ends the subscription if UNLISTEN fails.
         await held.query(`UNLISTEN ${CHAT_CHANNEL}`).catch(() => undefined);
         held.release(true);
       }

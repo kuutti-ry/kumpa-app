@@ -105,5 +105,6 @@ export function sentryReporter(): ErrorReporter {
 
 /** Give queued events a moment to leave before the process exits. */
 export async function flushSentry(timeoutMs = 2000): Promise<void> {
+  // Reporting is best effort. A failure here must still let shutdown close the database.
   await Sentry.flush(timeoutMs).catch(() => undefined);
 }

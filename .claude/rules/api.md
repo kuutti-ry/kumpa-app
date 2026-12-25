@@ -28,8 +28,8 @@ One process: HTTP routes, WebSockets through `@hono/node-server`'s own upgrade o
 
 ## Data access
 
-- Every user-data query is scoped by the session `account_id` in the query. The reviewer greps for it.
-- Drizzle query builder only; a raw `sql` template needs a comment explaining why.
+- Scope a caller's access to personal data by the session's `account_id` in the statement itself, directly or through a row they own. Never take a candidate id from a request. Review the separate scopes for sign-in, unsubscribe, matching's pond reads and cross-account operations in `docs/security-checklist.md` (#809).
+- Write parameterised SQL with `Queryable.query(text, values)` so the same statements run on the pool and in a test's rolled-back transaction. Drizzle owns the schema and migrations. Bind values with `$1`, `$2` and so on. Only fixed SQL fragments may be interpolated. A request may choose between fixed clauses but must never supply their text (`lib/parameterised-sql.test.ts`, #809).
 - Visibility is computed, never stored. Inactivity is a timestamp.
 - The queue's filters are asked now, never remembered: both people's on every read of a card and on every new like (`fitsNow`, in `decide`'s transaction for a like, ADR-062 §8), a pass or a skip asking only the state and the block, so that a like can always be taken back. A read with no card left walks the whole pool in the request (`fillQueue`, `subjectsOfPond`), once every ten cards: what that costs is `docs/runbooks/capacity.md`'s.
 - A star (#575, ADR-064 §8), a person on the Later list (#681), is read only by its owner's list and queue: never by anybody else's order, the inbox stop, exposure or an event, and no answer tells anybody else of one. Used for any of those it is a desirability signal, which is never built. The list asks the filters, the state and the stop on every read (`starsShown`), never remembered, and neither its shape nor its time may say that somebody's pile is at the stop (`heldFromStars`): nothing on it reads the pool.

@@ -75,7 +75,7 @@ describe("the S3 store on answers the stand-in does not give", () => {
   );
 
   it("waits for each delete batch before sending the next", async () => {
-    let finishFirst = () => {};
+    let finishFirst: () => void = () => undefined;
     const first = new Promise<void>((resolve) => {
       finishFirst = resolve;
     });

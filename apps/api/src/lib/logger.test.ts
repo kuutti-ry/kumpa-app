@@ -359,7 +359,7 @@ describe("request log line: who asked (ADR-026 §7)", () => {
     const app = new Hono<AppEnv>();
     app.use("*", serverRequestId());
     app.use("*", requestLogger(logger));
-    const touch = async () => {};
+    const touch = async () => undefined;
     // One person's limiter behind both guards, as app.ts builds it.
     const perPerson = rateLimit({ limit, windowMs: 60_000, keyOf: personOf });
     app.use(

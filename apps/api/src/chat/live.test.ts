@@ -100,7 +100,7 @@ type Ctx = {
 };
 
 let ctx: Ctx;
-let release: () => void = () => {};
+let release: () => void = () => undefined;
 let finished: Promise<unknown>;
 
 beforeAll(async () => {

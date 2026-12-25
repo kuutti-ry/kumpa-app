@@ -557,7 +557,7 @@ describe("SeekScreen", () => {
 
   it("says it is loading until the answers are read, in a live region, with no row", async () => {
     const { server } = fakeApi();
-    server.wait = new Promise(() => {});
+    server.wait = new Promise(() => undefined);
     await show(<SeekScreen />);
     expect(screen.getByText("Loading…").props.accessibilityLiveRegion).toBe("polite");
     expect(screen.queryByRole("button", { name: WHOM })).toBeNull();

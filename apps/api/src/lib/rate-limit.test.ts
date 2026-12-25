@@ -562,11 +562,11 @@ describe("a count given back (ADR-026 §2)", () => {
     let clock = 0;
     const app = refundingApp(() => clock);
     // A person's request held open across the end of its window, released by the test.
-    let release = () => {};
+    let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    let entered = () => {};
+    let entered: () => void = () => undefined;
     const inside = new Promise<void>((resolve) => {
       entered = resolve;
     });

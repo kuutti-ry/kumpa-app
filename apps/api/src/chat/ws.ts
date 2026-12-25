@@ -103,9 +103,9 @@ export function socketEvents(deps: SocketDeps, requestId: string): WSEvents {
   let ws: WSContext | null = null;
   let phase: "waiting" | "authenticating" | "ready" | "resumed" | "closed" = "waiting";
   let socket: LiveSocket | null = null;
-  let cancelAuth = () => {};
-  let cancelPing = () => {};
-  let cancelPong = () => {};
+  let cancelAuth: () => void = () => undefined;
+  let cancelPing: () => void = () => undefined;
+  let cancelPong: () => void = () => undefined;
   let closing = false;
   // Refused or closed: a frame still arriving is not read, and an await
   // that returns finds nothing to do (ws reads frames until the close's

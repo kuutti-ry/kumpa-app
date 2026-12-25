@@ -38,7 +38,7 @@ describe("SourceOffer", () => {
   it("holds a busy, empty offer while the API has not answered, and the licences", () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(() => new Promise<Response>(() => {})),
+      vi.fn(() => new Promise<Response>(() => undefined)),
     );
     show();
     // ...and never says the API is unreachable while it is merely slow.
