@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
-# What a release tag's image job does about the image main built for the tag's
-# commit (build.yml), so that production runs the bytes staging ran. Two
-# steps, on either side of the release gate:
+# What a release tag does about the image main built for the tag's commit
+# (build.yml), so that production runs the bytes staging ran. Two steps, in
+# two jobs, on either side of the release gate:
 #
 #   reuse-main-image.sh check   which image the release takes; changes nothing
 #   reuse-main-image.sh retag   names that image by the release tag
 #
-# check runs before the gate and reads only, so every v* tag makes it, a
-# rehearsal tag that the gate then stops as well: the question is tried in CI
-# long before a release depends on its answer. retag runs after the gate, so
-# that a refused release leaves no vX.Y.Z image behind.
+# check is the image job's, which waits for nobody and reads only, so every v*
+# tag makes it, a rehearsal tag that the gate then stops as well: the question
+# is tried in CI long before a release depends on its answer. retag is the
+# push job's, which waits for the gate, so that a refused release leaves no
+# vX.Y.Z image behind.
 #
-# The commit's tag in the registry is a name, and a pull request's own copy of
-# build.yml holds packages: write and can put any image under it
+# The commit's tag in the registry is a name, and a branch's own copy of
+# build.yml can give itself packages: write and put any image under it
 # (infra/README.md, Build provenance). So check believes the name only as far
 # as an attestation carries it:
 #
@@ -39,8 +40,8 @@
 # and GitHub with GH_TOKEN through gh: main's Build runs here, the attestation
 # through attested-digest.sh, the one place that says which image is main's.
 # Both are public facts, read without a scope of their own. retag writes to
-# the registry, with the job's login. reuse-main-image.test.sh holds each line
-# of both scripts, against a docker and a gh that answer from files.
+# the registry, with the push job's login. reuse-main-image.test.sh holds each
+# line of both scripts, against a docker and a gh that answer from files.
 set -euo pipefail
 
 refuse() {
