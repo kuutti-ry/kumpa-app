@@ -1,4 +1,5 @@
 import type { ReactNativeOptions } from "@sentry/react-native";
+import { buildRelease } from "./build";
 import { type AppEnvironment, appEnvironmentOf } from "./environment";
 
 export type SentryEnvironment = AppEnvironment;
@@ -104,6 +105,7 @@ export function sentryOptions(input: {
     dsn: input.dsn,
     enabled: input.dsn !== undefined && input.dsn !== "",
     environment: sentryEnvironment(input.channel),
+    release: buildRelease(),
     // Still the build's own environment, since the JavaScript is that build's;
     // the tag tells its errors, met against the test environment's API, from
     // everybody else's.

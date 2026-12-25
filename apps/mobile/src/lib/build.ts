@@ -20,3 +20,9 @@ export function buildInfo(config: Config = Constants.expoConfig): {
     commit: typeof commit === "string" && commit.length > 0 ? commit : null,
   };
 }
+
+/** An update can change both stamps without changing the store version (#201). */
+export function buildRelease(config: Config = Constants.expoConfig): string | undefined {
+  const { version, commit } = buildInfo({ extra: config?.extra });
+  return version && commit && commit !== "unknown" ? `${version}-${commit}` : undefined;
+}

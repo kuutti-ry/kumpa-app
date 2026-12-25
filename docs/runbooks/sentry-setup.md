@@ -57,7 +57,7 @@ Add the token to the password manager entry.
 
 **After a rename of the organisation, make the token again.** An organisation token carries the slug it was made under, and sentry-cli uses that slug rather than `SENTRY_ORG` or `app.json`'s, so the old token asks for an organisation that is no longer there: `error: organization not found`, which failed staging's deploys at this step from 2026-10-23, after the rename to `kuutti-ry`. Create the new token as above, put it in every place it lives (the `gh secret set` line again; on EAS `eas env:set` for the same name, never with the value as `--value` on the command line, which the shell's history keeps), and revoke the old one.
 
-**Then remove the stopgap:** delete the line `"env": { "SENTRY_DISABLE_AUTO_UPLOAD": "true" }` from the `preview` profile in `apps/mobile/eas.json`. It exists because a release-style build runs Sentry's upload step, and without a token that step fails the whole build (`Auth token is required`, seen on the first `preview` build, 2026-09-20). With the token in the EAS environment, `preview` builds upload their source maps like production ones will. Since 2026-11-02 the `preview` environment also holds `SENTRY_ALLOW_FAILURE=true` (plaintext), so a failed upload is a warning there rather than a failed build (`devices.md`); `production` has no such variable.
+EAS Build uploads source maps for both `preview` and `staging` builds using the `preview` environment. Since 2026-11-02 that environment has `SENTRY_ALLOW_FAILURE=true` (plaintext), so a build can succeed even when the upload fails. Check the build log for `warning: sentry-cli` ([devices](devices.md)). For EAS Update, `deploy.yml` uploads the maps from the same export it published. The Metro plugin gives the bundle and its map a matching debug ID.
 
 ## 5. Prove it
 
@@ -69,8 +69,10 @@ Add the token to the password manager entry.
    aws ssm delete-parameter --name /kuutti/staging/sentry-self-test
    ```
    In Sentry, project `api`: an issue "Sentry self-test: the API booted with SENTRY_SELF_TEST=true", environment `staging`, a readable stack trace, and **no request data** on the event. Redeploy once more so the flag is gone from the running process.
-3. **App:** the next update or build after step 3 has the DSN. Open the app (a `preview` or `development` build), the settings icon at the top left, **Send a test error**. In Sentry, project `mobile`: "Sentry test from the settings sheet" with frames that name `DevSettings.tsx`, not `index.android.bundle:1:234567`. If the frames are unreadable, the source maps did not upload: check the "Upload the update's source maps" step of the Deploy job.
-4. Tick #11's first and last box with links to the two issues in Sentry, and delete the two test issues.
+3. **Phone app (#201).** On a phone running a `staging` or `preview` build, tap the wrench on the home screen to open **Tech config**. In the **App** card, check that the channel is `staging` and that the version and git commit match the JavaScript you want to test. If the update has just downloaded, close and reopen the app to run it. Note whether it runs an update or the build's own bundle. Tap **Send a test error** once.
+4. In Sentry's `mobile` project, open the new **Sentry test from the tech config screen** event by time. On that same event, check the `staging` environment and channel, an `onPress` frame with a source line in `TechConfigScreen.tsx`, and a release matching the **App** card as `<version>-<commit>` (for example `0.147.0-0d6a5a9`). The API commit, native runtime and store build number can all differ. Record the event link and release for #201 only after both checks pass.
+
+If only a bundle offset appears, check the EAS Build log for an embedded bundle or the deploy job's **Upload the update's source maps to Sentry** step for an update. Check that the upload used the same bundle as the event. A readable stack alone does not verify the release.
 
 ## What Sentry must never receive
 
