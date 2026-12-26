@@ -17,8 +17,8 @@ From the testers' phones TestFlight sends Apple crash logs and usage data, which
 
 - **The distribution certificate** of the association's team, which EAS holds and hands to every cloud build: it signs the staging build for App Store Connect, and the ad hoc builds with their own profiles.
 - **The provisioning profiles**: an App Store profile for the staging and production builds, and an ad hoc one listing the registered devices for the development and preview builds. EAS makes and keeps them.
-- **The App Store Connect API key**: a team key, made by EAS at the first interactive run and held by EAS alone. ADR-063 §3 gives it the App Manager role; the one in use reads Admin on EAS (read on 2026-11-05, ADR-063, Open 6). A team key reaches every app of the team, and its role cannot be changed afterwards (ADR-063 §3).
-- **The maintainer's own App Store Connect key**, for the `asc` command-line tool: in the maintainer's Keychain, not at EAS. It wrote Kuutti's listing on 2026-11-02 and Kumpa's record on 2026-11-18 (The first review), and reads builds and groups. Its role has not been read (ADR-063, Open 7).
+- **The App Store Connect API key**: a team key, held by EAS alone, with the App Manager role that ADR-063 §3 gives it. The one in use was made on App Store Connect's page on 2026-12-26; the first, which EAS made at the first interactive run and which read Admin, is revoked (ADR-063, History). A team key reaches every app of the team, and its role cannot be changed afterwards (ADR-063 §3).
+- **The maintainer's own App Store Connect key**, for the `asc` command-line tool: in the maintainer's Keychain, not at EAS. It wrote Kuutti's listing on 2026-11-02 and Kumpa's record on 2026-11-18 (The first review), and reads builds and groups. Its role reads App Manager (2026-12-26; ADR-063, Open 7).
 - **The APNs key** of the team, for push through Expo (ADR-055, `docs/vendors/expo.md`). It is the kind that serves both environments; Expo does not say whether its push service takes Apple's newer keys held to one environment or to chosen apps (ADR-063, Open 4).
 
 ## Moving `fi.kuutti.app` from the individual team
