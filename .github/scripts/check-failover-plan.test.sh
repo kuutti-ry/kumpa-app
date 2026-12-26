@@ -123,3 +123,48 @@ mail_plan '[]' | API_STEP=mail "$check" --prod-dispatch
 if mail_plan '["sqs:SendMessage"]' | API_STEP=mail "$check" --prod-dispatch 2>/dev/null; then exit 1; fi
 if mail_plan '[]' | API_STEP=off "$check" --prod-dispatch 2>/dev/null; then exit 1; fi
 echo 'Protected phase selection and mail prerequisites passed'
+
+# The live mail step can create either missing alarm, never alter the API
+# group (included for the recovery output) or reroute notifications.
+cp target.json api-failover.json
+jq -cn --arg base "$alarm.mail_feedback_" '
+  ["arn:aws:sns:eu-central-1:438298963814:kuutti-prod-alerts"] as $topic |
+  {phase:"live",capacity:"single"} as $live |
+  {output_changes:{api_recovery:{actions:["no-op"],before:$live,after:$live}},
+   resource_changes:[("failed","waiting") as $kind |
+     {mode:"managed",address:($base+$kind),
+      change:{actions:["create"],after:{
+        alarm_name:("kuutti-prod-mail-feedback-"+$kind),actions_enabled:true,
+        alarm_actions:$topic,ok_actions:(if $kind=="waiting" then $topic else null end)}}}]}' > alarms.json
+alarm_trial() {
+  local result=deny
+  if jq "$2" alarms.json | API_STEP=mail-alarms "$check" --prod-dispatch 2>/dev/null; then result=allow; fi
+  [[ "$1" == "$result" ]] || { echo "unexpected $result for mail-alarms $2"; exit 1; }
+}
+alarm_trial allow '.'
+alarm_trial allow '.resource_changes[1].change.actions=["no-op"]'
+alarm_trial allow '.resource_changes[].change.actions=["no-op"]'
+alarm_trial deny 'del(.resource_changes[0])'
+alarm_trial deny '.resource_changes[0].change.actions=["delete","create"]'
+alarm_trial deny '.resource_changes[1].change.actions=["update"]'
+alarm_trial deny '.resource_changes[0].change.after.alarm_name="kuutti-staging-mail-feedback-failed"'
+alarm_trial deny '.resource_changes[0].change.after.alarm_actions=["another-topic"]'
+alarm_trial deny '.resource_changes[1].change.after.ok_actions=[]'
+alarm_trial deny '.resource_changes[0].change.after.insufficient_data_actions=["another-topic"]'
+alarm_trial deny '.resource_changes[1].change.after.actions_enabled=false'
+alarm_trial deny '.resource_changes+=[{mode:"managed",address:"module.failover[0].aws_ssm_parameter.mode",change:{actions:["update"]}}]'
+alarm_trial deny '.output_changes.api_recovery.before.phase="elect"'
+alarm_trial deny 'del(.output_changes.api_recovery)'
+alarm_trial deny '.output_changes.other.actions=["create"]'
+"$select_step" mail-alarms
+cmp target.json api-failover.json
+for config in '.phase="off"' '.capacity="warm"'; do
+  jq "$config" target.json >api-failover.json
+  if "$select_step" mail-alarms; then exit 1; fi
+  alarm_trial deny '.'
+done
+grep -Fq 'mail-alarms' "$workflow"
+for kind in failed waiting; do
+  grep -Fq -- "-target=$alarm.mail_feedback_$kind" "$workflow"
+done
+echo 'Production mail alarm checks passed'
