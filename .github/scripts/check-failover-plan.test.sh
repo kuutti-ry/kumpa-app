@@ -168,3 +168,49 @@ for kind in failed waiting; do
   grep -Fq -- "-target=$alarm.mail_feedback_$kind" "$workflow"
 done
 echo 'Production mail alarm checks passed'
+
+# A live deployment has no Dokploy UI. Only remove the two former A
+# records and the obsolete output, including retries after a partial apply.
+cp target.json api-failover.json
+jq -cn '
+  {phase:"live",capacity:"single"} as $live |
+  {output_changes:{
+     api_recovery:{actions:["no-op"],before:$live,after:$live},
+     dokploy_url:{actions:["update"],before:"https://dokploy.kumpa.fi",after:null,after_unknown:false}},
+   resource_changes:[
+     (["box[\"dokploy\"]","dokploy.kumpa.fi"],
+      ["extra_box[\"dokploy.kuutti.app\"]","dokploy.kuutti.app"]) |
+     {mode:"managed",address:("aws_route53_record."+.[0]),
+      change:{actions:["delete"],before:{name:.[1],fqdn:.[1],type:"A"},after:null}}]}' > dns.json
+dns_trial() {
+  local result=deny
+  if jq "$2" dns.json | API_STEP=retire-dokploy "$check" --prod-dispatch 2>/dev/null; then result=allow; fi
+  [[ "$1" == "$result" ]] || { echo "unexpected $result for retire-dokploy $2"; exit 1; }
+}
+dns_trial allow '.'
+dns_trial allow 'del(.resource_changes[1])'
+dns_trial allow 'del(.resource_changes[0],.output_changes.dokploy_url)'
+dns_trial allow '.resource_changes=[] | del(.output_changes.dokploy_url)'
+dns_trial deny '.resource_changes[1].address="aws_route53_record.extra_box[\"api.kuutti.app\"]"'
+dns_trial deny '.resource_changes[0].change.before.name="api.kumpa.fi"'
+dns_trial deny '.resource_changes[1].change.before.fqdn="dokploy.staging.kuutti.app"'
+dns_trial deny '.resource_changes[0].change.before.type="AAAA"'
+dns_trial deny '.resource_changes[1].change.actions=["delete","create"]'
+dns_trial deny '.resource_changes[0].change.actions=["update"]'
+dns_trial deny '.resource_changes += [{mode:"managed",address:"module.failover[0].aws_ssm_parameter.mode",change:{actions:["update"]}}]'
+dns_trial deny '.output_changes.api_recovery.before.phase="elect"'
+dns_trial deny '.output_changes.dokploy_url.before="https://dokploy.staging.kumpa.fi"'
+dns_trial deny '.output_changes.dokploy_url.after="https://another.example"'
+dns_trial deny '.output_changes.dokploy_url.after_unknown=true'
+dns_trial deny '.output_changes.api_url.actions=["delete"]'
+"$select_step" retire-dokploy
+cmp target.json api-failover.json
+for config in '.phase="off"' '.capacity="warm"'; do
+  jq "$config" target.json >api-failover.json
+  if "$select_step" retire-dokploy; then exit 1; fi
+  dns_trial deny '.'
+done
+grep -Fq 'retire-dokploy' "$workflow"
+grep -Fq -- '-target=aws_route53_record.box["dokploy"]' "$workflow"
+grep -Fq -- '-target=aws_route53_record.extra_box["dokploy.kuutti.app"]' "$workflow"
+echo 'Production Dokploy retirement checks passed'

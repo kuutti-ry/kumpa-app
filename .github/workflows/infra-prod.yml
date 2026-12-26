@@ -3,7 +3,7 @@ name: Infra prod
 # The production apply (#8, ADR-001): on a v* tag, behind the prod
 # environment's reviewer, with kuutti-ci-apply. Kept apart from infra.yml so
 # nothing that runs at release time shares a cache with pull-request runs.
-# A manual run on main applies a reviewed API step (#741) or mail alarms (#196).
+# A manual run on main applies one reviewed step (#741, #196, #703).
 
 on:
   push:
@@ -11,10 +11,10 @@ on:
   workflow_dispatch:
     inputs:
       step:
-        description: Reviewed single-server step or mail alarms on main
+        description: Reviewed API, mail alarm or DNS change on main
         type: choice
         required: true
-        options: [mail, standby, elect, drain, "off", live, mail-alarms]
+        options: [mail, standby, elect, drain, "off", live, mail-alarms, retire-dokploy]
 
 run-name: Infra prod · ${{ inputs.step || 'release' }} · ${{ github.sha }}
 
@@ -75,11 +75,16 @@ jobs:
             # Dependencies may also appear in a targeted plan. Check the
             # actual actions below, including anything OpenTofu brought in.
             # Include module.failover for the api_recovery output. Its
-            # resources must remain unchanged during mail-alarms.
+            # resources must remain unchanged during the alarm and DNS steps.
             if [[ "$API_STEP" == mail-alarms ]]; then
               targets=(
                 -target=module.observability.aws_cloudwatch_metric_alarm.mail_feedback_failed
                 -target=module.observability.aws_cloudwatch_metric_alarm.mail_feedback_waiting
+              )
+            elif [[ "$API_STEP" == retire-dokploy ]]; then
+              targets=(
+                '-target=aws_route53_record.box["dokploy"]'
+                '-target=aws_route53_record.extra_box["dokploy.kuutti.app"]'
               )
             else
               targets=(

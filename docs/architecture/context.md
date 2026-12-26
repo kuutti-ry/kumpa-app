@@ -19,7 +19,7 @@ infra/bootstrap/
 infra/envs/prod/waitlist.tf
 -->
 
-Who uses Kuutti, and which outside services it depends on: the direction of every call and what travels on it. It is for a contributor or a reviewer who wants the whole picture before reading the code or `infra/`. This view shows staging. Production uses Telia's production client and still awaits the media cutover ([Deployment](deployment.md), part 5). Outside AWS, Kuutti has six vendors: Expo, GitHub, Telia, Sentry and, for the app's store builds, Google Play and Apple's App Store Connect. This view draws ADR-001, ADR-004, ADR-005, ADR-006, ADR-014, ADR-016, ADR-017, ADR-018, ADR-025, ADR-031, ADR-032, ADR-041, ADR-043, ADR-052, ADR-055, ADR-056, ADR-057, ADR-062, ADR-063, ADR-072 and ADR-084.
+Who uses Kuutti, and which outside services it depends on: the direction of every call and what travels on it. It is for a contributor or a reviewer who wants the whole picture before reading the code or `infra/`. Parts 1 and 2 show staging. Part 3 includes production deployments. Production uses Telia's production client and still awaits the media cutover ([Deployment](deployment.md), part 5). Outside AWS, Kuutti has six vendors: Expo, GitHub, Telia, Sentry and, for the app's store builds, Google Play and Apple's App Store Connect. This view draws ADR-001, ADR-004, ADR-005, ADR-006, ADR-014, ADR-016, ADR-017, ADR-018, ADR-025, ADR-031, ADR-032, ADR-041, ADR-043, ADR-052, ADR-055, ADR-056, ADR-057, ADR-062, ADR-063, ADR-072, ADR-079 and ADR-084.
 
 ## Part 1: the people and what their devices reach
 
@@ -137,7 +137,7 @@ flowchart TB
 ```mermaid
 flowchart TB
   accTitle: Context, part 3: how code reaches the services
-  accDescr: A contributor pushes to the repository on GitHub, which starts GitHub Actions. The workflows push the API image to GHCR, deploy it through Dokploy on the staging box, which pulls it, and exchange their OIDC token for an AWS role to plan and apply the infrastructure. They start native builds on EAS Build, publish JavaScript to EAS Update and upload source maps to Sentry. EAS Build, and the website's Amplify, fetch the typeface from the association's private fonts repository with a token of their own, which no workflow holds; the maintainer uploads the panel's copy by hand. A staging store build goes from EAS to Google Play's internal testing track, with a service account key that EAS holds, and to TestFlight's internal testing in App Store Connect, with an API key that EAS holds. The website deploys from its own repository through Amplify.
+  accDescr: A contributor pushes to the repository on GitHub, which starts GitHub Actions. The workflows push the API image to GHCR, deploy it through Dokploy on the staging box, which pulls it, and exchange their OIDC token for an AWS role to plan and apply the infrastructure. The production server reads the approved digest from Parameter Store and pulls the image from GHCR. The workflows start native builds on EAS Build, publish JavaScript to EAS Update and upload source maps to Sentry. EAS Build, and the website's Amplify, fetch the typeface from the association's private fonts repository with a token of their own, which no workflow holds; the maintainer uploads the panel's copy by hand. A staging store build goes from EAS to Google Play's internal testing track, with a service account key that EAS holds, and to TestFlight's internal testing in App Store Connect, with an API key that EAS holds. The website deploys from its own repository through Amplify.
   subgraph people3["The people"]
     n25["A contributor or the maintainer"]
   end
@@ -149,9 +149,9 @@ flowchart TB
   end
   subgraph aws3["AWS"]
     n29["STS: the plan role and an apply role per environment, by OIDC"]
-    n30["The staging box: Dokploy today"]
+    n30["Staging API on Dokploy"]
     n42["SSM image approval for automatic replacement (#741)"]
-    n43["Replacement API in either zone (#741)"]
+    n43["Production API behind Caddy in either zone (#741)"]
     n38["S3, the panel's bucket: fonts/"]
   end
   subgraph expo["Expo"]
@@ -171,11 +171,9 @@ flowchart TB
   n27 -->|"pushes the image, GITHUB_TOKEN"| n28
   n27 -->|"deploys through Dokploy's API, DOKPLOY_TOKEN"| n30
   n30 -->|"pulls the image, no credential"| n28
-  n29 -.->|"scoped deployment session"| n42
-  n43 -.->|"reads the approved digest"| n42
-  n43 -.->|"pulls that image"| n28
-  classDef pending stroke-dasharray: 5 5
-  class n42,n43 pending
+  n29 -->|"scoped deployment session"| n42
+  n43 -->|"reads the approved digest"| n42
+  n43 -->|"pulls that image"| n28
   n27 -->|"exchanges its OIDC token for a role"| n29
   n27 -->|"starts native builds, EXPO_TOKEN"| n31
   n27 -->|"publishes updates, EXPO_TOKEN"| n32
@@ -205,13 +203,13 @@ flowchart TB
 36. Amplify Hosting: a push to the site's `main` deploys `kuutti.app`, and the same site at `kumpa.fi`. CI here reads the deployed site's `/legal/versions.json` to hold the app's consent versions to the site's.
 37. `kuutti-ry/kumpa-app-fonts`: the association's private repository of Saiga, Kuutti's typeface, which Spoke Type licensed to Kuutti ry for Kuutti only and which is never public as a file (ADR-052). EAS Build and the website's Amplify read it at a pinned commit, each with a read-only token of its own, and hold every file to its SHA-256. No GitHub workflow reads it or holds a token for it, and a member's laptop reads it with the member's own login (`pnpm fonts`).
 38. The panel's bucket, `fonts/saiga-<version>/`: Saiga's faces, which the maintainer uploads from a laptop, since the panel is built on GitHub's runners, which never have them. The deploy leaves the folder alone, and the panel's CSP allows fonts from its own origin.
-39. Google Play, the association's developer account: a build of the profile `staging`, started by hand, is submitted by EAS to the app's internal testing track once it is built, with the key of a Google service account that EAS holds and no workflow sees ([Delivery](delivery.md), part 4; ADR-057). The team installs the staging app from Play. A production build is submitted the same way, to the closed testing track (ADR-057 §7), and none has been made yet. What Google receives: `docs/vendors/google-play.md`.
-40. App Store Connect, the association's Apple team (Kuutti ry): the same build's iOS side is submitted by EAS with an App Store Connect API key that EAS holds and no workflow sees, and reaches TestFlight's internal testing ([Delivery](delivery.md), part 4; ADR-063). The team installs it with TestFlight. A production build is uploaded the same way (ADR-063 §6), and none has been made yet. What Apple receives: `docs/vendors/app-store.md`.
+39. Google Play, the association's developer account: a build of the profile `staging`, started by hand, is submitted by EAS to the app's internal testing track once it is built, with the key of a Google service account that EAS holds and no workflow sees ([Delivery](delivery.md), part 4; ADR-057). The team installs the staging app from Play. Play accepted [production code 5 as a draft](https://github.com/kuutti-ry/kumpa-app/issues/193#issuecomment-8073463140) on the closed testing track (ADR-057 §7). What Google receives: `docs/vendors/google-play.md`.
+40. App Store Connect, the association's Apple team (Kuutti ry): the same build's iOS side is submitted by EAS with an App Store Connect API key that EAS holds and no workflow sees, and reaches TestFlight's internal testing ([Delivery](delivery.md), part 4; ADR-063). The team installs it with TestFlight. The internal group received production build 10 the same way (ADR-063 §6, #193). What Apple receives: `docs/vendors/app-store.md`.
 
 41. The launch notification form automatically solves a challenge from the association's production collector before submitting the address. API Gateway, Lambda and DynamoDB keep the contact list separate from app accounts. Its deployment and access are shown in [Deployment](deployment.md).
 
-42. The planned deploy path uses an OIDC session scoped to the environment’s image approval and health metrics. The staging boundary limits address movement to its own allocation and tagged interfaces (ADR-079).
-43. The new host would pull the approved image directly, run it behind Caddy and take the Elastic IP on readiness. [Deployment, part 7](deployment.md#part-7-automatic-recovery-after-staging-proves-it-741) shows the rollout. Dokploy remains in use until the trial.
+42. Production uses a scoped OIDC session to approve an image in Parameter Store and check its health and digest in CloudWatch (ADR-079).
+43. The production server pulls that image directly from GHCR and takes the Elastic IP once ready. Caddy serves both API names. Only staging deploys through Dokploy. See [Deployment, part 7](deployment.md#part-7-automatic-production-api-recovery-741).
 
 ## Where it lives
 

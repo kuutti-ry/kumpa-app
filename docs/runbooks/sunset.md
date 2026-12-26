@@ -72,7 +72,7 @@ Moderation keeps running until T1: photos are still uploaded and checked.
 
 ## 3. The stop (T1)
 
-1. **Stop the API.** In Dokploy (`https://dokploy.kumpa.fi`), stop the `api` application, or from the box scale its service to 0 as `alerts.md` does. `kuutti-prod-api-unreachable` fires: expected. Phones now get no answer; nothing they hold can sign anyone in without the bank (`apps/mobile/README.md`).
+1. **Stop the API.** Use a reviewed infrastructure change to reduce the production API group’s minimum and desired capacity to zero and verify no instance remains. [Automatic replacement](../../infra/README.md#automatic-api-replacement-741) would undo a manual stop of the instance. `kuutti-prod-api-unreachable` fires: expected. Phones now get no answer; nothing they hold can sign anyone in without the bank (`apps/mobile/README.md`).
 2. **Close the update path.** No more `v*` tags: a tag redeploys the production API and its panel (`build.yml`, the jobs `deploy prod` and `admin prod`), applies production's infrastructure (`infra-prod.yml`) and starts a production build (`eas-build.yml`). Revoke `EXPO_TOKEN` on expo.dev (`rotation.md`, section 10) so that nothing can publish to installed phones again.
 3. **The stores.** Remove the app from sale in the App Store and on Google Play, in each store's console. This is a recommendation, not a step the repository defines; nothing is listed today. Why not at T0: the app is the only way to download one's data (no web surface, CLAUDE.md rule 8), and a member who changes phone between T0 and T1 needs the store to install it again. Delisting at T0 would stop people installing an app that is about to stop, at that cost. The maintainer and the association choose.
 4. **The point of no return.** Once the stop is final, nobody plans to start the service again, and what is kept is decided (section 1, step 4), go on with section 4.1. After it, the service can never come back with its members.
@@ -143,7 +143,7 @@ The maintainer runs `tofu destroy` in `infra/envs/prod`, after the apply of 4.4,
 - `prevent_destroy` on the API security group (`infra/modules/network/main.tf`), and in the bootstrap on the hosted zone and the state bucket. Removing those lines is part of that change.
 - Buckets with objects in them; none has `force_destroy`. Empty them first, as in 4.3: production's media bucket (4.3); before the staging destroy, staging's media bucket `kuutti-media-staging-<account>` (synthetic photos; staging's `media_enabled` defaults to `true`, `infra/envs/staging/variables.tf`); and the panel's bucket `kuutti-admin-staging-<account>` (production's, once #25 adds one). The panel's bucket keeps no versions either (`infra/modules/admin/main.tf`).
 
-Dokploy and its configuration go with the box.
+Staging’s Dokploy configuration goes with its server. Production retired Dokploy in #741.
 
 ### 4.8 Vendors
 

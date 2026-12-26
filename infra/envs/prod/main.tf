@@ -78,11 +78,9 @@ module "media" {
   # Rotation (ADR-005): cloudfront-signing-key.<anything>.pub.pem files are trusted too.
   additional_signing_public_keys_pem = [for f in fileset(path.module, "cloudfront-signing-key.*.pub.pem") : file("${path.module}/${f}")]
 
-  # Dokploy's control plane behind the same distribution, so that the box can
-  # admit CloudFront alone from the cutover on (ADR-005 §7, #198), and the
-  # second name of the API (ADR-072, dns.tf), each with the zone it lives in.
+  # Both API names. Only the original server had a Dokploy UI (ADR-079).
   extra_aliases = merge(
-    { "dokploy.${var.domain}" = data.aws_route53_zone.main.zone_id },
+    { for label in local.behind_cloudfront : "${label}.${var.domain}" => data.aws_route53_zone.main.zone_id },
     { for fqdn, host in local.extra_hosts : fqdn => host.zone_id if host.distribution },
   )
 
@@ -150,6 +148,8 @@ module "observability" {
   # Telia bills each identification (#471), by the agreement's package; the
   # maintainer resets this to twice a normal day once production has one.
   bank_identifications_per_day = 50
+  # Ask for the distribution proof once the proxy switch depends on it (ADR-066).
+  health_search_string = var.trusted_proxy == "cloudfront" ? "\"originProof\":\"valid\"" : "\"status\":\"ok\""
   # The edge's refusals mail too (#41, ADR-067), from the cutover on.
   edge_web_acl_metric_name = var.media_enabled ? module.media[0].edge_web_acl_metric_name : null
 }
