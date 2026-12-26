@@ -2,7 +2,7 @@
 
 How each key, password and token the service uses is replaced, who may do it, how to check it worked, and what breaks while it happens (#199). One key is never replaced: the hetu HMAC key (section 6). Companion to `custody.md`, which says where each one lives and who holds it; no secret value is written here.
 
-Every step here is the maintainer's, or an organisation owner's where it says so. An agent working in this repository runs none of them: signing in is the maintainer's (CLAUDE.md, Commands; `infra/README.md`, Tools).
+Every step here is the maintainer's, or an organisation owner's where it says so. An agent working in this repository runs none of them on its own: signing in is the maintainer's (CLAUDE.md, Commands; `infra/README.md`, Tools), and a step goes to the agent only on the maintainer's word for that step, as on 2026-12-26 (Carried out, below).
 
 There is no rotation calendar. Rotate when a value may have been seen by someone who should not have it, when a person who could read it leaves (below), and at the yearly custody review if the maintainer wants a rehearsal. `<env>` is `staging` or `prod`; production exists since 2026-10-24 (ADR-049), without bank identification and photos, so its Telia, HMAC and CloudFront lines are for later.
 
@@ -39,7 +39,7 @@ There is no rotation calendar. Rotate when a value may have been seen by someone
 | `/kuutti/<env>/expo-access-token` | SSM SecureString, the same value in both environments; no other copy | the API at boot | an Expo owner or Admin, with the maintainer (AWS admin) | 19 |
 | session and admin-session tokens, sign-in codes | hashes in the database | the API | nothing to rotate | 8 |
 | `DOKPLOY_TOKEN`, the Dokploy admin login | GitHub environments; Dokploy | `deploy.yml` | the Dokploy admin and a repository admin | 9 |
-| `EXPO_TOKEN` | GitHub environments `staging`, `prod` | `deploy.yml`, `eas-build.yml` | an Expo owner or Admin and a repository admin | 10 |
+| `EXPO_TOKEN`, one token of the robot `ci` per environment | GitHub environments `staging`, `prod` | `deploy.yml`, `eas-build.yml` | an Expo owner or Admin and a repository admin | 10 |
 | `SENTRY_AUTH_TOKEN`, one token per environment; the DSNs, one key per environment in each project | GitHub environments `staging`, `prod`; EAS environments `preview`, `production`; SSM `sentry-dsn` (String) | `deploy.yml`, EAS builds; the API and the app | the Sentry owner and a repository admin | 11 |
 | GitHub variables, AWS access from CI | repository and environment variables; OIDC roles | the workflows | an owner | 12 |
 | `FONTS_TOKEN`, read-only on `kuutti-ry/kumpa-app-fonts` alone | EAS environments `preview`, `production`, visibility secret. Never GitHub. The website's Amplify app holds a token of its own, rotated in `kumpa-app-site` (its decision 18) | EAS builds, `eas-build-pre-install` (`scripts/fonts.ts`, ADR-052) | the maintainer | 13 |
@@ -223,6 +223,8 @@ gh secret set DOKPLOY_TOKEN --env staging            # the admin's key
 
 Then delete the old key on the same Dokploy page.
 
+The key in use was made on 2026-12-26 (#192), is named `github-staging-deploy-2026-12-26` there and expires on 2027-12-26, a year on like the key before it: replace it before that day, or every deploy to staging fails at the step below.
+
 The previews' member `ci-preview` had a key of its own, limited to the `previews` project. Its copy in GitHub went with the environment `preview-cleanup`, and the member was removed from staging's Dokploy on 2026-11-18, its key with it (ADR-070, Open, 4): the owner is the only member, and no second key is left to delete after a leak.
 
 **Check.** The next deploy's step "Point the Dokploy application at the image and deploy" passes; the deploy button on the commit already running shows it without waiting for a merge.
@@ -233,17 +235,18 @@ The Dokploy admin password and its two-factor authentication are changed in the 
 
 ## 10. Expo robot token
 
-`EXPO_TOKEN` is the authority to publish updates to every channel, `production` included, because updates are not code-signed (ADR-004). It exists in the environments `staging` and `prod`, never at repository level (security checklist). Revoking the old token at Expo ends those copies too. The environments `preview` and `preview-cleanup` are deleted, which revoked nothing. The token made with `preview-cleanup` was revoked at Expo on 2026-11-18, and the robot has one token left, the one `staging` and `prod` hold. What `preview` held can no longer be read: if it was this token, every branch could read it until 2026-11-16, and only the rotation below ends such a copy (ADR-070, Open, 5).
+`EXPO_TOKEN` is the authority to publish updates to every channel, `production` included, because updates are not code-signed (ADR-004). It exists in the environments `staging` and `prod`, never at repository level (security checklist). Revoking the old token at Expo ends those copies too. The environments `preview` and `preview-cleanup` are deleted, which revoked nothing. The token made with `preview-cleanup` was revoked at Expo on 2026-11-18. Since 2026-12-26 (#192) each environment holds a token of its own, `github staging 2026-12-26` and `github prod 2026-12-26` by their notes on expo.dev, so one is replaced or revoked without the other. Both are the robot's, with its whole authority: either publishes to every channel. The one token both environments held until then was revoked that day. What `preview` held could no longer be read: if it was that token, every branch could read it until 2026-11-16, and its revocation ended such a copy (ADR-070, Open, 5).
 
-**Steps.** On expo.dev, as the organisation's owner or Admin, create a new access token for the robot user (Developer role; `apps/mobile/README.md`, Setting up EAS). Then:
+**Steps.** On expo.dev, as the organisation's owner or Admin, create a new access token for the robot user `ci` (Developer role; `apps/mobile/README.md`, Setting up EAS), one for each environment you replace, its note naming the environment and the day. Then, each prompt with its own token:
 
 ```sh
-for e in staging prod; do gh secret set EXPO_TOKEN --env "$e"; done   # prompts twice
+gh secret set EXPO_TOKEN --env staging
+gh secret set EXPO_TOKEN --env prod
 ```
 
-Then revoke the old token on expo.dev.
+Then revoke the old tokens on expo.dev. The page's "last used" lags by a day or so and does not show whether an old token is still in use: a deploy that passes after the secret's new date does.
 
-**Check.** `gh secret list --env <env>` shows the new date in both. The next merge's deploy publishes its update to `staging`.
+**Check.** `gh secret list --env <env>` shows the new date. The next merge's deploy publishes its update to `staging`; production's token is proven by a deploy there that is not API-only, or by a `production` build.
 
 **What breaks meanwhile:** the EAS steps of `deploy.yml` (after the API is already deployed) and `eas-build.yml` fail until the new token is set.
 
@@ -277,9 +280,11 @@ Personal Sentry tokens made for settings work are revoked when the work is done 
 
 `FONTS_TOKEN` lets a build read Saiga, Kuutti's typeface, from the association's private repository `kumpa-app-fonts` (ADR-052): a fine-grained token with Contents read on that repository alone, or a GitHub App's, the maintainer's choice. It lives in exactly these places, and in no GitHub secret, since no workflow ever has the typeface (`check-workflow-permissions.py` refuses one that names it):
 
-1. GitHub, Settings, Developer settings, fine-grained tokens: a new one, resource owner `kuutti-ry`, repository `kumpa-app-fonts` only, Contents read-only; the organisation approves it.
+1. GitHub, Settings, Developer settings, fine-grained tokens: a new one, resource owner `kuutti-ry`, repository `kumpa-app-fonts` only, Contents read-only. GitHub asks its owner to confirm the sign-in first, and an organisation owner's token works at once.
 2. The EAS environments `preview` and `production`, visibility secret: `eas env:create --name FONTS_TOKEN --environment preview --visibility secret` (and `production`), or `eas env:update` for a new value. A member's laptop needs none: `pnpm fonts` uses the member's own `gh` login.
 3. Revoke the old token on GitHub. The website's token is another one, in its Amplify app; this does not touch it.
+
+The tokens in use were made on 2026-12-26 (#192): `kumpa-eas-fonts-2026-12` for EAS, one variable for both environments, and `kumpa-app-site-amplify-fonts-2026-12` for the website. Both expire on 2027-12-26: replace them before that day, since a dead token fails nothing and only changes the typeface (below). GitHub's "Never used" beside a token proves nothing either way: the two old ones read so on the day a build had fetched the typeface with one.
 
 **Check.** The next EAS build's log shows `Saiga: …, verified` for each file in its install phase, and the build draws in Saiga.
 
@@ -291,9 +296,9 @@ Personal Sentry tokens made for settings work are revoked when the work is done 
 
 **The service account key** lets EAS upload a bundle to Google Play and release it on the app's testing tracks, never to production (ADR-057 §3). It lives in one place, EAS's credentials of `fi.kumpa` (Service credentials, the Google service account key for EAS Submit), and no copy is kept, on a laptop or in GitHub.
 
-1. Lift the organisation's ban on keys for the project as in `docs/vendors/google-play.md`, step 4 (`gcloud org-policies set-policy`, both constraints), and make a new key outside the checkout: `gcloud iam service-accounts keys create ~/eas-submit.json --iam-account=eas-submit@<project>.iam.gserviceaccount.com`.
+1. Lift the organisation's ban on keys for the project as in `docs/vendors/google-play.md`, step 4 (`gcloud org-policies set-policy`, both constraints), and make a new key outside the checkout: `gcloud iam service-accounts keys create ~/eas-submit.json --iam-account=eas-submit@<project>.iam.gserviceaccount.com`. The lift takes a minute or two to reach IAM, and a key asked for before that is refused with "Service account key creation is disabled": ask again. The Cloud console does the same without `gcloud`: IAM & Admin, Organization Policies, the managed constraint "Disable service account key creation" for the project, Manage policy, Override parent's policy with one rule, enforcement off; then the service account's Keys, Add key, JSON, which the browser downloads.
 2. On expo.dev, the project's Credentials, Android, `fi.kumpa`: upload the new key in place of the old, or with `eas credentials -p android`, Google Service Account. Then `rm ~/eas-submit.json`.
-3. Delete the old key (`gcloud iam service-accounts keys list --iam-account=…` gives its id, then `gcloud iam service-accounts keys delete <id> --iam-account=…`) and put the policy back (`gcloud org-policies delete <constraint> --project=<project>`, both).
+3. Delete the old key (`gcloud iam service-accounts keys list --iam-account=…` gives its id, then `gcloud iam service-accounts keys delete <id> --iam-account=…`) and put the policy back (`gcloud org-policies delete <constraint> --project=<project>`, both; in the console, Inherit parent's policy), then read it back as enforced. Deleting a key needs no lift. Put the policy back as soon as the key exists, before the upload: on 2026-12-26 it was off for four minutes.
 
 **Check.** The next `staging` build's submission ends finished on expo.dev, and its release is on the internal testing track.
 
@@ -305,18 +310,18 @@ Personal Sentry tokens made for settings work are revoked when the work is done 
 
 ## 15. Apple: the App Store Connect API key and the APNs key
 
-**The App Store Connect API key** lets EAS upload a build of `fi.kumpa` to App Store Connect, from where it reaches TestFlight's internal group (ADR-063 §3). It is a team key of the association's Apple team, with the App Manager role by ADR-063 §3 (the one in use reads Admin on EAS, ADR-063, Open 6). A team key reaches every app of the team, and its role cannot be changed afterwards. It lives in one place, EAS's credentials of the team, assigned to the app's submissions, and no copy is kept, on a laptop or in GitHub. Apple offers its private half once, when it is made.
+**The App Store Connect API key** lets EAS upload a build of `fi.kumpa` to App Store Connect, from where it reaches TestFlight's internal group (ADR-063 §3). It is a team key of the association's Apple team, with the App Manager role by ADR-063 §3, which the key in use has since 2026-12-26 (`EAS Submit 2026-12`; the first one read Admin and is revoked, ADR-063, History). A team key reaches every app of the team, and its role cannot be changed afterwards. It lives in one place, EAS's credentials of the team, assigned to the app's submissions, and no copy is kept, on a laptop or in GitHub. Apple offers its private half once, when it is made.
 
 1. Let EAS make the new one, as the Account Holder: in `apps/mobile`, `eas credentials -p ios`, the profile `staging`, App Store Connect: Manage your API Key, a new key, the role App Manager, assigned to the app's submissions. Or make it in App Store Connect (Users and Access, Integrations, Team Keys; the Account Holder or an Admin), with the role App Manager, download the `.p8` outside the checkout, upload it the same way with its key id and issuer id, and delete the file.
-2. Revoke the old key in App Store Connect (the same page). A revoked key cannot be brought back, and stays listed for 30 days.
+2. Revoke the old key in App Store Connect (the same page). A revoked key cannot be brought back, and stays listed for 30 days. Before that, see that no App Store Connect integration of the Expo project still uses the old key: EAS refuses to delete the record of a key an integration holds, and Expo cannot remove the integration's webhook at Apple with a revoked key, so it is then deleted by hand (Users and Access, Integrations, Webhooks).
 
 **Check.** The next `staging` build's iOS submission ends finished on expo.dev, and the build shows in TestFlight.
 
 **What breaks meanwhile:** a submission between the old key's revocation and the new one's assignment fails, and its build reaches nobody until `eas submit --platform ios --profile staging --id <build id>`. Assign first, revoke last.
 
-**If it leaked:** revoke it in App Store Connect first. With App Manager it can create versions of every app of the team and submit them for Apple's review, change their listings and prices, and manage TestFlight's groups and testers; only Apple's review stands between a version and the App Store. With Admin, which the one in use reads on EAS, it can also manage the team's users and keys and remove apps. Read the app's versions, its TestFlight builds and groups, and Users and Access for anything nobody started.
+**If it leaked:** revoke it in App Store Connect first. With App Manager it can create versions of every app of the team and submit them for Apple's review, change their listings and prices, and manage TestFlight's groups and testers; only Apple's review stands between a version and the App Store. Read the app's versions, its TestFlight builds and groups, and Users and Access for anything nobody started.
 
-**The maintainer's own App Store Connect key**, for the `asc` command-line tool, is in the maintainer's Keychain and not at EAS. Nothing depends on it but that tool: make a new one in App Store Connect (Users and Access, Integrations) if it is still wanted, and revoke the old one. Its role has not been read (ADR-063, Open 7).
+**The maintainer's own App Store Connect key**, for the `asc` command-line tool, is in the maintainer's Keychain and not at EAS. Nothing depends on it but that tool: make a new one in App Store Connect (Users and Access, Integrations) if it is still wanted, and revoke the old one. Its role reads App Manager on App Store Connect's page (2026-12-26; ADR-063, Open 7).
 
 **The APNs key** lets Expo's push service wake iPhones for `fi.kumpa` (ADR-055). It lives in EAS's credentials of the app, with no copy. Make a new one at developer.apple.com (Certificates, Identifiers & Profiles, Keys, Apple Push Notifications service), or let `eas credentials -p ios`, Push Notifications, make it; upload it there, then revoke the old one at Apple. A push between the revocation and the upload fails, and its receipt says so (`docs/vendors/expo.md`). Apple caps how many keys a team holds, so an unused one is revoked rather than kept. **If it leaked:** with a phone's device token it can send that phone a notification that reads as Kuutti's, so upload the new key and revoke the old one at once.
 
@@ -472,6 +477,10 @@ An organisation owner who leaves also had admin rights: add the deploy key (9) a
 | date | env | section | who | from `ALTER ROLE` to `/health` ok | total | notes |
 |---|---|---|---|---|---|---|
 | not run yet | staging | 1 | maintainer | | | |
+
+## Carried out
+
+- 2026-12-26 (#192): sections 9 to 11 and 13 to 15, for staging's Dokploy key, both environments' Expo tokens, staging's source-map token, both fonts tokens, the Play key and the App Store Connect key. Each new one was tried by itself before it was stored, then proven in use: a deploy by the button to each environment, a build of the website, a `preview` build and a `staging` build submitted to both stores. Only then were the old ones revoked, and production's `DOKPLOY_TOKEN`, which nothing read since #741's handover, was deleted. The maintainer signed in and gave the word for each step; the agent made and stored the keys from his signed-in browser and the laptop's own logins, and no value was shown. Not replaced: Telia's keys and the HMAC key (sections 4 and 6), the keys made on 2026-12-24 (production's source-map token, the push access token and the FCM key), the APNs key, the database passwords, the CloudFront and origin secrets and the apps' signing keys.
 
 ## Open
 
