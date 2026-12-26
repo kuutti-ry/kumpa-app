@@ -123,33 +123,9 @@ type Chip = {
   shared: boolean;
   /** What a like names when this chip is picked (#463): a shared answer's alone. */
   part: LikeAnchor | null;
-  /** A field that reads as the work beside it says both answers, with both icons. */
-  withWork: boolean;
   heard: string;
 };
 type Unheard = Omit<Chip, "heard">;
-
-/**
- * A field and a work that read the same are one chip with both icons (#644,
- * the maintainer's of 07/11/2026): two chips of "Arts and culture" told the
- * two answers apart by their icons alone. Matched by the words the reader
- * sees, so a pair that differs in a language stays two there. The fields come
- * before the work in their section, so the work's chip is taken as its field's
- * twin is reached.
- */
-function mergeFieldAndWork(chips: readonly Unheard[]): Unheard[] {
-  const taken = new Set<string>();
-  return chips.flatMap((chip) => {
-    if (taken.has(chip.id)) return [];
-    if (chip.field !== "field") return [chip];
-    const work = chips.find(
-      (other) => other.field === "occupation" && other.text === chip.text && !taken.has(other.id),
-    );
-    if (!work) return [chip];
-    taken.add(work.id);
-    return [{ ...chip, withWork: true }];
-  });
-}
 
 /**
  * A card as others see it (#47, #150), one scroll the way Hinge has it (the
@@ -282,19 +258,17 @@ export function ProfileCardView({
           both && answer.option !== null && isShared(key)
             ? { kind: "shared", field: key, option: answer.option }
             : null,
-        withWork: false,
       };
     });
   };
   /**
    * How each chip is heard: a field's first chip of its own names its question,
-   * which the icon says only to the eye, and a field read as the work names both.
+   * which the icon says only to the eye.
    */
   const heardAll = (chips: readonly Unheard[]): Chip[] => {
     const asked = new Set<ProfileFieldKey>();
     return chips.map((chip) => {
       const answer = chip.shared ? t("profile.card.shared", { option: chip.text }) : chip.text;
-      if (chip.withWork) return { ...chip, heard: t("profile.card.fieldAndWork", { answer }) };
       const first = !asked.has(chip.field);
       asked.add(chip.field);
       return {
@@ -308,7 +282,7 @@ export function ProfileCardView({
   const keyChips = heardAll(KEY_FACTS.flatMap(chipsOf));
   const sections = WHOLE_SECTIONS.map((section) => ({
     id: section.id,
-    chips: heardAll(mergeFieldAndWork(section.fields.flatMap(chipsOf))),
+    chips: heardAll(section.fields.flatMap(chipsOf)),
   })).filter((section) => section.chips.length > 0);
   // What the person wrote wins over a ready line, an empty bio being none.
   const bio = card.bio || (card.bioPreset ? t(presetKey(card.bioPreset)) : null);
@@ -703,14 +677,6 @@ function FactChip({ chip, tone, press }: { chip: Chip; tone?: string; press?: Pa
           size={16}
           className="shrink-0"
           testID={group ? `hobby-group-icon-${group}` : `field-icon-${chip.field}`}
-        />
-      )}
-      {chip.withWork && (
-        <Icon
-          as={FIELD_ICONS.occupation}
-          size={16}
-          className="shrink-0"
-          testID="field-icon-occupation"
         />
       )}
       <Text className="shrink">{chip.text}</Text>

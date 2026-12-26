@@ -56,7 +56,7 @@ Each flow has a persona to itself where it changes something that another flow r
 | `profile-sections` | Sanna | the list of sections, with no line under a row, and Questions, called that in every language, with what is left to add (#581); an answer saved by going back, on the card, hidden from it and shown again (#515), and off again (#227) |
 | `profile-contact-details` | Sanna | a phone number in the bio refused on leaving the basics, with the reason |
 | `later-fields-ask-later` | Sanna | the first question's line on what a card shows (#581); the unanswered fields in order; Ask me later writes nothing; the e-mail last, with no way on to the deal-breakers (#581) |
-| `later-multi-choice-cap` | Sanna | field and work take as many as apply (#178, #239); the search box |
+| `later-multi-choice-cap` | Sanna | field and work status take as many as apply (#178, #239, #863); the search box |
 | `later-answer-on-card` | Sanna | two parties and the corgi on the card, and off again (#213) |
 | `politics-none-alone` | Sanna | ten parties and none of them, which stands alone; no note, no search, no switch |
 | `kids-labels` | Kerttu, Sanna | the future-kids answers follow having kids (#148) |

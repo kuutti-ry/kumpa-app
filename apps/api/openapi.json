@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Kuutti API",
-    "version": "0.154.1",
+    "version": "0.155.0",
     "description": "Free, non-commercial dating app for Finland. Every account is verified through a Finnish bank. Source: AGPL-3.0 with App Store exception."
   },
   "components": {
@@ -694,6 +694,7 @@
             "enum": [
               "never",
               "sometimes",
+              "while_drinking",
               "regularly",
               "quitting",
               "vaping"
@@ -768,7 +769,6 @@
             "enum": [
               "peruskoulu",
               "toinen_aste",
-              "amk",
               "kandi",
               "maisteri",
               "tohtori"
@@ -889,6 +889,21 @@
             "minItems": 1,
             "maxItems": 5
           },
+          "status": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "student",
+                "at_work",
+                "entrepreneur",
+                "between_jobs",
+                "retired"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 5
+          },
           "field": {
             "type": "array",
             "items": {
@@ -905,43 +920,19 @@
                 "social",
                 "trades",
                 "service",
-                "other"
-              ]
-            },
-            "minItems": 1,
-            "maxItems": 12
-          },
-          "hideFromField": {
-            "type": "boolean"
-          },
-          "occupation": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "student",
-                "tech",
-                "healthcare",
-                "education",
-                "business",
-                "arts_culture",
-                "science",
-                "trades_construction",
-                "service_hospitality",
                 "public_sector",
                 "transport",
                 "agriculture",
                 "media",
-                "law_finance",
                 "sports",
-                "entrepreneur",
-                "between_jobs",
-                "retired",
                 "other"
               ]
             },
             "minItems": 1,
-            "maxItems": 19
+            "maxItems": 17
+          },
+          "hideFromField": {
+            "type": "boolean"
           },
           "occupationTitle": {
             "type": "string",
@@ -962,11 +953,37 @@
                 "laurea",
                 "arcada",
                 "diak",
-                "humak"
+                "humak",
+                "uef",
+                "jyu",
+                "ulapland",
+                "lut",
+                "oulu",
+                "tuni",
+                "utu",
+                "uwasa",
+                "abo",
+                "centria",
+                "hamk",
+                "jamk",
+                "xamk",
+                "kamk",
+                "karelia",
+                "lab",
+                "lapin_amk",
+                "oamk",
+                "samk",
+                "savonia",
+                "seamk",
+                "tamk",
+                "turku_amk",
+                "vamk",
+                "novia",
+                "abroad"
               ]
             },
             "minItems": 1,
-            "maxItems": 10
+            "maxItems": 36
           },
           "guild": {
             "type": "array",
@@ -1283,8 +1300,8 @@
           "height",
           "exercise",
           "pets",
+          "status",
           "field",
-          "occupation",
           "occupationTitle",
           "university",
           "guild",
@@ -4304,7 +4321,7 @@
                   "type": "string",
                   "maxLength": 40
                 },
-                "maxItems": 10
+                "maxItems": 36
               },
               "guild": {
                 "type": "array",

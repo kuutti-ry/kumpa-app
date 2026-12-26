@@ -59,13 +59,13 @@ describe("sectionProgress", () => {
     expect(
       of(
         "work",
-        profile({ fields: { hideFromField: true, occupationTitle: "Nurse", education: "amk" } }),
+        profile({ fields: { hideFromField: true, occupationTitle: "Nurse", education: "kandi" } }),
       ),
     ).toEqual({ answered: 1, total: 3 });
     expect(
       of(
         "work",
-        profile({ fields: { education: "amk", field: ["health"], occupation: ["student"] } }),
+        profile({ fields: { education: "kandi", field: ["health"], status: ["student"] } }),
       ),
     ).toEqual({ answered: 3, total: 3 });
   });
@@ -81,7 +81,7 @@ describe("sectionProgress", () => {
           fields: {
             education: "maisteri",
             field: ["tech"],
-            occupation: ["student"],
+            status: ["student"],
             university: ["aalto"],
           },
         }),

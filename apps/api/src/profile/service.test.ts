@@ -454,6 +454,17 @@ describe("what both answered", () => {
     });
   });
 
+  it("marks a school elsewhere in Finland both named, and never a school abroad: two of those need not be one school (#863)", () => {
+    const both: ProfileFields = { university: ["abroad", "tuni", "aalto"] };
+    expect(sharedAnswers(both, both).university).toEqual(["tuni", "aalto"]);
+    expect(
+      sharedAnswers({ university: ["abroad"] }, { university: ["abroad"] }).university,
+    ).toEqual([]);
+    expect(
+      sharedAnswers({ university: ["tuni"] }, { university: ["utu", "tuni"] }).university,
+    ).toEqual(["tuni"]);
+  });
+
   it("never marks another guild as shared: two of those need not be one guild (#677)", () => {
     const both: ProfileFields = { university: ["aalto"], guild: ["aalto_other", "aalto_ky"] };
     expect(sharedAnswers(both, both)).toMatchObject({ university: ["aalto"], guild: ["aalto_ky"] });
@@ -537,8 +548,11 @@ describe("a school and a guild, over any answers (#677)", () => {
           ),
         ({ viewer, subject }) => {
           const shared = sharedAnswers(viewer, subject);
+          // A school abroad names no one school, so it is never a mark (#863).
           expect(shared.university).toEqual(
-            (subject.university ?? []).filter((school) => viewer.university?.includes(school)),
+            (subject.university ?? []).filter(
+              (school) => school !== "abroad" && viewer.university?.includes(school),
+            ),
           );
           expect(shared.guild).toEqual(
             (subject.guild ?? []).filter(

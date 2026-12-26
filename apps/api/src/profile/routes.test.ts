@@ -381,7 +381,7 @@ describe("profile routes", () => {
       ...update,
       fields: {
         ...update.fields,
-        education: "amk",
+        education: "kandi",
         drinking: "rarely",
         field: ["tech"],
         hideFromField: true,
@@ -389,7 +389,7 @@ describe("profile routes", () => {
     });
     expect(saved.status).toBe(200);
     expect(ProfileResponse.parse(await saved.json()).profile?.fields).toMatchObject({
-      education: "amk",
+      education: "kandi",
       drinking: "rarely",
       field: ["tech"],
       hideFromField: true,

@@ -151,10 +151,10 @@ profile.section.work.title:
   sv: "Arbete och utbildning"
 
 profile.section.work.summary:
-  en: "Education, field, work, job title, university and guild"
-  description: "What a screen reader hears as the hint of the work section's row on the profile list (#227, #581, #677): what the section holds. Never drawn: the title says enough to the eye."
-  fi: "Koulutus, ala, työ, tehtävänimike, korkeakoulu ja kilta"
-  sv: "Utbildning, bransch, arbete, yrkestitel, högskola och gille"
+  en: "Education, work status, field, job title, university and guild"
+  description: "What a screen reader hears as the hint of the work section's row on the profile list (#227, #581, #677, #863): what the section holds. Never drawn: the title says enough to the eye."
+  fi: "Koulutus, työtilanne, ala, tehtävänimike, korkeakoulu ja kilta"
+  sv: "Utbildning, sysselsättning, område, yrkestitel, högskola och gille"
 
 profile.section.lifestyle.title:
   en: "Lifestyle"
@@ -301,10 +301,10 @@ profile.field.education:
   sv: "Utbildning"
 
 profile.field.field:
-  en: "Field"
-  description: "Label of the field field of the profile registry (#47)."
-  fi: "Ala"
-  sv: "Bransch"
+  en: "Field of study or work"
+  description: "Label of the field field of the profile registry (#47): the fields of study and the lines of work, one question (#863, the maintainer's of 26/12/2026). Read on the card too."
+  fi: "Opiskelu- tai työala"
+  sv: "Studie- eller yrkesområde"
 
 profile.field.identityLabel:
   en: "Identity"
@@ -378,11 +378,11 @@ profile.field.hideFromField:
   fi: "Piilota minut oman alani ihmisiltä"
   sv: "Dölj mig för andra i samma bransch"
 
-profile.field.occupation:
-  en: "Work"
-  description: "Label of the occupation field of the profile registry (#145, ADR-019)."
-  fi: "Työ"
-  sv: "Arbete"
+profile.field.status:
+  en: "Work status"
+  description: "Label of the status field of the profile registry (#863, the maintainer's of 26/12/2026): what the person does now, a student, at work, an entrepreneur, between jobs or retired, as many as apply. Read on the card too."
+  fi: "Työtilanne"
+  sv: "Sysselsättning"
 
 profile.field.occupationTitle:
   en: "Job title"
@@ -852,77 +852,143 @@ profile.option.smoking.sometimes:
   fi: "Joskus"
   sv: "Ibland"
 
+profile.option.smoking.while_drinking:
+  en: "While drinking"
+  description: "Option while_drinking of the smoking field (#863, the maintainer's of 26/12/2026): somebody who smokes only with a drink. Read as the person's own answer and as a deal-breaker's about somebody else, so no person is in it."
+  fi: "Juodessa"
+  sv: "När jag dricker"
+
 profile.option.field.tech:
   en: "Tech"
-  description: "Option tech of the field field (#47 registry)."
+  description: "Option tech of the field field (#47 registry): a field of study or a line of work, one list (#863, the maintainer's of 26/12/2026)."
   fi: "Teknologia"
   sv: "Teknik"
 
 profile.option.field.engineering:
   en: "Engineering"
-  description: "Option engineering of the field field (#47 registry)."
+  description: "Option engineering of the field field (#47 registry): a field of study or a line of work, one list (#863, the maintainer's of 26/12/2026)."
   fi: "Insinööriala"
   sv: "Ingenjörsarbete"
 
 profile.option.field.business:
   en: "Business"
-  description: "Option business of the field field (#47 registry)."
-  fi: "Kauppa"
-  sv: "Ekonomi"
+  description: "Option business of the field field (#47 registry): a field of study or a line of work, one list (#863, the maintainer's of 26/12/2026)."
+  fi: "Liike-elämä"
+  sv: "Affärsliv"
 
 profile.option.field.arts:
   en: "Arts and culture"
-  description: "Option arts of the field field (#47 registry)."
+  description: "Option arts of the field field (#47 registry): a field of study or a line of work, one list (#863, the maintainer's of 26/12/2026)."
   fi: "Taide ja kulttuuri"
   sv: "Konst och kultur"
 
 profile.option.field.science:
-  en: "Science"
-  description: "Option science of the field field (#47 registry)."
-  fi: "Tiede"
-  sv: "Vetenskap"
+  en: "Science and research"
+  description: "Option science of the field field (#47 registry): a field of study or a line of work, one list (#863, the maintainer's of 26/12/2026)."
+  fi: "Tiede ja tutkimus"
+  sv: "Vetenskap och forskning"
 
 profile.option.field.health:
   en: "Health care"
-  description: "Option health of the field field (#47 registry)."
+  description: "Option health of the field field (#47 registry): a field of study or a line of work, one list (#863, the maintainer's of 26/12/2026)."
   fi: "Terveysala"
   sv: "Vård"
 
 profile.option.field.education:
   en: "Education"
-  description: "Option education of the field field (#47 registry)."
+  description: "Option education of the field field (#47 registry): a field of study or a line of work, one list (#863, the maintainer's of 26/12/2026)."
   fi: "Kasvatus ja opetus"
   sv: "Utbildning"
 
 profile.option.field.law:
-  en: "Law"
-  description: "Option law of the field field (#47 registry)."
-  fi: "Oikeustiede"
-  sv: "Juridik"
+  en: "Law and finance"
+  description: "Option law of the field field (#47 registry): a field of study or a line of work, one list (#863, the maintainer's of 26/12/2026)."
+  fi: "Laki ja rahoitus"
+  sv: "Juridik och finans"
 
 profile.option.field.social:
   en: "Social sciences"
-  description: "Option social of the field field (#47 registry)."
+  description: "Option social of the field field (#47 registry): a field of study or a line of work, one list (#863, the maintainer's of 26/12/2026)."
   fi: "Yhteiskuntatieteet"
   sv: "Samhällsvetenskap"
 
 profile.option.field.trades:
-  en: "Trades"
-  description: "Option trades of the field field (#47 registry)."
-  fi: "Käsityöammatit"
-  sv: "Hantverk"
+  en: "Trades and construction"
+  description: "Option trades of the field field (#47 registry): a field of study or a line of work, one list (#863, the maintainer's of 26/12/2026)."
+  fi: "Rakentaminen ja asennus"
+  sv: "Hantverk och bygg"
 
 profile.option.field.service:
-  en: "Service"
-  description: "Option service of the field field (#47 registry)."
-  fi: "Palveluala"
-  sv: "Service"
+  en: "Service and hospitality"
+  description: "Option service of the field field (#47 registry): a field of study or a line of work, one list (#863, the maintainer's of 26/12/2026)."
+  fi: "Palvelut ja ravintolat"
+  sv: "Service och restaurang"
+
+profile.option.field.public_sector:
+  en: "Public sector"
+  description: "Option public_sector of the field field (#47 registry): a field of study or a line of work, one list (#863, the maintainer's of 26/12/2026)."
+  fi: "Julkinen sektori"
+  sv: "Offentlig sektor"
+
+profile.option.field.transport:
+  en: "Transport and logistics"
+  description: "Option transport of the field field (#47 registry): a field of study or a line of work, one list (#863, the maintainer's of 26/12/2026)."
+  fi: "Kuljetus ja logistiikka"
+  sv: "Transport och logistik"
+
+profile.option.field.agriculture:
+  en: "Agriculture and nature"
+  description: "Option agriculture of the field field (#47 registry): a field of study or a line of work, one list (#863, the maintainer's of 26/12/2026)."
+  fi: "Maatalous ja luonto"
+  sv: "Jordbruk och natur"
+
+profile.option.field.media:
+  en: "Media and communication"
+  description: "Option media of the field field (#47 registry): a field of study or a line of work, one list (#863, the maintainer's of 26/12/2026)."
+  fi: "Media ja viestintä"
+  sv: "Medier och kommunikation"
+
+profile.option.field.sports:
+  en: "Sports and wellbeing"
+  description: "Option sports of the field field (#47 registry): a field of study or a line of work, one list (#863, the maintainer's of 26/12/2026)."
+  fi: "Liikunta ja hyvinvointi"
+  sv: "Idrott och välmående"
 
 profile.option.field.other:
-  en: "Other"
-  description: "Option other of the field field (#47 registry)."
-  fi: "Muu"
-  sv: "Annat"
+  en: "Something else"
+  description: "Option other of the field field (#47 registry): a field of study or a line of work, one list (#863, the maintainer's of 26/12/2026)."
+  fi: "Jotain muuta"
+  sv: "Något annat"
+
+profile.option.status.student:
+  en: "Student"
+  description: "Option student of the status field (#863, the maintainer's of 26/12/2026): what the person does now, in their own words."
+  fi: "Opiskelija"
+  sv: "Studerande"
+
+profile.option.status.at_work:
+  en: "At work"
+  description: "Option at_work of the status field (#863, the maintainer's of 26/12/2026): what the person does now, in their own words."
+  fi: "Töissä"
+  sv: "I arbete"
+
+profile.option.status.entrepreneur:
+  en: "Entrepreneur"
+  description: "Option entrepreneur of the status field (#863, the maintainer's of 26/12/2026): what the person does now, in their own words."
+  fi: "Yrittäjä"
+  sv: "Företagare"
+
+profile.option.status.between_jobs:
+  en: "Between jobs"
+  description: "Option between_jobs of the status field (#863, the maintainer's of 26/12/2026): what the person does now, in their own words."
+  fi: "Työnhaussa"
+  sv: "Mellan jobb"
+
+profile.option.status.retired:
+  en: "Retired"
+  description: "Option retired of the status field (#863, the maintainer's of 26/12/2026): what the person does now, in their own words."
+  fi: "Eläkkeellä"
+  sv: "Pensionerad"
 
 profile.option.intent.casual:
   en: "Something casual"
@@ -1081,22 +1147,16 @@ profile.option.education.peruskoulu:
   sv: "Grundskola"
 
 profile.option.education.toinen_aste:
-  en: "Upper secondary or vocational"
-  description: "Option toinen_aste of the education field (#145 registry, ADR-019)."
-  fi: "Toinen aste"
-  sv: "Andra stadiet"
-
-profile.option.education.amk:
-  en: "University of applied sciences"
-  description: "Option amk of the education field (#145 registry, ADR-019)."
-  fi: "AMK"
-  sv: "Yrkeshögskola"
+  en: "Upper secondary or vocational school"
+  description: "Option toinen_aste of the education field (#145 registry, ADR-019): general upper secondary school (lukio) or vocational school, the second of five levels (#863, the maintainer's of 26/12/2026)."
+  fi: "Lukio tai ammattikoulu"
+  sv: "Gymnasium eller yrkesskola"
 
 profile.option.education.kandi:
-  en: "Bachelor's"
-  description: "Option kandi of the education field (#145 registry, ADR-019)."
-  fi: "Kandi"
-  sv: "Kandidat"
+  en: "Bachelor's or AMK"
+  description: "Option kandi of the education field (#145 registry, ADR-019): a bachelor's degree of a university or of a university of applied sciences (AMK), one level (#863, the maintainer's of 26/12/2026); the words are his."
+  fi: "Kandi tai AMK"
+  sv: "Kandidat eller YH"
 
 profile.option.education.maisteri:
   en: "Master's or YAMK"
@@ -1602,120 +1662,6 @@ profile.option.pets.allergic:
   fi: "Allerginen"
   sv: "Allergisk"
 
-profile.option.occupation.student:
-  en: "Student"
-  description: "Option student of the occupation field (#145 registry, ADR-019)."
-  fi: "Opiskelija"
-  sv: "Studerande"
-
-profile.option.occupation.tech:
-  en: "Tech"
-  description: "Option tech of the occupation field (#145 registry, ADR-019)."
-  fi: "Teknologia"
-  sv: "Teknik"
-
-profile.option.occupation.healthcare:
-  en: "Health care"
-  description: "Option healthcare of the occupation field (#145 registry, ADR-019)."
-  fi: "Terveydenhuolto"
-  sv: "Hälsovård"
-
-profile.option.occupation.education:
-  en: "Education"
-  description: "Option education of the occupation field (#145 registry, ADR-019)."
-  fi: "Opetus"
-  sv: "Utbildning"
-
-profile.option.occupation.business:
-  en: "Business"
-  description: "Option business of the occupation field (#145 registry, ADR-019)."
-  fi: "Liike-elämä"
-  sv: "Affärsliv"
-
-profile.option.occupation.arts_culture:
-  en: "Arts and culture"
-  description: "Option arts_culture of the occupation field (#145 registry, ADR-019)."
-  fi: "Taide ja kulttuuri"
-  sv: "Konst och kultur"
-
-profile.option.occupation.science:
-  en: "Science and research"
-  description: "Option science of the occupation field (#145 registry, ADR-019)."
-  fi: "Tiede ja tutkimus"
-  sv: "Vetenskap och forskning"
-
-profile.option.occupation.trades_construction:
-  en: "Trades and construction"
-  description: "Option trades_construction of the occupation field (#145 registry, ADR-019)."
-  fi: "Rakentaminen ja asennus"
-  sv: "Hantverk och bygg"
-
-profile.option.occupation.service_hospitality:
-  en: "Service and hospitality"
-  description: "Option service_hospitality of the occupation field (#145 registry, ADR-019)."
-  fi: "Palvelut ja ravintolat"
-  sv: "Service och restaurang"
-
-profile.option.occupation.public_sector:
-  en: "Public sector"
-  description: "Option public_sector of the occupation field (#145 registry, ADR-019)."
-  fi: "Julkinen sektori"
-  sv: "Offentlig sektor"
-
-profile.option.occupation.transport:
-  en: "Transport and logistics"
-  description: "Option transport of the occupation field (#145 registry, ADR-019)."
-  fi: "Kuljetus ja logistiikka"
-  sv: "Transport och logistik"
-
-profile.option.occupation.agriculture:
-  en: "Agriculture and nature"
-  description: "Option agriculture of the occupation field (#145 registry, ADR-019)."
-  fi: "Maatalous ja luonto"
-  sv: "Jordbruk och natur"
-
-profile.option.occupation.media:
-  en: "Media and communication"
-  description: "Option media of the occupation field (#145 registry, ADR-019)."
-  fi: "Media ja viestintä"
-  sv: "Medier och kommunikation"
-
-profile.option.occupation.law_finance:
-  en: "Law and finance"
-  description: "Option law_finance of the occupation field (#145 registry, ADR-019)."
-  fi: "Laki ja rahoitus"
-  sv: "Juridik och finans"
-
-profile.option.occupation.sports:
-  en: "Sports and wellbeing"
-  description: "Option sports of the occupation field (#145 registry, ADR-019)."
-  fi: "Liikunta ja hyvinvointi"
-  sv: "Idrott och välmående"
-
-profile.option.occupation.entrepreneur:
-  en: "Entrepreneur"
-  description: "Option entrepreneur of the occupation field (#145 registry, ADR-019)."
-  fi: "Yrittäjä"
-  sv: "Företagare"
-
-profile.option.occupation.between_jobs:
-  en: "Between jobs"
-  description: "Option between_jobs of the occupation field (#145 registry, ADR-019)."
-  fi: "Työnhaussa"
-  sv: "Mellan jobb"
-
-profile.option.occupation.retired:
-  en: "Retired"
-  description: "Option retired of the occupation field (#145 registry, ADR-019)."
-  fi: "Eläkkeellä"
-  sv: "Pensionerad"
-
-profile.option.occupation.other:
-  en: "Something else"
-  description: "Option other of the occupation field (#145 registry, ADR-019)."
-  fi: "Jotain muuta"
-  sv: "Något annat"
-
 profile.option.university.helsinki:
   en: "University of Helsinki"
   description: "Option helsinki of the university field (#677 registry, ADR-019 §5): the school's own name in each language, also the heading of its guilds in the picker."
@@ -1775,6 +1721,162 @@ profile.option.university.humak:
   description: "Option humak of the university field (#677 registry, ADR-019 §5): the school's own name in each language, also the heading of its guilds in the picker."
   fi: "Humanistinen ammattikorkeakoulu"
   sv: "Humanistiska yrkeshögskolan"
+
+profile.option.university.uef:
+  en: "University of Eastern Finland"
+  description: "Option uef of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "Itä-Suomen yliopisto"
+  sv: "Östra Finlands universitet"
+
+profile.option.university.jyu:
+  en: "University of Jyväskylä"
+  description: "Option jyu of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "Jyväskylän yliopisto"
+  sv: "Jyväskylä universitet"
+
+profile.option.university.ulapland:
+  en: "University of Lapland"
+  description: "Option ulapland of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "Lapin yliopisto"
+  sv: "Lapplands universitet"
+
+profile.option.university.lut:
+  en: "LUT University"
+  description: "Option lut of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "LUT-yliopisto"
+  sv: "LUT-universitetet"
+
+profile.option.university.oulu:
+  en: "University of Oulu"
+  description: "Option oulu of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "Oulun yliopisto"
+  sv: "Uleåborgs universitet"
+
+profile.option.university.tuni:
+  en: "Tampere University"
+  description: "Option tuni of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "Tampereen yliopisto"
+  sv: "Tammerfors universitet"
+
+profile.option.university.utu:
+  en: "University of Turku"
+  description: "Option utu of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "Turun yliopisto"
+  sv: "Åbo universitet"
+
+profile.option.university.uwasa:
+  en: "University of Vaasa"
+  description: "Option uwasa of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "Vaasan yliopisto"
+  sv: "Vasa universitet"
+
+profile.option.university.abo:
+  en: "Åbo Akademi University"
+  description: "Option abo of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "Åbo Akademi"
+  sv: "Åbo Akademi"
+
+profile.option.university.centria:
+  en: "Centria University of Applied Sciences"
+  description: "Option centria of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "Centria-ammattikorkeakoulu"
+  sv: "Yrkeshögskolan Centria"
+
+profile.option.university.hamk:
+  en: "Häme University of Applied Sciences (HAMK)"
+  description: "Option hamk of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "Hämeen ammattikorkeakoulu (HAMK)"
+  sv: "Tavastlands yrkeshögskola (HAMK)"
+
+profile.option.university.jamk:
+  en: "Jamk University of Applied Sciences"
+  description: "Option jamk of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "Jyväskylän ammattikorkeakoulu (Jamk)"
+  sv: "Jyväskylä yrkeshögskola (Jamk)"
+
+profile.option.university.xamk:
+  en: "South-Eastern Finland University of Applied Sciences (Xamk)"
+  description: "Option xamk of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "Kaakkois-Suomen ammattikorkeakoulu (Xamk)"
+  sv: "Sydöstra Finlands yrkeshögskola (Xamk)"
+
+profile.option.university.kamk:
+  en: "Kajaani University of Applied Sciences (KAMK)"
+  description: "Option kamk of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "Kajaanin ammattikorkeakoulu (KAMK)"
+  sv: "Kajana yrkeshögskola (KAMK)"
+
+profile.option.university.karelia:
+  en: "Karelia University of Applied Sciences"
+  description: "Option karelia of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "Karelia-ammattikorkeakoulu"
+  sv: "Yrkeshögskolan Karelia"
+
+profile.option.university.lab:
+  en: "LAB University of Applied Sciences"
+  description: "Option lab of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "LAB-ammattikorkeakoulu"
+  sv: "Yrkeshögskolan LAB"
+
+profile.option.university.lapin_amk:
+  en: "Lapland University of Applied Sciences"
+  description: "Option lapin_amk of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "Lapin ammattikorkeakoulu"
+  sv: "Lapplands yrkeshögskola"
+
+profile.option.university.oamk:
+  en: "Oulu University of Applied Sciences (Oamk)"
+  description: "Option oamk of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "Oulun ammattikorkeakoulu (Oamk)"
+  sv: "Uleåborgs yrkeshögskola (Oamk)"
+
+profile.option.university.samk:
+  en: "Satakunta University of Applied Sciences (SAMK)"
+  description: "Option samk of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "Satakunnan ammattikorkeakoulu (SAMK)"
+  sv: "Satakunta yrkeshögskola (SAMK)"
+
+profile.option.university.savonia:
+  en: "Savonia University of Applied Sciences"
+  description: "Option savonia of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "Savonia-ammattikorkeakoulu"
+  sv: "Yrkeshögskolan Savonia"
+
+profile.option.university.seamk:
+  en: "Seinäjoki University of Applied Sciences (SeAMK)"
+  description: "Option seamk of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "Seinäjoen ammattikorkeakoulu (SeAMK)"
+  sv: "Seinäjoki yrkeshögskola (SeAMK)"
+
+profile.option.university.tamk:
+  en: "Tampere University of Applied Sciences (TAMK)"
+  description: "Option tamk of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "Tampereen ammattikorkeakoulu (TAMK)"
+  sv: "Tammerfors yrkeshögskola (TAMK)"
+
+profile.option.university.turku_amk:
+  en: "Turku University of Applied Sciences"
+  description: "Option turku_amk of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "Turun ammattikorkeakoulu"
+  sv: "Åbo yrkeshögskola"
+
+profile.option.university.vamk:
+  en: "Vaasa University of Applied Sciences (VAMK)"
+  description: "Option vamk of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "Vaasan ammattikorkeakoulu (VAMK)"
+  sv: "Vasa yrkeshögskola (VAMK)"
+
+profile.option.university.novia:
+  en: "Novia University of Applied Sciences"
+  description: "Option novia of the university field (#863, the maintainer's of 26/12/2026): a school outside the capital area, by its own name in each language, with the short name people search by where the school uses one. It has no guilds here."
+  fi: "Yrkeshögskolan Novia"
+  sv: "Yrkeshögskolan Novia"
+
+profile.option.university.abroad:
+  en: "University abroad"
+  description: "Option abroad of the university field (#863, the maintainer's of 26/12/2026): a school outside Finland, which one is never said. Last in the picker, and never marked as shared on a card."
+  fi: "Yliopisto ulkomailla"
+  sv: "Universitet utomlands"
 
 profile.option.politics.kok:
   en: "National Coalition Party"
@@ -2310,6 +2412,12 @@ profile.hobbyGroup.wellbeing:
   fi: "Hyvinvointi"
   sv: "Välmående"
 
+profile.university.other:
+  en: "Other"
+  description: "A button after the capital area's ten schools in the university picker (#863, the maintainer's of 26/12/2026): it opens the rest of Finland's universities and universities of applied sciences and 'University abroad', and closes them again. No answer by itself."
+  fi: "Muu"
+  sv: "Annan"
+
 profile.guild.other:
   en: "Another guild"
   description: "The last option under each school in the guild picker, and its chip on a card (#677): the person's guild or student association is not on that school's list. A listed guild is shown by its own name, which is never translated."
@@ -2657,12 +2765,6 @@ profile.card.fact:
   description: "What a screen reader hears for the first chip of an answer on a card (#644): the field's label, then the person's own answer, since the icon before the answer is decorative. {question} is a field's label (profile.field.*), {answer} the answer as the card shows it, both in nominative."
   fi: "{question}: {answer}"
   sv: "{question}: {answer}"
-
-profile.card.fieldAndWork:
-  en: "Field and work: {answer}"
-  description: "What a screen reader hears for the one chip a card draws when the person's field and their work read the same, such as 'Arts and culture' twice (#644): the chip carries both icons. The labels are profile.field.field's and profile.field.occupation's; {answer} is the answer as the card shows it, in nominative."
-  fi: "Ala ja työ: {answer}"
-  sv: "Bransch och arbete: {answer}"
 
 profile.card.shared:
   en: "{option}, shared"

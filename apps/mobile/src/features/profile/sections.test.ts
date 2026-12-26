@@ -44,9 +44,9 @@ describe("sectionOf", () => {
     expect(sectionOf("guild")).toBe("work");
     expect(findSection("work")?.items).toEqual([
       "education",
+      "status",
       "field",
       "hideFromField",
-      "occupation",
       "occupationTitle",
       "university",
       "guild",

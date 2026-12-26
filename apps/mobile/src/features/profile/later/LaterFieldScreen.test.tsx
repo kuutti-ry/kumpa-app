@@ -137,14 +137,16 @@ describe("screenOpen", () => {
 
   it("closes a screen whose companion is a setting or a free text once its own field is answered", () => {
     expect(screenOpen({ field: ["tech"] }, "field")).toBe(false);
-    expect(screenOpen({ occupation: ["tech"] }, "occupation")).toBe(false);
+    expect(screenOpen({ field: ["tech"], occupationTitle: "Nurse" }, "field")).toBe(false);
+    expect(screenOpen({}, "status")).toBe(true);
+    expect(screenOpen({ status: ["student"] }, "status")).toBe(false);
     expect(screenOpen({ hasKids: "no" }, "hasKids")).toBe(false);
   });
 
   it("closes the education's screen on the education alone: the school and the guild are no gap (#677)", () => {
     expect(screenOpen({}, "education")).toBe(true);
-    expect(screenOpen({ education: "amk" }, "education")).toBe(false);
-    expect(screenOpen({ education: "amk", university: ["laurea"] }, "education")).toBe(false);
+    expect(screenOpen({ education: "kandi" }, "education")).toBe(false);
+    expect(screenOpen({ education: "kandi", university: ["laurea"] }, "education")).toBe(false);
     // A school named without the education still leaves the education to ask.
     expect(screenOpen({ university: ["laurea"], guild: ["laurea_lato"] }, "education")).toBe(true);
   });
@@ -166,19 +168,21 @@ describe("laterFieldsShown", () => {
       "smoking",
       "nicotine",
     ]);
+    // The field's screen holds the switch and the job title since study and work are one list (#863).
     expect(laterFieldsShown({ hideFromField: true }, "field", false)).toEqual([
       "field",
       "hideFromField",
+      "occupationTitle",
     ]);
-    expect(laterFieldsShown({}, "occupation", false)).toEqual(["occupation", "occupationTitle"]);
+    expect(laterFieldsShown({}, "status", false)).toEqual(["status"]);
     expect(laterFieldsShown({ smoking: "never" }, "hasKids", false)).toEqual(["hasKids"]);
   });
 
   it.each([
     ["nothing answered", {}],
-    ["the education answered", { education: "amk" }],
+    ["the education answered", { education: "kandi" }],
     ["a school named and no education", { university: ["laurea"] }],
-    ["all three answered", { education: "amk", university: ["laurea"], guild: ["laurea_lato"] }],
+    ["all three answered", { education: "kandi", university: ["laurea"], guild: ["laurea_lato"] }],
   ])("draws the school and the guild beside the education, with %s (#677)", (_what, saved) => {
     for (const once of [false, true]) {
       expect(laterFieldsShown(saved, "education", once)).toEqual([
@@ -361,7 +365,7 @@ describe("LaterFieldScreen", () => {
       fakeApi(named({}));
       await show(<LaterFieldScreen field="smoking" />);
       await waitFor(() => expect(answer("Never")).toBeTruthy());
-      expect(screen.getAllByRole("radio")).toHaveLength(5);
+      expect(screen.getAllByRole("radio")).toHaveLength(6);
       expect(screen.getAllByRole("checkbox")).toHaveLength(3);
     });
 
@@ -452,7 +456,7 @@ describe("LaterFieldScreen", () => {
     fakeApi(named({ nicotine: ["pouches"] }));
     await show(<LaterFieldScreen field="smoking" />);
     await waitFor(() => expect(answer("Never")).toBeTruthy());
-    expect(screen.getAllByRole("radio")).toHaveLength(5);
+    expect(screen.getAllByRole("radio")).toHaveLength(6);
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
   });
 
@@ -463,7 +467,7 @@ describe("LaterFieldScreen", () => {
     checkA11y();
     await press(answer("Vaping"));
     // Smoking answered on the screen stays there beside other nicotine (#616).
-    expect(screen.getAllByRole("radio")).toHaveLength(5);
+    expect(screen.getAllByRole("radio")).toHaveLength(6);
     await press(answer("Snus"));
     await press(screen.getByRole("button", { name: "Save and continue" }));
     await waitFor(() => expect(puts).toHaveLength(1));
@@ -477,8 +481,14 @@ describe("LaterFieldScreen", () => {
       const { puts } = fakeApi(named({}));
       await show(<LaterFieldScreen field="education" />);
       await waitFor(() => expect(answer("Master's or YAMK")).toBeTruthy());
-      // The education is its screen's one counted answer, as rows; the schools are chips.
-      expect(screen.getAllByRole("radio")).toHaveLength(6);
+      // The education is its screen's one counted answer, as rows, five levels since #863; the schools are chips.
+      expect(screen.getAllByRole("radio").map((row) => row.props.accessibilityLabel)).toEqual([
+        "Comprehensive school",
+        "Upper secondary or vocational school",
+        "Bachelor's or AMK",
+        "Master's or YAMK",
+        "Doctorate",
+      ]);
       expect(screen.getByText("University")).toBeTruthy();
       expect(school("Aalto University")).toBeTruthy();
       expect(screen.queryByText("Guild or student association")).toBeNull();
@@ -498,7 +508,7 @@ describe("LaterFieldScreen", () => {
     });
 
     it("counts the screen done with the education alone, and still sixteen screens", async () => {
-      fakeApi(named({ education: "amk" }));
+      fakeApi(named({ education: "kandi" }));
       await show(<LaterFieldScreen field="hasKids" />);
       await waitFor(() => expect(screen.getByText("1 of 16 answered")).toBeTruthy());
       expect(laterProgress({ university: ["laurea"], guild: ["laurea_lato"] })).toEqual({
@@ -569,15 +579,15 @@ describe("LaterFieldScreen", () => {
     wantsKids: "want",
     smoking: "never",
     languages: ["fi"],
-    education: "amk",
+    education: "kandi",
     drinking: "never",
     drugsAttitude: "not_my_thing",
     hobbies: ["yoga"],
     height: 170,
     exercise: "weekly",
     pets: ["dog"],
+    status: ["at_work"],
     field: ["tech"],
-    occupation: ["tech"],
     politics: ["kok"],
     religion: "atheist",
     zodiac: "aries",
@@ -629,7 +639,7 @@ describe("LaterFieldScreen", () => {
 
   it("stays on a refused save and says a contact detail is not allowed yet", async () => {
     refusingSaves("text_contact_details");
-    await show(<LaterFieldScreen field="occupation" />);
+    await show(<LaterFieldScreen field="field" />);
     await waitFor(() => expect(screen.getByLabelText("Job title")).toBeTruthy());
     await type(screen.getByLabelText("Job title"), "aino@example.test");
     await press(screen.getByRole("button", { name: "Save and continue" }));
@@ -831,7 +841,7 @@ describe("LaterFieldScreen", () => {
       fakeApi(named({ smoking: "never" }));
       await show(<LaterFieldScreen field="smoking" once />);
       await waitFor(() => expect(screen.getByText("Other nicotine")).toBeTruthy());
-      expect(screen.getAllByRole("radio")).toHaveLength(5);
+      expect(screen.getAllByRole("radio")).toHaveLength(6);
       expect(screen.getAllByRole("checkbox")).toHaveLength(3);
     });
 

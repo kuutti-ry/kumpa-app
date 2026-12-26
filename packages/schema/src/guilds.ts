@@ -42,11 +42,19 @@
  *   humako.net), so the union stands as the school's one guild.
  * Left out on the maintainer's word: the doctoral researchers' associations
  * (Aallonhuiput at Aalto, UADoRe at Uniarts), and Queerpolia at Metropolia,
- * since no answer here may say what article 9 protects.
+ * since no answer here may say what article 9 protects. *
+ * Since #863 (ADR-019 History 2026-12-26) a person may also name a school of
+ * the rest of Finland, or one abroad: the universities and the universities
+ * of applied sciences on the Ministry of Education and Culture's two lists
+ * (okm.fi/yliopistot, okm.fi/ammattikorkeakoulut, read on 26/12/2026). None
+ * of them has a guild here: no register of theirs has been read.
  */
 
-/** The schools, universities first; texts are profile.option.university.<school>. */
-export const UNIVERSITIES = [
+/**
+ * The capital area's ten, each with its guilds, universities first; texts are
+ * profile.option.university.<school>.
+ */
+export const GUILD_SCHOOLS = [
   "helsinki",
   "aalto",
   "hanken",
@@ -58,7 +66,66 @@ export const UNIVERSITIES = [
   "diak",
   "humak",
 ] as const;
+export type GuildSchool = (typeof GUILD_SCHOOLS)[number];
+
+/**
+ * The rest of Finland's schools (#863, the maintainer, 26/12/2026): the
+ * universities and then the universities of applied sciences of the Ministry
+ * of Education and Culture's branch, each list in the ministry's order
+ * (okm.fi/yliopistot, okm.fi/ammattikorkeakoulut, read on 26/12/2026: 13 and
+ * 22 with the ten above). Outside that branch and left out: the National
+ * Defence University (the maintainer, 15/11/2026), the Police University
+ * College and Högskolan på Åland. None has a guild list here: the guilds stay
+ * with the ten.
+ */
+const SCHOOLS_ELSEWHERE = [
+  "uef",
+  "jyu",
+  "ulapland",
+  "lut",
+  "oulu",
+  "tuni",
+  "utu",
+  "uwasa",
+  "abo",
+  "centria",
+  "hamk",
+  "jamk",
+  "xamk",
+  "kamk",
+  "karelia",
+  "lab",
+  "lapin_amk",
+  "oamk",
+  "samk",
+  "savonia",
+  "seamk",
+  "tamk",
+  "turku_amk",
+  "vamk",
+  "novia",
+] as const;
+
+/**
+ * A school outside Finland, which one is never said: an answer of its own
+ * beside the listed schools. Two of them need not be one school, so a card
+ * never marks it as shared, as "another guild" is not. How such an answer is
+ * validated is the maintainer's to decide later (26/12/2026).
+ */
+export const UNIVERSITY_ABROAD = "abroad";
+
+/**
+ * The schools a person may name: the ten, the rest of Finland's, and a school
+ * abroad. The first ten lead the picker, the rest is found by search
+ * (`UNIVERSITIES_SHOWN_FIRST`).
+ */
+export const UNIVERSITIES = [...GUILD_SCHOOLS, ...SCHOOLS_ELSEWHERE, UNIVERSITY_ABROAD] as const;
 export type University = (typeof UNIVERSITIES)[number];
+export const UNIVERSITIES_SHOWN_FIRST = GUILD_SCHOOLS.length;
+
+/** Whether a school is one of the ten that have guilds here. */
+export const hasGuilds = (university: University): university is GuildSchool =>
+  (GUILD_SCHOOLS as readonly string[]).includes(university);
 
 /**
  * The University of Helsinki's faculties and its Swedish School of Social
@@ -404,39 +471,39 @@ const GUILDS = {
   humak: [
     { id: "humak_humako", name: "HUMAKO - Humanistisen ammattikorkeakoulun opiskelijakunta" },
   ],
-} as const satisfies Record<University, readonly Listed[]>;
+} as const satisfies Record<GuildSchool, readonly Listed[]>;
 
-type GuildId = (typeof GUILDS)[University][number]["id"];
-type OtherGuild = `${University}_other`;
+type GuildId = (typeof GUILDS)[GuildSchool][number]["id"];
+type OtherGuild = `${GuildSchool}_other`;
 export type GuildOption = GuildId | OtherGuild;
 /** A guild of a register: its id, its own name, the name its members say and its faculties where the register has them. */
 export type Guild = Omit<Listed, "id"> & { id: GuildId };
 
 /** A school's guilds, in its register's order. */
-export const guildsOf = (university: University): readonly Guild[] => GUILDS[university];
+export const guildsOf = (university: GuildSchool): readonly Guild[] => GUILDS[university];
 
 /**
  * "Another guild": one per school, for a guild its register lacks (the
  * maintainer, 15/11/2026). It says that there is one and never which.
  */
-export const otherGuildOf = (university: University): OtherGuild => `${university}_other`;
+export const otherGuildOf = (university: GuildSchool): OtherGuild => `${university}_other`;
 
-const optionsOf = (university: University): GuildOption[] => [
+const optionsOf = (university: GuildSchool): GuildOption[] => [
   ...guildsOf(university).map((guild) => guild.id),
   otherGuildOf(university),
 ];
 
 /** The guild field's options: school by school, its guilds and then its "another guild". */
-export const GUILD_OPTIONS = UNIVERSITIES.flatMap(optionsOf) as [GuildOption, ...GuildOption[]];
+export const GUILD_OPTIONS = GUILD_SCHOOLS.flatMap(optionsOf) as [GuildOption, ...GuildOption[]];
 
-const UNIVERSITY_OF = new Map<GuildOption, University>(
-  UNIVERSITIES.flatMap((university) =>
+const UNIVERSITY_OF = new Map<GuildOption, GuildSchool>(
+  GUILD_SCHOOLS.flatMap((university) =>
     optionsOf(university).map((option) => [option, university] as const),
   ),
 );
 // One way of writing a guild wherever it is named, so the picker's search finds it by either name.
 const NAME_OF = new Map<GuildOption, string>(
-  UNIVERSITIES.flatMap((university) =>
+  GUILD_SCHOOLS.flatMap((university) =>
     guildsOf(university).map(
       (guild) => [guild.id, guild.known ? `${guild.name} (${guild.known})` : guild.name] as const,
     ),
@@ -444,8 +511,8 @@ const NAME_OF = new Map<GuildOption, string>(
 );
 
 /** The school a guild belongs to. */
-export const universityOfGuild = (option: GuildOption): University =>
-  UNIVERSITY_OF.get(option) as University;
+export const universityOfGuild = (option: GuildOption): GuildSchool =>
+  UNIVERSITY_OF.get(option) as GuildSchool;
 
 /**
  * A listed guild in words: its own name, and after it in brackets the name
