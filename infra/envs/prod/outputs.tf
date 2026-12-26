@@ -39,8 +39,9 @@ output "api_url" {
 }
 
 output "dokploy_url" {
-  description = "GitHub environment variable DOKPLOY_URL."
-  value       = "https://dokploy.${var.domain}"
+  description = "DOKPLOY_URL until the original server retires (ADR-079)."
+  value       = local.api_failover.phase == "live" ? null : "https://dokploy.${var.domain}"
+  depends_on  = [aws_route53_record.box]
 }
 
 output "admin_url" {

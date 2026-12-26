@@ -1,17 +1,7 @@
-# DNS for prod (TD-4): the zone belongs to the bootstrap (adopted from the
-# Route 53 registration), the records to the environment that owns the
-# address: the API and Dokploy's own UI and API (called by CI). Traefik on the
-# box terminates TLS with one Let's Encrypt certificate per host. With
-# media_enabled both names are the CloudFront distribution's (ADR-005; §7 and
-# #198 for Dokploy) and the box answers to origin.api; without it they point
-# at the Elastic IP.
-# The moderation panel's admin is the alias of its own distribution, declared
-# with it in modules/admin (ADR-025).
-# Every host has a second name under each of extra_domains: kuutti.app, the
-# first name until 2026-12-24, until its hosts retire (ADR-072 §7 and §8). The
-# same targets, in that domain's zone. Dokploy's went on 2026-12-25, since no
-# installed build calls it.
-
+# Production DNS (TD-4, ADR-072 §8). The bootstrap owns both zones. Both
+# API names reach the same Elastic IP until the media cutover (ADR-005),
+# then CloudFront connects to Caddy at origin.api.kumpa.fi. The panel
+# records belong to modules/admin (ADR-025).
 data "aws_route53_zone" "main" {
   name = var.domain
 }
@@ -24,17 +14,16 @@ data "aws_route53_zone" "extra" {
   name = each.key
 }
 
-# With media_enabled, api is the distribution's alias (modules/media) and the
-# box answers to origin.api for CloudFront (ADR-005). Dokploy's name is then
-# the distribution's extra alias (ADR-005 §7, #198): the same record with the
-# distribution as its target, so that the cutover's apply moves it in one
-# change instead of deleting one record and creating another.
+# The original server can still be brought back during a handover.
+# Once live, Caddy serves the API alone (ADR-079 §4). Do not recreate
+# Dokploy's records or add it to the distribution at the photo cutover.
 locals {
-  behind_cloudfront = var.media_enabled ? ["dokploy"] : []
+  dokploy_hosts     = local.api_failover.phase == "live" ? [] : ["dokploy"]
+  behind_cloudfront = var.media_enabled ? local.dokploy_hosts : []
 }
 
 resource "aws_route53_record" "box" {
-  for_each = toset(concat(["dokploy"], var.media_enabled ? ["origin.api"] : ["api"]))
+  for_each = toset(concat(local.dokploy_hosts, var.media_enabled ? ["origin.api"] : ["api"]))
 
   zone_id = data.aws_route53_zone.main.zone_id
   name    = "${each.key}.${var.domain}"

@@ -38,7 +38,7 @@ variable "domain" {
 }
 
 variable "extra_domains" {
-  description = "Domains every host but Dokploy's, which has one name under kumpa.fi (§8), also answers under, beside domain (#703, ADR-072): kuutti.app, production's first name until 2026-12-24, until no installed build calls it (§8). Each one's hosted zone is declared in infra/bootstrap; each is also a domain the box may send mail from (modules/compute). Nothing in the configuration names them."
+  description = "Other domains for the API and panel (#703, ADR-072): kuutti.app, production's first name until 2026-12-24, until no installed build calls it (§8). Each one's hosted zone is declared in infra/bootstrap; each is also a domain the box may send mail from (modules/compute). Nothing in the configuration names them."
   type        = list(string)
   default     = ["kuutti.app"]
 }
@@ -68,19 +68,19 @@ variable "telia_client_id" {
 }
 
 variable "media_enabled" {
-  description = "Photos (#48, ADR-005): the media bucket, the CloudFront distribution in front of the API and the bucket, and the signed-URL key group. Flipped to true in the cutover commit, after the maintainer has created /kuutti/<env>/cloudfront-signing-key in SSM, committed its public half as cloudfront-signing-key.pub.pem next to this file, and given the api application the origin.api.<env> domain in Dokploy (infra/README.md, Media)."
+  description = "Photos (#48, ADR-005): the media bucket, the CloudFront distribution in front of the API and the bucket, and the signed-URL key group. Flipped to true in the cutover commit, after the maintainer has created /kuutti/<env>/cloudfront-signing-key in SSM, committed its public half as cloudfront-signing-key.pub.pem next to this file, and prepared Caddy for origin.api.kumpa.fi (infra/README.md, Media)."
   type        = bool
   default     = false
 }
 
 variable "cloudfront_only_ingress" {
-  description = "Passed to the network module: HTTPS from CloudFront's prefix list only. Dokploy is behind the distribution from the cutover on (#198, ADR-005 §7), so the cutover commit can set this with media_enabled and trusted_proxy = cloudfront, once the box can tell Kuutti's distribution from anybody's (#198, ADR-008 History)."
+  description = "Passed to the network module: HTTPS from CloudFront's prefix list only. Production serves only the API behind Caddy (ADR-079). Set this with media_enabled and trusted_proxy = cloudfront, once the box can tell Kuutti's distribution from anybody's (#198, ADR-008 History)."
   type        = bool
   default     = false
 }
 
 variable "trusted_proxy" {
-  description = "Whose word the API takes for the client address behind its rate limiter (#52, audit F19, ADR-008): /kuutti/prod/trusted-proxy. traefik reads the last X-Forwarded-For hop, the one Traefik appends: behind CloudFront, the CloudFront server that forwarded the request, which nobody chooses. cloudfront reads CloudFront's viewer address, which only a request through Kuutti's own distribution can be trusted to carry: the box's prefix list admits every CloudFront distribution, and any of them may send that header with a value of its own. So it stays traefik until the proof of ADR-066 is in place: the bootstrap's deny applied, origin-secret written to SSM and to the store, and /health answering \"originProof\":\"valid\" through the distribution. The API refuses to boot in cloudfront mode without origin-secret. The API reads it at boot: turning it on takes that proof first, then the parameter and a deploy; turning it off takes the parameter and a deploy before 443 opens again."
+  description = "Whose word the API takes for the client address behind its rate limiter (#52, audit F19, ADR-008): /kuutti/prod/trusted-proxy. traefik reads the last X-Forwarded-For hop, the one the reverse proxy appends: behind CloudFront, the CloudFront server that forwarded the request, which nobody chooses. cloudfront reads CloudFront's viewer address, which only a request through Kuutti's own distribution can be trusted to carry: the box's prefix list admits every CloudFront distribution, and any of them may send that header with a value of its own. So it stays traefik until the proof of ADR-066 is in place: the bootstrap's deny applied, origin-secret written to SSM and to the store, and /health answering \"originProof\":\"valid\" through the distribution. The API refuses to boot in cloudfront mode without origin-secret. The API reads it at boot: turning it on takes that proof first, then the parameter and a deploy; turning it off takes the parameter and a deploy before 443 opens again."
   type        = string
   default     = "traefik"
 

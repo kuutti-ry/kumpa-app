@@ -5,7 +5,7 @@ set -euo pipefail
 case "${1:-}" in
   mail)
     jq -e '.phase == "off" and .capacity == "single"' api-failover.json >/dev/null ;;
-  mail-alarms)
+  mail-alarms|retire-dokploy)
     jq -e '.phase == "live" and .capacity == "single"' api-failover.json >/dev/null ;;
   standby|elect|drain|off|live)
     jq -e --arg next "$1" '

@@ -71,6 +71,19 @@ if ! jq -e --arg step "$step" --argjson dispatch "$dispatch" '
         .alarm_name == ("kuutti-prod-mail-feedback-" + $kind) and .actions_enabled == true and
         .alarm_actions == $topic and ((.insufficient_data_actions // []) == []) and
         ((.ok_actions // []) == (if $kind == "waiting" then $topic else [] end))));
+  # The live API no longer runs Dokploy (ADR-079 §4). A partial apply
+  # may already have removed either record. Match state keys AND DNS names.
+  def retire_dokploy:
+    {"aws_route53_record.box[\"dokploy\"]":"dokploy.kumpa.fi",
+     "aws_route53_record.extra_box[\"dokploy.kuutti.app\"]":"dokploy.kuutti.app"} as $records |
+    all(.resource_changes[] | select(.mode != "data" and .change.actions != ["no-op"]);
+      $records[.address] as $host |
+      .mode == "managed" and $host != null and .change.actions == ["delete"] and
+      .change.before.type == "A" and .change.before.name == $host and .change.before.fqdn == $host)
+    and all(.output_changes | to_entries[];
+      .value.actions == ["no-op"] or
+      (.key == "dokploy_url" and .value.actions == ["update"] and
+       .value.before == "https://dokploy.kumpa.fi" and .value.after == null and .value.after_unknown == false));
   def valid:
     type == "object" and
     (.phase as $phase | ["off","standby","elect","drain","live"] | index($phase) != null) and
@@ -94,6 +107,8 @@ if ! jq -e --arg step "$step" --argjson dispatch "$dispatch" '
            changes == [["module.compute.aws_iam_role_policy.api","update"]] and mail
          elif $step == "mail-alarms" then
            $new.phase == "live" and $old == $new and mail_alarms
+         elif $step == "retire-dokploy" then
+           $new.phase == "live" and $old == $new and retire_dokploy
          else
            ($step == "configured" or $step == $new.phase) and
            (changes | sort) == (expected($old.phase; $new.phase) | sort)
