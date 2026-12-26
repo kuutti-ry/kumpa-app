@@ -17,14 +17,14 @@ A **visit** is a person opening the app, reading the queue and looking at their 
 
 **Q is set by the queue's alarm, not by the app.** Thirty reads of the queue a minute shadow-ban an account (`auto_shadow_ban_queue_reads`, ADR-041), and a run must never ban its own test persons. So the plan takes at most 40 % of that, as of every other budget, and past it the queue is read on one visit in Q, spread as the photos screen is. With the recipe below Q is 7. The script prints it beside N; the row does not carry it.
 
-**A run that decides (`--decide`, #686)** goes through the queue as a person does. On a visit that reads the queue, the read is followed by a decision for every card it served, in order, one after another: a like for the page's first card while the read says the day's likes are left (`like_budget_balanced`, ten a day), and a pass for the rest. The page decided, that account's next read finds no card left and walks the pool (below), so each read of such a run walks, except one that follows a page the account left unfinished. That is the stage's rate, and the page a visit is an assumption like the bad hour: the hour's 5.6 visits a second are then 5.6 walks a second, far more than people who think between cards would ask.
+**A run that decides (`--decide`, #686)** follows each queue read with one decision per card, in order. It likes the first card if the account has likes left (`like_budget_balanced`, ten a day) and passes the rest. On staging it also passes the first card unless it can verify that the person belongs to this run’s temporary population. Once the page is finished the next read walks the pool again. With a page per visit the assumed peak of 5.6 visits/s means up to 5.6 walks/s. People who pause between cards would ask for fewer.
 
-- **Q is then set by the other alarm.** Each read serves ten new people, and three hundred different people's cards in ten minutes shadow-ban an account (`auto_shadow_ban_cards_served`, ADR-041). At 40 % of that an account reads a page every fifty seconds, so **a walk a second takes fifty accounts**, and the bad hour with a page a visit about three hundred. With fewer, the page comes on one visit in Q and the row's walk cell says so.
+- **Q is then set by the other alarm.** Each read serves ten new people, and three hundred different people's cards in ten minutes shadow-ban an account (`auto_shadow_ban_cards_served`, ADR-041). At 40 % of that an account reads a page every fifty seconds, so **a walk a second takes fifty accounts**, and the bad hour with a page a visit about three hundred. With fewer accounts a local run reads on one visit in Q. The staging test requires Q = 1 and refuses too few drivers.
 - **The decisions are real.** A like is a like: it spends the person's day, waits on the other person's queue, and makes a match when that person likes back, which a run's accounts do to each other, since a card that answers a like comes first on a page. So a deciding run is for synthetic people alone (Sessions, below), never a test person, whose day the demo shows. A like refused because conversations wait on the person's turn (`your_turn_limit`) is counted as not expected and passed instead, and that account passes from then on.
 - **One page at a time an account.** A read that would overlap the account's last page is skipped and counted: two pages decided at once could both send the day's last like.
-- **The visit is heavier than the other rows'.** With hundreds of accounts the photos screen comes on every visit (N is 1), and a visit is some 23 requests, ten of them decisions. Compare such a row with the others by its walk cell, not by its visits.
+- **The visit is heavier than the other rows'.** With hundreds of accounts the photos screen comes on every visit (N is 1), and a full page costs 19 signed-in requests with two photos or 23 with six. Ten are decisions. Compare such a row with the others by its walk cell, not by its visits.
 
-After each stage a deciding run prints the pages read, the pages a second, the read's own p95, the cards decided and the likes among them, the pages that had no card (the queue at its end, where every read walks and adds nobody) and the reads skipped.
+After each stage a deciding run prints the pages read, the pages a second, the read's own p95, the cards decided and the likes among them, the pages that had no card (the queue at its end, where every read walks and adds nobody) and the reads skipped. On staging it also reports first cards passed to avoid liking anyone outside this run or without a verified account ID.
 
 **What a read of the queue costs** (ADR-062, Consequences). A read comes in two shapes.
 
@@ -41,36 +41,92 @@ The run ends after the first stage that **bends**: its p95 over `--stop-p95` (1,
 
 Stage 1 also pays for setting up the connections: the runner's TLS handshakes to CloudFront, up to `--concurrency` of them, and the API's database pool, which connects as it is needed. Its numbers are slightly worse than the box's, so start low, as the recipe does. A run that bends at its first stage has bent anyway.
 
-**The bad hour, as this page counts it.** This is an assumption, and the maintainer's to change. Every one of the five thousand opens the app twice in the hour, and a third of the hour's visits fall in its busiest ten minutes. That makes 10,000 visits, 3,300 of them in 600 seconds: about 5.6 visits a second at the peak, some 30 to 60 requests a second by a visit's shape. A run that holds at 6 visits a second, by the table's held column, has measured the claim. The stage where it bends is the ceiling.
+**The bad hour, as this page counts it.** Assume 5,000 people each open the app twice in the hour and a third of those visits fall in the busiest ten minutes. That gives 10,000 visits and a peak of about 5.6 visits/s. The original read mix offered some 30 to 60 requests/s. At 6 visits/s with a full page of decisions and two thumbnails per visit, #686 offers about 116 requests/s. Check the achieved pages/s and the queue's own p95 before drawing conclusions. A held stage at the top rate only establishes a lower bound for this workload.
 
 ## Before a run
 
-1. **#77's alarm is in OK.** The box pushes its free memory every minute, and `kuutti-staging-memory-low` mails under 200 MB (ADR-046; its row in `alerts.md`). `aws cloudwatch describe-alarms --alarm-names kuutti-staging-memory-low --query 'MetricAlarms[0].StateValue'` says `OK`, which it does once the headroom document has run on the box (`infra/README.md`, The box's headroom). On 2026-09-27 the box ran out of memory with Dokploy, the API and three previews on it. A load run is how that would happen again, so nobody runs one without that alarm.
-2. **The release to measure is on staging.** `curl -sS https://api.staging.kuutti.app/health` shows its version and commit, and the script prints them too.
-3. **The box is quiet.** No deploy is under way. The burst credits of the box and of the database are not low (the two `cpu-credits-low` rows of `alerts.md`). Staging runs `cpu_credits = standard`, so a box out of credits slows to its baseline, and the run would measure the baseline rather than the box.
-4. **The team knows.** On staging the API's address limit counts each viewer's address since 2026-11-06 (ADR-066), so a run from one laptop spends that laptop's window, not the team's. Before that it counted the CloudFront edge, which every phone near it shared (ADR-008 History). Its last stage may also set off `kuutti-staging-api-5xx` (below), so the team expects that mail.
-5. **Matching is open for the test persons.** The demo commands open it on staging (ADR-060 Open 1). A person whose matching is not open, or whose profile is not complete, is answered before the pool is read, so their reads say nothing of the queue.
-6. **The sessions file** is made (below).
-7. **The limit is decided** (below). With the default of 120 a minute, the run stops at about one visit a second.
-8. **The edge does not count the runner.** The edge's rate rule refuses an address past 2,000 requests in five minutes (ADR-067), which a run passes within its first minutes. So the runner's IPv4 address goes into the rule's allow list for the run's hour, and the run goes over IPv4:
+**Staging requires a separate go-ahead from the maintainer.** [ADR-085](../adr/085-staging-load-sessions.md) covers the staging job. Confirm the run window and limits before each test. Never target production. These steps are for the authorized operator. Start [cleanup](#after-the-run) on any abort, including a failed setup.
 
-   ```sh
-   set=kuutti-staging-edge-unlimited
-   id=$(aws wafv2 list-ip-sets --scope CLOUDFRONT --region us-east-1 --query "IPSets[?Name=='$set'].Id" --output text)
-   token=$(aws wafv2 get-ip-set --scope CLOUDFRONT --region us-east-1 --name "$set" --id "$id" --query LockToken --output text)
-   aws wafv2 update-ip-set --scope CLOUDFRONT --region us-east-1 --name "$set" --id "$id" --lock-token "$token" \
-     --addresses "$(curl -s -4 https://checkip.amazonaws.com)/32"
-   # Empties the set when this shell exits, however the run ends.
-   trap 'aws wafv2 update-ip-set --scope CLOUDFRONT --region us-east-1 --name "$set" --id "$id" --addresses "[]" \
-     --lock-token "$(aws wafv2 get-ip-set --scope CLOUDFRONT --region us-east-1 --name "$set" --id "$id" --query LockToken --output text)"' EXIT
-   export NODE_OPTIONS=--dns-result-order=ipv4first   # then run pnpm load:smoke in this shell
+1. **Reserve a quiet window.** Confirm in App Store Connect and Google Play Console that no submission is awaiting or undergoing review, including beta review. A production build can send reviewers to staging ([store review](store-review.md)). If either status is unknown, defer. Agree a pause with the team on testing, demos, submissions, deploys, infra applies and manual resets through cleanup. Warn about temporary restarts and potential 5xx alerts.
+2. **Check the reset.** `gh run list --workflow demo-reset.yml --limit 3` must show the latest nightly run completed successfully. Check Actions for queued or running work. Leave time to restore staging before the next reset (scheduled 02:17 Helsinki, often late), midnight in Helsinki or the API's 04:00 jobs. A manual load run shares no workflow lock with them.
+3. **Verify the target.** Record the intended commit. Check `curl -fsS https://api.staging.kuutti.app/health` for that commit, healthy API and database, current migrations, `trustedProxy=cloudfront` and `originProof=valid`. Verify the staging API service has one running task and no rollout pending. For #686 check that its image contains `dist/demo-load.js` and use the same revision of the laptop script. Matching must already be open.
+4. **Take a baseline.** With the maintainer’s [AWS profiles](../../infra/README.md#tools), verify the account and region. Record UTC time, version, current route latency, free memory, 5xx, API CPU, RDS connections and both CPU credit balances ([monitoring](#while-it-runs-what-to-watch)). Require `OK` for `kuutti-staging-memory-low` (#77, 200 MB), both staging CPU credit alarms and `kuutti-staging-api-5xx`. Stop on missing metrics, low credits or unhealthy services.
+5. **Choose the run.** For [#686](#staging-queue-test) leave the existing demo population alone and use temporary drivers only. For a test without decisions see [Sessions](#sessions). Record the planned rates and get the maintainer’s limit under ADR-026 §5.
+6. **Record the actual limit.** Read `aws ssm get-parameter --region eu-central-1 --name /kuutti/staging/rate-limit-per-minute --query 'Parameter.[Type,Value,Version]'` and `curl -fsS -D - -o /dev/null https://api.staging.kuutti.app/ponds/counter | grep -i '^ratelimit-limit:'`. Save the previous numeric String or confirmed `ParameterNotFound` (default 120) and the effective header. Resolve any error or discrepancy first.
+7. **Apply only the agreed change, if needed.** The authorized maintainer uses `kuutti-admin` to set only that staging String, with `--overwrite` only if it existed. Record the new version and value. In a staging Session Manager shell identify the single `staging-api-…` service with `sudo docker service ls` and run `sudo docker service update --force <staging-api-service>`. Wait for convergence, repeat the health and limit checks and identify the replacement task. Do this before starting the fixture or monitoring its container.
+8. **Record the edge rule and exempt only the runner.** The WAF rate rule applies at 2,000 requests per address in five minutes (ADR-067). In a dedicated Bash shell on the laptop, use the staging exception for the approved window. Record the original set and runner IPv4 privately outside Git. Keep the shell open through restoration. If another run owns the set or you cannot verify the address, defer. Do not copy addresses to the issue or repository.
+
+   ```bash
+   set -o pipefail
+   umask 077
+   tmp=$(mktemp -d) || exit 1
+   printf 'Private directory %s\n' "$tmp"
+   edge=kuutti-staging-edge-unlimited
+   staging_waf() { aws --profile kuutti-operate --region us-east-1 wafv2 "$@" --scope CLOUDFRONT; }
+   id=$(staging_waf list-ip-sets --query "IPSets[?Name=='$edge'].Id" --output text)
+   staging_waf get-ip-set --name "$edge" --id "$id" --output json > "$tmp/before.json"
+   jq '.IPSet.Addresses' "$tmp/before.json"
+   curl -4fsS https://checkip.amazonaws.com > "$tmp/address" &&
+     runner=$(cat "$tmp/address") && printf 'Runner %s\n' "$runner"
    ```
 
-   The address stays out of the repository: OpenTofu leaves the set's contents alone. It is not secret for the hour, though. A pull request's plan reads the set, and CloudTrail's event history keeps the update for 90 days (ADR-067 §5). Merges that touch `infra/` wait for the hour, since an apply would write the address into the state. A minute after the update, the run's requests no longer count at the edge.
+   Check each command succeeded and the baseline is empty. A nonempty set needs coordination first. Verify `runner` is the single expected IPv4 address without a suffix. Use the original lock token so any intervening edit stops the update.
+
+   ```bash
+   restore_staging_edge() {
+     staging_waf get-ip-set --name "$edge" --id "$id" --output json > "$tmp/current.json" || return 1
+     jq -e '.IPSet.Addresses == []' "$tmp/current.json" >/dev/null && return 0
+     jq -e --arg own "$runner/32" '.IPSet.Addresses == [$own]' "$tmp/current.json" >/dev/null || return 1
+     staging_waf update-ip-set --name "$edge" --id "$id" \
+       --lock-token "$(jq -er .LockToken "$tmp/current.json")" --addresses '[]'
+   }
+   jq -e '.IPSet.Addresses == []' "$tmp/before.json" >/dev/null &&
+     staging_waf update-ip-set --name "$edge" --id "$id" \
+       --lock-token "$(jq -er .LockToken "$tmp/before.json")" \
+       --addresses "${runner:?set the verified runner IPv4}/32" &&
+     trap 'restore_staging_edge || echo "Check staging WAF immediately" >&2' EXIT
+   staging_waf get-ip-set --name "$edge" --id "$id" --query 'IPSet.Addresses'
+   export NODE_OPTIONS=--dns-result-order=ipv4first
+   ```
+
+   Require exactly the expected /32. Wait at least a minute for propagation. OpenTofu ignores changes to the set contents but an apply during this window could copy them into state. Restore and verify the baseline even on interruption.
+
+## Staging queue test
+
+**Procedure for #686.** Complete [Before a run](#before-a-run) first. Use an awake laptop on a stable connection. Start [monitoring](#while-it-runs-what-to-watch) first. Keep both terminals open. No sign-in, session file, demo reset, population replacement or photo upload is part of this test.
+
+1. **Laptop, from the repository root in the shell above.** Run Node directly. Keep stdin attached. Only the ordered token digests go to stdout. Prompts and results go to stderr. Keep the private directory path for the second terminal.
+
+   ```bash
+   node scripts/load-smoke.ts --target https://api.staging.kuutti.app --confirm-staging \
+     --decide --staging-drivers 300 --rates 0.25,0.5,1,1.5,2,3,4,6 --stage 60 > "$tmp/hashes"
+   ```
+
+2. **Second terminal on the laptop.** Wait for the first terminal's prompt. Set `tmp` here to the private directory printed in the first shell. Check the file has 300 distinct lines of 64 lowercase hex characters. Never paste an access or refresh token into Session Manager, which records input and output. From the repository root on macOS, validate and copy only the digests in order, then enter the verified staging server ([the staging demo](../../infra/README.md#the-demo-on-staging-141-adr-018)).
+
+   ```bash
+   awk 'length != 64 || /[^0-9a-f]/ || seen[$0]++ {bad=1} END {exit (bad || NR != 300)}' "$tmp/hashes" &&
+     pbcopy < "$tmp/hashes" &&
+     instance=$(tofu -chdir=infra/envs/staging output -raw instance_id) &&
+     aws --profile kuutti-operate --region eu-central-1 ssm start-session --target "$instance"
+   ```
+
+   On staging identify the current API task again. Type these commands to preserve the clipboard. Replace `<staging-api-container>` with that one name.
+
+   ```sh
+   sudo docker ps --format '{{.Names}}' | grep '^staging-api'
+   sudo docker exec -it <staging-api-container> node dist/demo-load.js --env staging run --drivers 300
+   ```
+
+3. **At the job's input prompt only**, paste the digest lines within five minutes, then enter `start` on a separate line. Leave the job running without any further input. Even an empty line after activation triggers cleanup. Verify its counts before starting traffic. It adds 5,000 generated accounts (seed 73) alongside the demo. Incomplete profiles and older consents mean roughly 4,000 new people should be eligible. Record `added`, `eligible` measured by `subjectsOfPond`, the pre-existing eligible count (`totalEligible - eligible`), the combined `totalEligible` and `expiresAt`. Check that 300 new, eligible accounts have sessions. Each driver has two approved placeholder photos. Signatures are exercised, with no objects to download. Other testers could see missing images during this window.
+4. **Laptop, first terminal.** Only after activation and all checks, type `ready` and press Enter. Anything else cancels before requests. The script verifies the API, every driver's distinct account in this run and the two approved photos before the first stage. It never refreshes these sessions. After those checks, the 15-minute sessions must have more than the eight minutes of stages plus 30 seconds remaining. A late start is refused. Clean up before a fresh attempt. An expired session stops the test. Never resume with saved digests.
+5. **Watch the run** using [the metrics below](#while-it-runs-what-to-watch). Stop on lost monitoring or connection, low memory, a health regression, an overlapping job, review or other use. On completion or interruption, [clean up immediately](#after-the-run). A terminal closing or the laptop stopping does not prove fixture removal.
+
+**Interpreting the target.** At one page per visit, 50 drivers per visit/s cover the velocity budget, so 300 support the 6/s target. The cap of 400 permits at most 8/s. Under the same bad-hour assumption 10,000 people would generate about 11.1 visits/s at peak and need at least 556 drivers. This test cannot establish that capacity or the number of simultaneous users.
 
 ## Sessions
 
-The load signs nobody in. It has no door of its own into the API, and none is made for it. The people on staging are Telia's test persons (ADR-018), and a session is what a sign-in at Telia's test bank gives. So the sessions are made by hand: the product's own sign-in, walked with `curl`. They are kept outside every git work tree, in a file of refresh tokens, one a line, under a line that names the API they belong to. A file for staging and one for this computer never share a path:
+**Session files for reads.** Skip this section for the [staging queue test](#staging-queue-test). For the older staging recipe each session comes from a Telia test person (ADR-018) through the product's sign-in. Make them by hand with `curl`. Keep the refresh tokens outside every git work tree, one a line under a line naming the target. Give staging and local files separate paths.
 
 ```sh
 api=https://api.staging.kuutti.app; file=~/.kuutti-load-sessions-staging
@@ -109,7 +165,7 @@ A file written before #490's deploy holds refresh tokens of the old shape, 43 ch
 
 Never put a phone's session in the file: rotating it would sign the phone out at its next refresh (reuse, #35). The file holds bearer tokens for test persons; delete it when a milestone's runs are done unless it is to be kept.
 
-**A file of synthetic people, for `--decide`.** A deciding run takes a file of its own, whose sessions are all of people `demo:population` wrote, and which says so in a line of its own under the target's:
+**Local files for `--decide`.** On a local database use only sessions of people generated by `demo:population`. Mark the file under its target line.
 
 ```
 # target http://localhost:3000
@@ -117,17 +173,19 @@ Never put a phone's session in the file: rotating it would sign the phone out at
 <one refresh token a line, at most 400>
 ```
 
-The line is the word of whoever made the file, since no answer of the API says whose a session is: never put it in a file that holds a test person's session. **Nothing gives a synthetic person a session yet.** No bank login maps to one (their identity is the hash of a label, ADR-014), and the load has no door of its own. So today a deciding run is this computer's alone, against a database of its own, where the session rows are written the way a route test writes them; staging's run of #686 waits for a way to make them there, which is a session made without the bank and so a record of its own and the maintainer's decision first. Two things such a way must hold to: no token is printed in a Session Manager session, which is logged (`infra/README.md`), and no session is ever given to a persona or the cast.
+The local marker is the operator's assertion. Never mark a file containing a test person's session. No bank login maps to these generated people (ADR-014). In a local database session rows can be written as in route tests. On staging a deciding run refuses files and requires the separate temporary job in [ADR-085](../adr/085-staging-load-sessions.md).
 
-The people must also be complete, or nobody's walk orders anybody: a population written without faces has nobody complete but the cast, and no release of the pictures has faces for the drawn people. The figure of 24/12/2026 (What a read of the queue costs) gave everybody with a profile the two photo rows without a picture that the home card's bar people have (`PLACEHOLDER_PHOTO_PREFIX`), by hand in that database; the population's command has no flag for it yet.
+The local pool needs complete profiles. Without photos only the cast is complete. For the 24/12/2026 laptop measurement two placeholder photo rows (`PLACEHOLDER_PHOTO_PREFIX`) were added by hand to each profile in the local database. The staging job supplies its own placeholder rows.
 
 ## The limit
 
 The script plans each stage against the budgets the API reports in `RateLimit-Limit`, taking at most 40 % of each window, and refuses a plan that would take more. The other 10 % up to half is for the sessions' opening requests and a persona's own phone, so a stage planned to the full ceiling does not trip the rest at half (below). The refusal names the most visits a second the sessions allow, and the `rate-limit-per-minute` a plan needs. With six accounts and the default 120 a minute, that is about 0.9 visits a second for the recipe below, and 0.37 for a short stage whose every visit has the photos screen and the queue. Each socket's upgrade counts on the address too, and is never given back (below): with the recipe's 24 sockets, the default allows about 0.53.
 
-To find where the box bends, the maintainer raises `/kuutti/staging/rate-limit-per-minute` for the hour. ADR-026 §5 makes the number his; it is read at boot, so a restart of the API applies it, and the value goes back, with another restart, after the run. The one number is both the address's limit and each person's, so for that hour staging's public routes are less protected. That is why a run is announced and short.
+**For the #686 run**, 300 drivers with two photos, 16 concurrent requests, no opening refreshes, no sockets and a peak of 6 visits/s need at least **265/min** in `planOf`. The address sets the limit. Allow 90 exchanges a minute (one per four visits) and 16 requests in flight. Dividing 106 by 0.40 gives 265. A temporary **300/min** is an example for the maintainer to approve under ADR-026 §5. Verify the actual budget on the API. A change relaxes both the address and per-account limits for everyone on staging and needs a restart to apply and another to restore.
 
 ## The run
+
+For #686 use [Staging queue test](#staging-queue-test). The separate example below exercises repeated reads with test persons and idle sockets.
 
 ```sh
 pnpm load:smoke -- --target https://api.staging.kuutti.app --confirm-staging \
@@ -140,11 +198,12 @@ The recipe's 24 sockets are four for each of the six accounts, the most the scri
 |---|---|---|---|
 | `--target` | the API: `http://localhost:3000` (or `127.0.0.1`, `[::1]`), or `https://api.staging.kuutti.app` | required | |
 | `--confirm-staging` | required for staging, refused anywhere else | | |
-| `--sessions` | the sessions file; without it, the public part of each visit alone | none | 50 sessions, 400 of synthetic people |
+| `--sessions` | session file for reads or local decisions. With neither file nor drivers the run sends the public part alone | none | 50 sessions, 400 for synthetic people |
+| `--staging-drivers` | temporary accounts for `--decide` on confirmed staging only. Incompatible with `--sessions` | none | 50–400, at least 50 per visit/s at peak |
 | `--rates` | visits a second, one stage each | `0.5` | 8 stages, 50 a second each |
-| `--stage` | seconds per stage | 60 | 300, and 600 for the whole run (an access token lives fifteen minutes and is refreshed once, at the start) |
-| `--sockets` | the chat's sockets (`GET /ws`, #349) held idle through the run: opened round the accounts and their sessions, `--concurrency` at a time, before the first stage; each signs in with its first frame, resumes no conversation and answers every ping. Needs `--sessions` | none | 200, and 4 per account |
-| `--decide` | each read of the queue goes through its page: a like for the first card while the day's likes last, a pass for the rest (What a run is). Needs `--sessions`, and a file that says its sessions are synthetic people's | off | |
+| `--stage` | seconds per stage | 60 | 300, and 600 for the whole run |
+| `--sockets` | idle chat sockets (`GET /ws`, #349) distributed over sessions from either source. They open in batches of `--concurrency` before the first stage, sign in with their first frame, resume no conversation and answer pings | none | 200, and 4 per account |
+| `--decide` | decide each card as above. Requires a marked synthetic file locally or `--staging-drivers` on staging | off | |
 | `--concurrency` | requests in flight | 16 | 64 |
 | `--stop-p95` | the p95 in ms past which a stage has bent | 1000 | 10,000 |
 | `--self-test` | the command line, the refusals, the sums, and runs against a stand-in on this computer of every guard below (CI's lint job) | | |
@@ -154,9 +213,9 @@ What it refuses before any load:
 - Production, by either of its names (`api.kumpa.fi`, `api.kuutti.app`), and any other host but these two.
 - `APP_ENV=production` in its own environment, and an `APP_ENV` that disagrees with the target.
 - A sessions file it must not take (above).
-- `--decide` without `--sessions`, and with a file that lacks the line `# synthetic population` (Sessions): a decision writes the person's day.
-- More sessions than 40 % of the address's window: each is refreshed once before the first stage, a public request the address counts. The refusal names the `rate-limit-per-minute` that many need.
-- `--sockets` without `--sessions`, and more sockets than four for each account the sessions are of. The API holds five an account and closes the oldest for a sixth (`too_many_sockets`), which must never be a persona's own phone.
+- `--decide` with the wrong source. Locally it requires `# synthetic population` in the file. On staging every driver must have a distinct account in this run and exactly two approved photos, checked via `/auth/session` and `/photos`.
+- More file sessions than 40% of the address's window. Each opening refresh counts as a public request. The refusal names the `rate-limit-per-minute` needed.
+- `--sockets` without sessions from either source, and more sockets than four for each account the sessions are of. The API holds five an account and closes the oldest for a sixth (`too_many_sockets`), which must never be a persona's own phone.
 - An API that does not answer `/health` as ours and ready.
 - An API that does not serve `/openapi.json`, which production alone withholds (`app.ts`).
 - A plan over the budgets (above).
@@ -171,13 +230,13 @@ The run's whole rate comes from one address. What it does to each budget:
 
 | budget | on staging | what the run spends |
 |---|---|---|
-| the sign-in doors, `/auth/start` and `/admin/auth/start`, per address (ADR-026 §4) | 60 a minute | nothing. The run never starts a sign-in, so it cannot lock a persona out, and `auth_request`'s ceiling (§6) is untouched. The sessions were made by hand beforehand, one start each |
-| the address: every request until a guard admits it, given back once the person's limiter counts it (§1, §2) | `rate-limit-per-minute`, 120. The address is the viewer's, behind CloudFront only with the proof of Kuutti's distribution (ADR-066); a run from one laptop is one address | the public requests (nobody's exchange, the run's one read of the counter for its budget, one refresh per session at the start), the signed-in requests in flight, which hold the address's count until answered, and one upgrade per socket (`GET /ws`), at the start, never given back: a socket signs in by its first frame, so no guard admits it. Planned to 40 % of the window, with `--concurrency` and the sockets counted in full |
+| the sign-in doors, `/auth/start` and `/admin/auth/start`, per address (ADR-026 §4) | 60 a minute | nothing. The run never starts a sign-in, so it cannot lock a persona out, and `auth_request`'s ceiling (§6) is untouched. File sessions use one earlier sign-in each. Temporary drivers use none |
+| the address until a guard admits a request (§1, §2) | `rate-limit-per-minute` defaults to 120. With verified CloudFront proof the API uses the viewer's address (ADR-066) | public requests include the simulated exchange, the counter check and one refresh per file session. Signed-in requests count until admitted and charged to the person. Each socket upgrade counts once, since authentication happens in its first frame. The 40% plan reserves the full concurrency and socket counts |
 | each person: every request a guard admits, per account across its sessions (§1, §3) | the same number | visits go round the accounts, planned to 40 % of each account's window, so a persona's own phone keeps more than half |
 | the chat's sockets per account, `WS_SOCKETS_PER_ACCOUNT` (#349) | 5, the sixth closing the oldest | at most 4 per account, so a persona's own phone keeps its socket. While they are open the persona shows as online to its matches, as the app would |
 | the exposure budget, per account per Finnish day (ADR-008 §1, `photo_fetches_per_day`) | thumb 600, card 0, full 60, and `exposure_cards_per_day` 0, where 0 is off (ADR-062 §9) | thumbnails only, at most 60 per account per run, spread over the run; card and full never. The queue's reads serve cards, which are recorded and meet no ceiling |
 | the alarms that shadow-ban a reader (ADR-041, ADR-062 §9) | 30 reads of the queue a minute; 300 different people's cards in 10 minutes | the reads are planned to 40 % of the first, on one visit in Q. The second a run without `--decide` never nears: it decides nothing, so an account is served the same undecided cards all day, at most a page of people. With `--decide` every read serves ten new people, so the reads are planned to 40 % of the second as well, a page every fifty seconds an account. The third, 1,500 card photos in 60 minutes, it never touches |
-| the day's likes and the person's turn (`like_budget_balanced`, `your_turn_limit`) | 10 likes a person a day; 8 conversations waiting on the person | nothing without `--decide`. With it one like a page, and only while the page's read says likes are left: a like past the budget is a 429, which would stop the run. A like refused for the person's turn is passed instead, and the account passes from then on |
+| the day's likes and the person's turn (`like_budget_balanced`, `your_turn_limit`) | 10 likes a day and 8 conversations awaiting the person's turn | zero without `--decide`. With it, at most one like per page within the synthetic population while the account has likes left. A 429 stops the run. A turn refusal leads to a pass and the account passes from then on |
 | the 5xx alarm, `kuutti-staging-api-5xx` | five in five minutes | the run stops sending at its third server error or unanswered request. The requests already in flight, up to `--concurrency`, still finish, and at the bend they tend to fail together (a full pool fails every waiting request). So the alarm may mail at the bend: that is expected, and announced |
 | the edge's rate rule (#41, ADR-067) | 2,000 requests from one address in five minutes, a signed photo's path and the two sign-in starts not counted | nothing, once the runner's address is in the allow list (Before a run, step 8). Without it the edge answers 429 `rate_limited` with `"requestId":"edge"` within the run's first minutes, and the run stops there, as at any 429 |
 
@@ -190,52 +249,67 @@ The plan is backed by guards as the run goes:
 
 ## While it runs: what to watch
 
-The script measures from outside: its p95 includes the network from the runner to CloudFront. The server's side is in CloudWatch, for the stages' minutes; the script prints each stage's start in UTC. These commands are the maintainer's (`pnpm aws:login` first). `<id>` is `tofu output instance_id` in `infra/envs/staging`.
+The script prints each stage's start in UTC. Its p95 includes the network to CloudFront. Compare it with server metrics in CloudWatch for the same minutes. Use the maintainer's [AWS profiles](../../infra/README.md#tools), Read for metrics and Operate for Run Command. On the laptop set `instance=$(tofu -chdir=infra/envs/staging output -raw instance_id)` and verify the staging target.
 
 - **The box's own p95 per route:** the Logs Insights saved query `kuutti-staging/p95-duration-by-route` over the run's window. Its `durationMs` starts when Hono takes the request, so it leaves out the time a request waited for the event loop.
-- **The event loop.** The API is one Node process (`CMD ["node", "dist/index.js"]`, no cluster), so its JavaScript runs on one core: JSON and zod, the logger, the URL signatures. On the two-core box, one core flat out shows as about 50 % `CPUUtilization`, not 100 %. When the event loop is what bends, the box sits near 50 %, the database's connections stay under the pool's size, the log's p95 stays flat, and the script's p95 climbs. The gap between the two p95s is the time spent waiting for the loop.
-- **Postgres connections:** RDS `DatabaseConnections`. The API's pool is `DB_POOL_MAX` (10 unless set). When the pool is what bends, the connections sit at the pool's size while p95 climbs and the database's CPU does not.
-- **The database:** RDS `CPUUtilization` and `CPUCreditBalance`. Staging's database is a db.t4g.micro and production's a db.t4g.small, so staging's ceiling there is a lower bound for production's.
+- **The event loop.** One Node process runs the API. JSON, zod, logging and URL signatures use one JavaScript thread. A saturated thread can look like 50% EC2 CPU on two cores. Compare container CPU with route and client p95. Network, scheduling and queuing all affect the client measurement. Subtracting two percentiles cannot isolate event loop delay.
+- **Postgres connections.** Compare RDS `DatabaseConnections` with the API's `DB_POOL_MAX` (10 unless set). Include the fixture job and other connections in the baseline. A flat count alone cannot establish pool saturation.
+- **The database.** Record RDS `CPUUtilization` and `CPUCreditBalance`. Check the actual instance sizes and credit levels. Staging results do not establish production capacity.
 - **The box:** EC2 `CPUUtilization` and `CPUCreditBalance` (a t4g.small, two cores; see the event loop above), and the free memory of #77's metric. EC2 sends staging's every five minutes (basic monitoring), one or two points for a whole run, so read the box from inside as well, every ten seconds through the run: the api container's CPU, where 100 % is one core flat out (the event loop), and each core's busy share. The command below prints both, through Run Command, the way the headroom document reaches the box (`infra/README.md`), with nothing to type on it. It follows the container it finds at its start, so start it after any restart of the API.
 - **The sockets:** they open just before the first stage. Each holds some memory on the box, and the API checks its session at every ping, every 30 s, so 24 sockets add about one session read a second to every stage.
 - **sharp:** not driven (below).
 
 ```sh
-from=2026-10-20T18:00:00Z; to=2026-10-20T18:06:00Z     # the first stage's start and the run's end
-aws cloudwatch get-metric-statistics --namespace AWS/RDS --metric-name DatabaseConnections \
+# Set from and to to the actual UTC start and end times, including the baseline.
+aws --region eu-central-1 cloudwatch get-metric-statistics --namespace AWS/RDS --metric-name DatabaseConnections \
   --dimensions Name=DBInstanceIdentifier,Value=kuutti-staging --statistics Maximum \
   --period 60 --start-time "$from" --end-time "$to"
 ```
 
-The same command with `--metric-name CPUUtilization` and `CPUCreditBalance` covers the database. With `--namespace AWS/EC2 --dimensions Name=InstanceId,Value=<id>` it covers the box, five minutes a point.
+The same command with `--metric-name CPUUtilization` and `CPUCreditBalance` covers the database. With `--namespace AWS/EC2 --dimensions Name=InstanceId,Value="$instance"` it covers the box, five minutes a point.
 
-The box from inside, started just before the run and read after it (`<id>` as above; 600 seconds covers the recipe):
+Start sampling after any restart and before fixture setup. Use the private laptop directory from [Before a run](#before-a-run). Check the command status and capture live health and alarms separately. Allow 15 minutes for sampling and verify coverage before using the results.
 
 ```sh
-cat > /tmp/box.sh <<'SH'
+cat > "$tmp/box.sh" <<'SH'
 ctr=$(docker ps --format '{{.Names}}' | grep -E '^staging-api' | head -1)
 cpu() { awk '/^cpu[0-9]/ { t = 0; for (i = 2; i <= 9; i++) t += $i; print $1, $5 + $6, t }' /proc/stat; }
-prev=$(cpu); end=$(($(date +%s) + 600))
+prev=$(cpu); end=$(($(date +%s) + 900))
 while [ "$(date +%s)" -lt "$end" ]; do
   sleep 8; api=$(docker stats --no-stream --format '{{.CPUPerc}} {{.MemUsage}}' "$ctr"); now=$(cpu)
   cores=$(paste -d' ' <(echo "$prev") <(echo "$now") | awk '{ printf "%s %d%% ", $1, 100 * (($6 - $3) - ($5 - $2)) / ($6 - $3) }')
   prev=$now; echo "$(date -u +%H:%M:%S) api $api | $cores"
 done
 SH
-cid=$(aws ssm send-command --instance-ids <id> --document-name AWS-RunShellScript \
-  --parameters "{\"commands\":[\"echo $(base64 < /tmp/box.sh | tr -d '\n') | base64 -d | bash\"],\"executionTimeout\":[\"720\"]}" \
+cid=$(aws --profile kuutti-operate --region eu-central-1 ssm send-command --instance-ids "$instance" --document-name AWS-RunShellScript \
+  --parameters "{\"commands\":[\"echo $(base64 < "$tmp/box.sh" | tr -d '\n') | base64 -d | bash\"],\"executionTimeout\":[\"960\"]}" \
   --query Command.CommandId --output text)
 # after the run:
-aws ssm get-command-invocation --command-id "$cid" --instance-id <id> --query StandardOutputContent --output text
+aws --profile kuutti-operate --region eu-central-1 ssm get-command-invocation --command-id "$cid" --instance-id "$instance" --query '[Status,StandardOutputContent,StandardErrorContent]' --output text
 ```
 
 ## After the run
 
-1. Put the script's row in the table. Fill the milestone, the log's p95 at the bend, what bent first, and the three server columns.
-2. Set `rate-limit-per-minute` back and restart, if it was raised. On staging the parameter did not exist before the first run (the 120 is the code's default), so going back was `aws ssm delete-parameter --name /kuutti/staging/rate-limit-per-minute`. A restart is `sudo docker service update --force <the api service>` on the box (`incident.md` names the service), some twelve seconds on 10/11/2026.
-3. The edge's allow list is empty again: the `trap` of Before a run, step 8, emptied it when its shell exited. `aws wafv2 get-ip-set --scope CLOUDFRONT --region us-east-1 --name kuutti-staging-edge-unlimited --id "$id" --query 'IPSet.Addresses'` says `[]`; if not, run the trap's command by hand.
-4. If `kuutti-staging-api-5xx` mailed, check in `kuutti-staging/errors-by-route` that its 5xx fall in the run's last stage, and say so to the team.
-5. If the first thing to bend is a surprise, open an issue for it.
+Do these steps even after a refusal, a failed setup or an interruption. If one fails, continue independent recovery steps and alert the maintainer. Keep staging reserved until verified.
+
+1. **Stop the laptop runner.** If the staging job is active, type `cleanup` and verify `removed` is 5,000 after committed setup. EOF, Ctrl-C or 15 minutes on the job also trigger a cleanup attempt. Stopping only the laptop leaves the job running.
+2. **Verify recovery.** After a disconnect, hard kill or uncertain fixture cleanup, reconnect to the current staging API task and run the idempotent command below. It refuses while a job holds the lock. Reconnect to the active job if possible or wait for its timeout. Verify a repeat reports zero. Cleanup checks the generated subject, identity hash and absence of bank authentication. Escalate partial counts or unidentified rows. Never clear by prefix or run a demo reset as cleanup.
+
+   ```sh
+   sudo docker exec -it <staging-api-container> node dist/demo-load.js --env staging cleanup
+   ```
+
+3. **Restore the edge.** If the exception was installed, run the following in the dedicated laptop shell. The function uses a fresh lock token and only removes a sole matching entry. Verify the original empty list before removing the exit trap. If the shell was lost, reconstruct the variables and function from step 8 using the saved original address. Coordinate any unexpected entries with the maintainer and preserve them.
+
+   ```bash
+   restore_staging_edge &&
+     staging_waf get-ip-set --name "$edge" --id "$id" --output json |
+       jq -e '.IPSet.Addresses == []' && trap - EXIT
+   ```
+
+4. **Restore the actual limit.** If changed, verify that the parameter still has this run's value and version. Resolve any intervening edits with the maintainer. With `kuutti-admin` in `eu-central-1`, restore the previous numeric String on `/kuutti/staging/rate-limit-per-minute` using `ssm put-parameter --overwrite`. Only if the parameter was absent before the run, use `ssm delete-parameter` for that exact name instead. Recheck the parameter, force the staging API service update again and verify the original `RateLimit-Limit` header.
+5. **Verify the service.** Check the commit, health, task count, alarms, free memory and both credit balances against baseline. Inspect `kuutti-staging/errors-by-route` for any 5xx. Tell the team the outcome, any ongoing issues and when testing can resume. Clear the clipboard and remove the private files after rollback verification.
+6. **Record the evidence.** For a measured run put the script's row in [the table](#the-table) with UTC window, milestone, commit, server metrics and the first bottleneck supported by evidence. Include eligible counts, Q, achieved pages/s, queue p95, decisions, prevented likes, empty or skipped pages, errors and drops alongside the row. Distinguish the last stage held, the first bend and any unmeasured stages. Record a refused or interrupted attempt separately, without a capacity claim. Leave out digests, tokens, addresses and account IDs.
 
 ## The table
 
@@ -261,10 +335,10 @@ A restart or a deploy already empties the first three, so their loss is the same
 ## What the run leaves out, and what would make it needed
 
 - **The sign-in's start and the bank's callback.** A start writes an `auth_request` row and has a request object signed, and the doors let one address start sixty a minute. The callback is the bank's. This would be needed for a launch's sign-up wave: then a measure of the start alone, within the doors, apart from this run.
-- **The refresh.** The app refreshes its access token when it has under thirty seconds of its fifteen minutes left, so in the bad hour nearly every opening sends `POST /auth/refresh` too. That is a public request, counted in full on the address, and an update that rewrites two uniquely indexed hashes of the session's row. The run refreshes each session once, at its start, and never mid-run: a rotation whose answer is lost, as at a bend, would leave the file with a retired token, and presenting that one ends the session (#35), which costs a sign-in at the bank. So the measured ceiling is optimistic by about one write a visit. This would be needed if the database is what bends first: then a refresh stage with sessions made for it alone.
+- **The refresh.** In the bad hour many app openings would also send `POST /auth/refresh`, a public request that rewrites two uniquely indexed hashes on the session. Temporary drivers never refresh. A file run refreshes each session once at the start. Losing a rotation response would leave a retired token in the file, and presenting it again ends the session (#35). Consider a separate refresh stage with disposable sessions if the database bends first.
 - **Uploads, sharp's concurrency.** The pool re-encodes `IMAGE_CONCURRENCY` pictures at once (the core count, two on staging's box) and refuses the next with 503 `media_busy` rather than queue it. So its ceiling is known by construction, and the time a picture takes is `POST /photos`'s `durationMs` in the log. A driven upload would add photos to the test persons, cost three Rekognition calls each on staging (two when the scene call fails), and count its refusals toward the 5xx alarm. This would be needed before a launch, when people onboarding upload three to six pictures each: then an upload stage with the alarm in mind.
 - **Writes** to the profile, the preferences or the consents. They would change the test persons' answers, which the demo shows. The queue's read does write: an account's first read of a Finnish day opens its log and adds the first people, and every card served goes on the shown record. An entry nobody displayed is deleted by that person's next day's first read; the shown record stays, as any card's does.
-- **The walk of the pool, under load, on staging.** The script can decide since #686 (`--decide`), and on a laptop the walk has been driven at five thousand people (What a read of the queue costs). On staging it has not: a run with test persons reads the queue and never decides, since a decision would write their days, which the demo shows, so an account with cards left walks the pool once, at its first read of the Finnish day, and reads the cheap shape from then on. Two things are missing for staging's deciding run, both named under Sessions: a way to give synthetic people sessions there, and a population of full size whose people are complete. This is needed before the opening (#686, the maintainer's word of 16/11/2026): then `demo-population` at 5,000 with complete people, a run between two nightly resets, never during a store's review (`store-review.md`), and its row here.
+- **Repeated pool walks on staging.** The 24/12/2026 laptop measurement used 5,049 accounts. Repeated reads by the staging test persons leave their cards undecided and usually reuse a page. A full-size staging measurement remains open before launch (#686). The [procedure](#staging-queue-test) requires the deployed job and a clear review window.
 - **The chat's traffic.** The chat's sockets are held idle, at most four an account, so their count is a lower bound of what the box holds (above). No message is sent, read or pushed through them: sending would write the test persons' conversations, which the demo shows. This would be needed once people use the chat more than the profile: then a stage that sends and reads messages between test persons made for it, and sockets for many more of them.
 - **Many addresses.** The run comes from one, so the address limit it meets is the runner's, not five thousand people's.
-- **Many people.** The run is a handful of accounts and sessions. Their rows are hot: every signed-in request updates its session's row, and the URL route locks per account, so a few rows take all the writes and queue on each other as latency rises. Their data is a few pages the database keeps cached. Five thousand people spread the writes over five thousand rows and need a working set that may not fit. Where the run bends is then neither their best case nor their worst. More sessions per person (above) spread the session writes. The synthetic population (`demo:population`) makes the tables population-sized, but none of its people can sign in (no bank login maps to them), so on staging the driven reads stay on the test persons' rows; a deciding run on a laptop spreads them over hundreds of synthetic people (Sessions). On 10/11/2026 staging held 106 complete people, about a fiftieth of the claim, so the first run's walks were small ones. This would be needed if the run's ceiling comes close to the claim: then sessions for many more test persons.
+- **Many people.** On 10/11/2026 staging held 106 complete people. The six driving accounts repeatedly updated the same session rows and contended on the same per-account locks. The #686 run spreads requests across 300 accounts and adds 5,000 accounts alongside the demo. This changes database caching and contention. A 10,000-account population or 10,000 active users would require another experiment.

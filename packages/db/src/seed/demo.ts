@@ -98,6 +98,7 @@ export {
 } from "./queue.ts";
 export { everyText } from "./words.ts";
 export {
+  appendLoadPopulation,
   type ConsentVersions,
   DEMO_SUBJECT_PREFIX,
   deleteIdentities,

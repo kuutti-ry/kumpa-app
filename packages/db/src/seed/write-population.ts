@@ -36,7 +36,7 @@ export const demoHetuHmac = (label: string): string =>
 /** The versions the rows name: the two consents of onboarding and the special-category wording of the profile (ADR-019 §4). */
 export type ConsentVersions = Readonly<Record<"terms" | "privacy" | "special_category", string>>;
 
-/** The key of a photo with no picture behind it (`BAR_PEOPLE`): its row makes a profile finished, and nobody is ever shown it. */
+/** No picture behind this key. The row counts towards completeness for the bar or the staging load test, which signs URLs without fetching images. */
 export const PLACEHOLDER_PHOTO_PREFIX = "demo-placeholder-";
 
 const PLACEHOLDER_BLURHASH = "LEHV6nWB2yk8pyo0adR*.7kCMdnj";
@@ -215,11 +215,7 @@ export async function deleteIdentities(
   await tx.query("DELETE FROM identity WHERE id = ANY($1)", [identities]);
 }
 
-export async function writePopulation(
-  db: Queryable,
-  people: readonly SyntheticPerson[],
-  consentVersions: ConsentVersions,
-): Promise<WriteResult> {
+function checkPeople(people: readonly SyntheticPerson[]): void {
   for (const person of people) {
     if (!person.label.startsWith(DEMO_LABEL_PREFIX)) {
       throw new Error(`not a synthetic person: ${person.label}`);
@@ -229,92 +225,17 @@ export async function writePopulation(
       throw new Error(`${person.label} has no home: generatePopulation needs the places`);
     }
   }
+}
+
+export async function writePopulation(
+  db: Queryable,
+  people: readonly SyntheticPerson[],
+  consentVersions: ConsentVersions,
+): Promise<WriteResult> {
+  checkPeople(people);
   return transaction(db, async (tx) => {
     const { removed, spared } = await removePopulation(tx);
-    for (const person of people) {
-      const identity = await tx.query<{ id: string }>(
-        `INSERT INTO identity (hetu_hmac, standing, broker_subject, created_at)
-         VALUES ($1, 'ok', $2, $3) RETURNING id`,
-        [demoHetuHmac(person.label), `${DEMO_SUBJECT_PREFIX}${person.label}`, person.registeredAt],
-      );
-      const account = await tx.query<{ id: string }>(
-        `INSERT INTO account
-           (identity_id, state, state_changed_at, birth_year, birth_month, gender,
-            home_place, home_shows_area, registered_at)
-         VALUES ($1, $2::account_state, $3, $4, $5, $6::gender, $7, $8, $9) RETURNING id`,
-        [
-          identity.rows[0]?.id,
-          person.state,
-          person.consents[0]?.givenAt ?? null,
-          person.birthYear,
-          person.birthMonth,
-          person.gender,
-          person.home?.place ?? null,
-          person.home?.showsArea ?? false,
-          person.registeredAt,
-        ],
-      );
-      const accountId = account.rows[0]?.id;
-      if (!accountId) throw new Error(`account of ${person.label} not written`);
-
-      for (const consent of person.consents) {
-        await tx.query(
-          `INSERT INTO consent (account_id, kind, version, locale_shown, given_at)
-           VALUES ($1, $2::consent_kind, $3, $4, $5)`,
-          [
-            accountId,
-            consent.kind,
-            consent.olderWording ? OLDER_WORDING : consentVersions[consent.kind],
-            consent.localeShown,
-            consent.givenAt,
-          ],
-        );
-      }
-      if (person.preferences) {
-        for (const [field, value] of [
-          ["seeks", person.preferences.seeks],
-          ["age_window", person.preferences.ageWindow],
-        ] as const) {
-          await tx.query(
-            `INSERT INTO preferences (account_id, field, value, mode, created_at, updated_at)
-             VALUES ($1, $2, $3::jsonb, 'hard', $4, $4)`,
-            [accountId, field, JSON.stringify(value), person.registeredAt],
-          );
-        }
-      }
-      if (person.profile) {
-        // The special-category consent is a consent row (written above with
-        // the others), not a profile column (ADR-019 §4, #204).
-        await tx.query(
-          `INSERT INTO profile
-             (account_id, display_name, bio, bio_preset, fields, prompts, created_at, updated_at)
-           VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $7)`,
-          [
-            accountId,
-            person.profile.displayName,
-            person.profile.bio,
-            person.profile.bioPreset,
-            JSON.stringify(person.profile.fields),
-            JSON.stringify(person.profile.prompts),
-            person.registeredAt,
-          ],
-        );
-      }
-      if (person.fillsTheBar) {
-        await tx.query(
-          `INSERT INTO photo (account_id, key, blurhash, width, height, state, position, created_at)
-           SELECT $1, $2 || n, $3, 800, 1067, 'approved', n, $4
-           FROM generate_series(0, $5::int - 1) n`,
-          [
-            accountId,
-            PLACEHOLDER_PHOTO_PREFIX,
-            PLACEHOLDER_BLURHASH,
-            person.registeredAt,
-            PHOTOS_FOR_COMPLETENESS,
-          ],
-        );
-      }
-    }
+    await insertPeople(tx, people, consentVersions);
     return {
       removed,
       spared,
@@ -322,4 +243,118 @@ export async function writePopulation(
       onboarded: people.filter((person) => person.gender !== null).length,
     };
   });
+}
+
+/**
+ * Add only this load run's people (#686). The driver recognises their account
+ * ids, so a collision must fail the whole run, never adopt an existing row.
+ */
+export async function appendLoadPopulation(
+  db: Queryable,
+  people: readonly SyntheticPerson[],
+  consentVersions: ConsentVersions,
+  accountIds: readonly string[],
+): Promise<void> {
+  if (people.some((person) => !/^demo-load-686-[0-9]{5}$/.test(person.label))) {
+    throw new Error("not a load population label");
+  }
+  if (people.length !== accountIds.length) {
+    throw new Error("expected one account id per load person");
+  }
+  checkPeople(people);
+  await transaction(db, (tx) => insertPeople(tx, people, consentVersions, accountIds));
+}
+
+async function insertPeople(
+  tx: Queryable,
+  people: readonly SyntheticPerson[],
+  consentVersions: ConsentVersions,
+  accountIds?: readonly string[],
+): Promise<void> {
+  for (const [index, person] of people.entries()) {
+    const identity = await tx.query<{ id: string }>(
+      `INSERT INTO identity (hetu_hmac, standing, broker_subject, created_at)
+         VALUES ($1, 'ok', $2, $3) RETURNING id`,
+      [demoHetuHmac(person.label), `${DEMO_SUBJECT_PREFIX}${person.label}`, person.registeredAt],
+    );
+    const account = await tx.query<{ id: string }>(
+      `INSERT INTO account
+           (identity_id, state, state_changed_at, birth_year, birth_month, gender,
+            home_place, home_shows_area, registered_at, id)
+         VALUES ($1, $2::account_state, $3, $4, $5, $6::gender, $7, $8, $9,
+                 ${accountIds ? "$10" : "DEFAULT"}) RETURNING id`,
+      [
+        identity.rows[0]?.id,
+        person.state,
+        person.consents[0]?.givenAt ?? null,
+        person.birthYear,
+        person.birthMonth,
+        person.gender,
+        person.home?.place ?? null,
+        person.home?.showsArea ?? false,
+        person.registeredAt,
+        ...(accountIds ? [accountIds[index]] : []),
+      ],
+    );
+    const accountId = account.rows[0]?.id;
+    if (!accountId) throw new Error(`account of ${person.label} not written`);
+
+    for (const consent of person.consents) {
+      await tx.query(
+        `INSERT INTO consent (account_id, kind, version, locale_shown, given_at)
+           VALUES ($1, $2::consent_kind, $3, $4, $5)`,
+        [
+          accountId,
+          consent.kind,
+          consent.olderWording ? OLDER_WORDING : consentVersions[consent.kind],
+          consent.localeShown,
+          consent.givenAt,
+        ],
+      );
+    }
+    if (person.preferences) {
+      for (const [field, value] of [
+        ["seeks", person.preferences.seeks],
+        ["age_window", person.preferences.ageWindow],
+      ] as const) {
+        await tx.query(
+          `INSERT INTO preferences (account_id, field, value, mode, created_at, updated_at)
+             VALUES ($1, $2, $3::jsonb, 'hard', $4, $4)`,
+          [accountId, field, JSON.stringify(value), person.registeredAt],
+        );
+      }
+    }
+    if (person.profile) {
+      // The special-category consent is a consent row (written above with
+      // the others), not a profile column (ADR-019 §4, #204).
+      await tx.query(
+        `INSERT INTO profile
+             (account_id, display_name, bio, bio_preset, fields, prompts, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $7)`,
+        [
+          accountId,
+          person.profile.displayName,
+          person.profile.bio,
+          person.profile.bioPreset,
+          JSON.stringify(person.profile.fields),
+          JSON.stringify(person.profile.prompts),
+          person.registeredAt,
+        ],
+      );
+    }
+    if (person.fillsTheBar) {
+      await tx.query(
+        `INSERT INTO photo (account_id, key, blurhash, width, height, state, position, created_at)
+           SELECT $1, $2 || n, $3, 800, 1067, 'approved', n, $4
+           FROM generate_series(0, $5::int - 1) n`,
+        [
+          accountId,
+          PLACEHOLDER_PHOTO_PREFIX,
+          PLACEHOLDER_BLURHASH,
+          person.registeredAt,
+          PHOTOS_FOR_COMPLETENESS,
+        ],
+      );
+    }
+  }
 }

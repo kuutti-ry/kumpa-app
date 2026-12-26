@@ -17,6 +17,7 @@ export default defineConfig({
     "demo-stories": "scripts/demo-stories.ts",
     "demo-population": "scripts/demo-population.ts",
     "demo-reset": "scripts/demo-reset.ts",
+    "demo-load": "scripts/demo-load.ts",
   },
   format: ["esm"],
   platform: "node",
