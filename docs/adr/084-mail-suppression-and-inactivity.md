@@ -1,6 +1,6 @@
 # ADR-084: Stop undeliverable mail and offer one reminder
 
-- Status: proposed (#196, built on the maintainer's mail and retention choices of 2026-12-25, pending infrastructure rollout and acceptance)
+- Status: accepted 2026-12-26 (#196, by the maintainer in chat)
 - Date: 2026-12-25
 - Follows: TD-4 (AWS in one region), TD-7 (erasure), TD-18 (reasons for mail), TD-19 (instance roles and parameters), ADR-058, ADR-082 and ADR-083. Amends ADR-007 §§3–4, ADR-043 §§1, 3–7, ADR-068 §5 and ADR-073 §4.
 
@@ -25,7 +25,7 @@ The service can suppress an address across re-registration without retaining its
 
 ## Open
 
-Publish privacy notice `2026-12-1` on the website before merging the corresponding app update (ADR-010 §4). Apply the production role's permissions with the release and verify the production proxy's logging settings before relying on mail there. Acceptance of this record remains with the maintainer.
+No open policy decisions. The maintainer verifies the two [mail feedback alarms](../../infra/README.md#mail) in production after the protected apply and records the result on #196.
 
 ## Alternatives considered
 
@@ -40,3 +40,5 @@ Publish privacy notice `2026-12-1` on the website before merging the correspondi
 - 2026-12-25 (#196). The maintainer chose privacy notice `2026-12-1` and a new acknowledgement. The full notice on the website explains the reminder and suppression. The app links to that version and keeps its existing summary. Acknowledging the notice leaves the reminder switch unchanged.
 - 2026-12-25 (#196). After bootstrap and the staging apply, the staging mailer sent to the SES simulator. The API recorded one permanent bounce and one complaint. A test account's subsequent code requests returned 503 for those addresses and 200 for the automatic reply. The original staging recipient list was restored. The only active event patterns on the regional default bus were the two mail rules.
 - 2026-12-25 (#196). A delivered staging message passed SPF, DKIM and DMARC. The verified `kumpa.fi` signature covered both unsubscribe headers. A synthetic unsubscribe path showed up as a route template in the API log. Neither staging proxy (Caddy or Traefik) logged the marker. CloudFront access logging, WAF logging and request sampling were off.
+- 2026-12-25 (#196). [Website PR #106](https://github.com/kuutti-ry/kumpa-app-site/pull/106) published privacy notice `2026-12-1` before #851 updated the app's link and acknowledgement version (ADR-010 §4). The app's summary stayed unchanged.
+- 2026-12-26 (#196). The maintainer accepted this decision in chat. Checks confirmed the production API role's mail permissions and verified that the production proxy excludes unsubscribe paths from its logs.

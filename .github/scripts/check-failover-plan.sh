@@ -41,7 +41,7 @@ if ! jq -e --arg step "$step" --argjson dispatch "$dispatch" '
   def changes:
     [.resource_changes[] | select(.mode != "data" and .change.actions != ["no-op"])
      | [.address] + .change.actions];
-  # The only prerequisite outside the group is #845. Preserve every
+  # The policy prerequisite is #845. Preserve every
   # existing permission, sender condition and resource except these additions.
   # AWS can reorder policy lists on read. Compare the same entries,
   # including nested condition values, irrespective of list order.
@@ -58,6 +58,19 @@ if ! jq -e --arg step "$step" --argjson dispatch "$dispatch" '
        + [{Sid:"OwnMailFeedback",Effect:"Allow",Action:["sqs:DeleteMessage","sqs:ReceiveMessage"],Resource:$queue}]
        | canonical)) ==
     ($new | .Statement |= canonical);
+  # Only create missing alarms. Require both in the plan even on a retry.
+  def mail_alarms:
+    "module.observability.aws_cloudwatch_metric_alarm.mail_feedback_" as $prefix |
+    ["arn:aws:sns:eu-central-1:438298963814:kuutti-prod-alerts"] as $topic |
+    .resource_changes as $alarms |
+    all(.output_changes[]; .actions == ["no-op"]) and
+    (changes | all(. == [($prefix + "failed"),"create"] or . == [($prefix + "waiting"),"create"])) and
+    all(("failed","waiting"); . as $kind |
+      $alarms | map(select(.mode == "managed" and .address == ($prefix + $kind))) |
+      length == 1 and (.[0].change.after |
+        .alarm_name == ("kuutti-prod-mail-feedback-" + $kind) and .actions_enabled == true and
+        .alarm_actions == $topic and ((.insufficient_data_actions // []) == []) and
+        ((.ok_actions // []) == (if $kind == "waiting" then $topic else [] end))));
   def valid:
     type == "object" and
     (.phase as $phase | ["off","standby","elect","drain","live"] | index($phase) != null) and
@@ -79,6 +92,8 @@ if ! jq -e --arg step "$step" --argjson dispatch "$dispatch" '
         (if $step == "mail" then
            $new.phase == "off" and $old.phase == "off" and
            changes == [["module.compute.aws_iam_role_policy.api","update"]] and mail
+         elif $step == "mail-alarms" then
+           $new.phase == "live" and $old == $new and mail_alarms
          else
            ($step == "configured" or $step == $new.phase) and
            (changes | sort) == (expected($old.phase; $new.phase) | sort)

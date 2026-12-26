@@ -263,7 +263,7 @@ flowchart TB
 73. On 2026-12-25 AWS completed the conversion to Multi-AZ. It reported the secondary in `eu-central-1b` and no pending settings. [Time recovery](../runbooks/incident.md#recovery-trials-for-741) through the same endpoint during the approved failover trial.
 70. The maintainer [set the origin proof](https://github.com/kuutti-ry/kumpa-app/issues/25#issuecomment-8039064076) in both `kuutti-prod-origin-proof` and the SSM parameter `origin-secret` on 2026-12-24 (ADR-066). The API reads it at boot. Until a distribution sends it, `/health` reports `originProof` as `missing` and `trustedProxy` as `traefik`.
 
-The `infra-prod.yml` workflow applies production infrastructure from a `v*` tag after approval in `prod` ([Delivery](delivery.md), part 3). The first apply was `v0.64.8-rehearsal.1` on 2026-10-24 (ADR-049). This view shows [the apply of `v0.147.0-rehearsal.1`](https://github.com/kuutti-ry/kumpa-app/actions/runs/51642179162) on 2026-12-25. Later changes on `main` wait for the next approved tag (ADR-049 §5).
+The `infra-prod.yml` workflow applies production infrastructure from a `v*` tag after approval in `prod` ([Delivery](delivery.md), part 3). The first apply was `v0.64.8-rehearsal.1` on 2026-10-24 (ADR-049). This view shows [the apply of `v0.147.0-rehearsal.1`](https://github.com/kuutti-ry/kumpa-app/actions/runs/51642179162) on 2026-12-25. Later changes on `main` wait for the next approved tag (ADR-049 §5), except for the protected manual API steps and the two mail feedback alarms ([Delivery](delivery.md), step 34).
 
 ## Part 6: the website
 

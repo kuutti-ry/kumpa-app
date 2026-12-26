@@ -3,7 +3,7 @@ name: Infra prod
 # The production apply (#8, ADR-001): on a v* tag, behind the prod
 # environment's reviewer, with kuutti-ci-apply. Kept apart from infra.yml so
 # nothing that runs at release time shares a cache with pull-request runs.
-# A manual run applies only the reviewed API transition on main (#741).
+# A manual run on main applies a reviewed API step (#741) or mail alarms (#196).
 
 on:
   push:
@@ -11,10 +11,10 @@ on:
   workflow_dispatch:
     inputs:
       step:
-        description: Reviewed single-server transition on main
+        description: Reviewed single-server step or mail alarms on main
         type: choice
         required: true
-        options: [mail, standby, elect, drain, "off", live]
+        options: [mail, standby, elect, drain, "off", live, mail-alarms]
 
 run-name: Infra prod · ${{ inputs.step || 'release' }} · ${{ github.sha }}
 
@@ -74,14 +74,24 @@ jobs:
             # Keep unrelated pending production changes for the next release.
             # Dependencies may also appear in a targeted plan. Check the
             # actual actions below, including anything OpenTofu brought in.
-            tofu plan -input=false -no-color -out=plan.bin \
-              -target=module.compute.aws_iam_role_policy.api \
-              -target=module.failover \
-              -target=module.compute.aws_instance.api \
-              -target=module.compute.aws_eip_association.api \
-              -target=module.observability.aws_cloudwatch_metric_alarm.instance_reboot \
-              -target=module.observability.aws_cloudwatch_metric_alarm.instance_status \
-              -target=module.observability.aws_cloudwatch_metric_alarm.instance_credits
+            # Include module.failover for the api_recovery output. Its
+            # resources must remain unchanged during mail-alarms.
+            if [[ "$API_STEP" == mail-alarms ]]; then
+              targets=(
+                -target=module.observability.aws_cloudwatch_metric_alarm.mail_feedback_failed
+                -target=module.observability.aws_cloudwatch_metric_alarm.mail_feedback_waiting
+              )
+            else
+              targets=(
+                -target=module.compute.aws_iam_role_policy.api
+                -target=module.compute.aws_instance.api
+                -target=module.compute.aws_eip_association.api
+                -target=module.observability.aws_cloudwatch_metric_alarm.instance_reboot
+                -target=module.observability.aws_cloudwatch_metric_alarm.instance_status
+                -target=module.observability.aws_cloudwatch_metric_alarm.instance_credits
+              )
+            fi
+            tofu plan -input=false -no-color -out=plan.bin -target=module.failover "${targets[@]}"
             tofu show -json plan.bin | ../../../.github/scripts/check-failover-plan.sh --prod-dispatch
           else
             tofu plan -input=false -no-color -out=plan.bin

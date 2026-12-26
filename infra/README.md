@@ -296,7 +296,7 @@ The same in `infra/envs/prod`. Applies run through CI (#8): plans on every pull 
 | workflow | trigger | role | does |
 |---|---|---|---|
 | `infra.yml` | pull requests and `main` touching `infra/**` | `kuutti-ci-plan` | `fmt` for everything, `validate` and `plan` for `envs/staging` and `envs/prod`; each plan is a sticky comment on the pull request; on `main` it then applies `envs/staging` from the `staging` environment with `kuutti-ci-apply-staging` |
-| `infra-prod.yml` | `v*` tags, or manually on `main` | `kuutti-ci-apply` | applies `envs/prod` after the `prod` reviewer approves. The manual path applies only the reviewed API transition (#741) |
+| `infra-prod.yml` | `v*` tags, or manually on `main` | `kuutti-ci-apply` | applies `envs/prod` after the `prod` reviewer approves. Manual runs allow a reviewed API step (#741) or creation of the two mail alarms (#196) |
 | `infra-oidc.yml` | changes under `infra/**` | `kuutti-ci-plan` | proves the plan role still cannot decrypt a SecureString, nor make any read `ci_plan_deny_data` denies, and that the apply roles may do what `apply-roles.sh` says (Verify, above) |
 | `eas-build.yml` | `main` (fingerprint changed), `v*` tags, by hand | none (GitHub environment `staging` or `prod`) | native builds on EAS: `development` when the fingerprint of `main` differs from the last development build's, `production` on a tag, `preview` and `staging` by hand; links on the pinned builds issue (`apps/mobile/README.md`) |
 | `build.yml` | every push and pull request | none | builds the API image on arm64 and smoke-tests it, in a job that may write nothing; a second job, for `main` and tags alone, holds `packages: write` and pushes that image by its digest as `ghcr.io/kuutti-ry/kuutti-api:<sha>` and `:main` (a pull request's image is built and tested, never pushed, ADR-070; its push is rehearsed against a registry on the runner), and on a tag, after the release gate's own job, retags `main`'s image as `:vX.Y.Z`, by its digest and only on its attestation from `main` at the tag's commit (Build provenance); then it calls `deploy.yml` with the image by its digest (Dokploy, `/health`, then the EAS Update to the environment's channel, #10), `admin-deploy.yml` and, for tags, `release.yml` |
@@ -468,6 +468,16 @@ Then give the address in the app on staging and type the code. The message's `Au
 aws sesv2 send-email --from-email-address noreply@kumpa.fi --destination ToAddresses=<your address> \
   --content 'Simple={Subject={Data=kuutti-mail-check},Body={Text={Data=delivery-check}}}'
 ```
+
+**Production mail alarms without a release (#196).** Select `mail-alarms` in `infra-prod.yml` on `main` when the checked-in and applied API configuration is `live` with `single` capacity. Before approving in `prod`, preview the plan at the run's commit in `envs/prod` with the usual alert email and these targets. Check that any alarm to be created is absent in CloudWatch.
+
+```sh
+tofu plan -target=module.failover \
+  -target=module.observability.aws_cloudwatch_metric_alarm.mail_feedback_failed \
+  -target=module.observability.aws_cloudwatch_metric_alarm.mail_feedback_waiting
+```
+
+Including `module.failover` lets the guard check the `api_recovery` output. The saved plan may only create the two alarms below. Either alarm may already be managed and unchanged. After the run, verify the metrics, enabled actions and `kuutti-prod-alerts` topic in CloudWatch, check the subscription is confirmed and repeat the plan to confirm no changes. The separate `mail` step is for the API policy while recovery is off.
 
 **Suppression and recovery.** The configuration sets [inherit SES's account suppression](https://docs.aws.amazon.com/ses/latest/dg/sending-email-suppression-list-config-level.html) for hard bounces and complaints, including earlier ones. The [EventBridge rule](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-create-pattern-operators.html) matches every complaint or a bounce whose `bounce.bounceType` is `Permanent`. Transient and undetermined bounces, including [automatic replies](https://docs.aws.amazon.com/ses/latest/dg/monitoring-eventbridge.html), leave the address eligible. Each send has one recipient and a `suppression` tag containing the lowercase address's SHA-256 digest. The rule checks the account, region, source, configuration set and event type. Only the digest and event type enter the queue. Only the matching API role may receive and delete them. The API stores only the digest in `mail_suppression`, then acknowledges the message. Replaying a delivery is safe. Erasure keeps the digest and leaves SES's list intact.
 
