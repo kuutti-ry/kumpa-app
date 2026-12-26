@@ -6,8 +6,9 @@
  *   pnpm load:smoke -- --target http://localhost:3000                      the public routes alone
  *   pnpm load:smoke -- --target <api> --sessions <file> --rates 0.5,1,2 [--stage 60]
  *                      [--sockets 28] [--concurrency 16] [--stop-p95 1000] [--confirm-staging]
- *   pnpm load:smoke -- --target <api> --sessions <file of synthetic people> --decide --rates 1,2,4
- *                                              the same, each read of the queue going through its cards
+ *   pnpm load:smoke -- --target <local API> --sessions <file of synthetic people> --decide --rates 1,2,4
+ *   node scripts/load-smoke.ts --target https://api.staging.kuutti.app --confirm-staging \
+ *                      --decide --staging-drivers 300 --rates 0.5,1,2,3,4,6
  *   node scripts/load-smoke.ts --self-test     the command line, the refusals and the sums, and
  *                                              runs against a stand-in on this computer
  *
@@ -29,9 +30,11 @@
  * a like for the first while the day's likes last, a pass for the rest. Every card decided, that
  * account's next read finds none left and walks the pool, so each read of the stage is a walk,
  * which a run that decides nothing makes once a day. A decision writes the person's day, so only
- * synthetic people decide: the sessions file must say that its sessions are theirs, in a line of
- * its own ("# synthetic population", docs/runbooks/capacity.md), which no file of the test
- * persons' sign-ins has.
+ * synthetic people decide. Locally the sessions file must say "# synthetic population". On
+ * staging only --staging-drivers can decide. Each driver gets a fresh access token held in
+ * memory. Only the hashes go to stdout for the separate staging job. The operator confirms
+ * readiness on stdin before the first request. No refresh or sessions file in this mode.
+ * A staging driver may like only this run's accounts and passes all other cards.
  *
  * With --sockets, that many of the chat's sockets (GET /ws, #349) open round the accounts before
  * the first stage and are held, idle, through the run: each signs in with its first frame, sends
@@ -39,7 +42,7 @@
  * read against the contract and counted when outside it, never printed. A socket that does not
  * open, or that the server closes, stops the run.
  *
- * Sessions come from the product's own sign-in, never from a door of the load's: a file of refresh
+ * For the other runs, sessions come from the product's own sign-in: a file of refresh
  * tokens, one a line, under a `# target <origin>` line naming the API they belong to, made by
  * signing test persons in by hand (capacity.md). Each is rotated once at the start and written back
  * at once, so the file serves the next milestone too; one the API refuses is commented out, not
@@ -55,7 +58,7 @@
  *   spends the API's time (its address limit counts each viewer since ADR-066).
  * - The sessions file is refused inside any git work tree, readable by others, with a token twice,
  *   or naming another API than the target: an unknown token and a revoked one get the same 401.
- *   --decide is refused with a file that does not say its people are synthetic.
+ *   --decide refuses all files on staging and any unmarked file locally.
  * - Hard caps no flag passes: 50 visits a second, 8 stages, 10 minutes, 64 requests in flight,
  *   50 sessions, or 400 of synthetic people, 60 thumbnail URLs per account (a tenth of the day's
  *   budget), 10 s a request, 200 sockets and 4 an account (the API holds 5 and closes the oldest
@@ -103,7 +106,9 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import type { Duplex } from "node:stream";
+import { createInterface } from "node:readline";
+import { type Duplex, Readable } from "node:stream";
+import { loadAccountIds } from "../apps/api/scripts/demo/load-accounts.ts";
 // By path: the root is no workspace of @kuutti/schema. The contracts are the API's (ADR-003).
 import { ClientFrame, ServerFrame } from "../packages/schema/src/chat-frames.ts";
 import { ErrorResponse } from "../packages/schema/src/errors.ts";
@@ -143,6 +148,7 @@ const CAP = {
   synthetic: 400,
 } as const;
 const NUMBERS = {
+  "--staging-drivers": { min: 50, max: CAP.synthetic, fallback: 0 },
   "--stage": { min: 10, max: 300, fallback: 60 },
   "--concurrency": { min: 1, max: 64, fallback: 16 },
   "--stop-p95": { min: 50, max: 10_000, fallback: 1000 },
@@ -204,6 +210,7 @@ type Options = {
   target: URL;
   kind: Kind;
   sessions?: string;
+  stagingDrivers?: number;
   rates: number[];
   stageSeconds: number;
   concurrency: number;
@@ -213,7 +220,7 @@ type Options = {
   /** Each read of the queue goes on through its cards (#686); synthetic people only. */
   decide: boolean;
 };
-type Io = { log: (line: string) => void };
+type Io = { log: (line: string) => void; hash: (line: string) => void; input: Readable };
 
 type Route = {
   name: string;
@@ -259,9 +266,17 @@ type Account = {
 };
 /**
  * What a stage decided (--decide): the reads that answered with a queue, those of them with no
- * card (the queue at its end), the cards decided, the likes among them, and the reads skipped.
+ * card (the queue at its end), the cards decided, the likes among them, the reads skipped and
+ * any likes withheld from people outside a staging run.
  */
-type Decided = { pages: number; ended: number; cards: number; likes: number; skipped: number };
+type Decided = {
+  pages: number;
+  ended: number;
+  cards: number;
+  likes: number;
+  skipped: number;
+  prevented?: number;
+};
 /** Why the run stopped sending: a guard (2, no measurement) or the server's errors (0, a bend). */
 type Stop = { why: string; status: 2 } | { status: 0 };
 /** The chat's sockets of a run: how many were asked, how many are open, and their stray frames. */
@@ -277,6 +292,8 @@ type Sockets = {
 type Run = {
   base: URL;
   accounts: Account[];
+  /** Only the fixture accounts for this particular run may act or receive a like on staging. */
+  stagingAccounts?: ReadonlySet<string>;
   sockets: Sockets;
   thumbEvery: number;
   queueEvery: number;
@@ -327,7 +344,12 @@ try {
   console.error(`load-smoke: ${(error as Error).message}`);
   process.exit(1);
 }
-process.exit(await execute(options, { log: (line) => console.log(line) }));
+// In the staging handoff stdout contains only the lines the operator copies to the job.
+process.exitCode = await execute(options, {
+  log: options.stagingDrivers ? console.error : console.log,
+  hash: console.log,
+  input: process.stdin,
+});
 
 /**
  * The command line, every refusal it can make without asking anybody (the house rule of #235: a
@@ -360,7 +382,7 @@ function parseArgs(argv: string[], env: Record<string, string | undefined>): Opt
     if (flag !== "--target" && flag !== "--sessions" && flag !== "--rates" && !(flag in NUMBERS)) {
       if (!flag.startsWith("-")) {
         throw new Error(
-          "unexpected argument: every option is named (--target, --sessions, --rates, --stage, --sockets, --concurrency, --stop-p95, --decide, --confirm-staging)",
+          "unexpected argument: every option is named (--target, --sessions, --staging-drivers, --rates, --stage, --sockets, --concurrency, --stop-p95, --decide, --confirm-staging)",
         );
       }
       throw new Error(`unknown option ${flag}`);
@@ -437,16 +459,33 @@ function parseArgs(argv: string[], env: Record<string, string | undefined>): Opt
     );
   }
   const sockets = whole("--sockets");
-  if (sockets > 0 && !values.has("--sessions")) {
+  const stagingDrivers = whole("--staging-drivers");
+  if (stagingDrivers) {
+    if (kind !== "staging" || !decide) {
+      throw new Error("--staging-drivers requires staging, --confirm-staging and --decide");
+    }
+    if (values.has("--sessions")) {
+      throw new Error("--staging-drivers cannot be combined with --sessions");
+    }
+    if (queueInterval(Math.max(...rates), stagingDrivers, true) !== 1) {
+      throw new Error(
+        "--staging-drivers needs 50 accounts per visit a second at the highest rate to read a page every visit",
+      );
+    }
+  } else if (kind === "staging" && decide) {
+    throw new Error("on staging --decide requires --staging-drivers");
+  }
+  if (sockets > 0 && !values.has("--sessions") && !stagingDrivers) {
     throw new Error("--sockets needs --sessions: a socket signs in with a session's access token");
   }
-  if (decide && !values.has("--sessions")) {
+  if (decide && !values.has("--sessions") && !stagingDrivers) {
     throw new Error("--decide needs --sessions: a card is decided by the person it was served to");
   }
   return {
     target,
     kind,
     sessions: values.get("--sessions"),
+    stagingDrivers,
     rates,
     stageSeconds,
     concurrency: whole("--concurrency"),
@@ -488,6 +527,18 @@ function percentile(values: readonly number[], p: number): number | null {
   return sorted[rank - 1] ?? null;
 }
 
+/** How often a visit may read the queue under the alarms at the highest requested rate. */
+function queueInterval(top: number, accounts: number, decide: boolean): number {
+  const each = accounts === 0 ? 0 : top / accounts;
+  const byReads = (each * 60) / (PLAN_SHARE * QUEUE_READS_ALARM);
+  const byCards = decide
+    ? (each * CARDS_ALARM.seconds * QUEUE_PAGE) / (PLAN_SHARE * CARDS_ALARM.cards)
+    : 0;
+  // Less a hair before rounding up, as percentile does: three accounts at 2.1 visits a second
+  // are one visit in exactly 35, which binary arithmetic puts at 35.00000000000001.
+  return Math.max(1, Math.ceil(Math.max(byReads, byCards) - 1e-9));
+}
+
 /**
  * What the budgets allow (ADR-026 §1, §2, §5), the plan taking PLAN_SHARE of each window: the
  * address's counts the public requests and holds a signed-in one until it is answered, so the
@@ -515,15 +566,7 @@ function planOf(
     accounts === 0 || photosMax === 0
       ? 1
       : Math.max(1, Math.ceil(((visits / accounts) * photosMax) / URLS_PER_ACCOUNT));
-  // An account's visits a second at the top rate, against what each alarm lets it read.
-  const each = accounts === 0 ? 0 : top / accounts;
-  const byReads = (each * 60) / (PLAN_SHARE * QUEUE_READS_ALARM);
-  const byCards = options.decide
-    ? (each * CARDS_ALARM.seconds * QUEUE_PAGE) / (PLAN_SHARE * CARDS_ALARM.cards)
-    : 0;
-  // Less a hair before rounding up, as percentile does: three accounts at 2.1 visits a second
-  // are one visit in exactly 35, which binary arithmetic puts at 35.00000000000001.
-  const queueEvery = Math.max(1, Math.ceil(Math.max(byReads, byCards) - 1e-9));
+  const queueEvery = queueInterval(top, accounts, options.decide ?? false);
   const publicPerVisit = 1 / EXCHANGE_EVERY;
   // The queue's read, with a decision a card where the run decides; then the photos screen, which
   // reads the list again and asks a URL a photo.
@@ -863,6 +906,10 @@ async function decidePage(run: Run, account: Account, token: string | undefined)
       });
     for (const [nth, position] of page.positions.entries()) {
       let like = nth === 0 && page.likesLeft > 0 && !account.passing;
+      if (like && run.stagingAccounts && !firstCardInRun(read, run.stagingAccounts)) {
+        run.decided.prevented = (run.decided.prevented ?? 0) + 1;
+        like = false;
+      }
       let answer = await decide(position, like ? "like" : "pass");
       if (answer === null && like && !run.stop) {
         account.passing = true;
@@ -876,6 +923,13 @@ async function decidePage(run: Run, account: Account, token: string | undefined)
   } finally {
     account.deciding = false;
   }
+}
+
+/** A missing or unfamiliar id is a pass. No part of the card is kept. */
+function firstCardInRun(json: unknown, accounts: ReadonlySet<string>): boolean {
+  const first = (json as { entries?: { card?: { accountId?: unknown } }[] } | null)?.entries?.[0];
+  const id = first?.card?.accountId;
+  return typeof id === "string" && accounts.has(id);
 }
 
 /**
@@ -959,8 +1013,13 @@ async function openSockets(run: Run, concurrency: number): Promise<void> {
       batch.map((nth) => holdSocket(run, url, tokenOf(nth), nth + 1)),
     );
     const failure = failures.find((why) => why !== null);
-    if (failure && run.stop?.status !== 2) run.stop = { why: failure, status: 2 };
+    if (failure) stopForSocket(run, failure);
   }
+}
+
+/** A socket can close while another is opening. Keep the first guard that stopped the run. */
+function stopForSocket(run: Run, why: string): void {
+  if (run.stop?.status !== 2) run.stop = { why, status: 2 };
 }
 
 /**
@@ -990,9 +1049,7 @@ function holdSocket(run: Run, url: URL, token: string, nth: number): Promise<str
         return;
       }
       sockets.open -= 1;
-      if (run.stop?.status !== 2) {
-        run.stop = { why: `${name} was lost during the run: ${why}`, status: 2 };
-      }
+      stopForSocket(run, `${name} was lost during the run: ${why}`);
     };
     const timer = setTimeout(
       () => end(`no ready within ${REQUEST_TIMEOUT_MS / 1000} s`),
@@ -1176,20 +1233,39 @@ function writeSessions(file: string, lines: string[]): void {
   }
 }
 
+/** A staging fixture can store the hash, but the bearer itself stays in this process. */
+async function stagingAccess(
+  count: number,
+  io: Io,
+): Promise<{ tokens: string[]; accounts: Set<string> } | null> {
+  const tokens = Array.from({ length: count }, () => randomBytes(32).toString("base64url"));
+  const hashes = tokens.map((token) => createHash("sha256").update(token).digest("hex"));
+  const accounts = new Set(loadAccountIds(hashes));
+  for (const hash of hashes) io.hash(hash);
+  io.log("After staging confirms the drivers, type ready and press Enter.");
+  const reader = createInterface({ input: io.input, terminal: false, crlfDelay: Infinity });
+  try {
+    for await (const line of reader) return line === "ready" ? { tokens, accounts } : null;
+  } catch {
+    // A closed or broken input cannot confirm the handoff.
+    return null;
+  } finally {
+    reader.close();
+  }
+  return null;
+}
+
 /**
  * Every session rotated once, the new refresh token written back before the next is asked for;
- * one the API refuses is commented out with the day, not deleted. Then grouped by account, whose
- * budget its sessions share (ADR-026 §1). The account ids stay in this function's map.
+ * one the API refuses is commented out with the day, not deleted.
  */
-async function openSessions(
+async function refreshSessions(
   base: URL,
   file: string,
   read: Sessions,
   io: Io,
   now: Date,
-): Promise<
-  { accounts: Account[]; sessions: number; personLimit: number; photosMax: number } | string
-> {
+): Promise<string[] | string> {
   const live: string[] = [];
   for (const { line, token } of read.tokens) {
     const answer = await ask(base, "/auth/refresh", {
@@ -1214,11 +1290,40 @@ async function openSessions(
     live.push(tokens.data.accessToken);
   }
   if (live.length === 0) return "no session in the file is live: sign the test persons in again";
+  return live;
+}
 
+/** A few signed-in probes at once on staging. Finish a batch before issuing the next. */
+async function* probes(base: URL, path: string, tokens: string[], width: number) {
+  for (let i = 0; i < tokens.length; i += width) {
+    const batch = tokens.slice(i, i + width);
+    yield* await Promise.all(
+      batch.map(async (token) => ({ token, answer: await ask(base, path, { token }) })),
+    );
+  }
+}
+
+/** Group sessions by account, whose budget they share (ADR-026 §1). Account ids stay in this map. */
+async function inspectSessions(
+  base: URL,
+  live: string[],
+  io: Io,
+  width: number,
+  stagingAccounts?: ReadonlySet<string>,
+): Promise<
+  | {
+      accounts: Account[];
+      sessions: number;
+      personLimit: number;
+      photosMax: number;
+      expiresAt: number;
+    }
+  | string
+> {
   const byAccount = new Map<string, Account>();
   let personLimit = Number.POSITIVE_INFINITY;
-  for (const access of live) {
-    const answer = await ask(base, "/auth/session", { token: access });
+  let expiresAt = Number.POSITIVE_INFINITY;
+  for await (const { token: access, answer } of probes(base, "/auth/session", live, width)) {
     if (typeof answer === "string") return `/auth/session: ${answer}`;
     const session = SessionResponse.safeParse(answer.json);
     const budget = budgetOf(answer.headers);
@@ -1226,6 +1331,13 @@ async function openSessions(
       return `/auth/session answered ${answer.status} ${codeOf(answer.json)}`;
     }
     if (!budget) return "/auth/session sent no RateLimit-Limit: a budget unseen cannot be kept";
+    if (stagingAccounts) {
+      if (!stagingAccounts.has(session.data.accountId)) {
+        return "a staging driver is outside this run's population";
+      }
+      // The staging job sets both expiries to the same instant, fifteen minutes from issue.
+      expiresAt = Math.min(expiresAt, Date.parse(session.data.refreshExpiresAt));
+    }
     personLimit = Math.min(personLimit, budget.limit);
     const account = byAccount.get(session.data.accountId) ?? {
       access: [],
@@ -1240,20 +1352,30 @@ async function openSessions(
   }
 
   const accounts = [...byAccount.values()];
+  if (stagingAccounts && accounts.length !== live.length) {
+    return "staging drivers must each have a distinct account";
+  }
   let photosMax = 0;
-  for (const account of accounts) {
-    const answer = await ask(base, "/photos", { token: account.access[0] });
+  const firstTokens = accounts.map((account) => account.access[0] ?? "");
+  for await (const { answer } of probes(base, "/photos", firstTokens, width)) {
     if (typeof answer === "string") return `/photos: ${answer}`;
     const list = PhotoList.safeParse(answer.json);
     if (answer.status !== 200 || !list.success) {
       return `/photos answered ${answer.status} ${codeOf(answer.json)}`;
+    }
+    if (
+      stagingAccounts &&
+      (list.data.photos.length !== 2 ||
+        list.data.photos.some((photo) => photo.state !== "approved"))
+    ) {
+      return "each staging driver must have exactly two approved photos";
     }
     photosMax = Math.max(photosMax, list.data.photos.length);
   }
   io.log(
     `load-smoke: ${live.length} session${live.length === 1 ? "" : "s"} of ${accounts.length} account${accounts.length === 1 ? "" : "s"}, each account's budget ${personLimit} a minute, up to ${photosMax} photos each`,
   );
-  return { accounts, sessions: live.length, personLimit, photosMax };
+  return { accounts, sessions: live.length, personLimit, photosMax, expiresAt };
 }
 
 /** The whole run: 0 when it ran (bent or not), 1 when refused before any load, 2 when a guard stopped it. */
@@ -1268,11 +1390,15 @@ async function execute(options: Options, io: Io, now: Date = new Date()): Promis
   // Before anybody is asked anything: the file is the run's own.
   const read = options.sessions === undefined ? null : readSessions(options.sessions, base);
   if (typeof read === "string") return refuse(read);
-  if (options.decide && !read?.synthetic) {
+  if (options.decide && !options.stagingDrivers && !read?.synthetic) {
     return refuse(
       `--decide is for synthetic people alone, and ${options.sessions} does not say its sessions are theirs: a decision writes the person's day, which for a test person is what the demo shows. A file of synthetic people says so in a line of its own, "${SYNTHETIC_LINE}" (docs/runbooks/capacity.md)`,
     );
   }
+
+  const staging = options.stagingDrivers ? await stagingAccess(options.stagingDrivers, io) : null;
+  if (options.stagingDrivers && !staging)
+    return refuse("staging drivers not confirmed, no requests sent");
 
   const health = await ask(base, "/health");
   if (typeof health === "string") return refuse(`nothing answers at ${host} (${health})`);
@@ -1306,14 +1432,22 @@ async function execute(options: Options, io: Io, now: Date = new Date()): Promis
     );
   }
 
-  let people: Awaited<ReturnType<typeof openSessions>> = {
+  let people: Awaited<ReturnType<typeof inspectSessions>> = {
     accounts: [],
     sessions: 0,
     personLimit: 0,
     photosMax: 0,
+    expiresAt: Number.POSITIVE_INFINITY,
   };
+  let live = staging?.tokens;
   if (read && options.sessions) {
-    people = await openSessions(base, options.sessions, read, io, now);
+    const refreshed = await refreshSessions(base, options.sessions, read, io, now);
+    if (typeof refreshed === "string") return refuse(refreshed);
+    live = refreshed;
+  }
+  if (live) {
+    const width = staging ? Math.min(options.concurrency, 4) : 1;
+    people = await inspectSessions(base, live, io, width, staging?.accounts);
     if (typeof people === "string") return refuse(people);
   } else {
     io.log("load-smoke: no sessions: the public part of each visit alone");
@@ -1347,9 +1481,18 @@ async function execute(options: Options, io: Io, now: Date = new Date()): Promis
     );
   }
 
+  if (
+    staging &&
+    !(people.expiresAt > Date.now() + (options.stageSeconds * options.rates.length + 30) * 1000)
+  ) {
+    return refuse(
+      "staging sessions need time for all stages plus 30 seconds; clean up and start a fresh run",
+    );
+  }
   const run: Run = {
     base,
     accounts: people.accounts,
+    stagingAccounts: staging?.accounts,
     sockets: { asked: options.sockets, open: 0, outside: 0, all: [], closing: false },
     thumbEvery: plan.thumbEvery,
     queueEvery: plan.queueEvery,
@@ -1400,6 +1543,11 @@ async function execute(options: Options, io: Io, now: Date = new Date()): Promis
         io.log(
           `  decided: ${pages} pages, ${perSecond(result.pagesPerSecond)} a second, the read's p95 ${ms(result.queueP95)}; ${cards} cards, ${likes} of them likes${ended > 0 ? `; ${ended} pages had no card, the queue at its end` : ""}${skipped > 0 ? `; ${skipped} reads skipped, the account's last page still being decided` : ""}`,
         );
+        if (result.decided.prevented) {
+          io.log(
+            `  passed instead of liking: ${result.decided.prevented} first cards outside this run or without an account id`,
+          );
+        }
       }
       if (result.byRoute.length > 0) io.log(`  p95 by route: ${result.byRoute.join(", ")}`);
       if (result.problems.length > 0) io.log(`  not as expected: ${result.problems.join(", ")}`);
@@ -1474,7 +1622,7 @@ async function selfTest(): Promise<never> {
   const outcome = (argv: string[], env: Record<string, string> = {}) => {
     try {
       const o = parseArgs(argv, env);
-      return `${o.kind} ${o.target.origin} ${o.rates.join(",")} ${o.stageSeconds} ${o.concurrency} ${o.stopP95} ${o.sessions ?? "-"} ${o.sockets}${o.decide ? " decide" : ""}`;
+      return `${o.kind} ${o.target.origin} ${o.rates.join(",")} ${o.stageSeconds} ${o.concurrency} ${o.stopP95} ${o.sessions ?? "-"} ${o.sockets}${o.decide ? " decide" : ""}${o.stagingDrivers ? ` drivers ${o.stagingDrivers}` : ""}`;
     } catch (error) {
       return (error as Error).message;
     }
@@ -1488,6 +1636,11 @@ async function selfTest(): Promise<never> {
     "staging is the demo, and its address limit is the team's phones' too: add --confirm-staging once the run is announced (docs/runbooks/capacity.md)";
   const rates = (what: string) =>
     `--rates wants visits a second, each above 0 and at most 50, not ${what}`;
+  const staging = ["--target", STAGING, "--confirm-staging"];
+  const drivers = [...staging, "--decide", "--staging-drivers"];
+  const driverFlags = "--staging-drivers requires staging, --confirm-staging and --decide";
+  const driverRate =
+    "--staging-drivers needs 50 accounts per visit a second at the highest rate to read a page every visit";
   const lines: Array<[string[], string, Record<string, string>?]> = [
     [[], `--target is required: http://localhost:3000, or ${STAGING} with --confirm-staging`],
     [["--target", local], `local ${local} 0.5 60 16 1000 - 0`],
@@ -1599,10 +1752,29 @@ async function selfTest(): Promise<never> {
     ],
     [["--target", local, "--sessions", "s", "--decide=yes"], "--decide takes no value"],
     [["--target", local, "--sessions", "s", "--decide", "--decide"], "--decide is given twice"],
+    [[...drivers, "50", "--rates=1"], `staging ${STAGING} 1 60 16 1000 - 0 decide drivers 50`],
+    [
+      [...drivers, "400", "--rates=1,8"],
+      `staging ${STAGING} 1,8 60 16 1000 - 0 decide drivers 400`,
+    ],
+    [drivers, "--staging-drivers takes a value"],
+    [[...drivers, "300", "--staging-drivers=300"], "--staging-drivers is given twice"],
+    ...["49", "401", "50.5", "many"].map((count): [string[], string] => [
+      [...drivers, count],
+      `--staging-drivers wants a whole number from 50 to 400, not ${count}`,
+    ]),
+    [["--target", STAGING, "--decide", "--staging-drivers=50"], confirm],
+    [["--target", local, "--decide", "--staging-drivers=50"], driverFlags],
+    [[...staging, "--staging-drivers=50"], driverFlags],
+    [[...staging, "--decide"], "on staging --decide requires --staging-drivers"],
+    [[...staging, "--decide", "--sessions=s"], "on staging --decide requires --staging-drivers"],
+    [[...drivers, "300", "--sessions=s"], "--staging-drivers cannot be combined with --sessions"],
+    [[...drivers, "299", "--rates=6,1"], driverRate],
+    [[...drivers, "400", "--rates=12"], driverRate],
     [["--target", local, "--verbose=1"], "unknown option --verbose"],
     [
       ["--target", local, "extra"],
-      "unexpected argument: every option is named (--target, --sessions, --rates, --stage, --sockets, --concurrency, --stop-p95, --decide, --confirm-staging)",
+      "unexpected argument: every option is named (--target, --sessions, --staging-drivers, --rates, --stage, --sockets, --concurrency, --stop-p95, --decide, --confirm-staging)",
     ],
     [
       ["--target", local],
@@ -2156,6 +2328,8 @@ async function standInRuns(
     target: URL,
     sessions: string | undefined,
     over: Partial<Options> = {},
+    input = Readable.from([]),
+    hash: Io["hash"] = () => expect("unexpected staging handoff", true, false),
   ): Promise<{ status: number; out: string[]; printed: string }> => {
     runs += 1;
     const out: string[] = [];
@@ -2172,7 +2346,7 @@ async function standInRuns(
         decide: false,
         ...over,
       },
-      { log: (line) => out.push(line) },
+      { log: (line) => out.push(line), hash, input },
     );
     return { status, out, printed: out.join("\n") };
   };
@@ -2852,6 +3026,160 @@ async function standInRuns(
     await persona.close();
     expect("what --decide without the line asked", persona.seen, []);
 
+    // The operator copies hashes only. The stand-in accepts a bearer only when it matches one.
+    const stagingRun = async (
+      input: Readable,
+      behaviour: Parameters<typeof standIn>[1] = {},
+      actors: "distinct" | "duplicate" | "outside" = "distinct",
+    ) => {
+      const drivers = new Map<string, string>();
+      let population: string[] = [];
+      const api = await standIn([], { candidate: () => population.at(-1), ...behaviour, drivers });
+      const hashes: string[] = [];
+      const run = await drive(
+        api.url,
+        undefined,
+        { kind: "staging", stagingDrivers: 50, rates: [1], decide: true },
+        input,
+        (hash) => {
+          hashes.push(hash);
+          if (hashes.length !== 50) return;
+          population = loadAccountIds(hashes);
+          for (const [i, digest] of hashes.entries()) {
+            const id = population[actors === "duplicate" ? 0 : i];
+            if (id) drivers.set(digest, actors === "outside" && i === 49 ? api.accountId : id);
+          }
+        },
+      );
+      await api.close();
+      expect(
+        "only distinct SHA-256 digests on stdout",
+        [hashes.length, drivers.size, hashes.every((hash) => /^[0-9a-f]{64}$/.test(hash))],
+        [50, 50, true],
+      );
+      const sensitive = [
+        ...api.access,
+        api.accountId,
+        ...population,
+        ...api.photoIds,
+        ...hashes,
+        STRAY,
+      ];
+      expect(
+        "no staging token, id or digest in the report",
+        sensitive.some((value) => run.printed.includes(value)),
+        false,
+      );
+      expect("no staging refresh", times(api.seen, "POST /auth/refresh"), 0);
+      return { ...run, seen: api.seen, accessCount: api.access.size, decisions: api.queue.decided };
+    };
+    const ready = () => Readable.from(["ready\n"]);
+    const staged = await stagingRun(ready());
+    expect(
+      "staging drivers are all checked before a complete page is decided",
+      [
+        staged.status,
+        staged.out[0],
+        staged.accessCount,
+        staged.seen.slice(0, 2),
+        times(staged.seen, "GET /auth/session"),
+        times(staged.seen, "GET /photos"),
+        times(staged.seen, ROUTES.queue.name),
+        times(staged.seen, ROUTES.decision.name),
+        staged.printed.includes("| staging | 50 · 50 · 60000 | 1 in 1 · 2.00 | 1 in 1 ·"),
+      ],
+      [
+        0,
+        "After staging confirms the drivers, type ready and press Enter.",
+        50,
+        ["GET /health", "GET /openapi.json"],
+        50,
+        52,
+        1,
+        10,
+        true,
+      ],
+    );
+    expect("only the first staging card gets a like", staged.decisions, [
+      "1 like",
+      ...passes(2, 10),
+    ]);
+    for (const candidate of [() => undefined, () => randomUUID()]) {
+      const protectedCard = await stagingRun(ready(), { candidate });
+      expect(
+        "a staging card without a known fixture id gets a pass",
+        [
+          protectedCard.status,
+          protectedCard.decisions,
+          protectedCard.printed.includes("passed instead of liking: 1 "),
+        ],
+        [0, passes(1, 10), true],
+      );
+    }
+    const brokenInput = Readable.from(
+      (async function* () {
+        yield "rea";
+        throw new Error("read failed");
+      })(),
+    );
+    for (const input of [Readable.from([]), Readable.from(["no\nready\n"]), brokenInput]) {
+      const refused = await stagingRun(input);
+      expect("no confirmation, no traffic", [refused.status, refused.seen], [1, []]);
+    }
+    const degraded = await stagingRun(ready(), { production: true });
+    expect(
+      "no bearer without the contract",
+      [degraded.status, degraded.seen],
+      [1, ["GET /health", "GET /openapi.json"]],
+    );
+    const endedDriver = await stagingRun(ready(), {
+      twist: (route, n) =>
+        route === "GET /auth/session" && n === 49
+          ? { status: 401, code: "session_expired" }
+          : undefined,
+    });
+    expect(
+      "one expired staging driver refuses the entire run",
+      [endedDriver.status, endedDriver.out.at(-1), endedDriver.seen.at(-1)],
+      [1, "load-smoke: /auth/session answered 401 session_expired", "GET /auth/session"],
+    );
+    const duplicate = await stagingRun(ready(), {}, "duplicate");
+    expect(
+      "duplicate staging accounts refused",
+      [duplicate.status, duplicate.out.at(-1), duplicate.seen.at(-1)],
+      [1, "load-smoke: staging drivers must each have a distinct account", "GET /auth/session"],
+    );
+    const outside = await stagingRun(ready(), {}, "outside");
+    expect(
+      "even one staging driver outside the run is refused",
+      [outside.status, outside.out.at(-1), outside.seen.at(-1)],
+      [1, "load-smoke: a staging driver is outside this run's population", "GET /auth/session"],
+    );
+    for (const photoIssue of ["missing", "pending"] as const) {
+      const incomplete = await stagingRun(ready(), { photoIssue });
+      expect(
+        `staging drivers with a ${photoIssue} photo refused`,
+        [incomplete.status, incomplete.out.at(-1), incomplete.seen.at(-1)],
+        [1, "load-smoke: each staging driver must have exactly two approved photos", "GET /photos"],
+      );
+    }
+    const tight = await stagingRun(ready(), { twist: () => ({ limit: 10, remaining: 9 }) });
+    expect(
+      "staging still checks its plan",
+      [tight.status, tight.seen.at(-1)],
+      [1, "GET /ponds/counter"],
+    );
+    const stale = await stagingRun(ready(), { shortSession: true });
+    expect(
+      "even one driver too close to expiry prevents the first visit",
+      [stale.status, stale.out.at(-1), stale.seen.at(-1)],
+      [
+        1,
+        "load-smoke: staging sessions need time for all stages plus 30 seconds; clean up and start a fresh run",
+        "GET /ponds/counter",
+      ],
+    );
+
     // Four hundred synthetic people at most, fifty of anybody else.
     const caps = await standIn([]);
     const fileOf = (count: number, ...first: string[]) =>
@@ -3028,6 +3356,11 @@ async function standIn(
   refreshTokens: string[],
   behaviour: {
     production?: boolean;
+    /** A staging job receives the access hashes only, one for each synthetic account. */
+    drivers?: Map<string, string>;
+    candidate?: () => string | undefined;
+    shortSession?: boolean;
+    photoIssue?: "missing" | "pending";
     twist?: (route: string, nth: number) => Twist | undefined;
     socket?: SocketTwist;
     /** Its queue: how many people the pool holds (no end by default), the day's likes, or none. */
@@ -3042,12 +3375,13 @@ async function standIn(
     blurhash: "LEHV6nWB",
     width: 1600,
     height: 1200,
-    state: "approved",
+    state: behaviour.photoIssue === "pending" && position === 1 ? "pending" : "approved",
     rejectionReason: null,
     appealable: false,
     position,
     createdAt: "2026-10-01T00:00:00.000Z",
   }));
+  if (behaviour.photoIssue === "missing") photos.pop();
   const later = "2026-12-31T00:00:00.000Z";
   // The one account's day: the places served and not yet decided, and what was decided, in order.
   const queue = {
@@ -3124,14 +3458,19 @@ async function standIn(
         refreshExpiresAt: later,
       });
     }
+    const driver = behaviour.drivers?.get(createHash("sha256").update(bearer).digest("hex"));
+    if (driver && /^[a-zA-Z0-9_-]{43}$/.test(bearer)) access.add(bearer);
     if (!access.has(bearer)) return refused(401, "unauthenticated");
     if (route === "GET /auth/session") {
+      const short = behaviour.shortSession && seen.indexOf(route) === seen.length - 1;
       return answer(200, {
         sessionId: randomUUID(),
-        accountId,
+        accountId: driver ?? accountId,
         platform: "ios",
         createdAt: later,
-        refreshExpiresAt: later,
+        refreshExpiresAt: driver
+          ? new Date(Date.now() + (short ? 10 : 900) * 1000).toISOString()
+          : later,
       });
     }
     if (route === "GET /photos")
@@ -3158,7 +3497,7 @@ async function standIn(
       // A card as far as a run reads one, its place; the name is there to be found in no output.
       const entries = queue.undecided.map((position) => ({
         position,
-        card: { displayName: STRAY },
+        card: { displayName: STRAY, accountId: behaviour.candidate?.() },
       }));
       return answer(200, { day: queue.day, entries, ...budgets() });
     }

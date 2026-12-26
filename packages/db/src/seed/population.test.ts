@@ -27,6 +27,7 @@ import {
 } from "./population.ts";
 import { createRandom } from "./rng.ts";
 import {
+  appendLoadPopulation,
   DEMO_SUBJECT_PREFIX,
   demoHetuHmac,
   PLACEHOLDER_PHOTO_PREFIX,
@@ -842,6 +843,75 @@ describe("writing the population", () => {
           "SELECT account_id, invitation_id FROM notice WHERE kind = 'invitation_counted'",
         );
         expect(notices).toEqual([{ account_id: kept.id, invitation_id: between }]);
+      } finally {
+        await pool.end();
+      }
+    });
+  });
+
+  it("adds the load accounts by id alongside the demo and rolls back every collision", async () => {
+    await withTemporaryDatabase(async (url) => {
+      const pool = createPool({ connectionString: url });
+      const people = async () =>
+        (
+          await pool.query<{ label: string; id: string }>(
+            `SELECT i.broker_subject AS label, a.id FROM identity i
+           LEFT JOIN account a ON a.identity_id = i.id ORDER BY i.broker_subject`,
+          )
+        ).rows;
+      try {
+        await migrate(pool, MIGRATIONS);
+        const [person] = generatePopulation({ size: 1, homes: HOMES });
+        if (!person) throw new Error("nobody generated");
+        await writePopulation(pool, [person], VERSIONS);
+        const [demo] = await people();
+        if (!demo) throw new Error("demo missing");
+        const first = { ...person, label: "demo-load-686-00001", fillsTheBar: true };
+        const last = { ...person, label: "demo-load-686-10000", fillsTheBar: false };
+        const a = "00000000-0000-4000-8000-000000000001";
+        const b = "00000000-0000-4000-8000-000000000002";
+
+        for (const label of [
+          person.label,
+          "demo-load-686-0001",
+          "demo-load-686-100000",
+          "demo-load-686-0012a",
+        ]) {
+          await expect(
+            appendLoadPopulation(pool, [{ ...first, label }], VERSIONS, [a]),
+          ).rejects.toThrow("not a load population label");
+        }
+        await expect(appendLoadPopulation(pool, [first], VERSIONS, [])).rejects.toThrow(
+          "one account id",
+        );
+        await expect(
+          appendLoadPopulation(pool, [{ ...first, home: null }], VERSIONS, [a]),
+        ).rejects.toThrow("has no home");
+        await expect(appendLoadPopulation(pool, [first], VERSIONS, ["bad"])).rejects.toMatchObject({
+          code: "22P02",
+        });
+        await expect(
+          appendLoadPopulation(pool, [first, last], VERSIONS, [a, demo.id]),
+        ).rejects.toMatchObject({ code: "23505" });
+        await expect(
+          appendLoadPopulation(pool, [first, first], VERSIONS, [a, b]),
+        ).rejects.toMatchObject({ code: "23505" });
+        expect(await people()).toEqual([demo]);
+
+        await appendLoadPopulation(pool, [first, last], VERSIONS, [a, b]);
+        expect(await people()).toEqual([
+          demo,
+          { label: `${DEMO_SUBJECT_PREFIX}${first.label}`, id: a },
+          { label: `${DEMO_SUBJECT_PREFIX}${last.label}`, id: b },
+        ]);
+        const photos = await pool.query(
+          "SELECT account_id, key FROM photo WHERE account_id = ANY($1) ORDER BY position",
+          [[a, b]],
+        );
+        expect(photos.rows).toEqual([
+          { account_id: a, key: `${PLACEHOLDER_PHOTO_PREFIX}0` },
+          { account_id: a, key: `${PLACEHOLDER_PHOTO_PREFIX}1` },
+        ]);
       } finally {
         await pool.end();
       }
