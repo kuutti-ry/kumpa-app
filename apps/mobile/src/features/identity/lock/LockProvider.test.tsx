@@ -1,4 +1,5 @@
-import { act, fireEvent, render, renderHook, screen } from "@testing-library/react-native";
+import * as Sentry from "@sentry/react-native";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react-native";
 import type * as React from "react";
 import { AppState, Platform, View } from "react-native";
 import { LocaleProvider } from "@/lib/locale";
@@ -370,12 +371,15 @@ describe("the lock's provider", () => {
       if (key === "kuutti.session") throw new Error("synthetic secure-store failure");
       store.delete(key);
     });
-    let refusal: unknown;
-    await act(async () => {
-      refusal = await session.signOut("lock").catch((error: unknown) => error);
-    });
+    const report = Sentry.captureException as jest.Mock;
+    report.mockClear();
+    // The lock screen's own way out, which has no words for a keychain that refuses and needs none.
+    await fireEvent.press(screen.getByRole("button", { name: BANK }));
+    await waitFor(() => expect(session.status).toBe("signed-out"));
 
-    expect(refusal).toEqual(new Error("synthetic secure-store failure"));
+    await waitFor(() =>
+      expect(report.mock.calls).toEqual([[new Error("synthetic secure-store failure")]]),
+    );
     expect(session).toMatchObject({ status: "signed-out", notice: "lock" });
     expect(screen.queryByText(LOCKED)).toBeNull();
     // What the next start finds: the session, so its lock too, with the tries as they were.
@@ -391,7 +395,7 @@ describe("the lock's provider", () => {
       throw new Error("synthetic secure-store failure");
     });
     await act(async () => {
-      await session.signOut("lock").catch(() => undefined);
+      await session.signOut("lock");
     });
     const kept = { lock: store.has("kuutti.lock"), tries: store.get("kuutti.lock.tries") };
     // The bank has said who this is, and the keychain holds the new session alone.
