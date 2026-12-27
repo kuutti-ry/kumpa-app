@@ -85,7 +85,7 @@ Delete `/kuutti/prod/hetu-hmac-key` (`aws ssm delete-parameter --name /kuutti/pr
 
 Why first: once the API is stopped, no process needs the key. With the key gone, no copy of the database that might still exist (a snapshot, a backup, a dump someone made) can be turned back into identity codes: the `hetu_hmac` column becomes meaningless (`rotation.md`, section 6). It is also final. A service started again later could not recognise anyone it knew; the key's loss is unrecoverable by design (`custody.md`).
 
-Staging's key (SSM, and the copy in `~/kuutti-staging-keys` on the laptop) goes with 4.5.
+Staging's key, in SSM alone, goes with 4.5.
 
 ### 4.2 What is kept
 
@@ -130,7 +130,7 @@ The rest are resources (`aws_ssm_parameter.config` in `infra/envs/<env>/main.tf`
 aws ssm get-parameters-by-path --path /kuutti/ --recursive --query 'Parameters[].Name'
 ```
 
-Destroy the private halves on the offline medium and on the laptop (`custody.md`). Ask Telia to remove the registered keys and the client.
+Destroy the private halves on the offline medium (`custody.md`). Ask Telia to remove the registered keys and the client.
 
 ### 4.6 Logs and error reports
 
