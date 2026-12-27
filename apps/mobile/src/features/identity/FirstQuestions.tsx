@@ -21,7 +21,7 @@ import {
 } from "@/features/profile";
 import { useT } from "@/lib/locale";
 import { useHapticTap } from "@/theme/haptics";
-import { type HeldAnswers, holdAnswers, withdrawConsent } from "./held-answers";
+import { type HeldAnswers, holdAnswers, withdrawHeldConsent } from "./held-answers";
 import { LegalTextLink } from "./LegalTextLink";
 import { bundledVersion, consentLocale } from "./onboarding/client";
 
@@ -250,7 +250,7 @@ export function FirstQuestions({
                       tap();
                       setConsented(on);
                       if (on) return;
-                      withdrawConsent();
+                      withdrawHeldConsent();
                       if (held !== null) onHeld({ ...held, specialCategory: undefined });
                     }}
                   />

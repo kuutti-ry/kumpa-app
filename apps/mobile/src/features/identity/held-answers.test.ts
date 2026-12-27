@@ -16,7 +16,7 @@ import {
   reclaimConsent,
   releaseConsent,
   takeHeldAnswers,
-  withdrawConsent,
+  withdrawHeldConsent,
 } from "./held-answers";
 
 const { __store: store } = jest.requireMock("expo-secure-store") as {
@@ -413,7 +413,7 @@ describe("held answers (#681, ADR-010 §22)", () => {
 
     it("goes as it is taken back, before the keychain answers", async () => {
       await holdAnswers(ALL, NOW);
-      withdrawConsent();
+      withdrawHeldConsent();
       expect(consentHeld()).toBe(false);
       expect(await readHeldAnswers(NOW)).toEqual({ ...STORED, at: NOW });
 
@@ -421,7 +421,7 @@ describe("held answers (#681, ADR-010 §22)", () => {
       await holdAnswers(ALL, NOW);
       await bindHeldAnswers(A, NOW);
       dropUnboundConsent();
-      withdrawConsent();
+      withdrawHeldConsent();
       expect(await takeHeldAnswers(A, NOW)).toEqual({ ...STORED, at: NOW, attempt: A });
     });
 

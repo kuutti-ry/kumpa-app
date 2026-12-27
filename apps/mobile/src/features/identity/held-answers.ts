@@ -200,7 +200,7 @@ export async function readHeldAnswers(now = Date.now()): Promise<HeldAnswers | n
  * The consent taken back, one an older attempt still carries too. At once and
  * in memory alone, so it waits for no keychain, and no answer's hour moves.
  */
-export function withdrawConsent(): void {
+export function withdrawHeldConsent(): void {
   consent = null;
 }
 
