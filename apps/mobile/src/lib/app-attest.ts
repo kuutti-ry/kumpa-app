@@ -1,6 +1,7 @@
 import { AppAttestation, AuthRefreshRequest } from "@kuutti/schema";
 import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
+import { within } from "./within";
 
 /**
  * Apple's App Attest from the phone's side (ADR-069): at sign-in a key made in
@@ -31,14 +32,6 @@ function appIntegrity(): AppIntegrity | null {
  * over lives sixty seconds, and the exchange is still to come.
  */
 const ATTEST_WAIT_MS = 10_000;
-
-function within<T>(ms: number, work: Promise<T>): Promise<T | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), ms);
-  });
-  return Promise.race([work, late]).finally(() => clearTimeout(timer));
-}
 
 /**
  * A new key and Apple's attestation of it over `challenge`, the one-time code
