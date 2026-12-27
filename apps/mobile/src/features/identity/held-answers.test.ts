@@ -13,6 +13,7 @@ import {
   heldAnswersNow,
   holdAnswers,
   readHeldAnswers,
+  reclaimConsent,
   releaseConsent,
   takeHeldAnswers,
 } from "./held-answers";
@@ -554,6 +555,22 @@ describe("held answers (#681, ADR-010 §22)", () => {
       // Carried nowhere now: it goes the next time the app is left.
       dropUnboundConsent();
       expect(await takeHeldAnswers(A, NOW)).toEqual({ ...STORED, at: NOW, attempt: A });
+    });
+
+    it("gives it back to the person a code brings back, until the app is left again", async () => {
+      await holdAnswers(ALL, NOW);
+      await bindHeldAnswers(A, NOW);
+      dropUnboundConsent();
+      reclaimConsent(B);
+      expect(consentHeld()).toBe(false);
+      reclaimConsent(A);
+      expect(consentHeld()).toBe(true);
+      // Left while the code is exchanged, which is refused only then.
+      dropUnboundConsent();
+      releaseConsent(A);
+      reclaimConsent(A);
+      expect(await readHeldAnswers(NOW)).toEqual({ ...STORED, at: NOW, attempt: A });
+      expect(consentHeld()).toBe(false);
     });
 
     it.each([

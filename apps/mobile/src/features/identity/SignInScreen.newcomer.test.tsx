@@ -975,6 +975,27 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
       expect(onwardDisabled()).toBe(false);
     });
 
+    it("asks the consent again when the app was left while the code that was then refused was exchanged", async () => {
+      const answer = deferred<Response>();
+      serve({ exchange: () => answer.promise });
+      const appState = appStates();
+      const view = await renderWithTheme(<SignInScreen />);
+      await walkTheQuestions();
+      await toTheBrowser();
+      await view.rerender(underProviders(<SignInScreen code={CODE} />));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+      await appState("background");
+      await appState("active");
+      await act(async () =>
+        answer.resolve(json({ error: { code: "x", message: "x", requestId: "r" } }, 500)),
+      );
+      await screen.findByText("Couldn’t sign in");
+      await toSeeks();
+      expect(checked("Men")).toBe(true);
+      expect(agreed()).toBe(false);
+      expect(onwardDisabled()).toBe(true);
+    });
+
     it("asks the consent again when the app was left before the keychain had the answer", async () => {
       serve();
       const appState = appStates();

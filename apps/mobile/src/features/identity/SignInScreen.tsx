@@ -36,6 +36,7 @@ import {
   type HeldAnswers,
   heldAnswersNow,
   readHeldAnswers,
+  reclaimConsent,
   releaseConsent,
   takeHeldAnswers,
 } from "./held-answers";
@@ -255,6 +256,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
         return;
       }
       const attempt = challengeOf(verifier);
+      reclaimConsent(attempt);
       try {
         await signIn(code, verifier);
         // Before the status is read: home reads it only once it has the focus,
