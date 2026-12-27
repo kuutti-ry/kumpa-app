@@ -1,7 +1,9 @@
 import { reloadAppAsync } from "expo";
 import { Platform } from "react-native";
+import { deferred } from "@/test/deferred";
 import { REVIEW_MARK } from "./api-url";
 import { leaveReview, turnToReview } from "./review";
+import { clearSession, saveSession } from "./session";
 
 // Turning a phone to the test environment and back (#560, ADR-081): the mark
 // and a restart of the JavaScript, always together and in that order, since
@@ -95,6 +97,71 @@ describe("leaveReview", () => {
     expect(restart).not.toHaveBeenCalled();
     expect(store.get(REVIEW_MARK)).toBe("1");
   });
+});
+
+// No session is left alive behind a turn (ADR-081 §5). The screens read as
+// signed out before the keychain has let the session go (lib/session.ts), and
+// the other environment's start would take the app's lock from a session the
+// keychain kept.
+describe("a turn over a session that has ended", () => {
+  const token = (seed: string) => (seed + "x".repeat(43)).slice(0, 43);
+  const SESSION = {
+    sessionId: "6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b",
+    accessToken: token("access"),
+    accessExpiresAt: "2099-01-01T00:15:00.000Z",
+    refreshToken: `${token("family")}.${token("refresh")}`,
+    refreshExpiresAt: "2099-04-01T00:00:00.000Z",
+  };
+  const TURNS = [
+    { name: "the turn to the test environment", turn: turnToReview, marked: false },
+    { name: "the way back", turn: leaveReview, marked: true },
+  ];
+  beforeEach(async () => {
+    await saveSession(SESSION);
+    secureStore.setItemAsync.mockClear();
+    secureStore.deleteItemAsync.mockClear();
+  });
+  // A delete that is taken, so that the next test starts with nothing kept.
+  afterEach(() => clearSession());
+
+  it.each(TURNS)("$name waits for the keychain to let the session go", async ({ turn, marked }) => {
+    if (marked) store.set(REVIEW_MARK, "1");
+    const entered = deferred<void>();
+    const release = deferred<void>();
+    secureStore.deleteItemAsync.mockImplementationOnce(async (key: string) => {
+      entered.resolve();
+      await release.promise;
+      store.delete(key);
+    });
+    const clearing = clearSession();
+    await entered.promise;
+    const turning = turn();
+    for (let tick = 0; tick < 10; tick += 1) await Promise.resolve();
+    const whilePending = { mark: store.has(REVIEW_MARK), restarts: restart.mock.calls.length };
+    release.resolve();
+    await clearing;
+
+    await expect(turning).resolves.toBe(true);
+    expect(whilePending).toEqual({ mark: marked, restarts: 0 });
+    expect(store.has(REVIEW_MARK)).toBe(!marked);
+    expect(order).toEqual(["restart"]);
+  });
+
+  it.each(TURNS)(
+    "$name is refused over a session the keychain kept, and nothing is turned",
+    async ({ turn, marked }) => {
+      if (marked) store.set(REVIEW_MARK, "1");
+      secureStore.deleteItemAsync.mockRejectedValueOnce(
+        new Error("synthetic secure-store failure"),
+      );
+      await expect(clearSession()).rejects.toThrow("synthetic secure-store failure");
+
+      await expect(turn()).rejects.toThrow("the keychain still holds a session");
+      expect(store.has("kuutti.session")).toBe(true);
+      expect(store.has(REVIEW_MARK)).toBe(marked);
+      expect(restart).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("on the web preview", () => {

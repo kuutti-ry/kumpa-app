@@ -70,17 +70,23 @@ const SessionContext = React.createContext<SessionApi | null>(null);
 const fromStored = (session: StoredSession | null): SessionState =>
   session ? { status: "signed-in", sessionId: session.sessionId } : { status: "signed-out" };
 
-/** A completed action can end only the lifecycle that started it. */
-async function clearOwnedSession(owner: number): Promise<number | null> {
+/**
+ * A completed action can end only the lifecycle that started it. `ended` runs
+ * in the same turn as the end itself, which the screens hear at once (the
+ * store's `persist`): what the sign-in screen is to say is there with the
+ * first signed-out render, and neither waits for the keychain nor is lost
+ * when the keychain refuses, which the returned promise then rejects with.
+ */
+async function clearOwnedSession(owner: number, ended?: () => void): Promise<void> {
   if (!isCurrentSession(owner)) {
     // Its own refused refresh may already have ended it while the request
     // was pending. Preserve the sign-out notice in that case.
-    return currentSession() === null && sessionGeneration() === owner + 1 ? owner + 1 : null;
+    if (currentSession() === null && sessionGeneration() === owner + 1) ended?.();
+    return;
   }
   const clearing = clearSession();
-  const cleared = sessionGeneration();
+  ended?.();
   await clearing;
-  return cleared;
 }
 
 export function SessionProvider({
@@ -163,10 +169,10 @@ export function SessionProvider({
         }),
       ]);
       clearTimeout(timer);
-      const cleared = await clearOwnedSession(owner);
-      if (cleared === null || !isCurrentSession(cleared)) return;
-      if (notice) setState({ status: "signed-out", notice });
-      if (!heard) void onLogoutUnheard?.();
+      await clearOwnedSession(owner, () => {
+        if (notice) setState({ status: "signed-out", notice });
+        if (!heard) void onLogoutUnheard?.();
+      });
     },
     [onLogoutUnheard],
   );
@@ -216,10 +222,7 @@ export function SessionProvider({
     if (!response.ok) {
       throw new ApiError(`break answered ${response.status}`, response.status, error?.error.code);
     }
-    const cleared = await clearOwnedSession(owner);
-    if (cleared !== null && isCurrentSession(cleared)) {
-      setState({ status: "signed-out", notice: "paused" });
-    }
+    await clearOwnedSession(owner, () => setState({ status: "signed-out", notice: "paused" }));
   }, []);
 
   const value = React.useMemo<SessionApi>(
