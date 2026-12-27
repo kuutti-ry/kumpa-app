@@ -191,7 +191,7 @@ export function Walk({
     scroll.current?.scrollTo({ y: 0, animated: false });
   }, [step]);
 
-  /** Holds the answers with the screen to go on from, then goes there. */
+  /** Holds the answers with the screen to go on from, then goes there, unless they were started over from meanwhile. */
   const hold = async (
     patch: Parameters<typeof holdAnswers>[0],
     next: WalkStep | "done",
@@ -201,13 +201,13 @@ export function Walk({
     setBusy(true);
     setRefused(false);
     try {
-      onHeld(
-        await holdAnswers({
-          ...patch,
-          step: next === "done" ? WALK_DONE : next,
-          passed: passed ? true : undefined,
-        }),
-      );
+      const kept = await holdAnswers({
+        ...patch,
+        step: next === "done" ? WALK_DONE : next,
+        passed: passed ? true : undefined,
+      });
+      if (kept === null) return;
+      onHeld(kept);
     } finally {
       setBusy(false);
     }
@@ -252,7 +252,8 @@ export function Walk({
   const onward = t(optional ? "profile.later.next" : "onboarding.continue");
 
   const setPhotos = async (next: HeldPhoto[]) => {
-    onHeld(await holdAnswers({ photos: next.length > 0 ? next : undefined }));
+    const kept = await holdAnswers({ photos: next.length > 0 ? next : undefined });
+    if (kept !== null) onHeld(kept);
   };
 
   return (
@@ -345,7 +346,9 @@ export function Walk({
               onChange={(on) => {
                 setConsented(on);
                 if (!on && held?.specialCategory !== undefined) {
-                  void holdAnswers({ specialCategory: undefined }).then(onHeld);
+                  void holdAnswers({ specialCategory: undefined }).then((kept) => {
+                    if (kept !== null) onHeld(kept);
+                  });
                 }
               }}
             />

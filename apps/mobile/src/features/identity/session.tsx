@@ -1,4 +1,5 @@
 import { AuthExchangeResponse } from "@kuutti/schema";
+import * as Sentry from "@sentry/react-native";
 import * as React from "react";
 import { readAnswer } from "@/lib/answer";
 import { ApiError, api } from "@/lib/api";
@@ -13,6 +14,7 @@ import {
   saveSession,
   sessionGeneration,
 } from "@/lib/session";
+import { within } from "@/lib/within";
 
 /**
  * Whether this device is signed in (#35). "loading" until the stored session
@@ -42,6 +44,13 @@ const DEFAULT_EXPORT_NAME = "kumpa-data.zip";
 const LOGOUT_WAIT_MS = 5_000;
 
 /**
+ * How long a sign-in waits for the exchange: the minute its one-time code
+ * lives. A phone's own fetch sets no limit, and the screen offers no way off
+ * while it waits.
+ */
+const EXCHANGE_WAIT_MS = 60_000;
+
+/**
  * The name from `Content-Disposition: attachment; filename="..."`, or the
  * default when the header says nothing. The API's stems are ASCII; the
  * replacement keeps the name a file name whatever a later catalogue says,
@@ -53,6 +62,13 @@ export function exportFileName(disposition: string | null): string {
 }
 
 type SessionApi = SessionState & {
+  /**
+   * A bank login's code is being exchanged, on whatever screen its link
+   * opened: the signed-out screens beside it offer no turn to the other
+   * environment meanwhile (ADR-081 §5, #870). It ends with a refusal, the
+   * exchange's time limit, or the session kept in the keychain.
+   */
+  signingIn: boolean;
   signIn: (code: string, verifier: string) => Promise<AuthOutcome>;
   /** Log out on this device; the lock's way out names itself, for the sign-in screen to say (#418). */
   signOut: (notice?: "lock") => Promise<void>;
@@ -70,17 +86,23 @@ const SessionContext = React.createContext<SessionApi | null>(null);
 const fromStored = (session: StoredSession | null): SessionState =>
   session ? { status: "signed-in", sessionId: session.sessionId } : { status: "signed-out" };
 
-/** A completed action can end only the lifecycle that started it. */
-async function clearOwnedSession(owner: number): Promise<number | null> {
+/**
+ * A completed action can end only the lifecycle that started it. `ended` runs
+ * in the same turn as the end itself, which the screens hear at once (the
+ * store's `persist`): what the sign-in screen is to say is there with the
+ * first signed-out render, and neither waits for the keychain nor is lost
+ * when the keychain refuses, which the returned promise then rejects with.
+ */
+async function clearOwnedSession(owner: number, ended?: () => void): Promise<void> {
   if (!isCurrentSession(owner)) {
     // Its own refused refresh may already have ended it while the request
     // was pending. Preserve the sign-out notice in that case.
-    return currentSession() === null && sessionGeneration() === owner + 1 ? owner + 1 : null;
+    if (currentSession() === null && sessionGeneration() === owner + 1) ended?.();
+    return;
   }
   const clearing = clearSession();
-  const cleared = sessionGeneration();
+  ended?.();
   await clearing;
-  return cleared;
 }
 
 export function SessionProvider({
@@ -98,6 +120,7 @@ export function SessionProvider({
   onLogoutUnheard?: () => Promise<void>;
 }) {
   const [state, setState] = React.useState<SessionState>({ status: "loading" });
+  const [signingIn, setSigningIn] = React.useState(false);
   const signInAttempt = React.useRef(0);
 
   React.useEffect(() => {
@@ -118,29 +141,44 @@ export function SessionProvider({
   const signIn = React.useCallback(async (code: string, verifier: string) => {
     const owner = sessionGeneration();
     const attempt = ++signInAttempt.current;
-    // An iPhone whose build can says with Apple's word that it is the app
-    // (ADR-069 §2), over the code itself; anything else signs in without.
-    const attestation = await attest(code);
-    const { data, error, response } = await api.POST("/auth/exchange", {
-      body: { code, verifier, ...(attestation ? { attestation } : {}) },
-    });
-    if (!data) {
-      throw new ApiError(`sign-in answered ${response.status}`, response.status, error?.error.code);
+    setSigningIn(true);
+    try {
+      // An iPhone whose build can says with Apple's word that it is the app
+      // (ADR-069 §2), over the code itself; anything else signs in without.
+      const attestation = await attest(code);
+      const answer = await within(
+        EXCHANGE_WAIT_MS,
+        api.POST("/auth/exchange", {
+          body: { code, verifier, ...(attestation ? { attestation } : {}) },
+        }),
+      );
+      if (!answer) throw new ApiError("sign-in was not answered in time");
+      const { data, error, response } = answer;
+      if (!data) {
+        throw new ApiError(
+          `sign-in answered ${response.status}`,
+          response.status,
+          error?.error.code,
+        );
+      }
+      const { outcome, ...tokens } = readAnswer(AuthExchangeResponse, data);
+      if (!isCurrentSession(owner) || signInAttempt.current !== attempt) {
+        throw new ApiError("sign-in was superseded", 401, "session_revoked");
+      }
+      const saving = saveSession(
+        attestation ? { ...tokens, attestKeyId: attestation.keyId } : tokens,
+      );
+      const saved = sessionGeneration();
+      await saving;
+      if (!isCurrentSession(saved) || signInAttempt.current !== attempt) {
+        throw new ApiError("sign-in was superseded", 401, "session_revoked");
+      }
+      setState({ status: "signed-in", sessionId: tokens.sessionId, outcome });
+      return outcome;
+    } finally {
+      // An earlier attempt's end says nothing of the one that took its place.
+      if (signInAttempt.current === attempt) setSigningIn(false);
     }
-    const { outcome, ...tokens } = readAnswer(AuthExchangeResponse, data);
-    if (!isCurrentSession(owner) || signInAttempt.current !== attempt) {
-      throw new ApiError("sign-in was superseded", 401, "session_revoked");
-    }
-    const saving = saveSession(
-      attestation ? { ...tokens, attestKeyId: attestation.keyId } : tokens,
-    );
-    const saved = sessionGeneration();
-    await saving;
-    if (!isCurrentSession(saved) || signInAttempt.current !== attempt) {
-      throw new ApiError("sign-in was superseded", 401, "session_revoked");
-    }
-    setState({ status: "signed-in", sessionId: tokens.sessionId, outcome });
-    return outcome;
   }, []);
 
   // Ending the session locally waits for the API a few seconds at most: a
@@ -148,7 +186,10 @@ export function SessionProvider({
   // later. The lock's way out counts on it ending (ADR-045 §3, §6). A logout
   // the API did not take leaves the session's push token live, so the phone
   // is then told to drop its device token (`onLogoutUnheard`), not waited
-  // for: the sign-out is done once the device's session is gone.
+  // for: the sign-out is done once the device's session is gone. A keychain
+  // that refuses to let it go is reported and fails nobody: the screens are
+  // signed out already, the callers have nothing to say or undo, and the
+  // app's lock stays for the session the next start may find (ADR-045 §2).
   const signOut = React.useCallback(
     async (notice?: "lock") => {
       const owner = sessionGeneration();
@@ -163,10 +204,12 @@ export function SessionProvider({
         }),
       ]);
       clearTimeout(timer);
-      const cleared = await clearOwnedSession(owner);
-      if (cleared === null || !isCurrentSession(cleared)) return;
-      if (notice) setState({ status: "signed-out", notice });
-      if (!heard) void onLogoutUnheard?.();
+      await clearOwnedSession(owner, () => {
+        if (notice) setState({ status: "signed-out", notice });
+        if (!heard) void onLogoutUnheard?.();
+      }).catch((error: unknown) => {
+        Sentry.captureException(error);
+      });
     },
     [onLogoutUnheard],
   );
@@ -216,15 +259,13 @@ export function SessionProvider({
     if (!response.ok) {
       throw new ApiError(`break answered ${response.status}`, response.status, error?.error.code);
     }
-    const cleared = await clearOwnedSession(owner);
-    if (cleared !== null && isCurrentSession(cleared)) {
-      setState({ status: "signed-out", notice: "paused" });
-    }
+    await clearOwnedSession(owner, () => setState({ status: "signed-out", notice: "paused" }));
   }, []);
 
   const value = React.useMemo<SessionApi>(
     () => ({
       ...state,
+      signingIn,
       signIn,
       signOut,
       signOutEverywhere,
@@ -232,7 +273,7 @@ export function SessionProvider({
       deleteAccount,
       pauseAccount,
     }),
-    [state, signIn, signOut, signOutEverywhere, exportData, deleteAccount, pauseAccount],
+    [state, signingIn, signIn, signOut, signOutEverywhere, exportData, deleteAccount, pauseAccount],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

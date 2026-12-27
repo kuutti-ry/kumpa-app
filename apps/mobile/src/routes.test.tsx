@@ -55,6 +55,9 @@ import KumpaRoute from "../app/stars/kumpa";
 // routes in app/, so their test lives here. The screens are stand-ins that
 // show the props they were given; each slice tests its own screens.
 
+/** Whose phone the routes are drawn on, for the one that asks. */
+let mockSessionStatus = "signed-out";
+
 // The stylesheet is NativeWind's, compiled by Metro; the test runner has no use for it.
 jest.mock("../global.css", () => ({}));
 jest.mock("expo-constants", () => ({
@@ -79,6 +82,7 @@ jest.mock("@/features/identity", () => {
     SignInScreen: probe("SignInScreen"),
     SignedOutToStart: provider("SignedOutToStart"),
     SessionProvider: provider("SessionProvider"),
+    useSession: () => ({ status: mockSessionStatus }),
     // The link hook's own part of the slice, as it is.
     signInReturnPath: (jest.requireActual("@/features/identity") as { signInReturnPath: unknown })
       .signInReturnPath,
@@ -191,7 +195,10 @@ beforeAll(() => {
   router.Stack.Screen = (props) =>
     createElement(Text, { testID: "Stack.Screen" }, JSON.stringify(props));
 });
-beforeEach(() => params({}));
+beforeEach(() => {
+  params({});
+  mockSessionStatus = "signed-out";
+});
 
 describe("the screens without params", () => {
   it.each([
@@ -230,6 +237,19 @@ describe("the screens without params", () => {
     await render(<OnboardingRoute />);
     expect(propsOf("Stack.Screen")).toEqual({ options: { gestureEnabled: false } });
   });
+
+  it.each([
+    ["signed-out", false],
+    ["loading", false],
+    ["signed-in", true],
+  ])(
+    "/auth has it for somebody signed in alone, since under it lies the first screen, which a sign-in under way is not left for (#870): %s",
+    async (status, gestureEnabled) => {
+      mockSessionStatus = status;
+      await render(<AuthReturnRoute />);
+      expect(propsOf("Stack.Screen")).toEqual({ options: { gestureEnabled } });
+    },
+  );
 
   it("sends a link it has no screen for to the start", async () => {
     await render(<NotFoundRoute />);

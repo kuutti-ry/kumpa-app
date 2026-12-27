@@ -38,6 +38,20 @@ const SESSION = {
 function Status() {
   return <Text>{useSession().status}</Text>;
 }
+/** A sign-in begun by the bank's return on another screen of the stack: a press sends its code (#870). */
+function Exchange() {
+  const { signIn } = useSession();
+  return (
+    <Text onPress={() => void signIn("c".repeat(43), "5a1e".repeat(16)).catch(() => undefined)}>
+      exchange
+    </Text>
+  );
+}
+const refused = () =>
+  new Response(
+    JSON.stringify({ error: { code: "auth_code_used", message: "x", requestId: "r" } }),
+    { status: 401, headers: { "content-type": "application/json" } },
+  );
 
 const TITLE = "Test environment";
 const BODY =
@@ -105,6 +119,23 @@ describe("ReviewNotice", () => {
     } finally {
       getItemAsync.mockImplementation(stored);
     }
+  });
+
+  it("is not drawn while a code is exchanged, whatever screen draws it, and is once the code was refused (#870)", async () => {
+    const answer = deferred<Response>();
+    globalThis.fetch = jest.fn(() => answer.promise) as unknown as typeof fetch;
+    await renderWithTheme(
+      <View>
+        <Exchange />
+        <ReviewNotice />
+      </View>,
+    );
+    expect(drawn()).toEqual(["exchange", TITLE, BODY, ...wordsOf(LEAVE)]);
+    await fireEvent.press(screen.getByText("exchange"));
+    expect(drawn()).toEqual(["exchange"]);
+    await act(async () => answer.resolve(refused()));
+    expect(await screen.findByText(TITLE)).toBeTruthy();
+    expect(drawn()).toEqual(["exchange", TITLE, BODY, ...wordsOf(LEAVE)]);
   });
 
   it("says that this is the test environment, what that means and how to go on, with the way back", async () => {

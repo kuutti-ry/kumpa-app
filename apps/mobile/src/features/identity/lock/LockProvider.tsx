@@ -4,6 +4,7 @@ import { FullWindowOverlay } from "react-native-screens";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
 import { readPreference, writePreference } from "@/lib/preferences";
+import { sessionForgotten } from "@/lib/session";
 import { useSession } from "../session";
 import {
   askBiometrics,
@@ -144,6 +145,8 @@ export function LockProvider({ children }: { children: React.ReactNode }) {
     [graceMs],
   );
 
+  // A lock left stored because the keychain kept the session it guards.
+  const kept = React.useRef(false);
   React.useEffect(() => {
     if (status === "loading" || settings === undefined) return;
     if (status === "signed-out") {
@@ -152,10 +155,24 @@ export function LockProvider({ children }: { children: React.ReactNode }) {
       if (settings !== null || unreadable) {
         setSettings(null);
         setUnreadable(false);
-        // The session is already gone. Leftover settings can only ask for the lock again.
-        void clearLock().catch(() => undefined);
+        // Leftover settings can only ask for the lock again, once the session
+        // is gone from the keychain too: one the keychain kept comes back at
+        // the next start, and finds its lock and its spent tries.
+        void sessionForgotten()
+          .then((gone) => {
+            kept.current = !gone;
+            return gone ? clearLock() : undefined;
+          })
+          .catch(() => undefined);
       }
       return;
+    }
+    // A sign-in heard here has taken the place of what the keychain kept, so
+    // the lock left for that session goes now: a sign-in starts unlocked
+    // (ADR-045 §2). Never at a start, whose session is the stored one.
+    if (kept.current) {
+      kept.current = false;
+      void clearLock().catch(() => undefined);
     }
     setPhase((current) => (current === "start" ? (on ? "locked" : "open") : current));
   }, [status, settings, unreadable, on]);

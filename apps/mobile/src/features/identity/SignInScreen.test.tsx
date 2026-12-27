@@ -1068,7 +1068,10 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
    * the moment the screen goes home, with what it carried.
    */
   function serve(
-    options: { exchange?: () => Response; consent?: (kind: string) => Response } = {},
+    options: {
+      exchange?: () => Response | Promise<Response>;
+      consent?: (kind: string) => Response;
+    } = {},
   ) {
     const calls: Call[] = [];
     const order: string[] = [];
@@ -1342,11 +1345,67 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
     await throughTheBank(view);
     expect(await screen.findByText(REFUSED)).toBeTruthy();
     expect(posted(calls)).toEqual([]);
+    expect(heldAgreements()).toBeNull();
     // Whoever tries again answers again: nobody inherits a refused attempt's answers.
     await fireEvent.press(await screen.findByRole("button", { name: "Try again" }));
     expect(await screen.findByText(TERMS_TITLE)).toBeTruthy();
     await agree();
     await throughTheBank(view, "d".repeat(43));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    expect(order).toEqual([
+      "exchange",
+      "exchange",
+      "consent terms",
+      "consent privacy",
+      "replace /",
+    ]);
+  });
+
+  it("leaves another link's refusal on the screen when the exchange under it fails later (#870)", async () => {
+    const answer = deferred<Response>();
+    const { order } = serve({ exchange: () => answer.promise });
+    const view = await atTheBank(<SignInScreen />);
+    await agree();
+    await throughTheBank(view);
+    await waitFor(() => expect(order).toEqual(["exchange"]));
+    await view.rerender(underProviders(<SignInScreen error="auth_under_18" />));
+    await screen.findByText(UNDER_18);
+
+    await act(async () =>
+      answer.resolve(
+        json({ error: { code: "auth_code_used", message: "x", requestId: "r" } }, 401),
+      ),
+    );
+    expect(screen.getByText(UNDER_18)).toBeTruthy();
+  });
+
+  it("leaves a newer attempt's screen and answers alone when an older one, left through another link, fails after it (#870)", async () => {
+    const answers = [deferred<Response>(), deferred<Response>()] as const;
+    let exchanges = 0;
+    const { order } = serve({
+      exchange: () => (exchanges++ === 0 ? answers[0] : answers[1]).promise,
+    });
+    const view = await atTheBank(<SignInScreen />);
+    await agree();
+    await throughTheBank(view);
+    await waitFor(() => expect(order).toEqual(["exchange"]));
+    // Another link takes the screen while the first code is still with the API, and the person starts again.
+    await view.rerender(underProviders(<SignInScreen error="auth_cancelled" />));
+    await fireEvent.press(await screen.findByRole("button", { name: "Try again" }));
+    await agree();
+    await throughTheBank(view, "d".repeat(43));
+    await waitFor(() => expect(order).toEqual(["exchange", "exchange"]));
+
+    await act(async () =>
+      answers[0].resolve(
+        json({ error: { code: "auth_code_used", message: "x", requestId: "r" } }, 401),
+      ),
+    );
+    expect(screen.getByText("Signing you in…")).toBeTruthy();
+    expect(screen.queryByText(REFUSED)).toBeNull();
+    expect(heldAgreements()).not.toBeNull();
+
+    await act(async () => answers[1].resolve(json(tokens)));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
     expect(order).toEqual([
       "exchange",

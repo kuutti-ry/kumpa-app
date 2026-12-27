@@ -17,16 +17,17 @@ import { useSession } from "../session";
  * ADR-081): the card of the signed-out screens that says so, that every
  * person there is invented, and how to go on, with the way back to Kumpa
  * itself. Nothing on any other phone, and nothing where somebody is signed
- * in, whatever screen draws it: the way back is taken with no session, so
- * none is left behind in the test environment, alive and in nobody's hands.
+ * in or a sign-in is under way (#870), whatever screen draws it: the way back
+ * is taken with no session, so none is left behind in the test environment,
+ * alive and in nobody's hands.
  */
 export function ReviewNotice() {
   const { t } = useT();
   const tap = useHapticTap();
   const [busy, setBusy] = useState(false);
   const { said, say } = useSaid<PlainMessageKey>();
-  const { status } = useSession();
-  if (status !== "signed-out" || !inReview()) return null;
+  const { status, signingIn } = useSession();
+  if (status !== "signed-out" || signingIn || !inReview()) return null;
   const leaveWords = t("signIn.review.notice.leave");
 
   const leave = async () => {
@@ -42,7 +43,8 @@ export function ReviewNotice() {
       if (await leaveReview()) return;
       words = "signIn.review.restart";
     } catch {
-      // The mark is still there: the button is there to press again.
+      // The mark is still there: the button is there to press again. So it
+      // is when the keychain still holds a session that has ended.
       words = "load.failed.press";
     }
     say(words);

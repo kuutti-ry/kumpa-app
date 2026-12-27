@@ -164,6 +164,25 @@ describe("the held answers", () => {
     expect(heldAgreements()).toBeNull();
   });
 
+  it("go with the end of the attempt they were carried into, and stay past another's", () => {
+    holdAgreements(answers);
+    bindAgreements(B);
+    dropAgreements(A);
+    expect(takeAgreements(B)).toEqual(answers);
+    holdAgreements(answers);
+    bindAgreements(A);
+    dropAgreements(A);
+    expect(heldAgreements()).toBeNull();
+    // Given since, and carried into no attempt yet: not the ended one's.
+    holdAgreements(answers);
+    dropAgreements(A);
+    expect(heldAgreements()).toEqual(answers);
+    // With none held there is nothing to end.
+    dropAgreements();
+    dropAgreements(A);
+    expect(heldAgreements()).toBeNull();
+  });
+
   it("are dropped when the app leaves before they were carried to the bank, and kept after", () => {
     expect(dropUnboundAgreements()).toBe(false);
     holdAgreements(answers);

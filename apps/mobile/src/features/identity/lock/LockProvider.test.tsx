@@ -1,4 +1,5 @@
-import { act, fireEvent, render, renderHook, screen } from "@testing-library/react-native";
+import * as Sentry from "@sentry/react-native";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react-native";
 import type * as React from "react";
 import { AppState, Platform, View } from "react-native";
 import { LocaleProvider } from "@/lib/locale";
@@ -24,9 +25,11 @@ import type { LockSettings } from "./store";
 const store = jest.requireMock("expo-secure-store").__store as Map<string, string>;
 const secureStore = jest.requireMock("expo-secure-store") as {
   getItemAsync: jest.Mock;
+  deleteItemAsync: jest.Mock;
 };
-// The store's own reading, put back after a test that holds or fails a read.
+// The store's own reading and deleting, put back after a test that holds or fails one.
 const reading = secureStore.getItemAsync.getMockImplementation();
+const deleting = secureStore.deleteItemAsync.getMockImplementation();
 const auth = jest.requireMock("expo-local-authentication") as {
   hasHardwareAsync: jest.Mock;
   isEnrolledAsync: jest.Mock;
@@ -48,6 +51,8 @@ const SESSION = {
   refreshToken: `${token("family")}.${token("refresh")}`,
   refreshExpiresAt: "2099-04-01T00:00:00.000Z",
 };
+
+const OTHER_SESSION = "0b9d7c1e-3f2a-4c5b-8d6e-1a2b3c4d5e6f";
 
 let lock: LockApi;
 let session: ReturnType<typeof useSession>;
@@ -145,6 +150,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   secureStore.getItemAsync.mockImplementation(reading);
+  secureStore.deleteItemAsync.mockImplementation(deleting);
   (AppState as { currentState: unknown }).currentState = mocked;
   jest.restoreAllMocks();
 });
@@ -311,6 +317,113 @@ describe("the lock's provider", () => {
     expect(session.status === "signed-out" && session.notice).toBeFalsy();
     expect(store.has("kuutti.lock")).toBe(false);
     expect(lock.settings).toBeNull();
+  });
+
+  // The screens hear of a session's end before the keychain has let it go
+  // (lib/session.ts). A session the keychain keeps comes back at the next
+  // start of the app, so its lock and its spent tries stay until it is gone.
+  it("keeps the stored lock until the keychain has let the session go", async () => {
+    const settings = withPasscode();
+    await start({ lock: settings });
+    await typeCode(CODE);
+    const entered = deferred<void>();
+    const release = deferred<void>();
+    secureStore.deleteItemAsync.mockImplementation(async (key: string) => {
+      if (key === "kuutti.session") {
+        entered.resolve(undefined);
+        await release.promise;
+      }
+      store.delete(key);
+    });
+    let leaving!: Promise<void>;
+    await act(async () => {
+      leaving = session.signOut();
+      await entered.promise;
+    });
+    const whilePending = {
+      status: session.status,
+      session: store.has("kuutti.session"),
+      lock: stored(),
+      settings: lock.settings,
+      locked: screen.queryByText(LOCKED) !== null,
+    };
+    await act(async () => {
+      release.resolve(undefined);
+      await leaving;
+    });
+
+    expect(whilePending).toEqual({
+      status: "signed-out",
+      session: true,
+      lock: settings,
+      settings: null,
+      locked: false,
+    });
+    expect(store.has("kuutti.session")).toBe(false);
+    expect(store.has("kuutti.lock")).toBe(false);
+  });
+
+  it("keeps the lock and its tries when the keychain refuses to let the session go", async () => {
+    store.set("kuutti.lock.tries", "4");
+    const settings = withPasscode();
+    await start({ lock: settings });
+    secureStore.deleteItemAsync.mockImplementation(async (key: string) => {
+      if (key === "kuutti.session") throw new Error("synthetic secure-store failure");
+      store.delete(key);
+    });
+    const report = Sentry.captureException as jest.Mock;
+    report.mockClear();
+    // The lock screen's own way out, which has no words for a keychain that refuses and needs none.
+    await fireEvent.press(screen.getByRole("button", { name: BANK }));
+    await waitFor(() => expect(session.status).toBe("signed-out"));
+
+    await waitFor(() =>
+      expect(report.mock.calls).toEqual([[new Error("synthetic secure-store failure")]]),
+    );
+    expect(session).toMatchObject({ status: "signed-out", notice: "lock" });
+    expect(screen.queryByText(LOCKED)).toBeNull();
+    // What the next start finds: the session, so its lock too, with the tries as they were.
+    expect(store.has("kuutti.session")).toBe(true);
+    expect(stored()).toEqual(settings);
+    expect(store.get("kuutti.lock.tries")).toBe("4");
+  });
+
+  it("clears a lock the keychain's refusal left behind once a new sign-in takes the session's place", async () => {
+    store.set("kuutti.lock.tries", "4");
+    await start({ lock: withPasscode() });
+    secureStore.deleteItemAsync.mockImplementationOnce(async () => {
+      throw new Error("synthetic secure-store failure");
+    });
+    await act(async () => {
+      await session.signOut("lock");
+    });
+    const kept = { lock: store.has("kuutti.lock"), tries: store.get("kuutti.lock.tries") };
+    // The bank has said who this is, and the keychain holds the new session alone.
+    await act(async () => saveSession({ ...SESSION, sessionId: OTHER_SESSION }));
+
+    expect(kept).toEqual({ lock: true, tries: "4" });
+    expect(session.status).toBe("signed-in");
+    expect(screen.queryByText(LOCKED)).toBeNull();
+    expect(lock.settings).toBeNull();
+    expect(store.has("kuutti.lock")).toBe(false);
+    expect(store.has("kuutti.lock.tries")).toBe(false);
+  });
+
+  it("signs out all the same when the keychain refuses to remove the lock", async () => {
+    const settings = withPasscode();
+    await start({ lock: settings });
+    await typeCode(CODE);
+    secureStore.deleteItemAsync.mockImplementation(async (key: string) => {
+      if (key === "kuutti.lock") throw new Error("synthetic secure-store failure");
+      store.delete(key);
+    });
+    await act(async () => session.signOut());
+
+    expect(session.status).toBe("signed-out");
+    expect(store.has("kuutti.session")).toBe(false);
+    expect(lock.settings).toBeNull();
+    // Left for the next start signed out, which clears it.
+    expect(stored()).toEqual(settings);
   });
 
   it("clears a lock left from an earlier session when the app starts signed out", async () => {

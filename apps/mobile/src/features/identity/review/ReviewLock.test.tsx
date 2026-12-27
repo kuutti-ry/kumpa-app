@@ -36,6 +36,20 @@ const SESSION = {
 function Status() {
   return <Text>{useSession().status}</Text>;
 }
+/** A sign-in begun by the bank's return on another screen of the stack: a press sends its code (#870). */
+function Exchange() {
+  const { signIn } = useSession();
+  return (
+    <Text onPress={() => void signIn("c".repeat(43), "5a1e".repeat(16)).catch(() => undefined)}>
+      exchange
+    </Text>
+  );
+}
+const refused = () =>
+  new Response(
+    JSON.stringify({ error: { code: "auth_code_used", message: "x", requestId: "r" } }),
+    { status: 401, headers: { "content-type": "application/json" } },
+  );
 
 beforeEach(async () => {
   turned.mockReset().mockReturnValue(false);
@@ -90,6 +104,22 @@ describe("ReviewLock", () => {
     );
     expect(await screen.findByText("signed-in")).toBeTruthy();
     expect(pressables(screen.toJSON() as HostNode)).toEqual([]);
+  });
+
+  it("is not drawn while a code is exchanged, whatever screen draws it, and is once the code was refused (#870)", async () => {
+    const answer = deferred<Response>();
+    globalThis.fetch = jest.fn(() => answer.promise) as unknown as typeof fetch;
+    await renderWithTheme(
+      <View>
+        <Exchange />
+        <ReviewLock onOpen={jest.fn()} />
+      </View>,
+    );
+    expect(screen.getByRole("button", { name: "For app reviewers" })).toBeTruthy();
+    await fireEvent.press(screen.getByText("exchange"));
+    expect(screen.queryByRole("button", { name: "For app reviewers" })).toBeNull();
+    await act(async () => answer.resolve(refused()));
+    expect(await screen.findByRole("button", { name: "For app reviewers" })).toBeTruthy();
   });
 
   it("is not drawn before the phone has said whether anybody is signed in, and is once it says nobody is", async () => {

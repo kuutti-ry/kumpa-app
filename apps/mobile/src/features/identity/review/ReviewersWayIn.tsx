@@ -36,7 +36,8 @@ async function open(password: string): Promise<PlainMessageKey | null> {
     await dropHeldAnswers();
     return (await turnToReview()) ? null : "signIn.review.restart";
   } catch {
-    // The phone would not keep the mark: nothing was turned.
+    // The phone would not keep the mark, or its keychain still holds a
+    // session that has ended: nothing was turned.
     return "signIn.review.unavailable";
   }
 }

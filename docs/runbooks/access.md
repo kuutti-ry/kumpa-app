@@ -4,7 +4,7 @@ Which systems run Kumpa, who may administer each of them, whether their sign-in 
 
 The repository is public, so this page names roles and GitHub logins, never an address, a phone or a device. For the same reason it does not say which login lacks a second factor: where the system does not require one, the column reads *each person's own setting*, and a date joins it once every login there is confirmed. Until then the maintainer keeps the list.
 
-Read from the live accounts on **2026-12-25**, and again on **2026-12-26**, the day the keys these systems use were replaced (`rotation.md`, Carried out). Read them again when somebody joins or leaves, and at the yearly custody review (next: 2027-08).
+Read from the live accounts on **2026-12-25**, and again on **2026-12-26**, the day the keys these systems use were replaced (`rotation.md`, Carried out); AWS once more on **2026-12-27**. Read them again when somebody joins or leaves, and at the yearly custody review (next: 2027-08).
 
 ## The people
 
@@ -23,15 +23,15 @@ Read from the live accounts on **2026-12-25**, and again on **2026-12-26**, the 
 | system | what its administrator reaches | administrators | second factor |
 |---|---|---|---|
 | GitHub organisation `kuutti-ry` | the code and what runs from it; no person's data | owners: the maintainer, both backups, `juusohe` | required by the organisation; nobody without one (2026-12-26) |
-| Production deploys (`deploy-button.yml`, `prod`) | what production runs | start: the maintainer and both backups; approve: the maintainer | GitHub's |
-| AWS, root | the whole account | the maintainer | on (2026-12-26) |
-| AWS, Identity Center | **people's data**, at the levels `Operate` and `AdministratorAccess` (ADR-001, Admin access) | the maintainer; each backup's login is made with that person present (`aws-account-setup.md` §5) | asked at every sign-in |
-| Dokploy, staging | test persons only | the maintainer; both backups invited | each person's own setting |
-| Expo organisation `kuutti` | the app's builds and updates, and the keys to both stores (`custody.md`) | the association's owner login, the maintainer and `hilalnurgercek`; `OlliKiljunen` invited | on for every active login (2026-12-26) |
+| Production deploys (`deploy-button.yml`, `prod`) | what production runs | start: the maintainer and both backups (`OlliKiljunen` has, [on 2026-12-26](https://github.com/kuutti-ry/kumpa-app/actions/runs/51980204630)); approve: the maintainer | GitHub's |
+| AWS, root | the whole account | the maintainer and `OlliKiljunen`, each with a second factor of their own | on (2026-12-26) |
+| AWS, Identity Center | **people's data**, at the levels `Operate` and `AdministratorAccess` (ADR-001, Admin access) | the maintainer, `OlliKiljunen`; `hilalnurgercek`'s login is made with that person present (`aws-account-setup.md` §5) | asked at every sign-in; on for both logins (2026-12-26) |
+| Dokploy, staging | test persons only | the maintainer, `OlliKiljunen`; `hilalnurgercek` invited | on for both active logins (2026-12-26) |
+| Expo organisation `kuutti` | the app's builds and updates, and the keys to both stores (`custody.md`) | the association's owner login, the maintainer, both backups | on for all four logins (2026-12-26) |
 | Google Workspace | **people's data**: what members and authorities write to the association | the maintainer, `OlliKiljunen` | enforced for administrators |
 | Google Cloud (`kuutti-play`, `kumpa-app`) | the service accounts for Google Play and Android's push | the maintainer, both backups | on for all three, on their Google accounts (2026-12-26) |
 | Google Play Console | the app on Google Play | the maintainer (account owner), both backups | on for all three, on their Google accounts (2026-12-26) |
-| App Store Connect | the app on Apple's side | the maintainer (Account Holder), `hilalnurgercek`; `OlliKiljunen` invited; each with their own Apple Account | required by Apple of every user |
+| App Store Connect | the app on Apple's side | the maintainer (Account Holder), both backups; each with their own Apple Account | required by Apple of every user |
 | Sentry organisation `kuutti-ry` | error reports | the maintainer; the plan has one login | on (2026-12-26) |
 
 Production has had no Dokploy since 2026-12-25: its API runs on a server that AWS replaces by itself (ADR-079), reached through AWS alone, so who may touch it is the two AWS rows. Telia has no portal and no login: a change goes by mail from the technical contact (`custody.md`). The domain at Zoner has a row in `custody.md`. The npm organisation `kuutti-ry`, which publishes the login kit, has not been read for this page.
@@ -94,8 +94,8 @@ The others are read in their consoles: Dokploy, Settings, Users; Expo, Members; 
 
 ## Open
 
-- [ ] A second factor confirmed for every login above, with the date in its row (#192). Dated so far: GitHub, AWS root, Expo, Google Cloud, Google Play and Sentry; the rest wait for the invitations below.
+- [ ] A second factor confirmed for every login above, with the date in its row (#192). On for every login that exists; left are the two of `hilalnurgercek` below.
 - [ ] The confidentiality undertaking for everybody who reaches people's data, the panel's moderators included: its text is not written yet (#192).
-- [ ] The backups' invitations accepted, and their AWS logins made.
+- [ ] `hilalnurgercek`'s invitation to staging's Dokploy accepted, and their AWS login made. `OlliKiljunen` has both since 2026-12-26.
 - [ ] Each backup signed in to production's app with their bank once, so that they can name themselves when they take a staff role away (`moderator -- revoke … --as`).
 - [ ] AWS's event history ends at 90 days. Keeping it longer needs a CloudTrail trail, which costs storage; the maintainer's choice.

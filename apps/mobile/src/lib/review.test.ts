@@ -1,7 +1,9 @@
 import { reloadAppAsync } from "expo";
 import { Platform } from "react-native";
+import { deferred } from "@/test/deferred";
 import { REVIEW_MARK } from "./api-url";
 import { leaveReview, turnToReview } from "./review";
+import { clearSession, currentSession, loadSession, saveSession } from "./session";
 
 // Turning a phone to the test environment and back (#560, ADR-081): the mark
 // and a restart of the JavaScript, always together and in that order, since
@@ -12,10 +14,21 @@ const restart = reloadAppAsync as jest.Mock;
 
 const secureStore = jest.requireMock("expo-secure-store") as {
   __store: Map<string, string>;
+  getItemAsync: jest.Mock;
   setItemAsync: jest.Mock;
   deleteItemAsync: jest.Mock;
 };
 const store = secureStore.__store;
+
+const deletes = secureStore.deleteItemAsync.getMockImplementation() as (
+  key: string,
+) => Promise<void>;
+/** The keychain keeps this one item, however often it is asked, until the next test. */
+const refuseToDelete = (kept: string, why: string) =>
+  secureStore.deleteItemAsync.mockImplementation(async (key: string) => {
+    if (key === kept) throw new Error(why);
+    await deletes(key);
+  });
 
 /** What happened, in order: the phone's store and the restart. */
 let order: string[];
@@ -24,7 +37,7 @@ beforeEach(() => {
   store.delete(REVIEW_MARK);
   restart.mockReset().mockImplementation(async () => void order.push("restart"));
   secureStore.setItemAsync.mockClear();
-  secureStore.deleteItemAsync.mockClear();
+  secureStore.deleteItemAsync.mockReset().mockImplementation(deletes);
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -72,7 +85,8 @@ describe("leaveReview", () => {
     });
     await expect(leaveReview()).resolves.toBe(true);
     expect(order).toEqual(["restart without"]);
-    expect(secureStore.deleteItemAsync.mock.calls).toEqual([[REVIEW_MARK]]);
+    // Whatever session this environment's phone still kept goes before the mark.
+    expect(secureStore.deleteItemAsync.mock.calls).toEqual([["kuutti.session"], [REVIEW_MARK]]);
     expect(restart.mock.calls).toEqual([["review"]]);
   });
 
@@ -90,11 +104,210 @@ describe("leaveReview", () => {
 
   it("fails, and restarts nothing, when the mark cannot be removed", async () => {
     store.set(REVIEW_MARK, "1");
-    secureStore.deleteItemAsync.mockRejectedValueOnce(new Error("the keychain is locked"));
+    refuseToDelete(REVIEW_MARK, "the keychain is locked");
     await expect(leaveReview()).rejects.toThrow("the keychain is locked");
     expect(restart).not.toHaveBeenCalled();
     expect(store.get(REVIEW_MARK)).toBe("1");
   });
+});
+
+// No session is left alive behind a turn (ADR-081 §5). The screens read as
+// signed out before the keychain has let the session go (lib/session.ts), and
+// the other environment's start would take the app's lock from a session the
+// keychain kept.
+describe("a turn over a session that has ended", () => {
+  const token = (seed: string) => (seed + "x".repeat(43)).slice(0, 43);
+  const SESSION = {
+    sessionId: "6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b",
+    accessToken: token("access"),
+    accessExpiresAt: "2099-01-01T00:15:00.000Z",
+    refreshToken: `${token("family")}.${token("refresh")}`,
+    refreshExpiresAt: "2099-04-01T00:00:00.000Z",
+  };
+  const TURNS = [
+    { name: "the turn to the test environment", turn: turnToReview, marked: false },
+    { name: "the way back", turn: leaveReview, marked: true },
+  ];
+  beforeEach(async () => {
+    await saveSession(SESSION);
+    secureStore.setItemAsync.mockClear();
+    secureStore.deleteItemAsync.mockClear();
+  });
+  // A delete that is taken, so that the next test starts with nothing kept.
+  afterEach(() => {
+    secureStore.deleteItemAsync.mockImplementation(deletes);
+    return clearSession();
+  });
+
+  it.each(TURNS)("$name waits for the keychain to let the session go", async ({ turn, marked }) => {
+    if (marked) store.set(REVIEW_MARK, "1");
+    const entered = deferred<void>();
+    const release = deferred<void>();
+    secureStore.deleteItemAsync.mockImplementationOnce(async (key: string) => {
+      entered.resolve();
+      await release.promise;
+      store.delete(key);
+    });
+    const clearing = clearSession();
+    await entered.promise;
+    const turning = turn();
+    for (let tick = 0; tick < 10; tick += 1) await Promise.resolve();
+    const whilePending = { mark: store.has(REVIEW_MARK), restarts: restart.mock.calls.length };
+    release.resolve();
+    await clearing;
+
+    await expect(turning).resolves.toBe(true);
+    expect(whilePending).toEqual({ mark: marked, restarts: 0 });
+    expect(store.has(REVIEW_MARK)).toBe(!marked);
+    expect(order).toEqual(["restart"]);
+  });
+
+  it.each(TURNS)(
+    "$name deletes again a session the keychain kept, and turns once it is gone",
+    async ({ turn, marked }) => {
+      if (marked) store.set(REVIEW_MARK, "1");
+      secureStore.deleteItemAsync.mockRejectedValueOnce(
+        new Error("synthetic secure-store failure"),
+      );
+      await expect(clearSession()).rejects.toThrow("synthetic secure-store failure");
+      expect(store.has("kuutti.session")).toBe(true);
+      restart.mockImplementation(async () => {
+        order.push(store.has("kuutti.session") ? "restart over a session" : "restart over none");
+      });
+
+      await expect(turn()).resolves.toBe(true);
+      expect(order).toEqual(["restart over none"]);
+      expect(store.has(REVIEW_MARK)).toBe(!marked);
+    },
+  );
+
+  it.each(TURNS)(
+    "$name is refused for as long as the keychain keeps the session, and no longer",
+    async ({ turn, marked }) => {
+      if (marked) store.set(REVIEW_MARK, "1");
+      refuseToDelete("kuutti.session", "synthetic secure-store failure");
+      await expect(clearSession()).rejects.toThrow("synthetic secure-store failure");
+
+      await expect(turn()).rejects.toThrow("synthetic secure-store failure");
+      await expect(turn()).rejects.toThrow("synthetic secure-store failure");
+      expect(store.has("kuutti.session")).toBe(true);
+      expect(store.has(REVIEW_MARK)).toBe(marked);
+      expect(restart).not.toHaveBeenCalled();
+
+      // The words say to try again, and that works in the same run of the app.
+      secureStore.deleteItemAsync.mockImplementation(deletes);
+      await expect(turn()).resolves.toBe(true);
+      expect(store.has("kuutti.session")).toBe(false);
+      expect(store.has(REVIEW_MARK)).toBe(!marked);
+      expect(order).toEqual(["restart"]);
+    },
+  );
+
+  it.each(TURNS)(
+    "$name leaves behind no session the start could not read",
+    async ({ turn, marked }) => {
+      if (marked) store.set(REVIEW_MARK, "1");
+      // The start's read throws, so the screens are signed out over a session still stored.
+      secureStore.getItemAsync.mockRejectedValueOnce(new Error("synthetic secure-store failure"));
+      await expect(loadSession()).resolves.toBeNull();
+      expect(store.has("kuutti.session")).toBe(true);
+
+      await expect(turn()).resolves.toBe(true);
+      expect(store.has("kuutti.session")).toBe(false);
+      expect(order).toEqual(["restart"]);
+    },
+  );
+
+  it.each(TURNS)(
+    "$name is refused when a sign-in takes the session's place first",
+    async ({ turn, marked }) => {
+      if (marked) store.set(REVIEW_MARK, "1");
+      const entered = deferred<void>();
+      const release = deferred<void>();
+      secureStore.deleteItemAsync.mockImplementationOnce(async (key: string) => {
+        entered.resolve();
+        await release.promise;
+        await deletes(key);
+      });
+      const clearing = clearSession();
+      await entered.promise;
+      const turning = turn();
+      const signedIn = { ...SESSION, sessionId: "0b9d7c1e-3f2a-4c5b-8d6e-1a2b3c4d5e6f" };
+      const saving = saveSession(signedIn);
+      release.resolve();
+
+      await expect(turning).rejects.toThrow("the keychain still holds a session");
+      await Promise.all([clearing, saving]);
+      expect(currentSession()).toEqual(signedIn);
+      expect(JSON.parse(store.get("kuutti.session") ?? "null")).toEqual(signedIn);
+      expect(store.has(REVIEW_MARK)).toBe(marked);
+      expect(restart).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(TURNS)(
+    "$name is refused over somebody signed in, whose session stays",
+    async ({ turn, marked }) => {
+      if (marked) store.set(REVIEW_MARK, "1");
+      // The password was still being checked when a sign-in finished.
+      await expect(turn()).rejects.toThrow("the keychain still holds a session");
+      expect(currentSession()).toEqual(SESSION);
+      expect(JSON.parse(store.get("kuutti.session") ?? "null")).toEqual(SESSION);
+      expect(store.has(REVIEW_MARK)).toBe(marked);
+      expect(restart).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(TURNS)(
+    "$name is refused when a sign-in is saved while its own delete is under way",
+    async ({ turn, marked }) => {
+      if (marked) store.set(REVIEW_MARK, "1");
+      await clearSession();
+      const entered = deferred<void>();
+      const release = deferred<void>();
+      secureStore.deleteItemAsync.mockImplementationOnce(async (key: string) => {
+        entered.resolve();
+        await release.promise;
+        await deletes(key);
+      });
+      const turning = turn();
+      await entered.promise;
+      const saving = saveSession(SESSION);
+      release.resolve();
+
+      await expect(turning).rejects.toThrow("the keychain still holds a session");
+      await saving;
+      expect(JSON.parse(store.get("kuutti.session") ?? "null")).toEqual(SESSION);
+      expect(store.has(REVIEW_MARK)).toBe(marked);
+      expect(restart).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(TURNS)(
+    "$name is refused when a second one takes over its delete and the keychain refuses that",
+    async ({ turn, marked }) => {
+      if (marked) store.set(REVIEW_MARK, "1");
+      const entered = deferred<void>();
+      const release = deferred<void>();
+      secureStore.deleteItemAsync.mockImplementation(async (key: string) => {
+        if (key !== "kuutti.session") return deletes(key);
+        entered.resolve();
+        await release.promise;
+        throw new Error("synthetic secure-store failure");
+      });
+      const refused = [clearSession()];
+      await entered.promise;
+      refused.push(turn().then(() => undefined));
+      refused.push(turn().then(() => undefined));
+      release.resolve();
+
+      const answers = await Promise.allSettled(refused);
+      expect(answers.map(({ status }) => status)).toEqual(["rejected", "rejected", "rejected"]);
+      expect(store.has("kuutti.session")).toBe(true);
+      expect(store.has(REVIEW_MARK)).toBe(marked);
+      expect(restart).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("on the web preview", () => {

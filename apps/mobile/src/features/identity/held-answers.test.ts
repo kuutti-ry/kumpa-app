@@ -3,9 +3,11 @@ import { Directory, File } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import fc from "fast-check";
 import { Platform } from "react-native";
+import { deferred } from "@/test/deferred";
 import {
   answeredAll,
   bindHeldAnswers,
+  consentHeld,
   dropHeldAnswers,
   dropUnboundConsent,
   forgetPhoto,
@@ -14,6 +16,7 @@ import {
   HELD_PHOTOS_MAX,
   type HeldAnswers,
   type HeldPhoto,
+  heldAnswersNow,
   holdAnswers,
   keepPhoto,
   readHeldAnswers,
@@ -81,6 +84,19 @@ beforeEach(async () => {
   jest.clearAllMocks();
 });
 afterEach(() => jest.restoreAllMocks());
+
+/** The keychain's next answer to `call`, held until the test lets it go. */
+function holdNext(call: unknown) {
+  const [asked, turn] = [deferred<void>(), deferred<void>()];
+  const mock = call as jest.Mock;
+  const plain = mock.getMockImplementation() as (...args: unknown[]) => Promise<void>;
+  mock.mockImplementationOnce(async (...args: unknown[]) => {
+    asked.resolve();
+    await turn.promise;
+    return plain(...args);
+  });
+  return { asked: asked.promise, letGo: () => turn.resolve() };
+}
 
 describe("held answers (#863, ADR-010 §23)", () => {
   it("keeps each answer in this phone's keychain only, with the time of the last", async () => {
@@ -283,7 +299,11 @@ describe("held answers (#863, ADR-010 §23)", () => {
     await fc.assert(
       fc.asyncProperty(fc.oneof(fc.jsonValue(), shaped, withOthers), async (value) => {
         keep(value);
+        // The read that does not wait says the same, and leaves the store as it is.
+        const now = heldAnswersNow(NOW);
+        expect(store.get(KEY)).toBe(JSON.stringify(value));
         const read = await readHeldAnswers(NOW);
+        expect(now).toEqual(read);
         if (read === null) {
           // What does not read is removed as it is read.
           expect(store.has(KEY)).toBe(false);
@@ -474,6 +494,126 @@ describe("held answers (#863, ADR-010 §23)", () => {
     expect(await readHeldAnswers(NOW)).toEqual({ ...STORED, at: NOW });
   });
 
+  // Answers wait their turn in the phone's queue, and the first screen can be
+  // back before it comes (#867): what was started over from stays gone.
+  describe("answers removed while an answer still waits for the keychain", () => {
+    it.each([
+      ["its read", SecureStore.getItemAsync],
+      ["its write", SecureStore.setItemAsync],
+    ])("are not brought back by %s, nor is the consent given with it", async (_what, call) => {
+      keep({ ...STORED, at: NOW });
+      const turn = holdNext(call);
+      const holding = holdAnswers({ seeks: ["woman"], specialCategory: CONSENT }, NOW);
+      await turn.asked;
+      const removal = holdNext(SecureStore.deleteItemAsync);
+      const gone = dropHeldAnswers();
+      turn.letGo();
+      removal.letGo();
+      expect(await holding).toBeNull();
+      await gone;
+      expect(store.has(KEY)).toBe(false);
+      // The next person's first answer stands alone.
+      expect(await holdAnswers({ name: "Eino" }, NOW)).toEqual({ name: "Eino", at: NOW });
+    });
+
+    it("are not bound to a bank attempt", async () => {
+      keep({ ...STORED, at: NOW });
+      const read = holdNext(SecureStore.getItemAsync);
+      const binding = bindHeldAnswers(A, NOW);
+      const removal = holdNext(SecureStore.deleteItemAsync);
+      const gone = dropHeldAnswers();
+      read.letGo();
+      removal.letGo();
+      expect(await binding).toBe(false);
+      await gone;
+      expect(store.has(KEY)).toBe(false);
+    });
+
+    it("are not brought back once the exchange of their attempt took them", async () => {
+      keep({ ...STORED, at: NOW, attempt: A });
+      const read = holdNext(SecureStore.getItemAsync);
+      const holding = holdAnswers({ name: "Eino" }, NOW);
+      await read.asked;
+      const taken = await takeHeldAnswers(A, NOW);
+      read.letGo();
+      expect(taken).toEqual({ ...STORED, at: NOW, attempt: A });
+      expect(await holding).toBeNull();
+      expect(store.has(KEY)).toBe(false);
+    });
+
+    it("take no new answer with them when they went for being thirty days old", async () => {
+      keep({ ...STORED, at: NOW - HELD_ANSWERS_FOR_MS - 1 });
+      const [read, kept] = await Promise.all([
+        readHeldAnswers(NOW),
+        holdAnswers({ name: "Eino" }, NOW),
+      ]);
+      expect(read).toBeNull();
+      expect(kept).toEqual({ name: "Eino", at: NOW });
+      expect(stored()).toEqual({ name: "Eino", at: NOW });
+    });
+  });
+
+  describe("the read that does not wait, for the first screen as it opens (#867)", () => {
+    it("gives them to the thirtieth day and no longer, with the consent of this run, and removes nothing", async () => {
+      expect(heldAnswersNow(NOW)).toBeNull();
+      await holdAnswers(ALL, NOW);
+      expect(heldAnswersNow(NOW)).toEqual({ ...ALL, at: NOW });
+      expect(heldAnswersNow(NOW + HELD_ANSWERS_FOR_MS)).toEqual({ ...ALL, at: NOW });
+      expect(heldAnswersNow(NOW + HELD_ANSWERS_FOR_MS + 1)).toBeNull();
+      expect(heldAnswersNow(NOW - 1)).toBeNull();
+      dropUnboundConsent();
+      expect(heldAnswersNow(NOW)).toEqual({ ...STORED, at: NOW });
+      expect(stored()).toEqual({ ...STORED, at: NOW });
+    });
+
+    it("gives nothing that a removal on its way takes", async () => {
+      keep({ ...STORED, at: NOW });
+      const removal = holdNext(SecureStore.deleteItemAsync);
+      const gone = dropHeldAnswers();
+      expect(stored()).toEqual({ ...STORED, at: NOW });
+      expect(heldAnswersNow(NOW)).toBeNull();
+      removal.letGo();
+      await gone;
+      expect(heldAnswersNow(NOW)).toBeNull();
+      // Once it landed, the store is asked again.
+      keep({ ...STORED, at: NOW });
+      expect(heldAnswersNow(NOW)).toEqual({ ...STORED, at: NOW });
+    });
+
+    it("gives the last of the writes on their way, also once an earlier one landed", async () => {
+      keep({ ...STORED, at: NOW });
+      const first = holdNext(SecureStore.setItemAsync);
+      const binding = bindHeldAnswers(A, NOW);
+      await first.asked;
+      expect(heldAnswersNow(NOW)).toEqual({ ...STORED, at: NOW, attempt: A });
+      const second = holdNext(SecureStore.deleteItemAsync);
+      const gone = dropHeldAnswers();
+      first.letGo();
+      await binding;
+      expect(stored()).toEqual({ ...STORED, at: NOW, attempt: A });
+      expect(heldAnswersNow(NOW)).toBeNull();
+      second.letGo();
+      await gone;
+      expect(store.has(KEY)).toBe(false);
+    });
+
+    it("goes back to what the keychain holds when it refuses a write", async () => {
+      keep({ ...STORED, at: NOW });
+      (SecureStore.setItemAsync as jest.Mock).mockRejectedValueOnce(new Error("full"));
+      expect(await bindHeldAnswers(A, NOW)).toBe(false);
+      expect(heldAnswersNow(NOW)).toEqual({ ...STORED, at: NOW });
+    });
+
+    it("gives none when the keychain cannot be read, and leaves them there", () => {
+      keep({ ...STORED, at: NOW });
+      (SecureStore.getItem as jest.Mock).mockImplementationOnce(() => {
+        throw new Error("locked");
+      });
+      expect(heldAnswersNow(NOW)).toBeNull();
+      expect(heldAnswersNow(NOW)).toEqual({ ...STORED, at: NOW });
+    });
+  });
+
   it("holds an answer for this run when the keychain refuses it, and keeps nothing older a bank attempt could take", async () => {
     (SecureStore.setItemAsync as jest.Mock).mockRejectedValueOnce(new Error("full"));
     await expect(holdAnswers({ name: "Aino" }, NOW)).resolves.toEqual({ name: "Aino", at: NOW });
@@ -542,14 +682,24 @@ describe("held answers (#863, ADR-010 §23)", () => {
 
     it("goes when the app leaves the screen, unless a bank attempt carries it", async () => {
       await holdAnswers(ALL, NOW);
-      expect(dropUnboundConsent()).toBe(true);
+      expect(consentHeld()).toBe(true);
+      dropUnboundConsent();
+      expect(consentHeld()).toBe(false);
       expect(await readHeldAnswers(NOW)).toEqual({ ...STORED, at: NOW });
-      expect(dropUnboundConsent()).toBe(false);
 
       await holdAnswers({ specialCategory: CONSENT }, NOW);
       await bindHeldAnswers(A, NOW);
-      expect(dropUnboundConsent()).toBe(false);
+      dropUnboundConsent();
+      expect(consentHeld()).toBe(true);
       expect(await takeHeldAnswers(A, NOW)).toMatchObject({ specialCategory: CONSENT });
+    });
+
+    it("goes as it is taken back, before the keychain answers", async () => {
+      await holdAnswers(ALL, NOW);
+      const kept = holdAnswers({ specialCategory: undefined }, NOW);
+      expect(consentHeld()).toBe(false);
+      expect(await kept).toEqual({ ...STORED, at: NOW });
+      expect(consentHeld()).toBe(false);
     });
 
     it("goes with the next try after a link back from the bank, and is asked again once another attempt carried it", async () => {
@@ -566,6 +716,22 @@ describe("held answers (#863, ADR-010 §23)", () => {
       expect(await takeHeldAnswers(B, NOW)).toEqual({ ...STORED, at: NOW, attempt: B });
       // Freed with none held is nothing.
       releaseConsent();
+      expect(await readHeldAnswers(NOW)).toBeNull();
+    });
+
+    it("is freed by the end of the attempt that carried it, not by another's", async () => {
+      await holdAnswers(ALL, NOW);
+      await bindHeldAnswers(B, NOW);
+      releaseConsent(A);
+      expect(await takeHeldAnswers(B, NOW)).toEqual({ ...ALL, at: NOW, attempt: B });
+
+      await holdAnswers(ALL, NOW);
+      await bindHeldAnswers(A, NOW);
+      releaseConsent(A);
+      await bindHeldAnswers(B, NOW);
+      expect(await takeHeldAnswers(B, NOW)).toEqual({ ...ALL, at: NOW, attempt: B });
+      // Freed with none held is nothing.
+      releaseConsent(A);
       expect(await readHeldAnswers(NOW)).toBeNull();
     });
 
@@ -623,11 +789,13 @@ describe("held answers (#863, ADR-010 §23)", () => {
     try {
       await holdAnswers({ name: "Aino" }, NOW);
       expect(await readHeldAnswers(NOW)).toEqual({ name: "Aino", at: NOW });
+      expect(heldAnswersNow(NOW)).toEqual({ name: "Aino", at: NOW });
       expect(await bindHeldAnswers("a".repeat(64), NOW)).toBe(true);
       expect(await takeHeldAnswers("a".repeat(64), NOW)).toMatchObject({ name: "Aino" });
       expect(await readHeldAnswers(NOW)).toBeNull();
       expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
       expect(SecureStore.getItemAsync).not.toHaveBeenCalled();
+      expect(SecureStore.getItem).not.toHaveBeenCalled();
       expect(SecureStore.deleteItemAsync).not.toHaveBeenCalled();
     } finally {
       await dropHeldAnswers();

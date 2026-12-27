@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/react-native";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import * as SecureStore from "expo-secure-store";
 import { ApiError } from "@/lib/api";
@@ -194,6 +195,147 @@ describe("SessionProvider: signing in", () => {
     expect(currentSession()).toBeNull();
   });
 
+  it("gives up on an exchange the API never answers after the code's minute, and saves nothing of a late answer", async () => {
+    const late = deferred<Response>();
+    const { result } = await session();
+    jest.useFakeTimers();
+    try {
+      serve({ "POST /auth/exchange": () => late.promise });
+      let error: unknown;
+      await act(async () => {
+        void result.current.signIn(token("code"), VERIFIER).catch((caught: unknown) => {
+          error = caught;
+        });
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(59_999);
+      });
+      expect(error).toBeUndefined();
+      expect(result.current.signingIn).toBe(true);
+      await act(async () => {
+        jest.advanceTimersByTime(1);
+      });
+      // Over with the wait, so the screens offer again what they held back meanwhile.
+      expect(result.current.signingIn).toBe(false);
+      // Without a status or a code, as when the network fails: the screen says its own words.
+      expect(error).toBeInstanceOf(ApiError);
+      expect(error).toMatchObject({ status: undefined, code: undefined });
+
+      await act(async () => late.resolve(json({ ...tokens(), outcome: "created" })));
+      expect(result.current.status).toBe("signed-out");
+      expect(currentSession()).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("signs in with an answer that comes within the code's minute", async () => {
+    const slow = deferred<Response>();
+    const { result } = await session();
+    jest.useFakeTimers();
+    try {
+      serve({ "POST /auth/exchange": () => slow.promise });
+      await act(async () => {
+        void result.current.signIn(token("code"), VERIFIER);
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(59_999);
+      });
+      await act(async () => slow.resolve(json({ ...tokens(), outcome: "resumed" })));
+      expect(result.current).toMatchObject({ status: "signed-in", outcome: "resumed" });
+      // The wait ended with the answer: nothing is left to run out later.
+      await act(async () => {
+        jest.advanceTimersByTime(60_000);
+      });
+      expect(result.current.status).toBe("signed-in");
+      expect(currentSession()).toEqual(tokens());
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it.each([
+    {
+      end: "is signed in",
+      answer: () => json({ ...tokens(), outcome: "resumed" }),
+      status: "signed-in",
+    },
+    {
+      end: "is refused",
+      answer: () => refusal("auth_code_used", 401),
+      status: "signed-out",
+    },
+    {
+      end: "meets no network",
+      answer: () => {
+        throw new TypeError("Network request failed");
+      },
+      status: "signed-out",
+    },
+  ])("says a sign-in is under way from its start until it $end", async ({ answer, status }) => {
+    const asked = deferred<void>();
+    serve({
+      "POST /auth/exchange": async () => {
+        await asked.promise;
+        return answer();
+      },
+    });
+    const { result } = await session();
+    expect(result.current.signingIn).toBe(false);
+    let ended!: Promise<unknown>;
+    await act(async () => {
+      ended = result.current.signIn(token("code"), VERIFIER).catch(() => undefined);
+    });
+    expect(result.current.signingIn).toBe(true);
+    await act(async () => {
+      asked.resolve();
+      await ended;
+    });
+    expect(result.current).toMatchObject({ signingIn: false, status });
+  });
+
+  it("says a sign-in is under way before an iPhone's attestation is asked, not only while the API is", async () => {
+    const attesting = deferred<null>();
+    attestMock.mockReturnValue(attesting.promise);
+    const seen = serve({ "POST /auth/exchange": () => refusal("auth_code_used", 401) });
+    const { result } = await session();
+    let ended!: Promise<unknown>;
+    await act(async () => {
+      ended = result.current.signIn(token("code"), VERIFIER).catch(() => undefined);
+    });
+    expect(seen).toEqual([]);
+    expect(result.current.signingIn).toBe(true);
+    await act(async () => {
+      attesting.resolve(null);
+      await ended;
+    });
+    expect(result.current.signingIn).toBe(false);
+  });
+
+  it("says the newer sign-in is still under way when an earlier one ends first", async () => {
+    const answers = [deferred<Response>(), deferred<Response>()];
+    let exchanges = 0;
+    serve({ "POST /auth/exchange": () => (answers[exchanges++] as (typeof answers)[0]).promise });
+    const { result } = await session();
+    const ends: Promise<unknown>[] = [];
+    for (const code of ["old-code", "new-code"]) {
+      await act(async () => {
+        ends.push(result.current.signIn(token(code), VERIFIER).catch(() => undefined));
+      });
+    }
+    await waitFor(() => expect(exchanges).toBe(2));
+    await act(async () => {
+      answers[0]?.resolve(refusal("auth_code_used", 401));
+      await ends[0];
+    });
+    expect(result.current.signingIn).toBe(true);
+    await act(async () => {
+      answers[1]?.resolve(refusal("auth_code_used", 401));
+      await ends[1];
+    });
+    expect(result.current.signingIn).toBe(false);
+  });
+
   it("keeps the newer sign-in's tokens and outcome when an earlier exchange finishes last", async () => {
     const first = deferred<Response>();
     const started = deferred<void>();
@@ -350,6 +492,25 @@ describe("SessionProvider: signing out", () => {
     expect(currentSession()).toBeNull();
   });
 
+  it("keeps the lock's notice when the session's own refused refresh ended it during the logout", async () => {
+    await saveSession(tokens());
+    const seen = serve({
+      "POST /auth/logout": () => refusal("unauthenticated", 401),
+      "POST /auth/refresh": () => refusal("session_revoked", 401),
+    });
+    const unheard = jest.fn(async () => undefined);
+    const { result } = await session(unheard);
+    await act(async () => result.current.signOut("lock"));
+    // The store signed the device out before the logout's answer was back.
+    expect(seen.map((s) => `${s.method} ${s.path}`)).toEqual([
+      "POST /auth/logout",
+      "POST /auth/refresh",
+    ]);
+    expect(result.current).toMatchObject({ status: "signed-out", notice: "lock" });
+    expect(currentSession()).toBeNull();
+    expect(unheard).toHaveBeenCalledTimes(1);
+  });
+
   it("signs the device out within five seconds when the API never answers the logout", async () => {
     await saveSession(tokens());
     const { result } = await session();
@@ -477,6 +638,147 @@ describe("SessionProvider: signing out", () => {
     expect(error).toMatchObject({ status: 500, message: "log out everywhere answered 500" });
     expect(result.current.status).toBe("signed-in");
     expect(currentSession()).not.toBeNull();
+  });
+});
+
+describe("SessionProvider: a way out the keychain has not answered yet", () => {
+  // The delete of the stored session is a native call that waits its turn, and
+  // on 26/12/2026 an iPhone simulator kept it waiting for 13 seconds and more.
+  // The phone holds no token from the moment the session ends, so the screens
+  // are signed out from that moment too, with what the sign-in screen says.
+  const { __store: store } = jest.requireMock("expo-secure-store") as {
+    __store: Map<string, string>;
+  };
+  const KEY = "kuutti.session";
+  const deleteItem = SecureStore.deleteItemAsync as jest.Mock;
+  type Api = ReturnType<typeof useSession>;
+  const WAYS = [
+    { way: "a log out", path: "/auth/logout", leave: (s: Api) => s.signOut() },
+    {
+      way: "the lock's way out",
+      path: "/auth/logout",
+      leave: (s: Api) => s.signOut("lock"),
+      notice: "lock",
+    },
+    {
+      way: "a log out everywhere",
+      path: "/auth/logout-all",
+      leave: (s: Api) => s.signOutEverywhere(),
+    },
+    { way: "a deletion", path: "/account/delete", leave: (s: Api) => s.deleteAccount() },
+    {
+      way: "a break",
+      path: "/account/pause",
+      leave: (s: Api) => s.pauseAccount(),
+      notice: "paused",
+    },
+  ];
+  const noticeOf = (state: Api) => (state as { notice?: string }).notice;
+
+  it.each(WAYS)(
+    "signs the screens out at $way while the keychain still holds the session",
+    async ({ path, leave, notice }) => {
+      await saveSession(tokens());
+      serve({ [`POST ${path}`]: () => new Response(null, { status: 204 }) });
+      const { result } = await session();
+      const entered = deferred<void>();
+      const release = deferred<void>();
+      deleteItem.mockImplementationOnce(async (key: string) => {
+        entered.resolve();
+        await release.promise;
+        store.delete(key);
+      });
+      let leaving!: Promise<void>;
+      await act(async () => {
+        leaving = leave(result.current);
+        await entered.promise;
+      });
+      const whilePending = {
+        token: currentSession(),
+        stored: store.has(KEY),
+        status: result.current.status,
+        notice: noticeOf(result.current),
+      };
+      await act(async () => {
+        release.resolve();
+        await leaving;
+      });
+
+      // The API had answered and the phone held no token; only the keychain was still to come.
+      expect(whilePending).toEqual({ token: null, stored: true, status: "signed-out", notice });
+      expect(store.has(KEY)).toBe(false);
+      expect(result.current.status).toBe("signed-out");
+      expect(noticeOf(result.current)).toBe(notice);
+    },
+  );
+
+  it.each(WAYS.filter(({ path }) => path === "/auth/logout"))(
+    "signs the screens out at $way when the keychain refuses the delete, reports it and leaves the caller nothing to catch",
+    async ({ path, leave, notice }) => {
+      await saveSession(tokens());
+      serve({ [`POST ${path}`]: () => new Response(null, { status: 204 }) });
+      const { result } = await session();
+      const report = Sentry.captureException as jest.Mock;
+      report.mockClear();
+      const failure = new Error("synthetic secure-store failure");
+      deleteItem.mockImplementationOnce(async () => {
+        throw failure;
+      });
+      await act(async () => {
+        await expect(leave(result.current)).resolves.toBeUndefined();
+      });
+      expect(report.mock.calls).toEqual([[failure]]);
+      expect(currentSession()).toBeNull();
+      expect(result.current.status).toBe("signed-out");
+      expect(noticeOf(result.current)).toBe(notice);
+    },
+  );
+
+  it.each(WAYS.filter(({ path }) => path !== "/auth/logout"))(
+    "signs the screens out at $way when the keychain refuses the delete, and tells the caller",
+    async ({ path, leave, notice }) => {
+      await saveSession(tokens());
+      serve({ [`POST ${path}`]: () => new Response(null, { status: 204 }) });
+      const { result } = await session();
+      const failure = new Error("synthetic secure-store failure");
+      deleteItem.mockImplementationOnce(async () => {
+        throw failure;
+      });
+      let error: unknown;
+      await act(async () => {
+        error = await leave(result.current).catch((caught: unknown) => caught);
+      });
+      expect(error).toBe(failure);
+      expect(currentSession()).toBeNull();
+      expect(result.current.status).toBe("signed-out");
+      expect(noticeOf(result.current)).toBe(notice);
+    },
+  );
+
+  it("has the phone drop its push after a logout the API did not take, without waiting for the keychain (#102)", async () => {
+    await saveSession(tokens());
+    serve({});
+    const unheard = jest.fn(async () => undefined);
+    const { result } = await session(unheard);
+    const entered = deferred<void>();
+    const release = deferred<void>();
+    deleteItem.mockImplementationOnce(async (key: string) => {
+      entered.resolve();
+      await release.promise;
+      store.delete(key);
+    });
+    let leaving!: Promise<void>;
+    await act(async () => {
+      leaving = result.current.signOut();
+      await entered.promise;
+    });
+    const askedWhilePending = unheard.mock.calls.length;
+    await act(async () => {
+      release.resolve();
+      await leaving;
+    });
+    expect(askedWhilePending).toBe(1);
+    expect(unheard).toHaveBeenCalledTimes(1);
   });
 });
 

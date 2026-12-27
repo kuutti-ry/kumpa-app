@@ -115,6 +115,12 @@ let onWeb: string | null = null;
 /** The consent, never stored, and the attempt it is carried into. */
 let consent: { given: SpecialCategory; attempt: string | null } | null = null;
 
+/** What is on its way to the store, null for a removal: `heldAnswersNow` reads ahead of it. */
+let writing: { value: string | null } | null = null;
+
+/** Moves as the answers are removed: a change that began before has nothing left to change. */
+let removals = 0;
+
 /** Names the photo files apart within one run; the time before it tells runs apart. */
 let photoCount = 0;
 
@@ -135,10 +141,16 @@ async function writeAnswers(answers: HeldAnswers | null): Promise<void> {
 async function writeRaw(value: string | null): Promise<void> {
   if (Platform.OS === "web") {
     onWeb = value;
-  } else if (value === null) {
-    await SecureStore.deleteItemAsync(KEY, THIS_DEVICE);
-  } else {
-    await SecureStore.setItemAsync(KEY, value, THIS_DEVICE);
+    return;
+  }
+  const own = { value };
+  writing = own;
+  try {
+    if (value === null) await SecureStore.deleteItemAsync(KEY, THIS_DEVICE);
+    else await SecureStore.setItemAsync(KEY, value, THIS_DEVICE);
+  } finally {
+    // A later write is still on its way when this one lands.
+    if (writing === own) writing = null;
   }
 }
 
@@ -266,6 +278,32 @@ function parse(raw: string): HeldAnswers | null {
   return answers;
 }
 
+/** What the store gave as the answers held at `now`, with the consent given in this run; null for none, or thirty days old. */
+function heldAt(raw: string | null, now: number): HeldAnswers | null {
+  const answers = raw === null ? null : parse(raw);
+  if (answers === null || now - answers.at > HELD_ANSWERS_FOR_MS || answers.at > now) return null;
+  return consent === null ? answers : { ...answers, specialCategory: consent.given };
+}
+
+/**
+ * The answers held, for the first screen as it opens: what `readHeldAnswers`
+ * gives, without waiting for it. Every awaited native call of an iPhone stands
+ * in one queue, which another module can hold for seconds (the notification
+ * settings, while iOS starts its notification service), and the first screen
+ * drew nothing until its turn came (#867). This read stands in no queue, so it
+ * can overtake a write that does: that write is then what is held. It removes
+ * nothing; the screen's next read does.
+ */
+export function heldAnswersNow(now = Date.now()): HeldAnswers | null {
+  if (Platform.OS === "web") return heldAt(onWeb, now);
+  try {
+    return heldAt(writing ? writing.value : SecureStore.getItem(KEY, THIS_DEVICE), now);
+  } catch {
+    // Not readable now, as in `readHeldAnswers`: the questions are asked again.
+    return null;
+  }
+}
+
 /**
  * The answers held, with the consent given in this run, or null when there
  * are none, they are thirty days old, or the store cannot be read: each of
@@ -284,24 +322,26 @@ export async function readHeldAnswers(now = Date.now()): Promise<HeldAnswers | n
     consent = null;
     return null;
   }
-  const answers = parse(raw);
-  if (answers === null || now - answers.at > HELD_ANSWERS_FOR_MS || answers.at > now) {
-    await dropHeldAnswers();
-    return null;
-  }
-  return consent === null ? answers : { ...answers, specialCategory: consent.given };
+  const answers = heldAt(raw, now);
+  if (answers === null) await clear();
+  return answers;
 }
 
 /**
  * The answers with `patch` put on them, kept from now; an answer set to
  * undefined is removed, the consent too. The consent goes to memory alone, and
- * a new one is carried into no attempt yet.
+ * a new one is carried into no attempt yet. Null when the answers were removed
+ * meanwhile: starting over takes an answer still waiting for the keychain too.
  */
 export async function holdAnswers(
   patch: Partial<Omit<HeldAnswers, "at" | "attempt">>,
   now = Date.now(),
-): Promise<HeldAnswers> {
+): Promise<HeldAnswers | null> {
+  const before = removals;
+  // Taken back at once: the screen under the bank's may ask before the keychain answers.
+  if ("specialCategory" in patch && !patch.specialCategory) consent = null;
   const held = (await readHeldAnswers(now)) ?? { at: now };
+  if (removals !== before) return null;
   if ("specialCategory" in patch) {
     consent = patch.specialCategory ? { given: patch.specialCategory, attempt: null } : null;
   }
@@ -316,10 +356,10 @@ export async function holdAnswers(
     // shows, and could be what a bank attempt binds. Nothing is held then;
     // the screen goes on from what it shows, and onboarding asks the rest.
     // The photos' files went with what was held, so the screen lists none.
-    await dropHeldAnswers();
+    await clear();
     delete next.photos;
   }
-  return next;
+  return removals === before ? next : null;
 }
 
 /**
@@ -371,11 +411,13 @@ export function forgetPhotos(): void {
 
 /**
  * Binds the answers to the bank attempt about to open, and the consent with
- * them unless another attempt carries it already; false when there are none.
+ * them unless another attempt carries it already; false when there are none,
+ * or they were removed meanwhile.
  */
 export async function bindHeldAnswers(attempt: string, now = Date.now()): Promise<boolean> {
+  const before = removals;
   const held = await readHeldAnswers(now);
-  if (held === null) return false;
+  if (held === null || removals !== before) return false;
   if (consent !== null) {
     consent =
       consent.attempt === null || consent.attempt === attempt ? { ...consent, attempt } : null;
@@ -388,16 +430,24 @@ export async function bindHeldAnswers(attempt: string, now = Date.now()): Promis
   return true;
 }
 
-/** A link back from the bank that is not a session: the consent may go with the next try. */
-export function releaseConsent(): void {
-  if (consent !== null) consent = { ...consent, attempt: null };
+/** A link back from the bank that is not a session, or the end of `attempt` alone: the consent it carried may go with the next try. */
+export function releaseConsent(attempt?: string): void {
+  if (consent === null || (attempt !== undefined && consent.attempt !== attempt)) return;
+  consent = { ...consent, attempt: null };
 }
 
-/** The app leaves the screen: a consent carried into no attempt goes. True when one went. */
-export function dropUnboundConsent(): boolean {
-  if (consent === null || consent.attempt !== null) return false;
-  consent = null;
-  return true;
+/** The app leaves the screen: a consent carried into no attempt goes. */
+export function dropUnboundConsent(): void {
+  if (consent?.attempt === null) consent = null;
+}
+
+/**
+ * Whether a consent is held. A screen shows a copy of it, and two can be up at
+ * once, the bank's return over the first one: each asks here, in memory, and
+ * so waits for no keychain (#874).
+ */
+export function consentHeld(): boolean {
+  return consent !== null;
 }
 
 /**
@@ -417,20 +467,27 @@ export async function takeHeldAnswers(
     await dropHeldAnswers();
     return null;
   }
-  consent = null;
-  try {
-    await writeRaw(null);
-  } catch {
-    // Unreadable is as good as gone: a read that fails asks the questions again.
-  }
+  removals += 1;
+  await clearStore();
   const { specialCategory: _consent, ...answers } = held;
   return given === undefined ? answers : { ...answers, specialCategory: given };
 }
 
 /** Removes the answers, the photos and the consent: a refusal that lasts, starting over, or a turn to the test environment or back. */
 export async function dropHeldAnswers(): Promise<void> {
-  consent = null;
+  removals += 1;
+  await clear();
+}
+
+/** The removal itself, also of answers thirty days old or not kept: no change under way ends for it. */
+async function clear(): Promise<void> {
   forgetPhotos();
+  await clearStore();
+}
+
+/** What the keychain holds and the consent, the photos' files left alone: those of an attempt that became an account wait for their upload. */
+async function clearStore(): Promise<void> {
+  consent = null;
   try {
     await writeRaw(null);
   } catch {

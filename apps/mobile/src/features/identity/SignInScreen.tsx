@@ -28,10 +28,12 @@ import { closeBrowser, openBrowser } from "./browser";
 import {
   answeredAll,
   bindHeldAnswers,
+  consentHeld,
   dropHeldAnswers,
   dropUnboundConsent,
   forgetPhotos,
   type HeldAnswers,
+  heldAnswersNow,
   holdAnswers,
   readHeldAnswers,
   releaseConsent,
@@ -62,11 +64,10 @@ type Phase = { kind: "idle" } | { kind: "exchanging" } | ({ kind: "error" } & Fa
 
 /**
  * Where a person signed out stands (#681, ADR-010 §22): what Kumpa is, the
- * questions, the terms, the bank. `reading` while the phone is asked for
- * answers held from before. `review` is the reviewers' screen, behind the
- * lock of the first screen and of the bank's (#560, ADR-081).
+ * questions, the terms, the bank. `review` is the reviewers' screen, behind
+ * the lock of the first screen and of the bank's (#560, ADR-081).
  */
-type Stage = "reading" | "intro" | "questions" | "terms" | "identify" | "review";
+type Stage = "intro" | "questions" | "terms" | "identify" | "review";
 
 /** A newcomer walks the questions; somebody with an account goes past them. */
 type Path = "new" | "account";
@@ -155,9 +156,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
   const { signIn } = session;
   // A notice, a refusal or a code is about the bank: the screen opens there.
   const notice = session.status === "signed-out" ? session.notice : undefined;
-  const [stage, setStage] = useState<Stage>(() =>
-    code || error || notice ? "identify" : "reading",
-  );
+  const [stage, setStage] = useState<Stage>(() => (code || error || notice ? "identify" : "intro"));
   const [path, setPath] = useState<Path>(() => (code || error || notice ? "account" : "new"));
   // A notice that comes while the screen is up (the lock's way out, a break
   // begun here) is about the bank too, and is never left behind the first screen.
@@ -166,7 +165,11 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     setStage("identify");
     setPath("account");
   }, [notice]);
-  const [held, setHeld] = useState<HeldAnswers | null>(null);
+  // Known as the screen opens, so that it never waits to draw (#867). A
+  // refusal that lasts removes them (below), so there is nothing to read.
+  const [held, setHeld] = useState<HeldAnswers | null>(() =>
+    error !== undefined && LASTING_REFUSALS.has(error) ? null : heldAnswersNow(),
+  );
   // The consent for sensitive answers given on the terms' screen, where the run no longer had it.
   const [consentAgain, setConsentAgain] = useState(false);
   // Back from the reviewers' screen opens the screen whose lock led there.
@@ -175,50 +178,34 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     setReviewFrom(from);
     setStage("review");
   };
-  // Read once, as the screen opens. The bank's return opens a screen of its
-  // own (`/auth`): answers carried into a bank attempt are then the person's
-  // who went there, and go with the next try (#681). A refusal that lasts
-  // removes them (below), so there is nothing to read.
-  const returning = code !== undefined || error !== undefined;
-  const lasting = error !== undefined && LASTING_REFUSALS.has(error);
-  const opening = useRef({ returning, lasting });
+  // The bank's return opens a screen of its own (`/auth`): answers carried
+  // into a bank attempt are then the person's who went there, and go with the
+  // next try (#681). A phone that opens with nothing held keeps no picture
+  // either: one an app the system ended on its way from the bank left behind
+  // goes here.
+  const opened = useRef({ back: code !== undefined || error !== undefined, held });
   useEffect(() => {
-    let live = true;
-    const { returning: back, lasting: gone } = opening.current;
-    void (gone ? Promise.resolve(null) : readHeldAnswers()).then((answers) => {
-      if (!live) return;
-      setHeld(answers);
-      // A phone that opens with nothing held keeps no picture either: one an app
-      // the system ended on its way from the bank left behind goes here.
-      if (answers === null && !back) forgetPhotos();
-      if (back && answers?.attempt !== undefined) setPath("new");
-      setStage((now) => (now === "reading" ? "intro" : now));
-    });
-    return () => {
-      live = false;
-    };
+    const { back, held: answers } = opened.current;
+    if (back && answers?.attempt !== undefined) setPath("new");
+    if (!back && answers === null) forgetPhotos();
   }, []);
   // The store can lose the answers under this screen: their thirty days run out, or
   // the bank's screen over it removes them at a refusal that lasts. Read again
-  // when the screen has the focus back and when the app does, and nothing of
-  // them shows once they went. A read only ever clears here, so one that
-  // finishes after a removal brings nothing back.
+  // when the screen has the focus and when the app has it back, and nothing of
+  // them shows once they went; this read also removes the old ones. A read
+  // only ever clears here, so one that finishes after a removal brings nothing
+  // back. A consent dropped or turned off on the bank's screen goes at once.
   const heldNow = useRef(held);
   heldNow.current = held;
   const recheck = useCallback(() => {
+    if (!consentHeld()) setHeld((now) => now && { ...now, specialCategory: undefined });
     void readHeldAnswers().then((answers) => {
       if (answers !== null || heldNow.current === null) return;
       setHeld(null);
       setStage((now) => (now === "questions" ? "intro" : now));
     });
   }, []);
-  const focusedOnce = useRef(false);
-  useFocusEffect(
-    useCallback(() => {
-      if (focusedOnce.current) recheck();
-      focusedOnce.current = true;
-    }, [recheck]),
-  );
+  useFocusEffect(recheck);
   // Acceptances and the consent for sensitive answers not yet carried to the
   // bank end when the app leaves the screen (#418, #681): whoever comes back
   // gives them. The answers are kept on the phone, within their thirty days.
@@ -227,9 +214,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
       if (next === "active") recheck();
       if (next !== "background") return;
       dropUnboundAgreements();
-      if (dropUnboundConsent()) {
-        setHeld((now) => (now === null ? null : { ...now, specialCategory: undefined }));
-      }
+      dropUnboundConsent();
       setConsentAgain(false);
     });
     return () => subscription.remove();
@@ -282,12 +267,15 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
         // "Signing you in…" stands until the next screen takes over, home or the first open step (#581).
         router.replace("/");
       } catch (failure: unknown) {
-        setPhase({
-          kind: "error",
-          code: codeOf(failure) || "generic",
-        });
-        dropAgreements();
-        releaseConsent();
+        // Another link can have the screen by now, with its code or its refusal,
+        // and another attempt what is held (#870): a late failure ends its own.
+        setPhase((shown) =>
+          shown.kind === "exchanging" && exchanged.current === code
+            ? { kind: "error", code: codeOf(failure) || "generic" }
+            : shown,
+        );
+        dropAgreements(attempt);
+        releaseConsent(attempt);
       }
     })();
   }, [code, status, signIn, router]);
@@ -304,9 +292,13 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     setPhase({ kind: "idle" });
   };
   // Android's back key steps back through the screens before the bank, and leaves the app from the
-  // first; no other platform has the key, and the web warns at a listener.
+  // first; no other platform has the key, and the web warns at a listener. While a code is
+  // exchanged it does nothing, as the arrow is not drawn then: a sign-in under way is not left
+  // (ADR-081 §5, #870). What is recorded for somebody signed in, after the exchange, has no time
+  // limit of its own, so the key works again from there.
+  const keyHeld = phase.kind === "exchanging" && status !== "signed-in";
   const backRef = useRef(back);
-  backRef.current = back;
+  backRef.current = keyHeld ? () => undefined : back;
   const stepsBack = stage === "terms" || stage === "identify" || stage === "review";
   useEffect(() => {
     if (!stepsBack || Platform.OS !== "android") return;
@@ -426,7 +418,6 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
       ? t("load.retry")
       : t("signIn.button");
 
-  if (stage === "reading") return <SafeAreaView className="flex-1 bg-background" />;
   if (stage === "intro") {
     return (
       <Intro
@@ -508,7 +499,10 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
                     version: bundledVersion("special_category"),
                     locale: consentLocale(locale),
                   },
-                }).then(setHeld);
+                }).then((kept) => {
+                  // Null once the answers were started over from meanwhile: nothing is held to show.
+                  if (kept !== null) setHeld(kept);
+                });
                 setConsentAgain(false);
               }
               setStage("identify");

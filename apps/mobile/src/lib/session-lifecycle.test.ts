@@ -9,6 +9,7 @@ import {
   onSessionChange,
   refreshSession,
   saveSession,
+  sessionForgotten,
 } from "./session";
 
 // Each gate pauses an actual asynchronous boundary. No timers or real requests
@@ -232,7 +233,154 @@ describe("native session operations in flight", () => {
 
     expect(currentSession()).toEqual(tokens(2));
     expect(nativeSession()).toEqual(tokens(2));
-    expect(seen).toEqual([tokens(2)]);
+    // The end was heard as it happened, the new session once it was stored.
+    expect(seen).toEqual([null, tokens(2)]);
+  });
+
+  it("tells listeners that the session has ended before the keychain has answered", async () => {
+    await saveSession(tokens(1));
+    const seen = changes();
+    const entered = deferred<void>();
+    const release = deferred<void>();
+    deleteMock.mockImplementationOnce(async (key) => {
+      entered.resolve();
+      await release.promise;
+      store.delete(key);
+    });
+    const clearing = clearSession();
+    await entered.promise;
+    const whilePending = { session: currentSession(), seen: [...seen], native: nativeSession() };
+    release.resolve();
+    await clearing;
+
+    // No request carries a token from that moment, so nothing may still read as signed in.
+    expect(whilePending).toEqual({ session: null, seen: [null], native: tokens(1) });
+    expect(nativeSession()).toBeNull();
+    // Told once, not again when the keychain answers.
+    expect(seen).toEqual([null]);
+  });
+
+  it("tells listeners that the session has ended when the keychain refuses the delete", async () => {
+    await saveSession(tokens(1));
+    const seen = changes();
+    const failure = new Error("synthetic secure-store failure");
+    deleteMock.mockImplementationOnce(async () => {
+      throw failure;
+    });
+
+    await expect(clearSession()).rejects.toBe(failure);
+    expect(currentSession()).toBeNull();
+    expect(seen).toEqual([null]);
+  });
+
+  it("has a listener that reads the store at a session's end wait for the keychain", async () => {
+    await saveSession(tokens(1));
+    let read: Promise<SessionTokens | null> | undefined;
+    unsubscribe.push(
+      onSessionChange((session) => {
+        if (session === null) read = loadSession();
+      }),
+    );
+    await clearSession();
+
+    // A read ahead of the delete would find the ended session and take it up again.
+    expect(await read).toBeNull();
+    expect(currentSession()).toBeNull();
+    expect(nativeSession()).toBeNull();
+  });
+
+  it("says the keychain has let an ended session go only once its delete has answered", async () => {
+    await saveSession(tokens(1));
+    const entered = deferred<void>();
+    const release = deferred<void>();
+    deleteMock.mockImplementationOnce(async (key) => {
+      entered.resolve();
+      await release.promise;
+      store.delete(key);
+    });
+    const clearing = clearSession();
+    let answer: boolean | "waiting" = "waiting";
+    const asked = sessionForgotten().then((gone) => {
+      answer = gone;
+    });
+    await entered.promise;
+    const whilePending = { answer, native: nativeSession() };
+    release.resolve();
+    await Promise.all([clearing, asked]);
+
+    expect(whilePending).toEqual({ answer: "waiting", native: tokens(1) });
+    expect(answer).toBe(true);
+    expect(nativeSession()).toBeNull();
+  });
+
+  it("says the keychain kept an ended session when it refused the delete", async () => {
+    await saveSession(tokens(1));
+    deleteMock.mockImplementationOnce(async () => {
+      throw new Error("synthetic secure-store failure");
+    });
+    await expect(clearSession()).rejects.toThrow("synthetic secure-store failure");
+
+    // What the next start of the app reads back as its session.
+    expect(nativeSession()).toEqual(tokens(1));
+    expect(await sessionForgotten()).toBe(false);
+  });
+
+  it("does not say an ended session is gone when a sign-in overtook its delete", async () => {
+    await saveSession(tokens(1));
+    const entered = deferred<void>();
+    const release = deferred<void>();
+    setMock.mockImplementationOnce(async (key, value) => {
+      entered.resolve();
+      await release.promise;
+      store.set(key, value);
+    });
+    const rotating = saveSession(tokens(1, 1));
+    await entered.promise;
+    const deletes = deleteMock.mock.calls.length;
+    const clearing = clearSession();
+    const asked = sessionForgotten();
+    const saving = saveSession(tokens(2));
+    release.resolve();
+    await Promise.all([rotating, clearing, saving]);
+
+    // Its own delete never ran, so it cannot vouch for what the keychain holds.
+    expect(await asked).toBe(false);
+    expect(nativeSession()).toEqual(tokens(2));
+    expect(deleteMock).toHaveBeenCalledTimes(deletes + 1);
+  });
+
+  it("has no keychain to wait for on the web preview", async () => {
+    await saveSession(tokens(1));
+    deleteMock.mockImplementationOnce(async () => {
+      throw new Error("synthetic secure-store failure");
+    });
+    await expect(clearSession()).rejects.toThrow("synthetic secure-store failure");
+    expect(await sessionForgotten()).toBe(false);
+
+    jest.replaceProperty(Platform, "OS", "web");
+    await saveSession(tokens(2));
+    await clearSession();
+    expect(await sessionForgotten()).toBe(true);
+  });
+
+  it("tells listeners of a new session only once the keychain holds it", async () => {
+    const seen = changes();
+    const entered = deferred<void>();
+    const release = deferred<void>();
+    setMock.mockImplementationOnce(async (key, value) => {
+      entered.resolve();
+      await release.promise;
+      store.set(key, value);
+    });
+    const saving = saveSession(tokens(1));
+    await entered.promise;
+    const whilePending = { session: currentSession(), seen: [...seen] };
+    release.resolve();
+    await saving;
+
+    // Requests carry the token already; the screens hear with the keychain.
+    expect(whilePending).toEqual({ session: tokens(1), seen: [] });
+    expect(seen).toEqual([tokens(1)]);
   });
 
   it.each(["delete", "set"] as const)("continues after a native %s failure", async (boundary) => {

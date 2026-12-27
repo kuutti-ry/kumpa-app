@@ -2,6 +2,7 @@ import { CONSENT_VERSIONS } from "@kuutti/i18n";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { File } from "expo-file-system";
 import { useLocales } from "expo-localization";
+import * as SecureStore from "expo-secure-store";
 import { useState } from "react";
 import { AppState, BackHandler, Platform } from "react-native";
 import { a11yProblems, type HostNode, pressables, visit } from "@/test/a11y";
@@ -785,5 +786,53 @@ describe("one's own words", () => {
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
     expect(held()).not.toHaveProperty("bio");
     expect(held()).not.toHaveProperty("bioPreset");
+  });
+});
+
+// Start over on the first screen removes the answers while a change made here
+// can still wait for the keychain (#867): what comes back then is nothing, and
+// the screen above must not take it for what is held.
+describe("answers removed while a change of this screen still waits for the keychain", () => {
+  it.each<[string, WalkStep, string, () => Promise<unknown>]>([
+    ["a screen's Continue", "seeks", "Who are you looking for?", () => press("Continue")],
+    [
+      "the consent turned off",
+      "seeks",
+      "Who are you looking for?",
+      async () => fireEvent.press(consent()),
+    ],
+    [
+      "a photo added",
+      "photos",
+      "Two photos of you",
+      async () => {
+        choose(1);
+        await press("Add a photo");
+      },
+    ],
+  ])("hands nothing on after %s, and stays where it is", async (_what, step, shown, change) => {
+    const start = await holdAnswers({ ...NEEDED, step });
+    const handed = jest.fn();
+    await renderWithTheme(<Walk held={start} onHeld={handed} onDone={onDone} onBack={onBack} />);
+    // The change's read of the keychain waits its turn; the removal goes first.
+    const [asked, turn] = [deferred<void>(), deferred<void>()];
+    const read = SecureStore.getItemAsync as jest.Mock;
+    const plain = read.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+    read.mockImplementationOnce(async (...args: unknown[]) => {
+      asked.resolve();
+      await turn.promise;
+      return plain(...args);
+    });
+    await change();
+    await asked.promise;
+    await act(async () => {
+      await dropHeldAnswers();
+      turn.resolve();
+    });
+    expect(handed).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+    expect(store.has(HELD)).toBe(false);
+    expect(files.size).toBe(0);
+    expect(await title(shown)).toBeTruthy();
   });
 });

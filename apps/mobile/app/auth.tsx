@@ -1,5 +1,5 @@
-import { useLocalSearchParams } from "expo-router";
-import { SignInScreen } from "@/features/identity";
+import { Stack, useLocalSearchParams } from "expo-router";
+import { SignInScreen, useSession } from "@/features/identity";
 
 const first = (value: string | string[] | undefined): string | undefined =>
   Array.isArray(value) ? value[0] : value;
@@ -12,12 +12,20 @@ export default function AuthReturnRoute() {
     until?: string;
     reason?: string;
   }>();
+  const { status } = useSession();
   return (
-    <SignInScreen
-      code={first(params.code)}
-      error={first(params.error)}
-      until={first(params.until)}
-      reason={first(params.reason)}
-    />
+    <>
+      {/* Under this screen lies the start, which a swipe back would show beside a
+          sign-in still under way (#870). The screen's own arrow is the way back,
+          drawn once the sign-in has its answer. A link can also open this screen
+          over somebody signed in, whom the arrow does not take back to theirs. */}
+      <Stack.Screen options={{ gestureEnabled: status === "signed-in" }} />
+      <SignInScreen
+        code={first(params.code)}
+        error={first(params.error)}
+        until={first(params.until)}
+        reason={first(params.reason)}
+      />
+    </>
   );
 }

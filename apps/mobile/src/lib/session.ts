@@ -37,6 +37,7 @@ let generation = 0;
 let revision = 0;
 let writes: Promise<void> = Promise.resolve();
 let pendingWrites = 0;
+let forgetting: Promise<boolean> = Promise.resolve(true);
 
 /** Changes on sign-out or replacement, but not on token rotation within a session. */
 export const sessionGeneration = (): number => generation;
@@ -58,29 +59,61 @@ export const isCurrentSession = (expected: number): boolean => generation === ex
  */
 const THIS_DEVICE = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 
+/**
+ * A session's end is told to the listeners at once, before the keychain: from
+ * this line on no request carries a token, so a screen that still read as
+ * signed in would ask the API bare and draw its 401 as a failed load. The
+ * keychain's answer can be seconds away, since the delete waits its turn
+ * behind every other native call, or never come (#865). A new or rotated
+ * session is told once the keychain holds it.
+ */
 async function persist(session: StoredSession | null): Promise<void> {
   memory = session;
   const change = ++revision;
-  if (Platform.OS !== "web") {
+  const native = Platform.OS !== "web";
+  // Whether this change's own delete reached the keychain and was taken.
+  let write = Promise.resolve(true);
+  if (native) {
     pendingWrites += 1;
-    const write = writes.then(async () => {
-      if (revision !== change) return;
+    write = writes.then(async () => {
+      if (revision !== change) return false;
       await SecureStore.deleteItemAsync(KEY);
       if (session !== null && revision === change) {
         await SecureStore.setItemAsync(KEY, JSON.stringify(session), THIS_DEVICE);
       }
+      return true;
     });
     // Each caller still receives its own error; a failed native write must
     // not prevent a later sign-out or replacement from reaching storage.
-    writes = write.catch(() => undefined);
+    writes = write.then(
+      () => undefined,
+      () => undefined,
+    );
+  }
+  if (session === null) {
+    forgetting = write.catch(() => false);
+    // Told with the write already counted: a listener that reads the store waits for it.
+    notify();
+  }
+  if (native) {
     try {
       await write;
     } finally {
       pendingWrites -= 1;
     }
   }
-  if (revision === change) notify();
+  if (session !== null && revision === change) notify();
 }
+
+/**
+ * Whether the keychain has let go of the session that last ended in this run
+ * of the app, answered once its delete has; yes when none has ended. False
+ * when the keychain refused, and when a later change overtook the delete,
+ * which then never ran: the stored session may come back at the next start,
+ * so what the phone keeps for a session (the app's lock) stays, and no turn
+ * to the other environment is made, until this says yes.
+ */
+export const sessionForgotten = (): Promise<boolean> => forgetting;
 
 /** Loaded once at start; a value that does not parse is treated as no session. */
 export async function loadSession(): Promise<StoredSession | null> {
@@ -125,7 +158,11 @@ const notify = () => {
   for (const listener of listeners) listener(memory);
 };
 
-/** Called whenever the stored session changes, including when a refresh fails and the device is signed out. */
+/**
+ * Called whenever the session changes, including when a refresh fails and the
+ * device is signed out: with a session once it is stored, with null the moment
+ * it ends.
+ */
 export function onSessionChange(listener: Listener): () => void {
   listeners.add(listener);
   return () => void listeners.delete(listener);
