@@ -195,6 +195,147 @@ describe("SessionProvider: signing in", () => {
     expect(currentSession()).toBeNull();
   });
 
+  it("gives up on an exchange the API never answers after the code's minute, and saves nothing of a late answer", async () => {
+    const late = deferred<Response>();
+    const { result } = await session();
+    jest.useFakeTimers();
+    try {
+      serve({ "POST /auth/exchange": () => late.promise });
+      let error: unknown;
+      await act(async () => {
+        void result.current.signIn(token("code"), VERIFIER).catch((caught: unknown) => {
+          error = caught;
+        });
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(59_999);
+      });
+      expect(error).toBeUndefined();
+      expect(result.current.signingIn).toBe(true);
+      await act(async () => {
+        jest.advanceTimersByTime(1);
+      });
+      // Over with the wait, so the screens offer again what they held back meanwhile.
+      expect(result.current.signingIn).toBe(false);
+      // Without a status or a code, as when the network fails: the screen says its own words.
+      expect(error).toBeInstanceOf(ApiError);
+      expect(error).toMatchObject({ status: undefined, code: undefined });
+
+      await act(async () => late.resolve(json({ ...tokens(), outcome: "created" })));
+      expect(result.current.status).toBe("signed-out");
+      expect(currentSession()).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("signs in with an answer that comes within the code's minute", async () => {
+    const slow = deferred<Response>();
+    const { result } = await session();
+    jest.useFakeTimers();
+    try {
+      serve({ "POST /auth/exchange": () => slow.promise });
+      await act(async () => {
+        void result.current.signIn(token("code"), VERIFIER);
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(59_999);
+      });
+      await act(async () => slow.resolve(json({ ...tokens(), outcome: "resumed" })));
+      expect(result.current).toMatchObject({ status: "signed-in", outcome: "resumed" });
+      // The wait ended with the answer: nothing is left to run out later.
+      await act(async () => {
+        jest.advanceTimersByTime(60_000);
+      });
+      expect(result.current.status).toBe("signed-in");
+      expect(currentSession()).toEqual(tokens());
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it.each([
+    {
+      end: "is signed in",
+      answer: () => json({ ...tokens(), outcome: "resumed" }),
+      status: "signed-in",
+    },
+    {
+      end: "is refused",
+      answer: () => refusal("auth_code_used", 401),
+      status: "signed-out",
+    },
+    {
+      end: "meets no network",
+      answer: () => {
+        throw new TypeError("Network request failed");
+      },
+      status: "signed-out",
+    },
+  ])("says a sign-in is under way from its start until it $end", async ({ answer, status }) => {
+    const asked = deferred<void>();
+    serve({
+      "POST /auth/exchange": async () => {
+        await asked.promise;
+        return answer();
+      },
+    });
+    const { result } = await session();
+    expect(result.current.signingIn).toBe(false);
+    let ended!: Promise<unknown>;
+    await act(async () => {
+      ended = result.current.signIn(token("code"), VERIFIER).catch(() => undefined);
+    });
+    expect(result.current.signingIn).toBe(true);
+    await act(async () => {
+      asked.resolve();
+      await ended;
+    });
+    expect(result.current).toMatchObject({ signingIn: false, status });
+  });
+
+  it("says a sign-in is under way before an iPhone's attestation is asked, not only while the API is", async () => {
+    const attesting = deferred<null>();
+    attestMock.mockReturnValue(attesting.promise);
+    const seen = serve({ "POST /auth/exchange": () => refusal("auth_code_used", 401) });
+    const { result } = await session();
+    let ended!: Promise<unknown>;
+    await act(async () => {
+      ended = result.current.signIn(token("code"), VERIFIER).catch(() => undefined);
+    });
+    expect(seen).toEqual([]);
+    expect(result.current.signingIn).toBe(true);
+    await act(async () => {
+      attesting.resolve(null);
+      await ended;
+    });
+    expect(result.current.signingIn).toBe(false);
+  });
+
+  it("says the newer sign-in is still under way when an earlier one ends first", async () => {
+    const answers = [deferred<Response>(), deferred<Response>()];
+    let exchanges = 0;
+    serve({ "POST /auth/exchange": () => (answers[exchanges++] as (typeof answers)[0]).promise });
+    const { result } = await session();
+    const ends: Promise<unknown>[] = [];
+    for (const code of ["old-code", "new-code"]) {
+      await act(async () => {
+        ends.push(result.current.signIn(token(code), VERIFIER).catch(() => undefined));
+      });
+    }
+    await waitFor(() => expect(exchanges).toBe(2));
+    await act(async () => {
+      answers[0]?.resolve(refusal("auth_code_used", 401));
+      await ends[0];
+    });
+    expect(result.current.signingIn).toBe(true);
+    await act(async () => {
+      answers[1]?.resolve(refusal("auth_code_used", 401));
+      await ends[1];
+    });
+    expect(result.current.signingIn).toBe(false);
+  });
+
   it("keeps the newer sign-in's tokens and outcome when an earlier exchange finishes last", async () => {
     const first = deferred<Response>();
     const started = deferred<void>();

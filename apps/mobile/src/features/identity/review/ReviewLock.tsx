@@ -23,13 +23,15 @@ export const reviewLockOffered = (): boolean => reviewApiUrl() !== null && !inRe
  * Only where nobody is signed in, whatever screen draws it: the sign-in
  * link opens the bank's screen on a signed-in phone too, and a phone turned
  * over a session would come back to it with what a signed-out phone forgets
- * (the app's lock) already gone.
+ * (the app's lock) already gone. Nor while a sign-in is under way (#870): the
+ * session it ends in would stay behind the turn, alive. A link can put
+ * another of these screens over the one that says "Signing you in…".
  */
 export function ReviewLock({ onOpen }: { onOpen: () => void }) {
   const { t } = useT();
   const tap = useHapticTap();
-  const { status } = useSession();
-  if (status !== "signed-out" || !reviewLockOffered()) return null;
+  const { status, signingIn } = useSession();
+  if (status !== "signed-out" || signingIn || !reviewLockOffered()) return null;
   return (
     <View className="flex-row justify-end">
       <Button
