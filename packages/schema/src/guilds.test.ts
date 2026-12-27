@@ -2,23 +2,27 @@ import { describe, expect, it } from "vitest";
 import {
   GUILD_GROUP_KEYS,
   GUILD_OPTIONS,
+  GUILD_SCHOOLS,
   guildName,
   guildsOf,
+  hasGuilds,
   otherGuildOf,
   UNIVERSITIES,
+  UNIVERSITIES_SHOWN_FIRST,
+  UNIVERSITY_ABROAD,
   universityOfGuild,
 } from "./guilds.ts";
 
 // The schools and their guilds (#677): the lists as the registers had them on
 // 15/11/2026, ids that stay, and what the maintainer left out.
 
-const listed = UNIVERSITIES.flatMap((university) =>
+const listed = GUILD_SCHOOLS.flatMap((university) =>
   guildsOf(university).map((guild) => ({ ...guild, university })),
 );
 
 describe("the schools and their guilds (#677)", () => {
   it("names the capital area's ten schools once each, universities first", () => {
-    expect(UNIVERSITIES).toEqual([
+    expect(GUILD_SCHOOLS).toEqual([
       "helsinki",
       "aalto",
       "hanken",
@@ -30,6 +34,55 @@ describe("the schools and their guilds (#677)", () => {
       "diak",
       "humak",
     ]);
+  });
+
+  it("offers the ten first, then the rest of Finland's schools as the ministry lists them, a school abroad last (#863)", () => {
+    expect(UNIVERSITIES.slice(0, UNIVERSITIES_SHOWN_FIRST)).toEqual([...GUILD_SCHOOLS]);
+    expect(UNIVERSITIES.slice(UNIVERSITIES_SHOWN_FIRST)).toEqual([
+      "uef",
+      "jyu",
+      "ulapland",
+      "lut",
+      "oulu",
+      "tuni",
+      "utu",
+      "uwasa",
+      "abo",
+      "centria",
+      "hamk",
+      "jamk",
+      "xamk",
+      "kamk",
+      "karelia",
+      "lab",
+      "lapin_amk",
+      "oamk",
+      "samk",
+      "savonia",
+      "seamk",
+      "tamk",
+      "turku_amk",
+      "vamk",
+      "novia",
+      "abroad",
+    ]);
+    // The ministry's branch: 13 universities and 22 universities of applied sciences, and abroad.
+    expect(UNIVERSITIES).toHaveLength(13 + 22 + 1);
+    expect(new Set(UNIVERSITIES).size).toBe(UNIVERSITIES.length);
+    expect(UNIVERSITIES.at(-1)).toBe(UNIVERSITY_ABROAD);
+  });
+
+  it("knows which schools have guilds: the ten, and no other (#863)", () => {
+    expect(UNIVERSITIES.filter(hasGuilds)).toEqual([...GUILD_SCHOOLS]);
+    expect(hasGuilds("tuni")).toBe(false);
+    expect(hasGuilds(UNIVERSITY_ABROAD)).toBe(false);
+    // No guild's id begins with a school that has none, so no option of the guilds can name one.
+    for (const school of UNIVERSITIES.filter((university) => !hasGuilds(university))) {
+      expect(
+        GUILD_OPTIONS.filter((option) => option.startsWith(`${school}_`)),
+        school,
+      ).toEqual([]);
+    }
   });
 
   // A register read again changes a number here, on purpose and in the same change.
@@ -57,7 +110,7 @@ describe("the schools and their guilds (#677)", () => {
       expect(guild.name, guild.id).toBe(guild.name.trim());
       expect(guild.name.length, guild.id).toBeGreaterThan(1);
     }
-    for (const university of UNIVERSITIES) {
+    for (const university of GUILD_SCHOOLS) {
       const names = guildsOf(university).map((guild) => guild.name);
       expect(new Set(names).size, university).toBe(names.length);
     }
@@ -93,7 +146,7 @@ describe("the schools and their guilds (#677)", () => {
 
   it("offers school by school its guilds in the register's order, then another guild", () => {
     expect(GUILD_OPTIONS).toEqual(
-      UNIVERSITIES.flatMap((university) => [
+      GUILD_SCHOOLS.flatMap((university) => [
         ...guildsOf(university).map((guild) => guild.id),
         `${university}_other`,
       ]),
@@ -104,7 +157,7 @@ describe("the schools and their guilds (#677)", () => {
   });
 
   it("knows every option's school", () => {
-    for (const university of UNIVERSITIES) {
+    for (const university of GUILD_SCHOOLS) {
       expect(universityOfGuild(otherGuildOf(university))).toBe(university);
       for (const guild of guildsOf(university)) {
         expect(universityOfGuild(guild.id), guild.id).toBe(university);
@@ -120,7 +173,7 @@ describe("the schools and their guilds (#677)", () => {
     for (const guild of listed) {
       if (guild.known === undefined) expect(guildName(guild.id), guild.id).toBe(guild.name);
     }
-    for (const university of UNIVERSITIES) expect(guildName(otherGuildOf(university))).toBeNull();
+    for (const university of GUILD_SCHOOLS) expect(guildName(otherGuildOf(university))).toBeNull();
   });
 
   // The names AYY's page gives in the associations' own words (the maintainer,

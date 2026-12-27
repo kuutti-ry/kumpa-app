@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GUILD_OPTIONS, UNIVERSITIES } from "./guilds.ts";
+import { GUILD_OPTIONS, UNIVERSITIES, UNIVERSITIES_SHOWN_FIRST } from "./guilds.ts";
 import {
   CARD_FIELD_KEYS,
   cardFields,
@@ -60,7 +60,7 @@ describe("the profile field registry (ADR-019)", () => {
       expect(CARD_FIELD_KEYS).not.toContain(key);
     }
     expect(
-      cardFields({ intent: "casual", education: "amk", hideFromField: true, height: 178 }),
+      cardFields({ intent: "casual", education: "kandi", hideFromField: true, height: 178 }),
     ).toEqual({ intent: "casual", height: 178 });
   });
 
@@ -196,7 +196,8 @@ describe("the profile field registry (ADR-019)", () => {
     expect(options).toHaveLength(41);
     for (const key of PROFILE_FIELD_KEYS) {
       const spec = PROFILE_FIELDS[key];
-      if (spec.kind === "multi" && key !== "languages")
+      // The schools lead with the capital area's ten (#863); every other list is shown whole.
+      if (spec.kind === "multi" && key !== "languages" && key !== "university")
         expect(spec.shownFirst, key).toBeUndefined();
     }
   });
@@ -227,7 +228,116 @@ describe("the profile field registry (ADR-019)", () => {
       expect(DEAL_BREAKER_FIELDS, key).not.toContain(key);
     }
     expect(PROFILE_FIELDS.university.options).toBe(UNIVERSITIES);
+    expect(PROFILE_FIELDS.university.shownFirst).toBe(UNIVERSITIES_SHOWN_FIRST);
     expect(PROFILE_FIELDS.guild.options).toBe(GUILD_OPTIONS);
+  });
+
+  it("takes a school elsewhere in Finland or abroad, alone or beside one of the ten, and no guild of it (#863)", () => {
+    for (const university of [["tuni"], ["abroad"], ["aalto", "abroad"], ["novia", "uef"]]) {
+      expect(ProfileFields.safeParse({ university }).success, university.join()).toBe(true);
+    }
+    for (const guild of [["tuni_other"], ["abroad_other"], ["tuni"]]) {
+      expect(ProfileFields.safeParse({ guild }).success, guild.join()).toBe(false);
+    }
+  });
+
+  it("asks smoking with a drink as an answer of its own, after sometimes (#863)", () => {
+    expect(PROFILE_FIELDS.smoking.options).toEqual([
+      "never",
+      "sometimes",
+      "while_drinking",
+      "regularly",
+      "quitting",
+      "vaping",
+    ]);
+    expect(ProfileFields.safeParse({ smoking: "while_drinking" }).success).toBe(true);
+    // Still a field a deal-breaker may be set on, the new answer one of those it may accept.
+    expect(DEAL_BREAKER_FIELDS).toContain("smoking");
+  });
+
+  it("has five levels of education in their order, an AMK degree with the bachelor's (#863)", () => {
+    expect(PROFILE_FIELDS.education.options).toEqual([
+      "peruskoulu",
+      "toinen_aste",
+      "kandi",
+      "maisteri",
+      "tohtori",
+    ]);
+    expect(PROFILE_FIELDS.education).toMatchObject({ role: "soft", preferenceAbout: "soft" });
+    for (const education of PROFILE_FIELDS.education.options) {
+      expect(ProfileFields.safeParse({ education }).success, education).toBe(true);
+    }
+    for (const education of ["amk", "yamk", "", 3, ["kandi"]]) {
+      expect(ProfileFields.safeParse({ education }).success, String(education)).toBe(false);
+    }
+  });
+
+  it("asks what one does now as a question of its own, several answers, shown and read by nothing (#863)", () => {
+    expect(PROFILE_FIELDS.status.options).toEqual([
+      "student",
+      "at_work",
+      "entrepreneur",
+      "between_jobs",
+      "retired",
+    ]);
+    expect(PROFILE_FIELDS.status).toMatchObject({
+      kind: "multi",
+      role: "info",
+      preferenceAbout: "none",
+      specialCategory: false,
+      alone: [],
+    });
+    expect(CARD_FIELD_KEYS).toContain("status");
+    expect(HiddenField.safeParse("status").success).toBe(true);
+    expect(DEAL_BREAKER_FIELDS).not.toContain("status");
+    for (const status of [
+      ["student"],
+      ["student", "at_work"],
+      [...PROFILE_FIELDS.status.options],
+    ]) {
+      expect(ProfileFields.safeParse({ status }).success, status.join()).toBe(true);
+    }
+    for (const status of [[], ["unemployed"], ["student", "student"], "student", [1]]) {
+      expect(ProfileFields.safeParse({ status }).success, JSON.stringify(status)).toBe(false);
+    }
+    expect(cardFields({ status: ["retired"], education: "tohtori" })).toEqual({
+      status: ["retired"],
+    });
+  });
+
+  it("asks the fields of study and the lines of work as one list, and knows the work list no more (#863)", () => {
+    expect(PROFILE_FIELDS.field.options).toEqual([
+      "tech",
+      "engineering",
+      "business",
+      "arts",
+      "science",
+      "health",
+      "education",
+      "law",
+      "social",
+      "trades",
+      "service",
+      "public_sector",
+      "transport",
+      "agriculture",
+      "media",
+      "sports",
+      "other",
+    ]);
+    expect(PROFILE_FIELD_KEYS).not.toContain("occupation");
+    expect(ProfileFields.safeParse({ field: ["transport", "media", "tech"] }).success).toBe(true);
+    for (const bad of [
+      { field: ["arts_culture"] },
+      { field: ["law_finance"] },
+      { field: ["student"] },
+      { occupation: ["tech"] },
+    ]) {
+      expect(ProfileFields.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+    }
+    // The status, then the field with its switch and the job title on the field's later screen.
+    expect(LATER_FIELD_ORDER.indexOf("status")).toBe(LATER_FIELD_ORDER.indexOf("field") - 1);
+    expect(LATER_COMPANIONS.field).toEqual(["hideFromField", "occupationTitle"]);
   });
 
   it("takes the schools and the guilds of the lists, several of each, and refuses any other (#677)", () => {

@@ -68,10 +68,10 @@ const man = (id: string, fields: ProfileFields = {}): QueueCandidate => {
 const ids = (picked: readonly QueueCandidate[]) => picked.map((candidate) => candidate.id);
 
 describe("the order of new people", () => {
-  const owner = woman("owner", { education: "amk", drinking: "rarely", drugsAttitude: "never" });
+  const owner = woman("owner", { education: "kandi", drinking: "rarely", drugsAttitude: "never" });
   // Similar on two soft fields, on one, on none (the step next door is similar, ADR-019 §1).
-  const two = man("two", { education: "kandi", drinking: "never", drugsAttitude: "often" });
-  const one = man("one", { education: "amk", drinking: "often" });
+  const two = man("two", { education: "maisteri", drinking: "never", drugsAttitude: "often" });
+  const one = man("one", { education: "kandi", drinking: "often" });
   const none = man("none", {});
 
   it("Within a band the most soft matches come first", () => {
@@ -105,14 +105,14 @@ describe("the order of new people", () => {
 
 describe("the nearest band (ADR-061 §6)", () => {
   const owner = woman("owner", {
-    education: "amk",
+    education: "kandi",
     drinking: "rarely",
     drugsAttitude: "not_my_thing",
   });
   /** Similar to the owner on `n` of the three soft fields. */
   const similar = (id: string, n: number) =>
     man(id, {
-      ...(n >= 1 ? { education: "amk" as const } : {}),
+      ...(n >= 1 ? { education: "kandi" as const } : {}),
       ...(n >= 2 ? { drinking: "rarely" as const } : {}),
       ...(n >= 3 ? { drugsAttitude: "not_my_thing" as const } : {}),
     });
@@ -202,9 +202,9 @@ describe("the nearest band (ADR-061 §6)", () => {
 });
 
 describe("the liked-you places (#97)", () => {
-  const owner = woman("owner", { education: "amk" });
+  const owner = woman("owner", { education: "kandi" });
   const first = man("first");
-  const second = man("second", { education: "amk" });
+  const second = man("second", { education: "kandi" });
   const third = man("third");
 
   it("keep the order they are given, the oldest like first, whatever the soft matches say", () => {
@@ -246,8 +246,8 @@ describe("ties between equal counts", () => {
   });
 
   it("never put fewer matches ahead of more", () => {
-    const owner = woman("owner", { education: "amk" });
-    const similar = man("similar", { education: "kandi" });
+    const owner = woman("owner", { education: "kandi" });
+    const similar = man("similar", { education: "maisteri" });
     // Among twelve equal ones, the one similar person is first whatever the day.
     for (const day of ["2026-10-20", "2026-10-21", "2026-12-24"]) {
       expect(ids(queueOrder(owner, [...others, similar], { day, size: 3 }))[0]).toBe("similar");
@@ -263,6 +263,13 @@ describe("A person who hides from their own field never meets it, asked from eit
       aFields: "tech,business",
       aHides: "hides",
       bFields: "business",
+      bHides: "does not hide",
+      apart: "kept",
+    },
+    {
+      aFields: "transport",
+      aHides: "hides",
+      bFields: "transport",
       bHides: "does not hide",
       apart: "kept",
     },

@@ -4,8 +4,8 @@
 # photos uploaded) but the gate and the profile wait for two approved ones:
 # the home card says what the profile lacks, with the way there (#745), and
 # the card shows the approved one only, under what it still lacks. Noa hides
-# from people in the same field: the field leaves the card, the
-# work stays. Read only. Locally the check queues everything; on staging
+# from people in the same field: the field of study or work leaves the card,
+# what one does now stays (#863). Read only. Locally the check queues everything; on staging
 # Rekognition decides, so this flow holds locally.
 appId: fi.kumpa
 name: With one approved photo the gate says the profile lacks something, and a hidden field leaves the card
@@ -67,15 +67,17 @@ name: With one approved photo the gate says the profile lacks something, and a h
     above: "Photo 1 of 1|Kuva 1 / 1|Foto 1 av 1"
 - assertVisible: "At least 2 approved photos|Vähintään 2 hyväksyttyä kuvaa|Minst 2 godkända foton"
 - assertNotVisible: "This is what others see\\.|Tämän muut näkevät\\.|Det här ser andra\\."
-# The work is at the card's end, under its section, a chip heard with its question.
+# What one does now is at the card's end, under its section: Noa studies and works, and the first
+# of a question's chips is heard with the question, the next by its answer alone.
 - scrollUntilVisible:
     element: "Work and education|Työ ja koulutus|Arbete och utbildning"
     direction: DOWN
     centerElement: true
     timeout: 60000
 - scrollUntilVisible:
-    element: "(Work|Työ|Arbete): (Science and research|Tiede ja tutkimus|Vetenskap och forskning)"
+    element: "(Work status|Työtilanne|Sysselsättning): (Student|Opiskelija|Studerande)"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- assertNotVisible: "(Field|Ala|Bransch): .*"
+- assertVisible: "At work|Töissä|I arbete"
+- assertNotVisible: "(Field of study or work|Opiskelu- tai työala|Studie- eller yrkesområde): .*"

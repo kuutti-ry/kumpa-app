@@ -5,9 +5,9 @@ import {
   DISTANCE_BANDS,
   dealBreakerOptions,
   GENDERS,
+  GUILD_SCHOOLS,
   type HomeSummary,
   otherGuildOf,
-  UNIVERSITIES,
 } from "@kuutti/schema";
 import { renderHook } from "@testing-library/react-native";
 import { LocaleProvider, useT } from "@/lib/locale";
@@ -149,7 +149,7 @@ describe("guildWords (#677)", () => {
     ["sv", "Annat gille"],
   ] as const)("says another guild in %s, the same of every school", (locale, words) => {
     const t = typedT(createI18n({ locale }));
-    for (const university of UNIVERSITIES) {
+    for (const university of GUILD_SCHOOLS) {
       expect(guildWords(t, otherGuildOf(university))).toBe(words);
     }
   });

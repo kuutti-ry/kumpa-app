@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { GUILD_OPTIONS, UNIVERSITIES } from "./guilds.ts";
+import { GUILD_OPTIONS, UNIVERSITIES, UNIVERSITIES_SHOWN_FIRST } from "./guilds.ts";
 
 /**
  * The profile fields (#47, #145, TD-16, ADR-009, ADR-019): one registry, read
@@ -54,7 +54,7 @@ const single = <T extends Options>(options: T, r: Roles) => ({
  * options that are an answer only by themselves ("none of them" next to a
  * party says both; the app clears the others and the contract refuses the
  * mix, #239), `shownFirst` how many lead the picker before the rest is
- * searched for (the languages, #239).
+ * searched for (the languages, #239; the schools, #863).
  */
 type MultiExtra<T extends Options> = { alone?: readonly T[number][]; shownFirst?: number };
 
@@ -339,8 +339,12 @@ export const PROFILE_FIELDS = {
     role: "info",
     preferenceAbout: "deal_breaker",
   }),
-  /** Vaping is a way of smoking of its own, not a frequency (the maintainer, #239). */
-  smoking: single(["never", "sometimes", "regularly", "quitting", "vaping"], {
+  /**
+   * Vaping is a way of smoking of its own, not a frequency (the maintainer,
+   * #239), and so is smoking only with a drink, which stands after
+   * "sometimes" (the maintainer, 26/12/2026, #863).
+   */
+  smoking: single(["never", "sometimes", "while_drinking", "regularly", "quitting", "vaping"], {
     role: "info",
     preferenceAbout: "deal_breaker",
   }),
@@ -355,8 +359,14 @@ export const PROFILE_FIELDS = {
     { role: "info", preferenceAbout: "deal_breaker" },
     { shownFirst: LANGUAGES_SHOWN_FIRST },
   ),
-  /** The Finnish levels; the preference is "similar to mine", with AMK and kandi adjacent (#87). */
-  education: single(["peruskoulu", "toinen_aste", "amk", "kandi", "maisteri", "tohtori"], {
+  /**
+   * Five levels (the maintainer, 26/12/2026, #863): comprehensive school,
+   * upper secondary or vocational school, bachelor's or AMK, master's or YAMK,
+   * doctorate. An AMK degree and a bachelor's are one level, `kandi`, where
+   * they were two steps beside each other (#87). The preference is "similar to
+   * mine": the same level or the one next to it, in this order.
+   */
+  education: single(["peruskoulu", "toinen_aste", "kandi", "maisteri", "tohtori"], {
     role: "soft",
     preferenceAbout: "soft",
   }),
@@ -383,7 +393,20 @@ export const PROFILE_FIELDS = {
     role: "info",
     preferenceAbout: "none",
   }),
-  /** Fields of study or work, as many as apply (#178, #239). */
+  /**
+   * What one does now, as many as apply (the maintainer, 26/12/2026, #863): a
+   * student who works says both. They were lines of work until then, where
+   * they answered another question. Shown on the card, and nothing reads it.
+   */
+  status: multi(["student", "at_work", "entrepreneur", "between_jobs", "retired"], {
+    role: "info",
+    preferenceAbout: "none",
+  }),
+  /**
+   * Fields of study or work, as many as apply (#178, #239). One list since
+   * #863 (the maintainer, 26/12/2026): the fields of study and the lines of
+   * work named the same things twice.
+   */
   field: multi(
     [
       "tech",
@@ -397,41 +420,29 @@ export const PROFILE_FIELDS = {
       "social",
       "trades",
       "service",
-      "other",
-    ],
-    { role: "info", preferenceAbout: "none" },
-  ),
-  /** "Hide me from my field": people of the same field never see this person; the queue's builder of #95 reads it. */
-  hideFromField: flag({ role: "hidden", preferenceAbout: "none" }),
-  /** Lines of work, as many as apply (#178, #239). */
-  occupation: multi(
-    [
-      "student",
-      "tech",
-      "healthcare",
-      "education",
-      "business",
-      "arts_culture",
-      "science",
-      "trades_construction",
-      "service_hospitality",
       "public_sector",
       "transport",
       "agriculture",
       "media",
-      "law_finance",
       "sports",
-      "entrepreneur",
-      "between_jobs",
-      "retired",
       "other",
     ],
     { role: "info", preferenceAbout: "none" },
   ),
+  /** "Hide me from my field": people who named one of the same fields never see this person; the queue's builder of #95 reads it. */
+  hideFromField: flag({ role: "hidden", preferenceAbout: "none" }),
   /** A short title in the person's words and no employer's name: under the plain-text rule like every free text. */
   occupationTitle: text(40, { role: "info", preferenceAbout: "none" }),
-  /** The schools one studies or studied at, of the capital area's ten (#677): shown, never a filter, an order or a deal-breaker. */
-  university: multi(UNIVERSITIES, { role: "info", preferenceAbout: "none" }),
+  /**
+   * The schools one studies or studied at (#677): the capital area's ten, and
+   * since #863 the rest of Finland's and a school abroad, found by search.
+   * Shown, never a filter, an order or a deal-breaker.
+   */
+  university: multi(
+    UNIVERSITIES,
+    { role: "info", preferenceAbout: "none" },
+    { shownFirst: UNIVERSITIES_SHOWN_FIRST },
+  ),
   /** The guilds of those schools, as many as apply, or "another guild" (#677, guilds.ts); the update refuses one whose school is not named. Shown like the school, and nothing reads it. */
   guild: multi(GUILD_OPTIONS, { role: "info", preferenceAbout: "none" }),
   /** Article 9: the parties the person could vote for, or none of them; shown only when filled, never a filter. */
@@ -529,8 +540,8 @@ export const LATER_FIELD_ORDER: readonly ProfileFieldKey[] = [
   "height",
   "exercise",
   "pets",
+  "status",
   "field",
-  "occupation",
   "politics",
   "religion",
   "zodiac",
@@ -540,8 +551,7 @@ export const LATER_COMPANIONS: Readonly<
 > = {
   smoking: ["nicotine"],
   education: ["university", "guild"],
-  field: ["hideFromField"],
-  occupation: ["occupationTitle"],
+  field: ["hideFromField", "occupationTitle"],
 };
 
 /** The fields a deal-breaker may be set on (#149), always one the person answered themselves. */
@@ -567,9 +577,9 @@ export const ProfileFields = z
     height: PROFILE_FIELDS.height.schema.optional(),
     exercise: PROFILE_FIELDS.exercise.schema.optional(),
     pets: PROFILE_FIELDS.pets.schema.optional(),
+    status: PROFILE_FIELDS.status.schema.optional(),
     field: PROFILE_FIELDS.field.schema.optional(),
     hideFromField: PROFILE_FIELDS.hideFromField.schema.optional(),
-    occupation: PROFILE_FIELDS.occupation.schema.optional(),
     occupationTitle: PROFILE_FIELDS.occupationTitle.schema.optional(),
     university: PROFILE_FIELDS.university.schema.optional(),
     guild: PROFILE_FIELDS.guild.schema.optional(),

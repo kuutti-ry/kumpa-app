@@ -6,8 +6,10 @@ import {
   bioOrPromptsComplete,
   GENDERS,
   type Gender,
+  type GuildSchool,
   guildsOf,
   HOBBIES,
+  hasGuilds,
   otherGuildOf,
   POLITICS_OPTIONS,
   PROFILE_FIELDS,
@@ -214,9 +216,10 @@ function drawFields(random: Random, language: Language, consented: boolean): Pro
   if (random.chance(0.65)) {
     fields.smoking = random.weighted({
       never: 58,
-      sometimes: 18,
-      regularly: 10,
-      quitting: 7,
+      sometimes: 14,
+      while_drinking: 6,
+      regularly: 9,
+      quitting: 6,
       vaping: 7,
     });
   }
@@ -245,7 +248,7 @@ function drawFields(random: Random, language: Language, consented: boolean): Pro
       .weighted({ none: 35, dog: 25, cat: 25, "dog,cat": 8, other: 4, allergic: 3 })
       .split(",") as ProfileFields["pets"];
   }
-  // Several fields and lines of work are the rule for many (#178): one for most, two or three for some.
+  // Several fields are the rule for many (#178): one for most, two or three for some.
   if (random.chance(0.45)) {
     fields.field = random.sample(
       PROFILE_FIELDS.field.options,
@@ -253,11 +256,18 @@ function drawFields(random: Random, language: Language, consented: boolean): Pro
     );
     if (random.chance(0.15)) fields.hideFromField = true;
   }
+  // What one does now (#863): one answer for most, a student who works for some.
   if (random.chance(0.5)) {
-    fields.occupation = random.sample(
-      PROFILE_FIELDS.occupation.options,
-      random.weighted({ "1": 70, "2": 22, "3": 8 }) === "1" ? 1 : random.int(2, 3),
-    );
+    fields.status = random
+      .weighted({
+        at_work: 52,
+        student: 20,
+        "student,at_work": 8,
+        entrepreneur: 8,
+        between_jobs: 6,
+        retired: 6,
+      })
+      .split(",") as ProfileFields["status"];
   }
   if (random.chance(0.3)) fields.occupationTitle = random.pick(OCCUPATION_TITLES[language]);
   // Article 9 answers only behind the consent (ADR-019 §4), as the API would have it.
@@ -396,8 +406,9 @@ function giveHomes(people: readonly SyntheticPerson[], homes: HomePlaces, seed: 
 
 /**
  * The schools of the capital area by where their students are, roughly
- * (#677): a university of applied sciences for somebody whose education is
- * one, a university for a bachelor, a master or a doctor.
+ * (#677). A bachelor's and an AMK degree are one level since #863, so that
+ * level draws a university of applied sciences as often as a university, a
+ * master's mostly a university (a YAMK for some), a doctorate a university.
  */
 const UAS_WEIGHTS = {
   metropolia: 40,
@@ -406,13 +417,23 @@ const UAS_WEIGHTS = {
   arcada: 6,
   diak: 5,
   humak: 3,
-} as const satisfies Partial<Record<University, number>>;
+} as const satisfies Partial<Record<GuildSchool, number>>;
 const UNIVERSITY_WEIGHTS = {
   helsinki: 48,
   aalto: 34,
   hanken: 8,
   uniarts: 10,
-} as const satisfies Partial<Record<University, number>>;
+} as const satisfies Partial<Record<GuildSchool, number>>;
+/** How often each level's school is a university of applied sciences. */
+const UAS_SHARE = { kandi: 0.5, maisteri: 0.15, tohtori: 0 } as const;
+/**
+ * Schools outside the capital area (#863): a few of the rest of Finland's
+ * universities and a school abroad, so that the demo shows them. None has a
+ * guild, and none is a university of applied sciences, so a doctorate still
+ * never names one.
+ */
+const ELSEWHERE: readonly University[] = ["tuni", "utu", "oulu", "jyu", "abo", "abroad"];
+const ELSEWHERE_SHARE = 0.2;
 /** Of those with a higher education, how many name a school; of those, a second one, and a guild of each; docs/demo/population.md says the same in words. */
 const SCHOOL_SHARE = 0.6;
 const SECOND_SCHOOL_SHARE = 0.1;
@@ -434,8 +455,13 @@ function giveSchools(people: readonly SyntheticPerson[], seed: number): void {
       continue;
     }
     if (!random.chance(SCHOOL_SHARE)) continue;
+    const uasShare = UAS_SHARE[education as keyof typeof UAS_SHARE] ?? 0;
     const school = (): University =>
-      education === "amk" ? random.weighted(UAS_WEIGHTS) : random.weighted(UNIVERSITY_WEIGHTS);
+      random.chance(ELSEWHERE_SHARE)
+        ? random.pick(ELSEWHERE)
+        : random.chance(uasShare)
+          ? random.weighted(UAS_WEIGHTS)
+          : random.weighted(UNIVERSITY_WEIGHTS);
     const schools = [school()];
     if (random.chance(SECOND_SCHOOL_SHARE)) {
       const second = school();
@@ -443,9 +469,13 @@ function giveSchools(people: readonly SyntheticPerson[], seed: number): void {
     }
     fields.university = schools as ProfileFields["university"];
     if (!random.chance(GUILD_SHARE)) continue;
-    fields.guild = schools.map((of) =>
-      random.chance(OTHER_GUILD_SHARE) ? otherGuildOf(of) : random.pick(guildsOf(of)).id,
-    ) as ProfileFields["guild"];
+    // A guild only of the ten that have them: an answer of none is no answer.
+    const guilds = schools
+      .filter(hasGuilds)
+      .map((of) =>
+        random.chance(OTHER_GUILD_SHARE) ? otherGuildOf(of) : random.pick(guildsOf(of)).id,
+      );
+    if (guilds.length > 0) fields.guild = guilds as ProfileFields["guild"];
   }
 }
 

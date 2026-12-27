@@ -65,6 +65,7 @@ Feature: The queue: whom it holds and in which order
       | tech          | hides         | tech      | does not hide | kept    |
       | tech          | does not hide | tech      | hides         | kept    |
       | tech,business | hides         | business  | does not hide | kept    |
+      | transport     | hides         | transport | does not hide | kept    |
       | tech          | hides         | business  | hides         | not kept |
       | tech          | does not hide | tech      | does not hide | not kept |
       | nothing       | hides         | tech      | does not hide | not kept |

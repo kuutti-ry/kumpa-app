@@ -1,34 +1,41 @@
-# Several fields and lines of work, as many as apply (#178, ADR-019 §1; no
-# cap since #239): a fourth tap is taken like the first, and Ask me later
-# keeps what was stored. A list of fourteen or more has a search box (#148, #239), which
-# filters the chips as one types; the twelve fields fit a screen and have none. Sanna's field and work are both arts and culture;
-# nothing is saved.
+# Several fields and several answers to what one does now, as many as apply
+# (#178, ADR-019 §1; no cap since #239): a fourth tap is taken like the first,
+# and Ask me later keeps what was stored. A list of fourteen or more has a
+# search box (#148, #239), which filters the chips as one types: the fields
+# have one since study and work are one list of seventeen (#863), the five
+# answers to what one does now have none. Sanna's field is arts and culture
+# and she is at work; nothing is saved.
 appId: fi.kumpa
-name: Field and work take as many choices as apply, Ask me later keeps what was stored, and long lists can be searched
+name: Field and work status take as many choices as apply, Ask me later keeps what was stored, and long lists can be searched
 ---
 - runFlow: ../common/sign-in.yaml
 - openLink: fi.kumpa://profile/later/field
 - extendedWaitUntil:
-    visible: "Field|Ala|Bransch"
+    visible: "Field of study or work|Opiskelu- tai työala|Studie- eller yrkesområde"
     timeout: 15000
 - waitForAnimationToEnd
-- assertNotVisible: "Search|Hae|Sök"
-- assertVisible: "Hide me from people in my field|Piilota minut oman alani ihmisiltä|Dölj mig för andra i samma bransch"
+- assertVisible: "Search|Hae|Sök"
 - assertVisible:
     text: "Arts and culture|Taide ja kulttuuri|Konst och kultur"
     selected: true
 - tapOn: "Tech|Teknologia|Teknik"
-- tapOn: "Science|Tiede|Vetenskap"
+- tapOn: "Science and research|Tiede ja tutkimus|Vetenskap och forskning"
 - assertVisible:
     text: "Tech|Teknologia|Teknik"
     selected: true
 - assertVisible:
-    text: "Science|Tiede|Vetenskap"
+    text: "Science and research|Tiede ja tutkimus|Vetenskap och forskning"
     selected: true
 - tapOn: "Health care|Terveysala|Vård"
 - assertVisible:
     text: "Health care|Terveysala|Vård"
     selected: true
+# The switch that hides one from the field stands under the seventeen, below the fold of a phone.
+- scrollUntilVisible:
+    element: "Hide me from people in my field|Piilota minut oman alani ihmisiltä|Dölj mig för andra i samma bransch"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
 # Ask me later writes nothing: opened again, only the stored answer.
 - scrollUntilVisible:
     element: "Ask me later|Kysy myöhemmin|Fråga mig senare"
@@ -38,27 +45,28 @@ name: Field and work take as many choices as apply, Ask me later keeps what was 
 - tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
 - openLink: fi.kumpa://profile/later/field
 - extendedWaitUntil:
-    visible: "Field|Ala|Bransch"
+    visible: "Field of study or work|Opiskelu- tai työala|Studie- eller yrkesområde"
     timeout: 15000
 - waitForAnimationToEnd
 - assertVisible:
     text: "Tech|Teknologia|Teknik"
     selected: false
 
-- openLink: fi.kumpa://profile/later/occupation
+- openLink: fi.kumpa://profile/later/status
 - extendedWaitUntil:
-    visible: "Work|Työ|Arbete"
+    visible: "Work status|Työtilanne|Sysselsättning"
     timeout: 15000
 - waitForAnimationToEnd
-- assertVisible:
-    text: "Arts and culture|Taide ja kulttuuri|Konst och kultur"
-    selected: true
+- assertNotVisible: "Search|Hae|Sök"
+# Five answers alone on a screen are whole-width rows, chosen by their tick (README).
+- assertVisible: "✓ (At work|Töissä|I arbete)"
 - tapOn: "Student|Opiskelija|Studerande"
 - tapOn: "Retired|Eläkkeellä|Pensionerad"
 - tapOn: "Entrepreneur|Yrittäjä|Företagare"
-- assertVisible:
-    text: "Entrepreneur|Yrittäjä|Företagare"
-    selected: true
+- assertVisible: "✓ (Student|Opiskelija|Studerande)"
+- assertVisible: "✓ (Retired|Eläkkeellä|Pensionerad)"
+- assertVisible: "✓ (Entrepreneur|Yrittäjä|Företagare)"
+- assertVisible: "✓ (At work|Töissä|I arbete)"
 - scrollUntilVisible:
     element: "Ask me later|Kysy myöhemmin|Fråga mig senare"
     direction: DOWN

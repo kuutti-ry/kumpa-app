@@ -2,6 +2,8 @@ import { resolve } from "node:path";
 import {
   bioOrPromptsComplete,
   Gender,
+  hasGuilds,
+  PROFILE_FIELDS,
   PreferencesUpdate,
   ProfileUpdate,
   universityOfGuild,
@@ -258,6 +260,16 @@ describe("the synthetic population", () => {
     expect(profiles.some((p) => p.fields.hideFromField === true)).toBe(true);
     expect(profiles.some((p) => p.fields.height !== undefined)).toBe(true);
     expect(profiles.some((p) => p.fields.occupationTitle !== undefined)).toBe(true);
+    // What one does now (#863): every answer drawn by somebody, two together by some, none by others.
+    for (const status of PROFILE_FIELDS.status.options) {
+      expect(
+        profiles.some((p) => p.fields.status?.includes(status)),
+        status,
+      ).toBe(true);
+    }
+    expect(profiles.some((p) => p.fields.status?.length === 2)).toBe(true);
+    expect(profiles.some((p) => p.fields.status === undefined)).toBe(true);
+    expect(profiles.some((p) => p.fields.smoking === "while_drinking")).toBe(true);
     expect(profiles.some((p) => p.fields.hobbies === undefined)).toBe(true);
   });
 
@@ -274,19 +286,38 @@ describe("the synthetic population", () => {
       const named = profiles.filter((fields) => fields.university !== undefined);
       for (const fields of named) {
         const schools = fields.university ?? [];
-        expect(["amk", "kandi", "maisteri", "tohtori"], String(size)).toContain(fields.education);
-        expect(
-          schools.every((school) => applied.includes(school) === (fields.education === "amk")),
-          `${fields.education}: ${schools.join(", ")}`,
-        ).toBe(true);
+        expect(["kandi", "maisteri", "tohtori"], String(size)).toContain(fields.education);
+        // An AMK degree is the bachelor's level since #863; a doctorate is a university's alone.
+        if (fields.education === "tohtori") {
+          expect(
+            schools.some((school) => applied.includes(school)),
+            schools.join(", "),
+          ).toBe(false);
+        }
         expect(new Set(schools).size).toBe(schools.length);
-        // One guild of each school, or none at all: never one of a school not named.
-        expect((fields.guild ?? schools.map(() => "")).length).toBe(schools.length);
-        expect((fields.guild ?? []).map(universityOfGuild)).toEqual(fields.guild ? schools : []);
+        // One guild of each school that has guilds, or none at all: never one of a school not
+        // named, and never an answer of nothing for a school elsewhere (#863).
+        expect(fields.guild?.length, schools.join(", ")).not.toBe(0);
+        expect((fields.guild ?? []).map(universityOfGuild)).toEqual(
+          fields.guild ? schools.filter(hasGuilds) : [],
+        );
       }
+      // Both kinds of school at the level that holds both degrees, and a school of the rest of
+      // Finland or abroad, which has no guild (#863).
+      const bachelors = named.filter((f) => f.education === "kandi");
+      for (const isApplied of [true, false]) {
+        expect(
+          bachelors.some((f) => f.university?.some((s) => applied.includes(s) === isApplied)),
+          `${size}: ${isApplied}`,
+        ).toBe(true);
+      }
+      expect(
+        named.some((f) => f.university?.some((school) => !hasGuilds(school))),
+        String(size),
+      ).toBe(true);
       expect(profiles.every((f) => f.guild === undefined || f.university !== undefined)).toBe(true);
       // Each state a card can be in: a school alone, a guild, another guild, and nothing.
-      const higher = profiles.filter((f) => f.education === "amk" || f.education === "maisteri");
+      const higher = profiles.filter((f) => f.education === "kandi" || f.education === "maisteri");
       expect(
         higher.some((f) => f.university === undefined),
         String(size),
@@ -305,9 +336,10 @@ describe("the synthetic population", () => {
       );
       expect(named.length / could.length).toBeGreaterThan(0.5);
       expect(named.length / could.length).toBeLessThan(0.7);
-      const withGuild = named.filter((f) => f.guild !== undefined).length;
-      expect(withGuild / named.length).toBeGreaterThan(0.5);
-      expect(withGuild / named.length).toBeLessThan(0.7);
+      const withGuilds = named.filter((f) => f.university?.some(hasGuilds));
+      const withGuild = withGuilds.filter((f) => f.guild !== undefined).length;
+      expect(withGuild / withGuilds.length).toBeGreaterThan(0.5);
+      expect(withGuild / withGuilds.length).toBeLessThan(0.7);
     }
   });
 });

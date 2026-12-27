@@ -489,11 +489,11 @@ describe("whom the queue holds", () => {
   test("new people of one band come the most soft matches first", async ({ ctx }) => {
     const [a] = await people(ctx.client, 1, {
       ...WOMEN,
-      fields: { education: "amk", drinking: "rarely" },
+      fields: { education: "kandi", drinking: "rarely" },
     });
     const answers: ProfileFields[] = [
       { education: "kandi", drinking: "never" },
-      { education: "amk" },
+      { education: "kandi" },
       {},
     ];
     const chosen: (string | undefined)[] = [];
@@ -999,7 +999,7 @@ describe("distance (#514, ADR-061 §5 to §7)", () => {
     const [far, further, close, nearby] = men;
     // The furthest is the most like her: it moves him up nothing.
     await ctx.client.query(
-      `UPDATE profile SET fields = fields || '{"education": "amk", "drinking": "rarely"}'::jsonb
+      `UPDATE profile SET fields = fields || '{"education": "kandi", "drinking": "rarely"}'::jsonb
         WHERE account_id = ANY($1::uuid[])`,
       [[a, far]],
     );
@@ -1209,7 +1209,7 @@ describe("liked-you (#97, ADR-037, ADR-062 §2)", () => {
 
   test("Fit moves no like", async ({ ctx }) => {
     await openMatchingHere(ctx.client);
-    const soft: ProfileFields = { education: "amk", drinking: "rarely" };
+    const soft: ProfileFields = { education: "kandi", drinking: "rarely" };
     const [a] = await people(ctx.client, 1, { ...WOMEN, fields: soft });
     const [b] = await people(ctx.client, 1, MEN);
     const [c] = await people(ctx.client, 1, { ...MEN, fields: soft });

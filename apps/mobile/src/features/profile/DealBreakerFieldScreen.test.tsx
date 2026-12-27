@@ -259,6 +259,7 @@ describe("DealBreakerFieldScreen", () => {
       "✓ Everyone",
       "Never",
       "Sometimes",
+      "While drinking",
       "Regularly",
       "Quitting",
       "Vaping",
@@ -271,7 +272,7 @@ describe("DealBreakerFieldScreen", () => {
 
     it("a list that takes several as whole-width checkboxes, one after another, with no group that says one goes", async () => {
       await opened("smoking");
-      expect(screen.getAllByRole("checkbox")).toHaveLength(6);
+      expect(screen.getAllByRole("checkbox")).toHaveLength(7);
       expect(screen.queryByRole("radio")).toBeNull();
       expect(radioGroups()).toEqual([]);
       expect(parent("Never")?.props.className).not.toMatch(/\bflex-row\b/);
@@ -335,11 +336,19 @@ describe("DealBreakerFieldScreen", () => {
       `✓ ${EVERYONE}`,
       "Never",
       "Sometimes",
+      "While drinking",
       "Regularly",
       "Quitting",
       "Vaping",
     ]);
-    for (const name of ["Never", "Sometimes", "Regularly", "Quitting", "Vaping"]) {
+    for (const name of [
+      "Never",
+      "Sometimes",
+      "While drinking",
+      "Regularly",
+      "Quitting",
+      "Vaping",
+    ]) {
       expect(chosen(name)).toBe(false);
     }
     expect(screen.getByText("Fine with me")).toBeTruthy();
@@ -1165,7 +1174,7 @@ describe("DealBreakerFieldScreen", () => {
 
   describe("the words", () => {
     it.each([
-      ["smoking", ["Never", "Sometimes", "Regularly", "Quitting", "Vaping"]],
+      ["smoking", ["Never", "Sometimes", "While drinking", "Regularly", "Quitting", "Vaping"]],
       ["hasKids", ["No kids", "Kids at home", "Kids living elsewhere"]],
       ["wantsKids", ["Wants kids", "Doesn't want kids", "Not sure"]],
       ["monogamy", ["Monogamous", "Non-monogamous"]],

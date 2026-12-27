@@ -7,6 +7,7 @@ import {
   type ProfileCard,
   type ProfileDocument,
   type ProfileFields,
+  UNIVERSITY_ABROAD,
 } from "@kuutti/schema";
 import { AppError } from "../lib/errors.ts";
 import type { Logger } from "../lib/logger.ts";
@@ -54,7 +55,7 @@ export type CardDeps = {
  * What both the viewer and the subject answered (#150): the hobbies and
  * languages the card marks as shared (#644), and a school and a guild both
  * named (#677), "another guild" never, since two of those need not be one
- * guild. Computed at build time from the viewer's document and what the
+ * guild, and a school abroad never, for the same reason (#863). Computed at build time from the viewer's document and what the
  * subject's card shows, so a hidden answer is never told this way (#515);
  * never stored, never a count or a score (the matching document's invariant
  * 6); nothing for the owner's own preview.
@@ -72,7 +73,7 @@ export function sharedAnswers(
   return {
     hobbies: both("hobbies"),
     languages: both("languages"),
-    university: both("university"),
+    university: both("university").filter((school) => school !== UNIVERSITY_ABROAD),
     guild: (subject.guild ?? []).filter(
       (guild) => guildName(guild) !== null && viewer.guild?.includes(guild),
     ),

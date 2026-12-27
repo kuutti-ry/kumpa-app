@@ -20,9 +20,9 @@ export const PROFILE_SECTIONS = [
     id: "work",
     items: [
       "education",
+      "status",
       "field",
       "hideFromField",
-      "occupation",
       "occupationTitle",
       "university",
       "guild",

@@ -798,50 +798,61 @@ describe("ProfileCardView", () => {
       );
     });
 
-    it("draws a field and a work that read the same as one chip with both icons, heard as both, and keeps a pair that differs apart", async () => {
+    it("draws what one does now and the field of study or work as chips of their own, each heard with its question once (#863)", async () => {
       await renderWithTheme(
         <ProfileCardView
           card={{
             ...bare,
             fields: {
+              status: ["student", "at_work"],
               field: ["arts", "science"],
-              occupation: ["science", "arts_culture"],
               occupationTitle: "Architect",
             },
           }}
         />,
       );
-      // Science and Science and research read apart, so each keeps its chip and its question.
       expect(heardChips()).toEqual([
-        "Field and work: Arts and culture",
-        "Field: Science",
-        "Work: Science and research",
+        "Work status: Student",
+        "At work",
+        "Field of study or work: Arts and culture",
+        "Science and research",
         "Job title: Architect",
       ]);
-      expect(screen.getAllByText("Arts and culture")).toHaveLength(1);
-      const both = screen.getByTestId("chip-field.arts");
-      for (const icon of ["field-icon-field", "field-icon-occupation"]) {
-        expect(within(both).getByTestId(icon, { includeHiddenElements: true })).toBeTruthy();
+      for (const [chip, icon] of [
+        ["chip-status.student", "field-icon-status"],
+        ["chip-field.arts", "field-icon-field"],
+      ]) {
+        expect(
+          within(screen.getByTestId(chip as string)).getByTestId(icon as string, {
+            includeHiddenElements: true,
+          }),
+        ).toBeTruthy();
       }
     });
 
     it.each([
-      ["en-US", "Field and work: Arts and culture"],
-      ["fi-FI", "Ala ja työ: Taide ja kulttuuri"],
-      ["sv-FI", "Bransch och arbete: Konst och kultur"],
-    ])("says a field that reads as the work as both, for a %s reader", async (tag, heard) => {
-      (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
-      try {
-        await renderWithTheme(
-          <ProfileCardView
-            card={{ ...bare, fields: { field: ["arts"], occupation: ["arts_culture"] } }}
-          />,
-        );
-        expect(heardChips()).toEqual([heard]);
-      } finally {
-        (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
-      }
-    });
+      ["en-US", ["Work status: Retired", "Field of study or work: Transport and logistics"]],
+      ["fi-FI", ["Työtilanne: Eläkkeellä", "Opiskelu- tai työala: Kuljetus ja logistiikka"]],
+      [
+        "sv-FI",
+        ["Sysselsättning: Pensionerad", "Studie- eller yrkesområde: Transport och logistik"],
+      ],
+    ])(
+      "says the work status and a line of work that is a field now, for a %s reader (#863)",
+      async (tag, heard) => {
+        (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+        try {
+          await renderWithTheme(
+            <ProfileCardView
+              card={{ ...bare, fields: { status: ["retired"], field: ["transport"] } }}
+            />,
+          );
+          expect(heardChips()).toEqual(heard);
+        } finally {
+          (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+        }
+      },
+    );
 
     it("marks an answer both gave by a filled chip in bold, heard as shared, in the order given, and never says 'you too'", async () => {
       await renderWithTheme(

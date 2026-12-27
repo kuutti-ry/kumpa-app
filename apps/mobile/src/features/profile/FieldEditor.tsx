@@ -2,7 +2,9 @@ import { formatHeight, type PlainMessageKey } from "@kuutti/i18n";
 import {
   CARD_FIELD_KEYS,
   GUILD_GROUP_KEYS,
+  GUILD_SCHOOLS,
   type GuildOption,
+  type GuildSchool,
   guildsOf,
   HOBBY_GROUP_KEYS,
   HOBBY_GROUPS,
@@ -11,8 +13,6 @@ import {
   type ProfileFieldKey,
   type ProfileFields,
   type ProfileUpdate,
-  UNIVERSITIES,
-  type University,
   universityOfGuild,
 } from "@kuutti/schema";
 import Eye from "lucide-react-native/icons/eye";
@@ -297,6 +297,8 @@ export function FieldEditor({
   const { t, locale } = useT();
   const tap = useHapticTap();
   const [search, setSearch] = useState("");
+  // The schools outside the capital area wait behind Other (#863): the ten lead the picker.
+  const [elsewhere, setElsewhere] = useState(false);
   const spec = PROFILE_FIELDS[field];
   const value = (draft.fields as Record<string, unknown>)[field];
   const chosen = Array.isArray(value) ? (value as string[]) : [];
@@ -313,10 +315,10 @@ export function FieldEditor({
     field === "guild"
       ? guildWords(t, option as GuildOption)
       : t(optionTextKey(field, option, draft.fields));
-  // The schools whose guilds are asked: those named, in the list's order.
-  const schools: readonly University[] =
-    field === "guild" ? UNIVERSITIES.filter((u) => draft.fields.university?.includes(u)) : [];
-  // With no school named there is no guild to ask about.
+  // The schools whose guilds are asked: those named that have guilds, the ten, in the list's order.
+  const schools: readonly GuildSchool[] =
+    field === "guild" ? GUILD_SCHOOLS.filter((u) => draft.fields.university?.includes(u)) : [];
+  // With no such school named there is no guild to ask about.
   if (field === "guild" && schools.length === 0) return null;
   /** How many options the picker holds: for the guilds, those of the schools named. */
   const offered = (options: readonly string[]) =>
@@ -389,6 +391,24 @@ export function FieldEditor({
   };
   const matches = (option: string) =>
     search.trim() === "" || wordsOf(option).toLowerCase().includes(search.trim().toLowerCase());
+
+  const shownFirst = spec.kind === "multi" ? spec.shownFirst : undefined;
+  // The list of a field with no shape of its own: all of it, or its first ones with the rest behind the search.
+  const plain =
+    spec.kind === "text" || spec.kind === "number"
+      ? []
+      : visibleOptions(
+          spec.options,
+          field === "university" && elsewhere ? undefined : shownFirst,
+          [...chosen, ...seen],
+          search,
+          wordsOf,
+        );
+  // Where the schools' Other button stands: after the ten, while nothing is searched for.
+  const lead =
+    field === "university" && shownFirst !== undefined && search.trim() === ""
+      ? shownFirst
+      : Number.POSITIVE_INFINITY;
 
   return (
     <View className="gap-2">
@@ -503,13 +523,24 @@ export function FieldEditor({
             </View>
           ) : (
             <View className="flex-row flex-wrap gap-2">
-              {visibleOptions(
-                spec.options,
-                spec.kind === "multi" ? spec.shownFirst : undefined,
-                [...chosen, ...seen],
-                search,
-                wordsOf,
-              ).map(choice)}
+              {plain.slice(0, lead).map(choice)}
+              {lead < Number.POSITIVE_INFINITY && (
+                // Other opens the rest of Finland's schools and a school abroad, which the search finds
+                // too. It keeps its place after the ten, and what it opens follows it, so that a screen
+                // reader's next step from it is the first of them.
+                <Button
+                  variant={elsewhere ? "default" : "outline"}
+                  className="max-w-full"
+                  accessibilityState={{ expanded: elsewhere }}
+                  onPress={() => {
+                    tap();
+                    setElsewhere(!elsewhere);
+                  }}
+                >
+                  {t("profile.university.other")}
+                </Button>
+              )}
+              {plain.slice(lead).map(choice)}
             </View>
           )}
         </>

@@ -159,7 +159,7 @@ describe("FieldEditor: what the card shows (#515)", () => {
   );
 
   it.each([
-    ["education", { education: "amk" }],
+    ["education", { education: "kandi" }],
     ["drinking", {}],
     ["drugsAttitude", { drugsAttitude: "not_my_thing" }],
   ] as const)(
@@ -267,6 +267,7 @@ describe("FieldEditor: what its screen asks, a short list (#581)", () => {
     expect(screen.getAllByRole("radio").map((row) => row.props.accessibilityLabel)).toEqual([
       "✓ Never",
       "Sometimes",
+      "While drinking",
       "Regularly",
       "Quitting",
       "Vaping",
@@ -368,7 +369,7 @@ describe("FieldEditor: what its screen asks, a short list (#581)", () => {
     ["the parties", "politics", "Greens"],
     ["the stances", "religion", "Agnostic"],
     ["the star signs", "zodiac", "Corgi"],
-    ["the fields", "field", "Other"],
+    ["the fields", "field", "Something else"],
   ] as const)(
     "keeps chips over a longer list, %s: rows would not fit",
     async (_what, key, word) => {
@@ -580,7 +581,6 @@ describe("FieldEditor: a long list", () => {
   it.each([
     ["zodiac", "Corgi"],
     ["politics", "None of them"],
-    ["field", "Other"],
   ] as const)(
     "offers no search over the %s, whose every option fits a screen (#239)",
     async (field, last) => {
@@ -589,6 +589,14 @@ describe("FieldEditor: a long list", () => {
       expect(screen.getByRole("button", { name: last })).toBeTruthy();
     },
   );
+
+  it("offers a search over the fields of study or work, seventeen since they are one list (#863)", async () => {
+    await show("field");
+    expect(screen.getAllByRole("button")).toHaveLength(17);
+    await fireEvent.changeText(screen.getByLabelText("Search"), "logist");
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Transport and logistics" })).toBeTruthy();
+  });
 
   it("leads the languages with ten and the chosen, and finds the rest by search (#239)", async () => {
     await show("languages", { languages: ["de"] } as ProfileFields);
@@ -692,10 +700,16 @@ describe("FieldEditor: the school and the guild (#677)", () => {
   ];
   const SHS = "Svenska Handelshögskolans Studentkår";
 
-  it("offers the ten schools as chips with no search, and takes as many as apply", async () => {
+  const OTHER = "Other";
+  const HIDE_SCHOOL = "Hide from your card: University";
+  const expanded = () =>
+    screen.getByRole("button", { name: OTHER }).props.accessibilityState?.expanded;
+
+  it("offers the ten schools as chips, then Other, with the search, and takes as many as apply", async () => {
     await show("university");
-    expect(buttons()).toEqual(SCHOOLS);
-    expect(screen.queryByLabelText("Search")).toBeNull();
+    expect(buttons()).toEqual([...SCHOOLS, OTHER]);
+    expect(screen.getByLabelText("Search")).toBeTruthy();
+    expect(expanded()).toBe(false);
     await fireEvent.press(screen.getByRole("button", { name: "Aalto University" }));
     await fireEvent.press(screen.getByRole("button", { name: "Hanken School of Economics" }));
     expect(fields).toEqual({ university: ["aalto", "hanken"] });
@@ -703,9 +717,68 @@ describe("FieldEditor: the school and the guild (#677)", () => {
     expect(chosen("University of Helsinki")).toBe(false);
   });
 
+  it("opens the rest of Finland's schools and a school abroad under Other, heard as expanded, and closes them again (#863)", async () => {
+    await show("university");
+    expect(screen.queryByRole("button", { name: "Tampere University" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: OTHER }));
+    expect(expanded()).toBe(true);
+    // The ten, Other where it stood, then what it opens: the ministry's thirteen universities less their
+    // four and twenty-two UAS less their six, and a school abroad last.
+    expect(buttons()).toHaveLength(10 + 1 + 25 + 1);
+    expect(buttons().slice(0, 11)).toEqual([...SCHOOLS, OTHER]);
+    expect(buttons()[11]).toBe("University of Eastern Finland");
+    expect(buttons().at(-1)).toBe("University abroad");
+    await fireEvent.press(screen.getByRole("button", { name: "Tampere University" }));
+    await fireEvent.press(screen.getByRole("button", { name: "University abroad" }));
+    expect(fields).toEqual({ university: ["tuni", "abroad"] });
+    // Closed again, what was chosen stays in view, and the rest goes. An answered field has its Hide.
+    await fireEvent.press(screen.getByRole("button", { name: OTHER }));
+    expect(expanded()).toBe(false);
+    expect(buttons()).toEqual([
+      HIDE_SCHOOL,
+      ...SCHOOLS,
+      OTHER,
+      "Tampere University",
+      "University abroad",
+    ]);
+    expect(chosen("Tampere University")).toBe(true);
+    const found = pressables(screen.toJSON() as HostNode);
+    expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
+  });
+
+  it("shows a school elsewhere that is already the answer with Other closed (#863)", async () => {
+    await show("university", { university: ["abroad"] });
+    expect(buttons()).toEqual([HIDE_SCHOOL, ...SCHOOLS, OTHER, "University abroad"]);
+    expect(chosen("University abroad")).toBe(true);
+  });
+
+  it("finds a school elsewhere by the search, where Other steps aside (#863)", async () => {
+    await show("university");
+    await fireEvent.changeText(screen.getByLabelText("Search"), "oulu");
+    expect(buttons()).toEqual(["University of Oulu", "Oulu University of Applied Sciences (Oamk)"]);
+    await fireEvent.changeText(screen.getByLabelText("Search"), "");
+    expect(buttons()).toEqual([...SCHOOLS, OTHER]);
+  });
+
+  it.each([
+    ["en-US", "Other", "University abroad"],
+    ["fi-FI", "Muu", "Yliopisto ulkomailla"],
+    ["sv-FI", "Annan", "Universitet utomlands"],
+  ])("says Other and a school abroad for a %s reader (#863)", async (tag, other, abroad) => {
+    (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+    try {
+      await show("university");
+      await fireEvent.press(screen.getByRole("button", { name: other }));
+      expect(screen.getByRole("button", { name: abroad })).toBeTruthy();
+    } finally {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+    }
+  });
+
   it.each([
     ["no school", {}],
     ["no school, even with a guild left behind", { guild: ["aalto_fyysikkokilta"] }],
+    ["only schools that have no guilds (#863)", { university: ["tuni", "abroad"] }],
   ] satisfies [string, ProfileFields][])(
     "asks no guild of somebody who named %s: nothing is drawn",
     async (_what, initial) => {
