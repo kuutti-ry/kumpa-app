@@ -33,6 +33,7 @@ import {
   dropHeldAnswers,
   dropUnboundConsent,
   type HeldAnswers,
+  heldAnswersNow,
   readHeldAnswers,
   releaseConsent,
   takeHeldAnswers,
@@ -58,11 +59,10 @@ type Phase = { kind: "idle" } | { kind: "exchanging" } | ({ kind: "error" } & Fa
 
 /**
  * Where a person signed out stands (#681, ADR-010 §22): what Kumpa is, the
- * questions, the terms, the bank. `reading` while the phone is asked for
- * answers held from before. `review` is the reviewers' screen, behind the
- * lock of the first screen and of the bank's (#560, ADR-081).
+ * questions, the terms, the bank. `review` is the reviewers' screen, behind
+ * the lock of the first screen and of the bank's (#560, ADR-081).
  */
-type Stage = "reading" | "intro" | "questions" | "terms" | "identify" | "review";
+type Stage = "intro" | "questions" | "terms" | "identify" | "review";
 
 /** A newcomer walks the questions; somebody with an account goes past them. */
 type Path = "new" | "account";
@@ -150,9 +150,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
   const { signIn } = session;
   // A notice, a refusal or a code is about the bank: the screen opens there.
   const notice = session.status === "signed-out" ? session.notice : undefined;
-  const [stage, setStage] = useState<Stage>(() =>
-    code || error || notice ? "identify" : "reading",
-  );
+  const [stage, setStage] = useState<Stage>(() => (code || error || notice ? "identify" : "intro"));
   const [path, setPath] = useState<Path>(() => (code || error || notice ? "account" : "new"));
   // A notice that comes while the screen is up (the lock's way out, a break
   // begun here) is about the bank too, and is never left behind the first screen.
@@ -161,7 +159,11 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     setStage("identify");
     setPath("account");
   }, [notice]);
-  const [held, setHeld] = useState<HeldAnswers | null>(null);
+  // Known as the screen opens, so that it never waits to draw (#867). A
+  // refusal that lasts removes them (below), so there is nothing to read.
+  const [held, setHeld] = useState<HeldAnswers | null>(() =>
+    error !== undefined && LASTING_REFUSALS.has(error) ? null : heldAnswersNow(),
+  );
   // Back from the terms opens the last question, not the first.
   const [questionsFrom, setQuestionsFrom] = useState<"home" | undefined>(undefined);
   // Back from the reviewers' screen opens the screen whose lock led there.
@@ -170,31 +172,21 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     setReviewFrom(from);
     setStage("review");
   };
-  // Read once, as the screen opens. The bank's return opens a screen of its
-  // own (`/auth`): answers carried into a bank attempt are then the person's
-  // who went there, and go with the next try (#681). A refusal that lasts
-  // removes them (below), so there is nothing to read.
-  const returning = code !== undefined || error !== undefined;
-  const lasting = error !== undefined && LASTING_REFUSALS.has(error);
-  const opening = useRef({ returning, lasting });
+  // The bank's return opens a screen of its own (`/auth`): answers carried
+  // into a bank attempt are then the person's who went there, and go with the
+  // next try (#681).
+  const returned = useRef(
+    (code !== undefined || error !== undefined) && held?.attempt !== undefined,
+  );
   useEffect(() => {
-    let live = true;
-    const { returning: back, lasting: gone } = opening.current;
-    void (gone ? Promise.resolve(null) : readHeldAnswers()).then((answers) => {
-      if (!live) return;
-      setHeld(answers);
-      if (back && answers?.attempt !== undefined) setPath("new");
-      setStage((now) => (now === "reading" ? "intro" : now));
-    });
-    return () => {
-      live = false;
-    };
+    if (returned.current) setPath("new");
   }, []);
   // The store can lose the answers under this screen: their hour runs out, or
   // the bank's screen over it removes them at a refusal that lasts. Read again
-  // when the screen has the focus back and when the app does, and nothing of
-  // them shows once they went. A read only ever clears here, so one that
-  // finishes after a removal brings nothing back.
+  // when the screen has the focus and when the app has it back, and nothing of
+  // them shows once they went; this read also removes the old ones. A read
+  // only ever clears here, so one that finishes after a removal brings nothing
+  // back.
   const heldNow = useRef(held);
   heldNow.current = held;
   const recheck = useCallback(() => {
@@ -204,13 +196,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
       setStage((now) => (now === "questions" ? "intro" : now));
     });
   }, []);
-  const focusedOnce = useRef(false);
-  useFocusEffect(
-    useCallback(() => {
-      if (focusedOnce.current) recheck();
-      focusedOnce.current = true;
-    }, [recheck]),
-  );
+  useFocusEffect(recheck);
   // Acceptances and the consent for sensitive answers not yet carried to the
   // bank end when the app leaves the screen (#418, #681): whoever comes back
   // gives them. The answers are kept on the phone, within their hour.
@@ -410,7 +396,6 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
       ? t("load.retry")
       : t("signIn.button");
 
-  if (stage === "reading") return <SafeAreaView className="flex-1 bg-background" />;
   if (stage === "intro") {
     return (
       <Intro
