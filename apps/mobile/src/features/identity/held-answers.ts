@@ -261,9 +261,10 @@ export async function bindHeldAnswers(attempt: string | null, now = Date.now()):
   return true;
 }
 
-/** A link back from the bank that is not a session: the consent is the person's who came back, and may go with the next try. */
-export function releaseConsent(): void {
-  if (consent !== null) consent = { given: consent.given, attempt: null };
+/** A link back from the bank that is not a session, or the end of `attempt` alone: the consent it carried is the person's who came back, and may go with the next try. */
+export function releaseConsent(attempt?: string): void {
+  if (consent === null || (attempt !== undefined && consent.attempt !== attempt)) return;
+  consent = { given: consent.given, attempt: null };
 }
 
 /** The app leaves the screen: a consent carried into no attempt goes, and one an attempt carries stays for its exchange alone. */

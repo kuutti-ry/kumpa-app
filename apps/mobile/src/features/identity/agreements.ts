@@ -91,10 +91,11 @@ export function dropUnboundAgreements(): boolean {
 /**
  * A refused sign-in ends what was held for it: the next attempt asks again,
  * so whoever signs in next on this phone never inherits answers somebody
- * else gave (#418).
+ * else gave (#418). With its `attempt` it ends those alone: one that fails
+ * late leaves what was given for a newer one (#870).
  */
-export function dropAgreements(): void {
-  held = null;
+export function dropAgreements(attempt?: string): void {
+  if (attempt === undefined || held?.attempt === attempt) held = null;
 }
 
 /**
