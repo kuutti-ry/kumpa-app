@@ -6,8 +6,8 @@ type Config = { version?: string; extra?: Record<string, unknown> } | null | und
  * The counted version (#172) and the git commit that app.config.ts stamped
  * into the config when this JavaScript was built; null when the build carries
  * none. The version rides in extra, which the fingerprint skips; app.json's
- * is the store's and stands in only when extra has none. Settings and the
- * tech screen both name them (#287).
+ * is the store's and stands in only when extra has none. Settings names the
+ * version (#287); the error tracker's release carries both.
  */
 export function buildInfo(config: Config = Constants.expoConfig): {
   version: string | null;

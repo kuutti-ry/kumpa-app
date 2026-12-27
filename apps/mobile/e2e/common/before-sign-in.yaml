@@ -4,9 +4,9 @@
 # them after its first sign-in, so most logins pass straight to the bank; the
 # first flow on a fresh phone (each CI job's) always sees the terms, and so does
 # every try after a refusal until a sign-in records them, since the app drops
-# the acceptance of a refused attempt. A newcomer's way, Get started and the
-# four questions, is onboarding.yaml's own, and arrives here at the bank's
-# button with nothing left to tap.
+# the acceptance of a refused attempt. A newcomer's way, Get started and all
+# that is asked before the bank (#863), is onboarding.yaml's own, and arrives
+# here at the bank's button with nothing left to tap.
 # Each screen is asked as `notVisible`, in half a second, and tapped behind a
 # flag the condition clears (README). Ends at the bank's button, with
 # `output.beforeSignIn` saying whether a screen came. Runs from

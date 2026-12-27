@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contactDetailsIn } from "./text.ts";
+import { contactDetailsIn } from "./plain-text.ts";
 
 describe("the plain-text rule", () => {
   it.each([

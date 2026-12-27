@@ -1,45 +1,83 @@
 import {
+  AgeWindow,
+  BIO_MAX,
+  BioPreset,
   DISPLAY_NAME_MAX,
   GENDERS,
   Gender,
+  HiddenField,
+  PHOTOS_FOR_COMPLETENESS,
   PostalCode,
+  PROFILE_FIELD_KEYS,
   PROFILE_FIELDS,
+  PROMPTS_MAX,
   type ProfileFields,
+  PromptAnswer,
+  universityOfGuild,
 } from "@kuutti/schema";
+import { Directory, File, Paths } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
 /**
- * The answers given before there is an account (#681, ADR-010 §22): the name,
- * the gender with its label, whom one seeks with the consent for sensitive
- * answers, and the home's postal code. They stay on this phone until the bank
- * login saves them, and nothing of them leaves it before: no route, no log
- * line, no Sentry report. Kept as the lock is, in this phone's keychain or
- * keystore only, readable while it is unlocked, never in a backup or on
- * another phone, since whom one seeks is a sensitive answer (the maintainer,
- * 18/11/2026, reversing ADR-010 §13's choice of 10/10/2026). They go at the
- * save, at a refusal that lasts, on starting over and when the phone is
- * turned to the test environment or back (ADR-081 §4); an hour after the
- * last answer they can no longer be read, and the next read removes them (the
- * maintainer, 19/11/2026). The web target keeps them in memory.
+ * Everything a newcomer answers before there is an account (#863, ADR-010
+ * §23; the four answers of #681 before it): the name, the gender, whom one
+ * seeks with the consent for sensitive answers, the ages, what one is here
+ * for, the home's postal code, every optional answer of the profile with what
+ * of it the card leaves out, the photos, the questions and the words about
+ * oneself. It all stays on this phone until the bank login saves it, and
+ * nothing of it leaves the phone before: no route, no log line, no Sentry
+ * report. The answers are kept as the lock is, in this phone's keychain or
+ * keystore only, readable while it is unlocked, never on another phone,
+ * since whom one seeks, a religion and the parties are sensitive answers
+ * (the maintainer, 18/11/2026). An iPhone's backup leaves the entry out; on
+ * Android nothing of the build excludes the store's file from Auto Backup
+ * yet, and what one would carry is ciphertext whose key stays in this phone's
+ * keystore (`docs/security-checklist.md`). The photos are files in a
+ * folder of the app's own cache, which no backup takes and no other app
+ * reads, already resized and without their EXIF (rules/mobile.md Images);
+ * the phone may clear its cache when it runs out of room, and a photo that is
+ * gone is asked again. All of it goes at the save, at a refusal that lasts,
+ * on starting over and when the phone is turned to the test environment or
+ * back (ADR-081 §4); thirty days after the last answer it can no longer be
+ * read, and the next read removes it (the maintainer, 26/12/2026: "say for 30
+ * days (then wipe), and they start afresh"; an hour until then, 19/11/2026).
+ * The web target keeps it in memory.
  *
  * The consent for sensitive answers is no answer to keep for whoever picks the
  * phone up next: it is held in memory for this run, as the acceptances are
  * (ADR-010 §15), and goes when the app leaves the screen. One carried into a
  * bank attempt then stays for that attempt's exchange alone, and whoever comes
  * back is asked again; a link back from the bank frees it for the next try,
- * and one carried into another attempt is asked again. Whom one seeks is saved
- * only with it, so the person at the phone gives it (GDPR art. 9).
+ * and one carried into another attempt is asked again. Whoever opens the bank
+ * gives it: the terms' screen asks it where the run no longer has it. The
+ * sensitive answers are saved only with it (GDPR art. 9).
  */
 export type HeldAnswers = {
   name?: string;
   gender?: Gender;
-  /** Offered after a non-binary gender only (ADR-019 §1). */
-  identityLabel?: ProfileFields["identityLabel"];
   seeks?: Gender[];
-  /** The consent for sensitive answers given on the seeks screen in this run (memory only): the version read, in which language. */
+  /** The consent for sensitive answers given in this run (memory only): the version read, in which language. */
   specialCategory?: SpecialCategory;
+  /** The ages one seeks: asked before the bank knows one's own, so it starts at the bounds. */
+  ageWindow?: AgeWindow;
   postalCode?: string;
+  /**
+   * The profile's answers as its document names them: what one is here for,
+   * the label after a non-binary gender (ADR-019 §1), and every optional one.
+   */
+  fields?: ProfileFields;
+  /** The answers the card leaves out (#515): "Show on my card" unticked. */
+  hiddenFields?: HiddenField[];
+  bio?: string;
+  bioPreset?: BioPreset;
+  prompts?: PromptAnswer[];
+  /** The photos, in the card's order, the first the main one: files in the app's own folder. */
+  photos?: HeldPhoto[];
+  /** The screen the walk stands on, so that it goes on from there; the terms once it was walked to its end. */
+  step?: string;
+  /** The offer to finish the profile was answered "Not now": what can wait is passed. */
+  passed?: true;
   /** When the last answer was given, in milliseconds. */
   at: number;
   /**
@@ -53,11 +91,24 @@ export type HeldAnswers = {
 
 type SpecialCategory = { version: string; locale: "fi" | "sv" | "en" };
 
-/** An hour after the last answer they are removed (the maintainer, 19/11/2026). */
-export const HELD_ANSWERS_FOR_MS = 60 * 60 * 1000;
+/** A photo waiting on the phone: what the upload needs, and where the file lies. */
+export type HeldPhoto = { uri: string; width: number; height: number; mimeType: string };
+
+/** Thirty days after the last answer they are removed (the maintainer, 26/12/2026). */
+export const HELD_ANSWERS_FOR_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * The most photos the phone holds before the bank. No rule of the product's:
+ * how many a profile takes is the API's to say (`max_photos`), which a phone
+ * with no account cannot ask, and what it refuses is not uploaded.
+ */
+export const HELD_PHOTOS_MAX = 6;
 
 const KEY = "kuutti.heldAnswers";
 const THIS_DEVICE = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
+const PHOTO_FOLDER = "kumpa-held-photos";
+/** A held photo's file, as `keepPhoto` names it. */
+const PHOTO_NAME = /^\d+-\d+\.jpg$/;
 
 /** The web target's store: memory only, gone with the page. */
 let onWeb: string | null = null;
@@ -77,6 +128,11 @@ let removals = 0;
 
 /** Moves as the app is left: a consent still on its way to being held then is not. */
 let departures = 0;
+
+/** Names the photo files apart within one run; the time before it tells runs apart. */
+let photoCount = 0;
+
+const photoFolder = (): Directory => new Directory(Paths.cache, PHOTO_FOLDER);
 
 async function readRaw(): Promise<string | null> {
   if (Platform.OS === "web") return onWeb;
@@ -109,6 +165,64 @@ async function writeRaw(value: string | null): Promise<void> {
 const text = (value: unknown, max: number): string | undefined =>
   typeof value === "string" && value.length <= max ? value : undefined;
 
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+
+/** Each answer of the profile on its own, and a guild only of a school that is named (#677). */
+function parseFields(stored: unknown): ProfileFields | undefined {
+  if (!stored || typeof stored !== "object" || Array.isArray(stored)) return undefined;
+  const fields: Record<string, unknown> = {};
+  for (const key of PROFILE_FIELD_KEYS) {
+    const value = (stored as Record<string, unknown>)[key];
+    if (value === undefined) continue;
+    const read = PROFILE_FIELDS[key].schema.safeParse(value);
+    if (read.success && read.data !== undefined) fields[key] = read.data;
+  }
+  const answers = fields as ProfileFields;
+  if (answers.guild) {
+    const guilds = answers.guild.filter((guild) =>
+      answers.university?.includes(universityOfGuild(guild)),
+    );
+    if (guilds.length > 0) answers.guild = guilds;
+    else delete answers.guild;
+  }
+  return Object.keys(fields).length > 0 ? answers : undefined;
+}
+
+/** A photo whose file this app wrote and the phone still has; anything else is left out. */
+function parsePhotos(stored: unknown): HeldPhoto[] {
+  const photos: HeldPhoto[] = [];
+  for (const one of list(stored).slice(0, HELD_PHOTOS_MAX)) {
+    if (!one || typeof one !== "object") continue;
+    const { uri, width, height, mimeType } = one as Record<string, unknown>;
+    if (typeof uri !== "string" || typeof mimeType !== "string") continue;
+    if (typeof width !== "number" || typeof height !== "number") continue;
+    if (!(width > 0 && height > 0)) continue;
+    const here = photoToday(uri);
+    if (here === null) continue;
+    photos.push({ uri: here, width, height, mimeType });
+  }
+  return photos;
+}
+
+/**
+ * Where a held photo's file lies today, or null when the phone no longer has
+ * it or it is no file this app wrote. It is found by its name in the app's
+ * own folder, never by the address that was stored: an update of the app can
+ * move that folder (an iPhone gives the app's data another path), and the
+ * keychain's address is from before it. The web target has no folder.
+ */
+function photoToday(uri: string): string | null {
+  if (Platform.OS === "web") return uri;
+  const name = uri.slice(uri.lastIndexOf("/") + 1);
+  if (!PHOTO_NAME.test(name)) return null;
+  try {
+    const file = new File(photoFolder(), name);
+    return file.exists ? file.uri : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * What is stored, in the shape this app writes, each answer on its own: one
  * that does not read is left out, and is asked again. Whom one seeks is a hard
@@ -130,9 +244,7 @@ function parse(raw: string): HeldAnswers | null {
   if (name !== undefined) answers.name = name;
   const gender = Gender.safeParse(stored.gender);
   if (gender.success) answers.gender = gender.data;
-  const label = PROFILE_FIELDS.identityLabel.schema.safeParse(stored.identityLabel);
-  if (label.success && label.data !== undefined) answers.identityLabel = label.data;
-  const seeks: unknown[] = Array.isArray(stored.seeks) ? stored.seeks : [];
+  const seeks = list(stored.seeks);
   if (
     seeks.length > 0 &&
     seeks.length <= GENDERS.length &&
@@ -141,14 +253,40 @@ function parse(raw: string): HeldAnswers | null {
   ) {
     answers.seeks = seeks as Gender[];
   }
+  const ageWindow = AgeWindow.safeParse(stored.ageWindow);
+  if (ageWindow.success) answers.ageWindow = ageWindow.data;
   const postalCode = PostalCode.safeParse(stored.postalCode);
   if (postalCode.success) answers.postalCode = postalCode.data;
+  const fields = parseFields(stored.fields);
+  if (fields !== undefined) answers.fields = fields;
+  const hidden = list(stored.hiddenFields).filter(
+    (one, at, all): one is HiddenField =>
+      HiddenField.safeParse(one).success && all.indexOf(one) === at,
+  );
+  if (hidden.length > 0) answers.hiddenFields = hidden;
+  const bio = text(stored.bio, BIO_MAX);
+  const bioPreset = BioPreset.safeParse(stored.bioPreset);
+  // A bio or a ready line, never both (`ProfileUpdate`): the words one wrote win.
+  if (bio !== undefined && bio.trim().length > 0) answers.bio = bio;
+  else if (bioPreset.success) answers.bioPreset = bioPreset.data;
+  const prompts: PromptAnswer[] = [];
+  for (const one of list(stored.prompts)) {
+    const prompt = PromptAnswer.safeParse(one);
+    if (!prompt.success || prompts.some((kept) => kept.key === prompt.data.key)) continue;
+    if (prompts.length < PROMPTS_MAX) prompts.push(prompt.data);
+  }
+  if (prompts.length > 0) answers.prompts = prompts;
+  const photos = parsePhotos(stored.photos);
+  if (photos.length > 0) answers.photos = photos;
+  const step = text(stored.step, 40);
+  if (step) answers.step = step;
+  if (stored.passed === true) answers.passed = true;
   const attempt = text(stored.attempt, 128);
   if (attempt) answers.attempt = attempt;
   return answers;
 }
 
-/** What the store gave as the answers held at `now`, with the consent given in this run; null for none, or an hour old. */
+/** What the store gave as the answers held at `now`, with the consent given in this run; null for none, or thirty days old. */
 function heldAt(raw: string | null, now: number): HeldAnswers | null {
   const answers = raw === null ? null : parse(raw);
   if (answers === null || now - answers.at > HELD_ANSWERS_FOR_MS || answers.at > now) return null;
@@ -177,16 +315,22 @@ export function heldAnswersNow(now = Date.now()): HeldAnswers | null {
 
 /**
  * The answers held, with the consent given in this run, or null when there
- * are none, they are an hour old, or the store cannot be read: each of those
- * asks the questions again. Old ones are removed here, the consent with them.
+ * are none, they are thirty days old, or the store cannot be read: each of
+ * those asks the questions again. Old ones are removed here, the consent and
+ * the photos with them. With nothing stored the photo files are left alone:
+ * right after the exchange they are the signed-in person's, on their way up.
+ * Null too when the answers were removed while the keychain was asked: what it
+ * gave then is nobody's to show or to bind.
  */
 export async function readHeldAnswers(now = Date.now()): Promise<HeldAnswers | null> {
+  const before = removals;
   let raw: string | null;
   try {
     raw = await readRaw();
   } catch {
     return null;
   }
+  if (removals !== before) return null;
   if (raw === null) {
     consent = null;
     return null;
@@ -198,7 +342,7 @@ export async function readHeldAnswers(now = Date.now()): Promise<HeldAnswers | n
 
 /**
  * The consent taken back, one an older attempt still carries too. At once and
- * in memory alone, so it waits for no keychain, and no answer's hour moves.
+ * in memory alone, so it waits for no keychain, and no answer's thirty days move.
  */
 export function withdrawHeldConsent(): void {
   consent = null;
@@ -233,9 +377,58 @@ export async function holdAnswers(
     // Not kept: what the store still holds is older than what the screen
     // shows, and could be what a bank attempt binds. Nothing is held then;
     // the screen goes on from what it shows, and onboarding asks the rest.
+    // The photos' files went with what was held, so the screen lists none.
     await clear();
+    delete next.photos;
   }
   return removals === before ? { ...next, specialCategory: consentAtHand() } : null;
+}
+
+/**
+ * A picked photo moved into the app's own folder, where it waits for the
+ * bank: the picture as the phone resized it, under a name that says nothing.
+ * On the web target the picture stays where the browser has it.
+ */
+export async function keepPhoto(photo: HeldPhoto, now = Date.now()): Promise<HeldPhoto> {
+  if (Platform.OS === "web") return photo;
+  const folder = photoFolder();
+  folder.create({ intermediates: true, idempotent: true });
+  photoCount += 1;
+  const kept = new File(folder, `${now}-${photoCount}.jpg`);
+  const picked = new File(photo.uri);
+  await picked.copy(kept);
+  try {
+    picked.delete();
+  } catch {
+    // The copy is what is kept; the picked file lies in the phone's cache, which the phone clears itself.
+  }
+  return { ...photo, uri: kept.uri };
+}
+
+/** One photo's file removed: taken off the list, or uploaded. */
+export function forgetPhoto(photo: HeldPhoto): void {
+  if (Platform.OS === "web") return;
+  try {
+    const here = photoToday(photo.uri);
+    if (here !== null) new File(here).delete();
+  } catch {
+    // Left in the cache: the folder goes whole with the answers, and the phone clears its cache itself.
+  }
+}
+
+/**
+ * Every photo file removed, the folder with them: with the answers, once the
+ * uploads are done, and where a phone opens with nothing held, so that a file
+ * left by an app the system ended on its way from the bank does not stay.
+ */
+export function forgetPhotos(): void {
+  if (Platform.OS === "web") return;
+  try {
+    const folder = photoFolder();
+    if (folder.exists) folder.delete();
+  } catch {
+    // Left in the cache, which no backup takes and the phone clears itself; the next removal tries again.
+  }
 }
 
 /**
@@ -311,8 +504,10 @@ export function consentHeld(): boolean {
 
 /**
  * Right after the exchange: the answers bound to this attempt, for the save,
- * or null. They are removed either way, since the phone now has an account
- * signed in, and answers bound to another attempt are nobody's of it.
+ * or null. They are removed from the store either way, since the phone now
+ * has an account signed in, and answers bound to another attempt are nobody's
+ * of it. The photos of this attempt's answers stay as files until they are
+ * uploaded (`forgetPhoto`); anybody else's go here.
  */
 export async function takeHeldAnswers(
   attempt: string,
@@ -320,20 +515,30 @@ export async function takeHeldAnswers(
 ): Promise<HeldAnswers | null> {
   const held = await readHeldAnswers(now);
   const given = consent?.attempt === attempt ? consent.given : undefined;
-  await dropHeldAnswers();
-  if (held?.attempt !== attempt) return null;
+  if (held?.attempt !== attempt) {
+    await dropHeldAnswers();
+    return null;
+  }
+  removals += 1;
+  await clearStore();
   const { specialCategory: _consent, ...answers } = held;
   return given === undefined ? answers : { ...answers, specialCategory: given };
 }
 
-/** Removes the answers and the consent: a refusal that lasts, starting over, the save, or a turn to the test environment or back. */
+/** Removes the answers, the photos and the consent: a refusal that lasts, starting over, or a turn to the test environment or back. */
 export async function dropHeldAnswers(): Promise<void> {
   removals += 1;
   await clear();
 }
 
-/** The removal itself, also of answers an hour old or not kept: no change under way ends for it. */
+/** The removal itself, also of answers thirty days old or not kept: no change under way ends for it. */
 async function clear(): Promise<void> {
+  forgetPhotos();
+  await clearStore();
+}
+
+/** What the keychain holds and the consent, the photos' files left alone: those of an attempt that became an account wait for their upload. */
+async function clearStore(): Promise<void> {
   consent = null;
   try {
     await writeRaw(null);
@@ -342,12 +547,19 @@ async function clear(): Promise<void> {
   }
 }
 
-/** Whether all four questions are answered, so the terms come next. */
+/**
+ * Whether everything the app cannot be used without is answered, so the terms
+ * come next: the name, the gender, whom one seeks, the ages, what one is here
+ * for, the home and two photos. The consent is the terms' screen's to ask
+ * where this run no longer has it.
+ */
 export const answeredAll = (held: HeldAnswers | null): boolean =>
   held !== null &&
   held.name !== undefined &&
   held.name.trim().length > 0 &&
   held.gender !== undefined &&
   held.seeks !== undefined &&
-  held.specialCategory !== undefined &&
-  held.postalCode !== undefined;
+  held.ageWindow !== undefined &&
+  held.fields?.intent !== undefined &&
+  held.postalCode !== undefined &&
+  (held.photos?.length ?? 0) >= PHOTOS_FOR_COMPLETENESS;

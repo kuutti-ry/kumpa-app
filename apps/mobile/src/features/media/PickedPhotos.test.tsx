@@ -1,0 +1,298 @@
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { ImageManipulator } from "expo-image-manipulator";
+import * as ImagePicker from "expo-image-picker";
+import { useLocales } from "expo-localization";
+import { useState } from "react";
+import { noProblems } from "@/test/a11y";
+import { renderWithTheme } from "@/test/render";
+import { setLocalCheck } from "./localCheck";
+import { PickedPhotos } from "./PickedPhotos";
+import type { PickedPhoto } from "./pick";
+
+// The photos picked before there is an account (#863): the library's picker,
+// the on-device check and the resize, as before an upload, and then nothing is
+// sent. The first is the main one; each other has a way there and all a way off.
+
+const launch = ImagePicker.launchImageLibraryAsync as jest.Mock;
+const asset = (name: string) => ({ uri: `file:///${name}.jpg`, width: 1200, height: 900 });
+const picked = (...names: string[]) => ({ canceled: false, assets: names.map(asset) });
+const photo = (name: string): PickedPhoto => ({
+  uri: `file:///${name}.jpg`,
+  width: 1200,
+  height: 1600,
+  mimeType: "image/jpeg",
+});
+
+const ADD = "Add a photo";
+const DENIED =
+  "Kumpa could not open your photos. Allow access in the phone's settings and try again.";
+const button = (name: string) => screen.getByRole("button", { name });
+const off = (name: string) => button(name).props.accessibilityState?.disabled === true;
+/** The photos drawn, in order, by what each is called. */
+const images = () =>
+  screen
+    .queryAllByLabelText(/^Photo \d+ of \d+$/)
+    .map((image) => `${image.props.accessibilityRole}: ${image.props.accessibilityLabel}`);
+const press = (name: string) =>
+  act(async () => {
+    fireEvent.press(button(name));
+    await new Promise<void>((resolve) => setTimeout(resolve, 10));
+  });
+
+const onAdd = jest.fn();
+const onRemove = jest.fn();
+const onMakeMain = jest.fn();
+/** The photos in a caller's hands, which keeps what it is handed. */
+function Held({ initial, max }: { initial: PickedPhoto[]; max: number }) {
+  const [photos, setPhotos] = useState(initial);
+  return (
+    <PickedPhotos
+      photos={photos}
+      max={max}
+      busy={false}
+      onAdd={(more) => {
+        onAdd(more);
+        setPhotos([...photos, ...more]);
+      }}
+      onRemove={onRemove}
+      onMakeMain={onMakeMain}
+    />
+  );
+}
+const show = (initial: PickedPhoto[] = [], max = 6) =>
+  renderWithTheme(<Held initial={initial} max={max} />);
+
+beforeEach(() => {
+  launch.mockReset();
+  onAdd.mockReset();
+  onRemove.mockReset();
+  onMakeMain.mockReset();
+  globalThis.fetch = jest.fn(async () => {
+    throw new Error("nothing is sent");
+  }) as unknown as typeof fetch;
+});
+afterEach(() => {
+  setLocalCheck(null);
+  expect(globalThis.fetch).not.toHaveBeenCalled();
+});
+
+describe("PickedPhotos: what is drawn", () => {
+  it("starts with nothing but the way to add one and the count", async () => {
+    await show();
+    expect(images()).toEqual([]);
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(off(ADD)).toBe(false);
+    expect(screen.getByText("0 photos, at most 6").props.accessibilityLiveRegion).toBe("polite");
+    noProblems();
+  });
+
+  it("draws the photos in order, the first the main one, each other with its way to the first place", async () => {
+    await show([photo("a"), photo("b"), photo("c")]);
+    expect(images()).toEqual(["image: Photo 1 of 3", "image: Photo 2 of 3", "image: Photo 3 of 3"]);
+    expect(screen.getAllByText("Main photo")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Make photo 1 the main photo" })).toBeNull();
+    expect(screen.getByText("3 photos, at most 6")).toBeTruthy();
+    noProblems();
+    await press("Make photo 3 the main photo");
+    expect(onMakeMain.mock.calls).toEqual([[2]]);
+  });
+
+  it("takes one off by its button, the main one too, asking nothing", async () => {
+    await show([photo("a"), photo("b")]);
+    await press("Remove photo 2");
+    await press("Remove photo 1");
+    expect(onRemove.mock.calls).toEqual([[1], [0]]);
+    expect(onMakeMain).not.toHaveBeenCalled();
+  });
+
+  it("offers no more once there is no room, and says one photo as one", async () => {
+    await show([photo("a")], 1);
+    expect(screen.queryByRole("button", { name: ADD })).toBeNull();
+    expect(screen.getByText("1 photo, at most 1")).toBeTruthy();
+  });
+
+  it("holds every button while the caller is busy", async () => {
+    await renderWithTheme(
+      <PickedPhotos
+        photos={[photo("a"), photo("b")]}
+        max={6}
+        busy
+        onAdd={onAdd}
+        onRemove={onRemove}
+        onMakeMain={onMakeMain}
+      />,
+    );
+    for (const name of ["Remove photo 1", "Remove photo 2", "Make photo 2 the main photo", ADD]) {
+      expect(off(name)).toBe(true);
+    }
+  });
+
+  it.each([
+    ["fi-FI", "Kuva 2 / 2", "Aseta kuva 2 pääkuvaksi", "Poista kuva 1", "2 kuvaa, enintään 6"],
+    ["sv-FI", "Foto 2 av 2", "Gör foto 2 till huvudfoto", "Ta bort foto 1", "2 foton, högst 6"],
+  ])("names them for a %s reader", async (tag, image, main, remove, count) => {
+    (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+    try {
+      await show([photo("a"), photo("b")]);
+      expect(screen.getByLabelText(image)).toBeTruthy();
+      expect(button(main)).toBeTruthy();
+      expect(button(remove)).toBeTruthy();
+      expect(screen.getByText(count)).toBeTruthy();
+    } finally {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+    }
+  });
+});
+
+describe("PickedPhotos: a pick", () => {
+  it("asks for as many as there is room for, and hands on each one resized, in the order picked", async () => {
+    launch.mockResolvedValueOnce(picked("b", "c"));
+    await show([photo("a")], 4);
+    await press(ADD);
+    expect(launch).toHaveBeenCalledWith(expect.objectContaining({ selectionLimit: 3 }));
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    expect(onAdd.mock.calls[0]?.[0].map((one: PickedPhoto) => one.uri)).toEqual([
+      "file:///b.jpg#resized",
+      "file:///c.jpg#resized",
+    ]);
+    expect(screen.getByText("3 photos, at most 4")).toBeTruthy();
+    expect(screen.queryByText(/cannot be used/)).toBeNull();
+  });
+
+  it("says nothing and adds nothing when the library is closed without a pick", async () => {
+    launch.mockResolvedValueOnce({ canceled: true, assets: null });
+    await show();
+    await press(ADD);
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(screen.getAllByText(/./).map((node) => node.props.children)).toEqual([
+      ADD,
+      "0 photos, at most 6",
+    ]);
+    expect(off(ADD)).toBe(false);
+  });
+
+  it("says at once when the library is denied, and takes it away on the next try", async () => {
+    launch.mockRejectedValueOnce(new Error("Missing permission"));
+    await show();
+    await press(ADD);
+    expect(screen.getByText(DENIED).props.accessibilityLiveRegion).toBe("assertive");
+    expect(onAdd).not.toHaveBeenCalled();
+    launch.mockResolvedValueOnce(picked("a"));
+    await press(ADD);
+    expect(screen.queryByText(DENIED)).toBeNull();
+    expect(onAdd).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["the only one", ["bad"], "This photo cannot be used.", 0],
+    ["one of three", ["a", "bad", "c"], "One of the photos cannot be used.", 2],
+    ["two of three", ["bad", "bad2", "c"], "2 of the photos cannot be used.", 1],
+    ["both of two", ["bad", "bad2"], "2 of the photos cannot be used.", 0],
+  ])(
+    "says when the phone's check refuses %s, and keeps the rest",
+    async (_what, names, words, kept) => {
+      setLocalCheck(async (uri) => (uri.includes("bad") ? "refuse" : "allow"));
+      launch.mockResolvedValueOnce(picked(...names));
+      await show();
+      await press(ADD);
+      expect(screen.getByText(words).props.accessibilityLiveRegion).toBe("assertive");
+      // Nothing usable, nothing handed on.
+      expect(onAdd).toHaveBeenCalledTimes(kept > 0 ? 1 : 0);
+      expect(images()).toHaveLength(kept);
+    },
+  );
+
+  it("holds every button while the pick is on its way, and frees them after it", async () => {
+    let finish: (result: unknown) => void = () => undefined;
+    launch.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await show([photo("a"), photo("b")]);
+    await press(ADD);
+    const names = ["Remove photo 1", "Make photo 2 the main photo", ADD];
+    for (const name of names) expect(off(name)).toBe(true);
+    await act(async () => finish({ canceled: true, assets: null }));
+    await waitFor(() => expect(off(ADD)).toBe(false));
+    for (const name of names) expect(off(name)).toBe(false);
+  });
+
+  it("removes the picker's own copy of each picture from the app's cache, used or not, and touches no file elsewhere", async () => {
+    const { __files: files } = jest.requireMock("expo-file-system") as {
+      __files: Map<string, string>;
+    };
+    files.clear();
+    // The picker leaves a full-size copy in the app's cache; a library's own file lies elsewhere.
+    const copy = (name: string) => `file:///cache/ImagePicker/${name}.jpg`;
+    for (const name of ["b", "refused", "broken"]) files.set(copy(name), "full size");
+    files.set("file:///library/c.jpg", "the person's own");
+    setLocalCheck(async (uri) => (uri.includes("refused") ? "refuse" : "allow"));
+    const manipulate = ImageManipulator.manipulate as jest.Mock;
+    const resize = manipulate.getMockImplementation();
+    manipulate.mockImplementation((uri: string) => {
+      if (uri.includes("broken")) throw new Error("unreadable");
+      return resize?.(uri);
+    });
+    try {
+      launch.mockResolvedValueOnce({
+        canceled: false,
+        assets: [
+          { uri: copy("b"), width: 1200, height: 900 },
+          { uri: copy("refused"), width: 1200, height: 900 },
+          { uri: copy("broken"), width: 1200, height: 900 },
+          { uri: "file:///library/c.jpg", width: 1200, height: 900 },
+          // Gone already: nothing to remove, and no error.
+          { uri: copy("gone"), width: 1200, height: 900 },
+        ],
+      });
+      await show();
+      await press(ADD);
+    } finally {
+      manipulate.mockImplementation(resize);
+    }
+    expect(onAdd.mock.calls[0]?.[0]).toHaveLength(3);
+    expect([...files.keys()]).toEqual(["file:///library/c.jpg"]);
+    files.clear();
+  });
+
+  it("keeps the others when the phone cannot resize one of a pick, and says how many cannot be used", async () => {
+    const manipulate = ImageManipulator.manipulate as jest.Mock;
+    const resize = manipulate.getMockImplementation();
+    manipulate.mockImplementation((uri: string) => {
+      if (uri.includes("broken")) throw new Error("unreadable");
+      return resize?.(uri);
+    });
+    try {
+      launch.mockResolvedValueOnce(picked("b", "broken", "c"));
+      await show([photo("a")]);
+      await press(ADD);
+    } finally {
+      manipulate.mockImplementation(resize);
+    }
+    expect(onAdd.mock.calls[0]?.[0].map((one: PickedPhoto) => one.uri)).toEqual([
+      "file:///b.jpg#resized",
+      "file:///c.jpg#resized",
+    ]);
+    expect(screen.getByText("One of the photos cannot be used.")).toBeTruthy();
+    expect(off(ADD)).toBe(false);
+  });
+
+  it.each([
+    [["b"], "This photo cannot be used."],
+    [["b", "c"], "2 of the photos cannot be used."],
+  ])(
+    "says so when the caller could not keep what was picked (%j), and frees the buttons",
+    async (names, said) => {
+      launch.mockResolvedValueOnce(picked(...names));
+      onAdd.mockImplementationOnce(() => {
+        throw new Error("no room on the phone");
+      });
+      await show([photo("a")]);
+      await press(ADD);
+      expect(screen.getByText(said)).toBeTruthy();
+      expect(images()).toHaveLength(1);
+      expect(off(ADD)).toBe(false);
+    },
+  );
+});

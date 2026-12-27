@@ -10,7 +10,7 @@ name: A label chosen after non-binary shows on the card after the gender
     file: ../common/sign-in.yaml
     env:
       PERSONA: Eetu Laine
-# The welcome step when it comes (#418), then the invitation code.
+# The terms when they come (#418) and Identity verified, up to the invitation code.
 - runFlow: ../common/welcome-step.yaml
 # A friend's invitation code, offered once to a newcomer before the name, skipped (#107).
 - extendedWaitUntil:

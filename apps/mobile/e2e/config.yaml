@@ -21,7 +21,7 @@ executionOrder:
     - At 99 the age window starts at 94 to 99 and neither end can leave the bounds
     - A label chosen after non-binary shows on the card after the gender
     # Otto, new.
-    - A newcomer answers four questions before the bank, keeps them over a restart, and is taken through the rest one question per screen
+    - A newcomer answers everything before the bank, keeps it over a restart, and arrives at a finished profile
     # Sanna: her profile and photos, the later fields, the deal-breakers, home,
     # Settings, the app's lock, the sign-in links, and logging out everywhere last.
     - The card reads down one scroll, its photos between her own words and the rest at its end, but nothing soft
@@ -38,7 +38,7 @@ executionOrder:
     - Height takes one relation of its four buttons, kept by going back, and Everyone takes it off
     - Distance takes a band of its four buttons, kept by going back, and Everyone takes it off
     - The home changes by a new postal code, the card says the name chosen, and digits are never shown back
-    - Home says how many people have completed their profiles and the gate in words, and the wrench names the API
+    - Home says how many people have completed their profiles and the gate in words
     - A malformed e-mail is refused in words, a valid one is saved, and it can be removed
     - The messages switch in Settings, Notifications, goes off, is kept on the server, and goes on again
     - An invitation made in Settings shows its code once, is shared, and is withdrawn after asking

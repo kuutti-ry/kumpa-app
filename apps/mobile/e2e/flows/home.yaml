@@ -3,9 +3,7 @@
 # profile, which holds the photos, the deal-breakers and the later questions
 # (#239), and the conversations; last how many people have completed their
 # profiles, in the person's language, in one sentence that leads into the bar of
-# whom they seek, with no line on a profile that is not complete. Outside
-# production the wrench opens the tech screen, which names the environment and
-# the API it talks to.
+# whom they seek, with no line on a profile that is not complete.
 # The number and the bar need the synthetic population (`pnpm demo:population`):
 # its fifty people who count as finished for the counter and for nothing else
 # carry both over the threshold. The sentence with no bar, and the card below ten
@@ -15,7 +13,7 @@
 # `apps/mobile/src/features/pond/GateCard.test.tsx` has the other two states.
 # Read only.
 appId: fi.kumpa
-name: Home says how many people have completed their profiles and the gate in words, and the wrench names the API
+name: Home says how many people have completed their profiles and the gate in words
 ---
 - runFlow: ../common/sign-in.yaml
 # The sentence says Matching, so no word of it stands over the sentence (#581).
@@ -72,12 +70,3 @@ name: Home says how many people have completed their profiles and the gate in wo
 - assertNotVisible: "Whom people with a finished profile are looking for|Ketä valmiin profiilin tehneet etsivät|Vem personer med färdig profil söker"
 - assertNotVisible: "The numbers change only in steps of .*|Luvut muuttuvat vain vähintään .*|Siffrorna ändras bara i steg om .*"
 - assertNotVisible: "Fill in the rest when you have a moment|Täydennä loput, kun sinulla on hetki|Fyll i resten när du har en stund"
-
-- openLink: fi.kumpa://tech
-- extendedWaitUntil:
-    visible: "Tech config|Tekniset tiedot|Teknisk vy"
-    timeout: 15000
-- extendedWaitUntil:
-    visible: ".*git commit [0-9a-f]+.*|.*git-commit [0-9a-f]+.*"
-    timeout: 15000
-- assertNotVisible: "API unreachable|API ei vastaa|API:et svarar inte"

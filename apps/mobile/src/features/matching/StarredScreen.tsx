@@ -4,7 +4,6 @@ import ListMinus from "lucide-react-native/icons/list-minus";
 import { useCallback, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Backdrop } from "@/components/backdrop";
 import { LoadFailed } from "@/components/LoadFailed";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Button } from "@/components/ui/button";
@@ -15,8 +14,7 @@ import { useT } from "@/lib/locale";
 import { cn } from "@/lib/utils";
 import { DECORATIVE, MINIMUM_TARGET } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
-import { pressFill } from "@/theme/looks";
-import { useLookTraits } from "@/theme/ThemeProvider";
+import { PRESS_FILL } from "@/theme/looks";
 import { arrange, type LaterOrder, readLaterOrder } from "./later-order";
 import { useStars } from "./useStars";
 
@@ -33,7 +31,6 @@ function Row({
   const { t } = useT();
   const router = useRouter();
   const tap = useHapticTap();
-  const traits = useLookTraits();
   const { name, age, photo } = person;
   const who = t("profile.card.nameAge", { name, years: age });
   return (
@@ -41,7 +38,7 @@ function Row({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={fresh ? t("stars.fresh.label", { name, years: age }) : who}
-        className={cn("flex-1 flex-row items-center gap-3 rounded-lg px-2 py-2", pressFill(traits))}
+        className={cn("flex-1 flex-row items-center gap-3 rounded-lg px-2 py-2", PRESS_FILL)}
         style={MINIMUM_TARGET}
         onPress={() => {
           tap();
@@ -119,7 +116,6 @@ export function StarredScreen() {
   const rows = view.status === "ready" && saved !== null ? arrange(view.items, saved) : null;
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <Backdrop />
       <ScreenHeader title={t("stars.title")} backLabel={t("stars.back")}>
         {rows !== null && rows.length > 1 && (
           <Button

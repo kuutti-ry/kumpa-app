@@ -6,37 +6,23 @@ import { drawn, Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
 import { useTokenColour } from "@/theme/shadow";
-import { useLookTraits, useTheme } from "@/theme/ThemeProvider";
+import { useTheme } from "@/theme/ThemeProvider";
 
-// The pieces of the Organic Pop try (outside production, one of the tech
-// screen's styles), after Sini's board of 15/11/2026: soft shapes in a
-// gradient of the style's colours, a display headline, and small marks drawn
-// in the ink. The other pill styles draw some of them too, Kumpa, which every
-// phone starts in, among them: the headline, the sparkle and a moment's
-// patches. Every colour is a token, so the shapes follow every set of
-// tokens.css; all of it but the headline's words is hidden from screen readers.
+// Soft shapes in a gradient of Kumpa's colours, a display headline, and a
+// small mark drawn in the ink, after Sini's Organic Pop board of 15/11/2026:
+// what a moment (the hello, Profile ready) is drawn with. Every colour is a
+// token, so the shapes follow every set of tokens.css; all of it but the
+// headline's words is hidden from screen readers.
 
-/** Three shapes on a 200-point grid: a three-lobed puddle, a wide bean, a cloud. */
+/** Two shapes on a 200-point grid: a three-lobed puddle and a wide bean. */
 const SHAPES = {
   puddle:
     "M38 128C10 108 14 62 48 54C78 47 92 18 126 20C162 22 184 50 178 86C173 116 190 140 172 166C152 194 112 180 92 170C72 160 62 145 38 128Z",
   bean: "M18 112C10 76 40 46 80 50C108 53 120 30 150 34C182 38 196 74 186 104C176 134 150 140 124 150C96 161 76 182 50 170C30 160 22 136 18 112Z",
-  cloud:
-    "M30 100C28 70 56 56 80 64C92 38 130 34 146 58C176 54 196 84 182 110C196 136 170 166 140 156C124 178 86 178 74 156C46 164 26 134 36 116C32 112 30 106 30 100Z",
 } as const;
 
-/**
- * Which colours run across a shape: `pop` from violet through lavender to
- * lime; `match` the same with the violet faded, light enough under the ink's
- * words, as behind Sini's "It's a Match!"; `soft` from lavender to lime;
- * `lavender` the one colour, fading.
- */
+/** Which colours run across a shape: `soft` from lavender to lime; `lavender` the one colour, fading. */
 const RUNS = {
-  pop: [
-    ["ring", 0, 0.95],
-    ["secondary", 0.5, 0.95],
-    ["accent", 1, 0.95],
-  ],
   soft: [
     ["secondary", 0, 1],
     ["secondary", 0.45, 1],
@@ -46,15 +32,10 @@ const RUNS = {
     ["secondary", 0, 0.95],
     ["secondary", 1, 0.55],
   ],
-  match: [
-    ["ring", 0, 0.6],
-    ["secondary", 0.4, 1],
-    ["accent", 1, 1],
-  ],
 } as const;
 
-export type BlobShape = keyof typeof SHAPES;
-export type BlobRun = keyof typeof RUNS;
+type BlobShape = keyof typeof SHAPES;
+type BlobRun = keyof typeof RUNS;
 
 /**
  * A soft shape in a gradient of tokens, `width` by `height` points, its colours
@@ -64,20 +45,19 @@ export function GradientBlob({
   width,
   height,
   shape,
-  run = "pop",
+  run,
   angle = 0,
   style,
 }: {
   width: number;
   height: number;
   shape: BlobShape;
-  run?: BlobRun;
+  run: BlobRun;
   angle?: number;
   style?: StyleProp<ViewStyle>;
 }) {
   // An SVG gradient's id is the page's on the web: one each.
   const id = `blob${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
-  const ring = useTokenColour("ring");
   const secondary = useTokenColour("secondary");
   const accent = useTokenColour("accent");
   const { highContrast } = useTheme();
@@ -86,7 +66,7 @@ export function GradientBlob({
   // the background's or the ink's, and a gradient between them under the words
   // takes the words below its 7:1.
   if (highContrast) return room;
-  const colour = { ring, secondary, accent };
+  const colour = { secondary, accent };
   const radians = (angle * Math.PI) / 180;
   const dx = Math.cos(radians) / 2;
   const dy = Math.sin(radians) / 2;
@@ -136,11 +116,9 @@ export function Sparkle({
 }
 
 /**
- * The try's display headline, as the style draws it (looks.ts): in Organic Pop
- * Saiga at its heaviest, slanted as Sini's "Saiga Bold Italic" is (Saiga's
- * licensed faces have an italic in Regular alone, so the Extrabold leans by 9
- * degrees); in Glass and Bold Contrast Saiga's own italic, as her boards name
- * it. The screen's first heading; `textRef` takes the screen reader to it.
+ * A moment's display headline: Saiga at its heaviest, slanted as Sini's "Saiga
+ * Bold Italic" is (Saiga's licensed faces have an italic in Regular alone, so
+ * the Extrabold leans by 9 degrees). The screen's first heading; `textRef` takes the screen reader to it.
  * Drawn at `size` whatever the OS's text size, being larger already than h1 at
  * its largest.
  */
@@ -155,20 +133,19 @@ export function PopHeadline({
   textRef?: Ref<RNText>;
   className?: string;
 }) {
-  const italic = useLookTraits().headline === "italic";
   return (
     <Text
       ref={textRef}
       variant="h1"
       accessibilityLiveRegion="polite"
       maxFontSizeMultiplier={1}
-      className={cn(italic ? "font-normal italic" : "font-extrabold", "text-foreground", className)}
+      className={cn("font-extrabold text-foreground", className)}
       style={{
         fontSize: size,
-        lineHeight: Math.round(size * (italic ? 1.1 : 1.04)),
-        letterSpacing: -size * (italic ? 0.01 : 0.02),
+        lineHeight: Math.round(size * 1.04),
+        letterSpacing: -size * 0.02,
         paddingHorizontal: Math.ceil(size * 0.08),
-        transform: italic ? undefined : [{ skewX: "-9deg" }],
+        transform: [{ skewX: "-9deg" }],
       }}
     >
       {children}

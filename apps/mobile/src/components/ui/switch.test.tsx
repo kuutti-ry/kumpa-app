@@ -82,6 +82,7 @@ describe("Switch", () => {
     );
     const toggle = screen.getByRole("switch", { name: "Messages" });
     expect(toggle.props.className).toMatch(/\bborder-solid\b/);
+    expect(toggle.props.className).toMatch(/(^| )border-stroke( |$)/);
     expect(toggle.props.className).not.toMatch(/\bborder-dashed\b/);
   });
 });

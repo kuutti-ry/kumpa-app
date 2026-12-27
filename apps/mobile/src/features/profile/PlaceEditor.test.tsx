@@ -142,6 +142,8 @@ describe("PlacePicker", () => {
     await show(<PlacePicker busy={false} onPick={jest.fn()} />);
     expect(screen.getByText("Postal code")).toBeTruthy();
     const field = screen.getByLabelText("Postal code");
+    // An example in the empty box (#863).
+    expect(field.props.placeholder).toBe("For example 00530");
     expect(field.props).toMatchObject({
       inputMode: "numeric",
       keyboardType: "number-pad",
@@ -417,7 +419,9 @@ describe("PlaceChoice", () => {
     ]);
     expect(checked("Helsinki")).toBe(true);
     expect(checked("Kallio")).toBe(false);
-    expect(screen.getByText("✓ Helsinki")).toBeTruthy();
+    // The tick is in the name alone: what is drawn is the filled circle and the word (#863).
+    expect(screen.getByText("Helsinki")).toBeTruthy();
+    expect(screen.queryByText("✓ Helsinki")).toBeNull();
     // The filled one says it: no line repeats it, and no word of the town why.
     expect(screen.queryByText(/On your card/)).toBeNull();
     expect(screen.queryByText("Your card shows the nearest town.")).toBeNull();

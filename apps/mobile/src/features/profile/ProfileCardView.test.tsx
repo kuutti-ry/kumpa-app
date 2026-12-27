@@ -854,7 +854,7 @@ describe("ProfileCardView", () => {
       },
     );
 
-    it("marks an answer both gave by a filled chip in bold, heard as shared, in the order given, and never says 'you too'", async () => {
+    it("marks an answer both gave by the ink's outline and bold words, heard as shared, in the order given, and never says 'you too'", async () => {
       await renderWithTheme(
         <ProfileCardView
           card={{
@@ -870,15 +870,20 @@ describe("ProfileCardView", () => {
         "Hobbies: Yoga",
         "Hiking, shared",
       ]);
-      // Every chip keeps its outline: the high-contrast sets' fill is their background,
-      // where a shared chip is told by its bold alone and still drawn as a chip.
-      const look = (id: string, words: string) => ({
-        outlined: screen.getByTestId(id).props.className.includes("border-border"),
-        filled: screen.getByTestId(id).props.className.includes("bg-secondary"),
-        bold: screen.getByText(words).props.className.includes("font-semibold"),
-      });
-      const shared = { outlined: true, filled: true, bold: true };
-      const own = { outlined: true, filled: false, bold: false };
+      // Every chip has its pastel; in the high-contrast sets, where that fill is the
+      // background, a shared one is still told by its outline and its bold.
+      const look = (id: string, words: string) => {
+        const chip = String(screen.getByTestId(id).props.className).split(" ");
+        const text = String(screen.getByText(words).props.className).split(" ");
+        return {
+          outlined: chip.includes("border-2") && chip.includes("border-stroke"),
+          bare: chip.includes("border-transparent"),
+          pastel: chip.some((name) => /^bg-chip-[123]$/.test(name)),
+          bold: text.includes("font-semibold") && text.includes("text-foreground"),
+        };
+      };
+      const shared = { outlined: true, bare: false, pastel: true, bold: true };
+      const own = { outlined: false, bare: true, pastel: true, bold: false };
       expect(look("chip-languages.fi", "Finnish")).toEqual(shared);
       expect(look("chip-hobbies.hiking", "Hiking")).toEqual(shared);
       expect(look("chip-languages.en", "English")).toEqual(own);

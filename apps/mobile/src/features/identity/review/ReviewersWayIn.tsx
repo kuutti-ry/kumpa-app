@@ -4,7 +4,6 @@ import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import { useState } from "react";
 import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Backdrop } from "@/components/backdrop";
 import { KeyboardScrollView } from "@/components/KeyboardScrollView";
 import { Notice, useSaid } from "@/components/Notice";
 import { Button } from "@/components/ui/button";
@@ -79,7 +78,6 @@ export function ReviewersWayIn({ onBack }: { onBack: () => void }) {
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <Backdrop />
       <KeyboardScrollView contentContainerClassName="flex-grow items-center gap-4 p-6">
         <View className="w-full max-w-md">
           <Button

@@ -18,7 +18,7 @@ import { Fragment, type ReactNode, useState } from "react";
 import { type AccessibilityActionEvent, Pressable, View, type ViewStyle } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { useInSight } from "@/components/InSight";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardTitle } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
 import { Text, TextClassContext } from "@/components/ui/text";
 import { captionKey, type OnRefused, PhotoDescriptionText, PhotoImage } from "@/features/media";
@@ -28,7 +28,6 @@ import { usePhotoDescriptionText } from "@/lib/photo-descriptions";
 import { cn } from "@/lib/utils";
 import { DECORATIVE, hitSlopFor, MINIMUM_TARGET, TOUCH_TARGET } from "@/theme/a11y";
 import { useTokenColour } from "@/theme/shadow";
-import { useLookTraits } from "@/theme/ThemeProvider";
 import { FIELD_ICONS, HOBBY_GROUP_ICONS } from "./fieldIcons";
 import { OptionGlyph, optionGlyph } from "./glyphs";
 import {
@@ -177,7 +176,7 @@ export function ProfileCardView({
   card: ProfileCard;
   /** The queue's pick of the part a like names (#463); none elsewhere. */
   picking?: Picking;
-  /** Kumpa's poster only: the first photo runs to the edges of a screen padded 24 pt on each side (the queue's). */
+  /** The first photo runs to the edges of a screen padded 24 pt on each side (the queue's). */
   bleed?: boolean;
   /** How far the person lives, as their queue entry froze it (ADR-061 §5); a card outside a queue has none. */
   distance?: DistanceBand | null;
@@ -187,7 +186,6 @@ export function ProfileCardView({
   onGone?: (accountId: string) => void;
 }) {
   const { t, locale } = useT();
-  const { poster } = useLookTraits();
   const [safetyOpen, setSafetyOpen] = useState(false);
   const described = usePhotoDescriptionText();
   const [firstPrompt, ...morePrompts] = card.prompts;
@@ -286,7 +284,7 @@ export function ProfileCardView({
   })).filter((section) => section.chips.length > 0);
   // What the person wrote wins over a ready line, an empty bio being none.
   const bio = card.bio || (card.bioPreset ? t(presetKey(card.bioPreset)) : null);
-  const panel = cn("gap-2 rounded-3xl border border-border bg-card p-5", !poster && "rounded-xl");
+  const panel = "gap-2 rounded-3xl border border-border bg-card p-5";
   /** The person's own words in the card's order: the first prompt, the bio, the other prompts. */
   const prompt = (answer: ProfileCard["prompts"][number]) => (
     <Prompt
@@ -318,7 +316,7 @@ export function ProfileCardView({
     const photo = card.photos[at];
     if (!photo) return null;
     const under = described.under(photo.description);
-    const edge = poster && bleed && at === 0;
+    const edge = bleed && at === 0;
     const label = photoLabel(photo, at + 1);
     const photoPress = press({ kind: "photo", photoId: photo.id });
     const shown = (
@@ -328,10 +326,10 @@ export function ProfileCardView({
         onRefused={onRefused}
         style={edge ? POSTER_BLEED : PHOTO_FRAME}
         className={cn(
-          edge ? undefined : poster ? "overflow-hidden rounded-3xl" : "overflow-hidden rounded-xl",
+          !edge && "overflow-hidden rounded-3xl",
           photoPress?.picked && "border-4 border-stroke",
         )}
-        wave={poster && at === 0}
+        wave={at === 0}
       />
     );
     return (
@@ -352,8 +350,7 @@ export function ProfileCardView({
   // the person's words under it, then what is left of either: a card with one
   // photo or none still has its facts and all its words.
   const stream: ReactNode[] = [photoAt(0)];
-  if (keyChips.length > 0)
-    stream.push(<Chips key="facts" chips={keyChips} poster={poster} press={press} />);
+  if (keyChips.length > 0) stream.push(<Chips key="facts" chips={keyChips} press={press} />);
   for (let at = 1; at < Math.max(total, words.length + 1); at += 1) {
     stream.push(photoAt(at), words[at - 1] ?? null);
   }
@@ -362,7 +359,7 @@ export function ProfileCardView({
       <Text variant="small" role="heading">
         {t(sectionTitleKey(section.id))}
       </Text>
-      <Chips chips={section.chips} poster={poster} press={press} />
+      <Chips chips={section.chips} press={press} />
     </View>
   ));
 
@@ -374,7 +371,7 @@ export function ProfileCardView({
         {/* The age in the title, as visible as the name: every account is bank-verified,
             so the card does not say so (#239). */}
         <CardTitle
-          className={poster ? POSTER_TITLE : undefined}
+          className={POSTER_TITLE}
           {...(onGone && {
             // A screen reader reaches block or report from the name too.
             accessibilityActions: [{ name: SAFETY_ACTION, label: t("safety.actions.title") }],
@@ -413,23 +410,12 @@ export function ProfileCardView({
   // around them. The design draws the name under the photo; on a phone the
   // queue's floating buttons would cover it there, so it keeps the card's
   // order, name and line on top, in view without a scroll (#644).
-  if (poster) {
-    return (
-      <View className="gap-4">
-        {title}
-        {stream}
-        {rest}
-      </View>
-    );
-  }
   return (
-    <Card>
-      <CardHeader>{title}</CardHeader>
-      <CardContent className="gap-4">
-        {stream}
-        {rest}
-      </CardContent>
-    </Card>
+    <View className="gap-4">
+      {title}
+      {stream}
+      {rest}
+    </View>
   );
 }
 
@@ -631,11 +617,9 @@ function HeaderLine({ words }: { words: readonly string[] }) {
 /** Chips that wrap onto as many lines as they need, never a sideways scroll (#644). */
 function Chips({
   chips,
-  poster,
   press,
 }: {
   chips: readonly Chip[];
-  poster: boolean;
   press: (part: LikeAnchor | null) => PartPress | undefined;
 }) {
   return (
@@ -644,7 +628,7 @@ function Chips({
         <FactChip
           key={chip.id}
           chip={chip}
-          tone={poster ? POSTER_TONES[at % 3] : undefined}
+          tone={POSTER_TONES[at % 3] ?? "bg-chip-1"}
           press={press(chip.part)}
         />
       ))}
@@ -661,7 +645,7 @@ const CHIP_HEIGHT = 32;
  * bold, so the meaning never rests on the colour (CLAUDE.md Accessibility),
  * and the chip is heard as one element.
  */
-function FactChip({ chip, tone, press }: { chip: Chip; tone?: string; press?: PartPress }) {
+function FactChip({ chip, tone, press }: { chip: Chip; tone: string; press?: PartPress }) {
   const { t } = useT();
   const group =
     chip.field === "hobbies" && chip.option ? HOBBY_GROUP_OF.get(chip.option) : undefined;
@@ -687,21 +671,18 @@ function FactChip({ chip, tone, press }: { chip: Chip; tone?: string; press?: Pa
   const className = cn(
     // A pill while its words fit a line or two. A full pill's curve would cross the words of a
     // name on three lines at the largest text, a guild's (#677), so the corner stops here.
-    "max-w-full flex-row items-center gap-1.5 rounded-3xl border px-3 py-1",
-    // The outline stays on a shared chip: the high-contrast sets' fill is their
-    // background, and there the bold alone tells it, still a chip.
-    "border-border",
-    chip.shared && "bg-secondary",
-    // Kumpa's pastels, in turn; a shared one keeps its bold and takes the ink's outline.
-    tone && cn("py-1.5", tone, chip.shared ? "border-2 border-stroke" : "border-transparent"),
+    "max-w-full flex-row items-center gap-1.5 rounded-3xl border px-3 py-1.5",
+    // Kumpa's pastels, in turn. A shared one is in bold and takes the ink's
+    // outline, which stays where the high-contrast sets' fill is their
+    // background: there the bold and the outline tell it, still a chip.
+    tone,
+    chip.shared ? "border-2 border-stroke" : "border-transparent",
     // Picked for a like (#463): the ink's outline at its thickest, with the check.
     press?.picked && "border-4 border-stroke",
   );
   const content = chip.shared ? (
     // On a pastel, a shared chip's words are the ink, as every chip's are.
-    <TextClassContext.Provider
-      value={cn("font-semibold", tone ? "text-foreground" : "text-secondary-foreground")}
-    >
+    <TextClassContext.Provider value="font-semibold text-foreground">
       {inner}
     </TextClassContext.Provider>
   ) : (

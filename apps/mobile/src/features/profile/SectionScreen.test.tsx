@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
 import type * as React from "react";
+import { AccessibilityInfo } from "react-native";
 import { clearSession, saveSession } from "@/lib/session";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
 import { FAILED_TO_LOAD } from "@/test/failed";
@@ -136,10 +137,25 @@ beforeEach(async () => {
   });
 });
 
+/** The checkboxes that are answers: every one but the card's own, "Show on my card: …" (#863). */
+const answerBoxes = () =>
+  screen
+    .queryAllByRole("checkbox")
+    .filter((node) => !String(node.props.accessibilityLabel).startsWith("Show on my card:"));
+/** A screen reader running: a number is a minus and a plus, not a slider (`usePlainButtons`, #861). */
+const reader = (on: boolean) =>
+  (AccessibilityInfo.isScreenReaderEnabled as jest.Mock).mockResolvedValue(on);
+const cardBox = (field: string) =>
+  screen.getByRole("checkbox", { name: `Show on my card: ${field}` });
+
+beforeEach(() => reader(false));
+
 describe("SectionScreen", () => {
   it.each(PROFILE_SECTIONS.map(({ id }) => id))(
     "renders the %s section's fields and options with a text, every control labelled, and no Save",
     async (id) => {
+      // The height with its buttons; the slider's own knob is checked in its tests.
+      reader(true);
       fakeApi();
       await show(<SectionScreen section={id} />);
       await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
@@ -307,7 +323,7 @@ describe("SectionScreen", () => {
     const { puts } = fakeApi({ profile: stored({ smoking: "never" }) });
     const view = await show(<SectionScreen section="lifestyle" />);
     await waitFor(() => expect(screen.getByText("Smoking")).toBeTruthy());
-    await press(screen.getByRole("button", { name: "Hide from your card: Smoking" }));
+    await press(cardBox("Smoking"));
     // Nothing goes before the leaving: the section saves once, on leaving.
     expect(puts).toEqual([]);
     await leaveAndGo(view);
@@ -319,8 +335,8 @@ describe("SectionScreen", () => {
     const { puts } = fakeApi({ profile: stored({ smoking: "never" }) });
     const view = await show(<SectionScreen section="lifestyle" />);
     await waitFor(() => expect(screen.getByText("Smoking")).toBeTruthy());
-    await press(screen.getByRole("button", { name: "Hide from your card: Smoking" }));
-    await press(screen.getByRole("button", { name: "Show on your card: Smoking" }));
+    await press(cardBox("Smoking"));
+    await press(cardBox("Smoking"));
     await leaveAndGo(view);
     expect(puts).toEqual([]);
   });
@@ -472,6 +488,11 @@ describe("SectionScreen", () => {
       // The label with the star of what the card needs (#616), and no line on the length.
       expect(screen.getByText("Name on your card *")).toBeTruthy();
       expect(screen.getByLabelText("Name on your card").props.maxLength).toBe(20);
+      // An example in each empty box (#863).
+      expect(screen.getByLabelText("Name on your card").props.placeholder).toBe(
+        "First name or nickname",
+      );
+      expect(screen.getByLabelText("About you").props.placeholder).toBe("A few words about you");
       expect(screen.queryByText(/How you want to be called/)).toBeNull();
     });
 
@@ -484,6 +505,8 @@ describe("SectionScreen", () => {
     });
 
     it("offers the ready lines as whole-width rows, radios in a group the heading names, with the line chosen said", async () => {
+      // The height above them with its buttons; the slider's own knob is checked in its tests.
+      reader(true);
       fakeApi({ profile: { ...stored({}), bioPreset: "ask_me_instead" } });
       await show(<SectionScreen section="basics" />);
       await waitFor(() => expect(screen.getByLabelText("About you")).toBeTruthy());
@@ -495,7 +518,8 @@ describe("SectionScreen", () => {
         `✓ ${LINES[1]}`,
         LINES[2],
       ]);
-      expect(screen.getByText(`✓ ${LINES[1]}`)).toBeTruthy();
+      // The tick is in the name alone: what is drawn is the filled circle and the line (#863).
+      expect(screen.getByText(String(LINES[1]))).toBeTruthy();
       const found = pressables(screen.toJSON() as HostNode);
       expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
     });
@@ -543,7 +567,7 @@ describe("SectionScreen", () => {
       await show(<SectionScreen section="lifestyle" />);
       await waitFor(() => expect(screen.getByText("Smoking")).toBeTruthy());
       expect(screen.queryByRole("radio")).toBeNull();
-      expect(screen.queryByRole("checkbox")).toBeNull();
+      expect(answerBoxes()).toEqual([]);
       expect(screen.getByRole("button", { name: "Vaping" })).toBeTruthy();
       expect(screen.getByRole("button", { name: "Dog" })).toBeTruthy();
     });
@@ -560,7 +584,7 @@ describe("SectionScreen", () => {
       fakeApi();
       await show(<SectionScreen section="hobbies" />);
       await waitFor(() => expect(screen.getByRole("button", { name: "Yoga" })).toBeTruthy());
-      expect(screen.queryByRole("checkbox")).toBeNull();
+      expect(answerBoxes()).toEqual([]);
     });
   });
 
@@ -741,7 +765,7 @@ describe("SectionScreen", () => {
       const { puts } = fakeApi({ profile: stored({ intent: "casual" }) });
       const view = await show(<SectionScreen section="intent" />);
       await ready();
-      await press(screen.getByRole("button", { name: "Hide from your card: Looking for" }));
+      await press(cardBox("Looking for"));
       await leaveAndGo(view);
       expect(puts).toEqual([
         expect.objectContaining({ fields: { intent: "casual" }, hiddenFields: ["intent"] }),

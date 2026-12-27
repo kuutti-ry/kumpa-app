@@ -5,12 +5,12 @@ import {
   ANNOUNCEMENTS_LISTED,
   type AnnouncementDraft,
   type AnnouncementText,
+  contactDetailsIn,
 } from "@kuutti/schema";
 import { AppError, errorName } from "../lib/errors.ts";
 import { tFor } from "../lib/i18n.ts";
 import type { Logger } from "../lib/logger.ts";
 import { type Mailer, MailFailed } from "../lib/mail.ts";
-import { contactDetailsIn } from "../profile/index.ts";
 import { recordAudit } from "../safety/index.ts";
 import * as repo from "./repo.ts";
 import { unsubscribeLinkOf } from "./unsubscribe.ts";

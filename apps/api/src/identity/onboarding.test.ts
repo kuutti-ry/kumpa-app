@@ -203,7 +203,7 @@ describe("onboarding and consents", () => {
     await answerUpToTheHome(app, a.headers);
     const waiting = await status(app, a.headers);
     expect(waiting.state).toBe("registered");
-    expect(waiting.missing).toEqual(["name", "home", "intent", "photos"]);
+    expect(waiting.missing).toEqual(["name", "intent", "home", "photos"]);
     expect((await putHome(app, a.headers, "00530")).status).toBe(200);
     const after = await status(app, a.headers);
     // Active on the six of ADR-010 §6; the profile steps of the sheet stay open (#146).

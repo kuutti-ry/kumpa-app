@@ -108,6 +108,7 @@ export function PlacePicker({
       <Text variant="small">{t("profile.place.code")}</Text>
       <Input
         accessibilityLabel={t("profile.place.code")}
+        placeholder={t("profile.place.codePlaceholder")}
         value={digits}
         maxLength={POSTAL_CODE_LENGTH}
         inputMode="numeric"

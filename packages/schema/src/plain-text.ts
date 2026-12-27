@@ -6,9 +6,11 @@
  * on purpose: a false refusal costs a rephrase, a false pass costs a person
  * their pre-match anonymity. The text is normalised first (compatibility
  * forms, format characters removed), so a fullwidth digit or a zero-width
- * space is not a way around it.
+ * space is not a way around it. The API is where it is held; the phone reads
+ * the same rule to say it at the field where an answer is typed before there
+ * is an account to save it to (#863).
  */
-export type ContactKind = "email" | "url" | "phone" | "handle";
+export type TextContactKind = "email" | "url" | "phone" | "handle";
 
 const EMAIL = /[\p{L}\p{N}._+-]+@[\p{L}\p{N}-]+\.[\p{L}\p{N}.-]+/u;
 /** "aino at gmail dot com", "aino (at) gmail (dot) com", "aino[ät]example[piste]fi". */
@@ -22,7 +24,7 @@ const PHONE = /(?:\+?\p{Nd}[^\p{L}\p{N}]*){7,}/u;
 const HANDLE =
   /(?:^|[^\p{L}\p{N}])@[\p{L}\p{N}_.]{2,}|\b(?:instagram|insta|snapchat|telegram|whatsapp|tiktok|discord|signal)\p{L}*|\b(?:ig|tg|sc)\b\W{0,3}\w{2,}/iu;
 
-export function contactDetailsIn(raw: string): ContactKind | null {
+export function contactDetailsIn(raw: string): TextContactKind | null {
   const text = raw.normalize("NFKC").replace(/\p{Cf}/gu, "");
   if (EMAIL.test(text) || SPELLED_EMAIL.test(text)) return "email";
   if (URL_LIKE.test(text)) return "url";

@@ -2,11 +2,12 @@
 
 export { CachedPhoto } from "./CachedPhoto";
 export { captionKey } from "./captions";
-export { listPhotos, uploadPicture, uploadRefusal } from "./client";
+export { listPhotos, uploadPhoto, uploadPicture, uploadRefusal } from "./client";
 export { OwnPhoto } from "./OwnPhoto";
 export { PhotoDescriptionText } from "./PhotoDescriptionText";
 export { type OnRefused, PhotoImage, photoRefusalKey } from "./PhotoImage";
 export { PhotosScreen } from "./PhotosScreen";
 export { PhotoZoomScreen } from "./PhotoZoomScreen";
+export { PickedPhotos } from "./PickedPhotos";
 export { type PickedPhoto, pickPrepared } from "./pick";
 export { UPLOAD_REFUSALS } from "./uploadRefusals";

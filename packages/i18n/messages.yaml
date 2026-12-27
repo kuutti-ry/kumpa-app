@@ -450,29 +450,11 @@ profile.clear:
   fi: "Tyhjennä vastaus"
   sv: "Rensa svaret"
 
-profile.hide.action:
-  en: "Hide"
-  description: "Quiet button at the end of an answered field's title in the profile and the later questions (#515): keeps the answer off the person's card. Space is tight."
-  fi: "Piilota"
-  sv: "Dölj"
-
-profile.hide.actionLabel:
-  en: "Hide from your card: {field}"
-  description: "What a screen reader says for profile.hide.action, and it has to start with that word (#515). {field} is the field's label, after a colon so nothing is inflected."
-  fi: "Piilota kortiltasi: {field}"
-  sv: "Dölj på ditt kort: {field}"
-
-profile.hide.show:
-  en: "Show"
-  description: "The same button once the answer is hidden: puts it back on the person's card (#515). Space is tight."
-  fi: "Näytä"
-  sv: "Visa"
-
 profile.hide.showLabel:
-  en: "Show on your card: {field}"
-  description: "What a screen reader says for profile.hide.show, and it has to start with that word (#515). {field} is the field's label, after a colon so nothing is inflected."
-  fi: "Näytä kortillasi: {field}"
-  sv: "Visa på ditt kort: {field}"
+  en: "Show on my card: {field}"
+  description: "The name of the tick box under an answer that says whether the card shows it (#515, #863): what a screen reader says for it. It starts with the words drawn beside the box (profile.onCard.show), so that somebody who speaks to the phone can name what they see. {field} is the field's label, after a colon so nothing is inflected."
+  fi: "Näytä kortillani: {field}"
+  sv: "Visa på mitt kort: {field}"
 
 profile.hide.hidden:
   en: "Hidden from your card."
@@ -497,6 +479,36 @@ profile.hide.never:
   description: "Under the title of a field the service keeps off every card: education, drinking and the attitude to drugs (ADR-019 §2, #515). There is no Hide button on these, and this says why."
   fi: "Ei koskaan kortillasi. Käytetään vain yhdistämiseen."
   sv: "Visas aldrig på ditt kort. Används bara för matchning."
+
+profile.onCard.show:
+  en: "Show on my card"
+  description: "A tick box under each question of the profile whose answer a card can carry (#515, #863), ticked to start with. Unticked, the answer stays off the card. The spoken label adds the question's name."
+  fi: "Näytä kortillani"
+  sv: "Visa på mitt kort"
+
+profile.onCard.always:
+  en: "Always on your card"
+  description: "Beside an open eye, under an answer every card carries and nobody can hide: the name, the gender, the home, the photos (#863)."
+  fi: "Aina kortillasi"
+  sv: "Alltid på ditt kort"
+
+profile.onCard.nobody:
+  en: "Never shown to anyone. Only used for matching."
+  description: "Beside a crossed eye, under an answer no person ever sees: whom one seeks and the ages (#863)."
+  fi: "Ei näytetä kenellekään. Käytetään vain yhdistämiseen."
+  sv: "Visas aldrig för någon. Används bara för matchning."
+
+profile.onCard.words:
+  en: "On your card"
+  description: "Beside an open eye, under the words a person writes for their card: the answers to the questions and the words about oneself (#863)."
+  fi: "Kortillasi"
+  sv: "På ditt kort"
+
+profile.onCard.age:
+  en: "Your age is always on your card"
+  description: "Beside an open eye on the screen right after the bank login, which is where the age comes from (#863)."
+  fi: "Ikäsi on aina kortillasi"
+  sv: "Din ålder står alltid på ditt kort"
 
 profile.dealBreakers.title:
   en: "Deal-breakers"
@@ -4133,6 +4145,18 @@ onboarding.age.years:
   fi: "{years, number}"
   sv: "{years, number}"
 
+onboarding.age.rangeShort:
+  en: "{min, number} – {max, number}"
+  description: "The ages one seeks as they stand, large above the slider with two knobs (#861, #863): the youngest, a dash, the oldest."
+  fi: "{min, number} – {max, number}"
+  sv: "{min, number} – {max, number}"
+
+onboarding.age.range:
+  en: "{min, number} to {max, number} years"
+  description: "What a screen reader says for the range above the ages' slider (#861, #863)."
+  fi: "{min, number}–{max, number} vuotta"
+  sv: "{min, number} till {max, number} år"
+
 onboarding.photos.title:
   en: "Two photos of you"
   description: "Heading of the photos step, over the grid (#146, #581)."
@@ -4168,6 +4192,156 @@ onboarding.offer.later:
   description: "The offer's second button (#681, ADR-010 §22): home, as the profile is."
   fi: "Ei nyt"
   sv: "Inte nu"
+
+onboarding.aboutProgress:
+  en: "About you {step, number} of {total, number}"
+  description: "Over each of the nine optional screens of the walk before the bank login, in the place of Step x of y (#863): which of them this is."
+  fi: "Sinusta {step, number} / {total, number}"
+  sv: "Om dig {step, number} av {total, number}"
+
+onboarding.wordsProgress:
+  en: "Your words {step, number} of {total, number}"
+  description: "Over the two optional screens for the person's own words before the bank login, the questions and the words about oneself (#863)."
+  fi: "Omin sanoin {step, number} / {total, number}"
+  sv: "Med egna ord {step, number} av {total, number}"
+
+onboarding.about.lifestyle:
+  en: "Lifestyle"
+  description: "Title of the optional screen that asks smoking, other nicotine, drinking, views on drug use, exercise and pets (#863)."
+  fi: "Elämäntavat"
+  sv: "Livsstil"
+
+onboarding.about.kids:
+  en: "Kids"
+  description: "Title of the optional screen that asks whether one has kids and whether one wants them (#863)."
+  fi: "Lapset"
+  sv: "Barn"
+
+onboarding.about.education:
+  en: "Education"
+  description: "Title of the optional screen that asks the education, the university and the guild or student association (#863)."
+  fi: "Koulutus"
+  sv: "Utbildning"
+
+onboarding.about.work:
+  en: "Work"
+  description: "Title of the optional screen that asks the work status, the field of study or work and the job title (#863)."
+  fi: "Työ"
+  sv: "Arbete"
+
+onboarding.photos.checked:
+  en: "A new photo is checked before anyone else sees it."
+  description: "Under the photos picked before the bank login (#863): they wait on the phone and go through the check once there is an account."
+  fi: "Uusi kuva tarkistetaan, ennen kuin kukaan muu näkee sen."
+  sv: "Nya foton granskas innan andra får se dem."
+
+onboarding.photos.removeLabel:
+  en: "Remove photo {position, number}"
+  description: "Spoken label of the button that takes a picked photo off the list before the bank login (#863). Nothing has been sent, so nothing is asked again."
+  fi: "Poista kuva {position, number}"
+  sv: "Ta bort foto {position, number}"
+
+onboarding.photos.makeMainLabel:
+  en: "Make photo {position, number} the main photo"
+  description: "Spoken label of the button that moves a picked photo to the first place before the bank login (#863)."
+  fi: "Aseta kuva {position, number} pääkuvaksi"
+  sv: "Gör foto {position, number} till huvudfoto"
+
+onboarding.photos.picked:
+  en: "Photo {position, number} of {total, number}"
+  description: "What a screen reader says for a photo picked before the bank login (#863); the phone has no description of it yet."
+  fi: "Kuva {position, number} / {total, number}"
+  sv: "Foto {position, number} av {total, number}"
+
+onboarding.sensitive.again:
+  en: "Kumpa didn’t keep your agreement while the app was closed, so it asks again here."
+  description: "Over the sensitive-answers consent on the terms screen before the bank login (#863), when the consent given earlier in the walk is no longer in memory: the app left the screen in between."
+  fi: "Kumpa ei säilyttänyt suostumustasi, kun sovellus oli suljettuna, joten se kysytään tässä uudelleen."
+  sv: "Kumpa sparade inte ditt samtycke medan appen var stängd, så frågan ställs här på nytt."
+
+onboarding.verified.title:
+  en: "Identity verified"
+  description: "Title of the screen right after the bank login of somebody new (#863)."
+  fi: "Henkilöllisyys vahvistettu"
+  sv: "Identiteten är bekräftad"
+
+onboarding.verified.body:
+  en: "You’re confirmed as an adult."
+  description: "Under Identity verified (#863): what the bank login showed, and all it showed."
+  fi: "Olet vahvistetusti täysi-ikäinen."
+  sv: "Det är bekräftat att du är myndig."
+
+onboarding.verified.saved:
+  en: "Your answers are saved."
+  description: "Under Identity verified, only when the answers given before the bank login reached the account (#863)."
+  fi: "Vastauksesi on tallennettu."
+  sv: "Dina svar är sparade."
+
+onboarding.verified.bank:
+  en: "Bank ID checked"
+  description: "First of two ticked lines under Identity verified (#863). The tick is drawn; these are the words beside it."
+  fi: "Pankkitunnukset tarkistettu"
+  sv: "Bank-id kontrollerat"
+
+onboarding.verified.adult:
+  en: "Age 18 or older"
+  description: "Second of two ticked lines under Identity verified (#863)."
+  fi: "Ikä vähintään 18 vuotta"
+  sv: "Minst 18 år"
+
+onboarding.upload.title:
+  en: "Saving your photos"
+  description: "Title while the photos picked before the bank login go up, right after it (#863)."
+  fi: "Tallennetaan kuviasi"
+  sv: "Dina foton sparas"
+
+onboarding.upload.progress:
+  en: "Photo {photo, number} of {total, number}"
+  description: "Which of the picked photos is going up, right after the bank login (#863). Said by a screen reader as it changes."
+  fi: "Kuva {photo, number} / {total, number}"
+  sv: "Foto {photo, number} av {total, number}"
+
+onboarding.upload.some:
+  en: "{refused, plural, one {One photo couldn’t be saved.} other {# photos couldn’t be saved.}}"
+  description: "Over the photos step after the bank login, when a photo picked before it did not go up (#863): refused by the check, or the connection failed. The step under it asks for what is missing."
+  fi: "{refused, plural, one {Yhtä kuvaa ei voitu tallentaa.} other {# kuvaa ei voitu tallentaa.}}"
+  sv: "{refused, plural, one {Ett foto kunde inte sparas.} other {# foton kunde inte sparas.}}"
+
+profile.displayName.placeholder:
+  en: "First name or nickname"
+  description: "Placeholder in the empty name field (#863). The field's label is Name on your card."
+  fi: "Etunimi tai lempinimi"
+  sv: "Förnamn eller smeknamn"
+
+profile.place.codePlaceholder:
+  en: "For example 00530"
+  description: "Placeholder in the empty postal code field (#863): an example in the shape of a Finnish postal code."
+  fi: "Esimerkiksi 00530"
+  sv: "Till exempel 00530"
+
+profile.occupationTitle.placeholder:
+  en: "For example nurse"
+  description: "Placeholder in the empty job title field (#863)."
+  fi: "Esimerkiksi sairaanhoitaja"
+  sv: "Till exempel sjukskötare"
+
+profile.prompts.placeholder:
+  en: "Your answer"
+  description: "Placeholder in an empty answer to one of the profile's questions (#863)."
+  fi: "Vastauksesi"
+  sv: "Ditt svar"
+
+profile.bio.placeholder:
+  en: "A few words about you"
+  description: "Placeholder in the empty field for the words about oneself (#863)."
+  fi: "Muutama sana itsestäsi"
+  sv: "Några ord om dig"
+
+invite.step.placeholder:
+  en: "XXXXX-XXXXX"
+  description: "Placeholder in the empty invitation code field: the shape of a code, five characters, a hyphen, five more (#863). The same in every language."
+  fi: "XXXXX-XXXXX"
+  sv: "XXXXX-XXXXX"
 
 photos.title:
   en: Your photos
@@ -8398,12 +8572,6 @@ home.settings.open:
   fi: "Asetukset"
   sv: "Inställningar"
 
-home.tech.open:
-  en: "Tech config"
-  description: "Accessible name of the wrench button on the home screen that opens the technical view (commits, API, test error); not in production builds."
-  fi: "Tekniset tiedot"
-  sv: "Teknisk vy"
-
 home.welcomeBack:
   en: "Welcome back. Your profile is visible again."
   description: "Home screen, one line after a bank login that ended a break (#170)."
@@ -8433,174 +8601,6 @@ settings.about.title:
   description: "Settings, heading of the section with the version, the source-code offer (AGPL-3.0 section 13) and the licences (#287)."
   fi: "Tietoja sovelluksesta"
   sv: "Om Kumpa"
-
-tech.title:
-  en: "Tech config"
-  description: "Heading of the technical view: environment, API, commits, test error, licences. Not in production builds."
-  fi: "Tekniset tiedot"
-  sv: "Teknisk vy"
-
-tech.back:
-  en: "Back"
-  description: "Accessible name of the arrow button at the top of the tech config screen that returns to the home screen."
-  fi: "Takaisin"
-  sv: "Tillbaka"
-
-tech.unavailable:
-  en: "Not in this build."
-  description: "The tech config route in a production build, where the technical view does not exist."
-  fi: "Ei tässä versiossa."
-  sv: "Inte i den här versionen."
-
-tech.environment:
-  en: "Environment: {environment}"
-  description: "Tech config: which environment the JavaScript runs in. {environment} is one of development, staging, production, as the code names them; not translated."
-  fi: "Ympäristö: {environment}"
-  sv: "Miljö: {environment}"
-
-tech.api.title:
-  en: "API"
-  description: "Tech config card: the API this build talks to; its address is under the title."
-  fi: "API"
-  sv: "API"
-
-tech.api.loading:
-  en: "Reaching the API…"
-  description: "Tech config, API card while GET /health is in flight."
-  fi: "Yhdistetään API:in…"
-  sv: "Kontaktar API:et…"
-
-tech.api.commit:
-  en: "git commit {commit}"
-  description: "Tech config, API card: the API's git commit from GET /health. {commit} is a short hash."
-  fi: "git-commit {commit}"
-  sv: "git-commit {commit}"
-
-tech.api.database:
-  en: "database {db} · migrations {migrations}"
-  description: "Tech config, API card: the database state and the migration state from GET /health, as the API names them; not translated."
-  fi: "tietokanta {db} · migraatiot {migrations}"
-  sv: "databas {db} · migreringar {migrations}"
-
-tech.api.unreachable:
-  en: "API unreachable"
-  description: "Tech config, API card when GET /health failed; the error's message follows."
-  fi: "API ei vastaa"
-  sv: "API:et svarar inte"
-
-tech.api.check:
-  en: "Check again"
-  description: "Tech config, API card button: reads GET /health again."
-  fi: "Tarkista uudelleen"
-  sv: "Kontrollera igen"
-
-tech.app.title:
-  en: "App"
-  description: "Tech config card: this app's own commit, native build, update, channel and version."
-  fi: "Sovellus"
-  sv: "Appen"
-
-tech.app.commit:
-  en: "git commit {commit}"
-  description: "Tech config, App card: the git commit app.config.ts stamped into this JavaScript. {commit} is a short hash."
-  fi: "git-commit {commit}"
-  sv: "git-commit {commit}"
-
-tech.app.noCommit:
-  en: "git commit not recorded in this build"
-  description: "Tech config, App card when no commit was stamped (a local export without git)."
-  fi: "git-commitia ei ole tallennettu tähän versioon"
-  sv: "git-commit saknas i den här versionen"
-
-tech.app.runtime:
-  en: "native build {runtime}"
-  description: "Tech config, App card: the native build's runtime version, the first seven characters of the fingerprint (ADR-004)."
-  fi: "natiiviversio {runtime}"
-  sv: "nativ version {runtime}"
-
-tech.app.noRuntime:
-  en: "native build not recorded"
-  description: "Tech config, App card when expo-updates reports no runtime version (a dev client on Metro)."
-  fi: "natiiviversiota ei ole tallennettu"
-  sv: "nativ version saknas"
-
-tech.app.embedded:
-  en: "running the build's own bundle, no update applied yet"
-  description: "Tech config, App card when the app runs the JavaScript the native build shipped with, not an over-the-air update."
-  fi: "käytössä version oma paketti, päivitystä ei ole vielä asennettu"
-  sv: "kör versionens egna paket, ingen uppdatering är installerad ännu"
-
-tech.app.updated:
-  en: "update published {date}"
-  description: "Tech config, App card: when the over-the-air update the app runs was published. {date} is a formatted date and time."
-  fi: "päivitys julkaistu {date}"
-  sv: "uppdatering publicerad {date}"
-
-tech.app.channel:
-  en: "channel {channel}"
-  description: "Tech config, App card: the EAS Update channel (staging, production); empty for a dev client. Not translated."
-  fi: "kanava {channel}"
-  sv: "kanal {channel}"
-
-tech.app.version:
-  en: "version {version}"
-  description: "Tech config, App card: the JavaScript's version, the root package.json's, stamped into extra.version by app.config.ts. {version} is a version string."
-  fi: "versio {version}"
-  sv: "version {version}"
-
-tech.errorTest.send:
-  en: "Send a test error"
-  description: "Tech config button that reports one marked test error to the error tracker (#11); nothing happens in a build without reporting."
-  fi: "Lähetä testivirhe"
-  sv: "Skicka ett testfel"
-
-tech.look.title:
-  en: "Style to try"
-  description: "Heading of the tech screen's choice of style (outside production only): Kumpa, the look every phone starts in, a released app's too; today's look, the app's before Kumpa; or one of Sini's four styles of the designers' try, each with its own colours, which a released app never shows."
-  fi: "Kokeiltava tyyli"
-  sv: "Stil att prova"
-
-tech.look.today:
-  en: "Today's"
-  description: "The app's style before Kumpa (20/11/2026), still named today's, one of the tech screen's choices of style (outside production only)."
-  fi: "Nykyinen"
-  sv: "Nuvarande"
-
-tech.look.neubrutalism:
-  en: "Neobrutalism"
-  description: "Sini's Neobrutalism style, colour blocks in thick ink outlines and hard offset shadows, in cream, lime, lilac and royal blue, one of the tech screen's choices of style (outside production only)."
-  fi: "Neobrutalismi"
-  sv: "Nybrutalism"
-
-tech.look.organic:
-  en: "Organic Pop"
-  description: "Sini's Organic Pop style, soft gradient shapes in cream, plum, lavender, lime and violet, a slanted display headline and pill-shaped controls, one of the tech screen's choices of style (outside production only). A style's name, kept in English in every language."
-  fi: "Organic Pop"
-  sv: "Organic Pop"
-
-tech.look.glass:
-  en: "Glass"
-  description: "Sini's Glassmorphism style, frosted panes over an aqua sky with soft bubbles, pill-shaped controls and an italic headline, one of the tech screen's choices of style (outside production only)."
-  fi: "Lasi"
-  sv: "Glas"
-
-tech.look.bold:
-  en: "Bold Contrast"
-  description: "Sini's Bold Contrast style, strong colour blocks (cream, plum, coral and lime by day, navy, lime and electric blue by night), pill-shaped controls and an italic headline, one of the tech screen's choices of style (outside production only). A style's name, kept in English in every language."
-  fi: "Bold Contrast"
-  sv: "Bold Contrast"
-
-tech.look.kumpa:
-  en: "Kumpa"
-  description: "Kumpa's own style, the design shown to Helsingin Sanomat on 20/11/2026: cream ground, ink outlines with hard shadows, royal blue, lavender and orange, pastel chips, and the card as a poster with round buttons. The style every phone starts in, a released app's too, and one of the tech screen's choices of style. The app's name, kept as it is in every language."
-  fi: "Kumpa"
-  sv: "Kumpa"
-
-tech.errorTest.sent:
-  en: "Test error sent. It shows up in the error tracker within a minute if reporting is on in this build."
-  description: "Tech config, under the test error button after it was pressed."
-  fi: "Testivirhe lähetetty. Se näkyy virheseurannassa minuutin sisällä, jos raportointi on päällä tässä versiossa."
-  sv: "Testfelet skickades. Det syns i felspårningen inom en minut om rapportering är på i den här versionen."
 
 tech.licenses.title:
   en: "Licences of the packages"

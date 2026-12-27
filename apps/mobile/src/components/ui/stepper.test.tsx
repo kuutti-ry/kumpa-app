@@ -1,5 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
-import * as SecureStore from "expo-secure-store";
+import { fireEvent, screen } from "@testing-library/react-native";
 import { AccessibilityInfo, Platform, StyleSheet } from "react-native";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
 import { hasCutText } from "@/test/layout";
@@ -64,14 +63,14 @@ describe("Stepper", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  // The class of the stepper's own root, found by the classes it always has.
-  const rootClass = () =>
-    JSON.stringify(screen.toJSON()).match(/"className":"([^"]*\bitems-center gap-1\b[^"]*)"/)?.[1];
-
   it("takes no flex of its own, so a column cannot shrink it under what follows (#238)", async () => {
     await show();
-    expect(rootClass()).toBeDefined();
-    expect(rootClass()).not.toMatch(/\bflex-1\b/);
+    const pill = screen.getByText("170 cm").parent;
+    const root = pill?.parent;
+    expect(pill?.props.className).toMatch(/\bflex-row\b/);
+    for (const each of [pill, root]) {
+      expect(String(each?.props.className ?? "")).not.toMatch(/\bflex-1\b/);
+    }
   });
 
   it("stands its minus and plus well clear of the number (#581)", async () => {
@@ -81,8 +80,8 @@ describe("Stepper", () => {
     // The minus, the number and the plus are the one row's three children.
     const row = minus.parent;
     expect(row?.props.className).toMatch(/\bflex-row\b/);
-    expect(row?.props.className).toMatch(/\bgap-6\b/);
-    expect(row?.props.className).not.toMatch(/\bgap-[0-5]\b/);
+    expect(row?.props.className).toMatch(/\bjustify-between\b/);
+    expect(row?.props.className).toMatch(/\bgap-3\b/);
     expect(number.parent).toBe(row);
     expect(screen.getByRole("button", { name: "One centimetre more" }).parent).toBe(row);
   });
@@ -175,116 +174,37 @@ describe("Stepper", () => {
   });
 });
 
-// The designers' tries of the tech screen (outside production) draw the stepper
-// as Sini's age screen: a card with a tab for its label in neubrutalism, a pill
-// on a soft shape in Organic Pop. What it says and does is today's.
-describe.each([
-  ["neubrutalism", "rounded-2xl border-solid border-stroke"],
-  ["organic", "rounded-[32px]"],
-  ["glass", "rounded-[32px]"],
-  ["bold", "rounded-[32px]"],
-] as const)("Stepper in the %s try", (look, drawnBy) => {
-  const store = (SecureStore as unknown as { __store: Map<string, string> }).__store;
-  beforeEach(() => store.set("kuutti.preference.look", look));
-  afterEach(() => store.delete("kuutti.preference.look"));
-
-  const drawn = async (props: Partial<React.ComponentProps<typeof Stepper>> = {}) => {
-    const onChange = await show(props);
-    await waitFor(() => expect(JSON.stringify(screen.toJSON())).toContain(drawnBy));
-    return onChange;
-  };
-
-  it("names the number, says it as it changes, and steps it down and up by one", async () => {
-    const onChange = await drawn();
-    expect(screen.getByText("Height")).toBeTruthy();
-    expect(screen.getByText("170 cm").props.accessibilityLiveRegion).toBe("polite");
-    expect(screen.queryByRole("heading")).toBeNull();
-    await fireEvent.press(screen.getByRole("button", { name: "One centimetre less" }));
-    await fireEvent.press(screen.getByRole("button", { name: "One centimetre more" }));
-    expect(onChange.mock.calls).toEqual([[169], [171]]);
-    expect(pressables(screen.toJSON() as HostNode).flatMap((n) => a11yProblems(n))).toEqual([]);
-  });
-
-  it.each([
-    ["below the lower end", { canDown: false }, "One centimetre less"],
-    ["above the upper end", { canUp: false }, "One centimetre more"],
-  ] as const)("does not step %s", async (_where, props, name) => {
-    const onChange = await drawn(props);
-    const button = screen.getByRole("button", { name });
-    expect(button.props.accessibilityState?.disabled).toBe(true);
-    await fireEvent.press(button);
-    expect(onChange).not.toHaveBeenCalled();
-  });
-
-  it("draws no label of its own where the field above names the number", async () => {
-    await drawn({ label: undefined });
-    expect(screen.queryByText("Height")).toBeNull();
-    expect(screen.getByText("170 cm")).toBeTruthy();
-  });
-});
-
-describe("Stepper's tone in the neubrutalism try", () => {
-  const store = (SecureStore as unknown as { __store: Map<string, string> }).__store;
-  beforeEach(() => store.set("kuutti.preference.look", "neubrutalism"));
-  afterEach(() => store.delete("kuutti.preference.look"));
-
-  it.each([
-    ["the card's", "card", "bg-card", "text-card-foreground"],
-    ["the secondary colour's", "secondary", "bg-secondary", "text-secondary-foreground"],
-  ] as const)(
-    "fills its card with %s and writes the number in its ink",
-    async (_what, tone, fill, ink) => {
-      await show({ tone });
-      await waitFor(() => expect(JSON.stringify(screen.toJSON())).toContain("border-stroke"));
-      expect(JSON.stringify(screen.toJSON())).toMatch(
-        new RegExp(`border-stroke[^"]*\\b${fill}\\b`),
-      );
-      expect(screen.getByText("170 cm").props.className).toMatch(new RegExp(`\\b${ink}\\b`));
-    },
-  );
-});
-
-// The pill styles write the number as their headline: Organic Pop's slanted
-// Saiga Extrabold, Glass's and Bold Contrast's Saiga italic; Glass's pill and
-// tab are frosted panes over the backdrop, solid again in high contrast.
-describe.each([
-  ["organic", "font-extrabold", [{ skewX: "-9deg" }], "bg-card"],
-  ["glass", "italic", undefined, "bg-card/70"],
-  ["bold", "italic", undefined, "bg-card"],
-] as const)("Stepper's number and pane in the %s try", (look, face, transform, pane) => {
-  const store = (SecureStore as unknown as { __store: Map<string, string> }).__store;
-  beforeEach(() => store.set("kuutti.preference.look", look));
-  afterEach(() => {
-    store.delete("kuutti.preference.look");
-    store.delete("kuutti.preference.highContrast");
-  });
-
+// Kumpa's stepper (the HS design): a pill with its label a tab on its top edge,
+// the number large and slanted, solid on the card's ground.
+describe("Stepper's look", () => {
   /** The classes of the pill and of the tab above it. */
   const panes = () =>
-    JSON.stringify(screen.toJSON()).match(/"className":"[^"]*rounded-(\[32px\]|t-2xl)[^"]*"/g) ??
-    [];
+    (
+      JSON.stringify(screen.toJSON()).match(/"className":"[^"]*rounded-(\[32px\]|t-2xl)[^"]*"/g) ??
+      []
+    ).map((each) => each.split(/[\s"]/));
 
-  it("writes the number in the style's face", async () => {
+  it("writes the number in Saiga's Extrabold, slanted, at one size", async () => {
     await show();
-    await waitFor(() => expect(JSON.stringify(screen.toJSON())).toContain("rounded-[32px]"));
     const number = screen.getByText("170 cm");
-    expect(String(number.props.className).split(" ")).toContain(face);
-    expect(StyleSheet.flatten(number.props.style).transform).toEqual(transform);
+    expect(String(number.props.className).split(" ")).toEqual(
+      expect.arrayContaining(["font-sans", "font-extrabold", "text-card-foreground"]),
+    );
+    expect(StyleSheet.flatten(number.props.style).transform).toEqual([{ skewX: "-9deg" }]);
+    expect(number.props.maxFontSizeMultiplier).toBe(1);
   });
 
-  it("draws its pill and tab on the style's pane", async () => {
+  it("joins its label's tab to the pill, both on the card's ground", async () => {
     await show();
-    await waitFor(() => expect(panes()).toHaveLength(2));
-    for (const each of panes()) expect(each.split(/[\s"]/)).toContain(pane);
+    const [tab, pill] = panes();
+    expect(panes()).toHaveLength(2);
+    expect(tab).toEqual(expect.arrayContaining(["rounded-t-2xl", "bg-card"]));
+    expect(pill).toEqual(expect.arrayContaining(["rounded-tl-none", "bg-card"]));
   });
 
-  it("draws them solid with high contrast on", async () => {
-    store.set("kuutti.preference.highContrast", "true");
-    await show();
-    await waitFor(() => expect(panes()).toHaveLength(2));
-    for (const each of panes()) {
-      expect(each.split(/[\s"]/)).toContain("bg-card");
-      expect(each).not.toContain("bg-card/70");
-    }
+  it("is a whole pill with no label", async () => {
+    await show({ label: undefined });
+    expect(panes()).toHaveLength(1);
+    expect(panes()[0]).not.toContain("rounded-tl-none");
   });
 });

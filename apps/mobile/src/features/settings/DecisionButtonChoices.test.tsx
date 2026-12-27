@@ -33,11 +33,11 @@ describe("the decision buttons' choices", () => {
     expect(chosen(/Left hand/)).toBe(false);
     expect(oneHanded()).toBe(false);
     expect(drawn()).toEqual([
-      "✓ Right hand",
+      "Right hand",
       "Left hand",
       "One-handed",
       "Button style",
-      "✓ Kumpa",
+      "Kumpa",
       "✕ and ○",
       "A and B",
     ]);
@@ -86,7 +86,7 @@ describe("the decision buttons' choices", () => {
     expect(chosen(/A and B/)).toBe(false);
     // Not only for a screen reader, which hears the group's name.
     const lines = drawn();
-    expect(lines.indexOf("Button style")).toBe(lines.indexOf("✓ Kumpa") - 1);
+    expect(lines.indexOf("Button style")).toBe(lines.indexOf("Kumpa") - 1);
   });
 
   it("keeps each style on the phone beside the hand, and back to Kuutti's own", async () => {
@@ -117,9 +117,9 @@ describe("the decision buttons' choices", () => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
       store.set(KEY, JSON.stringify({ style: "shapes" }));
       await renderWithTheme(<DecisionButtonChoices />);
-      // Chosen, the ✓ is in the words a screen reader hears as well as in those on the button.
-      expect(await screen.findByText(`✓ ${shown}`)).toBeTruthy();
-      expect(screen.getByRole("radio", { name: `✓ ${heard}` })).toBeTruthy();
+      // Chosen, the ✓ is in what a screen reader hears; on the button the mark draws it.
+      expect(await screen.findByRole("radio", { name: `✓ ${heard}` })).toBeTruthy();
+      expect(screen.getByText(shown)).toBeTruthy();
       expect(screen.getByRole("radio", { name: letters })).toBeTruthy();
       expect(screen.getByText(letters)).toBeTruthy();
       expect(screen.getByText(style)).toBeTruthy();

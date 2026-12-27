@@ -17,9 +17,8 @@ import { NativeOnlyAnimatedView } from "@/components/ui/native-only-animated-vie
 import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
 import { HEADING_FONT_SCALE, MAX_FONT_SCALE, MINIMUM_TARGET } from "@/theme/a11y";
-import { pressFill } from "@/theme/looks";
+import { PRESS_FILL } from "@/theme/looks";
 import { HARD_SHADOW, useHardShadow } from "@/theme/shadow";
-import { useLookTraits } from "@/theme/ThemeProvider";
 
 // From React Native Reusables (#12, TD-9), adapted: the close control is a
 // labelled 44 pt button (closeLabel is required), the scrim is a token,
@@ -145,8 +144,6 @@ function DialogContent({
   /** Read by screen readers for the close control; an i18n string, never inline. */
   closeLabel: string;
 }) {
-  const traits = useLookTraits();
-  const { ink: neubrutalist, pill } = traits;
   const shadow = useHardShadow(HARD_SHADOW.overlay);
   return (
     <DialogPortal hostName={portalHost}>
@@ -154,16 +151,14 @@ function DialogContent({
         <DialogPrimitive.Content
           accessibilityViewIsModal
           className={cn(
-            "bg-background z-50 mx-auto flex w-full max-w-[calc(100%-2rem)] shrink flex-col gap-4 rounded-lg p-6 sm:max-w-lg",
-            neubrutalist ? "border-stroke border-2 border-solid" : "border-border border",
-            pill && "rounded-3xl",
+            "bg-background border-stroke z-50 mx-auto flex w-full max-w-[calc(100%-2rem)] shrink flex-col gap-4 rounded-3xl border-2 border-solid p-6 sm:max-w-lg",
             Platform.select({
               web: "animate-in fade-in-0 zoom-in-95 duration-200",
             }),
             className,
           )}
           {...props}
-          style={[neubrutalist && shadow, props.style]}
+          style={[shadow, props.style]}
         >
           <HasClose.Provider value={true}>{children}</HasClose.Provider>
           <DialogPrimitive.Close
@@ -172,7 +167,7 @@ function DialogContent({
             aria-label={closeLabel}
             className={cn(
               "absolute right-1 top-1 min-h-touch min-w-touch items-center justify-center rounded-md",
-              pressFill(traits),
+              PRESS_FILL,
               Platform.select({
                 web: "focus-visible:ring-ring outline-none focus-visible:ring-2",
               }),

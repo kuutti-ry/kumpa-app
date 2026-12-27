@@ -21,7 +21,9 @@ describe("t()", () => {
 
   it("formats ICU arguments and plurals per locale", () => {
     const i18n = createI18n({ locale: "en" });
-    expect(typedT(i18n)("tech.api.commit", { commit: "abc1234" })).toBe("git commit abc1234");
+    expect(typedT(i18n)("profile.hide.showLabel", { field: "Height" })).toBe(
+      "Show on my card: Height",
+    );
     expect(typedT(i18n)("errors.rate_limited", { seconds: 1 })).toBe(
       "Too many requests. Try again in 1 second.",
     );

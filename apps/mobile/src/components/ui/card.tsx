@@ -2,32 +2,23 @@ import { View } from "react-native";
 import { Text, TextClassContext } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
 import { HARD_SHADOW, useHardShadow } from "@/theme/shadow";
-import { useLookTraits } from "@/theme/ThemeProvider";
 
 function Card({
   className,
   style,
   ...props
 }: React.ComponentProps<typeof View> & React.RefAttributes<View>) {
-  const { ink, pill, glass } = useLookTraits();
   const shadow = useHardShadow(HARD_SHADOW.container);
   return (
     <TextClassContext.Provider value="text-card-foreground">
       <View
         className={cn(
           "flex flex-col gap-6 py-6",
-          // Today's, or the try's: Neobrutalism's ink and hard shadow, Glass's
-          // frosted pane over the backdrop, or the other pill styles' soft card.
-          ink
-            ? cn("bg-card border-stroke border-2 border-solid", pill ? "rounded-3xl" : "rounded-lg")
-            : glass
-              ? "bg-card/60 border-card/80 rounded-3xl border"
-              : pill
-                ? "bg-card border-border/70 rounded-3xl border"
-                : "bg-card border-border rounded-xl border shadow-sm shadow-black/5",
+          // Kumpa's card: the ink's outline and hard shadow, round corners.
+          "rounded-3xl border-2 border-solid border-stroke bg-card",
           className,
         )}
-        style={[ink && shadow, style]}
+        style={[shadow, style]}
         {...props}
       />
     </TextClassContext.Provider>

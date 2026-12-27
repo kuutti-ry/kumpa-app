@@ -45,6 +45,7 @@ export function PromptsEditor({
             <Text>{question}</Text>
             <Input
               accessibilityLabel={t("profile.prompts.answer", { prompt: question })}
+              placeholder={t("profile.prompts.placeholder")}
               value={prompt.answer}
               maxLength={PROMPT_ANSWER_MAX}
               multiline

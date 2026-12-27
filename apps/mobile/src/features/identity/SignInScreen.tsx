@@ -5,7 +5,6 @@ import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, BackHandler, Platform, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Backdrop } from "@/components/backdrop";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
@@ -31,28 +30,33 @@ import {
   takeAgreements,
 } from "./agreements";
 import { closeBrowser, openBrowser } from "./browser";
-import { FirstQuestions } from "./FirstQuestions";
 import {
   answeredAll,
   bindHeldAnswers,
   consentHeld,
   dropHeldAnswers,
   dropUnboundConsent,
+  forgetPhotos,
   type HeldAnswers,
   heldAnswersNow,
+  holdAnswers,
   readHeldAnswers,
   reclaimConsent,
   releaseConsent,
   takeHeldAnswers,
 } from "./held-answers";
 import { Intro } from "./Intro";
+import { bundledVersion, consentLocale } from "./onboarding/client";
 import { saveHeldAnswers } from "./onboarding/save-held";
 import { ReviewersWayIn } from "./review/ReviewersWayIn";
 import { ReviewLock } from "./review/ReviewLock";
 import { ReviewNotice } from "./review/ReviewNotice";
+import { SensitiveConsent } from "./SensitiveConsent";
 import { useSession } from "./session";
 import { TermsOfUse } from "./TermsOfUse";
 import { challengeOf, newVerifier } from "./verifier";
+import { walkDone } from "./walk/steps";
+import { Walk } from "./walk/Walk";
 
 /**
  * What the deep link `fi.kumpa://auth` may carry: a one-time code, or the
@@ -111,10 +115,11 @@ const LASTING_REFUSALS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The way in for somebody signed out (#681, ADR-010 §22): what Kumpa is
- * (`Intro`), the questions the app cannot be used without, held on the phone
- * (`FirstQuestions`), the terms and the privacy notice (`TermsOfUse`), then
- * the bank login, which saves the answers. Somebody with an account goes from
+ * The way in for somebody signed out (#863, ADR-010 §23; #681 before it):
+ * what Kumpa is (`Intro`), every question of the profile and the photos, held
+ * on the phone (`Walk`), the terms and the privacy notice (`TermsOfUse`, with
+ * the consent for sensitive answers where the run no longer has it), then the
+ * bank login, which saves the answers. Somebody with an account goes from
  * the first screen to the bank, through the terms where this phone has not
  * recorded them; the lock's and a break's notices, a refusal and a code
  * coming back open on the bank's screen.
@@ -171,8 +176,8 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
   const [held, setHeld] = useState<HeldAnswers | null>(() =>
     error !== undefined && LASTING_REFUSALS.has(error) ? null : heldAnswersNow(),
   );
-  // Back from the terms opens the last question, not the first.
-  const [questionsFrom, setQuestionsFrom] = useState<"home" | undefined>(undefined);
+  // The consent for sensitive answers given on the terms' screen, where the run no longer had it.
+  const [consentAgain, setConsentAgain] = useState(false);
   // Back from the reviewers' screen opens the screen whose lock led there.
   const [reviewFrom, setReviewFrom] = useState<"intro" | "identify">("intro");
   const toReview = (from: "intro" | "identify") => {
@@ -181,23 +186,30 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
   };
   // The bank's return opens a screen of its own (`/auth`): answers carried
   // into a bank attempt are then the person's who went there, and go with the
-  // next try (#681).
-  const returned = useRef(
-    (code !== undefined || error !== undefined) && held?.attempt !== undefined,
-  );
+  // next try (#681). A phone that opens with nothing held keeps no picture
+  // either: one an app the system ended on its way from the bank left behind
+  // goes here.
+  const opened = useRef({ back: code !== undefined || error !== undefined, held });
   useEffect(() => {
-    if (returned.current) setPath("new");
+    const { back, held: answers } = opened.current;
+    if (back && answers?.attempt !== undefined) setPath("new");
+    if (!back && answers === null) forgetPhotos();
   }, []);
-  // The store can lose the answers under this screen: their hour runs out, or
-  // the bank's screen over it removes them at a refusal that lasts, or as
-  // somebody starts over there and gives answers of their own. Read again when
-  // the screen has the focus and when the app has it back, and nothing of the
-  // old ones shows once they went; this read also removes an hour's old. It
-  // brings nothing back once this screen has none, so one that finishes after a
-  // removal is no matter. A consent dropped or turned off on the bank's screen
-  // goes at once.
+  // The store can lose the answers under this screen: their thirty days run
+  // out, or the bank's screen over it removes them at a refusal that lasts, or
+  // as somebody starts over there and gives answers of their own. Read again
+  // when the screen has the focus and when the app has it back, and nothing of
+  // the old ones shows once they went; this read also removes those thirty
+  // days old. It brings nothing back once this screen has none, so one that
+  // finishes after a removal is no matter. A consent dropped or turned off on
+  // the bank's screen goes at once.
   const heldNow = useRef(held);
   heldNow.current = held;
+  // An answer just held is shown at once: a read behind it would take it for another person's (`recheck`).
+  const show = (kept: HeldAnswers) => {
+    heldNow.current = kept;
+    setHeld(kept);
+  };
   const recheck = useCallback(() => {
     if (!consentHeld()) setHeld((now) => now && { ...now, specialCategory: undefined });
     void readHeldAnswers().then((answers) => {
@@ -210,13 +222,14 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
   useFocusEffect(recheck);
   // Acceptances and the consent for sensitive answers not yet carried to the
   // bank end when the app leaves the screen (#418, #681): whoever comes back
-  // gives them. The answers are kept on the phone, within their hour.
+  // gives them. The answers are kept on the phone, within their thirty days.
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (next) => {
       if (next === "active") recheck();
       if (next !== "background") return;
       dropUnboundAgreements();
       dropUnboundConsent();
+      setConsentAgain(false);
     });
     return () => subscription.remove();
   }, [recheck]);
@@ -298,10 +311,10 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
       return;
     }
     if (stage === "identify") setStage(path === "new" ? "terms" : "intro");
-    else if (stage === "terms" && path === "new") {
-      setQuestionsFrom("home");
-      setStage("questions");
-    } else setStage("intro");
+    else if (stage === "terms" && path === "new") setStage("questions");
+    else setStage("intro");
+    // A switch turned on at the terms and left there is no consent: the next visit asks with it off.
+    setConsentAgain(false);
     setPhase({ kind: "idle" });
   };
   // Android's back key steps back through the screens before the bank, and leaves the app from the
@@ -348,7 +361,10 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     // Never past the terms: accepted in this run, or for somebody with an
     // account recorded by this phone before; otherwise back to them.
     const recorded = path === "account" && (await agreedOnThisPhone());
-    if (heldAgreements() === null && !recorded) {
+    // Nor past the consent for a newcomer's sensitive answers: whoever opens
+    // the bank gives it, and without it they would not be saved.
+    const unconsented = path === "new" && held !== null && held.specialCategory === undefined;
+    if ((heldAgreements() === null && !recorded) || unconsented) {
       setStage("terms");
       setPhase({ kind: "idle" });
       return;
@@ -364,17 +380,24 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
       const verifier = newVerifier();
       const now = Date.now();
       // The acceptances go with this attempt; carried into another already,
-      // they are asked again.
-      if (heldAgreements() !== null && !bindAgreements(challengeOf(verifier), now)) {
-        if (!recorded) setStage("terms");
+      // they are asked again. Bound before anything is waited for, as they
+      // were looked at above: the app can leave the screen while the keychain
+      // answers, and the bank would open with none.
+      const agreed = heldAgreements() === null || bindAgreements(challengeOf(verifier), now);
+      // A newcomer's answers go with this attempt too: only its exchange saves
+      // them. Somebody signing in to an account takes none, nor may an older
+      // attempt's pass for theirs when the bank's return opens a screen anew
+      // (`opened`). A consent another attempt carried, one whose sheet was
+      // closed with no answer, is no longer held, and the terms ask it again:
+      // the bank is never opened for sensitive answers that would not be saved.
+      await bindHeldAnswers(path === "new" ? challengeOf(verifier) : null, now);
+      const bound = await readHeldAnswers(now);
+      setHeld(bound);
+      const consentGone = path === "new" && bound !== null && bound.specialCategory === undefined;
+      if (!agreed || consentGone) {
+        if (!recorded || consentGone) setStage("terms");
         return;
       }
-      // So do a newcomer's answers: only this attempt's exchange saves them.
-      // Somebody signing in to an account takes none, nor may an older attempt's
-      // pass for theirs when the bank's return opens a screen anew (`returned`).
-      // A consent another attempt carried is no longer held: the screen shows so.
-      await bindHeldAnswers(path === "new" ? challengeOf(verifier) : null, now);
-      setHeld(await readHeldAnswers(now));
       await markLoginStarted(verifier, now);
       // The bank's chooser in the app's language, which can differ from the
       // phone's and so from the browser's (#55); en-XA asks for English, Stadi
@@ -428,8 +451,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
         resuming={held !== null}
         onStart={() => {
           setPath("new");
-          setQuestionsFrom(undefined);
-          setStage(answeredAll(held) ? "terms" : "questions");
+          setStage(walkDone(held) && answeredAll(held) ? "terms" : "questions");
         }}
         onStartOver={() => {
           // The next person on a shared phone too: nothing of the last one's is carried on.
@@ -437,7 +459,6 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
           dropAgreements();
           setHeld(null);
           setPath("new");
-          setQuestionsFrom(undefined);
           setStage("questions");
         }}
         onHaveAccount={() => void haveAccount()}
@@ -448,14 +469,9 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
   if (stage === "review") return <ReviewersWayIn onBack={back} />;
   if (stage === "questions") {
     return (
-      <FirstQuestions
+      <Walk
         held={held}
-        start={questionsFrom}
-        onHeld={(kept) => {
-          // At once: a read behind this answer would take it for another person's (`recheck`).
-          heldNow.current = kept;
-          setHeld(kept);
-        }}
+        onHeld={show}
         onDone={() => setStage("terms")}
         onBack={() => setStage("intro")}
       />
@@ -478,17 +494,44 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
   );
 
   if (stage === "terms") {
+    // A newcomer's answers are sensitive (whom one seeks, at the least), and
+    // the consent for them is kept in memory alone: a walk that left the app
+    // in between, for the photos on Android at the least, has it no longer,
+    // and it is asked here, with the terms (#863, ADR-010 §23).
+    const unconsented = path === "new" && held !== null && held.specialCategory === undefined;
     return (
       <SafeAreaView className="flex-1 bg-background">
-        <Backdrop />
         <ScrollView contentContainerClassName="flex-grow gap-4 p-6">
           {backArrow}
           <TermsOfUse saving={path === "new"} />
+          {unconsented && (
+            <>
+              <Text variant="muted">{t("onboarding.sensitive.again")}</Text>
+              <SensitiveConsent
+                checked={consentAgain}
+                disabled={false}
+                onChange={setConsentAgain}
+              />
+            </>
+          )}
           <Button
             onward
+            disabled={unconsented && !consentAgain}
             onPress={() => {
               tap();
               holdAgreements(agreementsOf(locale));
+              if (unconsented) {
+                void holdAnswers({
+                  specialCategory: {
+                    version: bundledVersion("special_category"),
+                    locale: consentLocale(locale),
+                  },
+                }).then((kept) => {
+                  // Null once the answers were started over from meanwhile: nothing is held to show.
+                  if (kept !== null) show(kept);
+                });
+                setConsentAgain(false);
+              }
               setStage("identify");
             }}
           >
@@ -501,7 +544,6 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <Backdrop />
       <ScrollView contentContainerClassName="flex-grow gap-4 p-6">
         {/* The reviewers' lock in the top corner, where the first screen has
             it (ADR-081): in the flow, never over the words. Neither it nor

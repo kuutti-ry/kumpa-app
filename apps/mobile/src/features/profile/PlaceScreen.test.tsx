@@ -115,7 +115,7 @@ describe("PlaceScreen", () => {
     expect(screen.getByRole("heading", { name: QUESTION }).props["aria-level"]).toBe("3");
     expect(checked("Helsinki")).toBe(true);
     expect(checked("Kallio")).toBe(false);
-    expect(screen.getByText("✓ Helsinki")).toBeTruthy();
+    expect(screen.getByText("Helsinki")).toBeTruthy();
     expect(screen.getByLabelText("Postal code").props.value).toBe("");
     expect(screen.queryByText(/\d{5}/)).toBeNull();
     noProblems();

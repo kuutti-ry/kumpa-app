@@ -83,6 +83,7 @@ export function RedeemInvitation({ onRedeemed }: { onRedeemed: () => void }) {
         <Text variant="small">{t("invite.redeem.label")}</Text>
         <Input
           accessibilityLabel={t("invite.redeem.label")}
+          placeholder={t("invite.step.placeholder")}
           value={typed}
           maxLength={INVITATION_CODE_INPUT_MAX}
           autoCapitalize="characters"

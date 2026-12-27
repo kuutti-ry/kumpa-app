@@ -1,9 +1,7 @@
 import { useRouter } from "expo-router";
 import Settings from "lucide-react-native/icons/settings";
-import Wrench from "lucide-react-native/icons/wrench";
 import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Backdrop } from "@/components/backdrop";
 import { LoadFailed } from "@/components/LoadFailed";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -15,7 +13,6 @@ import { QueueButton, StarsButton } from "@/features/matching";
 import { Notices, PushOffer } from "@/features/notifications";
 import { GateCard, PondCard } from "@/features/pond";
 import { MissingFromProfile } from "@/features/profile";
-import { isProduction } from "@/lib/environment";
 import { useT } from "@/lib/locale";
 import { useHapticTap } from "@/theme/haptics";
 
@@ -27,9 +24,8 @@ const MARK = require("../../../assets/logo-mark.png");
  * The home screen of a signed-in person (#143): whether matching is open and the
  * way to the people, the way to the profile (which holds the photos, the
  * deal-breakers and the later questions, #239), the conversations, how many
- * people have completed their profiles last (#54, #581), and the settings. The
- * technical view (the API, the commits, a test error) is one tap away outside
- * production and absent in the store's build. An account that has not
+ * people have completed their profiles last (#54, #581), and the settings. An
+ * account that has not
  * finished onboarding (#46) is sent there first; until the status is known
  * and complete, nothing that needs a finished account shows.
  */
@@ -39,28 +35,11 @@ export function HomeScreen() {
   const tap = useHapticTap();
   const gate = useOnboardingGate();
   const session = useSession();
-  const technical = !isProduction();
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <Backdrop />
-      {/* The wrench left and the gear right (#511), the gear alone on the right in production. */}
-      <View className="flex-row justify-between px-2">
-        {technical ? (
-          <Button
-            variant="ghost"
-            size="icon"
-            accessibilityLabel={t("home.tech.open")}
-            onPress={() => {
-              tap();
-              router.push("/tech");
-            }}
-          >
-            <Icon as={Wrench} />
-          </Button>
-        ) : (
-          <View />
-        )}
+      {/* The gear at the right (#511). */}
+      <View className="flex-row justify-end px-2">
         <Button
           variant="ghost"
           size="icon"

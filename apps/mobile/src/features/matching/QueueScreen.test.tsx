@@ -144,6 +144,10 @@ const press = async (name: string) => {
   await settle();
 };
 const heading = (name: string) => screen.getByRole("heading", { name });
+/** A round button's disc, whose fill and shape are the button's (Kumpa, the HS design). */
+const discOf = (name: string) =>
+  String((screen.getByRole("button", { name }).children[0] as HostNodeLike).props.className);
+type HostNodeLike = { props: { className?: string } };
 const announced = () =>
   (AccessibilityInfo.announceForAccessibility as jest.Mock).mock.calls.map(([words]) => words);
 /** The app's AppState listeners, while subscribed. */
@@ -366,10 +370,11 @@ describe("the queue", () => {
     );
     await show();
     await press("Like");
-    expect(heading("It's a match")).toBeTruthy();
-    // Its title and two buttons say what happened and what is open (#581).
-    expect(said()).toEqual(["People", "It's a match", "Go to the conversation", "Back to people"]);
-    expect(takenTo()).toEqual({ event: "focus", words: ["It's a match"] });
+    expect(heading("Well, hello!")).toBeTruthy();
+    // The hello's own words are held under "a match as a hello"; here, that the
+    // two ways on are the conversation and the queue (#581).
+    expect(said().slice(-2)).toEqual(["Say hello", "Back to people"]);
+    expect(takenTo()).toEqual({ event: "focus", words: ["Well, hello!"] });
     // The next card waits behind the match: neither shown nor reported seen.
     expect(screen.queryByRole("heading", { name: "Katja, 32" })).toBeNull();
     expect(sent.seen()).toEqual([1]);
@@ -377,13 +382,13 @@ describe("the queue", () => {
     expect(screen.queryByRole("button", { name: "Undo your last decision" })).toBeNull();
     noProblems();
 
-    await press("Go to the conversation");
+    await press("Say hello");
     expect(router.push).toHaveBeenCalledWith(`/chats/${CONVERSATION}`);
     // The conversation covers the queue, which stays mounted under it: the
     // match stays in front of the next card, neither shown nor reported seen.
     await act(async () => blurQueue());
     await settle();
-    expect(heading("It's a match")).toBeTruthy();
+    expect(heading("Well, hello!")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Katja, 32" })).toBeNull();
     expect(sent.seen()).toEqual([1]);
     // Back from the conversation, the queue goes on, the next card reported once.
@@ -851,7 +856,7 @@ describe("the queue", () => {
       expect(heading("Riikka, 31")).toBeTruthy();
       // Not a word of the old day's answer, whatever it says.
       expect(liveLines()).toEqual([]);
-      expect(screen.queryByRole("heading", { name: "It's a match" })).toBeNull();
+      expect(screen.queryByRole("heading", { name: "Well, hello!" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Undo your last decision" })).toBeNull();
       expect(sent.reads()).toBe(2);
       // The new day goes on as it would have.
@@ -1305,7 +1310,7 @@ describe("a queue left open past midnight", () => {
     });
     await show();
     await press("Like");
-    await press("Go to the conversation");
+    await press("Say hello");
     await act(async () => blurQueue());
     now.mockReturnValue(AFTER_MIDNIGHT);
     await appBecomes("active");
@@ -1582,7 +1587,7 @@ describe("reading on past the last card (ADR-062 §1)", () => {
 
   it.each([
     ["Back to people", false],
-    ["Go to the conversation", true],
+    ["Say hello", true],
   ] as const)(
     "reads the next cards only once the match in front of them is closed: %s",
     async (button, away) => {
@@ -1594,7 +1599,7 @@ describe("reading on past the last card (ADR-062 §1)", () => {
       );
       await show();
       await press("Like");
-      expect(heading("It's a match")).toBeTruthy();
+      expect(heading("Well, hello!")).toBeTruthy();
       expect(screen.queryByText("Loading…")).toBeNull();
       expect(sent.reads()).toBe(1);
       await press(button);
@@ -1849,7 +1854,7 @@ describe("the your-turn limit (ADR-062 §5)", () => {
     await press("Like");
     expect(screen.getByText(WAITING(8))).toBeTruthy();
     expect(heading("Henna, 31")).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "It's a match" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Well, hello!" })).toBeNull();
     await press("Later");
     expect(sent.decisions()).toEqual([`${DAY}/1 like`, `${DAY}/1 skip`]);
   });
@@ -2031,21 +2036,22 @@ describe("where the decision buttons sit (#82)", () => {
     await settle();
   };
 
-  it("places Pass at the left and Like at the right for the right hand, the default, with the fish and Later above at the right", async () => {
+  it("places Pass at the left and Like at the right for the right hand, the default, Later after them, with the fish above at the right", async () => {
     await placed(null);
-    expect(controls()).toEqual(["Send a flower", "Later", "Pass", "Like"]);
+    expect(controls()).toEqual(["Send a flower", "Pass", "Like", "Later"]);
     expect(column()).toBeNull();
     expect(onTheHandsSide()).toMatch(/\bjustify-end\b/);
     expect(onTheHandsSide()).not.toMatch(/\bflex-row-reverse\b/);
-    expect(inRow("Later")).toBe(true);
+    expect(inRow("Send a flower")).toBe(true);
+    expect(inRow("Later")).toBe(false);
     await press("Pass");
     // Undo stays in the header, above the card, as before.
     expect(controls()).toEqual([
       "Undo your last decision",
       "Send a flower",
-      "Later",
       "Pass",
       "Like",
+      "Later",
     ]);
     expect(inColumn("Undo your last decision")).toBe(false);
     noProblems();
@@ -2071,7 +2077,7 @@ describe("where the decision buttons sit (#82)", () => {
       await press("Pass");
       const undo = screen.getByRole("button", { name: "Undo your last decision" });
       expect(within(undo).queryByText("Undo") !== null).toBe(worded);
-      expect(undo.props.className).toMatch(worded ? /\bpx-5\b/ : /(^| )p-2( |$)/);
+      expect(undo.props.className).toMatch(worded ? /\bpx-6\b/ : /(^| )p-2( |$)/);
       expect(inColumn("Undo your last decision")).toBe(false);
       noProblems();
       await press("Undo your last decision");
@@ -2088,17 +2094,16 @@ describe("where the decision buttons sit (#82)", () => {
     expect(within(undo).getByText("Undo")).toBeTruthy();
   });
 
-  it("mirrors them for the left hand: Like at the left, Pass at the right, the fish and Later on the left", async () => {
+  it("mirrors them for the left hand: Later at the left, then Like, Pass at the right, the fish on the left", async () => {
     await placed({ hand: "left" });
     expect(controls()).toEqual(["Send a flower", "Later", "Like", "Pass"]);
     expect(onTheHandsSide()).toMatch(/\bjustify-end\b/);
     expect(onTheHandsSide()).toMatch(/\bflex-row-reverse\b/);
-    expect(inRow("Later")).toBe(true);
-    // Each keeps its own shape: Like the pill, Pass the rectangle.
-    expect(screen.getByRole("button", { name: "Like" }).props.className).toMatch(
-      /\brounded-full\b/,
-    );
-    expect(screen.getByRole("button", { name: "Pass" }).props.className).toMatch(/\brounded-md\b/);
+    expect(inRow("Send a flower")).toBe(true);
+    expect(inRow("Later")).toBe(false);
+    // Each keeps its own fill: Like the blue, Pass the card's.
+    expect(discOf("Like")).toMatch(/\bbg-primary\b/);
+    expect(discOf("Pass")).toMatch(/\bbg-card\b/);
     noProblems();
   });
 
@@ -2244,7 +2249,7 @@ describe("where the decision buttons sit (#82)", () => {
       [
         "the right hand",
         { hand: "right", oneHanded: false },
-        ["Send a flower", "Later", "Pass", "Like"],
+        ["Send a flower", "Pass", "Like", "Later"],
       ],
       [
         "the left hand",
@@ -2268,8 +2273,18 @@ describe("where the decision buttons sit (#82)", () => {
         expect(controls()).toEqual(order);
         const like = screen.getByRole("button", { name: "Like" });
         const pass = screen.getByRole("button", { name: "Pass" });
-        expect(like.props.className).toMatch(/\brounded-full\b/);
-        expect(pass.props.className).toMatch(/\brounded-md\b/);
+        if (placement.oneHanded) {
+          expect(like.props.className).toMatch(/\brounded-full\b/);
+          expect(pass.props.className).toMatch(/\brounded-md\b/);
+        } else {
+          for (const [name, fill] of [
+            ["Like", /\bbg-primary\b/],
+            ["Pass", /\bbg-card\b/],
+          ] as const) {
+            expect(discOf(name)).toMatch(/\brounded-full\b/);
+            expect(discOf(name)).toMatch(fill);
+          }
+        }
         expect(within(like).getByText("Like")).toBeTruthy();
         expect(within(pass).getByText("Pass")).toBeTruthy();
         expect(outlines("Like")[0]).toMatch(likeMark);
@@ -2283,25 +2298,33 @@ describe("where the decision buttons sit (#82)", () => {
     );
   });
 
-  it.each([
-    ["the right hand", { hand: "right", oneHanded: false }],
-    ["the left hand", { hand: "left", oneHanded: false }],
-    ["the right hand, one-handed", { hand: "right", oneHanded: true }],
-    ["the left hand, one-handed", { hand: "left", oneHanded: true }],
-  ] as const)(
-    "draws Later as a word for %s: no fill, no outline, no icon, and the full target",
-    async (_place, placement) => {
-      await placed(placement);
+  it.each(["right", "left"] as const)(
+    "draws Later as a word for the %s hand, one-handed: no fill, no outline, no icon, and the full target",
+    async (hand) => {
+      await placed({ hand, oneHanded: true });
       const later = screen.getByRole("button", { name: "Later" });
-      expect(later.props.className).not.toMatch(/\bbg-(primary|secondary)\b|\bborder-input\b/);
+      expect(later.props.className).toMatch(/\bborder-transparent\b/);
+      expect(later.props.className).not.toMatch(/\bbg-(primary|secondary|card)\b/);
       expect(within(later).getByText("Later")).toBeTruthy();
       expect(inside("Later", "RNSVGSvgView")).toEqual([]);
-      expect(later.props.accessibilityRole).toBe("button");
-      expect(later.props.accessibilityLabel).toBe("Later");
       expect(StyleSheet.flatten(later.props.style)).toMatchObject({
         minHeight: TOUCH_TARGET,
         minWidth: TOUCH_TARGET,
       });
+      noProblems();
+    },
+  );
+
+  it.each(["right", "left"] as const)(
+    "draws Later as a round button with a star for the %s hand, not filled as Like is",
+    async (hand) => {
+      await placed({ hand });
+      expect(discOf("Later")).toMatch(/\brounded-full\b.*\bborder-stroke\b/);
+      expect(discOf("Later")).toMatch(/\bbg-card\b/);
+      expect(discOf("Later")).not.toMatch(/\bbg-primary\b/);
+      const [star] = inside("Later", "RNSVGSvgView");
+      expect(star?.props.accessibilityElementsHidden).toBe(true);
+      expect(within(screen.getByRole("button", { name: "Later" })).getByText("Later")).toBeTruthy();
       noProblems();
     },
   );
@@ -2319,13 +2342,19 @@ describe("where the decision buttons sit (#82)", () => {
     },
   );
 
-  it("keeps the mark's size beside the word at the largest text, the buttons' targets with it", async () => {
-    atFontScale(2);
-    await placed({ style: "letters" });
-    expect(inside("Like", "RNSVGSvgView")[0]?.props.width).toBe(20);
-    expect(inside("Pass", "RNSVGSvgView")[0]?.props.width).toBe(20);
-    noProblems();
-  });
+  it.each([
+    ["on the round buttons", {}, 34],
+    ["beside the word, one-handed", { oneHanded: true }, 20],
+  ])(
+    "keeps the mark's size %s at the largest text, the buttons' targets with it",
+    async (_where, placement, size) => {
+      atFontScale(2);
+      await placed({ ...placement, style: "letters" });
+      expect(inside("Like", "RNSVGSvgView")[0]?.props.width).toBe(size);
+      expect(inside("Pass", "RNSVGSvgView")[0]?.props.width).toBe(size);
+      noProblems();
+    },
+  );
 });
 
 describe("the likes left (#524, ADR-036 §6)", () => {
@@ -2471,8 +2500,8 @@ describe("the likes left (#524, ADR-036 §6)", () => {
 
 describe("the fish and the day's likes (#503, the maintainer's of 01/11/2026)", () => {
   const STRANGERS = { day: DAY, entries: [entry(2, "Katja"), entry(4, "Minna")], yourTurn: 0 };
-  const ALL = ["Send a flower", "Later", "Pass", "Like"];
-  const NO_FISH = ["Later", "Pass", "Like"];
+  const ALL = ["Send a flower", "Pass", "Like", "Later"];
+  const NO_FISH = ["Pass", "Like", "Later"];
   /** What the decision bar offers, in the order a screen reader meets it. */
   const bar = () =>
     screen
@@ -3370,7 +3399,8 @@ describe("the buttons floating over the card (#681, the maintainer's of 18/11/20
     },
   );
 
-  it("stands each piece on its own fill, in its own shape", async () => {
+  it("stands each piece of the column on its own fill, in its own shape, one-handed", async () => {
+    store.set(KEY, JSON.stringify({ oneHanded: true }));
     api(undefined, STRANGERS);
     await show();
     for (const [name, shape] of [
@@ -3382,6 +3412,19 @@ describe("the buttons floating over the card (#681, the maintainer's of 18/11/20
       const piece = screen.getByRole("button", { name }).parent;
       expect(piece?.props.className).toMatch(/\bbg-background\b/);
       expect(piece?.props.className).toMatch(shape);
+    }
+  });
+
+  it("stands the flower and each round button's word on the ground's fill, so they read over any photo", async () => {
+    api(undefined, STRANGERS);
+    await show();
+    const flower = screen.getByRole("button", { name: "Send a flower" }).parent;
+    expect(flower?.props.className).toMatch(/\bbg-background\b/);
+    expect(flower?.props.className).toMatch(/\brounded-lg\b/);
+    for (const name of ["Pass", "Like", "Later"]) {
+      const word = within(screen.getByRole("button", { name })).getByText(name).parent;
+      expect(word?.props.className).toMatch(/\bbg-background\b/);
+      expect(word?.props.className).toMatch(/\brounded-full\b/);
     }
   });
 
@@ -3572,10 +3615,10 @@ describe("a card opened from the Later list (#575, ADR-064 §2, #681)", () => {
 
     await press("Like");
 
-    expect(screen.getByRole("heading", { name: "It's a match" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Well, hello!" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Back to people" })).toBeNull();
     // The match's title takes the reader: the way back is a choice beside the conversation.
-    expect(takenTo()).toEqual({ event: "focus", words: ["It's a match"] });
+    expect(takenTo()).toEqual({ event: "focus", words: ["Well, hello!"] });
     const buttons = screen.getAllByRole("button", { name: BACK });
     await act(async () => {
       fireEvent.press(buttons[buttons.length - 1] as never);
@@ -3622,10 +3665,8 @@ describe("a card opened from the Later list (#575, ADR-064 §2, #681)", () => {
   });
 });
 
-// The designers' try (the tech screen's neubrutalism, outside production): a
-// match is a hello, MatchHello, with the same two ways on. Today's look keeps
-// "It's a match", which the tests above hold.
-describe("a match as a hello, in the designers' try", () => {
+// A match is a hello (MatchPop), with two ways on: the conversation and the queue.
+describe("a match as a hello", () => {
   const OWN = "1b1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a02";
   const WAITING = "1b1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a03";
   const matchOn = (position: number) => (call: Call) =>
@@ -3639,7 +3680,6 @@ describe("a match as a hello, in the designers' try", () => {
         })
       : undefined;
   const hidden = { includeHiddenElements: true };
-  beforeEach(() => store.set("kuutti.preference.look", "neubrutalism"));
 
   it("greets instead of naming a match, says what happened, and leads to the conversation", async () => {
     const sent = api(matchOn(1));
@@ -3652,8 +3692,7 @@ describe("a match as a hello, in the designers' try", () => {
     // The two photos are one image, named in words; what is inside it is not walked.
     expect(screen.getByRole("image", { name: "You and Henna" })).toBeTruthy();
     expect(screen.queryByText("Henna")).toBeNull();
-    expect(screen.getByText("Henna", hidden)).toBeTruthy();
-    // The reader's photos could not be read here: the frame keeps its fill, and nothing says so.
+    // The reader's photos could not be read here: the circle keeps its fill, and nothing says so.
     expect(screen.queryByLabelText("You", hidden)).toBeNull();
     // The next card waits behind the hello, as behind a match.
     expect(screen.queryByRole("heading", { name: "Katja, 32" })).toBeNull();
@@ -3775,9 +3814,9 @@ describe("a match as a hello, in the designers' try", () => {
     expect(sent.calls.filter((call) => call.path.startsWith("/photos/"))).toEqual([]);
   });
 
-  /** Every rotation drawn on the screen, as the views carry it now. */
-  const rotations = () => {
-    const found: string[] = [];
+  /** How far each of the two faces stands from where it ends, as the views carry it now. */
+  const apart = () => {
+    const found: number[] = [];
     const walk = (node: unknown): void => {
       if (Array.isArray(node)) {
         node.forEach(walk);
@@ -3786,10 +3825,11 @@ describe("a match as a hello, in the designers' try", () => {
       if (!node || typeof node !== "object") return;
       const { props, children } = node as { props?: { style?: unknown }; children?: unknown };
       const style = StyleSheet.flatten(props?.style as never) as
-        | { transform?: { rotate?: unknown }[] }
+        | { opacity?: unknown; transform?: { translateX?: unknown }[] }
         | undefined;
-      for (const part of style?.transform ?? []) {
-        if (typeof part.rotate === "string") found.push(part.rotate);
+      // A face comes in with an opacity of its own; nothing else that moves sideways does.
+      for (const part of style?.opacity === undefined ? [] : (style?.transform ?? [])) {
+        if (typeof part.translateX === "number") found.push(Math.round(part.translateX));
       }
       walk(children);
     };
@@ -3797,171 +3837,55 @@ describe("a match as a hello, in the designers' try", () => {
     return found;
   };
 
-  it("stands as it ends when reduce motion is on: the slab tilted, the two leaning in", async () => {
+  it("stands as it ends when reduce motion is on: the two together", async () => {
     jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
     api(matchOn(1));
     await show();
     await press("Like");
-    expect(rotations()).toEqual(expect.arrayContaining(["-6deg", "-7deg", "6deg"]));
-    expect(rotations()).not.toContain("0deg");
+    expect(apart()).toEqual([0, 0]);
   });
 
-  it("begins with the two apart and upright when motion is allowed", async () => {
+  it("begins with the two apart when motion is allowed", async () => {
     jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
     api(matchOn(1));
     await show();
     await press("Like");
-    // Within the first moments the two have not begun to lean: they wait 0.18 s.
-    expect(rotations().filter((rotation) => rotation === "0deg")).toHaveLength(2);
-    expect(rotations()).not.toContain("-7deg");
+    // Within the first moments the two have not begun to move: they wait 0.2 s.
+    const [you, them] = apart();
+    expect(you).toBeLessThan(0);
+    expect(them).toBe(-(you as number));
   });
 
-  // Organic Pop's hello is MatchPop: the same words, image and ways on, on a
-  // soft shape instead of a slab.
-  describe("in the Organic Pop try", () => {
-    beforeEach(() => store.set("kuutti.preference.look", "organic"));
-
-    /** The width of every drawing, the hidden too: a shape is as wide as its words. */
-    const drawnWidths = () => {
-      const found: number[] = [];
-      const walk = (node: unknown): void => {
-        if (Array.isArray(node)) {
-          node.forEach(walk);
-          return;
-        }
-        if (!node || typeof node !== "object") return;
-        const { type, props, children } = node as {
-          type?: unknown;
-          props?: { width?: unknown };
-          children?: unknown;
-        };
-        if (type === "RNSVGSvgView" && typeof props?.width === "number") found.push(props.width);
-        walk(children);
-      };
-      walk(screen.toJSON());
-      return found;
-    };
-    /** The headline as wide as `width` points, as the layout measures it on a phone. */
-    const measure = (headline: string, width: number) =>
-      fireEvent(screen.getByRole("heading", { name: headline }), "layout", {
-        nativeEvent: { layout: { x: 0, y: 0, width, height: 80 } },
-      });
-
-    it("widens the shape under the words when they are wider than the room", async () => {
-      api(matchOn(1));
-      await show();
-      await press("Like");
-      expect(drawnWidths()).toContain(408);
-      await measure("Well, hello!", 300);
-      expect(drawnWidths()).toContain(408);
-      await measure("Well, hello!", 400);
-      expect(drawnWidths()).toContain(488);
-      expect(drawnWidths()).not.toContain(408);
-    });
-
-    it("greets with the same words and photos, and leads to the conversation", async () => {
-      api(matchOn(1));
-      await show();
-      await press("Like");
-      expect(heading("Well, hello!")).toBeTruthy();
-      expect(screen.queryByRole("heading", { name: "It's a match" })).toBeNull();
-      expect(
-        screen.getByText("You’ve both said you’d like to get to know each other."),
-      ).toBeTruthy();
-      expect(takenTo()).toEqual({ event: "focus", words: ["Well, hello!"] });
-      expect(screen.getByRole("image", { name: "You and Henna" })).toBeTruthy();
-      expect(screen.queryByText("Henna")).toBeNull();
-      noProblems();
-
-      await press("Say hello");
-      expect(router.push).toHaveBeenCalledWith(`/chats/${CONVERSATION}`);
-    });
-
-    it("leads on with the plain button in high contrast, where the accent is the background", async () => {
-      store.set("kuutti.preference.highContrast", "true");
-      api(matchOn(1));
-      await show();
-      await press("Like");
-      const way = String(screen.getByRole("button", { name: "Say hello" }).props.className).split(
-        " ",
-      );
-      expect(way).toContain("bg-primary");
-      expect(way).not.toContain("bg-accent");
-      noProblems();
-      await press("Say hello");
-      expect(router.push).toHaveBeenCalledWith(`/chats/${CONVERSATION}`);
-    });
-
-    it("leads on with Sini's pill of the accent colour outside high contrast", async () => {
-      api(matchOn(1));
-      await show();
-      await press("Like");
-      const way = String(screen.getByRole("button", { name: "Say hello" }).props.className).split(
-        " ",
-      );
-      expect(way).toContain("bg-accent");
-    });
-
-    it("goes on with the queue from the hello", async () => {
-      const sent = api(matchOn(1));
-      await show();
-      await press("Like");
-      await press("Back to people");
-      expect(heading("Katja, 32")).toBeTruthy();
-      expect(sent.seen()).toEqual([1, 2]);
-    });
-
-    it("stands as it ends when reduce motion is on: the shape upright", async () => {
-      jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
-      api(matchOn(1));
-      await show();
-      await press("Like");
-      expect(rotations()).toContain("0deg");
-      expect(rotations()).not.toContain("-10deg");
-    });
-
-    it("begins with the shape turned when motion is allowed", async () => {
-      jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
-      api(matchOn(1));
-      await show();
-      await press("Like");
-      expect(rotations()).toContain("-10deg");
-    });
+  it("leads on with the plain button in high contrast, where the accent is the background", async () => {
+    store.set("kuutti.preference.highContrast", "true");
+    api(matchOn(1));
+    await show();
+    await press("Like");
+    const way = String(screen.getByRole("button", { name: "Say hello" }).props.className).split(
+      " ",
+    );
+    expect(way).toContain("bg-primary");
+    expect(way).not.toContain("bg-accent");
+    noProblems();
+    await press("Say hello");
+    expect(router.push).toHaveBeenCalledWith(`/chats/${CONVERSATION}`);
   });
 
-  // Glass's and Bold Contrast's hello is MatchPop too, on their own ground: a
-  // frosted pane on bubbles, a block of the accent on one of the flourish; the
-  // greeting in the colour its ground is paired with.
-  describe.each([
-    ["glass", "text-card-foreground"],
-    ["bold", "text-accent-foreground"],
-  ] as const)("in the %s try", (look, ink) => {
-    beforeEach(() => store.set("kuutti.preference.look", look));
-
-    it("greets with the same words and photos in its ground's ink, and leads to the conversation", async () => {
-      api(matchOn(1));
-      await show();
-      await press("Like");
-      expect(String(heading("Well, hello!").props.className).split(" ")).toContain(ink);
-      expect(
-        screen.getByText("You’ve both said you’d like to get to know each other."),
-      ).toBeTruthy();
-      expect(takenTo()).toEqual({ event: "focus", words: ["Well, hello!"] });
-      expect(screen.getByRole("image", { name: "You and Henna" })).toBeTruthy();
-      noProblems();
-
-      await press("Say hello");
-      expect(router.push).toHaveBeenCalledWith(`/chats/${CONVERSATION}`);
-    });
+  it("leads on with Sini's pill of the accent colour outside high contrast", async () => {
+    api(matchOn(1));
+    await show();
+    await press("Like");
+    const way = String(screen.getByRole("button", { name: "Say hello" }).props.className).split(
+      " ",
+    );
+    expect(way).toContain("bg-accent");
+    expect(way).not.toContain("bg-primary");
   });
 });
 
-// Kumpa, the look a phone starts in since the HS design (20/11/2026): the card
-// is a poster and Pass, Like and Later are round buttons with their words under
-// them, in today's order and with today's outcomes.
-describe("in the Kumpa look", () => {
-  beforeEach(() => store.set("kuutti.preference.look", "kumpa"));
-
+// Kumpa since the HS design (20/11/2026): the card is a poster and Pass, Like
+// and Later are round buttons with their words under them.
+describe("the poster and its round buttons", () => {
   it("shows the poster card with its reason and decides each with a round button", async () => {
     const sent = api();
     await show();

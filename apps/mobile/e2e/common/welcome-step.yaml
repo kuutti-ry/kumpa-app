@@ -1,17 +1,20 @@
-# A new account's first onboarding screen after the bank login, up to a
-# friend's invitation code, which a new account is offered next (#107,
-# ADR-044; #681, ADR-010 §22). The terms come before the bank on a phone that
-# has not recorded them, and bank-login.yaml accepts them there: they land
-# right after the exchange and onboarding starts at the invitation code. On a
-# phone that has, the account still lacks them, and onboarding's welcome step,
-# the same "Accept terms of use" with no step number, asks them: accepted here.
-# Which of the two comes depends on what ran on the phone before, so the step
-# is waited for with the code's, asked as `notVisible`, in half a second, and
-# tapped behind a flag the condition clears (README). Runs after sign-in.yaml.
+# A new account's first onboarding screens after the bank login, up to a
+# friend's invitation code (#107, ADR-044; #681, #863, ADR-010 §23), for
+# somebody who came through "I already have an account" with nothing answered
+# on the phone. The terms come before the bank on a phone that has not recorded
+# them, and bank-login.yaml accepts them there: they land right after the
+# exchange. On a phone that has, the account still lacks them, and onboarding's
+# welcome step, the same "Accept terms of use" with no step number, asks them:
+# accepted here. Which of the two comes depends on what ran on the phone
+# before, so the step is asked as `notVisible`, in half a second, and tapped
+# behind a flag the condition clears (README). Then "Identity verified", which
+# everybody who has not answered the ages reads once a walk, with no line
+# about saved answers, since the phone brought none; then the code's screen.
+# Runs after sign-in.yaml.
 appId: fi.kumpa
 ---
 - extendedWaitUntil:
-    visible: "Accept terms of use|Hyväksy käyttöehdot|Godkänn användarvillkoren|Did a friend invite you\\?|Kutsuiko ystävä sinut\\?|Bjöd en vän in dig\\?"
+    visible: "Accept terms of use|Hyväksy käyttöehdot|Godkänn användarvillkoren|Identity verified|Henkilöllisyys vahvistettu|Identiteten är bekräftad"
     timeout: 15000
 - evalScript: ${output.welcomeStep = true}
 - runFlow:
@@ -32,6 +35,13 @@ appId: fi.kumpa
           centerElement: true
           timeout: 60000
       - tapOn: "Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
+- extendedWaitUntil:
+    visible: "Identity verified|Henkilöllisyys vahvistettu|Identiteten är bekräftad"
+    timeout: 15000
+- assertVisible: "You’re confirmed as an adult\\.|Olet vahvistetusti täysi-ikäinen\\.|Det är bekräftat att du är myndig\\."
+- assertVisible: "Your age is always on your card|Ikäsi on aina kortillasi|Din ålder står alltid på ditt kort"
+- assertNotVisible: "Your answers are saved\\.|Vastauksesi on tallennettu\\.|Dina svar är sparade\\."
+- tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
     visible: "Did a friend invite you\\?|Kutsuiko ystävä sinut\\?|Bjöd en vän in dig\\?"
     timeout: 15000

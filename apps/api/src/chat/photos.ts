@@ -1,5 +1,5 @@
 import { type Queryable, transaction } from "@kuutti/db";
-import { type ChatMessage, messageLength } from "@kuutti/schema";
+import { type ChatMessage, contactDetailsIn, messageLength } from "@kuutti/schema";
 import { advisoryLock } from "../lib/db.ts";
 import { AppError } from "../lib/errors.ts";
 import { matchingConfigNumbers } from "../lib/matching-config.ts";
@@ -12,7 +12,6 @@ import {
   secondsUntil,
   storeMessagePhoto,
 } from "../media/index.ts";
-import { contactDetailsIn } from "../profile/index.ts";
 import {
   type ChatDeps,
   contactDetailsRefused,
