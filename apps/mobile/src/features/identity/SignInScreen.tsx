@@ -30,6 +30,7 @@ import { FirstQuestions } from "./FirstQuestions";
 import {
   answeredAll,
   bindHeldAnswers,
+  consentHeld,
   dropHeldAnswers,
   dropUnboundConsent,
   type HeldAnswers,
@@ -186,10 +187,11 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
   // when the screen has the focus and when the app has it back, and nothing of
   // them shows once they went; this read also removes the old ones. A read
   // only ever clears here, so one that finishes after a removal brings nothing
-  // back.
+  // back. A consent dropped or turned off on the bank's screen goes at once.
   const heldNow = useRef(held);
   heldNow.current = held;
   const recheck = useCallback(() => {
+    if (!consentHeld()) setHeld((now) => now && { ...now, specialCategory: undefined });
     void readHeldAnswers().then((answers) => {
       if (answers !== null || heldNow.current === null) return;
       setHeld(null);
@@ -205,9 +207,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
       if (next === "active") recheck();
       if (next !== "background") return;
       dropUnboundAgreements();
-      if (dropUnboundConsent()) {
-        setHeld((now) => (now === null ? null : { ...now, specialCategory: undefined }));
-      }
+      dropUnboundConsent();
     });
     return () => subscription.remove();
   }, [recheck]);

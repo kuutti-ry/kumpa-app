@@ -1,9 +1,9 @@
 import { CONSENT_VERSIONS } from "@kuutti/i18n";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
 import * as SecureStore from "expo-secure-store";
 import { useEffect } from "react";
-import { AppState, BackHandler, Platform } from "react-native";
+import { AppState, BackHandler, Platform, View } from "react-native";
 import { clearSession, currentSession, markLoginStarted, saveSession } from "@/lib/session";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
 import { deferred } from "@/test/deferred";
@@ -678,6 +678,98 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
     expect(onwardDisabled()).toBe(true);
     // Whom one seeks stays held; the next walk asks the consent with it.
     expect(held()).toMatchObject({ seeks: ["man"] });
+  });
+
+  // The bank's return opens a screen of its own (`/auth`) over the first one,
+  // which stays mounted; the consent is one for both.
+  describe("the consent on the bank's return screen and the one under it", () => {
+    type Refusal = { error?: string; code?: string };
+    const SEEKS = "Who are you looking for?";
+    const both = (refusal: Refusal | null) => (
+      <>
+        <View testID="under">
+          <SignInScreen />
+        </View>
+        {refusal && (
+          <View testID="return">
+            <SignInScreen {...refusal} />
+          </View>
+        )}
+      </>
+    );
+    const on = (id: "under" | "return") => {
+      const of = within(screen.getByTestId(id));
+      const consent = () =>
+        of.getByLabelText("I agree to Kuutti ry processing these sensitive answers");
+      return {
+        /** From the bank's screen back to whom one seeks, past the terms and the postal code. */
+        toSeeks: async () => {
+          await of.findByRole("heading", { name: "Identification" });
+          for (const shown of ["Accept terms of use", "Where do you live?", SEEKS]) {
+            fireEvent.press(of.getByRole("button", { name: "Back" }));
+            await of.findByText(shown);
+          }
+        },
+        consent,
+        agreed: () => consent().props.accessibilityState?.checked,
+        onwardDisabled: () =>
+          of.getByRole("button", { name: "Continue" }).props.accessibilityState?.disabled,
+      };
+    };
+
+    /** All four answered, then the bank, which came back with `refusal` and no session. */
+    async function backFromTheBank(refusal: Refusal) {
+      const view = await renderWithTheme(both(null));
+      await walkTheQuestions();
+      await toTheBrowser();
+      await view.rerender(underProviders(both(refusal)));
+      await within(screen.getByTestId("return")).findByText("Couldn’t sign in");
+      return view;
+    }
+
+    it.each<[string, Refusal]>([
+      ["a refusal", { error: "auth_cancelled" }],
+      ["a code whose exchange failed", { code: CODE }],
+    ])("is off on both once the app was left, after %s", async (_what, refusal) => {
+      serve({ exchange: () => json({ error: { code: "x", message: "x", requestId: "r" } }, 500) });
+      const appState = appStates();
+      await backFromTheBank(refusal);
+      // The keychain can keep the screens waiting for seconds (#867): off before it answers.
+      holdTheQueue();
+      await appState("background");
+      await appState("active");
+      for (const id of ["return", "under"] as const) {
+        await on(id).toSeeks();
+        expect(on(id).agreed()).toBe(false);
+        expect(on(id).onwardDisabled()).toBe(true);
+      }
+    });
+
+    it("stays on for the person who comes back from the bank and never left the app", async () => {
+      serve();
+      const appState = appStates();
+      await backFromTheBank({ error: "auth_cancelled" });
+      // The notifications pulled down over it, and away again.
+      await appState("inactive");
+      await appState("active");
+      await on("return").toSeeks();
+      expect(on("return").agreed()).toBe(true);
+      expect(on("return").onwardDisabled()).toBe(false);
+    });
+
+    it("is off on the screen under it once turned off on the return screen", async () => {
+      serve();
+      const view = await backFromTheBank({ error: "auth_cancelled" });
+      await on("return").toSeeks();
+      // Then straight back to the screen under it, before the keychain has answered either.
+      holdTheQueue();
+      await fireEvent.press(on("return").consent());
+      await view.rerender(underProviders(both(null)));
+      await act(async () => focus());
+      await on("under").toSeeks();
+      expect(on("under").agreed()).toBe(false);
+      expect(on("under").onwardDisabled()).toBe(true);
+    });
   });
 
   describe("shows nothing of answers that went from under the screen", () => {
