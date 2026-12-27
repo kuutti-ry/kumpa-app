@@ -81,7 +81,7 @@ name: At 99 the age window starts at 94 to 99 and neither end can leave the boun
 - assertNotVisible: "Youngest, one year older|Nuorin, vuotta vanhempi|Höj den lägsta åldern med ett år"
 # The oldest, dragged to the screen's left edge, stops at the youngest.
 - swipe:
-    from: "Oldest|Vanhin|Högsta ålder"
+    from: "(Oldest|Vanhin|Högsta ålder)(, \\d+)?"
     direction: LEFT
     duration: 800
 - assertVisible: "94 – 94|94 to 94 years|94–94 vuotta|94 till 94 år"
@@ -90,7 +90,7 @@ name: At 99 the age window starts at 94 to 99 and neither end can leave the boun
 # its edge, so the knob stops a year or two before the scale's end: 98 on an
 # iPhone 17.
 - swipe:
-    from: "Oldest|Vanhin|Högsta ålder"
+    from: "(Oldest|Vanhin|Högsta ålder)(, \\d+)?"
     direction: RIGHT
     duration: 800
 - assertVisible: "94 – 9[789]|94 to 9[789] years|94–9[789] vuotta|94 till 9[789] år"
@@ -98,7 +98,7 @@ name: At 99 the age window starts at 94 to 99 and neither end can leave the boun
 # tenth of the screen leaves it at 20 on an iPhone 17. That neither end
 # leaves 18 and 99 is the component's own test.
 - swipe:
-    from: "Youngest|Nuorin|Lägsta ålder"
+    from: "(Youngest|Nuorin|Lägsta ålder)(, \\d+)?"
     direction: LEFT
     duration: 800
 - assertVisible: "(1[89]|2[01]) – 9[789]|(1[89]|2[01]) to 9[789] years|(1[89]|2[01])–9[789] vuotta|(1[89]|2[01]) till 9[789] år"

@@ -151,11 +151,11 @@ name: A newcomer answers everything before the bank, keeps it over a restart, an
 - assertVisible: "Step 4 of 8|Vaihe 4 / 8|Steg 4 av 8"
 - assertVisible: "18 – 99|18 to 99 years|18–99 vuotta|18 till 99 år"
 - swipe:
-    from: "Oldest|Vanhin|Högsta ålder"
+    from: "(Oldest|Vanhin|Högsta ålder)(, \\d+)?"
     direction: UP
 - assertVisible: "18 – 99|18 to 99 years|18–99 vuotta|18 till 99 år"
 - swipe:
-    from: "Oldest|Vanhin|Högsta ålder"
+    from: "(Oldest|Vanhin|Högsta ålder)(, \\d+)?"
     direction: LEFT
     duration: 800
 - assertNotVisible: "18 – 99|18 to 99 years|18–99 vuotta|18 till 99 år"

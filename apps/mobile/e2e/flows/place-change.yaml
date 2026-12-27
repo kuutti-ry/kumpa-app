@@ -22,7 +22,9 @@ name: The home changes by a new postal code, the card says the name chosen, and 
 - assertVisible: "Others see your town or area by name\\. Your postal code stays private\\.|Muut näkevät vain kaupungin tai alueen nimen, eivät postinumeroasi\\.|Andra ser namnet på din ort eller ditt område, aldrig ditt postnummer\\."
 - assertVisible: "✓ Espoo|✓ Esbo"
 - assertNotVisible: "On your card: .*|Kortillasi: .*|På ditt kort: .*"
-- assertNotVisible: ".*\\d{5}.*"
+# The empty field's own example (#863) is the one five digits on the screen, and
+# not hers: Android gives a field's placeholder to Maestro as a text.
+- assertNotVisible: "(?!(For example|Esimerkiksi|Till exempel) 00530).*\\d{5}.*"
 
 # Her area instead of the town, saved on the tap, and on her card at once. The
 # filled one moves, and that is all the eye has of the save.
@@ -61,7 +63,7 @@ name: The home changes by a new postal code, the card says the name chosen, and 
 - extendedWaitUntil:
     visible: "✓ Tampere|✓ Tammerfors"
     timeout: 15000
-- assertNotVisible: ".*\\d{5}.*"
+- assertNotVisible: "(?!(For example|Esimerkiksi|Till exempel) 00530).*\\d{5}.*"
 - assertNotVisible: "Saved\\.|Tallennettu\\.|Sparat\\."
 - openLink: fi.kumpa://profile/card
 - extendedWaitUntil:

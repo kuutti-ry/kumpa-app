@@ -100,8 +100,8 @@ name: What you seek lists whom, the ages, why and the deal-breakers, and each ch
 - extendedWaitUntil:
     visible: "60 – 72|60 to 72 years|60–72 vuotta|60 till 72 år"
     timeout: 15000
-- assertVisible: "Youngest|Nuorin|Lägsta ålder"
-- assertVisible: "Oldest|Vanhin|Högsta ålder"
+- assertVisible: "(Youngest|Nuorin|Lägsta ålder)(, \\d+)?"
+- assertVisible: "(Oldest|Vanhin|Högsta ålder)(, \\d+)?"
 - assertNotVisible: "Youngest, one year older|Nuorin, vuotta vanhempi|Höj den lägsta åldern med ett år"
 - waitForAnimationToEnd
 - tapOn: "Back to what you seek|Takaisin siihen, mitä etsit|Tillbaka till vad du söker"
