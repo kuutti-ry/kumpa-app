@@ -1,6 +1,5 @@
 import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Backdrop } from "@/components/backdrop";
 import { StepTitle } from "@/components/step-heading";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
@@ -20,7 +19,6 @@ export function ProfileOffer({ onFinish, onLater }: { onFinish: () => void; onLa
   const tap = useHapticTap();
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <Backdrop />
       <ScrollView contentContainerClassName="flex-grow justify-center gap-6 p-6">
         <StepTitle>{t("onboarding.offer.title")}</StepTitle>
         <Text>{t("onboarding.offer.body")}</Text>

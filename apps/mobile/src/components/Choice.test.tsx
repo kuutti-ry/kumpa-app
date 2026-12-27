@@ -1,13 +1,14 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 import type * as React from "react";
-import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
+import { a11yProblems, type HostNode, hiddenNodes, markBefore, pressables } from "@/test/a11y";
 import { hasCutText } from "@/test/layout";
 import { renderWithTheme } from "@/test/render";
 import { Choice } from "./Choice";
 
 // One option of a group (#511), and on a screen that asks one thing a whole-width
 // row (#581): a radio where one answer stands, a checkbox where several can, the
-// chosen one marked in words too, the flag decoration only.
+// chosen one marked by its circle or box and in the words a screen reader hears,
+// the flag decoration only.
 
 const show = (props: Partial<React.ComponentProps<typeof Choice>> = {}) => {
   const onPress = jest.fn();
@@ -36,22 +37,26 @@ describe("Choice", () => {
   it.each([
     ["a radio", false, "radio"],
     ["a checkbox", true, "checkbox"],
-  ])("says as %s whether it is chosen, in its state and in words", async (_what, several, role) => {
-    await show({ several, chosen: true });
-    const chosen = screen.getByRole(role, { name: "✓ Women" });
-    expect(chosen.props.accessibilityState).toMatchObject({ checked: true });
-    expect(screen.getByText("✓ Women")).toBeTruthy();
-    await show({ several, chosen: false });
-    const other = screen.getByRole(role, { name: "Women" });
-    expect(other.props.accessibilityState).toMatchObject({ checked: false });
-    expect(screen.getByText("Women")).toBeTruthy();
-  });
+  ])(
+    "says as %s whether it is chosen, in its state and its name, its drawn words the same",
+    async (_what, several, role) => {
+      await show({ several, chosen: true });
+      const chosen = screen.getByRole(role, { name: "✓ Women" });
+      expect(chosen.props.accessibilityState).toMatchObject({ checked: true });
+      expect(screen.getByText("Women")).toBeTruthy();
+      expect(screen.queryByText(/✓/)).toBeNull();
+      await show({ several, chosen: false });
+      const other = screen.getByRole(role, { name: "Women" });
+      expect(other.props.accessibilityState).toMatchObject({ checked: false });
+      expect(screen.getByText("Women")).toBeTruthy();
+    },
+  );
 
   it("is filled when chosen and outlined when not: more than the mark tells them apart", async () => {
     await show({ chosen: true });
     expect(screen.getByRole("radio").props.className).toMatch(/\bbg-primary\b/);
     await show({ chosen: false });
-    expect(screen.getByRole("radio").props.className).toMatch(/\bborder-input\b/);
+    expect(screen.getByRole("radio").props.className).toMatch(/(^| )bg-card( |$)/);
     expect(screen.getByRole("radio").props.className).not.toMatch(/\bbg-primary\b/);
   });
 
@@ -71,14 +76,37 @@ describe("Choice", () => {
 
   it("draws a flag before the text and leaves it out of the name", async () => {
     await show({ label: "Svenska", flag: "🇸🇪", chosen: true });
-    expect(screen.getByText("🇸🇪 ✓ Svenska")).toBeTruthy();
+    expect(screen.getByText("🇸🇪 Svenska")).toBeTruthy();
     expect(screen.getByRole("radio", { name: "✓ Svenska" })).toBeTruthy();
   });
 
   it("says its spoken words in place of marks, and draws the marks", async () => {
     await show({ label: "✕ and ○", spoken: "Cross and circle", chosen: true });
-    expect(screen.getByText("✓ ✕ and ○")).toBeTruthy();
+    expect(screen.getByText("✕ and ○")).toBeTruthy();
     expect(screen.getByRole("radio", { name: "✓ Cross and circle" })).toBeTruthy();
+  });
+
+  // The mark says what kind of question it answers (#863), and is never read.
+  it.each([
+    ["one answer", false, false],
+    ["one answer, this one chosen", false, true],
+    ["several", true, false],
+    ["several, this one among them", true, true],
+  ])("draws a mark before its words where %s can stand", async (_what, several, chosen) => {
+    await show({ several, chosen });
+    const tree = screen.toJSON() as HostNode;
+    expect(markBefore(tree, "Women")).toBe(true);
+    expect(hiddenNodes(tree)).toHaveLength(1);
+  });
+
+  it("keeps the tick in the words and draws no mark where it is compact, beside the sign-in lock", async () => {
+    await show({ compact: true, chosen: true, label: "Suomi", flag: "🇫🇮" });
+    expect(screen.getByText("🇫🇮 ✓ Suomi")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "✓ Suomi" })).toBeTruthy();
+    expect(hiddenNodes(screen.toJSON() as HostNode)).toEqual([]);
+    await show({ compact: true, chosen: false, label: "English" });
+    expect(screen.getByText("English")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "English" })).toBeTruthy();
   });
 
   it("has the 44 pt target, and no line count or fixed height to cut a long line", async () => {

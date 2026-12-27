@@ -53,7 +53,7 @@ Apple's notes carry the steps (the notes' other parts: `docs/vendors/app-store.m
 What the checks of 2026-11-18 and 2026-12-09 found, and the forms must keep true:
 
 - **The reset's hour.** The reset is scheduled for 02:17 Helsinki time (`demo-reset.yml`, ADR-018). GitHub started it between 08:39 and 10:00 Helsinki time on the four mornings of 15 to 18 November 2026, and between 02:40 and 03:12 on the eight nights of 2 to 9 December. Apple's notes say "every night at 02:17 Finnish time (about 4:15 pm Pacific)", and that a person signed out then signs in again; Google's entries say that the account is restored every night.
-- **The wrench.** A staging build shows a wrench on the home screen, which opens the technical screen: the API's state, the build's version, a test error, the designers' switch between styles (#408). The notes describe it, since nothing in a build may be hidden from a reviewer (Apple's guideline 2.5.19). The production build has none.
+- **No wrench.** No build has the wrench or the technical screen behind it any more (#861), so a set of notes written for a build from 0.156.0 on says nothing of them; the notes of an older staging build still describe them, since nothing in a build may be hidden from a reviewer (Apple's guideline 2.5.19).
 - **The bank's confirm page** did not appear in two recorded sign-ins, hence "if" in step 4.
 - **A member stands where the last person left them.** After a sign-in as any test user, what was decided, written or changed there stays until the next reset; a deleted account is refused until then.
 - **`DEMOUSER1` is a member (#560).** Apple's notes say "A second member: DEMOUSER1 at Nordea is Onni.", and Google's second entry is "Second member". A change to either text while a review runs is the maintainer's word: it changes a record under review (`asc review details-update`), and Google reviews a changed page again.
@@ -76,7 +76,6 @@ What the notes add in front of the steps. The lock is named, with where it is an
 Google's entries hold 500 characters each, so the same in fewer words. The wording and the place of the password in each form are the maintainer's.
 
 - **Apple may read the lock as a demo mode** (guideline 2.1(a)), which wants its approval before a submission. Asking is the maintainer's (#560).
-- **A production build has no wrench**, so the notes' paragraph on it goes with the staging build.
 - **Production's JavaScript meets staging's API.** A reviewer's phone runs the tag's JavaScript against `main`'s API (ADR-081, Consequences). A merge that removes, renames or retypes what the production build reads, or adds a value to an enum it reads, breaks the review while staging's own build, updated with the merge, still works. So the walk of step 3 is on the production build, before sending and again after any change of a contract on `main` while a review runs.
 - **Tries are counted.** Production allows ten a minute from an address, and past them the app says "Too many tries. Wait a minute and try again."
 

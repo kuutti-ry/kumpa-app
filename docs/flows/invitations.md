@@ -93,7 +93,7 @@ flowchart TB
   subgraph app["The app"]
     s21["Keeps the link's code on the phone and opens at home"]
     s24(["Onboarding goes on to its next step without a code"])
-    s25["Asks Did a friend invite you? once, right after the bank login, with what the code earns, the field, a code that came by itself already in it, and Skip"]
+    s25["Asks Did a friend invite you? once, on the first walk after the bank login, with what the code earns, the field, a code that came by itself already in it, and Skip"]
     s28(["Says: You’ve reached today’s limit. Try again after midnight."])
     s30(["Says this account cannot use an invitation code"])
     s32["Says: That code does not work. Check it and try again."]
@@ -112,7 +112,7 @@ flowchart TB
   end
   subgraph other["The other person"]
     s16{"The friend taps the link: does the phone hand it to Kumpa?"}
-    s22["Gets the app if the phone has none, and signs in with the bank"]
+    s22["Gets the app if the phone has none, answers onboarding's questions and signs in with the bank"]
     s26{"Uses a code, typed or already in the field, or skips?"}
   end
   s16 -->|"yes"| s21
@@ -148,10 +148,10 @@ flowchart TB
 19. An Android phone goes to Play, the code with it as the install referrer, which Kumpa asks Play for once, when the code's field first shows (25); or to kumpa.fi while the listing is not out. Then 22.
 20. Anything else goes to kumpa.fi, whose page has both stores. Then 22.
 21. Kumpa keeps the link's code on the phone and opens at home. It keeps one code, the newest link's, and only what reads as a code: a link with anything else opens home with nothing kept. Nothing is looked up or sent, and no code is used by a tap on a link. The code waits on the phone, across the bank login and onboarding, until it is used or refused (30, 32, 34). A friend who has not signed in: 22. One who has: 23, the next time onboarding's step or Invitations opens.
-22. The friend gets the app if the phone has none, answers the first questions, accepts the terms and signs in with their bank ([Signing in](sign-in.md), [Onboarding](onboarding.md)).
+22. The friend gets the app if the phone has none, answers onboarding's questions, picks their photos, accepts the terms and signs in with their bank ([Signing in](sign-in.md), [Onboarding](onboarding.md)).
 23. Onboarding asks the API whether the friend may still use a code: their profile and onboarding are not complete, their identity has never had an account deleted, they have used no code before, and they have given the current terms and privacy consents. Yes: 25. No, or the question could not be answered: 24.
-24. Onboarding goes on to its next step, what the card shows of the home or the ages, without asking for a code. The flow ends here for the friend.
-25. Onboarding asks "Did a friend invite you?" once, as its first step after the bank login, with what the code earns them while `invitation_reward` gives the friend a flower ("The code earns you … once your profile is complete."), the field "Invitation code", "Use the code" and "Skip"; it has no step number, as no step after the bank has. A code the phone kept from the link (21), or on an Android phone the one Play says the install came with, asked once, is already in the field in its two groups, unless the friend typed first; it is theirs to send, change or clear. The same field stays in Settings' Invitations, under "Have an invitation code?", for as long as step 23's answer is yes, so a friend who skipped, or got the code later, uses it there, and the steps from 26 on are the same.
+24. Onboarding goes on to its next step, the photos or whatever is still open, without asking for a code. The flow ends here for the friend.
+25. Onboarding asks "Did a friend invite you?" once, on the friend's first walk after the bank login, after "Identity verified" and what the card shows of the home, with what the code earns them while `invitation_reward` gives the friend a flower ("The code earns you … once your profile is complete."), the field "Invitation code", which shows the code's shape while it is empty, "Use the code" and "Skip"; it has no step number, as no step after the bank has. A code the phone kept from the link (21), or on an Android phone the one Play says the install came with, asked once, is already in the field in its two groups, unless the friend typed first; it is theirs to send, change or clear. The same field stays in Settings' Invitations, under "Have an invitation code?", for as long as step 23's answer is yes, so a friend who skipped, or got the code later, uses it there, and the steps from 26 on are the same.
 26. The friend types the code, or leaves the one already in the field, or chooses "Skip". "Use the code" stays dimmed until what is in the field reads as a code (upper or lower case, with or without spaces and the hyphen, O read as zero, I and L as one), so a slip spends no try. Chooses "Use the code": 27. Skips: 24, and a code the phone kept stays for Settings.
 27. The API counts the friend's tries of the Finnish day: every code typed counts, whatever the answer. Within `invitation_tries_per_day`: 29. Otherwise: 28.
 28. The app says "You’ve reached today’s limit. Try again after midnight." The flow ends here for today; a code the phone kept stays.
@@ -235,3 +235,4 @@ flowchart TB
 - 2026-11-17 (#184, PR #723): on a phone that has Kumpa the link opens it, and its code waits in the code's field; on Android the code comes with an install from the link too. Nothing uses it but the friend's own tap.
 - 2026-11-19 (#681): the name and the other first questions move before the bank login, so the code step is onboarding's first after the bank and goes on to what the card shows of the home or the ages.
 - 2026-12-25 (#55): the code screen explains when to save the code, and both friends see their rewards as flowers.
+- 2026-12-26 (#863): everything is asked before the bank login, so the code step comes on the first walk after it, behind "Identity verified" and what the card shows of the home, and the photos follow it; the field shows the code's shape while it is empty.

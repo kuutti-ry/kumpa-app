@@ -1,6 +1,5 @@
 import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Backdrop } from "@/components/backdrop";
 import { LanguageChoices } from "@/components/LanguageChoices";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
@@ -14,7 +13,7 @@ import { ReviewNotice } from "./review/ReviewNotice";
  * Kumpa is and why it asks for a bank ID, that it is for adults, and that the
  * answers stay on the phone until there is an account, with one button to
  * start. No legal text. Somebody with an account goes past the questions by
- * the quieter button. While answers wait on the phone (within their hour),
+ * the quieter button. While answers wait on the phone (within their thirty days),
  * the button goes on from them, and Start over removes them, for the next
  * person on a shared phone too.
  *
@@ -42,7 +41,6 @@ export function Intro({
   };
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <Backdrop />
       <ScrollView contentContainerClassName="flex-grow gap-6 p-6">
         <ReviewNotice />
         {/* In the flow, never over the words: at the largest text the title would run under it. */}

@@ -48,7 +48,6 @@ import LicenseTextsRoute from "../app/settings/licenses/texts";
 import SupportRoute from "../app/settings/support";
 import StarredRoute from "../app/stars/index";
 import KumpaRoute from "../app/stars/kumpa";
-import TechRoute from "../app/tech";
 
 // The route files of app/ (rules/layout.md: routes only, thin): each renders
 // its slice's screen and hands it the route's params, with the defaults a
@@ -165,7 +164,6 @@ jest.mock("@/features/settings", () => {
     ScreenReaderHint: probe("ScreenReaderHint"),
     SettingsScreen: probe("SettingsScreen"),
     SupportScreen: probe("SupportScreen"),
-    TechConfigScreen: probe("TechConfigScreen"),
   };
 });
 
@@ -218,7 +216,6 @@ describe("the screens without params", () => {
     ["/settings/support", SupportRoute, "SupportScreen"],
     ["/stars", StarredRoute, "StarredScreen"],
     ["/stars/kumpa", KumpaRoute, "KumpaScreen"],
-    ["/tech", TechRoute, "TechConfigScreen"],
   ] as const)("%s renders its screen, with nothing to hand it", async (_path, Route, name) => {
     await render(<Route />);
     expect(propsOf(name)).toEqual({});

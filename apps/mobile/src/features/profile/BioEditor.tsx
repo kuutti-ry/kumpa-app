@@ -17,17 +17,21 @@ import { presetKey } from "./keys";
 export function BioEditor({
   draft,
   update,
+  untitled = false,
 }: {
   draft: Pick<ProfileUpdate, "bio" | "bioPreset">;
   update: (patch: Partial<Pick<ProfileUpdate, "bio" | "bioPreset">>) => void;
+  /** Its screen's own title names it, so the field's name is not written over it again. */
+  untitled?: boolean;
 }) {
   const { t } = useT();
   const tap = useHapticTap();
   return (
     <View className="gap-2">
-      <Text variant="small">{t("profile.bio.label")}</Text>
+      {!untitled && <Text variant="small">{t("profile.bio.label")}</Text>}
       <Input
         accessibilityLabel={t("profile.bio.label")}
+        placeholder={t("profile.bio.placeholder")}
         value={draft.bio ?? ""}
         maxLength={BIO_MAX}
         multiline

@@ -36,7 +36,6 @@ export type PreferenceKey =
   | "settingsOpen"
   | "invitationCode"
   | "referrerRead"
-  | "look"
   | "laterOrder";
 
 const storageKey = (key: PreferenceKey): string => `kuutti.preference.${key}`;

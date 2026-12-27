@@ -1,34 +1,34 @@
-# A newcomer's way into Kumpa (#681, ADR-010 §22; #146, ADR-010 §9 to §13,
-# #581), one question per screen, the question the screen's heading with no
-# greeting over it, every answer a button. The first screen says what Kumpa
-# is, with no legal text, and Get started opens the four questions before the
-# bank, counted "Step 1 of 4" to "Step 4 of 4": the name; the gender, and the
-# label only after non-binary; whom one seeks, which waits for the article 9
-# consent on the same screen; the home as a postal code. The answers stay on
-# the phone: the app is closed after whom one seeks and the first screen
-# offers to continue at whom one seeks, its choice kept and its consent asked
-# again, since the consent is held for this run alone (ADR-010 §22). Then the
-# terms, with the line on why the login comes now, and Identification, then
-# the bank, which saves the answers and records the terms, so no welcome step
-# comes and no question answered before the bank is asked again. After it,
-# nothing is numbered: a friend's invitation code, offered once and skipped
-# (#107); what the card shows of the home (#514); the ages as two steppers
-# around the person's own age; the intent on its whole-width rows, where the
-# app is closed again and opens at the intent (#219), the invitation code not
-# offered again; three photos on the step's own grid; the celebration of
-# Kumpa's look, "Profile ready!" (#738); and the offer of a fuller profile,
-# once, declined with Not now. Otto (26) is registered and
-# never onboarded after `pnpm demo:reset`, so one run per reset; the photos
-# are of Onni's roll in the release of pictures, the three his own story does
-# not use (#560), which the local check queues, so home says the profile
-# still lacks something.
+# A newcomer's way into Kumpa (#863, ADR-010 §23; #681, #146, #581):
+# everything is asked before the bank, one screen at a time, and kept on the
+# phone. The first screen says what Kumpa is, with no legal text, and Get
+# started opens the eight steps the app cannot do without, counted "Step 1 of
+# 8" to "Step 8 of 8": the name, where a text with a way to reach the person
+# is refused at the screen (#47); the gender, and the label only after
+# non-binary; whom one seeks, which waits for the article 9 consent on the
+# same screen; the ages on one track with two knobs, which a drag along the
+# track moves and a finger going across it does not; what one is here for; the
+# relationship structure and the height, each passed with Ask me later; the
+# home as a postal code. Then the offer to finish the profile, taken: nine
+# screens nobody has to answer, counted "About you 1 of 9", passed but for the
+# star sign; two photos, picked and kept on the phone with nothing sent. The
+# app is closed there and opened again: the first screen offers to continue,
+# and the walk stands at the photos with both still there. Then one's own
+# words, two screens, passed; the terms, which ask the consent for sensitive
+# answers again, since it is held for one run of the app alone; and
+# Identification and the bank, which saves it all. After the bank nothing is
+# asked twice: Identity verified, once; what the card shows of the home
+# (#514); a friend's invitation code, skipped (#107); the photos going up; the
+# celebration, "Profile ready!" (#738); and home, with no second offer of a
+# fuller profile. Otto (26) is registered and never onboarded after
+# `pnpm demo:reset`, so one run per reset; the photos are of Onni's roll in
+# the release of pictures, two his own story does not use (#560), which the
+# local check queues, so home says the profile still lacks something.
 appId: fi.kumpa
-name: A newcomer answers four questions before the bank, keeps them over a restart, and is taken through the rest one question per screen
+name: A newcomer answers everything before the bank, keeps it over a restart, and arrives at a finished profile
 ---
 - addMedia:
     - ../media/faces/onni/6.jpg
     - ../media/faces/onni/7.jpg
-    - ../media/faces/onni/8.jpg
 - runFlow: ../common/open-app.yaml
 - runFlow: ../common/sign-out.yaml
 
@@ -39,9 +39,9 @@ name: A newcomer answers four questions before the bank, keeps them over a resta
 - assertNotVisible: "Read the Terms of Use|Lue käyttöehdot|Läs användarvillkoren"
 - assertNotVisible: "Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
 - assertVisible: "I already have an account|Minulla on jo tili|Jag har redan ett konto"
-# Answers an earlier run left on this phone, within their hour, are offered
-# to be continued: started over. Asked as `notVisible`, in half a second,
-# and tapped behind a flag the condition clears (README).
+# Answers an earlier run left on this phone, within their thirty days, are
+# offered to be continued: started over. Asked as `notVisible`, in half a
+# second, and tapped behind a flag the condition clears (README).
 - evalScript: ${output.heldBefore = true}
 - runFlow:
     when:
@@ -59,45 +59,58 @@ name: A newcomer answers four questions before the bank, keeps them over a resta
     commands:
       - tapOn: "Get started|Aloita|Kom igång"
 
-# 1 of 4: the name, typed, never the bank's.
+# 1 of 8: the name, typed, never the bank's.
 - extendedWaitUntil:
     visible: "What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?"
     timeout: 15000
-- assertVisible: "Step 1 of 4|Vaihe 1 / 4|Steg 1 av 4"
-# The field, below its name drawn over it (#581); an empty field has no text to match.
+- assertVisible: "Step 1 of 8|Vaihe 1 / 8|Steg 1 av 8"
+- assertVisible: "Always on your card|Aina kortillasi|Alltid på ditt kort"
+# The field, below its name drawn over it (#581); an empty field's example is no text to match.
 - tapOn:
     below: "Name on your card|Nimi kortillasi|Namn på ditt kort"
+# A way to reach the person is refused at the screen, by the rule the API
+# holds too (#47): the words say why, and the walk stays on its step.
+- inputText: "a@example.org"
+- tapOn: "What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?"
+- tapOn: "Continue|Jatka|Fortsätt"
+- extendedWaitUntil:
+    visible: "Remove any e-mail addresses.*|Poista tekstistä sähköpostiosoite.*|Ta bort e-postadresser.*"
+    timeout: 15000
+- assertVisible: "Step 1 of 8|Vaihe 1 / 8|Steg 1 av 8"
+- tapOn:
+    below: "Name on your card|Nimi kortillasi|Namn på ditt kort"
+- eraseText: 20
 - inputText: "Otto"
 # A tap on the question, which is no button, closes the keyboard (README, the keyboard).
 - tapOn: "What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?"
 - tapOn: "Continue|Jatka|Fortsätt"
 
-# 2 of 4: the gender; non-binary opens the label, still step 2, and it can be skipped.
+# 2 of 8: the gender; non-binary opens the label, still step 2, and it can be skipped.
 - extendedWaitUntil:
     visible: "How do you describe yourself\\?|Miten kuvailet itseäsi\\?|Hur beskriver du dig själv\\?"
     timeout: 15000
-- assertVisible: "Step 2 of 4|Vaihe 2 / 4|Steg 2 av 4"
+- assertVisible: "Step 2 of 8|Vaihe 2 / 8|Steg 2 av 8"
 - assertVisible: "You choose what appears on your card\\. This information doesn’t come from your bank\\.|Valitset itse, mitä kortillasi näkyy\\. Tieto ei tule pankilta\\.|Du väljer själv vad som ska stå på kortet\\. Uppgiften kommer inte från banken\\."
 - tapOn: "Non-binary|Muunsukupuolinen|Icke-binär"
+- scrollUntilVisible:
+    element: "Continue|Jatka|Fortsätt"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
 - tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
     visible: "Would you like to describe your gender in more detail\\?|Haluatko kuvailla sukupuoltasi tarkemmin\\?|Vill du beskriva din könsidentitet med ett ord\\?"
     timeout: 15000
-- assertVisible: "Step 2 of 4|Vaihe 2 / 4|Steg 2 av 4"
+- assertVisible: "Step 2 of 8|Vaihe 2 / 8|Steg 2 av 8"
 - assertVisible: "Shown on your card, never used for matching\\.|Sana näkyy kortillasi\\. Se ei vaikuta seuranhakuun\\.|Ditt svar syns på kortet men används aldrig för matchning\\."
-# Under its seven whole-width rows (#581), near the screen's bottom edge.
-- scrollUntilVisible:
-    element: "Skip|Ohita|Hoppa över"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
+# Beside the arrow, over the question.
 - tapOn: "Skip|Ohita|Hoppa över"
 
-# 3 of 4: whom one seeks; nothing moves on before the article 9 consent on this screen.
+# 3 of 8: whom one seeks; nothing moves on before the article 9 consent on this screen.
 - extendedWaitUntil:
     visible: "Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?"
     timeout: 15000
-- assertVisible: "Step 3 of 4|Vaihe 3 / 4|Steg 3 av 4"
+- assertVisible: "Step 3 of 8|Vaihe 3 / 8|Steg 3 av 8"
 - assertVisible: "You’ll only see people of the genders you choose\\. Your card is only shown to people looking for someone of your gender\\.|Näet vain niitä, joiden sukupuolen olet valinnut\\. Sinut näkevät vain ne, jotka ovat valinneet sinun sukupuolesi\\.|Du ser bara personer av de kön du valt\\. Du visas bara för personer som söker någon av ditt kön\\."
 - tapOn: "Anyone|Ketä tahansa|Vem som helst"
 - scrollUntilVisible:
@@ -124,15 +137,183 @@ name: A newcomer answers four questions before the bank, keeps them over a resta
     direction: DOWN
     centerElement: true
     timeout: 60000
+- assertVisible: "Never shown to anyone\\. Only used for matching\\.|Ei näytetä kenellekään\\. Käytetään vain yhdistämiseen\\.|Visas aldrig för någon\\. Används bara för matchning\\."
 - tapOn: "Continue|Jatka|Fortsätt"
 
-# 4 of 4: the home. Closed here and opened again: the first screen offers to
-# continue, and the questions open at whom one seeks, its choice kept and the
-# consent asked again, since the consent is held for this run alone, the
-# person's at the phone (ADR-010 §22); then the home.
+# 4 of 8: the ages, on one track with a knob at each end, from 18 to 99 until
+# they are moved. The range as it stands is drawn over the track, and said in
+# words: Maestro reads the one on Android and the other on iOS. A finger that
+# goes across the track is the page's scroll and moves neither knob; one that
+# goes along it takes the knob it started on.
+- extendedWaitUntil:
+    visible: "What age range\\?|Minkä ikäisiä\\?|Vilka åldrar\\?"
+    timeout: 15000
+- assertVisible: "Step 4 of 8|Vaihe 4 / 8|Steg 4 av 8"
+- assertVisible: "18 – 99|18 to 99 years|18–99 vuotta|18 till 99 år"
+- swipe:
+    from: "Oldest|Vanhin|Högsta ålder"
+    direction: UP
+- assertVisible: "18 – 99|18 to 99 years|18–99 vuotta|18 till 99 år"
+- swipe:
+    from: "Oldest|Vanhin|Högsta ålder"
+    direction: LEFT
+    duration: 800
+- assertNotVisible: "18 – 99|18 to 99 years|18–99 vuotta|18 till 99 år"
+- assertVisible: "18 – \\d\\d|18 to \\d\\d years|18–\\d\\d vuotta|18 till \\d\\d år"
+- tapOn: "Continue|Jatka|Fortsätt"
+
+# 5 of 8: what one is here for, on whole-width rows; a chosen row's name carries the tick.
+- extendedWaitUntil:
+    visible: "What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?"
+    timeout: 15000
+- assertVisible: "Step 5 of 8|Vaihe 5 / 8|Steg 5 av 8"
+- assertVisible: "You're shown only to people who want the same thing\\.|Sinut näkevät vain ne, jotka etsivät samaa kuin sinä\\.|Du visas bara för dem som vill samma sak\\."
+- tapOn: "Something long-term|Jotain pitkäaikaista|Något långvarigt"
+- assertVisible: "✓ Something long-term|✓ Jotain pitkäaikaista|✓ Något långvarigt"
+- scrollUntilVisible:
+    element: "Continue|Jatka|Fortsätt"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- tapOn: "Continue|Jatka|Fortsätt"
+
+# 6 and 7 of 8: the relationship structure and the height, which nobody has
+# to answer: Ask me later, beside the arrow, leaves each as it was.
+- extendedWaitUntil:
+    visible: "Relationship structure|Suhteen muoto|Relationsform"
+    timeout: 15000
+- assertVisible: "Step 6 of 8|Vaihe 6 / 8|Steg 6 av 8"
+- assertVisible: "If you skip a question, it won’t appear on your card\\.|Kortillasi näkyvät vain ne tiedot, jotka itse annat\\.|Bara frågor du själv svarar på kan synas på kortet\\."
+- tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+- extendedWaitUntil:
+    visible: "Step 7 of 8|Vaihe 7 / 8|Steg 7 av 8"
+    timeout: 15000
+- assertVisible: "Height|Pituus|Längd"
+- tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+
+# 8 of 8: the home. Typed into a number field nothing focuses by itself, the
+# area chosen from the list under it. A row's label says the digits one at a
+# time, so a row is found by its name (ADR-061 §1).
 - extendedWaitUntil:
     visible: "Where do you live\\?|Missä asut\\?|Var bor du\\?"
     timeout: 15000
+- assertVisible: "Step 8 of 8|Vaihe 8 / 8|Steg 8 av 8"
+- assertVisible: "Kumpa uses your postal code to work out how far away people live\\. Others see your town or area by name\\. Your postal code stays private\\.|Kumpa arvioi etäisyydet postinumeron perusteella\\. Muut näkevät vain kaupungin tai alueen nimen\\.|Kumpa använder ditt postnummer för att beräkna avståndet till andra\\. De ser namnet på din ort eller ditt område, aldrig ditt postnummer\\."
+- tapOn:
+    below: "Postal code|Postinumero|Postnummer"
+- inputText: "00530"
+- tapOn: "Where do you live\\?|Missä asut\\?|Var bor du\\?"
+- tapOn: ".*(Kallio|Berghäll).*"
+
+# The offer to finish the profile, with no number: taken. Not now would go
+# straight to the photos.
+- extendedWaitUntil:
+    visible: "Finish your profile|Viimeistele profiilisi|Gör klart din profil"
+    timeout: 15000
+- assertNotVisible: "Step \\d+ of \\d+|Vaihe \\d+ / \\d+|Steg \\d+ av \\d+"
+- assertVisible: "A fuller profile helps Kumpa suggest people to meet\\..*|Mitä enemmän kerrot itsestäsi, sitä paremmin ehdotukset sopivat sinulle\\..*|Ju mer du berättar, desto bättre blir förslagen\\..*"
+- assertVisible: "Not now|Ei nyt|Inte nu"
+- tapOn: "Finish my profile|Viimeistele profiilini|Gör klart min profil"
+
+# About you, nine screens nobody has to answer, each passed by Ask me later:
+# religion, the parties, the lifestyle, kids, education, work, languages and
+# hobbies.
+- extendedWaitUntil:
+    visible: "About you 1 of 9|Sinusta 1 / 9|Om dig 1 av 9"
+    timeout: 15000
+- assertVisible: "Religion|Uskonto"
+- tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+- extendedWaitUntil:
+    visible: "About you 2 of 9|Sinusta 2 / 9|Om dig 2 av 9"
+    timeout: 15000
+- assertVisible: "Parties you could vote for|Puolueet, joita voisit äänestää|Partier du kan tänka dig att rösta på"
+- tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+- extendedWaitUntil:
+    visible: "About you 3 of 9|Sinusta 3 / 9|Om dig 3 av 9"
+    timeout: 15000
+- assertVisible: "Lifestyle|Elämäntavat|Livsstil"
+- tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+- extendedWaitUntil:
+    visible: "About you 4 of 9|Sinusta 4 / 9|Om dig 4 av 9"
+    timeout: 15000
+- assertVisible: "Kids|Lapset|Barn"
+- tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+- extendedWaitUntil:
+    visible: "About you 5 of 9|Sinusta 5 / 9|Om dig 5 av 9"
+    timeout: 15000
+- assertVisible: "Education|Koulutus|Utbildning"
+- tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+- extendedWaitUntil:
+    visible: "About you 6 of 9|Sinusta 6 / 9|Om dig 6 av 9"
+    timeout: 15000
+- assertVisible: "Work|Työ|Arbete"
+- tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+- extendedWaitUntil:
+    visible: "About you 7 of 9|Sinusta 7 / 9|Om dig 7 av 9"
+    timeout: 15000
+- assertVisible: "Languages|Kielet|Språk"
+- tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+- extendedWaitUntil:
+    visible: "About you 8 of 9|Sinusta 8 / 9|Om dig 8 av 9"
+    timeout: 15000
+- assertVisible: "Hobbies|Harrastukset|Hobbyer"
+- tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+# The ninth is answered: one star sign, a round mark on each since one alone
+# can stand, and under them the box that says the card shows it, ticked.
+- extendedWaitUntil:
+    visible: "About you 9 of 9|Sinusta 9 / 9|Om dig 9 av 9"
+    timeout: 15000
+- assertVisible: "Star sign|Horoskooppimerkki|Stjärntecken"
+- scrollUntilVisible:
+    element: "Leo|Leijona|Lejonet"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- tapOn: "Leo|Leijona|Lejonet"
+# Twelve answers are chips, and a chip says it is chosen by its state (README).
+- assertVisible:
+    text: "Leo|Leijona|Lejonet"
+    selected: true
+- scrollUntilVisible:
+    element: "Save and continue|Tallenna ja jatka|Spara och fortsätt"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- assertVisible: "Show on my card.*|Näytä kortillani.*|Visa på mitt kort.*"
+- tapOn: "Save and continue|Tallenna ja jatka|Spara och fortsätt"
+
+# Two photos, with no number: picked through the system picker one at a time,
+# which takes several and so waits for its Done (#681), checked and resized on
+# the phone, and kept there. Each is known by the button that takes it off the
+# list; Continue waits for two.
+- extendedWaitUntil:
+    visible: "Two photos of you|Kaksi kuvaa sinusta|Två bilder på dig"
+    timeout: 15000
+- assertNotVisible: "About you \\d+ of \\d+|Sinusta \\d+ / \\d+|Om dig \\d+ av \\d+"
+- assertVisible: "A photo that shows your face helps people notice your profile\\.|Kasvokuva auttaa muita huomaamaan profiilisi\\.|När ditt ansikte syns på bilden är det lättare att lägga märke till din profil\\."
+- assertVisible:
+    text: "Continue|Jatka|Fortsätt"
+    enabled: false
+- runFlow:
+    file: ../common/pick-photo.yaml
+    env:
+      INDEX: 0
+      MANY: true
+      LANDED: "Remove photo 1|Poista kuva 1|Ta bort foto 1"
+- assertVisible:
+    text: "Continue|Jatka|Fortsätt"
+    enabled: false
+- runFlow:
+    file: ../common/pick-photo.yaml
+    env:
+      INDEX: 1
+      MANY: true
+      LANDED: "Remove photo 2|Poista kuva 2|Ta bort foto 2"
+- assertVisible: "Main photo|Pääkuva|Huvudfoto"
+- assertVisible: "Make photo 2 the main photo|Aseta kuva 2 pääkuvaksi|Gör foto 2 till huvudfoto"
+
+# Closed here and opened again: the first screen offers to continue, and the
+# walk stands where it was, at the photos, both still on the phone.
 - stopApp
 - runFlow: ../common/open-app.yaml
 - extendedWaitUntil:
@@ -142,63 +323,62 @@ name: A newcomer answers four questions before the bank, keeps them over a resta
 - assertVisible: "I already have an account|Minulla on jo tili|Jag har redan ett konto"
 - tapOn: "Continue where you left off|Jatka siitä, mihin jäit|Fortsätt där du slutade"
 - extendedWaitUntil:
-    visible: "Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?"
+    visible: "Two photos of you|Kaksi kuvaa sinusta|Två bilder på dig"
     timeout: 15000
-- assertVisible: "Step 3 of 4|Vaihe 3 / 4|Steg 3 av 4"
-- assertVisible: "✓ Anyone|✓ Ketä tahansa|✓ Vem som helst"
+- assertVisible: "Remove photo 1|Poista kuva 1|Ta bort foto 1"
+- assertVisible: "Remove photo 2|Poista kuva 2|Ta bort foto 2"
 - scrollUntilVisible:
-    element: "I agree to Kuutti ry processing these sensitive answers|Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja|Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna"
+    element: "Continue|Jatka|Fortsätt"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- assertVisible:
+- assertVisible: "A new photo is checked before anyone else sees it\\.|Uusi kuva tarkistetaan, ennen kuin kukaan muu näkee sen\\.|Nya foton granskas innan andra får se dem\\."
+- tapOn:
     text: "Continue|Jatka|Fortsätt"
+    enabled: true
+
+# One's own words, two screens, both passed: the questions and the bio.
+- extendedWaitUntil:
+    visible: "Your words 1 of 2|Omin sanoin 1 / 2|Med egna ord 1 av 2"
+    timeout: 15000
+- assertVisible: "Questions|Kysymykset|Frågor"
+- tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+- extendedWaitUntil:
+    visible: "Your words 2 of 2|Omin sanoin 2 / 2|Med egna ord 2 av 2"
+    timeout: 15000
+- tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+
+# The terms, opening on why the login comes now, the rules in one line and the
+# two texts as links. The consent for sensitive answers was given in another
+# run of the app, which kept the answers and not the consent: it is asked
+# again here, and the button waits for it.
+- extendedWaitUntil:
+    visible: "Accept terms of use|Hyväksy käyttöehdot|Godkänn användarvillkoren"
+    timeout: 15000
+- assertVisible: "To save your answers, accept the terms and verify your identity with your bank\\..*|Vastauksesi tallentuvat, kun luot tilin\\..*|Skapa ett konto för att spara dina svar\\..*"
+- assertVisible: "Be respectful\\..*|Kohtele muita kunnioittavasti\\..*|Visa hänsyn\\..*"
+- scrollUntilVisible:
+    element: "Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- assertVisible: "Kumpa didn’t keep your agreement while the app was closed, so it asks again here\\.|Kumpa ei säilyttänyt suostumustasi, kun sovellus oli suljettuna, joten se kysytään tässä uudelleen\\.|Kumpa sparade inte ditt samtycke medan appen var stängd, så frågan ställs här på nytt\\."
+- assertVisible:
+    text: "Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
     enabled: false
 - tapOn:
     text: "0|(I agree to Kuutti ry processing these sensitive answers|Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja|Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna), off"
     rightOf: "I agree to Kuutti ry processing these sensitive answers|Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja|Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna"
 - extendedWaitUntil:
     visible:
-      text: "Continue|Jatka|Fortsätt"
+      text: "Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
       enabled: true
     timeout: 15000
-- scrollUntilVisible:
-    element: "Continue|Jatka|Fortsätt"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
-- tapOn: "Continue|Jatka|Fortsätt"
-- extendedWaitUntil:
-    visible: "Where do you live\\?|Missä asut\\?|Var bor du\\?"
-    timeout: 15000
-- assertVisible: "Step 4 of 4|Vaihe 4 / 4|Steg 4 av 4"
-- assertNotVisible: "Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?"
-# Both sentences here, where the digits are first asked for; Home keeps the second alone (#581).
-- assertVisible: "Kumpa uses your postal code to work out how far away people live\\. Others see your town or area by name\\. Your postal code stays private\\.|Kumpa arvioi etäisyydet postinumeron perusteella\\. Muut näkevät vain kaupungin tai alueen nimen\\.|Kumpa använder ditt postnummer för att beräkna avståndet till andra\\. De ser namnet på din ort eller ditt område, aldrig ditt postnummer\\."
-# Typed into a number field nothing focuses by itself, the area chosen from
-# the list under it. A row's label says the digits one at a time, so a row is
-# found by its name (ADR-061 §1).
-- tapOn:
-    below: "Postal code|Postinumero|Postnummer"
-- inputText: "00530"
-- tapOn: "Where do you live\\?|Missä asut\\?|Var bor du\\?"
-- tapOn: ".*(Kallio|Berghäll).*"
-
-# The terms, opening on why the login comes now, the rules in one line and the
-# two texts as links; then Identification, which says what Kumpa keeps.
-- extendedWaitUntil:
-    visible: "Accept terms of use|Hyväksy käyttöehdot|Godkänn användarvillkoren"
-    timeout: 15000
-- assertVisible: "To save your answers, accept the terms and verify your identity with your bank\\..*|Vastauksesi tallentuvat, kun luot tilin\\..*|Skapa ett konto för att spara dina svar\\..*"
-- assertVisible: "Be respectful\\..*|Kohtele muita kunnioittavasti\\..*|Visa hänsyn\\..*"
-- assertNotVisible: "Step \\d+ of \\d+|Vaihe \\d+ / \\d+|Steg \\d+ av \\d+"
 - scrollUntilVisible:
     element: "Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- assertVisible: "Read the Terms of Use|Lue käyttöehdot|Läs användarvillkoren"
-- assertVisible: "Read the Privacy Notice|Lue tietosuojaseloste|Läs dataskyddsmeddelandet"
 - tapOn: "Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
 - extendedWaitUntil:
     visible: "Identification|Tunnistautuminen|Identifiering"
@@ -212,146 +392,52 @@ name: A newcomer answers four questions before the bank, keeps them over a resta
       PERSONA: Otto Ahonen
       KEEP_BANK_PAGE: "true"
 
-# After the bank the terms are recorded, so no welcome step comes; a friend's
-# invitation code, offered once and counting no step, is skipped (#107; using
-# one is the API's test).
+# After the bank the terms are recorded and the answers saved, so nothing
+# answered before it is asked again. First, once: Identity verified, with the
+# line that the answers are saved and that the card always shows the age.
 - extendedWaitUntil:
-    visible: "Did a friend invite you\\?|Kutsuiko ystävä sinut\\?|Bjöd en vän in dig\\?"
+    visible: "Identity verified|Henkilöllisyys vahvistettu|Identiteten är bekräftad"
     timeout: 30000
 - assertNotVisible: "Accept terms of use|Hyväksy käyttöehdot|Godkänn användarvillkoren"
-- assertNotVisible: "Step \\d+ of \\d+|Vaihe \\d+ / \\d+|Steg \\d+ av \\d+"
-- tapOn: "Skip|Ohita|Hoppa över"
+- assertVisible: "You’re confirmed as an adult\\.|Olet vahvistetusti täysi-ikäinen\\.|Det är bekräftat att du är myndig\\."
+- assertVisible: "Your answers are saved\\.|Vastauksesi on tallennettu\\.|Dina svar är sparade\\."
+- assertVisible: "Your age is always on your card|Ikäsi on aina kortillasi|Din ålder står alltid på ditt kort"
+- tapOn: "Continue|Jatka|Fortsätt"
 
-# The four answers were saved, so no question before the bank comes again:
-# what the card shows of the home is next. Kallio is large enough to keep, so
-# the card may show it or the town, and the filled one says which it will,
-# with no line to say it again (ADR-061 §3, #581).
+# What the card shows of the home, which the phone's own list could not say
+# before the bank. Kallio is large enough to keep, so the card may show it or
+# the town, and the filled one says which it will (ADR-061 §3, #581).
 - extendedWaitUntil:
     visible: "What should your card show\\?|Mitä haluat näyttää kortillasi\\?|Vad ska ditt kort visa\\?"
     timeout: 15000
 - assertNotVisible: "What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?"
-- assertNotVisible: "Step \\d+ of \\d+|Vaihe \\d+ / \\d+|Steg \\d+ av \\d+"
 - assertVisible: "✓ Helsinki|✓ Helsingfors"
-- assertNotVisible: "On your card: .*|Kortillasi: .*|På ditt kort: .*"
 - tapOn: "Kallio|Berghäll"
 - extendedWaitUntil:
     visible: "✓ Kallio|✓ Berghäll"
     timeout: 15000
-- assertVisible: "Helsinki|Helsingfors"
 - tapOn: "Continue|Jatka|Fortsätt"
 
-# The ages start five years either side of 26 and move by buttons.
+# A friend's invitation code, offered once, is skipped (#107; using one is the API's test).
 - extendedWaitUntil:
-    visible: "What age range\\?|Minkä ikäisiä\\?|Vilka åldrar\\?"
-    timeout: 15000
-- assertVisible: "21"
-- assertVisible: "31"
-- tapOn: "Oldest, one year older|Vanhin, vuotta vanhempi|Höj den högsta åldern med ett år"
-- tapOn: "Oldest, one year older|Vanhin, vuotta vanhempi|Höj den högsta åldern med ett år"
-- assertVisible: "33"
-- tapOn: "Continue|Jatka|Fortsätt"
+    visible: "Did a friend invite you\\?|Kutsuiko ystävä sinut\\?|Bjöd en vän in dig\\?"
+    timeout: 30000
+- tapOn: "Skip|Ohita|Hoppa över"
 
-# The intent. Closed here and opened again: the screen's memory is gone, the
-# ages were saved on leaving their screen, and the code is not offered again.
-- extendedWaitUntil:
-    visible: "What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?"
-    timeout: 15000
-- stopApp
-- runFlow: ../common/open-app.yaml
-- extendedWaitUntil:
-    visible: "What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?"
-    timeout: 15000
-- assertNotVisible: "What age range\\?|Minkä ikäisiä\\?|Vilka åldrar\\?"
-- assertNotVisible: "Did a friend invite you\\?|Kutsuiko ystävä sinut\\?|Bjöd en vän in dig\\?"
-- assertVisible: "You're shown only to people who want the same thing\\.|Sinut näkevät vain ne, jotka etsivät samaa kuin sinä\\.|Du visas bara för dem som vill samma sak\\."
-# A whole-width row, whose name carries the tick (#581).
-- tapOn: "Something long-term|Jotain pitkäaikaista|Något långvarigt"
-- assertVisible: "✓ Something long-term|✓ Jotain pitkäaikaista|✓ Något långvarigt"
-- tapOn: "Continue|Jatka|Fortsätt"
-
-# The photos: the step is the grid itself, under its heading and the reason,
-# with no press before it and no screen of its own (#581). Three photos,
-# through the system picker one at a time, which takes several and so waits
-# for its Done (#681); Continue ends the step, and takes two.
-- extendedWaitUntil:
-    visible: "Two photos of you|Kaksi kuvaa sinusta|Två bilder på dig"
-    timeout: 15000
-- assertNotVisible: "Step \\d+ of \\d+|Vaihe \\d+ / \\d+|Steg \\d+ av \\d+"
-- assertVisible: "A photo that shows your face helps people notice your profile\\.|Kasvokuva auttaa muita huomaamaan profiilisi\\.|När ditt ansikte syns på bilden är det lättare att lägga märke till din profil\\."
-- assertNotVisible: "Your photos|Kuvasi|Dina foton|Add photos|Lisää kuvia|Lägg till bilder|Done|Valmis|Klar"
-# Add a photo opens once the list is read.
-- extendedWaitUntil:
-    visible:
-      text: "Add a photo|Lisää kuva|Lägg till ett foto"
-      enabled: true
-    timeout: 15000
-- assertVisible:
-    text: "Continue|Jatka|Fortsätt"
-    enabled: false
-# Each photo known by its tile: below the limit the count is heard, not drawn (#581).
-- runFlow:
-    file: ../common/pick-photo.yaml
-    env:
-      INDEX: 0
-      MANY: true
-      LANDED: "Open photo 1|Avaa kuva 1|Öppna foto 1"
-- assertVisible:
-    text: "Continue|Jatka|Fortsätt"
-    enabled: false
-- runFlow:
-    file: ../common/pick-photo.yaml
-    env:
-      INDEX: 1
-      MANY: true
-      LANDED: "Open photo 2|Avaa kuva 2|Öppna foto 2"
-- extendedWaitUntil:
-    visible:
-      text: "Continue|Jatka|Fortsätt"
-      enabled: true
-    timeout: 15000
-- runFlow:
-    file: ../common/pick-photo.yaml
-    env:
-      INDEX: 2
-      MANY: true
-      LANDED: "Open photo 3|Avaa kuva 3|Öppna foto 3"
-- assertNotVisible: "3 photos, at most 6|3 kuvaa, enintään 6|3 foton, högst 6"
-# A photo seen full size and back reads the status again, and two photos answer
-# the step to the API: only Continue moves on.
-- tapOn: "Open photo 1|Avaa kuva 1|Öppna foto 1"
-- extendedWaitUntil:
-    visible: "Back to your photos|Takaisin kuviisi|Tillbaka till dina foton"
-    timeout: 15000
-- tapOn: "Back to your photos|Takaisin kuviisi|Tillbaka till dina foton"
-- extendedWaitUntil:
-    visible: "Two photos of you|Kaksi kuvaa sinusta|Två bilder på dig"
-    timeout: 15000
-- scrollUntilVisible:
-    element: "Continue|Jatka|Fortsätt"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
-- tapOn: "Continue|Jatka|Fortsätt"
-
-# The walk ends on the celebration in Kumpa's look, which every phone starts
-# in (#738): the headline, the first photo, one line, and the button onward.
+# The two photos go up through the API in the meantime: "Saving your photos"
+# stands only while they do, so it may be gone before it is looked for. No
+# question comes after it, since nothing is missing: the walk ends on the
+# celebration in Kumpa's look (#738), the headline, the first photo, one line
+# and the button onward.
 - extendedWaitUntil:
     visible: "Profile ready!|Profiili valmis!|Profilen klar!"
-    timeout: 15000
+    timeout: 90000
+- assertNotVisible: "Two photos of you|Kaksi kuvaa sinusta|Två bilder på dig"
 - assertVisible: "Nicely done\\. That was the hard part\\.|Hienoa, nyt työläin osuus on ohi\\.|Snyggt jobbat\\. Nu är det svåraste gjort\\."
 - tapOn: "Continue|Jatka|Fortsätt"
 
-# The offer of a fuller profile, once and with a way to go on (#681): no bio
-# and no question is a step any more.
-- extendedWaitUntil:
-    visible: "Finish your profile|Viimeistele profiilisi|Gör klart din profil"
-    timeout: 15000
-- assertVisible: "A fuller profile helps Kumpa suggest people to meet\\..*|Mitä enemmän kerrot itsestäsi, sitä paremmin ehdotukset sopivat sinulle\\..*|Ju mer du berättar, desto bättre blir förslagen\\..*"
-- assertVisible: "Finish my profile|Viimeistele profiilini|Gör klart min profil"
-- assertNotVisible: "A few words|Muutama sana|Några ord"
-- tapOn: "Not now|Ei nyt|Inte nu"
-
-# Home. The one pond's counter; the photos wait in the local queue, so
+# Home. The offer of a fuller profile was made before the bank, so it is not
+# made again. The one pond's counter; the photos wait in the local queue, so
 # matching waits for them, and nothing else is missing.
 - extendedWaitUntil:
     visible: "People on Kumpa|Ihmiset Kumpa-sovelluksessa|Människor på Kumpa"

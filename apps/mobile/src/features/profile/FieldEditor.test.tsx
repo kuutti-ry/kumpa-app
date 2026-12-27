@@ -7,7 +7,7 @@ import {
   ProfileUpdate,
   UNIVERSITIES,
 } from "@kuutti/schema";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
 import fc from "fast-check";
 import { useState } from "react";
@@ -73,10 +73,25 @@ const show = (field: ProfileFieldKey, initial: ProfileFields = {}, hidden?: Hidd
   renderWithTheme(<Harness field={field} initial={initial} hidden={hidden} />);
 const showAlone = (field: ProfileFieldKey, initial: ProfileFields = {}, hidden?: HiddenField[]) =>
   renderWithTheme(<Harness field={field} initial={initial} hidden={hidden} alone />);
+/** The checkboxes that are answers: every one but the card's own, "Show on my card: …" (#863). */
+const answerBoxes = () =>
+  screen
+    .queryAllByRole("checkbox")
+    .filter((node) => !String(node.props.accessibilityLabel).startsWith("Show on my card:"));
+/** The shapes drawn on a chip before its glyph and words: its mark. */
+const marks = (name: string) =>
+  screen
+    .getByRole("button", { name })
+    .queryAll((node) => /^RNSVG(Circle|Rect|Path)$/.test(String(node.type)))
+    .map((node) => [node.type, node.props.d ?? node.props.r ?? node.props.width]);
+/** A screen reader running: a number is a minus and a plus, not a slider (`usePlainButtons`, #861). */
+const reader = (on: boolean) =>
+  (AccessibilityInfo.isScreenReaderEnabled as jest.Mock).mockResolvedValue(on);
 const chosen = (name: string) =>
   screen.getByRole("button", { name }).props.accessibilityState?.selected;
 
 beforeEach(() => {
+  reader(false);
   fields = {};
   hiddenFields = undefined;
   patches = [];
@@ -94,36 +109,42 @@ describe("FieldEditor: a setting", () => {
   });
 });
 
-describe("FieldEditor: what the card shows (#515)", () => {
-  const HIDE_SMOKING = "Hide from your card: Smoking";
-  const SHOW_SMOKING = "Show on your card: Smoking";
+describe("FieldEditor: what the card shows (#515, #863)", () => {
+  const SMOKING = "Show on my card: Smoking";
   const USED = "Hidden from your card. Still used for matching.";
   const NOT_USED = "Hidden from your card.";
+  const NEVER = "Never on your card. Only used for matching.";
+  const WORDS = "Show on my card";
+  const box = (name: string) => screen.getByRole("checkbox", { name });
+  const ticked = (name: string) => box(name).props.accessibilityState?.checked;
 
   afterEach(() => jest.restoreAllMocks());
 
-  it("offers nothing on an unanswered field", async () => {
+  it("offers a ticked box on an unanswered field: an answer would show", async () => {
     await show("smoking");
-    expect(screen.queryByRole("button", { name: HIDE_SMOKING })).toBeNull();
+    expect(ticked(SMOKING)).toBe(true);
+    expect(screen.getByText(WORDS)).toBeTruthy();
     expect(screen.queryByText(USED)).toBeNull();
   });
 
-  it("offers Hide once there is an answer, with no line under the title", async () => {
+  it("keeps the box ticked once there is an answer, with no line under it and no Hide button", async () => {
     await show("smoking");
     await fireEvent.press(screen.getByRole("button", { name: "Never" }));
-    expect(screen.getByRole("button", { name: HIDE_SMOKING })).toBeTruthy();
-    expect(screen.getByText("Hide")).toBeTruthy();
+    expect(ticked(SMOKING)).toBe(true);
     expect(screen.queryByText(USED)).toBeNull();
+    expect(screen.queryByText("Hide")).toBeNull();
+    expect(screen.queryByRole("button", { name: /your card/ })).toBeNull();
   });
 
-  it("hides the answer and keeps it, says what that means, and turns into Show", async () => {
+  it("hides the answer and keeps it, and says what that means, with the box unticked", async () => {
     const said = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
     await show("smoking", { smoking: "never" });
-    await fireEvent.press(screen.getByRole("button", { name: HIDE_SMOKING }));
+    await fireEvent.press(box(SMOKING));
     expect(hiddenFields).toEqual(["smoking"]);
     expect(fields).toEqual({ smoking: "never" });
+    expect(ticked(SMOKING)).toBe(false);
     expect(screen.getByText(USED)).toBeTruthy();
-    expect(screen.getByText("Show")).toBeTruthy();
+    expect(screen.getByText(WORDS)).toBeTruthy();
     expect(chosen("Never")).toBe(true);
     expect(said).toHaveBeenCalledWith(USED);
   });
@@ -131,11 +152,22 @@ describe("FieldEditor: what the card shows (#515)", () => {
   it("shows a hidden answer again, the rest of the set as it was", async () => {
     const said = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
     await show("smoking", { smoking: "never" }, ["height", "smoking"]);
-    await fireEvent.press(screen.getByRole("button", { name: SHOW_SMOKING }));
+    expect(ticked(SMOKING)).toBe(false);
+    await fireEvent.press(box(SMOKING));
     expect(hiddenFields).toEqual(["height"]);
-    expect(screen.getByRole("button", { name: HIDE_SMOKING })).toBeTruthy();
+    expect(ticked(SMOKING)).toBe(true);
     expect(screen.queryByText(USED)).toBeNull();
     expect(said).toHaveBeenCalledWith("Back on your card.");
+  });
+
+  it("can be unticked before there is an answer, with nothing said to be hidden until there is", async () => {
+    await show("smoking");
+    await fireEvent.press(box(SMOKING));
+    expect(hiddenFields).toEqual(["smoking"]);
+    expect(ticked(SMOKING)).toBe(false);
+    expect(screen.queryByText(USED)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Never" }));
+    expect(screen.getByText(USED)).toBeTruthy();
   });
 
   it.each([
@@ -163,30 +195,31 @@ describe("FieldEditor: what the card shows (#515)", () => {
     ["drinking", {}],
     ["drugsAttitude", { drugsAttitude: "not_my_thing" }],
   ] as const)(
-    "says %s is never on a card, answered or not, with nothing to hide",
+    "says %s is never on a card, answered or not, with no box to tick",
     async (field, initial) => {
       await show(field, initial);
-      expect(screen.getByText("Never on your card. Only used for matching.")).toBeTruthy();
-      expect(screen.queryByText("Hide")).toBeNull();
+      expect(screen.getByText(NEVER)).toBeTruthy();
+      expect(screen.queryByRole("checkbox")).toBeNull();
+      expect(screen.queryByText(WORDS)).toBeNull();
     },
   );
 
-  it("leaves a setting as it was: no Hide and no line", async () => {
+  it("leaves a setting as it was: no box and no line", async () => {
     await show("hideFromField", { hideFromField: true });
-    expect(screen.queryByText("Hide")).toBeNull();
-    expect(screen.queryByText("Never on your card. Only used for matching.")).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByText(NEVER)).toBeNull();
   });
 
-  it("says a field of study is hidden under the setting, with nothing to press", async () => {
+  it("says a field of study is hidden under the setting, with nothing to tick", async () => {
     await show("field", { field: ["tech"], hideFromField: true });
     expect(screen.getByText(NOT_USED)).toBeTruthy();
-    expect(screen.queryByText("Hide")).toBeNull();
-    expect(screen.queryByText("Show")).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
-  it("offers Hide on a field of study again without the setting", async () => {
+  it("offers the box on a field of study again without the setting", async () => {
     await show("field", { field: ["tech"] });
-    expect(screen.getByText("Hide")).toBeTruthy();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+    expect(screen.getByText(WORDS)).toBeTruthy();
     expect(screen.queryByText(NOT_USED)).toBeNull();
   });
 
@@ -196,29 +229,79 @@ describe("FieldEditor: what the card shows (#515)", () => {
     expect(fields).toEqual({});
     expect(hiddenFields).toEqual(["smoking"]);
     expect(screen.queryByText(USED)).toBeNull();
-    expect(screen.queryByText("Show")).toBeNull();
+    expect(ticked(SMOKING)).toBe(false);
     await fireEvent.press(screen.getByRole("button", { name: "Sometimes" }));
     expect(screen.getByText(USED)).toBeTruthy();
-    expect(screen.getByRole("button", { name: SHOW_SMOKING })).toBeTruthy();
+    expect(ticked(SMOKING)).toBe(false);
   });
 
   it("starts the hidden set from nothing on a draft that has none", async () => {
     await show("height", { height: 171 });
     expect(hiddenFields).toBeUndefined();
-    await fireEvent.press(screen.getByRole("button", { name: "Hide from your card: Height" }));
+    await fireEvent.press(box("Show on my card: Height"));
     expect(hiddenFields).toEqual(["height"]);
   });
 
   it("offers it on a short text too", async () => {
     await show("occupationTitle", { occupationTitle: "Nurse" });
-    expect(screen.getByRole("button", { name: "Hide from your card: Job title" })).toBeTruthy();
+    expect(ticked("Show on my card: Job title")).toBe(true);
   });
 
-  it("is a labelled button with a 44 pt target, in both states", async () => {
+  it("is a labelled checkbox with a 44 pt target, in both states", async () => {
     await show("smoking", { smoking: "never" });
     expect(pressables(screen.toJSON() as HostNode).flatMap((n) => a11yProblems(n))).toEqual([]);
-    await fireEvent.press(screen.getByRole("button", { name: HIDE_SMOKING }));
+    await fireEvent.press(box(SMOKING));
     expect(pressables(screen.toJSON() as HostNode).flatMap((n) => a11yProblems(n))).toEqual([]);
+  });
+
+  it.each([
+    ["fi-FI", "Tupakointi"],
+    ["sv-FI", "Rökning"],
+  ])("names the box by its field in %s, with no English left", async (tag, field) => {
+    (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+    try {
+      await show("smoking", { smoking: "never" }, ["smoking"]);
+      const name = screen.getByRole("checkbox").props.accessibilityLabel;
+      expect(name).toContain(field);
+      expect(name).not.toMatch(/Show on/);
+      expect(screen.queryByText(WORDS)).toBeNull();
+      expect(screen.queryByText(USED)).toBeNull();
+    } finally {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+    }
+  });
+});
+
+describe("FieldEditor: what is drawn round a field (#863)", () => {
+  const icon = (name: string) => screen.queryAllByTestId(name, { includeHiddenElements: true });
+
+  it("has its name over it, and leaves it out where the screen's title asks it", async () => {
+    await show("smoking");
+    expect(screen.getByText("Smoking")).toBeTruthy();
+    expect(icon("field-icon-smoking")).toHaveLength(1);
+    await renderWithTheme(
+      <FieldEditor field="smoking" draft={{ fields: {} }} update={jest.fn()} untitled />,
+    );
+    expect(screen.queryByText("Smoking")).toBeNull();
+    expect(icon("field-icon-smoking")).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Never" })).toBeTruthy();
+  });
+
+  it("shows an example in the job title's empty box", async () => {
+    await show("occupationTitle");
+    expect(screen.getByLabelText("Job title").props.placeholder).toBe("For example nurse");
+  });
+
+  it("draws a mark on every chip, a circle for one answer and a box for several", async () => {
+    await show("smoking", { smoking: "never" });
+    const one = marks("Never");
+    const other = marks("Sometimes");
+    await show("pets", { pets: ["dog"] });
+    const box = marks("Dog");
+    const empty = marks("Cat");
+    // Four different drawings: the kind of question and whether it is chosen.
+    expect(new Set([one, other, box, empty].map((mark) => JSON.stringify(mark))).size).toBe(4);
+    for (const mark of [one, other, box, empty]) expect(mark).not.toEqual([]);
   });
 });
 
@@ -272,10 +355,12 @@ describe("FieldEditor: what its screen asks, a short list (#581)", () => {
       "Quitting",
       "Vaping",
     ]);
-    expect(screen.getByText("✓ Never")).toBeTruthy();
-    // The answers are no chips beside it, and the title's Hide stays a button.
+    // The tick is in the name alone; what is drawn is the filled circle and the word (#863).
+    expect(screen.getByText("Never")).toBeTruthy();
+    expect(screen.queryByText("✓ Never")).toBeNull();
+    // The answers are no chips beside it, and what the card shows is a box of its own.
     expect(screen.queryByRole("button", { name: /Never/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "Hide from your card: Smoking" })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Show on my card: Smoking" })).toBeTruthy();
     expect(pressables(screen.toJSON() as HostNode).flatMap((n) => a11yProblems(n))).toEqual([]);
   });
 
@@ -307,7 +392,7 @@ describe("FieldEditor: what its screen asks, a short list (#581)", () => {
     await showAlone("pets");
     expect(screen.queryByRole("radio")).toBeNull();
     expect(radioGroups()).toEqual([]);
-    expect(screen.getAllByRole("checkbox")).toHaveLength(5);
+    expect(answerBoxes()).toHaveLength(5);
     await fireEvent.press(checkbox("Dog"));
     await fireEvent.press(checkbox("Cat"));
     expect(fields).toEqual({ pets: ["dog", "cat"] });
@@ -375,7 +460,7 @@ describe("FieldEditor: what its screen asks, a short list (#581)", () => {
     async (_what, key, word) => {
       await showAlone(key);
       expect(screen.queryByRole("radio")).toBeNull();
-      expect(screen.queryByRole("checkbox")).toBeNull();
+      expect(answerBoxes()).toEqual([]);
       expect(radioGroups()).toEqual([]);
       expect(screen.getByRole("button", { name: word })).toBeTruthy();
     },
@@ -387,7 +472,7 @@ describe("FieldEditor: what its screen asks, a short list (#581)", () => {
     expect(screen.getByRole("button", { name: "Finnish" })).toBeTruthy();
     await showAlone("hobbies");
     expect(screen.getByRole("button", { name: "Yoga" })).toBeTruthy();
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(answerBoxes()).toEqual([]);
   });
 
   it("keeps chips for one field of a section's several, however short its list", async () => {
@@ -399,7 +484,7 @@ describe("FieldEditor: what its screen asks, a short list (#581)", () => {
 
   it("leaves a number, a short text and a setting as they are", async () => {
     await showAlone("height", { height: 170 } as ProfileFields);
-    expect(screen.getByRole("button", { name: "One more" })).toBeTruthy();
+    expect(screen.getByRole("adjustable", { name: "Height" })).toBeTruthy();
     await showAlone("occupationTitle");
     expect(screen.getByLabelText("Job title")).toBeTruthy();
     await showAlone("hideFromField");
@@ -454,13 +539,14 @@ describe("FieldEditor: one hard choice (#542)", () => {
   });
 
   it("still hides and shows, and a hidden answer stays chosen when pressed again", async () => {
+    const box = () => screen.getByRole("checkbox", { name: "Show on my card: Looking for" });
     await show("intent", { intent: "casual" });
-    await fireEvent.press(screen.getByRole("button", { name: "Hide from your card: Looking for" }));
+    await fireEvent.press(box());
     expect(hiddenFields).toEqual(["intent"]);
     await fireEvent.press(screen.getByRole("button", { name: CASUAL }));
     expect(fields).toEqual({ intent: "casual" });
     expect(hiddenFields).toEqual(["intent"]);
-    await fireEvent.press(screen.getByRole("button", { name: "Show on your card: Looking for" }));
+    await fireEvent.press(box());
     expect(hiddenFields).toEqual([]);
     expect(fields).toEqual({ intent: "casual" });
   });
@@ -701,7 +787,6 @@ describe("FieldEditor: the school and the guild (#677)", () => {
   const SHS = "Svenska Handelshögskolans Studentkår";
 
   const OTHER = "Other";
-  const HIDE_SCHOOL = "Hide from your card: University";
   const expanded = () =>
     screen.getByRole("button", { name: OTHER }).props.accessibilityState?.expanded;
 
@@ -731,16 +816,10 @@ describe("FieldEditor: the school and the guild (#677)", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Tampere University" }));
     await fireEvent.press(screen.getByRole("button", { name: "University abroad" }));
     expect(fields).toEqual({ university: ["tuni", "abroad"] });
-    // Closed again, what was chosen stays in view, and the rest goes. An answered field has its Hide.
+    // Closed again, what was chosen stays in view, and the rest goes.
     await fireEvent.press(screen.getByRole("button", { name: OTHER }));
     expect(expanded()).toBe(false);
-    expect(buttons()).toEqual([
-      HIDE_SCHOOL,
-      ...SCHOOLS,
-      OTHER,
-      "Tampere University",
-      "University abroad",
-    ]);
+    expect(buttons()).toEqual([...SCHOOLS, OTHER, "Tampere University", "University abroad"]);
     expect(chosen("Tampere University")).toBe(true);
     const found = pressables(screen.toJSON() as HostNode);
     expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
@@ -748,7 +827,7 @@ describe("FieldEditor: the school and the guild (#677)", () => {
 
   it("shows a school elsewhere that is already the answer with Other closed (#863)", async () => {
     await show("university", { university: ["abroad"] });
-    expect(buttons()).toEqual([HIDE_SCHOOL, ...SCHOOLS, OTHER, "University abroad"]);
+    expect(buttons()).toEqual([...SCHOOLS, OTHER, "University abroad"]);
     expect(chosen("University abroad")).toBe(true);
   });
 
@@ -1103,9 +1182,18 @@ describe("FieldEditor: a short text", () => {
   });
 });
 
-describe("FieldEditor: a number", () => {
+describe("FieldEditor: a number, with plain buttons (#861)", () => {
+  beforeEach(() => {
+    reader(true);
+  });
+  const showSteps = async (initial: ProfileFields = {}) => {
+    await show("height", initial);
+    await waitFor(() => expect(screen.getByRole("button", { name: "One more" })).toBeTruthy());
+    expect(screen.queryByRole("adjustable")).toBeNull();
+  };
+
   it("starts unanswered, takes the middle of the range on the first press, then moves by one", async () => {
-    await show("height");
+    await showSteps();
     expect(screen.getByText("No answer yet")).toBeTruthy();
     // No line under the stepper about the range (#287): its ends say where it stops.
     expect(screen.queryByText(/whole number/)).toBeNull();
@@ -1114,27 +1202,27 @@ describe("FieldEditor: a number", () => {
     expect(fields).toEqual({ height: 175 });
     await fireEvent.press(screen.getByRole("button", { name: "One more" }));
     expect(fields).toEqual({ height: 176 });
-    expect(screen.getByText("176 cm")).toBeTruthy();
+    expect(screen.getByText("176\u00a0cm")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Clear the answer" }));
     expect(fields).toEqual({});
   });
 
-  it("has Clear the answer as an outlined button, only with an answer to clear (#581)", async () => {
-    await show("height", { height: 170 } as ProfileFields);
+  it("has every button labelled and a full target, Clear the answer outlined (#581)", async () => {
+    await showSteps({ height: 170 });
     const clear = screen.getByRole("button", { name: "Clear the answer" });
-    expect(clear.props.className).toMatch(/\bborder-input\b/);
+    expect(String(clear.props.className).split(" ")).toContain("border-stroke");
     expect(pressables(screen.toJSON() as HostNode).flatMap((n) => a11yProblems(n))).toEqual([]);
   });
 
   it("names the field once: its own label, not the stepper's again (#238)", async () => {
-    await show("height", { height: 170 } as ProfileFields);
+    await showSteps({ height: 170 });
     expect(screen.getAllByText("Height")).toHaveLength(1);
     // The one kept is the field's own, with its icon, as every other field has it.
     expect(screen.getByTestId("field-icon-height", { includeHiddenElements: true })).toBeTruthy();
   });
 
   it("stops at either end of the range", async () => {
-    await show("height", { height: 260 } as ProfileFields);
+    await showSteps({ height: 260 });
     const up = screen.getByRole("button", { name: "One more" });
     expect(up.props.accessibilityState?.disabled).toBe(true);
     await fireEvent.press(screen.getByRole("button", { name: "One less" }));
@@ -1142,10 +1230,64 @@ describe("FieldEditor: a number", () => {
   });
 
   it("cannot go below the lower end", async () => {
-    await show("height", { height: 90 } as ProfileFields);
+    await showSteps({ height: 90 });
     expect(
       screen.getByRole("button", { name: "One less" }).props.accessibilityState?.disabled,
     ).toBe(true);
+  });
+});
+
+describe("FieldEditor: a number, on a slider (#861)", () => {
+  const knob = () => screen.getByRole("adjustable", { name: "Height" });
+  const step = (actionName: "increment" | "decrement") =>
+    fireEvent(knob(), "accessibilityAction", { nativeEvent: { actionName } });
+
+  it("waits unanswered with its knob in the middle, and says there is no answer", async () => {
+    await show("height");
+    const words = screen.getByText("No answer yet");
+    // A value and no heading: the field's name is the heading of it.
+    expect(words.props.role).toBe("none");
+    expect(knob().props.accessibilityValue).toMatchObject({ min: 90, max: 260, now: 175 });
+    expect(screen.queryByRole("button", { name: "One more" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Clear the answer" })).toBeNull();
+    expect(fields).toEqual({});
+    expect(patches).toEqual([]);
+  });
+
+  it("answers by a step from the middle, writes the answer large, and clears it", async () => {
+    await show("height");
+    await step("increment");
+    expect(fields).toEqual({ height: 176 });
+    expect(screen.getByText("176\u00a0cm")).toBeTruthy();
+    expect(screen.queryByText("No answer yet")).toBeNull();
+    expect(knob().props.accessibilityValue).toMatchObject({ now: 176, text: "176\u00a0cm" });
+    await step("decrement");
+    expect(fields).toEqual({ height: 175 });
+    const clear = screen.getByRole("button", { name: "Clear the answer" });
+    expect(String(clear.props.className).split(" ")).toContain("border-stroke");
+    expect(a11yProblems(clear as unknown as HostNode)).toEqual([]);
+    await fireEvent.press(clear);
+    expect(fields).toEqual({});
+    expect(screen.getByText("No answer yet")).toBeTruthy();
+    expect(knob().props.accessibilityValue).toMatchObject({ now: 175 });
+  });
+
+  it.each([
+    ["the upper", 260, "increment", "decrement", 259],
+    ["the lower", 90, "decrement", "increment", 91],
+  ] as const)("stops at %s end of the range", async (_what, height, out, back, next) => {
+    await show("height", { height });
+    await step(out);
+    expect(patches).toEqual([]);
+    await step(back);
+    expect(fields).toEqual({ height: next });
+  });
+
+  it("writes the range's ends under the track, and the field's name once", async () => {
+    await show("height", { height: 170 });
+    expect(screen.getByText("90\u00a0cm")).toBeTruthy();
+    expect(screen.getByText("260\u00a0cm")).toBeTruthy();
+    expect(screen.getAllByText("Height")).toHaveLength(1);
   });
 });
 

@@ -4,16 +4,18 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useLocales } from "expo-localization";
 import type * as React from "react";
-import { AccessibilityInfo, PixelRatio, Platform, StyleSheet } from "react-native";
+import { AccessibilityInfo, PixelRatio, Platform } from "react-native";
 import { saveSession } from "@/lib/session";
-import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
+import { a11yProblems, type HostNode, pressables, visit } from "@/test/a11y";
+import { deferred } from "@/test/deferred";
 import { FAILED_TO_LOAD } from "@/test/failed";
 import { hasCutText } from "@/test/layout";
 import { renderWithTheme } from "@/test/render";
-import { FakeXhr } from "@/test/xhr";
+import { FakeXhr, partsOf } from "@/test/xhr";
 import { MAX_FONT_SCALE } from "@/theme/a11y";
+import { type HeldAnswers, keepPhoto } from "../held-answers";
 import { defaultAgeWindow, OnboardingScreen } from "./OnboardingScreen";
-import { saveHeldAnswers, takeSavedHome } from "./save-held";
+import { saveHeldAnswers, takeArrival, takeHeldPhotos, takeSavedHome } from "./save-held";
 
 /** The names of the radio groups on the screen, each a plain view that a role query would leave out. */
 const radioGroups = () =>
@@ -36,6 +38,29 @@ const show = (ui: React.ReactElement) =>
     renderWithTheme(ui);
     await settle();
   });
+/** Shows a first walk past "Identity verified", which it reads before anything else (#863). */
+const begin = async () => {
+  await show(<OnboardingScreen />);
+  await pastVerified();
+};
+const pastVerified = async () => {
+  await screen.findByRole("heading", {
+    name: /^(Identity verified|Henkilöllisyys vahvistettu|Identiteten är bekräftad)$/,
+  });
+  await press(screen.getByRole("button", { name: /^(Continue|Jatka|Fortsätt)$/ }));
+  await flush();
+};
+/** Past the celebration a walk that asked something ends on. */
+const pastReady = async () => {
+  await screen.findByRole("heading", { name: /^Prof(ile ready|iili valmis|ilen klar)!$/ });
+  await press(screen.getByRole("button", { name: /^(Continue|Jatka|Fortsätt)$/ }));
+};
+/** As `show`, with the view to take down again: the next run of the app. */
+const renderedBy = async (ui: React.ReactElement) => {
+  const view = await renderWithTheme(ui);
+  await act(() => settle());
+  return view;
+};
 const press = (element: ReturnType<typeof screen.getByRole>) =>
   act(async () => {
     fireEvent.press(element);
@@ -89,6 +114,7 @@ type Profile = {
   bio: string | null;
   bioPreset: string | null;
   fields: Record<string, unknown>;
+  hiddenFields?: string[];
   prompts: { key: string; answer: string }[];
 };
 
@@ -142,8 +168,7 @@ function fakeApi(
   const has = (kind: string, version: string) =>
     server.consents.some((c) => c.kind === kind && c.version === version && !c.withdrawnAt);
   const status = () => {
-    // In the API's order since #681: the questions asked before the bank, then
-    // the terms, then what only an account can have. The words are no step.
+    // A set to the screen, which has an order of its own (#863). The words are no step.
     const missing = [
       ...(server.profile?.displayName ? [] : ["name"]),
       ...(server.gender ? [] : ["gender"]),
@@ -178,7 +203,12 @@ function fakeApi(
   };
   const profileResponse = () => ({
     profile: server.profile
-      ? { ...server.profile, specialCategoryConsent: null, updatedAt: "2026-09-26T10:00:00.000Z" }
+      ? {
+          hiddenFields: [],
+          ...server.profile,
+          specialCategoryConsent: null,
+          updatedAt: "2026-09-26T10:00:00.000Z",
+        }
       : null,
     completeness: { complete: false, missing: [] },
     home: server.home,
@@ -225,6 +255,7 @@ function fakeApi(
         bio: b.bio,
         bioPreset: b.bioPreset,
         fields: b.fields,
+        hiddenFields: b.hiddenFields ?? [],
         prompts: b.prompts,
       };
       return json(profileResponse());
@@ -280,28 +311,35 @@ function fakeApi(
   return { server, calls };
 }
 
+/** Role, label and target of everything pressable; a slider's track is its knobs to a screen reader. */
 const checkA11y = () => {
-  const found = pressables(screen.toJSON() as HostNode);
+  const found = pressables(screen.toJSON() as HostNode).filter((node) => {
+    let knobs = 0;
+    visit(node, (inner) => {
+      if (inner !== node && inner.props.accessibilityRole === "adjustable") knobs += 1;
+    });
+    return knobs === 0;
+  });
+  expect(found.length).toBeGreaterThan(0);
   expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
 };
 /** Every text on the screen, in order. */
 const drawn = () => screen.queryAllByText(/./).map((node) => node.props.children as unknown);
-/**
- * The question as the screen's one heading, heard as one and over everything
- * but the step's number, which goes first where the step has one (#581).
- */
-const asked = (question: string, number?: string) => {
-  const top = number === undefined ? [question] : [number, question];
-  expect(drawn().slice(0, top.length)).toEqual(top);
+/** The question as the screen's one heading, heard as one, over everything else (#581). */
+const asked = (question: string) => {
+  expect(drawn()[0]).toBe(question);
   const heading = screen.getByRole("heading", { name: question });
-  expect(heading.props.accessibilityRole).toBe("header");
   expect(heading.props["aria-level"]).toBe("1");
   const titles = screen.getAllByRole("heading").filter((h) => h.props["aria-level"] === "1");
   expect(titles).toHaveLength(1);
-  if (number !== undefined) {
-    expect(screen.getByText(number).props.accessibilityLiveRegion).toBe("polite");
-  }
 };
+/** One knob of the ages' slider a year up or down, as a screen reader's own gesture moves it. */
+const moveKnob = (name: string, actionName: "increment" | "decrement") =>
+  act(async () => {
+    fireEvent(screen.getByRole("adjustable", { name }), "accessibilityAction", {
+      nativeEvent: { actionName },
+    });
+  });
 const onward = () => screen.getByRole("button", { name: "Continue" });
 const readOnly = () => onward().props.accessibilityState?.disabled;
 const launch = ImagePicker.launchImageLibraryAsync as jest.Mock;
@@ -336,6 +374,7 @@ const consented = (kind: string) => ({
 const { __store: store } = jest.requireMock("expo-secure-store") as {
   __store: Map<string, string>;
 };
+const { __files: files } = jest.requireMock("expo-file-system") as { __files: Map<string, string> };
 const AGREED = "kuutti.preference.agreedVersions";
 const OFFERED = "kuutti.preference.profileOffered";
 const OFFER = "Finish your profile";
@@ -353,6 +392,11 @@ beforeEach(async () => {
   FakeXhr.install();
   store.delete(AGREED);
   store.delete(OFFERED);
+  // Nothing of the last test's sign-in.
+  files.clear();
+  takeArrival();
+  takeHeldPhotos();
+  takeSavedHome();
   await saveSession({
     sessionId: "6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b",
     accessToken: token("access"),
@@ -363,35 +407,36 @@ beforeEach(async () => {
 });
 
 describe("OnboardingScreen", () => {
-  it("walks a registered account through the steps with buttons, numbering none, and ends on the offer (#681)", async () => {
-    // What a bank login finds when the answers held before it did not land:
-    // the terms and the privacy notice are rows (#418), and the rest is asked
-    // here in the API's order, with no step numbered after the bank (#681).
+  it("walks an account whose answers did not land through every step, numbering none, to Profile ready and the offer (#681, #863)", async () => {
+    // What a bank login finds when nothing held before it was saved: the terms
+    // and the privacy notice are rows (#418), and the rest is asked here in the
+    // order of the questions before the bank, with no step numbered after it.
     const { server, calls } = fakeApi();
     server.consents.push(consented("terms"), consented("privacy"));
     await show(<OnboardingScreen />);
-    await waitFor(() => expect(screen.getByText("What should we call you?")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Identity verified")).toBeTruthy());
     expect(screen.queryByText(TERMS_TITLE)).toBeNull();
+    checkA11y();
+    await pastVerified();
+    await waitFor(() => expect(screen.getByText("What should we call you?")).toBeTruthy());
     asked("What should we call you?");
     checkA11y();
     await type(screen.getByLabelText("Name on your card"), "Aino");
-    await press(screen.getByRole("button", { name: "Continue" }));
+    await press(onward());
     await flush();
     await waitFor(() => expect(screen.getByText("How do you describe yourself?")).toBeTruthy());
     expect(server.profile?.displayName).toBe("Aino");
     asked("How do you describe yourself?");
     checkA11y();
     await press(row("Woman"));
-    await press(screen.getByRole("button", { name: "Continue" }));
+    await press(onward());
     await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
     expect(server.gender).toBe("woman");
     checkA11y();
     await press(row("Men"));
     await press(row("Non-binary people"));
     // Nothing moves on without the article 9 consent, given on this screen.
-    expect(
-      screen.getByRole("button", { name: "Continue" }).props.accessibilityState?.disabled,
-    ).toBe(true);
+    expect(readOnly()).toBe(true);
     expect(screen.getByText(/special categories of personal data/)).toBeTruthy();
     expect(
       screen.getByRole("link", { name: `Read the full text on the website (version ${SPECIAL})` }),
@@ -399,13 +444,27 @@ describe("OnboardingScreen", () => {
     await press(screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers"));
     await flush();
     expect(server.consents.at(-1)).toEqual(consented("special_category"));
-    await press(screen.getByRole("button", { name: "Continue" }));
-    await waitFor(() => expect(screen.getByText("Where do you live?")).toBeTruthy());
+    await press(onward());
+    await waitFor(() => expect(screen.getByText("What age range?")).toBeTruthy());
     // Whom one seeks is saved on leaving its screen, before the ages (ADR-010 §13).
     expect(server.seeks).toEqual(["man", "non_binary"]);
     expect(server.ageWindow).toBeNull();
-    asked("Where do you live?");
+    // The window starts around the person's own age (36), which only an account has.
+    expect(screen.getByText("31 – 41")).toBeTruthy();
     checkA11y();
+    await moveKnob("Youngest", "decrement");
+    await moveKnob("Oldest", "increment");
+    await press(onward());
+    await flush();
+    await waitFor(() => expect(screen.getByText("What are you here for?")).toBeTruthy());
+    expect(server.ageWindow).toEqual({ min: 30, max: 42 });
+    checkA11y();
+    await press(row("Something casual"));
+    await press(onward());
+    await flush();
+    await waitFor(() => expect(screen.getByText("Where do you live?")).toBeTruthy());
+    expect(server.profile?.fields).toEqual({ intent: "casual" });
+    asked("Where do you live?");
     await type(screen.getByLabelText("Postal code"), "00530");
     checkA11y();
     await press(screen.getByRole("button", { name: "0 0 5 3 0, Kallio" }));
@@ -414,26 +473,10 @@ describe("OnboardingScreen", () => {
     checkA11y();
     await press(row("Kallio"));
     await flush();
-    await press(screen.getByRole("button", { name: "Continue" }));
-    await flush();
-    await waitFor(() => expect(screen.getByText("What age range?")).toBeTruthy());
-    expect(server.home?.showArea).toBe(true);
-    // The window starts around the person's own age (36): 31 to 41, moved by buttons.
-    expect(screen.getByText("31")).toBeTruthy();
-    expect(screen.getByText("41")).toBeTruthy();
-    checkA11y();
-    await press(screen.getByRole("button", { name: "Youngest, one year younger" }));
-    await press(screen.getByRole("button", { name: "Oldest, one year older" }));
-    await press(screen.getByRole("button", { name: "Continue" }));
-    await flush();
-    await waitFor(() => expect(screen.getByText("What are you here for?")).toBeTruthy());
-    expect(server.ageWindow).toEqual({ min: 30, max: 42 });
-    checkA11y();
-    await press(row("Something casual"));
-    await press(screen.getByRole("button", { name: "Continue" }));
+    await press(onward());
     await flush();
     await waitFor(() => expect(screen.getByText("Two photos of you")).toBeTruthy());
-    expect(server.profile?.fields).toEqual({ intent: "casual" });
+    expect(server.home?.showArea).toBe(true);
     await flush();
     checkA11y();
     // The step is the grid itself: two photos added on it, and on with its Continue (#581).
@@ -443,7 +486,11 @@ describe("OnboardingScreen", () => {
     checkA11y();
     await press(onward());
     await flush();
-    // Nothing is missing, and the profile has no words: the offer, once (#681).
+    // Nothing is missing: the celebration, then, the profile without words, the offer once (#681).
+    await waitFor(() => expect(screen.getByText("Profile ready!")).toBeTruthy());
+    expect(screen.queryByText(OFFER)).toBeNull();
+    checkA11y();
+    await press(onward());
     await waitFor(() => expect(screen.getByText(OFFER)).toBeTruthy());
     expect(router.push).not.toHaveBeenCalled();
     expect(router.replace).not.toHaveBeenCalled();
@@ -457,10 +504,10 @@ describe("OnboardingScreen", () => {
       "/account/gender",
       "/consents",
       "/preferences",
-      "/account/home",
-      "/account/home",
       "/preferences",
       "/profile",
+      "/account/home",
+      "/account/home",
     ]);
     expect(calls.filter((c) => c.path === "/preferences" && c.method === "PUT")).toEqual([
       { method: "PUT", path: "/preferences", body: { seeks: ["man", "non_binary"] } },
@@ -468,13 +515,304 @@ describe("OnboardingScreen", () => {
     ]);
   });
 
-  it("offers a friend's invitation code once, right after the welcome, and Skip goes on to the ages (#107, #418, #681)", async () => {
+  describe("right after the bank (#863, ADR-010 §23)", () => {
+    const picked = (n: number) => ({
+      uri: `file:///picker/${n}.jpg`,
+      width: 1600,
+      height: 1200,
+      mimeType: "image/jpeg",
+    });
+    const all = {
+      name: "Aino",
+      gender: "woman" as const,
+      seeks: ["man" as const],
+      ageWindow: { min: 28, max: 40 },
+      fields: { intent: "casual" as const },
+      specialCategory: { version: SPECIAL, locale: "en" as const },
+      postalCode: "00530",
+    };
+    /** What the exchange does with the answers of the phone, `photos` files among them; the account has the terms. */
+    const signedIn = async (photos: number, more: Partial<HeldAnswers> = {}) => {
+      const api = fakeApi();
+      api.server.consents.push(consented("terms"), consented("privacy"));
+      const kept = await Promise.all(
+        Array.from({ length: photos }, (_, at) => keepPhoto(picked(at + 1))),
+      );
+      await saveHeldAnswers({
+        ...all,
+        ...(photos > 0 ? { photos: kept } : {}),
+        ...more,
+        at: Date.now(),
+      });
+      // The API counts a photo it took: the answers of `FakeXhr` say which.
+      return { ...api, kept };
+    };
+    const taken = { status: 201, body: JSON.stringify(aPhoto(0, "pending")) };
+    const refusal = {
+      status: 422,
+      body: JSON.stringify({ error: { code: "image_unreadable", message: "x", requestId: "r" } }),
+    };
+    const sentUris = () =>
+      FakeXhr.sent.map(
+        (request) =>
+          (partsOf(request).find((part) => typeof part.uri === "string") ?? { uri: null }).uri,
+      );
+    const pastHome = async () => {
+      await waitFor(() => expect(screen.getByText("What should your card show?")).toBeTruthy());
+      await press(onward());
+      await flush();
+    };
+
+    it("Identity verified is said once on a first walk", async () => {
+      const { server } = await signedIn(0);
+      const view = await renderedBy(<OnboardingScreen />);
+      await waitFor(() => expect(screen.getByText("Identity verified")).toBeTruthy());
+      asked("Identity verified");
+      expect(drawn()).toEqual([
+        "Identity verified",
+        "You’re confirmed as an adult.",
+        "Your answers are saved.",
+        "Bank ID checked",
+        "Age 18 or older",
+        "Your age is always on your card",
+        "Continue",
+      ]);
+      checkA11y();
+      await press(onward());
+      await pastHome();
+      await waitFor(() => expect(screen.getByText("Two photos of you")).toBeTruthy());
+      // The status read again on the way back does not bring it back.
+      await act(async () => {
+        focus();
+        await settle(120);
+      });
+      expect(screen.queryByText("Identity verified")).toBeNull();
+      await view.unmount();
+      // The account comes back later to the step it left open: straight to it.
+      server.profile = { ...(server.profile as Profile), fields: {} };
+      await show(<OnboardingScreen />);
+      await waitFor(() => expect(screen.getByText("What are you here for?")).toBeTruthy());
+      expect(screen.queryByText("Identity verified")).toBeNull();
+    });
+
+    it.each([
+      ["fi-FI", "Henkilöllisyys vahvistettu", "Vastauksesi on tallennettu.", "Jatka"],
+      ["sv-FI", "Identiteten är bekräftad", "Dina svar är sparade.", "Fortsätt"],
+    ])("says so on a %s phone in its language", async (languageTag, title, saved, go) => {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
+      try {
+        await signedIn(0);
+        await show(<OnboardingScreen />);
+        await waitFor(() => expect(screen.getByText(title)).toBeTruthy());
+        expect(screen.getByText(saved)).toBeTruthy();
+        expect(screen.getByRole("button", { name: go })).toBeTruthy();
+        checkA11y();
+      } finally {
+        (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+      }
+    });
+
+    it("does not say the answers are saved when one did not land, or when the phone brought none", async () => {
+      await signedIn(0, { fields: undefined });
+      const view = await renderedBy(<OnboardingScreen />);
+      await waitFor(() => expect(screen.getByText("Identity verified")).toBeTruthy());
+      expect(screen.queryByText("Your answers are saved.")).toBeNull();
+      await view.unmount();
+
+      const { server } = fakeApi();
+      server.consents.push(consented("terms"), consented("privacy"));
+      await show(<OnboardingScreen />);
+      await waitFor(() => expect(screen.getByText("Identity verified")).toBeTruthy());
+      expect(screen.queryByText("Your answers are saved.")).toBeNull();
+    });
+
+    it("The photos picked before the bank go up through the API after it", async () => {
+      const { server, calls, kept } = await signedIn(2);
+      FakeXhr.answers = [taken];
+      expect(FakeXhr.sent).toEqual([]);
+      expect(files.size).toBe(2);
+      await show(<OnboardingScreen />);
+      await flush();
+      // Behind what the person reads, the first picked first: it is the main photo.
+      expect(screen.getByText("Identity verified")).toBeTruthy();
+      expect(sentUris()).toEqual(kept.map((photo) => photo.uri));
+      expect(
+        FakeXhr.sent.map((request) => [request.method, new URL(request.url).pathname]),
+      ).toEqual([
+        ["POST", "/photos"],
+        ["POST", "/photos"],
+      ]);
+      for (const request of FakeXhr.sent) {
+        expect(request.headers.authorization).toBe(`Bearer ${token("access")}`);
+      }
+      // All up: the files go, and nothing of them is asked or said.
+      expect(files.size).toBe(0);
+      server.photos = 2;
+      await press(onward());
+      await pastHome();
+      await waitFor(() => expect(screen.getByText("Profile ready!")).toBeTruthy());
+      expect(FakeXhr.sent).toHaveLength(2);
+      expect(calls.filter((c) => c.path === "/account/home")).toHaveLength(1);
+    });
+
+    it("says which photo is on its way to somebody who has read everything before", async () => {
+      const { server } = await signedIn(2);
+      // The API answers each when the test says so.
+      const waiting: (() => void)[] = [];
+      const send = FakeXhr.prototype.send;
+      jest.spyOn(FakeXhr.prototype, "send").mockImplementation(function (this: FakeXhr, body) {
+        waiting.push(() => send.call(this, body));
+      });
+      FakeXhr.answers = [taken];
+      await begin();
+      await pastHome();
+      await waitFor(() => expect(screen.getByText("Saving your photos")).toBeTruthy());
+      asked("Saving your photos");
+      expect(drawn()).toEqual(["Saving your photos", "Photo 1 of 2"]);
+      expect(screen.getByText("Photo 1 of 2").props.accessibilityLiveRegion).toBe("polite");
+      await act(async () => {
+        waiting[0]?.();
+        await settle();
+      });
+      expect(drawn()).toEqual(["Saving your photos", "Photo 2 of 2"]);
+      server.photos = 2;
+      // The status takes its time: until it answers, nobody is asked for the photos just sent.
+      const answers = globalThis.fetch;
+      const slow = deferred<void>();
+      globalThis.fetch = jest.fn(async (input: Request | string, init?: RequestInit) => {
+        await slow.promise;
+        return answers(input, init);
+      }) as unknown as typeof fetch;
+      await act(async () => {
+        waiting[1]?.();
+        await settle(120);
+      });
+      expect(screen.queryByText("Two photos of you")).toBeNull();
+      await act(async () => {
+        slow.resolve();
+        await settle(120);
+      });
+      await waitFor(() => expect(screen.getByText("Profile ready!")).toBeTruthy());
+    });
+
+    it("does not ask for photos that went up on an account that had its home already", async () => {
+      const { server } = await signedIn(2, { postalCode: undefined });
+      server.home = IN_KALLIO;
+      FakeXhr.answers = [taken];
+      const send = FakeXhr.prototype.send;
+      jest.spyOn(FakeXhr.prototype, "send").mockImplementation(function (this: FakeXhr, body) {
+        server.photos += 1;
+        send.call(this, body);
+      });
+      await show(<OnboardingScreen />);
+      await flush();
+      expect(FakeXhr.sent).toHaveLength(2);
+      await press(onward());
+      await waitFor(() => expect(screen.getByText("Profile ready!")).toBeTruthy());
+    });
+
+    it("A photo that did not go up is offered again", async () => {
+      const { server, kept } = await signedIn(3);
+      FakeXhr.answers = [taken, refusal, refusal];
+      await show(<OnboardingScreen />);
+      await flush();
+      server.photos = 1;
+      await press(onward());
+      await pastHome();
+      await waitFor(() => expect(screen.getByText("2 photos couldn’t be saved.")).toBeTruthy());
+      asked("Saving your photos");
+      expect(drawn()).toEqual([
+        "Saving your photos",
+        "2 photos couldn’t be saved.",
+        "Try again",
+        "Continue",
+      ]);
+      checkA11y();
+      expect(files.size).toBe(3);
+      // Again: those two alone, and one of them goes up this time.
+      FakeXhr.sent = [];
+      FakeXhr.answers = [taken, refusal];
+      await press(screen.getByRole("button", { name: "Try again" }));
+      await flush();
+      expect(sentUris()).toEqual(kept.slice(1).map((photo) => photo.uri));
+      expect(screen.getByText("One photo couldn’t be saved.")).toBeTruthy();
+      expect(files.size).toBe(3);
+      // On without it: the files go, and the photos screen asks for what is missing.
+      await press(onward());
+      expect(files.size).toBe(0);
+      await waitFor(() => expect(screen.getByText("Two photos of you")).toBeTruthy());
+    });
+
+    it("sends no photo before the terms are the account's, and then all of them", async () => {
+      const api = fakeApi();
+      const kept = await Promise.all([1, 2].map((n) => keepPhoto(picked(n))));
+      // The acceptances did not land with the exchange: nothing held is saved yet.
+      await saveHeldAnswers({ ...all, photos: kept, at: Date.now() });
+      expect(api.calls.filter((c) => c.method !== "GET")).toEqual([]);
+      FakeXhr.answers = [taken];
+      await show(<OnboardingScreen />);
+      await waitFor(() => expect(screen.getByText(TERMS_TITLE)).toBeTruthy());
+      await flush();
+      expect(FakeXhr.sent).toEqual([]);
+      expect(files.size).toBe(2);
+      await press(screen.getByRole("button", { name: AGREE }));
+      await flush();
+      await waitFor(() => expect(screen.getByText("Identity verified")).toBeTruthy());
+      // The answers waited for the same press.
+      expect(screen.getByText("Your answers are saved.")).toBeTruthy();
+      expect(api.server.profile?.displayName).toBe("Aino");
+      expect(api.server.seeks).toEqual(["man"]);
+      expect(sentUris()).toEqual(kept.map((photo) => photo.uri));
+      await press(onward());
+      await waitFor(() => expect(screen.getByText("What should your card show?")).toBeTruthy());
+    });
+
+    it("sends no photo to an account that has its own, and removes the files", async () => {
+      const { server } = await signedIn(2);
+      server.photos = PHOTOS_FOR_COMPLETENESS;
+      await show(<OnboardingScreen />);
+      await flush();
+      expect(FakeXhr.sent).toEqual([]);
+      expect(files.size).toBe(0);
+    });
+
+    it("removes files an app the system ended left behind", async () => {
+      const { server } = fakeApi();
+      allAnswered(server);
+      await keepPhoto(picked(1));
+      expect(files.size).toBe(1);
+      await show(<OnboardingScreen />);
+      expect(files.size).toBe(0);
+      expect(FakeXhr.sent).toEqual([]);
+    });
+  });
+
+  it("asks for an app update, and never goes on, when the status names a step this build does not know", async () => {
+    const { server } = fakeApi();
+    allAnswered(server);
+    const answers = globalThis.fetch;
+    globalThis.fetch = jest.fn(async (input: Request | string, init?: RequestInit) => {
+      const request = input instanceof Request ? input : new Request(input, init);
+      const response = await answers(request);
+      if (new URL(request.url).pathname !== "/onboarding") return response;
+      return json({ ...(await response.json()), missing: ["a_later_step"], complete: false });
+    }) as unknown as typeof fetch;
+    await show(<OnboardingScreen />);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Update the app" })).toBeTruthy(),
+    );
+    expect(router.replace).not.toHaveBeenCalled();
+    checkA11y();
+  });
+
+  it("offers a friend's invitation code once, right after the identity, and Skip goes on to the ages (#107, #418, #681)", async () => {
     // The answers held before the bank landed; the acceptances did not.
     const { server, calls } = fakeApi({ redeemable: true });
     heldLanded(server);
     await show(<OnboardingScreen />);
     await press(await screen.findByRole("button", { name: AGREE }));
     await flush();
+    await pastVerified();
     await waitFor(() => expect(screen.getByText("Did a friend invite you?")).toBeTruthy());
     asked("Did a friend invite you?");
     expect(screen.queryByText(/^Step \d+ of \d+$/)).toBeNull();
@@ -514,7 +852,7 @@ describe("OnboardingScreen", () => {
       if (new URL(request.url).pathname === "/invitations") await held;
       return answered(request);
     }) as unknown as typeof fetch;
-    await show(<OnboardingScreen />);
+    await begin();
     await waitFor(() => expect(screen.getByText("Loading…")).toBeTruthy());
     // Centred, as the status's own wait: no heading until there is an offer, and no number.
     expect(drawn()).toEqual(["Loading…"]);
@@ -542,7 +880,7 @@ describe("OnboardingScreen", () => {
     async (reward, words) => {
       const { server } = fakeApi({ redeemable: true, reward });
       server.consents.push(consented("terms"), consented("privacy"));
-      await show(<OnboardingScreen />);
+      await begin();
       await waitFor(() => expect(screen.getByText(words)).toBeTruthy());
       checkA11y();
     },
@@ -551,7 +889,7 @@ describe("OnboardingScreen", () => {
   it("leaves the line out of the step when the reward read earns the person nothing (#503)", async () => {
     const { server } = fakeApi({ redeemable: true, reward: { inviterFish: 1, friendFish: 0 } });
     server.consents.push(consented("terms"), consented("privacy"));
-    await show(<OnboardingScreen />);
+    await begin();
     await waitFor(() => expect(screen.getByText("Did a friend invite you?")).toBeTruthy());
     expect(screen.getByLabelText("Invitation code")).toBeTruthy();
     expect(screen.queryByText(/^The code earns/)).toBeNull();
@@ -561,7 +899,7 @@ describe("OnboardingScreen", () => {
   it("takes a code that works, says it is in, and Continue goes on to the name (#107)", async () => {
     const { server, calls } = fakeApi({ redeemable: true });
     server.consents.push(consented("terms"), consented("privacy"));
-    await show(<OnboardingScreen />);
+    await begin();
     await waitFor(() => expect(screen.getByText("Did a friend invite you?")).toBeTruthy());
     await type(screen.getByLabelText("Invitation code"), "abcde-fghjk");
     await press(screen.getByRole("button", { name: "Use the code" }));
@@ -582,7 +920,7 @@ describe("OnboardingScreen", () => {
         json({ error: { code: "invitation_unknown", message: "x", requestId: "r" } }, 404),
     });
     server.consents.push(consented("terms"), consented("privacy"));
-    await show(<OnboardingScreen />);
+    await begin();
     await waitFor(() => expect(screen.getByText("Did a friend invite you?")).toBeTruthy());
     await type(screen.getByLabelText("Invitation code"), "ABCDE FGHJK");
     await press(screen.getByRole("button", { name: "Use the code" }));
@@ -601,7 +939,7 @@ describe("OnboardingScreen", () => {
   ])("goes straight on to the name when %s (#107)", async (_why, redeemable, reward) => {
     const { server, calls } = fakeApi({ redeemable, reward });
     server.consents.push(consented("terms"), consented("privacy"));
-    await show(<OnboardingScreen />);
+    await begin();
     await waitFor(() => expect(screen.getByText("What should we call you?")).toBeTruthy());
     expect(screen.queryByText("Did a friend invite you?")).toBeNull();
     expect(calls.filter((c) => c.path === "/invitations")).toHaveLength(1);
@@ -617,7 +955,7 @@ describe("OnboardingScreen", () => {
     expect(calls.filter((c) => c.path === "/invitations")).toEqual([]);
   });
 
-  it("resumes at the ages with whom one seeks and the home kept, then asks what one is here for", async () => {
+  it("resumes at the ages with whom one seeks and the home kept, then asks what one is here for and the photos", async () => {
     // What a relaunch finds after the home: the answers and the consent stored, the
     // window and the intent not yet (ADR-010 §13). The screen's own memory is empty.
     const { server, calls } = fakeApi();
@@ -626,7 +964,7 @@ describe("OnboardingScreen", () => {
     server.gender = "non_binary";
     server.seeks = ["woman", "man", "non_binary"];
     server.home = IN_KALLIO;
-    await show(<OnboardingScreen />);
+    await begin();
     await waitFor(() => expect(screen.getByText("What age range?")).toBeTruthy());
     expect(screen.queryByText("Who are you looking for?")).toBeNull();
     expect(screen.queryByText("What should your card show?")).toBeNull();
@@ -672,9 +1010,9 @@ describe("OnboardingScreen", () => {
     expect(server.profile?.fields).toEqual({ intent: "dance_partner" });
   });
 
-  /** What comes before a step answered, so that the step is next, in the order the app asks them (#681). */
+  /** What comes before a step answered, so that the step is next, in the order the app asks them (#863). */
   const answeredBefore = (server: ReturnType<typeof fakeApi>["server"], step: string) => {
-    const order = ["name", "gender", "seeks", "home", "age", "intent", "photos"];
+    const order = ["name", "gender", "seeks", "age", "intent", "home", "photos"];
     const past = (answer: string) => order.indexOf(answer) < order.indexOf(step);
     server.consents.push(consented("terms"), consented("privacy"));
     if (past("name")) {
@@ -695,6 +1033,10 @@ describe("OnboardingScreen", () => {
     if (past("home")) server.home = IN_KALLIO;
     if (past("photos")) server.photos = PHOTOS_FOR_COMPLETENESS;
   };
+
+  /** The step shown, past "Identity verified" where the ages are open: a first walk. */
+  const showStep = (server: ReturnType<typeof fakeApi>["server"]) =>
+    server.ageWindow === null ? begin() : show(<OnboardingScreen />);
 
   describe("each question, the screen's one heading, numbered nowhere, with at most one line under it (#581, #681)", () => {
     it.each([
@@ -750,10 +1092,10 @@ describe("OnboardingScreen", () => {
         "Sinut näkevät vain ne, jotka etsivät samaa kuin sinä.",
       ],
       ["sv-FI", "intent", "Vad söker du här?", "Du visas bara för dem som vill samma sak."],
-      // The ages' line is gone: the steppers' own names come right under the question.
-      ["en-US", "age", "What age range?", "Youngest"],
-      ["fi-FI", "age", "Minkä ikäisiä?", "Nuorin"],
-      ["sv-FI", "age", "Vilka åldrar?", "Lägsta ålder"],
+      // The ages have no line: the range itself comes right under the question.
+      ["en-US", "age", "What age range?", "31 – 41"],
+      ["fi-FI", "age", "Minkä ikäisiä?", "31 – 41"],
+      ["sv-FI", "age", "Vilka åldrar?", "31 – 41"],
       [
         "en-US",
         "home",
@@ -790,7 +1132,7 @@ describe("OnboardingScreen", () => {
       try {
         const { server } = fakeApi();
         answeredBefore(server, step);
-        await show(<OnboardingScreen />);
+        await showStep(server);
         await waitFor(() => expect(screen.getByText(question)).toBeTruthy());
         asked(question);
         expect(drawn()[1]).toBe(line);
@@ -826,7 +1168,7 @@ describe("OnboardingScreen", () => {
       try {
         const { server } = fakeApi();
         answeredBefore(server, "gender");
-        await show(<OnboardingScreen />);
+        await showStep(server);
         await press(await screen.findByRole("radio", { name: gender }));
         await press(screen.getByRole("button", { name: go }));
         await flush();
@@ -841,9 +1183,14 @@ describe("OnboardingScreen", () => {
     it("names the name's field over it, as The basics does, and says no more", async () => {
       const { server } = fakeApi();
       answeredBefore(server, "name");
-      await show(<OnboardingScreen />);
+      await showStep(server);
       await waitFor(() => expect(screen.getByText("What should we call you?")).toBeTruthy());
-      expect(drawn()).toEqual(["What should we call you?", "Name on your card", "Continue"]);
+      expect(drawn()).toEqual([
+        "What should we call you?",
+        "Name on your card",
+        "Always on your card",
+        "Continue",
+      ]);
       const field = screen.getByLabelText("Name on your card");
       // Every step is what the card needs, so nothing is starred or said of it (#616).
       expect(field.props.accessibilityHint).toBeUndefined();
@@ -907,6 +1254,7 @@ describe("OnboardingScreen", () => {
       expect(screen.getByText("Two photos of you")).toBeTruthy();
       await press(onward());
       await flush();
+      await pastReady();
       await waitFor(() => expect(screen.getByText(OFFER)).toBeTruthy());
       asked(OFFER);
       await backFromAPhoto();
@@ -927,6 +1275,7 @@ describe("OnboardingScreen", () => {
       expect(screen.getAllByRole("button", { name: /^Open photo/ })).toHaveLength(2);
       await press(onward());
       await flush();
+      await pastReady();
       await waitFor(() => expect(screen.getByText(OFFER)).toBeTruthy());
     });
 
@@ -938,7 +1287,9 @@ describe("OnboardingScreen", () => {
       const status = reads(calls, "/onboarding");
       await press(onward());
       await flush();
-      expect(reads(calls, "/photos")).toBe(list + 1);
+      // The celebration's own photo reads the list once more.
+      expect(screen.getByText("Profile ready!")).toBeTruthy();
+      expect(reads(calls, "/photos")).toBe(list + 2);
       expect(reads(calls, "/onboarding")).toBe(status + 1);
     });
 
@@ -959,6 +1310,7 @@ describe("OnboardingScreen", () => {
       expect(readOnly()).toBe(false);
       await press(onward());
       await flush();
+      await pastReady();
       await waitFor(() => expect(screen.getByText(OFFER)).toBeTruthy());
     });
 
@@ -996,10 +1348,11 @@ describe("OnboardingScreen", () => {
       await waitFor(() => expect(screen.getByText("Two photos of you")).toBeTruthy());
       await press(onward());
       await flush();
+      await pastReady();
       await waitFor(() => expect(screen.getByText(OFFER)).toBeTruthy());
     });
 
-    it("leaves for home, drawing nothing on the way, when the photos were all that was missing", async () => {
+    it("leaves for home after the celebration, drawing nothing on the way, when the photos were all that was missing", async () => {
       const { server } = fakeApi();
       allAnswered(server);
       server.photos = 1;
@@ -1008,6 +1361,7 @@ describe("OnboardingScreen", () => {
       await addPhoto(server);
       await press(onward());
       await flush();
+      await pastReady();
       await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
       expect(drawn()).toEqual([]);
     });
@@ -1032,7 +1386,7 @@ describe("OnboardingScreen", () => {
       const { server } = fakeApi();
       server.consents.push(consented("terms"), consented("privacy"));
       server.profile = { displayName: "Noa", bio: null, bioPreset: null, fields: {}, prompts: [] };
-      await show(<OnboardingScreen />);
+      await begin();
       await waitFor(() => expect(screen.getByText("How do you describe yourself?")).toBeTruthy());
       return server;
     };
@@ -1047,7 +1401,7 @@ describe("OnboardingScreen", () => {
       ]);
       await press(row("Man"));
       expect(checked("Man")).toBe(true);
-      expect(screen.getByText("✓ Man")).toBeTruthy();
+      expect(checked("Woman")).toBe(false);
       checkA11y();
     });
 
@@ -1056,7 +1410,7 @@ describe("OnboardingScreen", () => {
       answeredBefore(server, "intent");
       await show(<OnboardingScreen />);
       await waitFor(() => expect(screen.getByText("What are you here for?")).toBeTruthy());
-      const group = screen.getByLabelText("What are you here for?");
+      const group = screen.getByLabelText("Looking for");
       expect(group.props.accessibilityRole).toBe("radiogroup");
       expect(group.props.className).not.toMatch(/\bflex-row\b/);
       expect(screen.getAllByRole("radio").map((r) => r.props.accessibilityLabel)).toEqual([
@@ -1069,12 +1423,10 @@ describe("OnboardingScreen", () => {
       expect(readOnly()).toBe(true);
       await press(row("Something casual"));
       expect(checked("Something casual")).toBe(true);
-      expect(screen.getByText("✓ Something casual")).toBeTruthy();
       expect(readOnly()).toBe(false);
       await press(row("Open to either"));
       expect(checked("Open to either")).toBe(true);
       expect(checked("Something casual")).toBe(false);
-      expect(screen.queryByText("✓ Something casual")).toBeNull();
       checkA11y();
     });
 
@@ -1116,7 +1468,7 @@ describe("OnboardingScreen", () => {
     const { server } = fakeApi();
     server.consents.push(consented("terms"), consented("privacy"));
     server.profile = { displayName: "Noa", bio: null, bioPreset: null, fields: {}, prompts: [] };
-    await show(<OnboardingScreen />);
+    await begin();
     await waitFor(() => expect(screen.getByText("How do you describe yourself?")).toBeTruthy());
     await press(row("Non-binary"));
     await press(screen.getByRole("button", { name: "Continue" }));
@@ -1139,7 +1491,7 @@ describe("OnboardingScreen", () => {
     server.consents.push(consented("terms"), consented("privacy"));
     server.profile = { displayName: "Noa", bio: null, bioPreset: null, fields: {}, prompts: [] };
     server.genderFrom = "2026-11-08T10:00:00.000Z";
-    await show(<OnboardingScreen />);
+    await begin();
     await waitFor(() => expect(screen.getByText("How do you describe yourself?")).toBeTruthy());
     await press(row("Woman"));
     await press(screen.getByRole("button", { name: "Continue" }));
@@ -1152,7 +1504,7 @@ describe("OnboardingScreen", () => {
     const { server } = fakeApi();
     server.consents.push(consented("terms"), consented("privacy"));
     server.profile = { displayName: "Noa", bio: null, bioPreset: null, fields: {}, prompts: [] };
-    await show(<OnboardingScreen />);
+    await begin();
     await waitFor(() => expect(screen.getByText("How do you describe yourself?")).toBeTruthy());
     await press(row("Non-binary"));
     await press(screen.getByRole("button", { name: "Continue" }));
@@ -1182,47 +1534,19 @@ describe("OnboardingScreen", () => {
     };
     server.gender = "man";
     server.home = IN_KALLIO;
-    await show(<OnboardingScreen />);
+    await begin();
     await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
     await press(row("Anyone"));
     await press(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(screen.getByText("What age range?")).toBeTruthy());
-    const disabled = (name: string) =>
-      screen.getByRole("button", { name }).props.accessibilityState?.disabled === true;
-    expect(disabled("Youngest, one year younger")).toBe(true);
-    for (let i = 0; i < 5; i += 1) {
-      await press(screen.getByRole("button", { name: "Oldest, one year younger" }));
-    }
-    expect(screen.getAllByText("18")).toHaveLength(2);
-    expect(disabled("Oldest, one year younger")).toBe(true);
-    expect(disabled("Youngest, one year older")).toBe(true);
-    await press(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByText("18 – 23")).toBeTruthy();
+    await moveKnob("Youngest", "decrement");
+    for (let i = 0; i < 6; i += 1) await moveKnob("Oldest", "decrement");
+    expect(screen.getByText("18 – 18")).toBeTruthy();
+    await press(onward());
     await flush();
     expect(server.ageWindow).toEqual({ min: 18, max: 18 });
     expect(server.seeks).toEqual(["woman", "man", "non_binary"]);
-  });
-
-  it("stands the two age steppers one above the other: side by side, a small phone overflows (#581)", async () => {
-    const { server } = fakeApi();
-    server.consents.push(consented("terms"), consented("privacy"), consented("special_category"));
-    server.profile = {
-      displayName: "Onni",
-      bio: null,
-      bioPreset: null,
-      fields: { intent: "long_term" },
-      prompts: [],
-    };
-    server.gender = "man";
-    server.seeks = ["woman"];
-    server.home = IN_KALLIO;
-    await show(<OnboardingScreen />);
-    await waitFor(() => expect(screen.getByText("What age range?")).toBeTruthy());
-    const stepperOf = (name: string) => screen.getByText(name).parent;
-    const column = stepperOf("Youngest")?.parent;
-    expect(stepperOf("Oldest")?.parent).toBe(column);
-    expect(column?.props.className).not.toMatch(/\bflex-row\b/);
-    expect(stepperOf("Youngest")?.props.className).not.toMatch(/\bflex-1\b/);
-    checkA11y();
   });
 
   it("asks only whom one seeks again after a withdrawal, and keeps the age window", async () => {
@@ -1279,7 +1603,7 @@ describe("OnboardingScreen", () => {
     checkA11y();
     await press(screen.getByRole("button", { name: AGREE }));
     await flush();
-    await waitFor(() => expect(screen.getByText("What should we call you?")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Identity verified")).toBeTruthy());
     expect(server.consents.map((c) => [c.kind, c.version, c.locale])).toEqual([
       ["terms", TERMS, "en"],
       ["privacy", PRIVACY, "en"],
@@ -1322,7 +1646,7 @@ describe("OnboardingScreen", () => {
       server.consents.push(consented("terms"), consented("privacy"));
       server.profile = { displayName: "Onni", bio: null, bioPreset: null, fields: {}, prompts: [] };
       server.gender = "non_binary";
-      await show(<OnboardingScreen />);
+      await begin();
       await waitFor(() => expect(screen.getByText("Ketä etsit?")).toBeTruthy());
       expect(screen.getByText("Arkaluonteiset tiedot")).toBeTruthy();
       expect(screen.getByText("Tämä on käännös. Englanninkielinen teksti on sitova.")).toBeTruthy();
@@ -1364,7 +1688,7 @@ describe("OnboardingScreen", () => {
           prompts: [],
         };
         server.gender = "non_binary";
-        await show(<OnboardingScreen />);
+        await begin();
         await waitFor(() => expect(screen.getByText(question)).toBeTruthy());
         expect(screen.getByText("Sensitive answers")).toBeTruthy();
         expect(screen.getByText(/^Whom you seek, the political parties/)).toBeTruthy();
@@ -1398,7 +1722,7 @@ describe("OnboardingScreen", () => {
     api.ok();
     await press(screen.getByRole("button", { name: AGREE }));
     await flush();
-    await waitFor(() => expect(screen.getByText("What should we call you?")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Identity verified")).toBeTruthy());
     expect(store.has(AGREED)).toBe(true);
   });
 
@@ -1472,6 +1796,7 @@ describe("OnboardingScreen", () => {
     await press(screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers"));
     await press(screen.getByRole("button", { name: "Continue" }));
     await flush();
+    await pastReady();
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
     expect(server.seeks).toEqual(["man"]);
   });
@@ -1498,6 +1823,7 @@ describe("OnboardingScreen", () => {
     await press(screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers"));
     await press(screen.getByRole("button", { name: "Continue" }));
     await flush();
+    await pastReady();
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
     expect(server.seeks).toEqual(["man"]);
   });
@@ -1520,6 +1846,7 @@ describe("OnboardingScreen", () => {
       await press(row("Something casual"));
       await press(screen.getByRole("button", { name: "Continue" }));
       await flush();
+      await pastReady();
       return api;
     };
 
@@ -1614,6 +1941,7 @@ describe("OnboardingScreen", () => {
         await press(await screen.findByRole("radio", { name: "Jotain rentoa" }));
         await press(screen.getByRole("button", { name: "Jatka" }));
         await flush();
+        await pastReady();
         await waitFor(() => expect(screen.getByText("Viimeistele profiilisi")).toBeTruthy());
         await press(screen.getByRole("button", { name: "Ei nyt" }));
         expect(router.replace).toHaveBeenCalledWith("/");
@@ -1638,7 +1966,7 @@ describe("OnboardingScreen", () => {
       at: Date.now(),
     });
     expect(server.home).toEqual(IN_KALLIO);
-    await show(<OnboardingScreen />);
+    await begin();
     await waitFor(() => expect(screen.getByText("What should your card show?")).toBeTruthy());
     expect(checked("Helsinki")).toBe(true);
     await press(row("Kallio"));
@@ -1651,59 +1979,92 @@ describe("OnboardingScreen", () => {
     expect(takeSavedHome()).toBeNull();
   });
 
-  // The designers' try (the tech screen's neubrutalism, outside production): a
-  // walk that asked something ends on ProfileReady. Today's look goes home at
-  // once, which the tests above hold.
-  describe("the end of the walk in the designers' try", () => {
-    const LOOK = "kuutti.preference.look";
-    beforeEach(() => store.set(LOOK, "neubrutalism"));
-    afterEach(() => store.delete(LOOK));
+  it.each([
+    ["the home it saved", "00530", "What should your card show?"],
+    // Nothing shown of a home: only a status read again after the save knows the name is in.
+    ["the one question left", undefined, "Where do you live?"],
+  ])(
+    "saves the answers from the phone before it asks anything, when the bank login could not read the status to save them, and goes on from %s",
+    async (_, postalCode, next) => {
+      // The acceptances landed at the exchange and its read of the status failed
+      // once: with the terms in there is no welcome step to save what waits.
+      const { server } = fakeApi();
+      server.consents.push(consented("terms"), consented("privacy"));
+      const api = globalThis.fetch;
+      globalThis.fetch = jest.fn(async () => {
+        throw new Error("no network");
+      }) as unknown as typeof fetch;
+      await saveHeldAnswers({
+        name: "Aino",
+        gender: "woman",
+        seeks: ["man"],
+        specialCategory: { version: SPECIAL, locale: "en" },
+        ageWindow: { min: 28, max: 40 },
+        fields: { intent: "long_term", height: 172 },
+        ...(postalCode ? { postalCode } : {}),
+        at: Date.now(),
+      });
+      expect(server.profile).toBeNull();
+      globalThis.fetch = api;
 
-    it("celebrates a walk that asked something, and goes home from its one button", async () => {
+      await begin();
+      // Saved by now, the optional answer too.
+      expect(server.profile).toMatchObject({
+        displayName: "Aino",
+        fields: { intent: "long_term", height: 172 },
+      });
+      expect(server).toMatchObject({
+        gender: "woman",
+        seeks: ["man"],
+        ageWindow: { min: 28, max: 40 },
+        home: postalCode ? IN_KALLIO : null,
+      });
+      await waitFor(() => expect(screen.getByText(next)).toBeTruthy());
+      expect(screen.queryByText("What should we call you?")).toBeNull();
+    },
+  );
+
+  describe("the end of the walk", () => {
+    /** Everything answered but whom one seeks, whose Continue ends the walk. */
+    const toTheEnd = async (words: Partial<Profile> = {}) => {
       const { server } = fakeApi();
       allAnswered(server);
-      server.consents = server.consents.map((c) =>
-        c.kind === "special_category" ? { ...c, withdrawnAt: "2026-10-01T10:00:00.000Z" } : c,
-      );
+      server.profile = { ...(server.profile as Profile), ...words };
       server.seeks = null;
       await show(<OnboardingScreen />);
       await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
       await press(row("Men"));
-      await press(screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers"));
-      await press(screen.getByRole("button", { name: "Continue" }));
+      await press(onward());
       await flush();
       await waitFor(() =>
         expect(screen.getByRole("heading", { name: "Profile ready!" })).toBeTruthy(),
       );
-      expect(screen.getByText("Nicely done. That was the hard part.")).toBeTruthy();
-      // Home waits for the button, and nothing else is offered.
-      expect(router.replace).not.toHaveBeenCalled();
-      expect(screen.getAllByRole("button").map((b) => b.props.accessibilityLabel)).toEqual([
+    };
+
+    it("celebrates a walk that asked something, the person's own photo in review with it, and goes home from its one button", async () => {
+      await toTheEnd();
+      expect(drawn()).toEqual([
+        "Profile ready!",
+        "Nicely done. That was the hard part.",
         "Continue",
       ]);
+      // The photo is on the screen and kept from the reader: the words say it all.
+      await waitFor(() =>
+        expect(screen.getByLabelText("You", { includeHiddenElements: true })).toBeTruthy(),
+      );
+      expect(screen.queryByLabelText("You")).toBeNull();
+      // Home waits for the button.
+      expect(router.replace).not.toHaveBeenCalled();
       checkA11y();
-      await press(screen.getByRole("button", { name: "Continue" }));
+      await press(onward());
       expect(router.replace).toHaveBeenCalledWith("/");
     });
 
-    it("celebrates without motion when reduce motion is on, the same words and button", async () => {
+    it("celebrates with the same words and button when reduce motion is on", async () => {
       jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
-      const { server } = fakeApi();
-      allAnswered(server);
-      server.consents = server.consents.map((c) =>
-        c.kind === "special_category" ? { ...c, withdrawnAt: "2026-10-01T10:00:00.000Z" } : c,
-      );
-      server.seeks = null;
-      await show(<OnboardingScreen />);
-      await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
-      await press(row("Men"));
-      await press(screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers"));
-      await press(screen.getByRole("button", { name: "Continue" }));
-      await flush();
-      await waitFor(() =>
-        expect(screen.getByRole("heading", { name: "Profile ready!" })).toBeTruthy(),
-      );
-      await press(screen.getByRole("button", { name: "Continue" }));
+      await toTheEnd();
+      expect(screen.getByText("Nicely done. That was the hard part.")).toBeTruthy();
+      await press(onward());
       expect(router.replace).toHaveBeenCalledWith("/");
     });
 
@@ -1715,176 +2076,12 @@ describe("OnboardingScreen", () => {
       expect(screen.queryByRole("heading", { name: "Profile ready!" })).toBeNull();
     });
 
-    it("offers to finish the profile after the celebration, when it has no words (#681)", async () => {
-      const { server } = fakeApi();
-      allAnswered(server);
-      server.profile = { displayName: "Aino", bio: null, bioPreset: null, fields: {}, prompts: [] };
-      await show(<OnboardingScreen />);
-      await press(await screen.findByRole("radio", { name: "Something casual" }));
-      await press(screen.getByRole("button", { name: "Continue" }));
-      await flush();
-      await waitFor(() =>
-        expect(screen.getByRole("heading", { name: "Profile ready!" })).toBeTruthy(),
-      );
-      await press(screen.getByRole("button", { name: "Continue" }));
+    it("makes the offer after the celebration, never beside it (#681)", async () => {
+      await toTheEnd({ bio: null });
+      expect(screen.queryByText(OFFER)).toBeNull();
+      await press(onward());
       await waitFor(() => expect(screen.getByText(OFFER)).toBeTruthy());
       expect(router.replace).not.toHaveBeenCalled();
-      await press(screen.getByRole("button", { name: "Not now" }));
-      expect(router.replace).toHaveBeenCalledWith("/");
-    });
-  });
-
-  // Organic Pop (outside production) ends the same walk on its own Profile
-  // ready: the same words and one way on, the person's own photo, still in
-  // review, in a circle among the shapes, drawn and never read.
-  describe("the end of the walk in the Organic Pop try", () => {
-    const LOOK = "kuutti.preference.look";
-    beforeEach(() => store.set(LOOK, "organic"));
-    afterEach(() => store.delete(LOOK));
-
-    const toTheEnd = async () => {
-      const { server } = fakeApi();
-      allAnswered(server);
-      server.consents = server.consents.map((c) =>
-        c.kind === "special_category" ? { ...c, withdrawnAt: "2026-10-01T10:00:00.000Z" } : c,
-      );
-      server.seeks = null;
-      await show(<OnboardingScreen />);
-      await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
-      await press(row("Men"));
-      await press(screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers"));
-      await press(screen.getByRole("button", { name: "Continue" }));
-      await flush();
-      await waitFor(() =>
-        expect(screen.getByRole("heading", { name: "Profile ready!" })).toBeTruthy(),
-      );
-    };
-
-    it("celebrates with the same words and button, the photo in review drawn and unheard", async () => {
-      await toTheEnd();
-      expect(screen.getByText("Nicely done. That was the hard part.")).toBeTruthy();
-      expect(router.replace).not.toHaveBeenCalled();
-      // One way on, named by its words.
-      expect(screen.getAllByRole("button")).toEqual([
-        screen.getByRole("button", { name: "Continue" }),
-      ]);
-      // The photo is the person's own, pending, on the screen but kept from the reader.
-      await waitFor(() =>
-        expect(screen.getByLabelText("You", { includeHiddenElements: true })).toBeTruthy(),
-      );
-      expect(screen.queryByLabelText("You")).toBeNull();
-      checkA11y();
-      await press(screen.getByRole("button", { name: "Continue" }));
-      expect(router.replace).toHaveBeenCalledWith("/");
-    });
-
-    /** Every rotation drawn, the hidden too: the shape's turn is where the motion shows. */
-    const rotations = () => {
-      const found: string[] = [];
-      const walk = (node: unknown): void => {
-        if (Array.isArray(node)) {
-          node.forEach(walk);
-          return;
-        }
-        if (!node || typeof node !== "object") return;
-        const { props, children } = node as { props?: { style?: unknown }; children?: unknown };
-        const style = StyleSheet.flatten(props?.style as never) as
-          | { transform?: { rotate?: unknown }[] }
-          | undefined;
-        for (const part of style?.transform ?? []) {
-          if (typeof part.rotate === "string") found.push(part.rotate);
-        }
-        walk(children);
-      };
-      walk(screen.toJSON());
-      return found;
-    };
-
-    it("celebrates without motion when reduce motion is on: the shape upright, the same words and button", async () => {
-      jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
-      await toTheEnd();
-      expect(rotations()).toContain("0deg");
-      expect(rotations()).not.toContain("12deg");
-      expect(screen.getByText("Nicely done. That was the hard part.")).toBeTruthy();
-      await press(screen.getByRole("button", { name: "Continue" }));
-      expect(router.replace).toHaveBeenCalledWith("/");
-    });
-
-    it("begins with the shape turned when motion is allowed", async () => {
-      jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
-      await toTheEnd();
-      expect(rotations()).toContain("12deg");
-    });
-
-    /** The width of every drawing, the hidden too: a shape is as wide as its words. */
-    const drawnWidths = () => {
-      const found: number[] = [];
-      const walk = (node: unknown): void => {
-        if (Array.isArray(node)) {
-          node.forEach(walk);
-          return;
-        }
-        if (!node || typeof node !== "object") return;
-        const { type, props, children } = node as {
-          type?: unknown;
-          props?: { width?: unknown };
-          children?: unknown;
-        };
-        if (type === "RNSVGSvgView" && typeof props?.width === "number") found.push(props.width);
-        walk(children);
-      };
-      walk(screen.toJSON());
-      return found;
-    };
-    /** The headline as wide as `width` points, as the layout measures it on a phone. */
-    const measure = (headline: string, width: number) =>
-      fireEvent(screen.getByRole("heading", { name: headline }), "layout", {
-        nativeEvent: { layout: { x: 0, y: 0, width, height: 80 } },
-      });
-
-    it("widens the shape under the words when they are wider than the room", async () => {
-      await toTheEnd();
-      expect(drawnWidths()).toContain(400);
-      await measure("Profile ready!", 300);
-      expect(drawnWidths()).toContain(400);
-      await measure("Profile ready!", 400);
-      expect(drawnWidths()).toContain(480);
-      expect(drawnWidths()).not.toContain(400);
-    });
-  });
-
-  // Glass and Bold Contrast end the walk on the same Profile ready, on their
-  // own ground, the headline in the colour that ground is paired with.
-  describe.each([
-    ["glass", "text-card-foreground"],
-    ["bold", "text-accent-foreground"],
-  ] as const)("the end of the walk in the %s try", (look, ink) => {
-    const LOOK = "kuutti.preference.look";
-    beforeEach(() => store.set(LOOK, look));
-    afterEach(() => store.delete(LOOK));
-
-    it("celebrates with the same words and button, the headline in its ground's ink", async () => {
-      const { server } = fakeApi();
-      allAnswered(server);
-      server.consents = server.consents.map((c) =>
-        c.kind === "special_category" ? { ...c, withdrawnAt: "2026-10-01T10:00:00.000Z" } : c,
-      );
-      server.seeks = null;
-      await show(<OnboardingScreen />);
-      await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
-      await press(row("Men"));
-      await press(screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers"));
-      await press(screen.getByRole("button", { name: "Continue" }));
-      await flush();
-      const headline = await waitFor(() => screen.getByRole("heading", { name: "Profile ready!" }));
-      expect(String(headline.props.className).split(" ")).toContain(ink);
-      expect(screen.getByText("Nicely done. That was the hard part.")).toBeTruthy();
-      expect(screen.getAllByRole("button")).toEqual([
-        screen.getByRole("button", { name: "Continue" }),
-      ]);
-      checkA11y();
-      await press(screen.getByRole("button", { name: "Continue" }));
-      expect(router.replace).toHaveBeenCalledWith("/");
     });
   });
 
@@ -1981,6 +2178,7 @@ describe("OnboardingScreen", () => {
       expect(putsOfPreferences(calls)).toEqual([]);
       await press(screen.getByRole("button", { name: "Continue" }));
       await flush();
+      await pastReady();
       await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
       expect(server.seeks).toEqual(["man"]);
     });
@@ -2007,6 +2205,7 @@ describe("OnboardingScreen", () => {
         { method: "PUT", path: "/preferences", body: { seeks: ["woman"] } },
       ]);
       expect(server.seeks).toEqual(["woman"]);
+      await pastReady();
       await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
     });
 
@@ -2024,6 +2223,7 @@ describe("OnboardingScreen", () => {
       server.seeksRefused = false;
       await press(screen.getByRole("button", { name: "Continue" }));
       await flush();
+      await pastReady();
       await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
     });
 
@@ -2067,7 +2267,7 @@ describe("OnboardingScreen", () => {
     server.consents.push(consented("terms"), consented("privacy"));
     server.profile = { displayName: "Noa", bio: null, bioPreset: null, fields: {}, prompts: [] };
     failingUntilOk("/account/gender");
-    await show(<OnboardingScreen />);
+    await begin();
     await waitFor(() => expect(screen.getByText("How do you describe yourself?")).toBeTruthy());
     await press(row("Woman"));
     await press(screen.getByRole("button", { name: "Continue" }));
@@ -2242,6 +2442,7 @@ describe("OnboardingScreen", () => {
       await waitFor(() => expect(screen.getByText("What should your card show?")).toBeTruthy());
       await press(screen.getByRole("button", { name: "Continue" }));
       await flush();
+      await pastReady();
       await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
     });
 
@@ -2384,7 +2585,7 @@ describe("OnboardingScreen", () => {
     const { server } = fakeApi();
     server.consents.push(consented("terms"), consented("privacy"));
     server.profile = { displayName: "Noa", bio: null, bioPreset: null, fields: {}, prompts: [] };
-    await show(<OnboardingScreen />);
+    await begin();
     await waitFor(() => expect(screen.getByText("How do you describe yourself?")).toBeTruthy());
     await press(row("Non-binary"));
     await press(screen.getByRole("button", { name: "Continue" }));
@@ -2424,7 +2625,7 @@ describe("OnboardingScreen", () => {
         currentVersions: { ...body.currentVersions, special_category: "2027-01" },
       });
     }) as unknown as typeof fetch;
-    await show(<OnboardingScreen />);
+    await begin();
     await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
     expect(screen.getByText(/Update the app to continue/)).toBeTruthy();
     expect(

@@ -1,11 +1,15 @@
-# The age window's bounds (AGE_MIN 18, AGE_MAX 99; #146): at 99 the window
-# starts at 94 to 99, the oldest cannot go past 99 and the youngest cannot
-# pass the oldest. A woman is not offered the identity label, and her home is
-# an area too small to keep, so the card has nothing to choose from (ADR-061
-# §2, §3). Siiri (99) is a newcomer; the flow stops at the photos, so one run
-# per `pnpm demo:reset`. After the bank her questions come in the phone's
-# order (#681, ADR-010 §22): the name, the gender, whom she seeks, the home,
-# then the ages and what she is here for.
+# The age window's bounds (AGE_MIN 18, AGE_MAX 99; #146, #861): at 99 the
+# window starts at 94 to 99, on one track with two knobs. The oldest, dragged
+# far to the left, stops at the youngest; two knobs on one spot part by the way
+# the finger goes, and to the right it is the oldest that follows, to the
+# scale's end and no further; the youngest goes down to where the scale
+# starts. A woman is not offered the identity label, and her home is an area
+# too small to keep, so the card has nothing to choose from (ADR-061 §2, §3).
+# Siiri (99) is a newcomer who says she has an account, so the phone brings no
+# answers; the flow stops at the photos, so one run per `pnpm demo:reset`.
+# After the bank she reads Identity verified, and her questions come in the
+# phone's order (#863, ADR-010 §23): the name, the gender, whom she seeks, the
+# ages, what she is here for, then the home.
 appId: fi.kumpa
 name: At 99 the age window starts at 94 to 99 and neither end can leave the bounds
 ---
@@ -13,7 +17,7 @@ name: At 99 the age window starts at 94 to 99 and neither end can leave the boun
     file: ../common/sign-in.yaml
     env:
       PERSONA: Siiri Koskinen
-# The welcome step when it comes (#418), then the invitation code.
+# The terms when they come (#418) and Identity verified, up to the invitation code.
 - runFlow: ../common/welcome-step.yaml
 # A friend's invitation code, offered once to a newcomer before the name, skipped (#107).
 - extendedWaitUntil:
@@ -62,9 +66,56 @@ name: At 99 the age window starts at 94 to 99 and neither end can leave the boun
     timeout: 60000
 - tapOn: "Continue|Jatka|Fortsätt"
 
-# Koli has 271 people, under what is kept, so the card can only say the town:
-# with no question to ask, what it says takes the question's place as the
-# step's heading, and no line says why (#581).
+# The ages, which nobody is shown: around her own age, inside the bounds, the
+# range written over the track and the scale's ends under it. Maestro reads
+# the range as drawn on Android and as said on iOS.
+- extendedWaitUntil:
+    visible: "What age range\\?|Minkä ikäisiä\\?|Vilka åldrar\\?"
+    timeout: 15000
+- assertVisible: "94 – 99|94 to 99 years|94–99 vuotta|94 till 99 år"
+- assertVisible: "18"
+- assertVisible: "99"
+- assertVisible: "Never shown to anyone\\. Only used for matching\\.|Ei näytetä kenellekään\\. Käytetään vain yhdistämiseen\\.|Visas aldrig för någon\\. Används bara för matchning\\."
+# No minus and plus: those are for a phone with the photo descriptions shown
+# or a screen reader running (what-you-seek.yaml).
+- assertNotVisible: "Youngest, one year older|Nuorin, vuotta vanhempi|Höj den lägsta åldern med ett år"
+# The oldest, dragged to the screen's left edge, stops at the youngest.
+- swipe:
+    from: "Oldest|Vanhin|Högsta ålder"
+    direction: LEFT
+    duration: 800
+- assertVisible: "94 – 94|94 to 94 years|94–94 vuotta|94 till 94 år"
+# Both on one spot: a finger going right takes the oldest, to the scale's end
+# at 99 and no further. Maestro's swipe ends a tenth of the screen short of
+# its edge, so the knob stops a year or two before the scale's end: 98 on an
+# iPhone 17.
+- swipe:
+    from: "Oldest|Vanhin|Högsta ålder"
+    direction: RIGHT
+    duration: 800
+- assertVisible: "94 – 9[789]|94 to 9[789] years|94–9[789] vuotta|94 till 9[789] år"
+# The youngest goes down towards where the scale starts, 18, and the same
+# tenth of the screen leaves it at 20 on an iPhone 17. That neither end
+# leaves 18 and 99 is the component's own test.
+- swipe:
+    from: "Youngest|Nuorin|Lägsta ålder"
+    direction: LEFT
+    duration: 800
+- assertVisible: "(1[89]|2[01]) – 9[789]|(1[89]|2[01]) to 9[789] years|(1[89]|2[01])–9[789] vuotta|(1[89]|2[01]) till 9[789] år"
+- tapOn: "Continue|Jatka|Fortsätt"
+- extendedWaitUntil:
+    visible: "What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?"
+    timeout: 15000
+- tapOn: "Something casual|Jotain rentoa|Något kravlöst"
+- scrollUntilVisible:
+    element: "Continue|Jatka|Fortsätt"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- tapOn: "Continue|Jatka|Fortsätt"
+# The home last. Koli has 271 people, under what is kept, so the card can only
+# say the town: with no question to ask, what it says takes the question's
+# place as the step's heading, and no line says why (#581).
 - extendedWaitUntil:
     visible: "Where do you live\\?|Missä asut\\?|Var bor du\\?"
     timeout: 15000
@@ -78,33 +129,6 @@ name: At 99 the age window starts at 94 to 99 and neither end can leave the boun
     timeout: 15000
 - assertNotVisible: "What should your card show\\?|Mitä haluat näyttää kortillasi\\?|Vad ska ditt kort visa\\?"
 - assertNotVisible: "Your card shows the nearest town\\.|Korttisi näyttää lähimmän kaupungin\\.|Ditt kort visar närmaste stad\\."
-- tapOn: "Continue|Jatka|Fortsätt"
-
-# 94 to 99; the oldest is at the top already.
-- extendedWaitUntil:
-    visible: "What age range\\?|Minkä ikäisiä\\?|Vilka åldrar\\?"
-    timeout: 15000
-- assertVisible: "94"
-- assertVisible: "99"
-- assertVisible:
-    text: "Oldest, one year older|Vanhin, vuotta vanhempi|Höj den högsta åldern med ett år"
-    enabled: false
-# The youngest climbs to the oldest and no further.
-- repeat:
-    times: 5
-    commands:
-      - tapOn: "Youngest, one year older|Nuorin, vuotta vanhempi|Höj den lägsta åldern med ett år"
-- assertVisible:
-    text: "Youngest, one year older|Nuorin, vuotta vanhempi|Höj den lägsta åldern med ett år"
-    enabled: false
-- assertNotVisible: "94"
-- tapOn: "Youngest, one year younger|Nuorin, vuotta nuorempi|Sänk den lägsta åldern med ett år"
-- assertVisible: "98"
-- tapOn: "Continue|Jatka|Fortsätt"
-- extendedWaitUntil:
-    visible: "What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?"
-    timeout: 15000
-- tapOn: "Something casual|Jotain rentoa|Något kravlöst"
 - tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
     visible: "Two photos of you|Kaksi kuvaa sinusta|Två bilder på dig"

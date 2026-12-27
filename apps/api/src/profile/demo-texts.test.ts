@@ -1,7 +1,7 @@
 // biome-ignore lint/style/noRestrictedImports: a test of the demo's words against the slice's own rule; nothing of it is bundled
 import { everyText, generatePopulation } from "@kuutti/db/demo";
+import { contactDetailsIn } from "@kuutti/schema";
 import { describe, expect, it } from "vitest";
-import { contactDetailsIn } from "./text.ts";
 
 // The words of the synthetic population (#73, ADR-014) are text a person
 // could have typed, so they pass the rule a person's text passes. Here and

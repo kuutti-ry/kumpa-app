@@ -1,4 +1,4 @@
-import { formatDate, realLocale } from "@kuutti/i18n";
+import { formatDate } from "@kuutti/i18n";
 import {
   AGE_MAX,
   AGE_MIN,
@@ -8,30 +8,28 @@ import {
   type HomeUpdate,
   type InvitationReward,
   type OnboardingStatus,
-  PROFILE_FIELDS,
   type ProfileFields,
 } from "@kuutti/schema";
 import { useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import Check from "lucide-react-native/icons/check";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { type ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Backdrop } from "@/components/backdrop";
-import { Choice } from "@/components/Choice";
+import { CardNote } from "@/components/CardNote";
 import { KeyboardScrollView } from "@/components/KeyboardScrollView";
 import { LoadFailedScreen, LoadingScreen } from "@/components/LoadFailed";
 import { useSpokenOnIos } from "@/components/Notice";
 import { StepTitle } from "@/components/step-heading";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Switch } from "@/components/ui/switch";
+import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
-import { OwnPhoto, PhotosScreen } from "@/features/media";
+import { OwnPhoto, PhotosScreen, uploadPhoto } from "@/features/media";
 import {
-  AgeWindowSteppers,
+  AgeWindowPicker,
+  FieldEditor,
   GenderChips,
   IdentityLabelChips,
   NameEditor,
-  optionKey,
   PlaceChoice,
   PlacePicker,
   profileErrorText,
@@ -46,31 +44,46 @@ import { fetchInvitations, InvitationStep } from "@/features/rewards";
 import { useT } from "@/lib/locale";
 import { readPreference, writePreference } from "@/lib/preferences";
 import { useHapticTap } from "@/theme/haptics";
-import { useLookTraits } from "@/theme/ThemeProvider";
 import { useReducedMotion } from "@/theme/useReducedMotion";
 import { agreementsOf, giveAgreements } from "../agreements";
-import { LegalTextLink } from "../LegalTextLink";
+import { forgetPhotos, type HeldPhoto } from "../held-answers";
+import { SensitiveConsent } from "../SensitiveConsent";
 import { TermsOfUse } from "../TermsOfUse";
 import { bundledVersion, consentLocale, giveConsent } from "./client";
 import { ProfileOffer } from "./ProfileOffer";
 import { ProfileReady } from "./ProfileReady";
-import { takeSavedHome } from "./save-held";
+import {
+  answersWaiting,
+  saveWaitingAnswers,
+  takeArrival,
+  takeHeldPhotos,
+  takeSavedHome,
+} from "./save-held";
 import { useOnboarding } from "./useOnboarding";
 
 type Step =
   | "welcome"
+  | "verified"
+  | "homeShown"
   | "invitation"
+  | "upload"
   | "name"
   | "gender"
   | "identityLabel"
   | "seeks"
-  | "intent"
   | "age"
+  | "intent"
   | "home"
-  | "homeShown"
   | "photos"
   | "stuck"
   | "done";
+
+/**
+ * The photos picked before the bank on their way up (#863): which one is
+ * going, of how many, and those the API did not take, which the person may
+ * send again while their files are still on the phone.
+ */
+type Upload = { at: number; total: number; running: boolean; failed: HeldPhoto[] };
 
 /**
  * A friend's invitation code (#107): not asked yet, asked of the API and
@@ -81,6 +94,15 @@ type InvitationOffer = "unasked" | "offered" | "done";
 
 /** What the screen keeps between two status reads: what the API's status does not say. */
 type LocalAnswers = {
+  /**
+   * A first walk: answers came with this sign-in from the phone, or nobody
+   * has ever answered the ages, which everybody is asked once.
+   */
+  first: boolean;
+  /** "Identity verified" has been read and left. */
+  verified: boolean;
+  /** The photos from the phone are still going up, or some did not. */
+  uploading: boolean;
   invitation: InvitationOffer;
   /** A non-binary gender was just declared: the label is offered once, before the next step. */
   labelPending: boolean;
@@ -101,32 +123,34 @@ type LocalAnswers = {
 };
 
 /**
- * The next question after the bank, from what the API says is missing
- * (#681, ADR-010 §22): the terms and the privacy notice first, when the
- * acceptances given before the bank did not land or a wording changed since
- * (ADR-010 §15); a friend's invitation code once, on a first walk, never
- * required (#107); then whatever of the questions before the bank did not
- * land (the name, the gender, whom one seeks, the home), what the card says
- * of the home once it is saved, and what only an account can have: the age
- * window around the bank's age, what one is here for, the photos. The bio and
- * the prompts are the offer at the end, never a step.
+ * The next screen after the bank, from what the API says is missing (#863,
+ * ADR-010 §23): the terms and the privacy notice first, when the acceptances
+ * given before the bank did not land or a wording changed since (ADR-010 §15);
+ * on a first walk, that the identity is verified, once; what the card says of
+ * the home the phone brought, once it is saved, which the phone's own list
+ * cannot say before the bank; a friend's invitation code once, on a first
+ * walk, never required (#107); the photos from the phone going up, while they
+ * are; then whatever of the questions before the bank did not land, in their
+ * order there, each with what the account alone can add (the ages start
+ * around the bank's age), and the photos screen while two are not up.
  * A step of the contract this screen has no question for is "stuck".
  */
 function nextStep(status: OnboardingStatus, local: LocalAnswers): Step {
   const missing = new Set(status.missing);
   if (missing.has("terms") || missing.has("privacy")) return "welcome";
-  // Right after the welcome, on a first walk (the age window is asked of
-  // everybody once): a walk resumed further on goes on where it was, and
+  if (local.first && !local.verified) return "verified";
+  if (local.homeShown) return "homeShown";
+  // A walk resumed in another run of the app goes on where it was, and
   // Settings takes the code (ADR-044).
-  if (missing.has("age_window") && local.invitation !== "done") return "invitation";
+  if (local.first && local.invitation !== "done") return "invitation";
+  if (local.uploading) return "upload";
   if (missing.has("name")) return "name";
   if (missing.has("gender")) return "gender";
   if (local.labelPending) return "identityLabel";
   if (missing.has("seeks") || local.seeksHeld) return "seeks";
-  if (missing.has("home")) return "home";
-  if (local.homeShown) return "homeShown";
   if (missing.has("age_window")) return "age";
   if (missing.has("intent")) return "intent";
+  if (missing.has("home")) return "home";
   if (missing.has("photos") || local.photosHeld) return "photos";
   if (missing.size > 0) return "stuck";
   return "done";
@@ -150,17 +174,21 @@ export function defaultAgeWindow(age: number): { min: number; max: number } {
 }
 
 /**
- * The first minutes after the bank login (#46, #146, #681, ADR-010): one
+ * The first minutes after the bank login (#46, #146, #681, #863, ADR-010):
+ * the questions were asked before it and saved as it ended (`save-held.ts`),
+ * so a first walk reads that the identity is verified, sees what the card
+ * says of home, may type a friend's code, and waits while its photos go up
+ * through the API (rule 4). Whatever did not land is asked again here, one
  * question per screen, the question its heading (#581), every answer a
- * button, the terms as links at the versions the person accepts when they are
- * asked again, the article 9 consent on the screen that collects whom one
- * seeks, the photos step the photos screen itself. The API decides what is
- * still missing; this screen asks the next thing and leaves when nothing is.
- * No step is numbered after the bank: the count was of the questions before
- * it (#681). The profile's own draft carries the name, the label and the
- * intent (#47). A walk that asked something ends on the offer to finish the
- * profile, once on this phone (`ProfileOffer`); in every look but today's,
- * Kumpa's, which every phone starts in, among them, on `ProfileReady` first.
+ * button, as it is for somebody who signed in with no answers on the phone;
+ * the terms are asked again as links at the versions the person accepts, the
+ * article 9 consent stands on the screen that collects whom one seeks, and
+ * the photos step is the photos screen itself. The API decides what is still
+ * missing; this screen shows the next thing and leaves when nothing is. No
+ * step is numbered after the bank. The profile's own draft carries the name,
+ * the label and the intent (#47). A walk that showed something ends on
+ * `ProfileReady`, then on the offer to finish the profile where this phone
+ * has not made it yet (`ProfileOffer`).
  */
 export function OnboardingScreen() {
   const { t, locale } = useT();
@@ -175,21 +203,122 @@ export function OnboardingScreen() {
   const [photosHeld, setPhotosHeld] = useState(false);
   const [labelPending, setLabelPending] = useState(false);
   const [homeShown, setHomeShown] = useState<HomeSummary | null>(null);
-  // The home the bank login just saved from the phone: what the card says of
-  // it, once (#681). Taken in an effect, which keeps it past a second run.
+  const [arrived, setArrived] = useState(false);
+  const [carried, setCarried] = useState<HeldPhoto[]>([]);
+  const tookPhotos = useRef(false);
+  // What the bank login just brought from the phone (#863): the home it
+  // saved, for what the card says of it, once (#681); that it brought answers
+  // at all; and the photos, which wait in memory to go up. Taken in an effect,
+  // each kept past a second run of it. A phone that brought no photos has
+  // none to keep: files left by an app the system ended on its way here go.
   useEffect(() => {
     const saved = takeSavedHome();
     if (saved !== null) setHomeShown(saved);
+    if (takeArrival()) setArrived(true);
+    const photos = takeHeldPhotos();
+    if (photos.length > 0) {
+      tookPhotos.current = true;
+      setCarried(photos);
+    } else if (!tookPhotos.current) {
+      forgetPhotos();
+    }
   }, []);
   const [gender, setGender] = useState<Gender | null>(null);
   const [ages, setAges] = useState<{ min: number; max: number } | null>(null);
+  const [verified, setVerified] = useState(false);
+  const [upload, setUpload] = useState<Upload | null>(null);
+  // Whether this is a first walk, decided once, by the first status that has
+  // the terms: the ages are asked of everybody once, and a phone that brought
+  // answers has just saved them.
+  const [first, setFirst] = useState<boolean | null>(null);
+  const termsIn =
+    state.status === "ready" &&
+    !state.onboarding.missing.includes("terms") &&
+    !state.onboarding.missing.includes("privacy");
+  const agesMissing = state.status === "ready" && state.onboarding.missing.includes("age_window");
+  const photosMissing = state.status === "ready" && state.onboarding.missing.includes("photos");
+  // Answers from the phone that the exchange could not save (its read of the
+  // status failed, while the acceptances had landed) are saved here first,
+  // once: with the terms in there is no welcome step to do it, and the walk
+  // would ask everything again and lose the optional answers.
+  const [catchUp, setCatchUp] = useState<"unasked" | "running" | "done">("unasked");
+  useEffect(() => {
+    if (!termsIn || first !== null || catchUp === "running") return;
+    if (catchUp === "unasked" && answersWaiting()) {
+      setCatchUp("running");
+      void (async () => {
+        await saveWaitingAnswers();
+        const saved = takeSavedHome();
+        if (saved !== null) setHomeShown(saved);
+        await reload();
+        setCatchUp("done");
+      })();
+      return;
+    }
+    setFirst(arrived || agesMissing);
+  }, [termsIn, first, catchUp, arrived, agesMissing, reload]);
+  // Known a moment after the terms are. Until then there is no step: one
+  // worked out without it would pass "Identity verified", and the photos
+  // step, reached that way before the upload starts, would stand (it stands
+  // until its Continue) for somebody whose photos then go up.
+  const deciding = termsIn && first === null;
   const current: Step | null =
-    state.status === "ready"
-      ? nextStep(state.onboarding, { invitation, labelPending, homeShown, seeksHeld, photosHeld })
+    state.status === "ready" && !deciding
+      ? nextStep(state.onboarding, {
+          first: first === true,
+          verified,
+          uploading: upload !== null && (upload.running || upload.failed.length > 0),
+          invitation,
+          labelPending,
+          homeShown,
+          seeksHeld,
+          photosHeld,
+        })
       : null;
-  // Whether a code may still be typed, asked once the consents are given,
-  // which the API's answer needs (ADR-044 §6): offered if so, and otherwise,
-  // or when the read fails, the walk goes on without it.
+  /**
+   * Sends the photos up one after another, in the order they were picked, so
+   * the first is the main photo. One the API does not take is kept for
+   * another try; when all are up their files go from the phone.
+   */
+  const sendPhotos = useCallback(
+    async (photos: HeldPhoto[]) => {
+      const failed: HeldPhoto[] = [];
+      for (const [at, photo] of photos.entries()) {
+        setUpload({ at, total: photos.length, running: true, failed: [] });
+        try {
+          await uploadPhoto(photo);
+        } catch {
+          // Refused or not sent: said under the count, with another try while the file is here.
+          failed.push(photo);
+        }
+      }
+      if (failed.length === 0) forgetPhotos();
+      // What is up may have ended the photos step, and the status says so
+      // before this step goes: cleared first, it would leave a status that
+      // still lists the photos, and the photos screen would open and stand
+      // for somebody whose two are up.
+      await reload();
+      setUpload(
+        failed.length === 0
+          ? null
+          : { at: photos.length, total: photos.length, running: false, failed },
+      );
+    },
+    [reload],
+  );
+  // The photos start as soon as the terms are the account's, behind whatever
+  // the person is reading: until they are up they are in memory alone. Only
+  // an account that lacks photos takes them, as with every other answer.
+  const sent = useRef(false);
+  useEffect(() => {
+    if (!termsIn || carried.length === 0 || sent.current) return;
+    sent.current = true;
+    if (photosMissing) void sendPhotos(carried);
+    else forgetPhotos();
+  }, [termsIn, carried, photosMissing, sendPhotos]);
+  // Whether a code may still be typed, asked once the step is reached, which
+  // the API's answer needs the consents for (ADR-044 §6): offered if so, and
+  // otherwise, or when the read fails, the walk goes on without it.
   useEffect(() => {
     if (current !== "invitation" || invitation !== "unasked") return;
     let live = true;
@@ -204,17 +333,16 @@ export function OnboardingScreen() {
       live = false;
     };
   }, [current, invitation]);
-  // Every look but today's, Kumpa's among them: a walk that asked something ends
-  // on a celebration, and home waits for its button. Somebody sent here with
-  // nothing missing saw no step, and goes home at once, as in today's look.
+  // A walk that showed something ends on a celebration, and home waits for its
+  // button. Somebody sent here with nothing missing saw no step, and goes
+  // home at once.
   const [walked, setWalked] = useState(false);
   useEffect(() => {
     if (current !== null && current !== "done") setWalked(true);
   }, [current]);
   const still = useReducedMotion();
-  const celebrate = useLookTraits().moment !== "plain" && walked;
   const [celebrated, setCelebrated] = useState(false);
-  const ready = current === "done" && celebrate && !celebrated;
+  const ready = current === "done" && walked && !celebrated;
   // The offer, once on this phone, at the end of a walk (#681): asked when
   // the walk ends, marked as shown as it shows.
   const [offer, setOffer] = useState<"unasked" | "due" | "not">("unasked");
@@ -296,6 +424,7 @@ export function OnboardingScreen() {
   if (
     state.status === "loading" ||
     profile.status === "loading" ||
+    deciding ||
     // The invitation's own heading comes only with the answer that offers it.
     (current === "invitation" && !(invitation === "offered" && invitationReward))
   ) {
@@ -370,7 +499,6 @@ export function OnboardingScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <Backdrop />
       {/* The home's list lies under its field: a scroll reaches it past the keyboard. */}
       <KeyboardScrollView ref={scroll} contentContainerClassName="flex-grow gap-4 p-6">
         {failure !== null && <Text accessibilityLiveRegion="assertive">{failure}</Text>}
@@ -392,7 +520,13 @@ export function OnboardingScreen() {
                 disabled={busy}
                 onPress={() => {
                   tap();
-                  void step(() => giveAgreements(agreementsOf(locale)));
+                  // The answers from the phone waited for these (`save-held.ts`).
+                  void step(async () => {
+                    await giveAgreements(agreementsOf(locale));
+                    await saveWaitingAnswers();
+                    const saved = takeSavedHome();
+                    if (saved !== null) setHomeShown(saved);
+                  });
                 }}
               >
                 {t("signIn.agree.button")}
@@ -401,8 +535,74 @@ export function OnboardingScreen() {
           </View>
         )}
 
+        {current === "verified" && (
+          <View className="gap-4">
+            <StepTitle>{t("onboarding.verified.title")}</StepTitle>
+            <Text>{t("onboarding.verified.body")}</Text>
+            {/* Said only where it is so: a save that failed is asked again below. */}
+            {arrived && onboarding.missing.every((one) => one === "photos") && (
+              <Text>{t("onboarding.verified.saved")}</Text>
+            )}
+            <View className="gap-2">
+              {(["onboarding.verified.bank", "onboarding.verified.adult"] as const).map((line) => (
+                <View key={line} className="flex-row items-start gap-2">
+                  <Icon as={Check} size={18} className="mt-1 text-foreground" />
+                  <Text className="shrink">{t(line)}</Text>
+                </View>
+              ))}
+            </View>
+            <CardNote kind="age" />
+            <Button
+              onward
+              disabled={busy}
+              onPress={() => {
+                tap();
+                setVerified(true);
+              }}
+            >
+              {t("onboarding.continue")}
+            </Button>
+          </View>
+        )}
+
         {current === "invitation" && invitationReward && (
           <InvitationStep reward={invitationReward} onDone={() => setInvitation("done")} />
+        )}
+
+        {current === "upload" && upload && (
+          <View className="gap-4">
+            <StepTitle>{t("onboarding.upload.title")}</StepTitle>
+            {upload.running ? (
+              <Text accessibilityLiveRegion="polite">
+                {t("onboarding.upload.progress", { photo: upload.at + 1, total: upload.total })}
+              </Text>
+            ) : (
+              <>
+                <Text accessibilityLiveRegion="polite">
+                  {t("onboarding.upload.some", { refused: upload.failed.length })}
+                </Text>
+                <Button
+                  onPress={() => {
+                    tap();
+                    void sendPhotos(upload.failed);
+                  }}
+                >
+                  {t("load.retry")}
+                </Button>
+                {/* The photos screen is next while two are not up, and takes new ones. */}
+                <Button
+                  variant="outline"
+                  onPress={() => {
+                    tap();
+                    forgetPhotos();
+                    setUpload(null);
+                  }}
+                >
+                  {t("onboarding.continue")}
+                </Button>
+              </>
+            )}
+          </View>
         )}
 
         {current === "name" && (
@@ -412,6 +612,7 @@ export function OnboardingScreen() {
               value={draft.displayName}
               onChange={(displayName) => update({ displayName })}
             />
+            <CardNote kind="always" />
             <Button
               onward
               disabled={busy || profile.saving || draft.displayName.trim().length === 0}
@@ -430,6 +631,7 @@ export function OnboardingScreen() {
             <StepTitle>{t("onboarding.gender.title")}</StepTitle>
             <Text>{t("onboarding.gender.explain")}</Text>
             <GenderChips chosen={gender} onChoose={setGender} />
+            <CardNote kind="always" />
             <Button
               onward
               disabled={busy || gender === null}
@@ -485,48 +687,24 @@ export function OnboardingScreen() {
             <Text>{t("onboarding.seeks.explain")}</Text>
             <SeeksChips chosen={chosenSeeks} onChange={setSeeks} />
             {/* Article 9: the consent on the screen that collects the answer (ADR-019 §4). */}
-            <Card>
-              <CardHeader>
-                <CardTitle>{t("legal.special_category.title")}</CardTitle>
-              </CardHeader>
-              <CardContent className="gap-2">
-                <Text>{t("legal.special_category.summary")}</Text>
-                {/* The English binds, and only the Finnish is a translation of it (#208, ADR-010 §9). */}
-                {realLocale(locale) === "fi" && (
-                  <Text variant="muted">{t("onboarding.consents.binding")}</Text>
-                )}
-                <LegalTextLink kind="special_category" />
-                {specialOutdated ? (
-                  <Text accessibilityLiveRegion="polite">
-                    {t("onboarding.consents.outdatedApp")}
-                  </Text>
-                ) : (
-                  <View className="flex-row items-center justify-between gap-3">
-                    <Text variant="small" className="flex-1">
-                      {t("onboarding.seeks.allow")}
-                    </Text>
-                    <Switch
-                      accessibilityLabel={t("onboarding.seeks.allow")}
-                      checked={specialConsented}
-                      disabled={busy || specialConsented}
-                      onCheckedChange={(on) => {
-                        tap();
-                        // Recorded as soon as it is given; Settings withdraws it.
-                        if (on && !specialConsented) {
-                          void step(() =>
-                            giveConsent(
-                              "special_category",
-                              bundledVersion("special_category"),
-                              consentLocale(locale),
-                            ),
-                          );
-                        }
-                      }}
-                    />
-                  </View>
-                )}
-              </CardContent>
-            </Card>
+            <SensitiveConsent
+              checked={specialConsented}
+              disabled={busy || specialConsented}
+              outdated={specialOutdated}
+              onChange={(on) => {
+                // Recorded as soon as it is given; Settings withdraws it.
+                if (on && !specialConsented) {
+                  void step(() =>
+                    giveConsent(
+                      "special_category",
+                      bundledVersion("special_category"),
+                      consentLocale(locale),
+                    ),
+                  );
+                }
+              }}
+            />
+            <CardNote kind="nobody" />
             {/* Saved on leaving the screen (ADR-010 §13): an app closed before the ages keeps it. */}
             <Button
               onward
@@ -544,33 +722,17 @@ export function OnboardingScreen() {
           </View>
         )}
 
-        {current === "intent" && (
+        {current === "age" && ages && (
           <View className="gap-4">
-            <StepTitle>{t("onboarding.intent.title")}</StepTitle>
-            <Text>{t("onboarding.intent.explain")}</Text>
-            <View
-              accessibilityRole="radiogroup"
-              accessibilityLabel={t("onboarding.intent.title")}
-              className="gap-2"
-            >
-              {PROFILE_FIELDS.intent.options.map((option) => (
-                <Choice
-                  key={option}
-                  label={t(optionKey("intent", option))}
-                  chosen={draft.fields.intent === option}
-                  onPress={() => {
-                    tap();
-                    setField("intent", option);
-                  }}
-                />
-              ))}
-            </View>
+            <StepTitle>{t("onboarding.age.title")}</StepTitle>
+            <AgeWindowPicker ages={ages} onChange={setAges} />
+            <CardNote kind="nobody" />
             <Button
               onward
-              disabled={busy || profile.saving || draft.fields.intent === undefined}
+              disabled={busy}
               onPress={() => {
                 tap();
-                void saveProfileStep();
+                void step(() => savePreferences({ ageWindow: ages }));
               }}
             >
               {t("onboarding.continue")}
@@ -578,16 +740,17 @@ export function OnboardingScreen() {
           </View>
         )}
 
-        {current === "age" && ages && (
+        {current === "intent" && (
           <View className="gap-4">
-            <StepTitle>{t("onboarding.age.title")}</StepTitle>
-            <AgeWindowSteppers ages={ages} onChange={setAges} />
+            <StepTitle>{t("onboarding.intent.title")}</StepTitle>
+            <Text>{t("onboarding.intent.explain")}</Text>
+            <FieldEditor field="intent" draft={draft} update={update} alone untitled />
             <Button
               onward
-              disabled={busy}
+              disabled={busy || profile.saving || draft.fields.intent === undefined}
               onPress={() => {
                 tap();
-                void step(() => savePreferences({ ageWindow: ages }));
+                void saveProfileStep();
               }}
             >
               {t("onboarding.continue")}

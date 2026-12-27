@@ -30,11 +30,11 @@ const { __router: router } = jest.requireMock("expo-router") as {
   __router: { push: jest.Mock; replace: jest.Mock };
 };
 
-/** The two places of the row above the screen, left to right, as drawn. */
+/** What the row above the screen holds, left to right, as drawn. */
 function topRow(): HostNode[] {
   const find = (node: HostNode | string): HostNode | null => {
     if (typeof node === "string") return null;
-    if (String(node.props.className ?? "").startsWith("flex-row justify-between")) return node;
+    if (String(node.props.className ?? "").startsWith("flex-row justify-end")) return node;
     for (const child of node.children ?? []) {
       const found = find(child);
       if (found) return found;
@@ -91,9 +91,7 @@ describe("HomeScreen", () => {
     const user = userEvent.setup();
     await user.press(screen.getByRole("button", { name: "Your profile" }));
     await user.press(screen.getByRole("button", { name: "Settings" }));
-    // A dev build: the technical view is one tap away; a store build has no such button.
-    await user.press(screen.getByRole("button", { name: "Tech config" }));
-    expect(router.push.mock.calls.map((c) => c[0])).toEqual(["/profile", "/settings", "/tech"]);
+    expect(router.push.mock.calls.map((c) => c[0])).toEqual(["/profile", "/settings"]);
     // Nothing of the old smoke screen: no API card, no Retry.
     expect(screen.queryByText(/git commit/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
@@ -102,22 +100,13 @@ describe("HomeScreen", () => {
     );
   });
 
-  it("puts the wrench on the left and the gear on the right (#511)", async () => {
+  it.each([
+    ["a dev build", false],
+    ["the store's build", true],
+  ])("has the gear alone above the screen, at the right, in %s (#511, #861)", async (_, store) => {
+    mockProduction = store;
     await renderWithTheme(<HomeScreen />);
-    expect(topRow().map((place) => place.props.accessibilityLabel)).toEqual([
-      "Tech config",
-      "Settings",
-    ]);
-  });
-
-  it("keeps the gear on the right in production, alone", async () => {
-    mockProduction = true;
-    await renderWithTheme(<HomeScreen />);
-    expect(screen.queryByRole("button", { name: "Tech config" })).toBeNull();
-    expect(topRow().map((place) => place.props.accessibilityLabel)).toEqual([
-      undefined,
-      "Settings",
-    ]);
+    expect(topRow().map((place) => place.props.accessibilityLabel)).toEqual(["Settings"]);
   });
 
   it("offers to check again when the account setup could not be read, and shows nothing that needs it", async () => {

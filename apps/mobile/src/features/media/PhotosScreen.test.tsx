@@ -493,7 +493,7 @@ describe("PhotosScreen", () => {
       // The step's only end is Continue: no arrow back (#616).
       expect(screen.queryByRole("button", { name: "Back to your profile" })).toBeNull();
       const heading = screen.getByRole("heading", { name: "Two photos of you" });
-      expect(heading.props.accessibilityRole).toBe("header");
+      expect(heading.props.role).toBe("heading");
       expect(heading.props["aria-level"]).toBe("1");
       expect(pressables(screen.toJSON() as HostNode).flatMap((node) => a11yProblems(node))).toEqual(
         [],
@@ -1720,14 +1720,9 @@ describe("PhotosScreen", () => {
   });
 });
 
-// The Organic Pop try (outside production) draws the photo step as Sini's:
-// rounder tiles, the main photo's word as a tag, Add a photo as a soft button
-// with a plus, Continue with an arrow. What is said, in what order, is today's.
-describe("PhotosScreen in the Organic Pop try", () => {
-  const LOOK = "kuutti.preference.look";
-  beforeEach(() => store.set(LOOK, "organic"));
-  afterEach(() => store.delete(LOOK));
-
+// The photo step as Sini drew it: round tiles, the main photo's word as a tag,
+// Add a photo as a soft button with a plus, Continue with an arrow.
+describe("how the photo step is drawn", () => {
   /** Whether any drawing under a node is one a screen reader would reach. */
   const spokenDrawings = (node: unknown, hidden = false): number => {
     if (Array.isArray(node))
@@ -1742,7 +1737,7 @@ describe("PhotosScreen in the Organic Pop try", () => {
     return (host.type === "RNSVGSvgView" && !under ? 1 : 0) + spokenDrawings(host.children, under);
   };
 
-  it("says the step's words in today's order, every control labelled, and none of its drawings", async () => {
+  it("says the step's words in their order, every control labelled, and none of its drawings", async () => {
     fetchMock([answersList(list(2)), answersUrls]);
     await show(<PhotosScreen step={{ reading: false, onContinue: jest.fn() }} />);
     expect(await screen.findByText("Main photo")).toBeTruthy();

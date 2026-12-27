@@ -2,7 +2,6 @@ import type { CardPreviewResponse } from "@kuutti/schema";
 import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Backdrop } from "@/components/backdrop";
 import { SightProvider, useSightScroll } from "@/components/InSight";
 import { LoadFailed } from "@/components/LoadFailed";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -47,7 +46,6 @@ export function CardPreviewScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <Backdrop />
       <ScreenHeader title={t("profile.card.title")} backLabel={t("profile.card.back")} />
       <ScrollView
         contentContainerClassName="flex-grow gap-4 p-6"

@@ -31,7 +31,9 @@ describe("PromptsEditor", () => {
     expect(prompts).toEqual([{ key: "sunday", answer: "" }]);
     // The picked prompt is no longer offered; its answer box is.
     expect(screen.queryByRole("button", { name: "My ideal Sunday" })).toBeNull();
-    expect(screen.getByLabelText("Your answer to: My ideal Sunday")).toBeTruthy();
+    expect(screen.getByLabelText("Your answer to: My ideal Sunday").props.placeholder).toBe(
+      "Your answer",
+    );
   });
 
   it("writes the answer to its own prompt only, and counts it once it holds more than blanks", async () => {

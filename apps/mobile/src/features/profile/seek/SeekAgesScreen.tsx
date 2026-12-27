@@ -2,22 +2,21 @@ import type { AgeWindow } from "@kuutti/schema";
 import { useState } from "react";
 import { ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Backdrop } from "@/components/backdrop";
 import { LoadFailedScreen, LoadingScreen } from "@/components/LoadFailed";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useT } from "@/lib/locale";
 import { ConfirmLeaveDialog } from "../ConfirmLeave";
 import { useRefusedDraft, useSaveOnLeave } from "../useSaveOnLeave";
-import { AgeWindowSteppers } from "./AgeWindowSteppers";
+import { AgeWindowPicker } from "./AgeWindowPicker";
 import { savedOrHeld, useSeeking } from "./useSeeking";
 
 export const SEEK_AGES_PATH = "/profile/seek/ages" as const;
 
 /**
  * The age window (#542): the bounds of onboarding, from the stored answer,
- * saved on leaving. Two steppers stacked, since side by side they overflow at
- * 320 pt, and no slider: a slider's thumb is the accessibility failure Tinder's
- * is reported for, and every answer is a button (ADR-010 §9).
+ * saved on leaving. One track with two knobs, or two steppers stacked for
+ * whoever has the photo descriptions shown or a screen reader running
+ * (`AgeWindowPicker`, #861).
  */
 export function SeekAgesScreen() {
   const { t } = useT();
@@ -47,10 +46,9 @@ export function SeekAgesScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <Backdrop />
       <ScreenHeader title={t("onboarding.age.title")} backLabel={t("profile.seek.back")} />
       <ScrollView contentContainerClassName="flex-grow gap-6 p-6">
-        <AgeWindowSteppers ages={ages} onChange={setDraft} />
+        <AgeWindowPicker ages={ages} onChange={setDraft} />
       </ScrollView>
       <ConfirmLeaveDialog {...leaving} reason={t("load.failed.press")} />
     </SafeAreaView>

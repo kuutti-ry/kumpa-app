@@ -212,7 +212,8 @@ describe("GenderScreen", () => {
       "Man",
       "Non-binary",
     ]);
-    expect(screen.getByText("✓ Woman")).toBeTruthy();
+    expect(screen.getByText("Woman")).toBeTruthy();
+    expect(screen.queryByText("✓ Woman")).toBeNull();
   });
 
   it("goes back to the profile from the header", async () => {

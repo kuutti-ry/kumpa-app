@@ -1,3 +1,5 @@
+import { otherGuildOf, PROFILE_FIELDS, PROMPTS_MAX } from "@kuutti/schema";
+import { Directory, File } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import fc from "fast-check";
 import { Platform } from "react-native";
@@ -6,9 +8,14 @@ import {
   bindHeldAnswers,
   dropHeldAnswers,
   dropUnboundConsent,
+  forgetPhoto,
+  forgetPhotos,
   HELD_ANSWERS_FOR_MS,
+  HELD_PHOTOS_MAX,
   type HeldAnswers,
+  type HeldPhoto,
   holdAnswers,
+  keepPhoto,
   readHeldAnswers,
   releaseConsent,
   takeHeldAnswers,
@@ -17,17 +24,47 @@ import {
 const { __store: store } = jest.requireMock("expo-secure-store") as {
   __store: Map<string, string>;
 };
+const { __files: files } = jest.requireMock("expo-file-system") as { __files: Map<string, string> };
 const KEY = "kuutti.heldAnswers";
+const FOLDER = "file:///cache/kumpa-held-photos/";
 const NOW = Date.parse("2026-11-19T10:00:00.000Z");
 const CONSENT = { version: "2026-10-1", locale: "fi" } as const;
-/** All four answers as the keychain keeps them: the consent is never there. */
-const STORED: Omit<HeldAnswers, "at"> = {
+/** Every answer the walk asks, as the keychain keeps them: the consent is never there. */
+const STORED = {
   name: "Aino",
-  gender: "woman",
+  gender: "non_binary",
   seeks: ["man"],
+  ageWindow: { min: 28, max: 40 },
   postalCode: "00530",
-};
+  fields: {
+    intent: "long_term",
+    identityLabel: "agender",
+    monogamy: "monogamous",
+    height: 172,
+    religion: "agnostic",
+    politics: ["vihr"],
+    smoking: "while_drinking",
+    education: "maisteri",
+    university: ["aalto"],
+    status: ["student", "at_work"],
+    occupationTitle: "Baker",
+    languages: ["fi", "sv"],
+  },
+  hiddenFields: ["religion", "height"],
+  bio: "I bake and I row.",
+  prompts: [{ key: "sunday", answer: "Rye bread" }],
+  step: "photos",
+  passed: true,
+} satisfies Omit<HeldAnswers, "at">;
 const ALL: Omit<HeldAnswers, "at"> = { ...STORED, specialCategory: CONSENT };
+const picked = (n: number): HeldPhoto => ({
+  uri: `file:///picker/${n}.jpg`,
+  width: 1200,
+  height: 1600,
+  mimeType: "image/jpeg",
+});
+const AALTO_GUILD = otherGuildOf("aalto");
+const HELSINKI_GUILD = otherGuildOf("helsinki");
 const A = "a".repeat(64);
 const B = "b".repeat(64);
 const stored = () => {
@@ -40,16 +77,17 @@ beforeEach(async () => {
   // The consent lives in the module: each test starts with none.
   await dropHeldAnswers();
   store.delete(KEY);
+  files.clear();
   jest.clearAllMocks();
 });
 afterEach(() => jest.restoreAllMocks());
 
-describe("held answers (#681, ADR-010 §22)", () => {
+describe("held answers (#863, ADR-010 §23)", () => {
   it("keeps each answer in this phone's keychain only, with the time of the last", async () => {
     await holdAnswers({ name: "Aino" }, NOW);
     await holdAnswers({ gender: "woman" }, NOW + 1000);
     expect(stored()).toEqual({ name: "Aino", gender: "woman", at: NOW + 1000 });
-    // Readable while the phone is unlocked, never in a backup or on another phone.
+    // Readable while the phone is unlocked, never on another phone.
     for (const call of (SecureStore.setItemAsync as jest.Mock).mock.calls) {
       expect(call[0]).toBe(KEY);
       expect(call[2]).toEqual({ keychainAccessible: "WHEN_UNLOCKED_THIS_DEVICE_ONLY" });
@@ -62,34 +100,42 @@ describe("held answers (#681, ADR-010 §22)", () => {
   });
 
   it("removes an answer set to nothing, and leaves the others", async () => {
-    keep({ ...STORED, gender: "non_binary", identityLabel: "agender", at: NOW });
-    const next = await holdAnswers({ identityLabel: undefined }, NOW + 1);
-    expect(next).not.toHaveProperty("identityLabel");
-    expect(stored()).toEqual({ ...STORED, gender: "non_binary", at: NOW + 1 });
+    keep({ ...STORED, at: NOW });
+    const next = await holdAnswers({ bio: undefined, bioPreset: "photos_speak" }, NOW + 1);
+    expect(next).not.toHaveProperty("bio");
+    const { bio: _bio, ...rest } = STORED;
+    expect(stored()).toEqual({ ...rest, bioPreset: "photos_speak", at: NOW + 1 });
   });
 
-  it("Held answers go an hour after the last answer", async () => {
-    keep({ ...ALL, at: NOW });
-    // Each answer moves the hour on.
-    await holdAnswers({ name: "Aino K" }, NOW + HELD_ANSWERS_FOR_MS - 1);
-    expect(await readHeldAnswers(NOW + 2 * HELD_ANSWERS_FOR_MS - 1)).toMatchObject({
+  it("Held answers go thirty days after the last answer", async () => {
+    expect(HELD_ANSWERS_FOR_MS).toBe(30 * 24 * 60 * 60 * 1000);
+    const photo = await keepPhoto(picked(1), NOW);
+    await holdAnswers({ ...ALL, photos: [photo] }, NOW);
+    // Each new answer moves the thirty days on.
+    const later = NOW + HELD_ANSWERS_FOR_MS;
+    await holdAnswers({ name: "Aino K" }, later);
+    // At thirty days exactly they are read, with the photo and its file.
+    expect(await readHeldAnswers(later + HELD_ANSWERS_FOR_MS)).toMatchObject({
       name: "Aino K",
+      photos: [photo],
     });
-    // An hour and a millisecond after the last, they are removed as they are read.
-    expect(await readHeldAnswers(NOW + 2 * HELD_ANSWERS_FOR_MS)).toBeNull();
+    expect([...files.keys()]).toEqual([photo.uri]);
+    // A millisecond past them they are removed as they are read, the file with them.
+    expect(await readHeldAnswers(later + HELD_ANSWERS_FOR_MS + 1)).toBeNull();
     expect(store.has(KEY)).toBe(false);
+    expect(files.size).toBe(0);
   });
 
-  it("keeps them at an hour exactly, and removes answers from the future, a clock turned back", async () => {
-    keep({ ...ALL, at: NOW });
-    expect(await readHeldAnswers(NOW + HELD_ANSWERS_FOR_MS)).not.toBeNull();
-    keep({ ...ALL, at: NOW + 1 });
+  it("removes answers from the future, a clock turned back", async () => {
+    keep({ ...STORED, at: NOW });
+    expect(await readHeldAnswers(NOW)).not.toBeNull();
+    keep({ ...STORED, at: NOW + 1 });
     expect(await readHeldAnswers(NOW)).toBeNull();
     expect(store.has(KEY)).toBe(false);
   });
 
-  it("holds the first answer from now when the earlier ones are an hour old", async () => {
-    keep({ ...ALL, at: NOW });
+  it("holds the first answer from now when the earlier ones are thirty days old", async () => {
+    keep({ ...STORED, at: NOW });
     const next = await holdAnswers({ name: "Sam" }, NOW + HELD_ANSWERS_FOR_MS + 1);
     expect(next).toEqual({ name: "Sam", at: NOW + HELD_ANSWERS_FOR_MS + 1 });
   });
@@ -100,8 +146,8 @@ describe("held answers (#681, ADR-010 §22)", () => {
     ["a number", "7"],
     ["null", "null"],
     ["a list", "[]"],
-    ["an object with no time", JSON.stringify(ALL)],
-    ["a time that is text", JSON.stringify({ ...ALL, at: String(NOW) })],
+    ["an object with no time", JSON.stringify(STORED)],
+    ["a time that is text", JSON.stringify({ ...STORED, at: String(NOW) })],
     ["a time that is no number", '{"at": 1e999}'],
   ])("reads %s as no answers", async (_, raw) => {
     if (raw !== undefined) store.set(KEY, raw);
@@ -110,74 +156,122 @@ describe("held answers (#681, ADR-010 §22)", () => {
     expect(store.has(KEY)).toBe(false);
   });
 
-  it("leaves out each answer that does not read, and keeps the rest", async () => {
-    keep({
-      at: NOW,
-      name: "x".repeat(41),
-      gender: "robot",
-      identityLabel: "nope",
-      seeks: ["man", "man"],
-      specialCategory: { version: "v1", locale: "de" },
-      postalCode: "123",
-      attempt: 42,
-    });
-    expect(await readHeldAnswers(NOW)).toEqual({ at: NOW });
-    // Whom one seeks is a hard filter: one value no longer known leaves it all
-    // out, to be asked again, rather than narrowing it.
-    keep({ at: NOW, name: "Aino", seeks: ["man", "robot", "woman"], attempt: "a".repeat(129) });
-    expect(await readHeldAnswers(NOW)).toEqual({ at: NOW, name: "Aino" });
-    expect(stored()?.seeks).toEqual(["man", "robot", "woman"]);
-    await holdAnswers({ postalCode: "00530" }, NOW);
-    expect(stored()).toEqual({ at: NOW, name: "Aino", postalCode: "00530" });
-    keep({ at: NOW, seeks: [] });
-    expect(await readHeldAnswers(NOW)).toEqual({ at: NOW });
-    keep({ at: NOW, seeks: ["man", "woman", "non_binary", "man"] });
-    expect(await readHeldAnswers(NOW)).toEqual({ at: NOW });
+  it.each<[string, Record<string, unknown>, Record<string, unknown>]>([
+    ["a name longer than a name may be", { name: "x".repeat(21) }, {}],
+    ["a name at the limit", { name: "x".repeat(20) }, { name: "x".repeat(20) }],
+    ["a gender no longer known", { gender: "robot" }, {}],
+    // Whom one seeks is a hard filter: one value no longer known leaves it all out.
+    ["somebody sought no longer known", { seeks: ["man", "robot"] }, {}],
+    ["somebody sought twice", { seeks: ["man", "man"] }, {}],
+    ["more sought than there are", { seeks: ["man", "woman", "non_binary", "man"] }, {}],
+    ["nobody sought", { seeks: [] }, {}],
+    ["whom one seeks as text", { seeks: "man" }, {}],
+    ["ages the wrong way round", { ageWindow: { min: 40, max: 28 } }, {}],
+    ["an age under eighteen", { ageWindow: { min: 17, max: 28 } }, {}],
+    ["a postal code of three digits", { postalCode: "123" }, {}],
+    ["the profile's answers as a list", { fields: ["long_term"] }, {}],
+    ["no answer that reads", { fields: { intent: "nope" } }, {}],
+    [
+      "one of the profile's answers that does not read, beside one that does",
+      { fields: { intent: "casual", height: 300, smoking: "nope", madeUp: "x" } },
+      { fields: { intent: "casual" } },
+    ],
+    [
+      "a guild of a school that is not named",
+      { fields: { university: ["helsinki"], guild: [AALTO_GUILD] } },
+      { fields: { university: ["helsinki"] } },
+    ],
+    [
+      "a guild with no school at all",
+      { fields: { height: 172, guild: [AALTO_GUILD] } },
+      { fields: { height: 172 } },
+    ],
+    [
+      "one guild of a school named, one of another",
+      { fields: { university: ["helsinki"], guild: [AALTO_GUILD, HELSINKI_GUILD] } },
+      { fields: { university: ["helsinki"], guild: [HELSINKI_GUILD] } },
+    ],
+    [
+      "an answer no card carries, and one twice, among those left off the card",
+      { hiddenFields: ["height", "education", "height", 7] },
+      { hiddenFields: ["height"] },
+    ],
+    ["words longer than they may be", { bio: "x".repeat(501) }, {}],
+    ["words of spaces", { bio: "   " }, {}],
+    ["a ready line no longer known", { bioPreset: "nope" }, {}],
+    ["words and a ready line", { bio: "Hi", bioPreset: "photos_speak" }, { bio: "Hi" }],
+    [
+      "words of spaces and a ready line",
+      { bio: " ", bioPreset: "photos_speak" },
+      { bioPreset: "photos_speak" },
+    ],
+    [
+      "questions that do not read, and one twice",
+      {
+        prompts: [
+          { key: "sunday", answer: "Rye" },
+          { key: "sunday", answer: "Oats" },
+          { key: "nope", answer: "x" },
+          { key: "ask_me", answer: " " },
+          "sunday",
+        ],
+      },
+      { prompts: [{ key: "sunday", answer: "Rye" }] },
+    ],
+    [
+      "more questions than a profile takes",
+      {
+        prompts: ["sunday", "ask_me", "overrated", "teach_me"].map((key) => ({ key, answer: "x" })),
+      },
+      { prompts: ["sunday", "ask_me", "overrated"].map((key) => ({ key, answer: "x" })) },
+    ],
+    ["a screen's name longer than any", { step: "x".repeat(41) }, {}],
+    ["the offer turned down", { passed: true }, { passed: true }],
+    ["the offer turned down in a word", { passed: "yes" }, {}],
+    ["the offer turned down as a number", { passed: 1 }, {}],
+    ["the offer not turned down", { passed: false }, {}],
+    ["an attempt that is no text", { attempt: 42 }, {}],
+    ["an attempt longer than any", { attempt: "a".repeat(129) }, {}],
     // A consent in the store is no consent given in this run.
-    keep({ ...ALL, at: NOW });
-    expect(await readHeldAnswers(NOW)).toEqual({ ...STORED, at: NOW });
+    ["a consent", { specialCategory: CONSENT }, {}],
+    ["a key of no answer", { madeUp: "x" }, {}],
+  ])("reads, of %s, what is left", async (_, value, read) => {
+    keep({ at: NOW, step: "home", ...value });
+    const step = "step" in value ? {} : { step: "home" };
+    expect(await readHeldAnswers(NOW)).toEqual({ at: NOW, ...step, ...read });
   });
 
-  it("reads every answer the app writes", async () => {
-    const all = {
-      ...STORED,
-      gender: "non_binary",
-      identityLabel: "genderqueer",
-      seeks: ["woman", "man", "non_binary"],
-      at: NOW,
-      attempt: "f".repeat(64),
-    };
+  it("reads each answer the walk writes back as it was held, and any one of them missing", async () => {
+    const all = { ...STORED, at: NOW, attempt: A };
     keep(all);
     expect(await readHeldAnswers(NOW)).toEqual(all);
+    for (const key of Object.keys(STORED)) {
+      const { [key as keyof typeof STORED]: _gone, ...rest } = all;
+      keep(rest);
+      expect(await readHeldAnswers(NOW)).toEqual(rest);
+    }
   });
 
   it("reads anything the keychain may hold as answers the app could write, or as none, and never as a consent", async () => {
-    const KEYS = ["at", "name", "gender", "identityLabel", "seeks", "postalCode", "attempt"];
+    const KEYS = [...Object.keys(STORED), "bioPreset", "photos", "at", "attempt"];
     // Any value in each place, often one the app writes, so the reads that keep something are many.
     const answer = fc.oneof(
       fc.jsonValue(),
-      fc.constantFrom<unknown>(
-        "Aino",
-        "woman",
-        "non_binary",
-        "genderqueer",
-        ["man"],
-        ["woman", "man"],
-        "00530",
-        A,
-        CONSENT,
-      ),
+      fc.constantFrom<unknown>(...Object.values(STORED), "photos_speak", A, CONSENT),
+    );
+    const field = fc.oneof(
+      fc.jsonValue(),
+      fc.constantFrom<unknown>(...Object.values(STORED.fields)),
+    );
+    const fields = fc.record(
+      Object.fromEntries(Object.keys(PROFILE_FIELDS).map((key) => [key, field])),
+      { requiredKeys: [] },
     );
     const shaped = fc.record(
       {
-        at: fc.oneof(fc.constant(NOW), fc.jsonValue()),
-        name: answer,
-        gender: answer,
-        identityLabel: answer,
-        seeks: answer,
-        specialCategory: answer,
-        postalCode: answer,
-        attempt: answer,
+        ...Object.fromEntries([...KEYS, "specialCategory"].map((key) => [key, answer])),
+        at: fc.oneof({ weight: 4, arbitrary: fc.constant<unknown>(NOW) }, fc.jsonValue()),
+        fields: fc.oneof(fields, answer),
       },
       { requiredKeys: [] },
     );
@@ -185,6 +279,7 @@ describe("held answers (#681, ADR-010 §22)", () => {
     const withOthers = fc
       .tuple(shaped, fc.dictionary(fc.string({ maxLength: 12 }), fc.jsonValue(), { maxKeys: 3 }))
       .map(([answers, others]) => ({ ...others, ...answers }));
+    let kept = 0;
     await fc.assert(
       fc.asyncProperty(fc.oneof(fc.jsonValue(), shaped, withOthers), async (value) => {
         keep(value);
@@ -194,13 +289,182 @@ describe("held answers (#681, ADR-010 §22)", () => {
           expect(store.has(KEY)).toBe(false);
           return;
         }
+        kept += 1;
         expect(Object.keys(read).filter((key) => !KEYS.includes(key))).toEqual([]);
+        expect(Object.keys(read.fields ?? {}).filter((key) => !(key in PROFILE_FIELDS))).toEqual(
+          [],
+        );
+        expect(read.prompts?.length ?? 0).toBeLessThanOrEqual(PROMPTS_MAX);
         // Written back, it reads the same: nothing the parser keeps is one it would refuse.
         keep(read);
         expect(await readHeldAnswers(NOW)).toEqual(read);
       }),
-      { seed: 681, numRuns: 300 },
+      { seed: 863, numRuns: 400 },
     );
+    // Not a property of reads that all came to nothing.
+    expect(kept).toBeGreaterThan(50);
+  });
+
+  describe("the photos held before the bank", () => {
+    it("moves a picked photo into the app's own folder, under a name that says nothing, and the picked file goes", async () => {
+      files.set("file:///picker/1.jpg", "one");
+      files.set("file:///picker/2.jpg", "two");
+      const one = await keepPhoto(picked(1), NOW);
+      const two = await keepPhoto(picked(2), NOW);
+      expect(one).toEqual({ ...picked(1), uri: one.uri });
+      expect(one.uri).toMatch(/^file:\/\/\/cache\/kumpa-held-photos\/\d+-\d+\.jpg$/);
+      expect(two.uri).not.toBe(one.uri);
+      expect(Object.fromEntries(files)).toEqual({ [one.uri]: "one", [two.uri]: "two" });
+    });
+
+    it("keeps the copy when the picked file will not go", async () => {
+      // Nothing lies at the picked address: the removal throws, as a phone's does.
+      const photo = await keepPhoto(picked(1), NOW);
+      expect([...files.keys()]).toEqual([photo.uri]);
+    });
+
+    it("says so when the picture cannot be kept", async () => {
+      jest.spyOn(File.prototype, "copy").mockRejectedValueOnce(new Error("no room"));
+      await expect(keepPhoto(picked(1), NOW)).rejects.toThrow("no room");
+      expect(files.size).toBe(0);
+    });
+
+    it("a kept photo is still there at the next read, whose folder's address ends with a slash on a phone", async () => {
+      const photos = [await keepPhoto(picked(1), NOW), await keepPhoto(picked(2), NOW)];
+      await holdAnswers({ photos }, NOW);
+      // Each answer reads what is held first, so a read that lost them would take them for good.
+      await holdAnswers({ name: "Aino" }, NOW);
+      expect(await readHeldAnswers(NOW)).toEqual({ name: "Aino", photos, at: NOW });
+    });
+
+    it("finds a photo by its file's name where the app's folder has another address than the one stored", async () => {
+      // An update of the app can move its folders: the keychain's address is the old one.
+      const here = await keepPhoto(picked(1), NOW);
+      const name = here.uri.slice(FOLDER.length);
+      keep({
+        at: NOW,
+        photos: [{ ...here, uri: `file:///before-the-update/kumpa-held-photos/${name}` }],
+      });
+      expect(await readHeldAnswers(NOW)).toEqual({ at: NOW, photos: [here] });
+      // Removed where it lies today, by the old address too.
+      forgetPhoto({ ...here, uri: `file:///before-the-update/kumpa-held-photos/${name}` });
+      expect(files.size).toBe(0);
+    });
+
+    it("reads no more than the six the phone holds", async () => {
+      expect(HELD_PHOTOS_MAX).toBe(6);
+      const photos: HeldPhoto[] = [];
+      for (let n = 1; n <= 7; n += 1) photos.push(await keepPhoto(picked(n), NOW));
+      keep({ at: NOW, photos });
+      expect((await readHeldAnswers(NOW))?.photos).toEqual(photos.slice(0, 6));
+    });
+
+    it("leaves out a photo the phone's cache has lost, a file elsewhere, and one that does not read", async () => {
+      const here = await keepPhoto(picked(1), NOW);
+      files.set("file:///picker/9.jpg", "elsewhere");
+      // In the folder, and no photo this app kept there.
+      files.set(`${FOLDER}notes.txt`, "something else");
+      keep({
+        at: NOW,
+        photos: [
+          { ...here, uri: `${FOLDER}gone.jpg` },
+          { ...here, uri: "file:///picker/9.jpg" },
+          { ...here, uri: `${FOLDER}notes.txt` },
+          { ...here, uri: 7 },
+          null,
+          here,
+        ],
+      });
+      expect(await readHeldAnswers(NOW)).toEqual({ at: NOW, photos: [here] });
+      for (const wrong of [
+        { width: 0 },
+        { height: -1 },
+        { width: "1200" },
+        { height: null },
+        { mimeType: 7 },
+      ]) {
+        keep({ at: NOW, photos: [{ ...here, ...wrong }] });
+        expect(await readHeldAnswers(NOW)).toEqual({ at: NOW });
+      }
+    });
+
+    it("leaves out a photo whose file the phone cannot be asked about", async () => {
+      const here = await keepPhoto(picked(1), NOW);
+      keep({ at: NOW, name: "Aino", photos: [here] });
+      jest.spyOn(File.prototype, "exists", "get").mockImplementationOnce(() => {
+        throw new Error("no permission");
+      });
+      expect(await readHeldAnswers(NOW)).toEqual({ at: NOW, name: "Aino" });
+    });
+
+    it("removes one photo's file, and no file that is not the app's own", async () => {
+      const one = await keepPhoto(picked(1), NOW);
+      const two = await keepPhoto(picked(2), NOW);
+      files.set("file:///picker/9.jpg", "elsewhere");
+      forgetPhoto(one);
+      // Gone already: nothing to remove, and no error.
+      forgetPhoto(one);
+      forgetPhoto(picked(9));
+      expect([...files.keys()].sort()).toEqual([two.uri, "file:///picker/9.jpg"].sort());
+    });
+
+    it("removes them all at once, and a second time is nothing", async () => {
+      await keepPhoto(picked(1), NOW);
+      await keepPhoto(picked(2), NOW);
+      files.set("file:///cache/other.zip", "another file of the app's");
+      forgetPhotos();
+      forgetPhotos();
+      expect([...files.keys()]).toEqual(["file:///cache/other.zip"]);
+    });
+
+    it("leaves what it cannot remove to the phone, and throws nothing", async () => {
+      const photo = await keepPhoto(picked(1), NOW);
+      const busy = () => {
+        throw new Error("busy");
+      };
+      jest.spyOn(File.prototype, "delete").mockImplementationOnce(busy);
+      expect(() => forgetPhoto(photo)).not.toThrow();
+      jest.spyOn(Directory.prototype, "delete").mockImplementationOnce(busy);
+      expect(() => forgetPhotos()).not.toThrow();
+      // The next removal tries again.
+      forgetPhotos();
+      expect(files.size).toBe(0);
+    });
+
+    it("leaves the files alone when nothing is stored: right after the exchange they are on their way up", async () => {
+      const photo = await keepPhoto(picked(1), NOW);
+      expect(await readHeldAnswers(NOW)).toBeNull();
+      expect(files.has(photo.uri)).toBe(true);
+    });
+
+    it("go with the answers: dropped, unreadable, or refused by the keychain", async () => {
+      await keepPhoto(picked(1), NOW);
+      await dropHeldAnswers();
+      expect(files.size).toBe(0);
+
+      await keepPhoto(picked(2), NOW);
+      store.set(KEY, "{");
+      await readHeldAnswers(NOW);
+      expect(files.size).toBe(0);
+
+      await keepPhoto(picked(3), NOW);
+      (SecureStore.setItemAsync as jest.Mock).mockRejectedValueOnce(new Error("full"));
+      await holdAnswers({ name: "Aino" }, NOW);
+      expect(files.size).toBe(0);
+    });
+
+    it("stay for the upload when their attempt takes the answers, and go when another does", async () => {
+      const photos = [await keepPhoto(picked(1), NOW)];
+      await holdAnswers({ photos }, NOW);
+      await bindHeldAnswers(A, NOW);
+      expect(await takeHeldAnswers(A, NOW)).toMatchObject({ photos });
+      expect(files.size).toBe(1);
+
+      await holdAnswers({ photos }, NOW);
+      await bindHeldAnswers(A, NOW);
+      expect(await takeHeldAnswers(B, NOW)).toBeNull();
+      expect(files.size).toBe(0);
+    });
   });
 
   it("asks the questions again when the keychain cannot be read", async () => {
@@ -225,6 +489,14 @@ describe("held answers (#681, ADR-010 §22)", () => {
     expect(await readHeldAnswers(NOW + 2)).toBeNull();
   });
 
+  it("lists no photo for this run when the keychain refuses, since their files went with what was held", async () => {
+    const photos = [await keepPhoto(picked(1), NOW), await keepPhoto(picked(2), NOW)];
+    await holdAnswers({ name: "Aino", photos }, NOW);
+    (SecureStore.setItemAsync as jest.Mock).mockRejectedValueOnce(new Error("full"));
+    expect(await holdAnswers({ name: "Aino K" }, NOW + 1)).toEqual({ name: "Aino K", at: NOW + 1 });
+    expect(files.size).toBe(0);
+  });
+
   it("goes with one bank attempt, and only that attempt's exchange takes them", async () => {
     await holdAnswers(ALL, NOW);
     expect(await bindHeldAnswers(A, NOW)).toBe(true);
@@ -243,7 +515,7 @@ describe("held answers (#681, ADR-010 §22)", () => {
     expect(await takeHeldAnswers(A, NOW)).toEqual({ ...STORED, at: NOW, attempt: A });
   });
 
-  it("gives an exchange nothing of answers never bound to an attempt, or an hour old", async () => {
+  it("gives an exchange nothing of answers never bound to an attempt, or thirty days old", async () => {
     keep({ ...STORED, at: NOW });
     expect(await takeHeldAnswers(A, NOW)).toBeNull();
     keep({ ...STORED, at: NOW, attempt: A });
@@ -323,7 +595,7 @@ describe("held answers (#681, ADR-010 §22)", () => {
       keep({ ...STORED, at: NOW });
       expect(await readHeldAnswers(NOW)).toEqual({ ...STORED, at: NOW });
 
-      // An hour old: the answers go as they are read, the consent with them.
+      // Thirty days old: the answers go as they are read, the consent with them.
       await holdAnswers({ specialCategory: CONSENT }, NOW);
       expect(await readHeldAnswers(NOW + HELD_ANSWERS_FOR_MS + 1)).toBeNull();
       keep({ ...STORED, at: NOW });
@@ -363,21 +635,54 @@ describe("held answers (#681, ADR-010 §22)", () => {
     }
   });
 
-  describe("whether all four are answered", () => {
-    it("is so with a name, a gender, whom one seeks with its consent, and a home", () => {
-      expect(answeredAll({ ...ALL, at: NOW })).toBe(true);
+  it("leaves a photo where the browser has it on the web target", async () => {
+    const os = jest.replaceProperty(Platform, "OS", "web");
+    try {
+      const photo = { ...picked(1), uri: "blob:photo" };
+      expect(await keepPhoto(photo, NOW)).toBe(photo);
+      await holdAnswers({ photos: [photo] }, NOW);
+      expect(await readHeldAnswers(NOW)).toEqual({ photos: [photo], at: NOW });
+      forgetPhoto(photo);
+      forgetPhotos();
+      expect(files.size).toBe(0);
+    } finally {
+      await dropHeldAnswers();
+      os.restore();
+    }
+  });
+
+  describe("whether everything the app cannot be used without is answered", () => {
+    const { intent } = STORED.fields;
+    const ENOUGH: HeldAnswers = {
+      name: "Aino",
+      gender: "woman",
+      seeks: ["man"],
+      ageWindow: { min: 18, max: 99 },
+      fields: { intent },
+      postalCode: "00530",
+      photos: [picked(1), picked(2)],
+      at: NOW,
+    };
+
+    it("is so with a name, a gender, whom one seeks, the ages, what one is here for, a home and two photos", () => {
+      // The consent is the terms' screen's to ask again: it is not one of them.
+      expect(answeredAll(ENOUGH)).toBe(true);
     });
 
-    it.each([
+    it.each<[string, HeldAnswers | null]>([
       ["nothing held", null],
-      ["no name", { ...ALL, name: undefined, at: NOW }],
-      ["a name of spaces", { ...ALL, name: "   ", at: NOW }],
-      ["no gender", { ...ALL, gender: undefined, at: NOW }],
-      ["nobody sought", { ...ALL, seeks: undefined, at: NOW }],
-      ["no consent for the sensitive answer", { ...ALL, specialCategory: undefined, at: NOW }],
-      ["no home", { ...ALL, postalCode: undefined, at: NOW }],
+      ["no name", { ...ENOUGH, name: undefined }],
+      ["a name of spaces", { ...ENOUGH, name: "   " }],
+      ["no gender", { ...ENOUGH, gender: undefined }],
+      ["nobody sought", { ...ENOUGH, seeks: undefined }],
+      ["no ages", { ...ENOUGH, ageWindow: undefined }],
+      ["no answers of the profile", { ...ENOUGH, fields: undefined }],
+      ["nothing one is here for", { ...ENOUGH, fields: { height: 172 } }],
+      ["no home", { ...ENOUGH, postalCode: undefined }],
+      ["no photos", { ...ENOUGH, photos: undefined }],
+      ["one photo", { ...ENOUGH, photos: [picked(1)] }],
     ])("is not so with %s", (_, answers) => {
-      expect(answeredAll(answers as HeldAnswers | null)).toBe(false);
+      expect(answeredAll(answers)).toBe(false);
     });
   });
 });

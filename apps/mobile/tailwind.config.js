@@ -29,10 +29,8 @@ module.exports = {
         overlay: token("overlay"),
         // Behind a logo made for a light page (#510); no text sits on it.
         "logo-plate": token("logo-plate"),
-        // Neubrutalism's one ink: the structural stroke, and the hard shadow's colour.
+        // The one ink: the structural stroke, and the hard shadow's colour.
         stroke: token("stroke"),
-        // A style's loudest colour, for its drawn shapes, never under words.
-        flourish: token("flourish"),
         // The poster's chips: Kumpa's pastels in its sets, the muted fill in the others.
         "chip-1": token("chip-1"),
         "chip-2": token("chip-2"),

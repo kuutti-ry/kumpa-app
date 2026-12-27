@@ -98,8 +98,7 @@ function Section({ title, rows }: { title: string; rows: readonly Row[] }) {
  * says (an address not confirmed, a consent for a wording newer than the app,
  * notifications the phone refuses); a row's value reads what its panel holds
  * and follows what the panel stores. A link may name a row to open (`/settings?open=device`), which also takes a
- * screen reader's focus. The tech config screen keeps what is technical
- * beyond the version and exists outside production only.
+ * screen reader's focus.
  */
 export function SettingsScreen() {
   const { t } = useT();

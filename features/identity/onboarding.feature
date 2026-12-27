@@ -82,15 +82,36 @@ Feature: Onboarding and consents
 
   Scenario: The questions before the bank are held on the phone and sent nowhere
     Given a newcomer who chose Get started
-    When they give a name, a gender, whom they seek with its consent, and a postal code
-    Then each answer is in this phone's keychain alone, with the time of the last, and nothing has been sent
+    When they give a name, a gender, whom they seek with its consent, the ages, what they are here for, a postal code and two photos
+    Then each answer is in this phone's keychain alone, the photos as files of the app's own, with the time of the last, and nothing has been sent
     And the terms come next, saying that the bank keeps the answers
+
+  Scenario: A question that can wait is left with Ask me later
+    Given a newcomer on a question the app can do without
+    When they choose Ask me later
+    Then the walk goes on and nothing they chose on that screen is held
+
+  Scenario: The offer to finish the profile is made once, before the photos
+    Given a newcomer who has answered what the app cannot do without
+    When the walk reaches the offer
+    Then Finish your profile leads through the questions that can wait and Not now to the photos
+    And the phone remembers the offer, so that the walk after the bank does not make it again
+
+  Scenario: A text with a way to reach the person is refused on the phone
+    Given a newcomer writing a name, a job title, an answer to a question or the words about themselves
+    When the text carries a phone number, an address or a handle
+    Then the screen says so and stays, and nothing of it is held
 
   Scenario: The consent for sensitive answers is asked of whoever is at the phone
     Given a newcomer who gave the consent with whom they seek
     When the app leaves the screen before a bank attempt carries the consent, or is closed
     Then the switch is off when they come back and nothing goes on without it
     And the consent was never in the phone's keychain
+
+  Scenario: The consent for sensitive answers is asked again with the terms when the run has lost it
+    Given a newcomer whose answers are held and whose consent went with the app's last run
+    When the terms come
+    Then the consent stands under them with its switch off, and the bank button shows only once it is given
 
   Scenario: The bank button is reached only after the terms and the privacy summary are accepted
     Given a phone that has not recorded the current versions of the terms and the privacy summary
@@ -101,8 +122,37 @@ Feature: Onboarding and consents
   Scenario: The bank login saves the held answers right after the exchange
     Given a newcomer whose answers are bound to the bank attempt they opened
     When that attempt's code is exchanged
-    Then the terms and the privacy notice, the name, the gender, the consent, whom they seek and the home are saved in the new account before the app goes home
-    And the answers are gone from the phone
+    Then the terms and the privacy notice, the name, the gender, the consent, whom they seek, the ages, the home and the profile's answers and words are saved in the new account before the app goes home
+    And the answers are gone from the phone, and the photos wait to go up
+
+  Scenario: The save after the bank fills only what the account lacks
+    Given somebody with an account who answered the questions before the bank anyway
+    When that attempt's code is exchanged
+    Then the account's name, gender, whom they seek, ages, home, answers and words stay as they were
+    And only what the account had not answered is filled from the phone
+
+  Scenario: Sensitive answers are saved only under the consent
+    Given a newcomer whose held answers carry whom they seek, a religion and parties, and no consent
+    When that attempt's code is exchanged
+    Then none of the three is sent, and the rest is saved
+
+  Scenario: The photos picked before the bank go up through the API after it
+    Given a newcomer whose sign-in brought two photos from the phone
+    When onboarding opens
+    Then the photos are uploaded in the order they were picked, behind whatever the person reads
+    And their files are removed from the phone once all are up
+
+  Scenario: A photo that did not go up is offered again
+    Given a newcomer one of whose photos the API did not take
+    When the others are up
+    Then the screen says how many could not be saved, with Try again and Continue
+    And Continue removes the files and leaves the photos screen to ask for what is missing
+
+  Scenario: Identity verified is said once on a first walk
+    Given a newcomer whose sign-in brought answers from the phone
+    When onboarding opens
+    Then it says the identity is verified and that the age is always on the card, before anything else
+    And an account that comes back to an open step later is not told again
 
   Scenario: Answers held for another attempt are saved in nobody's account
     Given answers bound to one bank attempt
@@ -126,10 +176,15 @@ Feature: Onboarding and consents
     When the bank login comes back cancelled
     Then the answers stay, and the next attempt carries them and saves them after its exchange
 
-  Scenario: Held answers go an hour after the last answer
-    Given answers held on the phone
-    When an hour and a millisecond pass after the last answer
-    Then they are removed as they are read, and each new answer moves the hour on
+  Scenario: A walk the phone closed goes on from the screen it stood on
+    Given a newcomer who took the offer and had picked two photos when the app was closed
+    When they continue from the first screen
+    Then the photos stand again with both, and their own words follow before the terms
+
+  Scenario: Held answers go thirty days after the last answer
+    Given answers and photos held on the phone
+    When thirty days and a millisecond pass after the last answer
+    Then they are removed as they are read, the photos' files with them, and each new answer moves the thirty days on
 
   Scenario: The answers given before the bank become consent rows right after the exchange
     Given the person accepted both before the bank
@@ -149,7 +204,7 @@ Feature: Onboarding and consents
     And accepting them records both and the phone remembers the versions
 
   Scenario: The offer to finish the profile is shown once after the walk
-    Given a walk of onboarding that asked something, on a profile with no words of its own
+    Given a walk after the bank that asked something, on a phone that has not made the offer and a profile with no words of its own
     When the last step is answered
     Then the offer to finish the profile shows, with a way to go on without it
     And the phone remembers it was shown, so that no later walk on it shows it again

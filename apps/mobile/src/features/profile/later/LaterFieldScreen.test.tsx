@@ -194,6 +194,19 @@ describe("laterFieldsShown", () => {
   });
 });
 
+/** The checkboxes that are answers: every one but the card's own, "Show on my card: …" (#863). */
+const answerBoxes = () =>
+  screen
+    .queryAllByRole("checkbox")
+    .filter((node) => !String(node.props.accessibilityLabel).startsWith("Show on my card:"));
+/** A screen reader running: a number is a minus and a plus, not a slider (`usePlainButtons`, #861). */
+const reader = (on: boolean) =>
+  (AccessibilityInfo.isScreenReaderEnabled as jest.Mock).mockResolvedValue(on);
+const cardBox = (field: string) =>
+  screen.getByRole("checkbox", { name: `Show on my card: ${field}` });
+
+beforeEach(() => reader(false));
+
 describe("LaterFieldScreen", () => {
   it("asks the first field with the progress, skips without writing, and saves before moving on", async () => {
     const { puts } = fakeApi(named({}));
@@ -269,13 +282,13 @@ describe("LaterFieldScreen", () => {
     await show(<LaterFieldScreen field="hasKids" />);
     await waitFor(() => expect(screen.getByText("When you have a moment")).toBeTruthy());
     await press(answer("Yes, living with me"));
-    await press(screen.getByRole("button", { name: "Hide from your card: Kids" }));
+    await press(cardBox("Kids"));
     await press(screen.getByRole("button", { name: "Ask me later" }));
     expect(puts).toEqual([]);
-    expect(screen.queryByRole("button", { name: "Show on your card: Kids" })).toBeNull();
+    expect(cardBox("Kids").props.accessibilityState?.checked).toBe(true);
 
     await press(answer("Yes, living with me"));
-    await press(screen.getByRole("button", { name: "Hide from your card: Kids" }));
+    await press(cardBox("Kids"));
     await press(screen.getByRole("button", { name: "Save and continue" }));
     expect(puts).toMatchObject([{ fields: { hasKids: "yes_with_me" }, hiddenFields: ["hasKids"] }]);
     checkA11y();
@@ -356,7 +369,7 @@ describe("LaterFieldScreen", () => {
       fakeApi(named({}));
       await show(<LaterFieldScreen field="pets" />);
       await waitFor(() => expect(answer("Dog")).toBeTruthy());
-      expect(screen.getAllByRole("checkbox")).toHaveLength(5);
+      expect(answerBoxes()).toHaveLength(5);
       expect(radioGroups()).toEqual([]);
       checkA11y();
     });
@@ -366,7 +379,7 @@ describe("LaterFieldScreen", () => {
       await show(<LaterFieldScreen field="smoking" />);
       await waitFor(() => expect(answer("Never")).toBeTruthy());
       expect(screen.getAllByRole("radio")).toHaveLength(6);
-      expect(screen.getAllByRole("checkbox")).toHaveLength(3);
+      expect(answerBoxes()).toHaveLength(3);
     });
 
     it.each([
@@ -379,7 +392,7 @@ describe("LaterFieldScreen", () => {
       await show(<LaterFieldScreen field={field} />);
       await waitFor(() => expect(screen.getByRole("button", { name: word })).toBeTruthy());
       expect(screen.queryByRole("radio")).toBeNull();
-      expect(screen.queryByRole("checkbox")).toBeNull();
+      expect(answerBoxes()).toEqual([]);
     });
   });
 
@@ -441,7 +454,7 @@ describe("LaterFieldScreen", () => {
     await waitFor(() => expect(screen.getByText("Other nicotine")).toBeTruthy());
     // Smoking's answers are radios, other nicotine's checkboxes (#581): none of smoking's is drawn.
     expect(screen.queryAllByRole("radio")).toHaveLength(0);
-    expect(screen.getAllByRole("checkbox")).toHaveLength(3);
+    expect(answerBoxes()).toHaveLength(3);
     checkA11y();
     await press(answer("Snus"));
     // Answered on the screen, nothing comes back or goes: the screen reads the stored document.
@@ -457,7 +470,7 @@ describe("LaterFieldScreen", () => {
     await show(<LaterFieldScreen field="smoking" />);
     await waitFor(() => expect(answer("Never")).toBeTruthy());
     expect(screen.getAllByRole("radio")).toHaveLength(6);
-    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    expect(answerBoxes()).toEqual([]);
   });
 
   it("asks other nicotine on the smoking screen, and saves both with one press (#239)", async () => {
@@ -541,10 +554,30 @@ describe("LaterFieldScreen", () => {
     });
   });
 
-  it("steps a number from the middle of its range, and clears it again", async () => {
+  it("moves a number on its slider from the middle of its range, saves it, and clears it again (#861)", async () => {
     const { puts } = fakeApi(named({}));
     await show(<LaterFieldScreen field="height" />);
     await waitFor(() => expect(screen.getByText("No answer yet")).toBeTruthy());
+    const knob = () => screen.getByRole("adjustable", { name: "Height" });
+    expect(knob().props.accessibilityValue).toMatchObject({ now: 175 });
+    await act(async () => {
+      fireEvent(knob(), "accessibilityAction", { nativeEvent: { actionName: "increment" } });
+      await settle();
+    });
+    expect(screen.getByText("176\u00a0cm")).toBeTruthy();
+    await press(screen.getByRole("button", { name: "Save and continue" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]?.fields).toEqual({ height: 176 });
+    await press(screen.getByRole("button", { name: "Clear the answer" }));
+    expect(screen.getByText("No answer yet")).toBeTruthy();
+  });
+
+  it("steps a number from the middle of its range with plain buttons, and clears it again", async () => {
+    reader(true);
+    const { puts } = fakeApi(named({}));
+    await show(<LaterFieldScreen field="height" />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "One more" })).toBeTruthy());
+    expect(screen.getByText("No answer yet")).toBeTruthy();
     checkA11y();
     await press(screen.getByRole("button", { name: "One more" }));
     expect(screen.getByText("175\u00a0cm")).toBeTruthy();
@@ -842,7 +875,7 @@ describe("LaterFieldScreen", () => {
       await show(<LaterFieldScreen field="smoking" once />);
       await waitFor(() => expect(screen.getByText("Other nicotine")).toBeTruthy());
       expect(screen.getAllByRole("radio")).toHaveLength(6);
-      expect(screen.getAllByRole("checkbox")).toHaveLength(3);
+      expect(answerBoxes()).toHaveLength(3);
     });
 
     it("still asks before the arrow leaves an answer not saved", async () => {

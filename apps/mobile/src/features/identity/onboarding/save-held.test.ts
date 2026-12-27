@@ -1,7 +1,15 @@
 import { CONSENT_VERSIONS } from "@kuutti/i18n";
+import { Directory, Paths } from "expo-file-system";
 import { clearSession, saveSession } from "@/lib/session";
 import type { HeldAnswers } from "../held-answers";
-import { saveHeldAnswers, takeSavedHome } from "./save-held";
+import {
+  answersWaiting,
+  saveHeldAnswers,
+  saveWaitingAnswers,
+  takeArrival,
+  takeHeldPhotos,
+  takeSavedHome,
+} from "./save-held";
 
 const TERMS = String(CONSENT_VERSIONS.terms);
 const PRIVACY = String(CONSENT_VERSIONS.privacy);
@@ -12,10 +20,27 @@ const KALLIO = {
   showArea: false,
 };
 const NOW = Date.parse("2026-11-19T10:00:00.000Z");
+/** The files of the phone's stand-in, by address. */
+const { __files: files } = jest.requireMock("expo-file-system") as { __files: Map<string, string> };
+const PHOTOS = [1, 2].map((n) => ({
+  uri: `file:///cache/kumpa-held-photos/${n}.jpg`,
+  width: 1200,
+  height: 1600,
+  mimeType: "image/jpeg",
+}));
+/** What nobody has to agree to anything for. */
+const CHOICES = { intent: "long_term", height: 172, occupationTitle: "Baker" } as const;
+const SENSITIVE = { religion: "agnostic", politics: ["vihr"] } as const;
 const ALL: HeldAnswers = {
   name: "Aino",
   gender: "woman",
   seeks: ["man"],
+  ageWindow: { min: 28, max: 40 },
+  fields: { ...CHOICES, religion: "agnostic", politics: ["vihr"] },
+  hiddenFields: ["height"],
+  bio: "I bake.",
+  prompts: [{ key: "sunday", answer: "Rye bread" }],
+  photos: PHOTOS,
   specialCategory: { version: SPECIAL, locale: "fi" },
   postalCode: "00530",
   at: NOW,
@@ -24,34 +49,60 @@ const token = (seed: string) => (seed + "x".repeat(43)).slice(0, 43);
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-const refused = () =>
-  json({ error: { code: "internal_error", message: "x", requestId: "r" } }, 500);
+const refused = (code = "internal_error", status = 500) =>
+  json({ error: { code, message: "x", requestId: "r" } }, status);
+
+/** The profile's document as the API keeps it. */
+type Document = {
+  displayName: string;
+  bio: string | null;
+  bioPreset: string | null;
+  fields: Record<string, unknown>;
+  prompts: { key: string; answer: string }[];
+  hiddenFields: string[];
+};
+const EMPTY: Document = {
+  displayName: "",
+  bio: null,
+  bioPreset: null,
+  fields: {},
+  prompts: [],
+  hiddenFields: [],
+};
 
 type Account = {
-  name: string | null;
+  profile: Partial<Document> | null;
   gender: string | null;
   seeks: string[] | null;
+  ageWindow: { min: number; max: number } | null;
   specialCategory: boolean;
   home: typeof KALLIO | null;
   /** The versions of the terms and the privacy notice the account has accepted. */
   terms: string | null;
   privacy: string | null;
+  /** Whether the account has the photos a profile needs. */
+  photos: boolean;
 };
 
 /**
  * The API as the account stands just after the exchange, `account`'s way,
- * each route answering as `refuse` says. Every call is kept in order with what
+ * each route refusing as `refuse` says. Every call is kept in order with what
  * it carried.
  */
-function serve(account: Partial<Account> = {}, refuse: (line: string) => boolean = () => false) {
+function serve(
+  account: Partial<Account> = {},
+  refuse: (line: string, body?: Record<string, unknown>) => Response | boolean = () => false,
+) {
   const state: Account = {
-    name: null,
+    profile: null,
     gender: null,
     seeks: null,
+    ageWindow: null,
     specialCategory: false,
     home: null,
     terms: TERMS,
     privacy: PRIVACY,
+    photos: false,
     ...account,
   };
   const calls: { line: string; body?: Record<string, unknown> }[] = [];
@@ -61,14 +112,15 @@ function serve(account: Partial<Account> = {}, refuse: (line: string) => boolean
     const body = text ? (JSON.parse(text) as Record<string, unknown>) : undefined;
     const line = `${input.method} ${path}${path === "/consents" ? ` ${String(body?.kind)}` : ""}`;
     calls.push({ line, body });
-    if (refuse(line)) return refused();
+    const refusal = refuse(line, body);
+    if (refusal) return refusal === true ? refused() : refusal;
     if (path === "/onboarding") {
       return json({
         state: "registered",
         age: 30,
         gender: state.gender,
         home: state.home,
-        preferences: { seeks: state.seeks, ageWindow: null },
+        preferences: { seeks: state.seeks, ageWindow: state.ageWindow },
         consents: {
           terms: state.terms,
           privacy: state.privacy,
@@ -77,40 +129,32 @@ function serve(account: Partial<Account> = {}, refuse: (line: string) => boolean
         currentVersions: { terms: TERMS, privacy: PRIVACY, special_category: SPECIAL },
         nextChange: { gender: null },
         missing: [
-          ...(state.name ? [] : ["name"]),
+          ...(state.profile?.displayName ? [] : ["name"]),
           ...(state.gender ? [] : ["gender"]),
           ...(state.seeks ? [] : ["seeks"]),
           ...(state.home ? [] : ["home"]),
-          "age_window",
-          "intent",
-          "photos",
+          ...(state.ageWindow ? [] : ["age_window"]),
+          ...(state.profile?.fields?.intent ? [] : ["intent"]),
+          ...(state.photos ? [] : ["photos"]),
         ],
         complete: false,
       });
     }
-    const document = (displayName: string, fields: unknown) => ({
-      displayName,
-      bio: null,
-      bioPreset: null,
-      fields,
-      prompts: [],
-      specialCategoryConsent: null,
-      updatedAt: "2026-11-19T10:00:00.000Z",
-    });
-    if (line === "GET /profile") {
-      return json({
-        profile: state.name ? document(state.name, {}) : null,
+    const profile = () =>
+      json({
+        profile: state.profile && {
+          ...EMPTY,
+          ...state.profile,
+          specialCategoryConsent: null,
+          updatedAt: "2026-11-19T10:00:00.000Z",
+        },
         completeness: { complete: false, missing: [] },
         home: state.home,
       });
-    }
+    if (line === "GET /profile") return profile();
     if (line === "PUT /profile") {
-      state.name = String(body?.displayName);
-      return json({
-        profile: document(state.name, body?.fields),
-        completeness: { complete: false, missing: [] },
-        home: state.home,
-      });
+      state.profile = body as Document;
+      return profile();
     }
     if (line === "PUT /account/gender") return new Response(null, { status: 204 });
     if (line === "POST /consents special_category") {
@@ -119,7 +163,8 @@ function serve(account: Partial<Account> = {}, refuse: (line: string) => boolean
         currentVersions: { terms: TERMS, privacy: PRIVACY, special_category: SPECIAL },
       });
     }
-    if (line === "PUT /preferences") return json({ seeks: body?.seeks, ageWindow: null });
+    if (line === "PUT /preferences")
+      return json({ seeks: body?.seeks ?? null, ageWindow: body?.ageWindow ?? null });
     if (line === "PUT /account/home") return json(KALLIO);
     return json({ error: { code: "not_found", message: "no", requestId: "r" } }, 404);
   }) as unknown as typeof fetch;
@@ -137,135 +182,392 @@ beforeEach(async () => {
     refreshToken: `${token("family")}.${token("refresh")}`,
     refreshExpiresAt: "2030-04-01T00:00:00.000Z",
   });
+  // What the module keeps between the save and onboarding: each test starts with none.
+  globalThis.fetch = jest.fn() as unknown as typeof fetch;
+  await saveHeldAnswers(null);
   takeSavedHome();
+  takeArrival();
+  files.clear();
 });
 afterEach(async () => {
   await clearSession();
   jest.restoreAllMocks();
 });
 
-describe("saveHeldAnswers (#681, ADR-010 §22)", () => {
-  it("saves each answer an account lacks through its own route, the consent before whom one seeks", async () => {
+describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
+  it("saves everything held through the routes that exist, the consent before any sensitive answer", async () => {
     const calls = serve();
     await saveHeldAnswers(ALL);
     expect(lines(calls)).toEqual([
       "GET /onboarding",
-      "GET /profile",
-      "PUT /profile",
       "PUT /account/gender",
       "POST /consents special_category",
       "PUT /preferences",
+      "GET /profile",
+      "PUT /profile",
       "PUT /account/home",
     ]);
-    expect(sent(calls, "PUT /profile")).toMatchObject({ displayName: "Aino", fields: {} });
     expect(sent(calls, "PUT /account/gender")).toEqual({ gender: "woman" });
-    // The version read and the language it was read in, as the seeks screen held them.
+    // The version read and the language it was read in, as the screen held them.
     expect(sent(calls, "POST /consents special_category")).toEqual({
       kind: "special_category",
       version: SPECIAL,
       locale: "fi",
     });
-    expect(sent(calls, "PUT /preferences")).toEqual({ seeks: ["man"] });
+    expect(sent(calls, "PUT /preferences")).toEqual({
+      seeks: ["man"],
+      ageWindow: { min: 28, max: 40 },
+    });
+    expect(sent(calls, "PUT /profile")).toEqual({
+      displayName: "Aino",
+      bio: "I bake.",
+      bioPreset: null,
+      fields: { ...CHOICES, ...SENSITIVE },
+      prompts: [{ key: "sunday", answer: "Rye bread" }],
+      hiddenFields: ["height"],
+    });
     // The digits go in the home's body alone.
     expect(sent(calls, "PUT /account/home")).toEqual({ postalCode: "00530" });
+    expect(calls.filter((call) => JSON.stringify(call).includes("00530"))).toHaveLength(1);
     // What the card shows of the home, for onboarding to show once.
     expect(takeSavedHome()).toEqual(KALLIO);
     expect(takeSavedHome()).toBeNull();
   });
 
-  it("saves the word after a non-binary gender with the name", async () => {
+  it("keeps the photos for onboarding to upload, and says the answers came from the phone, each once", async () => {
+    for (const photo of PHOTOS) files.set(photo.uri, "resized");
     const calls = serve();
-    await saveHeldAnswers({ ...ALL, gender: "non_binary", identityLabel: "two_spirit" });
-    expect(sent(calls, "PUT /profile")).toMatchObject({
-      displayName: "Aino",
-      fields: { identityLabel: "two_spirit" },
-    });
-    expect(sent(calls, "PUT /account/gender")).toEqual({ gender: "non_binary" });
+    await saveHeldAnswers(ALL);
+    // Nothing here sends a photo, or where it lies.
+    expect(JSON.stringify(calls)).not.toContain("kumpa-held-photos");
+    expect([...files.keys()]).toEqual(PHOTOS.map((photo) => photo.uri));
+    expect(takeHeldPhotos()).toEqual(PHOTOS);
+    expect(takeHeldPhotos()).toEqual([]);
+    expect(takeArrival()).toBe(true);
+    expect(takeArrival()).toBe(false);
   });
 
-  it("saves the word alone when the account has a name, with its gender", async () => {
-    const calls = serve({ name: "Iida" });
-    await saveHeldAnswers({ ...ALL, gender: "non_binary", identityLabel: "agender" });
-    const profile = sent(calls, "PUT /profile");
-    expect(profile).toMatchObject({ displayName: "Iida", fields: { identityLabel: "agender" } });
-  });
-
-  it("leaves what the account has: a name, a gender and its word, whom one seeks, a home", async () => {
-    const calls = serve({
-      name: "Iida",
-      gender: "man",
-      seeks: ["woman"],
-      specialCategory: true,
-      home: KALLIO,
-    });
-    // A gender changes once in 30 days (#147): the held one never overwrites it, nor its word.
-    await saveHeldAnswers({ ...ALL, gender: "non_binary", identityLabel: "agender" });
-    expect(lines(calls)).toEqual(["GET /onboarding"]);
-    expect(takeSavedHome()).toBeNull();
+  it("takes no photo for an account that has its photos, and removes their files at once", async () => {
+    // Onboarding, which uploads them, never opens for a complete account: nothing else would remove them.
+    new Directory(Paths.cache, "kumpa-held-photos").create({ idempotent: true });
+    for (const photo of PHOTOS) files.set(photo.uri, "resized");
+    files.set("file:///cache/other.zip", "another file of the app's");
+    serve({ photos: true });
+    await saveHeldAnswers(ALL);
+    expect(takeHeldPhotos()).toEqual([]);
+    expect([...files.keys()]).toEqual(["file:///cache/other.zip"]);
   });
 
   it.each([
-    ["a name of spaces", { name: "   " }],
-    ["no name", { name: undefined }],
-  ])("saves no name for %s", async (_, change) => {
-    const calls = serve();
-    await saveHeldAnswers({ ...ALL, ...change });
-    expect(lines(calls)).not.toContain("PUT /profile");
-    expect(lines(calls)).toContain("PUT /account/gender");
-  });
-
-  it("trims the name it saves", async () => {
-    const calls = serve();
-    await saveHeldAnswers({ ...ALL, name: "  Aino " });
-    expect(sent(calls, "PUT /profile")).toMatchObject({ displayName: "Aino" });
-  });
-
-  it("offers no word with a gender that is not non-binary", async () => {
-    const calls = serve({ name: "Iida" });
-    await saveHeldAnswers({ ...ALL, gender: "woman", identityLabel: "agender" });
-    expect(lines(calls)).not.toContain("PUT /profile");
-  });
-
-  it("asks no consent again when the current one is given, and saves whom one seeks", async () => {
-    const calls = serve({ specialCategory: true });
+    ["the status cannot be read", () => serve({}, (line) => line === "GET /onboarding")],
+    ["the terms are not the account's yet", () => serve({ terms: null, photos: true })],
+  ])("keeps the photos and their files while %s, and says that answers wait", async (_, api) => {
+    for (const photo of PHOTOS) files.set(photo.uri, "resized");
+    expect(answersWaiting()).toBe(false);
+    api();
     await saveHeldAnswers(ALL);
-    expect(lines(calls)).not.toContain("POST /consents special_category");
-    expect(sent(calls, "PUT /preferences")).toEqual({ seeks: ["man"] });
+    expect(answersWaiting()).toBe(true);
+    expect([...files.keys()]).toEqual(PHOTOS.map((photo) => photo.uri));
+
+    serve();
+    await saveWaitingAnswers();
+    expect(answersWaiting()).toBe(false);
+    expect(takeHeldPhotos()).toEqual(PHOTOS);
   });
 
-  it("saves nobody sought without the consent held with it, nor when the consent is refused", async () => {
-    let calls = serve();
-    await saveHeldAnswers({ ...ALL, specialCategory: undefined });
-    expect(lines(calls)).not.toContain("PUT /preferences");
-    expect(lines(calls)).not.toContain("POST /consents special_category");
-
-    // The API refuses whom one seeks without the consent (ADR-010 §16): it is not asked.
-    calls = serve({}, (line) => line === "POST /consents special_category");
-    await saveHeldAnswers(ALL);
-    expect(lines(calls)).toContain("POST /consents special_category");
-    expect(lines(calls)).not.toContain("PUT /preferences");
-    expect(lines(calls)).toContain("PUT /account/home");
-  });
-
-  it("saves nobody sought and no home when none is held", async () => {
+  it("saves a ready line in the place of one's own words", async () => {
     const calls = serve();
-    await saveHeldAnswers({ at: NOW, name: "Aino" });
-    expect(lines(calls)).toEqual(["GET /onboarding", "GET /profile", "PUT /profile"]);
+    await saveHeldAnswers({ ...ALL, bio: undefined, bioPreset: "photos_speak" });
+    expect(sent(calls, "PUT /profile")).toMatchObject({ bio: null, bioPreset: "photos_speak" });
   });
 
-  it("goes on past a save that fails, leaving it to onboarding", async () => {
-    const calls = serve({}, (line) => line === "PUT /profile" || line === "PUT /account/gender");
-    await saveHeldAnswers(ALL);
-    expect(lines(calls)).toEqual([
-      "GET /onboarding",
-      "GET /profile",
-      "PUT /profile",
-      "PUT /account/gender",
-      "POST /consents special_category",
-      "PUT /preferences",
-      "PUT /account/home",
-    ]);
+  it("saves the word after a non-binary gender with the gender, and left off the card as it was", async () => {
+    const calls = serve();
+    await saveHeldAnswers({
+      ...ALL,
+      gender: "non_binary",
+      fields: { ...CHOICES, identityLabel: "two_spirit" },
+      hiddenFields: ["identityLabel"],
+    });
+    expect(sent(calls, "PUT /account/gender")).toEqual({ gender: "non_binary" });
+    expect(sent(calls, "PUT /profile")).toMatchObject({
+      fields: { identityLabel: "two_spirit" },
+      hiddenFields: ["identityLabel"],
+    });
   });
+
+  it("offers no word with a gender that is not non-binary, nor its place on the card", async () => {
+    const calls = serve();
+    await saveHeldAnswers({
+      ...ALL,
+      fields: { height: 172, identityLabel: "agender" },
+      hiddenFields: ["identityLabel"],
+    });
+    expect(sent(calls, "PUT /profile")).toMatchObject({
+      fields: { height: 172 },
+      hiddenFields: [],
+    });
+  });
+
+  describe("only what the account lacks", () => {
+    const THEIRS = {
+      displayName: "Iida",
+      bio: "Mine already.",
+      fields: { intent: "casual", height: 160, religion: "lutheran", politics: ["kok"] },
+      prompts: [{ key: "ask_me", answer: "Boats" }],
+    };
+
+    it("The save after the bank fills only what the account lacks", async () => {
+      const calls = serve({
+        profile: THEIRS,
+        gender: "man",
+        seeks: ["woman"],
+        ageWindow: { min: 50, max: 60 },
+        specialCategory: true,
+        home: KALLIO,
+      });
+      // A gender changes once in 30 days (#147): the held one never overwrites it, nor its word.
+      await saveHeldAnswers({
+        ...ALL,
+        gender: "non_binary",
+        fields: { ...ALL.fields, identityLabel: "agender" },
+        hiddenFields: ["height", "occupationTitle"],
+      });
+      expect(lines(calls)).toEqual(["GET /onboarding", "GET /profile", "PUT /profile"]);
+      // The job title is all the account had not answered; its place on the card goes with it.
+      expect(sent(calls, "PUT /profile")).toEqual({
+        ...EMPTY,
+        ...THEIRS,
+        fields: { ...THEIRS.fields, occupationTitle: "Baker" },
+        hiddenFields: ["occupationTitle"],
+      });
+      expect(takeSavedHome()).toBeNull();
+    });
+
+    // Each one alone: the account has this one and nothing else.
+    it.each<[string, Partial<Account>, (calls: ReturnType<typeof serve>) => void]>([
+      [
+        "a name",
+        { profile: { displayName: "Iida" } },
+        (calls) =>
+          expect(sent(calls, "PUT /profile")).toMatchObject({
+            displayName: "Iida",
+            bio: "I bake.",
+            fields: CHOICES,
+          }),
+      ],
+      [
+        "a gender",
+        { gender: "man" },
+        (calls) => expect(lines(calls)).not.toContain("PUT /account/gender"),
+      ],
+      [
+        "whom one seeks",
+        { seeks: ["woman"] },
+        (calls) =>
+          expect(sent(calls, "PUT /preferences")).toEqual({ ageWindow: { min: 28, max: 40 } }),
+      ],
+      [
+        "the ages",
+        { ageWindow: { min: 50, max: 60 } },
+        (calls) => expect(sent(calls, "PUT /preferences")).toEqual({ seeks: ["man"] }),
+      ],
+      [
+        "a home",
+        { home: KALLIO },
+        (calls) => expect(lines(calls)).not.toContain("PUT /account/home"),
+      ],
+      [
+        "words of its own",
+        { profile: { bio: "Mine already." } },
+        (calls) =>
+          expect(sent(calls, "PUT /profile")).toMatchObject({
+            displayName: "Aino",
+            bio: "Mine already.",
+            prompts: ALL.prompts,
+          }),
+      ],
+      [
+        "a ready line",
+        { profile: { bioPreset: "photos_speak" } },
+        (calls) =>
+          expect(sent(calls, "PUT /profile")).toMatchObject({
+            bio: null,
+            bioPreset: "photos_speak",
+          }),
+      ],
+      [
+        "an answered question",
+        { profile: { prompts: [{ key: "ask_me", answer: "Boats" }] } },
+        (calls) =>
+          expect(sent(calls, "PUT /profile")).toMatchObject({
+            bio: "I bake.",
+            prompts: [{ key: "ask_me", answer: "Boats" }],
+          }),
+      ],
+      [
+        "one of the profile's answers",
+        { profile: { fields: { height: 160 } } },
+        (calls) =>
+          expect(sent(calls, "PUT /profile")).toMatchObject({
+            fields: { height: 160, intent: "long_term" },
+            hiddenFields: [],
+          }),
+      ],
+      [
+        "the consent",
+        { specialCategory: true },
+        (calls) => {
+          expect(lines(calls)).not.toContain("POST /consents special_category");
+          expect(sent(calls, "PUT /preferences")).toMatchObject({ seeks: ["man"] });
+          expect(sent(calls, "PUT /profile")).toMatchObject({ fields: SENSITIVE });
+        },
+      ],
+    ])("leaves %s as the account has it, and fills the rest", async (_, account, holds) => {
+      const calls = serve(account);
+      await saveHeldAnswers(ALL);
+      holds(calls);
+    });
+
+    it("writes no profile when nothing of it is held", async () => {
+      const calls = serve();
+      await saveHeldAnswers({ at: NOW, gender: "woman", photos: PHOTOS });
+      expect(lines(calls)).toEqual(["GET /onboarding", "PUT /account/gender"]);
+    });
+
+    it.each([
+      ["a name", { name: "Aino" }, { displayName: "Aino" }],
+      ["words", { bio: "I bake." }, { bio: "I bake." }],
+      ["a ready line", { bioPreset: "photos_speak" }, { bioPreset: "photos_speak" }],
+      ["questions", { prompts: ALL.prompts }, { prompts: ALL.prompts }],
+      ["an answer", { fields: { height: 172 } }, { fields: { height: 172 } }],
+    ])("writes the profile for %s alone", async (_, held, saved) => {
+      const calls = serve();
+      await saveHeldAnswers({ at: NOW, ...held } as HeldAnswers);
+      expect(lines(calls)).toEqual(["GET /onboarding", "GET /profile", "PUT /profile"]);
+      expect(sent(calls, "PUT /profile")).toEqual({ ...EMPTY, ...saved });
+    });
+
+    it.each([
+      ["of spaces", "   "],
+      ["none", undefined],
+    ])("saves no name for one %s", async (_, name) => {
+      const calls = serve();
+      await saveHeldAnswers({ ...ALL, name });
+      expect(sent(calls, "PUT /profile")).toMatchObject({ displayName: "", bio: "I bake." });
+    });
+
+    it("trims the name it saves", async () => {
+      const calls = serve();
+      await saveHeldAnswers({ ...ALL, name: "  Aino " });
+      expect(sent(calls, "PUT /profile")).toMatchObject({ displayName: "Aino" });
+    });
+  });
+
+  describe("the sensitive answers and their consent", () => {
+    const nothingSensitive = (calls: ReturnType<typeof serve>) => {
+      expect(lines(calls)).toContain("PUT /account/home");
+      expect(sent(calls, "PUT /preferences")).toEqual({ ageWindow: { min: 28, max: 40 } });
+      expect(sent(calls, "PUT /profile")).toMatchObject({ displayName: "Aino", fields: CHOICES });
+      const all = JSON.stringify(calls);
+      for (const word of ["seeks", "religion", "agnostic", "politics", "vihr"]) {
+        expect(all).not.toContain(word);
+      }
+    };
+
+    it("Sensitive answers are saved only under the consent", async () => {
+      const calls = serve();
+      await saveHeldAnswers({ ...ALL, specialCategory: undefined });
+      expect(lines(calls)).not.toContain("POST /consents special_category");
+      nothingSensitive(calls);
+    });
+
+    it("are not sent when the API refuses the consent", async () => {
+      const calls = serve({}, (line) => line === "POST /consents special_category");
+      await saveHeldAnswers(ALL);
+      expect(lines(calls)).toContain("POST /consents special_category");
+      nothingSensitive(calls);
+    });
+
+    it.each([
+      ["whom one seeks", { seeks: ["man"] }],
+      ["a religion", { fields: { religion: "agnostic" } }],
+      ["parties", { fields: { politics: ["vihr"] } }],
+    ])("have the consent recorded for %s alone", async (_, held) => {
+      const calls = serve();
+      await saveHeldAnswers({
+        at: NOW,
+        specialCategory: ALL.specialCategory,
+        ...held,
+      } as HeldAnswers);
+      expect(lines(calls)[1]).toBe("POST /consents special_category");
+      expect(lines(calls).length).toBeGreaterThan(2);
+    });
+
+    it("record no consent with nothing sensitive to save under it", async () => {
+      const calls = serve();
+      await saveHeldAnswers({ ...ALL, seeks: undefined, fields: CHOICES });
+      expect(lines(calls)).not.toContain("POST /consents special_category");
+    });
+  });
+
+  describe("an API stricter about texts than this build", () => {
+    const strict = (line: string, body?: Record<string, unknown>) =>
+      line === "PUT /profile" &&
+      (body?.bio !== null || JSON.stringify(body).includes("occupationTitle"))
+        ? refused("text_contact_details", 400)
+        : false;
+
+    it("keeps every choice without the words", async () => {
+      const calls = serve({}, strict);
+      await saveHeldAnswers(ALL);
+      const puts = calls.filter((call) => call.line === "PUT /profile");
+      expect(puts).toHaveLength(2);
+      const { occupationTitle: _title, ...choices } = CHOICES;
+      expect(puts[1]?.body).toEqual({
+        ...EMPTY,
+        displayName: "Aino",
+        fields: { ...choices, ...SENSITIVE },
+        hiddenFields: ["height"],
+      });
+      expect(lines(calls)).toContain("PUT /account/home");
+    });
+
+    it("leaves it to onboarding when the choices are refused too", async () => {
+      const calls = serve({}, (line) =>
+        line === "PUT /profile" ? refused("text_contact_details", 400) : false,
+      );
+      await expect(saveHeldAnswers(ALL)).resolves.toBeUndefined();
+      expect(lines(calls).filter((line) => line === "PUT /profile")).toHaveLength(2);
+      expect(takeSavedHome()).toEqual(KALLIO);
+    });
+
+    it("does not try again without the words for any other refusal", async () => {
+      const calls = serve({}, (line) => line === "PUT /profile");
+      await saveHeldAnswers(ALL);
+      expect(lines(calls).filter((line) => line === "PUT /profile")).toHaveLength(1);
+    });
+  });
+
+  it.each(["PUT /account/gender", "PUT /preferences", "GET /profile", "PUT /profile"])(
+    "goes on past %s when it fails, leaving it to onboarding",
+    async (failing) => {
+      const calls = serve({}, (line) => line === failing);
+      await saveHeldAnswers(ALL);
+      const all = [
+        "GET /onboarding",
+        "PUT /account/gender",
+        "POST /consents special_category",
+        "PUT /preferences",
+        "GET /profile",
+        "PUT /profile",
+        "PUT /account/home",
+      ];
+      expect(lines(calls)).toEqual(
+        failing === "GET /profile" ? all.filter((line) => line !== "PUT /profile") : all,
+      );
+    },
+  );
 
   it("keeps no home to show when the home's save fails", async () => {
     serve({}, (line) => line === "PUT /account/home");
@@ -273,25 +575,50 @@ describe("saveHeldAnswers (#681, ADR-010 §22)", () => {
     expect(takeSavedHome()).toBeNull();
   });
 
-  it.each([
-    ["the terms", { terms: null }],
-    ["the terms in force", { terms: "2026-01-1" }],
-    ["the privacy notice", { privacy: null }],
-    ["the privacy notice in force", { privacy: "2026-01-1" }],
-  ])("saves nothing before the account has accepted %s", async (_, account) => {
-    // An acceptance that did not land: onboarding's welcome step asks it first, then the rest.
-    const calls = serve(account);
-    await saveHeldAnswers(ALL);
-    expect(lines(calls)).toEqual(["GET /onboarding"]);
-    expect(takeSavedHome()).toBeNull();
+  describe("before the terms are the account's", () => {
+    it.each([
+      ["the terms", { terms: null }],
+      ["the terms in force", { terms: "2026-01-1" }],
+      ["the privacy notice", { privacy: null }],
+      ["the privacy notice in force", { privacy: "2026-01-1" }],
+    ])(
+      "saves nothing until the account has accepted %s, then everything, once",
+      async (_, account) => {
+        // An acceptance that did not land: onboarding's welcome step asks it first, then the rest.
+        const calls = serve(account);
+        await saveHeldAnswers(ALL);
+        expect(lines(calls)).toEqual(["GET /onboarding"]);
+        expect(takeSavedHome()).toBeNull();
+
+        const after = serve();
+        await saveWaitingAnswers();
+        expect(lines(after)).toContain("PUT /profile");
+        expect(takeSavedHome()).toEqual(KALLIO);
+        const count = after.length;
+        await saveWaitingAnswers();
+        expect(after).toHaveLength(count);
+      },
+    );
+
+    it("does not save twice when asked again while a save runs", async () => {
+      const calls = serve();
+      await Promise.all([saveHeldAnswers(ALL), saveWaitingAnswers()]);
+      expect(lines(calls).filter((line) => line === "GET /onboarding")).toHaveLength(1);
+    });
   });
 
-  it("with nothing held saves nothing, and forgets the home saved for whoever signed in before", async () => {
-    const calls = serve();
+  it("with nothing held saves nothing, and forgets what the person who signed in before left", async () => {
+    let calls = serve({ terms: null });
     await saveHeldAnswers(ALL);
-    const before = calls.length;
+    calls = serve();
     await saveHeldAnswers(null);
-    expect(calls).toHaveLength(before);
+    await saveWaitingAnswers();
+    expect(calls).toEqual([]);
+    expect(takeHeldPhotos()).toEqual([]);
+    expect(takeArrival()).toBe(false);
+
+    await saveHeldAnswers(ALL);
+    await saveHeldAnswers(null);
     expect(takeSavedHome()).toBeNull();
   });
 
@@ -303,11 +630,17 @@ describe("saveHeldAnswers (#681, ADR-010 §22)", () => {
         throw new TypeError("Network request failed");
       },
     ],
-  ])("saves nothing and never throws when the account's status is %s", async (_, answer) => {
-    const fetchMock = jest.fn(async () => answer());
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
-    await expect(saveHeldAnswers(ALL)).resolves.toBeUndefined();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(takeSavedHome()).toBeNull();
-  });
+  ])(
+    "never throws when the account's status is %s, and saves once it can be read",
+    async (_, answer) => {
+      const fetchMock = jest.fn(async () => answer());
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+      await expect(saveHeldAnswers(ALL)).resolves.toBeUndefined();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(takeSavedHome()).toBeNull();
+      const calls = serve();
+      await saveWaitingAnswers();
+      expect(lines(calls)).toContain("PUT /profile");
+    },
+  );
 });

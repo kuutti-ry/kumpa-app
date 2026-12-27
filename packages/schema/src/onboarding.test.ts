@@ -308,17 +308,17 @@ describe("the onboarding steps", () => {
     for (const step of ACTIVATION_STEPS) expect(ONBOARDING_STEPS).toContain(step);
   });
 
-  it("ask the four questions before the bank, then the terms, then what needs an account, and no bio or prompts (#681)", () => {
+  it("ask everything before the bank in the walk's order, the photos, then the terms, and no bio or prompts (#681, #863)", () => {
     expect(ONBOARDING_STEPS).toEqual([
       "name",
       "gender",
       "seeks",
-      "home",
-      "terms",
-      "privacy",
       "age_window",
       "intent",
+      "home",
       "photos",
+      "terms",
+      "privacy",
     ]);
     expect(ONBOARDING_STEPS).not.toContain("pond");
   });

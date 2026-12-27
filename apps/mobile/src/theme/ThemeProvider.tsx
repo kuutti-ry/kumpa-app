@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { readPreference, writePreference } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
-import { DEFAULT_LOOK, isLook, LOOK_CLASS, type Look, type LookTraits, traitsOf } from "./looks";
+import { LOOK_CLASS } from "./looks";
 import { useMotionDuration } from "./useReducedMotion";
 
 export type SchemePreference = "system" | "light" | "dark";
@@ -25,9 +25,6 @@ type Theme = {
   setPreference: (preference: SchemePreference) => void;
   highContrast: boolean;
   setHighContrast: (on: boolean) => void;
-  /** The look (looks.ts): Kumpa unless another is chosen on the tech screen. */
-  look: Look;
-  setLook: (look: Look) => void;
 };
 
 const ThemeContext = React.createContext<Theme | null>(null);
@@ -70,7 +67,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [preference, setPreferenceState] = React.useState<SchemePreference>("system");
   const systemHighContrast = useSystemHighContrast();
   const [chosenHighContrast, setChosenHighContrast] = React.useState<boolean | null>(null);
-  const [look, setLookState] = React.useState<Look>(DEFAULT_LOOK);
   const highContrast = chosenHighContrast ?? systemHighContrast;
   const scheme = colorScheme === "dark" ? "dark" : "light";
 
@@ -100,10 +96,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setChosenHighContrast(on);
     void writePreference("highContrast", on ? "true" : "false");
   }, []);
-  const setLook = React.useCallback((next: Look) => {
-    setLookState(next);
-    void writePreference("look", next === DEFAULT_LOOK ? null : next);
-  }, []);
 
   // What was chosen last time, read once; nothing stored is the OS's setting.
   React.useEffect(() => {
@@ -114,9 +106,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     void readPreference("highContrast").then((stored) => {
       if (mounted && stored !== null) setChosenHighContrast(stored === "true");
     });
-    void readPreference("look").then((stored) => {
-      if (mounted && isLook(stored)) setLookState(stored);
-    });
     return () => {
       mounted = false;
     };
@@ -126,15 +115,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // high-contrast set also goes on <body> there (not on <html>, where
   // .dark:root would outrank it). Native portals render inside the PortalHost
   // and inherit from the root view.
-  // High contrast wins over a style's colours: its sets are for a person who
+  // High contrast wins over Kumpa's colours: its sets are for a person who
   // needs them.
   const contrastClass = highContrast
     ? scheme === "dark"
       ? "high-contrast-dark"
       : "high-contrast"
-    : LOOK_CLASS[look][scheme];
+    : LOOK_CLASS[scheme];
   React.useEffect(() => {
-    if (Platform.OS !== "web" || !contrastClass) return;
+    if (Platform.OS !== "web") return;
     const body = globalThis.document?.body;
     body?.classList.add(contrastClass);
     return () => body?.classList.remove(contrastClass);
@@ -142,7 +131,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const duration = useMotionDuration(THEME_FADE_MS);
   const opacity = React.useRef(new Animated.Value(1)).current;
-  const appearance = `${scheme}:${highContrast}:${look}`;
+  const appearance = `${scheme}:${highContrast}`;
   const shown = React.useRef(appearance);
   React.useEffect(() => {
     if (shown.current === appearance) return;
@@ -162,10 +151,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       setPreference,
       highContrast,
       setHighContrast,
-      look,
-      setLook,
     }),
-    [scheme, preference, setPreference, highContrast, setHighContrast, look, setLook],
+    [scheme, preference, setPreference, highContrast, setHighContrast],
   );
 
   return (
@@ -179,20 +166,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       </Animated.View>
     </ThemeContext.Provider>
   );
-}
-
-/**
- * The style the primitives draw in: today's, or one of the try's.
- * Today's where no provider is above, as in a test rendered without one.
- */
-export function useLook(): Look {
-  return React.useContext(ThemeContext)?.look ?? "today";
-}
-
-/** What the style asks of a primitive or a screen (looks.ts), high contrast applied. */
-export function useLookTraits(): LookTraits {
-  const theme = React.useContext(ThemeContext);
-  return traitsOf(theme?.look ?? "today", theme?.highContrast ?? false);
 }
 
 export function useTheme(): Theme {

@@ -8661,7 +8661,7 @@ export interface components {
             special_category: string;
         };
         /** @enum {string} */
-        OnboardingStep: "name" | "gender" | "seeks" | "home" | "terms" | "privacy" | "age_window" | "intent" | "photos";
+        OnboardingStep: "name" | "gender" | "seeks" | "age_window" | "intent" | "home" | "photos" | "terms" | "privacy";
         GenderUpdate: {
             gender: components["schemas"]["Gender"];
         };

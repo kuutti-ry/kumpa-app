@@ -1,5 +1,5 @@
 import type { ConversationList, ConversationSummary } from "@kuutti/schema";
-import { act, fireEvent, screen, userEvent, waitFor, within } from "@testing-library/react-native";
+import { act, fireEvent, screen, userEvent, within } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
 import * as SecureStore from "expo-secure-store";
 import { AccessibilityInfo, AppState, PixelRatio, Platform, StyleSheet } from "react-native";
@@ -360,21 +360,18 @@ describe("the list of conversations", () => {
   });
 });
 
-// Pressed, a row keeps its words' colour on a ground they are paired with:
-// today's --accent, or the ink's tint in a try style, whose --accent is loud.
+// Pressed, a row keeps its words' colour on a ground they are paired with: the
+// ink's tint, never the accent, which is loud.
 describe("a row pressed (#408)", () => {
-  it.each([
-    ["today", "active:bg-accent", "active:bg-foreground/10"],
-    ["bold", "active:bg-foreground/10", "active:bg-accent"],
-  ] as const)("fills in the %s style's way", async (look, fill, not) => {
-    if (look !== "today") store.set("kuutti.preference.look", look);
+  it("is tinted with the ink", async () => {
     api(() => json(LIST));
     await renderWithTheme(<ConversationsScreen />);
     await screen.findByRole("heading", { name: "Your turn: 2" });
-    const classes = () =>
-      String(screen.getByRole("button", { name: /^Sanna/ }).props.className).split(" ");
-    await waitFor(() => expect(classes()).toContain(fill));
-    expect(classes()).not.toContain(not);
+    const classes = String(screen.getByRole("button", { name: /^Sanna/ }).props.className).split(
+      " ",
+    );
+    expect(classes).toContain("active:bg-foreground/10");
+    expect(classes).not.toContain("active:bg-accent");
   });
 });
 

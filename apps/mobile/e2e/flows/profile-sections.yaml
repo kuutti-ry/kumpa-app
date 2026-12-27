@@ -75,8 +75,10 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     centerElement: true
     timeout: 60000
 
-# Hidden: the section keeps the answer and says what hiding did, saved by going
-# back like any answer, and the card has no Exercise any more.
+# Hidden: under each answer a card can show stands a box, Show on my card,
+# ticked (#863); unticked, the section keeps the answer and says what that
+# did, saved by going back like any answer, and the card has no Exercise any
+# more.
 - openLink: fi.kumpa://profile
 - extendedWaitUntil:
     visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
@@ -92,7 +94,12 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     direction: DOWN
     centerElement: true
     timeout: 60000
-- tapOn: "Hide from your card: Exercise|Piilota kortiltasi: Liikunta|Dölj på ditt kort: Motion"
+- scrollUntilVisible:
+    element: "Show on my card: Exercise|Näytä kortillani: Liikunta|Visa på mitt kort: Motion"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- tapOn: "Show on my card: Exercise|Näytä kortillani: Liikunta|Visa på mitt kort: Motion"
 - assertVisible: "Hidden from your card\\.|Piilotettu kortiltasi\\.|Visas inte på ditt kort\\."
 - assertVisible:
     text: "Weekly|Viikoittain|Varje vecka"
@@ -114,7 +121,7 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 - assertNotVisible: "Lifestyle|Elämäntavat|Livsstil"
 - assertNotVisible: "(.*: )?(Weekly|Viikoittain|Varje vecka)"
 
-# Shown again from the same place, and back on the card.
+# Ticked again in the same place, where the line still says it is hidden, and back on the card.
 - openLink: fi.kumpa://profile
 - extendedWaitUntil:
     visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
@@ -130,7 +137,14 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     direction: DOWN
     centerElement: true
     timeout: 60000
-- tapOn: "Show on your card: Exercise|Näytä kortillasi: Liikunta|Visa på ditt kort: Motion"
+- scrollUntilVisible:
+    element: "Show on my card: Exercise|Näytä kortillani: Liikunta|Visa på mitt kort: Motion"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- assertVisible: "Hidden from your card\\.|Piilotettu kortiltasi\\.|Visas inte på ditt kort\\."
+- tapOn: "Show on my card: Exercise|Näytä kortillani: Liikunta|Visa på mitt kort: Motion"
+- assertNotVisible: "Hidden from your card\\.|Piilotettu kortiltasi\\.|Visas inte på ditt kort\\."
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:
     visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"

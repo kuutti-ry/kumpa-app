@@ -168,7 +168,7 @@ describe("SeekWhomScreen", () => {
     await opened();
     expect(screen.queryAllByText(/./).map((node) => node.props.children)).toEqual([
       "Who are you looking for?",
-      "✓ Women",
+      "Women",
       "Men",
       "Non-binary people",
       "Anyone",
