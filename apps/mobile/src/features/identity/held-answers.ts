@@ -198,6 +198,8 @@ export async function holdAnswers(
   now = Date.now(),
 ): Promise<HeldAnswers | null> {
   const before = removals;
+  // Taken back at once: the screen under the bank's may ask before the keychain answers.
+  if ("specialCategory" in patch && !patch.specialCategory) consent = null;
   const held = (await readHeldAnswers(now)) ?? { at: now };
   if (removals !== before) return null;
   if ("specialCategory" in patch) {
@@ -244,11 +246,18 @@ export function releaseConsent(): void {
   if (consent !== null) consent = { ...consent, attempt: null };
 }
 
-/** The app leaves the screen: a consent carried into no attempt goes. True when one went. */
-export function dropUnboundConsent(): boolean {
-  if (consent === null || consent.attempt !== null) return false;
-  consent = null;
-  return true;
+/** The app leaves the screen: a consent carried into no attempt goes. */
+export function dropUnboundConsent(): void {
+  if (consent?.attempt === null) consent = null;
+}
+
+/**
+ * Whether a consent is held. A screen shows a copy of it, and two can be up at
+ * once, the bank's return over the first one: each asks here, in memory, and
+ * so waits for no keychain (#874).
+ */
+export function consentHeld(): boolean {
+  return consent !== null;
 }
 
 /**

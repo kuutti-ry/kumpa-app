@@ -5,6 +5,7 @@ import { deferred } from "@/test/deferred";
 import {
   answeredAll,
   bindHeldAnswers,
+  consentHeld,
   dropHeldAnswers,
   dropUnboundConsent,
   HELD_ANSWERS_FOR_MS,
@@ -397,14 +398,24 @@ describe("held answers (#681, ADR-010 §22)", () => {
 
     it("goes when the app leaves the screen, unless a bank attempt carries it", async () => {
       await holdAnswers(ALL, NOW);
-      expect(dropUnboundConsent()).toBe(true);
+      expect(consentHeld()).toBe(true);
+      dropUnboundConsent();
+      expect(consentHeld()).toBe(false);
       expect(await readHeldAnswers(NOW)).toEqual({ ...STORED, at: NOW });
-      expect(dropUnboundConsent()).toBe(false);
 
       await holdAnswers({ specialCategory: CONSENT }, NOW);
       await bindHeldAnswers(A, NOW);
-      expect(dropUnboundConsent()).toBe(false);
+      dropUnboundConsent();
+      expect(consentHeld()).toBe(true);
       expect(await takeHeldAnswers(A, NOW)).toMatchObject({ specialCategory: CONSENT });
+    });
+
+    it("goes as it is taken back, before the keychain answers", async () => {
+      await holdAnswers(ALL, NOW);
+      const kept = holdAnswers({ specialCategory: undefined }, NOW);
+      expect(consentHeld()).toBe(false);
+      expect(await kept).toEqual({ ...STORED, at: NOW });
+      expect(consentHeld()).toBe(false);
     });
 
     it("goes with the next try after a link back from the bank, and is asked again once another attempt carried it", async () => {
