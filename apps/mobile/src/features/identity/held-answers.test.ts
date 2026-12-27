@@ -406,7 +406,6 @@ describe("held answers (#681, ADR-010 §22)", () => {
       await holdAnswers({ specialCategory: CONSENT }, NOW);
       await bindHeldAnswers(A, NOW);
       dropUnboundConsent();
-      expect(consentHeld()).toBe(true);
       expect(await takeHeldAnswers(A, NOW)).toMatchObject({ specialCategory: CONSENT });
     });
 
@@ -474,6 +473,95 @@ describe("held answers (#681, ADR-010 §22)", () => {
       keep({ ...STORED, at: NOW });
       expect(await readHeldAnswers(NOW)).toEqual({ ...STORED, at: NOW });
     });
+  });
+
+  describe("nothing of one person's goes with the next person on the phone", () => {
+    it("lets go of an attempt left without an answer, and of its consent, when somebody signs in to an account", async () => {
+      await holdAnswers(ALL, NOW);
+      await bindHeldAnswers(A, NOW);
+      expect(await bindHeldAnswers(null, NOW)).toBe(true);
+      expect(stored()).toEqual({ ...STORED, at: NOW });
+      // Their login comes back with a link and no session: there is nothing of the first person's to free.
+      releaseConsent();
+      expect(await readHeldAnswers(NOW)).toEqual({ ...STORED, at: NOW });
+      expect(await takeHeldAnswers(A, NOW)).toBeNull();
+    });
+
+    it.each([
+      ["an account's sign-in", null],
+      ["another attempt", B],
+    ])(
+      "ends the consent an attempt carried at %s, though the keychain cannot be read",
+      async (_what, attempt) => {
+        await holdAnswers(ALL, NOW);
+        await bindHeldAnswers(A, NOW);
+        (SecureStore.getItemAsync as jest.Mock).mockRejectedValueOnce(new Error("locked"));
+        expect(await bindHeldAnswers(attempt, NOW)).toBe(false);
+        releaseConsent();
+        expect(await readHeldAnswers(NOW)).toMatchObject(STORED);
+        expect(consentHeld()).toBe(false);
+      },
+    );
+
+    it("keeps nothing an older attempt could still name when the keychain refuses to let go of it", async () => {
+      await holdAnswers(ALL, NOW);
+      await bindHeldAnswers(A, NOW);
+      (SecureStore.setItemAsync as jest.Mock).mockRejectedValueOnce(new Error("full"));
+      expect(await bindHeldAnswers(null, NOW)).toBe(false);
+      expect(store.has(KEY)).toBe(false);
+      expect(consentHeld()).toBe(false);
+    });
+
+    it("keeps a consent a bank attempt carries for its exchange alone once the app is left", async () => {
+      await holdAnswers(ALL, NOW);
+      await bindHeldAnswers(A, NOW);
+      dropUnboundConsent();
+      // Whoever comes back is not shown it, by a read or with an answer of their own.
+      expect(consentHeld()).toBe(false);
+      expect(heldAnswersNow(NOW)).toEqual({ ...STORED, at: NOW, attempt: A });
+      expect(await readHeldAnswers(NOW)).toEqual({ ...STORED, at: NOW, attempt: A });
+      expect(await holdAnswers({ name: "Eino" }, NOW)).toEqual({
+        ...STORED,
+        name: "Eino",
+        at: NOW,
+        attempt: A,
+      });
+      expect(await takeHeldAnswers(A, NOW)).toMatchObject({ specialCategory: CONSENT });
+    });
+
+    it("gives it back to the person whom a link brings back from the bank's own app", async () => {
+      await holdAnswers(ALL, NOW);
+      await bindHeldAnswers(A, NOW);
+      dropUnboundConsent();
+      releaseConsent();
+      expect(await readHeldAnswers(NOW)).toEqual({ ...ALL, at: NOW, attempt: A });
+      // Carried nowhere now: it goes the next time the app is left.
+      dropUnboundConsent();
+      expect(await takeHeldAnswers(A, NOW)).toEqual({ ...STORED, at: NOW, attempt: A });
+    });
+
+    it.each([
+      ["its read", SecureStore.getItemAsync],
+      ["its write", SecureStore.setItemAsync],
+    ])(
+      "holds no consent the app was left with while %s waited for the keychain",
+      async (_what, call) => {
+        keep({ name: "Aino", at: NOW });
+        const turn = holdNext(call);
+        const holding = holdAnswers({ seeks: ["man"], specialCategory: CONSENT }, NOW);
+        await turn.asked;
+        dropUnboundConsent();
+        turn.letGo();
+        expect(await holding).toEqual({ name: "Aino", seeks: ["man"], at: NOW });
+        expect(consentHeld()).toBe(false);
+        expect(stored()).toEqual({ name: "Aino", seeks: ["man"], at: NOW });
+        // Given again, it is held.
+        expect(await holdAnswers({ specialCategory: CONSENT }, NOW)).toMatchObject({
+          specialCategory: CONSENT,
+        });
+        expect(consentHeld()).toBe(true);
+      },
+    );
   });
 
   it("is gone once dropped, and a keychain that refuses the removal is no error", async () => {

@@ -249,7 +249,8 @@ export function FirstQuestions({
                     onCheckedChange={(on) => {
                       tap();
                       setConsented(on);
-                      if (!on && held?.specialCategory !== undefined) {
+                      // Also one that is not shown here, still carried by an attempt left without an answer.
+                      if (!on) {
                         void holdAnswers({ specialCategory: undefined }).then((kept) => {
                           if (kept !== null) onHeld(kept);
                         });

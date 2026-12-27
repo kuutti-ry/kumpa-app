@@ -25,8 +25,9 @@ import { Platform } from "react-native";
  *
  * The consent for sensitive answers is no answer to keep for whoever picks the
  * phone up next: it is held in memory for this run, as the acceptances are
- * (ADR-010 §15), and goes when the app leaves the screen unless it is carried
- * into a bank attempt; a link back from the bank frees it for the next try,
+ * (ADR-010 §15), and goes when the app leaves the screen. One carried into a
+ * bank attempt then stays for that attempt's exchange alone, and whoever comes
+ * back is asked again; a link back from the bank frees it for the next try,
  * and one carried into another attempt is asked again. Whom one seeks is saved
  * only with it, so the person at the phone gives it (GDPR art. 9).
  */
@@ -61,14 +62,21 @@ const THIS_DEVICE = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_
 /** The web target's store: memory only, gone with the page. */
 let onWeb: string | null = null;
 
-/** The consent, never stored, and the attempt it is carried into. */
-let consent: { given: SpecialCategory; attempt: string | null } | null = null;
+/** The consent, never stored, the attempt it is carried into, and whether the app was left since. */
+let consent: { given: SpecialCategory; attempt: string | null; left?: true } | null = null;
+
+/** The consent of whoever is at the phone: one the app was left with is its attempt's exchange's alone. */
+const consentAtHand = (): SpecialCategory | undefined =>
+  consent === null || consent.left ? undefined : consent.given;
 
 /** What is on its way to the store, null for a removal: `heldAnswersNow` reads ahead of it. */
 let writing: { value: string | null } | null = null;
 
 /** Moves as the answers are removed: a change that began before has nothing left to change. */
 let removals = 0;
+
+/** Moves as the app is left: a consent still on its way to being held then is not. */
+let departures = 0;
 
 async function readRaw(): Promise<string | null> {
   if (Platform.OS === "web") return onWeb;
@@ -144,7 +152,8 @@ function parse(raw: string): HeldAnswers | null {
 function heldAt(raw: string | null, now: number): HeldAnswers | null {
   const answers = raw === null ? null : parse(raw);
   if (answers === null || now - answers.at > HELD_ANSWERS_FOR_MS || answers.at > now) return null;
-  return consent === null ? answers : { ...answers, specialCategory: consent.given };
+  const given = consentAtHand();
+  return given === undefined ? answers : { ...answers, specialCategory: given };
 }
 
 /**
@@ -190,20 +199,26 @@ export async function readHeldAnswers(now = Date.now()): Promise<HeldAnswers | n
 /**
  * The answers with `patch` put on them, kept from now; an answer set to
  * undefined is removed, the consent too. The consent goes to memory alone, and
- * a new one is carried into no attempt yet. Null when the answers were removed
- * meanwhile: starting over takes an answer still waiting for the keychain too.
+ * a new one is carried into no attempt yet; the answers given back have it only
+ * while it is held, not when the app was left meanwhile. Null when the answers
+ * were removed meanwhile: starting over takes an answer still waiting for the
+ * keychain too.
  */
 export async function holdAnswers(
   patch: Partial<Omit<HeldAnswers, "at" | "attempt">>,
   now = Date.now(),
 ): Promise<HeldAnswers | null> {
   const before = removals;
+  const here = departures;
   // Taken back at once: the screen under the bank's may ask before the keychain answers.
   if ("specialCategory" in patch && !patch.specialCategory) consent = null;
   const held = (await readHeldAnswers(now)) ?? { at: now };
   if (removals !== before) return null;
   if ("specialCategory" in patch) {
-    consent = patch.specialCategory ? { given: patch.specialCategory, attempt: null } : null;
+    consent =
+      patch.specialCategory && departures === here
+        ? { given: patch.specialCategory, attempt: null }
+        : null;
   }
   const next: HeldAnswers = { ...held, ...patch, at: now };
   for (const key of Object.keys(next) as (keyof HeldAnswers)[]) {
@@ -217,47 +232,53 @@ export async function holdAnswers(
     // the screen goes on from what it shows, and onboarding asks the rest.
     await clear();
   }
-  return removals === before ? next : null;
+  return removals === before ? { ...next, specialCategory: consentAtHand() } : null;
 }
 
 /**
  * Binds the answers to the bank attempt about to open, and the consent with
  * them unless another attempt carries it already; false when there are none,
- * or they were removed meanwhile.
+ * or they were removed meanwhile. To null when somebody signs in to an account:
+ * the answers stay on the phone, no attempt's, and the consent goes. Left bound
+ * to an older attempt they were taken for this person's own at a link back that
+ * was no session, and saved on their account at the next try.
  */
-export async function bindHeldAnswers(attempt: string, now = Date.now()): Promise<boolean> {
+export async function bindHeldAnswers(attempt: string | null, now = Date.now()): Promise<boolean> {
   const before = removals;
+  // At once, so that it goes whatever the keychain answers.
+  const free = consent?.attempt === null || consent?.attempt === attempt;
+  if (attempt === null || !free) consent = null;
   const held = await readHeldAnswers(now);
   if (held === null || removals !== before) return false;
-  if (consent !== null) {
-    consent =
-      consent.attempt === null || consent.attempt === attempt ? { ...consent, attempt } : null;
-  }
+  if (consent !== null) consent = { ...consent, attempt };
   try {
-    await writeAnswers({ ...held, attempt });
+    await writeAnswers({ ...held, attempt: attempt ?? undefined });
   } catch {
+    // Still the older attempt's in the store: better none than on another's account.
+    if (attempt === null) await clear();
     return false;
   }
   return true;
 }
 
-/** A link back from the bank that is not a session: the consent may go with the next try. */
+/** A link back from the bank that is not a session: the consent is the person's who came back, and may go with the next try. */
 export function releaseConsent(): void {
-  if (consent !== null) consent = { ...consent, attempt: null };
+  if (consent !== null) consent = { given: consent.given, attempt: null };
 }
 
-/** The app leaves the screen: a consent carried into no attempt goes. */
+/** The app leaves the screen: a consent carried into no attempt goes, and one an attempt carries stays for its exchange alone. */
 export function dropUnboundConsent(): void {
-  if (consent?.attempt === null) consent = null;
+  departures += 1;
+  if (consent !== null) consent = consent.attempt === null ? null : { ...consent, left: true };
 }
 
 /**
- * Whether a consent is held. A screen shows a copy of it, and two can be up at
- * once, the bank's return over the first one: each asks here, in memory, and
- * so waits for no keychain (#874).
+ * Whether a consent is held for the person at the phone. A screen shows a copy
+ * of it, and two can be up at once, the bank's return over the first one: each
+ * asks here, in memory, and so waits for no keychain (#874).
  */
 export function consentHeld(): boolean {
-  return consent !== null;
+  return consentAtHand() !== undefined;
 }
 
 /**
