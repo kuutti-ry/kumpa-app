@@ -7,7 +7,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Notice as Said, useSaid } from "@/components/Notice";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
-import { codeOf } from "@/lib/api";
+import { codeOf, sessionCheck } from "@/lib/api";
 import { useT } from "@/lib/locale";
 import { useHapticTap } from "@/theme/haptics";
 import { type ExportFile, useSession } from "./session";
@@ -98,9 +98,15 @@ export function ExportData({ share }: { share?: typeof Share.share }) {
   const exportData = async () => {
     say(null);
     setBusy("choosing");
-    const getFile = () => {
+    // Everything about one person: only for the session it was asked for in, whether
+    // the folder's picker or the API took its time (#882).
+    const requireOwner = sessionCheck();
+    const getFile = async () => {
+      requireOwner();
       setBusy("exporting");
-      return session.exportData();
+      const file = await session.exportData();
+      requireOwner();
+      return file;
     };
     try {
       const handed = await shareExport(getFile, t("account.export.title"), share);

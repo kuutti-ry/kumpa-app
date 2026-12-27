@@ -6,6 +6,7 @@ import { AccessibilityInfo, DeviceEventEmitter, Platform, StyleSheet, View } fro
 import { clearSession, saveSession } from "@/lib/session";
 import { UnsavedRow } from "@/lib/unsaved";
 import { noProblems } from "@/test/a11y";
+import { deferred } from "@/test/deferred";
 import { FAILED_TO_LOAD } from "@/test/failed";
 import { renderWithTheme, underProviders } from "@/test/render";
 import { EmailCard, EmailScreen } from "./EmailCard";
@@ -58,6 +59,13 @@ const type = (element: ReturnType<typeof screen.getByLabelText>, text: string) =
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const token = (seed: string) => (seed + "x".repeat(43)).slice(0, 43);
+const SESSION = {
+  sessionId: "6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b",
+  accessToken: token("access"),
+  accessExpiresAt: "2030-01-01T00:15:00.000Z",
+  refreshToken: `${token("family")}.${token("refresh")}`,
+  refreshExpiresAt: "2030-04-01T00:00:00.000Z",
+};
 const button = (name: string) => screen.getByRole("button", { name });
 const disabled = (name: string) => button(name).props.accessibilityState?.disabled;
 const announced = () =>
@@ -158,13 +166,7 @@ beforeEach(async () => {
   // Nothing of the lock on this phone (#418): neither offered nor on.
   store.delete("kuutti.preference.lockOffered");
   store.delete("kuutti.lock");
-  await saveSession({
-    sessionId: "6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b",
-    accessToken: token("access"),
-    accessExpiresAt: "2030-01-01T00:15:00.000Z",
-    refreshToken: `${token("family")}.${token("refresh")}`,
-    refreshExpiresAt: "2030-04-01T00:00:00.000Z",
-  });
+  await saveSession(SESSION);
 });
 
 afterEach(() => jest.restoreAllMocks());
@@ -918,6 +920,79 @@ describe("EmailCard, saving and removing", () => {
     expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy();
     expect(screen.getByLabelText("E-mail address").props.value).toBe("aino@example.fi");
     expect(button("Remove the address")).toBeTruthy();
+  });
+});
+
+// Each request takes the session of the moment it is sent, so what follows a
+// late answer would be asked for in the next person's name, and what came of it
+// said aloud on their phone (#882).
+describe("what comes back once the session it was asked for in is over sends nothing more and says nothing", () => {
+  const UNCONFIRMED = { email: "aino@example.fi" };
+  const save = async () => {
+    await type(screen.getByLabelText("E-mail address"), "aino@example.org");
+    await press(button("Send a confirmation code"));
+  };
+  const confirm = async () => {
+    await type(screen.getByLabelText(TEXT.codeLabel), RIGHT_CODE);
+    await press(button(TEXT.confirm));
+  };
+  const SAVE = "PUT /account/email";
+  const CODE = "POST /account/email/code";
+
+  describe.each([
+    [
+      "somebody else has signed in",
+      () => saveSession({ ...SESSION, sessionId: "7a2d1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b" }),
+    ],
+    ["nobody is signed in", () => clearSession()],
+  ])("%s", (_, change) => {
+    it.each<[string, Partial<Server>, () => Promise<void>, string[], (() => Response) | null]>([
+      ["a save", UNCONFIRMED, save, [SAVE], null],
+      ["a save that failed", UNCONFIRMED, save, [SAVE], () => refusal("internal_error", 500)],
+      ["the code of a save", UNCONFIRMED, save, [SAVE, CODE], null],
+      [
+        "a removal",
+        UNCONFIRMED,
+        () => press(button("Remove the address")),
+        ["DELETE /account/email"],
+        null,
+      ],
+      ["a code", UNCONFIRMED, () => press(button(TEXT.send)), [CODE], null],
+      [
+        "a code refused, the address confirmed on another phone",
+        UNCONFIRMED,
+        () => press(button(TEXT.send)),
+        [CODE],
+        () => refusal("email_confirmed", 409),
+      ],
+      [
+        "a confirmation",
+        { ...UNCONFIRMED, codeExpiresAt: LATER },
+        confirm,
+        ["POST /account/email/confirm"],
+        null,
+      ],
+    ])("%s", async (_what, initial, ask, routes, refused) => {
+      const { calls, refuse } = fakeApi(initial);
+      const late = routes.at(-1) as string;
+      if (refused) refuse(late, refused);
+      const answer = globalThis.fetch;
+      const held = deferred<void>();
+      globalThis.fetch = jest.fn(async (input: Request | string, init?: RequestInit) => {
+        const request = input instanceof Request ? input : new Request(input, init);
+        if (`${request.method} ${new URL(request.url).pathname}` === late) await held.promise;
+        return answer(request);
+      }) as unknown as typeof fetch;
+      await show(<EmailCard />);
+      await ask();
+      await act(change);
+      await act(async () => {
+        held.resolve();
+        await settle();
+      });
+      expect(calls).toEqual(["GET /account/email", ...routes]);
+      expect([...announced(), ...queued()]).toEqual([]);
+    });
   });
 });
 
