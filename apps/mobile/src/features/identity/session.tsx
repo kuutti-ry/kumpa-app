@@ -1,4 +1,5 @@
 import { AuthExchangeResponse } from "@kuutti/schema";
+import * as Sentry from "@sentry/react-native";
 import * as React from "react";
 import { readAnswer } from "@/lib/answer";
 import { ApiError, api } from "@/lib/api";
@@ -167,7 +168,10 @@ export function SessionProvider({
   // later. The lock's way out counts on it ending (ADR-045 §3, §6). A logout
   // the API did not take leaves the session's push token live, so the phone
   // is then told to drop its device token (`onLogoutUnheard`), not waited
-  // for: the sign-out is done once the device's session is gone.
+  // for: the sign-out is done once the device's session is gone. A keychain
+  // that refuses to let it go is reported and fails nobody: the screens are
+  // signed out already, the callers have nothing to say or undo, and the
+  // app's lock stays for the session the next start may find (ADR-045 §2).
   const signOut = React.useCallback(
     async (notice?: "lock") => {
       const owner = sessionGeneration();
@@ -185,6 +189,8 @@ export function SessionProvider({
       await clearOwnedSession(owner, () => {
         if (notice) setState({ status: "signed-out", notice });
         if (!heard) void onLogoutUnheard?.();
+      }).catch((error: unknown) => {
+        Sentry.captureException(error);
       });
     },
     [onLogoutUnheard],
