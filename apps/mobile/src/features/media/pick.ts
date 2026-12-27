@@ -1,5 +1,7 @@
+import { File, Paths } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
+import { Platform } from "react-native";
 import { checkPhoto } from "./localCheck";
 
 /** The long edge the app sends (rules/mobile.md Images); the API makes the variants. */
@@ -14,6 +16,23 @@ export type PickOutcome =
   | { kind: "picked"; assets: PickedAsset[] }
   | { kind: "cancelled" }
   | { kind: "denied" };
+
+/**
+ * Deletes one of the app's own copies of a picked photo (#884): the picker
+ * puts one in the app's cache, whole, and the resize another beside it, and
+ * the phone may keep them for weeks. Whoever holds a copy calls this once it
+ * is done with it. Only a file in the app's own cache is touched, never a
+ * picture in the person's library; the web target has no such file.
+ */
+export function dropPhotoCopy(uri: string): void {
+  if (Platform.OS === "web" || !uri.startsWith(Paths.cache.uri)) return;
+  try {
+    new File(uri).delete();
+  } catch {
+    // Gone already, or left in the cache, which no backup takes and the phone
+    // clears itself: never a reason to fail the upload.
+  }
+}
 
 /**
  * Opens the phone's photo library for still images: up to `limit` of them,
@@ -37,10 +56,10 @@ export async function pickPhotos(limit = 1): Promise<PickOutcome> {
     return { kind: "denied" };
   }
   if (result.canceled) return { kind: "cancelled" };
+  const all = result.assets ?? [];
   // A picker that ignores the limit is held to it here.
-  const assets = (result.assets ?? [])
-    .slice(0, most)
-    .map(({ uri, width, height }) => ({ uri, width, height }));
+  const assets = all.slice(0, most).map(({ uri, width, height }) => ({ uri, width, height }));
+  for (const { uri } of all.slice(most)) dropPhotoCopy(uri);
   if (assets.length === 0) return { kind: "cancelled" };
   return { kind: "picked", assets };
 }
@@ -78,13 +97,18 @@ export type PreparedPick =
 /**
  * One picked picture made ready to send (#48): the on-device check on the
  * picked file, before the resize and before any byte leaves the phone, then
- * the pre-resize.
+ * the pre-resize. The picker's copy goes whatever comes of it; the resized one
+ * is the caller's to drop (`dropPhotoCopy`).
  */
 export async function prepareChecked(
   asset: PickedAsset,
 ): Promise<Extract<PreparedPick, { kind: "picked" | "refused_local" }>> {
-  if ((await checkPhoto(asset.uri)) === "refuse") return { kind: "refused_local" };
-  return { kind: "picked", photo: await prepareForUpload(asset) };
+  try {
+    if ((await checkPhoto(asset.uri)) === "refuse") return { kind: "refused_local" };
+    return { kind: "picked", photo: await prepareForUpload(asset) };
+  } finally {
+    dropPhotoCopy(asset.uri);
+  }
 }
 
 /**

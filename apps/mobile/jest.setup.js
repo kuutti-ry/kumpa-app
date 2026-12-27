@@ -220,7 +220,8 @@ jest.mock("expo-file-system", () => {
       files.set(this.uri, content);
     }
     delete() {
-      files.delete(this.uri);
+      // As on the phone, a file that is not there cannot be deleted.
+      if (!files.delete(this.uri)) throw new Error("path does not exist");
     }
   }
   class Directory {
@@ -250,7 +251,11 @@ jest.mock("expo-image-manipulator", () => {
       }),
       renderAsync: jest.fn(async () => ({
         ...size,
-        saveAsync: jest.fn(async () => ({ uri: `${uri}#resized`, ...size })),
+        saveAsync: jest.fn(async () => {
+          // A file of its own in the app's cache, as the manipulator writes it (#884).
+          jest.requireMock("expo-file-system").__files.set(`${uri}#resized`, "resized");
+          return { uri: `${uri}#resized`, ...size };
+        }),
       })),
     };
     return context;

@@ -11,7 +11,7 @@ import {
   uploadPhoto,
 } from "./client";
 import { placed } from "./drag";
-import { pickPhotos, prepareChecked } from "./pick";
+import { dropPhotoCopy, pickPhotos, prepareChecked } from "./pick";
 
 const IDLE = { kind: "idle" } as const;
 
@@ -135,12 +135,14 @@ export function usePhotos() {
     // As many as the account may still hold; one while the list is not known.
     const room = list ? list.maxPhotos - list.photos.length : 1;
     let sent = 0;
+    let copies: string[] = [];
     try {
       const picked = await pickPhotos(room);
       if (picked.kind === "cancelled") return update({ busy: IDLE });
       if (picked.kind === "denied") {
         return update({ busy: IDLE, notice: { kind: "permission" } });
       }
+      copies = picked.assets.map(({ uri }) => uri);
       const count = picked.assets.length;
       let refused = 0;
       for (const [at, asset] of picked.assets.entries()) {
@@ -153,11 +155,16 @@ export function usePhotos() {
           refused += 1;
           continue;
         }
-        requireOwner();
-        update({ busy: uploading(0) });
-        const photo = await uploadPhoto(prepared.photo, (fraction) =>
-          update({ busy: uploading(Math.round(fraction * 100)) }),
-        );
+        let photo: Photo;
+        try {
+          requireOwner();
+          update({ busy: uploading(0) });
+          photo = await uploadPhoto(prepared.photo, (fraction) =>
+            update({ busy: uploading(Math.round(fraction * 100)) }),
+          );
+        } finally {
+          dropPhotoCopy(prepared.photo.uri);
+        }
         sent += 1;
         settle(
           (shown) => (shown ? { ...shown, photos: [...shown.photos, photo] } : shown),
@@ -175,6 +182,9 @@ export function usePhotos() {
     } catch (error) {
       // What went before the failure stays, and the tips are read for it.
       fail(error);
+    } finally {
+      // Those a failure or an ended session left unprepared.
+      for (const uri of copies) dropPhotoCopy(uri);
     }
     if (sent > 0 && isCurrentSession(owner)) await refresh();
   }, [list, update, refresh, settle, fail]);

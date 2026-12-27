@@ -23,7 +23,13 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
-import { PhotoImage, type PickedPhoto, pickPrepared, UPLOAD_REFUSALS } from "@/features/media";
+import {
+  dropPhotoCopy,
+  PhotoImage,
+  type PickedPhoto,
+  pickPrepared,
+  UPLOAD_REFUSALS,
+} from "@/features/media";
 import { partWords } from "@/features/profile";
 import { ConversationActions, type SafetyOutcome } from "@/features/safety";
 import { codeOf, statusOf } from "@/lib/api";
@@ -191,6 +197,23 @@ export function ConversationScreen({ id }: { id: string }) {
   // sequence: a message the caller may not read still has its place.
   const [more, setMore] = useState(false);
   const unsent = useRef<{ body: string; clientId: string; photo: PickedPhoto | null } | null>(null);
+  // The phone's copy of an attached photo (#884) goes once the composer lets go
+  // of it: taken off, another in its place, arrived after all, the screen left.
+  // One on its way is the send's to drop, after the screen too.
+  const onItsWay = useRef<PickedPhoto | null>(null);
+  useEffect(() => {
+    if (!attached) return;
+    return () => {
+      if (onItsWay.current !== attached) dropPhotoCopy(attached.uri);
+    };
+  }, [attached]);
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
   // Only a screen in front marks read: one under another screen, or under
   // the app switcher or the control centre (iOS's inactive), is not being read.
   const focused = useRef(false);
@@ -420,7 +443,10 @@ export function ConversationScreen({ id }: { id: string }) {
     setPicking(true);
     try {
       const picked = await pickPrepared();
-      if (picked.kind === "picked") {
+      if (left.current) {
+        // Nobody is here to send it, or to be told of it.
+        if (picked.kind === "picked") dropPhotoCopy(picked.photo.uri);
+      } else if (picked.kind === "picked") {
         setAttached(picked.photo);
         // The picture and Remove photo show it: said, not drawn (#581).
         sayAloud(t("chat.composer.photoAttached"));
@@ -445,6 +471,8 @@ export function ConversationScreen({ id }: { id: string }) {
         ? again.clientId
         : globalThis.expo.uuidv4();
     unsent.current = { body, clientId, photo };
+    onItsWay.current = photo;
+    let kept = false;
     setPending({ body, at: new Date().toISOString(), clientId, photo });
     setPercent(0);
     setText("");
@@ -480,10 +508,16 @@ export function ConversationScreen({ id }: { id: string }) {
       const code = codeOf(error) ?? "";
       const refused = REFUSALS.get(code);
       setRefusal(refused ?? "chat.composer.error.failed");
-      if (photo && (!refused || KEEPS_PHOTO.has(code))) setAttached(photo);
+      if (photo && !left.current && (!refused || KEEPS_PHOTO.has(code))) {
+        kept = true;
+        setAttached(photo);
+      }
       // A refusal is final for these words; only a failure is tried again with the same id.
       if (refused) unsent.current = null;
       if (code === "conversation_closed") void load();
+    } finally {
+      onItsWay.current = null;
+      if (photo && !kept) dropPhotoCopy(photo.uri);
     }
   };
 
@@ -873,6 +907,8 @@ function Composer({
             testID="photo-attached"
             source={{ uri: attached.uri }}
             contentFit="cover"
+            // Drawn from the file: no second copy in the image library's own cache (#884).
+            cachePolicy="memory"
             style={{ width: ATTACHED_EDGE, height: ATTACHED_EDGE, borderRadius: 8 }}
             {...DECORATIVE}
           />

@@ -8,5 +8,5 @@ export { PhotoDescriptionText } from "./PhotoDescriptionText";
 export { type OnRefused, PhotoImage, photoRefusalKey } from "./PhotoImage";
 export { PhotosScreen } from "./PhotosScreen";
 export { PhotoZoomScreen } from "./PhotoZoomScreen";
-export { type PickedPhoto, pickPrepared } from "./pick";
+export { dropPhotoCopy, type PickedPhoto, pickPrepared } from "./pick";
 export { UPLOAD_REFUSALS } from "./uploadRefusals";
