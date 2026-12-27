@@ -8,9 +8,57 @@
 #
 #   pnpm aws:login                # or symlink infra/scripts/aws-login into PATH
 #   aws-login --configure-only    # write the profile, do not sign in
+#   aws-login --self-test         # a throwaway config and a stand-in for aws, as in CI
 #
 # Override the access portal with KUUTTI_SSO_START_URL if it is ever renamed.
 set -euo pipefail
+
+if [ "${1:-}" = "--self-test" ]; then
+  self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  fail() { echo "self-test failed: $*" >&2; exit 1; }
+  # The stand-in refuses the profiles named in $tmp/refused until a sign-in, and
+  # logs each sign-in.
+  mkdir "$tmp/bin"
+  cat > "$tmp/bin/aws" <<'STAND_IN'
+#!/usr/bin/env bash
+dir=$(dirname "$0")/..
+case "$*" in
+  "sso login --sso-session kuutti") echo login >> "$dir/logins"; : > "$dir/refused" ;;
+  "sts get-caller-identity"*)
+    [[ "$*" =~ --profile\ ([a-z-]+) ]] || exit 2
+    ! grep -qx "${BASH_REMATCH[1]}" "$dir/refused" || exit 255
+    echo "arn:test/${BASH_REMATCH[1]}" ;;
+  "configure get sso_role_name"*) echo Read ;;
+  "iam get-account-summary"*) printf '1\t0\n' ;;
+  *) echo "unexpected: aws $*" >&2; exit 2 ;;
+esac
+STAND_IN
+  printf '#!/bin/sh\n' > "$tmp/bin/session-manager-plugin"
+  chmod +x "$tmp/bin/aws" "$tmp/bin/session-manager-plugin"
+  # signs_in <how many times> <AWS_PROFILE, may be empty> <refused profile>...
+  signs_in() {
+    local want=$1 profile=$2 out
+    shift 2
+    : > "$tmp/logins"
+    printf '%s\n' "$@" > "$tmp/refused"
+    out=$(PATH="$tmp/bin:$PATH" AWS_CONFIG_FILE="$tmp/config" AWS_PROFILE="$profile" "$self" 2>&1) || fail "exited $? with '$*' refused: $out"
+    [ "$(grep -c . "$tmp/logins")" = "$want" ] || fail "not $want sign-in(s) with '$*' refused"
+    [[ "$out" == *"signed in as arn:test/${profile:-default}"* ]] || fail "does not say who is signed in: $out"
+  }
+  signs_in 0 ""
+  signs_in 1 "" default kuutti-operate kuutti-admin
+  signs_in 1 "" kuutti-operate kuutti-admin
+  signs_in 1 "" kuutti-admin
+  signs_in 1 kuutti-admin kuutti-admin
+  [ "$(grep -c '^sso_role_name' "$tmp/config")" = 3 ] || fail "the config does not hold three profiles, each once"
+  : > "$tmp/logins"
+  PATH="$tmp/bin:$PATH" AWS_CONFIG_FILE="$tmp/other" "$self" --configure-only >/dev/null || fail "--configure-only exited $?"
+  [ ! -s "$tmp/logins" ] || fail "--configure-only signed in"
+  echo "self-test passed" >&2
+  exit 0
+fi
 
 account_id=438298963814
 region=eu-central-1
@@ -47,10 +95,16 @@ if $configure_only; then
   exit 0
 fi
 
+# Every level is asked, not the default alone: the CLI keeps a level's own
+# credentials after the sign-in has ended, Read's for eight hours, so one that
+# answers says nothing about the others.
 profile="${AWS_PROFILE:-default}"
-if ! aws sts get-caller-identity --profile "$profile" >/dev/null 2>&1; then
-  aws sso login --sso-session "$session"
-fi
+for level in "$profile" default kuutti-operate kuutti-admin; do
+  if ! aws sts get-caller-identity --profile "$level" >/dev/null 2>&1; then
+    aws sso login --sso-session "$session"
+    break
+  fi
+done
 arn=$(aws sts get-caller-identity --profile "$profile" --query Arn --output text)
 echo "signed in as $arn"
 if [ "$(aws configure get sso_role_name --profile default)" != Read ]; then
