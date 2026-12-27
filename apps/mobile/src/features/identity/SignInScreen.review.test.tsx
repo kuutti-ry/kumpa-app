@@ -1,5 +1,5 @@
 import { CONSENT_VERSIONS } from "@kuutti/i18n";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { BackHandler, Platform, Text, View } from "react-native";
 import { inReview } from "@/lib/api-url";
 import { turnToReview } from "@/lib/review";
@@ -358,6 +358,74 @@ describe("SignInScreen: Android's back key while a code is exchanged (ADR-081 §
       jest.useRealTimers();
     }
   });
+});
+
+// What else can show another of the signed-out screens meanwhile: a gesture of
+// the phone's that removes the return's screen, and a link from anywhere.
+describe("SignInScreen: the screens shown while a code is exchanged elsewhere (#870, ADR-081 §5)", () => {
+  const phones = [
+    { phone: "a phone of the build's own", review: false, offered: LOCK },
+    { phone: "a phone turned to the test environment", review: true, offered: LEAVE },
+  ];
+  /** The stack as the bank's return finds it: the start, and the return's screen over it once it came. */
+  const stack = (returned?: { code: string; error?: string }) =>
+    underProviders(
+      <View>
+        <SignInScreen />
+        {returned && <SignInScreen {...returned} />}
+      </View>,
+    );
+
+  it.each(phones)(
+    "offers nothing of the reviewers' on the first screen or the bank's under it on $phone, until the code is refused",
+    async ({ review, offered }) => {
+      turned.mockReturnValue(review);
+      remember();
+      await markLoginStarted(VERIFIER);
+      const answer = deferred<Response>();
+      fetchMock.mockReturnValue(answer.promise);
+      const view = await render(stack());
+      expect(await screen.findByRole("button", { name: offered })).toBeTruthy();
+      await view.rerender(stack({ code: CODE }));
+      await screen.findByText("Signing you in…");
+      expect(screen.getByRole("heading", { name: FIRST })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: offered })).toBeNull();
+
+      // On to the bank's screen of the one underneath, which has a lock and a card of its own.
+      await press(HAVE_ACCOUNT);
+      expect(await screen.findByRole("button", { name: "Sign in with your bank" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: offered })).toBeNull();
+
+      await act(async () =>
+        answer.resolve(
+          json({ error: { code: "auth_code_used", message: "x", requestId: "r" } }, 401),
+        ),
+      );
+      expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
+      // Both screens carry it again: nobody is left without the way.
+      expect(screen.getAllByRole("button", { name: offered })).toHaveLength(2);
+    },
+  );
+
+  it.each(phones)(
+    "offers nothing of them beside a refusal another link brings meanwhile on $phone, and the sign-in goes through",
+    async ({ review, offered }) => {
+      turned.mockReturnValue(review);
+      await markLoginStarted(VERIFIER);
+      const answer = deferred<Response>();
+      fetchMock.mockReturnValue(answer.promise);
+      const view = await renderWithTheme(<SignInScreen code={CODE} />);
+      await screen.findByText("Signing you in…");
+      await view.rerender(underProviders(<SignInScreen error="auth_cancelled" />));
+      expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: offered })).toBeNull();
+
+      await act(async () => answer.resolve(json({ ...SESSION, outcome: "resumed" }, 200)));
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      expect(currentSession()).toEqual(SESSION);
+      expect(screen.queryByRole("button", { name: offered })).toBeNull();
+    },
+  );
 });
 
 describe("SignInScreen on a phone turned to the test environment (#560, ADR-081)", () => {

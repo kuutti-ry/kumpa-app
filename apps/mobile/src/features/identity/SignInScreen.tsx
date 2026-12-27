@@ -273,12 +273,15 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
         // "Signing you in…" stands until the next screen takes over, home or the first open step (#581).
         router.replace("/");
       } catch (failure: unknown) {
-        setPhase({
-          kind: "error",
-          code: codeOf(failure) || "generic",
-        });
-        dropAgreements();
-        releaseConsent();
+        // Another link can have the screen by now, with its code or its refusal,
+        // and another attempt what is held (#870): a late failure ends its own.
+        setPhase((shown) =>
+          shown.kind === "exchanging" && exchanged.current === code
+            ? { kind: "error", code: codeOf(failure) || "generic" }
+            : shown,
+        );
+        dropAgreements(attempt);
+        releaseConsent(attempt);
       }
     })();
   }, [code, status, signIn, router]);

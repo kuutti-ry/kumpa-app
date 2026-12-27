@@ -62,6 +62,13 @@ export function exportFileName(disposition: string | null): string {
 }
 
 type SessionApi = SessionState & {
+  /**
+   * A bank login's code is being exchanged, on whatever screen its link
+   * opened: the signed-out screens beside it offer no turn to the other
+   * environment meanwhile (ADR-081 §5, #870). It ends with a refusal, the
+   * exchange's time limit, or the session kept in the keychain.
+   */
+  signingIn: boolean;
   signIn: (code: string, verifier: string) => Promise<AuthOutcome>;
   /** Log out on this device; the lock's way out names itself, for the sign-in screen to say (#418). */
   signOut: (notice?: "lock") => Promise<void>;
@@ -113,6 +120,7 @@ export function SessionProvider({
   onLogoutUnheard?: () => Promise<void>;
 }) {
   const [state, setState] = React.useState<SessionState>({ status: "loading" });
+  const [signingIn, setSigningIn] = React.useState(false);
   const signInAttempt = React.useRef(0);
 
   React.useEffect(() => {
@@ -133,34 +141,44 @@ export function SessionProvider({
   const signIn = React.useCallback(async (code: string, verifier: string) => {
     const owner = sessionGeneration();
     const attempt = ++signInAttempt.current;
-    // An iPhone whose build can says with Apple's word that it is the app
-    // (ADR-069 §2), over the code itself; anything else signs in without.
-    const attestation = await attest(code);
-    const answer = await within(
-      EXCHANGE_WAIT_MS,
-      api.POST("/auth/exchange", {
-        body: { code, verifier, ...(attestation ? { attestation } : {}) },
-      }),
-    );
-    if (!answer) throw new ApiError("sign-in was not answered in time");
-    const { data, error, response } = answer;
-    if (!data) {
-      throw new ApiError(`sign-in answered ${response.status}`, response.status, error?.error.code);
+    setSigningIn(true);
+    try {
+      // An iPhone whose build can says with Apple's word that it is the app
+      // (ADR-069 §2), over the code itself; anything else signs in without.
+      const attestation = await attest(code);
+      const answer = await within(
+        EXCHANGE_WAIT_MS,
+        api.POST("/auth/exchange", {
+          body: { code, verifier, ...(attestation ? { attestation } : {}) },
+        }),
+      );
+      if (!answer) throw new ApiError("sign-in was not answered in time");
+      const { data, error, response } = answer;
+      if (!data) {
+        throw new ApiError(
+          `sign-in answered ${response.status}`,
+          response.status,
+          error?.error.code,
+        );
+      }
+      const { outcome, ...tokens } = readAnswer(AuthExchangeResponse, data);
+      if (!isCurrentSession(owner) || signInAttempt.current !== attempt) {
+        throw new ApiError("sign-in was superseded", 401, "session_revoked");
+      }
+      const saving = saveSession(
+        attestation ? { ...tokens, attestKeyId: attestation.keyId } : tokens,
+      );
+      const saved = sessionGeneration();
+      await saving;
+      if (!isCurrentSession(saved) || signInAttempt.current !== attempt) {
+        throw new ApiError("sign-in was superseded", 401, "session_revoked");
+      }
+      setState({ status: "signed-in", sessionId: tokens.sessionId, outcome });
+      return outcome;
+    } finally {
+      // An earlier attempt's end says nothing of the one that took its place.
+      if (signInAttempt.current === attempt) setSigningIn(false);
     }
-    const { outcome, ...tokens } = readAnswer(AuthExchangeResponse, data);
-    if (!isCurrentSession(owner) || signInAttempt.current !== attempt) {
-      throw new ApiError("sign-in was superseded", 401, "session_revoked");
-    }
-    const saving = saveSession(
-      attestation ? { ...tokens, attestKeyId: attestation.keyId } : tokens,
-    );
-    const saved = sessionGeneration();
-    await saving;
-    if (!isCurrentSession(saved) || signInAttempt.current !== attempt) {
-      throw new ApiError("sign-in was superseded", 401, "session_revoked");
-    }
-    setState({ status: "signed-in", sessionId: tokens.sessionId, outcome });
-    return outcome;
   }, []);
 
   // Ending the session locally waits for the API a few seconds at most: a
@@ -247,6 +265,7 @@ export function SessionProvider({
   const value = React.useMemo<SessionApi>(
     () => ({
       ...state,
+      signingIn,
       signIn,
       signOut,
       signOutEverywhere,
@@ -254,7 +273,7 @@ export function SessionProvider({
       deleteAccount,
       pauseAccount,
     }),
-    [state, signIn, signOut, signOutEverywhere, exportData, deleteAccount, pauseAccount],
+    [state, signingIn, signIn, signOut, signOutEverywhere, exportData, deleteAccount, pauseAccount],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

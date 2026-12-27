@@ -4,6 +4,7 @@ import { useLocales } from "expo-localization";
 import { AppState, BackHandler, Platform } from "react-native";
 import { clearSession, currentSession, markLoginStarted } from "@/lib/session";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
+import { deferred } from "@/test/deferred";
 import { renderWithTheme, underProviders } from "@/test/render";
 import { dropAgreements } from "./agreements";
 import { dropHeldAnswers, HELD_ANSWERS_FOR_MS, holdAnswers, readHeldAnswers } from "./held-answers";
@@ -76,7 +77,7 @@ type Call = { line: string; body?: unknown; auth?: string };
  * an account that has nothing yet, which the saves fill. Each call is kept in
  * order, beside the moment the screen goes home.
  */
-function serve(options: { exchange?: () => Response; name?: string } = {}) {
+function serve(options: { exchange?: () => Response | Promise<Response>; name?: string } = {}) {
   const calls: Call[] = [];
   const order: string[] = [];
   const account = {
@@ -826,6 +827,36 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
     expect(order).not.toContain("POST /consents special_category");
     expect(order).not.toContain("PUT /preferences");
     expect(order).toContain("PUT /account/home");
+  });
+
+  it("saves the consent with a newer attempt when an older one, left through another link, fails while its bank is open (#870)", async () => {
+    const late = deferred<Response>();
+    let exchanges = 0;
+    const { order } = serve({
+      exchange: () => (exchanges++ === 0 ? late.promise : json(tokens)),
+    });
+    const view = await renderWithTheme(<SignInScreen />);
+    await walkTheQuestions();
+    await toTheBrowser();
+    await view.rerender(underProviders(<SignInScreen code={CODE} />));
+    await waitFor(() => expect(order).toEqual(["POST /auth/exchange"]));
+    // Another link takes the screen, and with it the consent is free for the next try, which starts.
+    await view.rerender(underProviders(<SignInScreen error="auth_cancelled" />));
+    await press("Try again");
+    await toTheBrowser();
+    await act(async () =>
+      late.resolve(json({ error: { code: "auth_code_used", message: "x", requestId: "r" } }, 401)),
+    );
+    await view.rerender(underProviders(<SignInScreen code={"d".repeat(43)} />));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    expect(order).toEqual([
+      "POST /auth/exchange",
+      "POST /auth/exchange",
+      "POST /consents terms",
+      "POST /consents privacy",
+      ...SAVED,
+      "replace /",
+    ]);
   });
 
   it("keeps the held answers past a refused exchange, for the next try", async () => {
