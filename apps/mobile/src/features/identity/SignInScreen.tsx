@@ -259,12 +259,15 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
         // "Signing you in…" stands until the next screen takes over, home or the first open step (#581).
         router.replace("/");
       } catch (failure: unknown) {
-        setPhase({
-          kind: "error",
-          code: codeOf(failure) || "generic",
-        });
-        dropAgreements();
-        releaseConsent();
+        // Another link can have the screen by now, with its code or its refusal,
+        // and another attempt what is held (#870): a late failure ends its own.
+        setPhase((shown) =>
+          shown.kind === "exchanging" && exchanged.current === code
+            ? { kind: "error", code: codeOf(failure) || "generic" }
+            : shown,
+        );
+        dropAgreements(attempt);
+        releaseConsent(attempt);
       }
     })();
   }, [code, status, signIn, router]);
@@ -283,9 +286,13 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     setPhase({ kind: "idle" });
   };
   // Android's back key steps back through the screens before the bank, and leaves the app from the
-  // first; no other platform has the key, and the web warns at a listener.
+  // first; no other platform has the key, and the web warns at a listener. While a code is
+  // exchanged it does nothing, as the arrow is not drawn then: a sign-in under way is not left
+  // (ADR-081 §5, #870). What is recorded for somebody signed in, after the exchange, has no time
+  // limit of its own, so the key works again from there.
+  const keyHeld = phase.kind === "exchanging" && status !== "signed-in";
   const backRef = useRef(back);
-  backRef.current = back;
+  backRef.current = keyHeld ? () => undefined : back;
   const stepsBack = stage === "terms" || stage === "identify" || stage === "review";
   useEffect(() => {
     if (!stepsBack || Platform.OS !== "android") return;

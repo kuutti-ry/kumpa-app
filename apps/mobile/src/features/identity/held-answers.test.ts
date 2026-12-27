@@ -435,6 +435,22 @@ describe("held answers (#681, ADR-010 §22)", () => {
       expect(await readHeldAnswers(NOW)).toBeNull();
     });
 
+    it("is freed by the end of the attempt that carried it, not by another's", async () => {
+      await holdAnswers(ALL, NOW);
+      await bindHeldAnswers(B, NOW);
+      releaseConsent(A);
+      expect(await takeHeldAnswers(B, NOW)).toEqual({ ...ALL, at: NOW, attempt: B });
+
+      await holdAnswers(ALL, NOW);
+      await bindHeldAnswers(A, NOW);
+      releaseConsent(A);
+      await bindHeldAnswers(B, NOW);
+      expect(await takeHeldAnswers(B, NOW)).toEqual({ ...ALL, at: NOW, attempt: B });
+      // Freed with none held is nothing.
+      releaseConsent(A);
+      expect(await readHeldAnswers(NOW)).toBeNull();
+    });
+
     it("goes to the exchange of the attempt that carried it, never of one bound before it was given", async () => {
       // Answers bound to an attempt of an earlier run, the bank's tab left open;
       // somebody at the phone now gives the consent, and that old attempt's
