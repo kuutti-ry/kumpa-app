@@ -1,3 +1,4 @@
+import { Directory, Paths } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { Platform } from "react-native";
 import { setLocalCheck } from "./localCheck";
@@ -216,6 +217,39 @@ describe("the phone's copies of a picked photo (#884)", () => {
     picks(COPY, "file:///cache/ImagePicker/b.jpg", "file:///cache/ImagePicker/c.jpg");
     await pickPhotos(1);
     expect(left()).toEqual([COPY]);
+  });
+
+  // Both platforms copy the picked photos one after another and refuse the
+  // whole pick when one fails, without a word of the copies made before it.
+  it("leaves none of a pick that failed halfway, and those of an earlier pick alone", async () => {
+    const earlier = "file:///cache/ImagePicker/earlier.jpg";
+    const resized = "file:///cache/ImageManipulator/earlier.jpg";
+    for (const uri of [earlier, resized]) files.set(uri, "on its way");
+    launch.mockImplementationOnce(async () => {
+      files.set(COPY, "copy");
+      files.set("file:///cache/ImagePicker/b.jpg", "copy");
+      throw new Error("the third is in iCloud, and there is no network");
+    });
+    expect(await pickPhotos(3)).toEqual({ kind: "denied" });
+    expect(left()).toEqual([earlier, resized]);
+  });
+
+  it("deletes nothing after a failed pick when it could not tell what was there before", async () => {
+    jest.spyOn(Directory.prototype, "list").mockImplementationOnce(() => {
+      throw new Error("unreadable");
+    });
+    launch.mockImplementationOnce(async () => {
+      files.set(COPY, "copy");
+      throw new Error("no network");
+    });
+    expect(await pickPhotos(3)).toEqual({ kind: "denied" });
+    expect(left()).toEqual([COPY]);
+  });
+
+  it("goes on when the cache itself cannot be reached", async () => {
+    picks(COPY);
+    jest.replaceProperty(Paths as unknown as { cache: unknown }, "cache", null);
+    expect(await pickPrepared()).toMatchObject({ photo: { uri: `${COPY}#resized` } });
   });
 
   it.each(["file:///storage/DCIM/a.jpg", "content://media/external/images/1"])(

@@ -212,9 +212,14 @@ jest.mock("expo-router", () => {
 // test can resolve or cancel. What a test needs to see is on __files.
 jest.mock("expo-file-system", () => {
   const files = new Map();
+  const joined = (parts) =>
+    parts.map((part) => (typeof part === "string" ? part : part.uri)).join("/");
   class File {
     constructor(...parts) {
-      this.uri = parts.map((part) => (typeof part === "string" ? part : part.uri)).join("/");
+      this.uri = joined(parts);
+    }
+    get name() {
+      return this.uri.split("/").pop();
     }
     write(content) {
       files.set(this.uri, content);
@@ -225,8 +230,16 @@ jest.mock("expo-file-system", () => {
     }
   }
   class Directory {
-    constructor(uri) {
-      this.uri = uri;
+    constructor(...parts) {
+      this.uri = joined(parts);
+    }
+    get exists() {
+      return this.list().length > 0;
+    }
+    list() {
+      return [...files.keys()]
+        .filter((uri) => uri.startsWith(`${this.uri}/`))
+        .map((uri) => new File(uri));
     }
     createFile(name) {
       return new File(this, name);

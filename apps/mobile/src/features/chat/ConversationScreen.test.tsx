@@ -2622,6 +2622,82 @@ describe("a photo in a conversation (#350)", () => {
       },
     );
 
+    describe("with the socket open", () => {
+      const receive = (sent: unknown) => FakeWebSocket.latest().receive(sent);
+      const frame = (sent: unknown) => act(async () => receive(sent));
+      const ends = (state: "closed" | "gone") => ({
+        type: "conversation",
+        conversationId: ID,
+        state,
+        closedHow: state === "closed" ? "unmatch" : null,
+      });
+      /** `withPhoto`, under the live provider. */
+      const withPhotoLive = async () => {
+        files.clear();
+        FakeWebSocket.install();
+        conversation(detail(), [[]]);
+        const view = await renderWithTheme(
+          <ChatLiveProvider>
+            <ConversationScreen id={ID} />
+          </ChatLiveProvider>,
+        );
+        await screen.findByLabelText("Message");
+        await waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1));
+        await act(async () => {
+          FakeWebSocket.latest().open();
+          receive({ type: "ready" });
+        });
+        picksCopy();
+        await press("Add photo");
+        expect(left()).toEqual([RESIZED]);
+        return view;
+      };
+
+      it.each(["closed", "gone"] as const)(
+        "goes when the conversation is %s with the photo attached",
+        async (state) => {
+          await withPhotoLive();
+          await frame(ends(state));
+          expect(left()).toEqual([]);
+        },
+      );
+
+      it("stays while a photo is on its way as the conversation ends, and goes when it was not sent", async () => {
+        await withPhotoLive();
+        await send();
+        await frame(ends("closed"));
+        expect(left()).toEqual([RESIZED]);
+        await answer(0, (upload) => upload?.fail());
+        expect(left()).toEqual([]);
+      });
+
+      it("goes when a photo put back after a failure turns out sent", async () => {
+        await withPhotoLive();
+        await send();
+        await answer(0, (upload) => upload?.fail());
+        expect(left()).toEqual([RESIZED]);
+        await frame({
+          type: "message",
+          conversationId: ID,
+          message: { ...photoMessage(1, "mine", null), clientId: ONE },
+        });
+        expect(attached()).toBeNull();
+        expect(left()).toEqual([]);
+      });
+    });
+
+    it("goes when the screen is left as a failed send puts the photo back", async () => {
+      const { unmount } = await withPhoto();
+      await send();
+      // Both before the screen is drawn again.
+      await act(async () => {
+        uploads()[0]?.fail();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        await unmount();
+      });
+      expect(left()).toEqual([]);
+    });
+
     it("goes, with nothing said, when the screen was left before the photo was ready", async () => {
       files.clear();
       conversation(detail(), [[]]);

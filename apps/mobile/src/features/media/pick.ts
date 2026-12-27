@@ -1,4 +1,4 @@
-import { File, Paths } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { Platform } from "react-native";
@@ -25,12 +25,27 @@ export type PickOutcome =
  * picture in the person's library; the web target has no such file.
  */
 export function dropPhotoCopy(uri: string): void {
-  if (Platform.OS === "web" || !uri.startsWith(Paths.cache.uri)) return;
+  if (Platform.OS === "web") return;
   try {
-    new File(uri).delete();
+    if (uri.startsWith(Paths.cache.uri)) new File(uri).delete();
   } catch {
     // Gone already, or left in the cache, which no backup takes and the phone
     // clears itself: never a reason to fail the upload.
+  }
+}
+
+/** The folder of the app's cache the picker copies into, on both platforms. */
+const PICKERS_FOLDER = "ImagePicker";
+
+/** The names of the picker's copies now in the cache; null where that cannot be told. */
+function pickersCopies(): string[] | null {
+  if (Platform.OS === "web") return null;
+  try {
+    const folder = new Directory(Paths.cache, PICKERS_FOLDER);
+    return folder.exists ? folder.list().map(({ name }) => name) : [];
+  } catch {
+    // Not known: the pick goes on, and one that fails leaves what it copied.
+    return null;
   }
 }
 
@@ -41,6 +56,7 @@ export function dropPhotoCopy(uri: string): void {
  */
 export async function pickPhotos(limit = 1): Promise<PickOutcome> {
   const most = Math.max(1, Math.floor(limit));
+  const before = pickersCopies();
   let result: ImagePicker.ImagePickerResult;
   try {
     result = await ImagePicker.launchImageLibraryAsync({
@@ -53,6 +69,11 @@ export async function pickPhotos(limit = 1): Promise<PickOutcome> {
       exif: false,
     });
   } catch {
+    // The picker copies one photo after another, and one it cannot read (in
+    // iCloud, with no network) fails them all without a word of the copies made
+    // (#884). Only those: an earlier pick's may still be on their way.
+    const made = before && pickersCopies()?.filter((name) => !before.includes(name));
+    for (const name of made ?? []) dropPhotoCopy(new File(Paths.cache, PICKERS_FOLDER, name).uri);
     return { kind: "denied" };
   }
   if (result.canceled) return { kind: "cancelled" };
