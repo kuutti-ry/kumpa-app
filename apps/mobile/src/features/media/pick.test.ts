@@ -234,6 +234,31 @@ describe("the phone's copies of a picked photo (#884)", () => {
     expect(left()).toEqual([earlier, resized]);
   });
 
+  // iOS copies after its sheet has closed, so another screen's pick can begin meanwhile.
+  it.each([
+    ["began after it", 0],
+    ["began before it", 1],
+  ])("leaves alone the copies of another pick that %s and is still open", async (_, failing) => {
+    const ends: Array<{ resolve: (picked: unknown) => void; reject: (error: Error) => void }> = [];
+    launch.mockImplementation(
+      () => new Promise((resolve, reject) => ends.push({ resolve, reject })),
+    );
+    const picking = [pickPhotos(3), pickPhotos(3)];
+    files.set(COPY, "the other's");
+    ends[failing]?.reject(new Error("no network"));
+    expect(await picking[failing]).toEqual({ kind: "denied" });
+    expect(left()).toEqual([COPY]);
+    ends[1 - failing]?.resolve({ canceled: true, assets: null });
+    await picking[1 - failing];
+    // Both over: the next one that fails cleans up after itself again.
+    launch.mockImplementationOnce(async () => {
+      files.set("file:///cache/ImagePicker/b.jpg", "copy");
+      throw new Error("no network");
+    });
+    await pickPhotos(3);
+    expect(left()).toEqual([COPY]);
+  });
+
   it("deletes nothing after a failed pick when it could not tell what was there before", async () => {
     jest.spyOn(Directory.prototype, "list").mockImplementationOnce(() => {
       throw new Error("unreadable");

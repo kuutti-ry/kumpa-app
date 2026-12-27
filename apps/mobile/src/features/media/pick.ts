@@ -37,6 +37,11 @@ export function dropPhotoCopy(uri: string): void {
 /** The folder of the app's cache the picker copies into, on both platforms. */
 const PICKERS_FOLDER = "ImagePicker";
 
+// iOS copies once its sheet has closed, so one screen's pick can begin while
+// another's is still copying: how many are open, and how many ever began.
+let picksOpen = 0;
+let picksBegun = 0;
+
 /** The names of the picker's copies now in the cache; null where that cannot be told. */
 function pickersCopies(): string[] | null {
   if (Platform.OS === "web") return null;
@@ -56,7 +61,10 @@ function pickersCopies(): string[] | null {
  */
 export async function pickPhotos(limit = 1): Promise<PickOutcome> {
   const most = Math.max(1, Math.floor(limit));
-  const before = pickersCopies();
+  const before = picksOpen === 0 ? pickersCopies() : null;
+  picksOpen += 1;
+  picksBegun += 1;
+  const mine = picksBegun;
   let result: ImagePicker.ImagePickerResult;
   try {
     result = await ImagePicker.launchImageLibraryAsync({
@@ -71,10 +79,16 @@ export async function pickPhotos(limit = 1): Promise<PickOutcome> {
   } catch {
     // The picker copies one photo after another, and one it cannot read (in
     // iCloud, with no network) fails them all without a word of the copies made
-    // (#884). Only those: an earlier pick's may still be on their way.
-    const made = before && pickersCopies()?.filter((name) => !before.includes(name));
+    // (#884). Only those: an earlier pick's may still be on their way, and
+    // beside another open pick nobody can tell whose a copy is.
+    const made =
+      before && mine === picksBegun
+        ? pickersCopies()?.filter((name) => !before.includes(name))
+        : null;
     for (const name of made ?? []) dropPhotoCopy(new File(Paths.cache, PICKERS_FOLDER, name).uri);
     return { kind: "denied" };
+  } finally {
+    picksOpen -= 1;
   }
   if (result.canceled) return { kind: "cancelled" };
   const all = result.assets ?? [];

@@ -462,6 +462,8 @@ export function ConversationScreen({ id }: { id: string }) {
   };
 
   const send = async () => {
+    // A photo has come that is not drawn yet: nothing goes that was not seen.
+    if (inComposer.current !== attached) return;
     const body = text.trim();
     const photo = attached;
     tap();

@@ -2686,6 +2686,29 @@ describe("a photo in a conversation (#350)", () => {
       });
     });
 
+    it("sends nothing when Send is pressed before the photo picked is drawn", async () => {
+      await withPhoto();
+      const other = "file:///cache/ImagePicker/2.jpg";
+      let picked: (result: unknown) => void = () => undefined;
+      launch.mockReturnValueOnce(
+        new Promise((resolve) => {
+          picked = resolve;
+        }),
+      );
+      await press("Add photo");
+      files.set(other, "copy");
+      await act(async () => {
+        picked({ canceled: false, assets: [{ uri: other, width: 3000, height: 2000 }] });
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        fireEvent.press(sendButton());
+      });
+      await settle();
+      expect(uploads()).toHaveLength(0);
+      expect(left()).toEqual([`${other}#resized`]);
+      await send();
+      expect(fieldsOf(0)).toContainEqual(["photo", `${other}#resized`]);
+    });
+
     it("goes when the screen is left as a failed send puts the photo back", async () => {
       const { unmount } = await withPhoto();
       await send();
