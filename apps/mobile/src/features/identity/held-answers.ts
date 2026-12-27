@@ -391,18 +391,22 @@ export async function holdAnswers(
  */
 export async function keepPhoto(photo: HeldPhoto, now = Date.now()): Promise<HeldPhoto> {
   if (Platform.OS === "web") return photo;
-  const folder = photoFolder();
-  folder.create({ intermediates: true, idempotent: true });
-  photoCount += 1;
-  const kept = new File(folder, `${now}-${photoCount}.jpg`);
   const picked = new File(photo.uri);
-  await picked.copy(kept);
   try {
-    picked.delete();
-  } catch {
-    // The copy is what is kept; the picked file lies in the phone's cache, which the phone clears itself.
+    const folder = photoFolder();
+    folder.create({ intermediates: true, idempotent: true });
+    photoCount += 1;
+    const kept = new File(folder, `${now}-${photoCount}.jpg`);
+    await picked.copy(kept);
+    return { ...photo, uri: kept.uri };
+  } finally {
+    // Kept or not, the picked file is needed no more (#884).
+    try {
+      picked.delete();
+    } catch {
+      // Left in the phone's cache, which the phone clears itself.
+    }
   }
-  return { ...photo, uri: kept.uri };
 }
 
 /** One photo's file removed: taken off the list, or uploaded. */

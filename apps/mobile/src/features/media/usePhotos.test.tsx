@@ -10,6 +10,9 @@ import { usePhotos } from "./usePhotos";
 // each outcome leaves for the screen.
 
 const launch = ImagePicker.launchImageLibraryAsync as jest.Mock;
+const { __files: files } = jest.requireMock("expo-file-system") as {
+  __files: Map<string, unknown>;
+};
 const token = (seed: string) => (seed + "x".repeat(43)).slice(0, 43);
 const photo = (n: number) => ({
   id: `0b1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a${n.toString(16).padStart(2, "0")}`,
@@ -783,5 +786,77 @@ describe("usePhotos: the order", () => {
     await act(async () => result.current.move(photo(1).id, 1));
     await act(async () => result.current.makeMain(photo(2).id));
     expect(writes(seen)).toHaveLength(0);
+  });
+});
+
+// Two files of each picked photo lie in the app's cache: the picker's and the
+// resized one. What becomes of the photo does not matter: neither stays.
+describe("usePhotos: the phone's copies of the photos added (#884)", () => {
+  const COPIES = ["a", "b", "c"].map((name) => `file:///cache/ImagePicker/${name}.jpg`);
+  const left = () => [...files.keys()];
+  /** Adds a, b and c; `answers` are the API's to the uploads. */
+  const addThree = async (answers: typeof FakeXhr.answers) => {
+    files.clear();
+    launch.mockImplementationOnce(async () => {
+      for (const uri of COPIES) files.set(uri, "copy");
+      return {
+        canceled: false,
+        assets: COPIES.map((uri) => ({ uri, width: 1200, height: 900 })),
+      };
+    });
+    FakeXhr.answers = answers;
+    serve(listing(() => json(list(1))));
+    const { result } = await ready();
+    await act(async () => result.current.add());
+    return result.current;
+  };
+  const taken = (n: number) => ({ status: 201, body: JSON.stringify(photo(n)) });
+  const REFUSED = {
+    status: 400,
+    body: JSON.stringify({
+      error: { code: "photo_rejected_nudity", message: "x", requestId: "r" },
+    }),
+  };
+
+  it("all go once all are sent, and each is there while it goes", async () => {
+    const during: string[][] = [];
+    class Xhr extends FakeXhr {
+      override send(body: FormData | null): void {
+        during.push(left());
+        super.send(body);
+      }
+    }
+    (globalThis as { XMLHttpRequest: unknown }).XMLHttpRequest = Xhr;
+    const { notice } = await addThree([taken(2), taken(3), taken(4)]);
+    const [a, b, c] = COPIES as [string, string, string];
+    expect(during).toEqual([[b, c, `${a}#resized`], [c, `${b}#resized`], [`${c}#resized`]]);
+    expect(left()).toEqual([]);
+    expect(notice).toBeNull();
+  });
+
+  it("all go when the API refuses one, those never sent too", async () => {
+    const { notice } = await addThree([taken(2), REFUSED]);
+    expect(FakeXhr.sent).toHaveLength(2);
+    expect(notice).toEqual({ kind: "error", code: "photo_rejected_nudity" });
+    expect(left()).toEqual([]);
+  });
+
+  it("all go when the on-device check refuses one", async () => {
+    setLocalCheck(async (uri) => (uri === COPIES[1] ? "refuse" : "allow"));
+    const { notice } = await addThree([taken(2), taken(3)]);
+    expect(notice).toEqual({ kind: "refused_local", refused: 1 });
+    expect(left()).toEqual([]);
+  });
+
+  it("all go when somebody else signs in before all are sent", async () => {
+    setLocalCheck(async (uri) => {
+      if (uri === COPIES[1]) {
+        await saveSession(signedIn("7a2d1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b", "next"));
+      }
+      return "allow";
+    });
+    await addThree([taken(2)]);
+    expect(FakeXhr.sent).toHaveLength(1);
+    expect(left()).toEqual([]);
   });
 });

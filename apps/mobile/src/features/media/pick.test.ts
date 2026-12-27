@@ -1,4 +1,6 @@
+import { Directory, Paths } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
+import { Platform } from "react-native";
 import { setLocalCheck } from "./localCheck";
 import { pickPhotos, pickPrepared, prepareForUpload, UPLOAD_LONG_EDGE } from "./pick";
 
@@ -6,11 +8,16 @@ const { ImageManipulator } = jest.requireMock("expo-image-manipulator") as {
   ImageManipulator: { manipulate: jest.Mock };
 };
 const launch = ImagePicker.launchImageLibraryAsync as jest.Mock;
+const { __files: files } = jest.requireMock("expo-file-system") as {
+  __files: Map<string, unknown>;
+};
 
 beforeEach(() => {
   launch.mockReset();
   ImageManipulator.manipulate.mockClear();
+  files.clear();
 });
+afterEach(() => jest.restoreAllMocks());
 
 describe("picking photos", () => {
   const asset = (name: string) => ({ uri: `file:///${name}.jpg`, width: 1200, height: 900 });
@@ -156,5 +163,139 @@ describe("the chain before an upload (#48, #350)", () => {
     expect(await pickPrepared()).toEqual({ kind: "refused_local" });
     expect(checked).toEqual(["file:///nude.jpg"]);
     expect(ImageManipulator.manipulate).not.toHaveBeenCalled();
+  });
+});
+
+// The picker copies each picked photo into the app's cache, whole, and the
+// resize writes a second file beside it: neither is the person's own picture.
+describe("the phone's copies of a picked photo (#884)", () => {
+  afterEach(() => setLocalCheck(null));
+  const COPY = "file:///cache/ImagePicker/a.jpg";
+  const picks = (...uris: string[]) => {
+    for (const uri of uris) files.set(uri, "copy");
+    launch.mockResolvedValueOnce({
+      canceled: false,
+      assets: uris.map((uri) => ({ uri, width: 3000, height: 2000 })),
+    });
+  };
+  const left = () => [...files.keys()];
+
+  it("leaves only the resized one, once it is made", async () => {
+    picks(COPY);
+    expect(await pickPrepared()).toMatchObject({ photo: { uri: `${COPY}#resized` } });
+    expect(left()).toEqual([`${COPY}#resized`]);
+  });
+
+  it("keeps the picker's one until the resized one is made", async () => {
+    picks(COPY);
+    const during: string[][] = [];
+    setLocalCheck(async () => {
+      during.push(left());
+      return "allow";
+    });
+    await pickPrepared();
+    expect(during).toEqual([[COPY]]);
+  });
+
+  it("leaves none of a photo the on-device check refused", async () => {
+    picks(COPY);
+    setLocalCheck(async () => "refuse");
+    expect(await pickPrepared()).toEqual({ kind: "refused_local" });
+    expect(left()).toEqual([]);
+  });
+
+  it("leaves none of a photo the phone could not resize, and says so as before", async () => {
+    picks(COPY);
+    ImageManipulator.manipulate.mockImplementationOnce(() => {
+      throw new Error("unreadable");
+    });
+    await expect(pickPrepared()).rejects.toThrow("unreadable");
+    expect(left()).toEqual([]);
+  });
+
+  it("leaves none of what a picker handed back beyond the limit", async () => {
+    picks(COPY, "file:///cache/ImagePicker/b.jpg", "file:///cache/ImagePicker/c.jpg");
+    await pickPhotos(1);
+    expect(left()).toEqual([COPY]);
+  });
+
+  // Both platforms copy the picked photos one after another and refuse the
+  // whole pick when one fails, without a word of the copies made before it.
+  it("leaves none of a pick that failed halfway, and those of an earlier pick alone", async () => {
+    const earlier = "file:///cache/ImagePicker/earlier.jpg";
+    const resized = "file:///cache/ImageManipulator/earlier.jpg";
+    for (const uri of [earlier, resized]) files.set(uri, "on its way");
+    launch.mockImplementationOnce(async () => {
+      files.set(COPY, "copy");
+      files.set("file:///cache/ImagePicker/b.jpg", "copy");
+      throw new Error("the third is in iCloud, and there is no network");
+    });
+    expect(await pickPhotos(3)).toEqual({ kind: "denied" });
+    expect(left()).toEqual([earlier, resized]);
+  });
+
+  // iOS copies after its sheet has closed, so another screen's pick can begin meanwhile.
+  it.each([
+    ["began after it", 0],
+    ["began before it", 1],
+  ])("leaves alone the copies of another pick that %s and is still open", async (_, failing) => {
+    const ends: Array<{ resolve: (picked: unknown) => void; reject: (error: Error) => void }> = [];
+    launch.mockImplementation(
+      () => new Promise((resolve, reject) => ends.push({ resolve, reject })),
+    );
+    const picking = [pickPhotos(3), pickPhotos(3)];
+    files.set(COPY, "the other's");
+    ends[failing]?.reject(new Error("no network"));
+    expect(await picking[failing]).toEqual({ kind: "denied" });
+    expect(left()).toEqual([COPY]);
+    ends[1 - failing]?.resolve({ canceled: true, assets: null });
+    await picking[1 - failing];
+    // Both over: the next one that fails cleans up after itself again.
+    launch.mockImplementationOnce(async () => {
+      files.set("file:///cache/ImagePicker/b.jpg", "copy");
+      throw new Error("no network");
+    });
+    await pickPhotos(3);
+    expect(left()).toEqual([COPY]);
+  });
+
+  it("deletes nothing after a failed pick when it could not tell what was there before", async () => {
+    jest.spyOn(Directory.prototype, "list").mockImplementationOnce(() => {
+      throw new Error("unreadable");
+    });
+    launch.mockImplementationOnce(async () => {
+      files.set(COPY, "copy");
+      throw new Error("no network");
+    });
+    expect(await pickPhotos(3)).toEqual({ kind: "denied" });
+    expect(left()).toEqual([COPY]);
+  });
+
+  it("goes on when the cache itself cannot be reached", async () => {
+    picks(COPY);
+    jest.replaceProperty(Paths as unknown as { cache: unknown }, "cache", null);
+    expect(await pickPrepared()).toMatchObject({ photo: { uri: `${COPY}#resized` } });
+  });
+
+  it.each(["file:///storage/DCIM/a.jpg", "content://media/external/images/1"])(
+    "never deletes a picture outside the app's cache, %s",
+    async (uri) => {
+      picks(uri);
+      expect(await pickPrepared()).toMatchObject({ kind: "picked" });
+      expect(left()).toContain(uri);
+    },
+  );
+
+  it("goes on when a copy cannot be deleted", async () => {
+    picks(COPY);
+    files.delete(COPY);
+    expect(await pickPrepared()).toMatchObject({ photo: { uri: `${COPY}#resized` } });
+  });
+
+  it("deletes nothing on the web target, which has no such file", async () => {
+    jest.replaceProperty(Platform, "OS", "web");
+    picks(COPY);
+    await pickPrepared();
+    expect(left()).toContain(COPY);
   });
 });

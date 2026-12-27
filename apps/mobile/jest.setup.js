@@ -209,8 +209,8 @@ jest.mock("expo-router", () => {
 // them, a picker a test can resolve or cancel. What a test needs to see is on
 // __files. As on both phones, a folder's uri ends with a slash and a file's
 // never does, a removal of what is not there throws, and nothing is copied
-// into a folder nobody made. The source of a copy is not asked for: the
-// manipulator's pictures below lie nowhere.
+// into a folder nobody made. The source of a copy is not asked for: a test
+// may hand on a picture that it never put there.
 jest.mock("expo-file-system", () => {
   const files = new Map();
   const folders = new Set(["file:///cache/", "content://picked/"]);
@@ -226,6 +226,9 @@ jest.mock("expo-file-system", () => {
     }
     get exists() {
       return files.has(this.uri);
+    }
+    get name() {
+      return this.uri.split("/").pop();
     }
     write(content) {
       files.set(this.uri, content);
@@ -244,7 +247,13 @@ jest.mock("expo-file-system", () => {
       this.uri = `${join(parts).replace(/\/$/, "")}/`;
     }
     get exists() {
-      return folders.has(this.uri);
+      // A file a test puts there stands for its folder too, as the picker's copies do.
+      return folders.has(this.uri) || this.list().length > 0;
+    }
+    list() {
+      return [...files.keys()]
+        .filter((uri) => uri.startsWith(this.uri))
+        .map((uri) => new File(uri));
     }
     create({ idempotent = false } = {}) {
       if (this.exists && !idempotent) throw new Error("the folder is there already");
@@ -281,7 +290,11 @@ jest.mock("expo-image-manipulator", () => {
       }),
       renderAsync: jest.fn(async () => ({
         ...size,
-        saveAsync: jest.fn(async () => ({ uri: `${uri}#resized`, ...size })),
+        saveAsync: jest.fn(async () => {
+          // A file of its own in the app's cache, as the manipulator writes it (#884).
+          jest.requireMock("expo-file-system").__files.set(`${uri}#resized`, "resized");
+          return { uri: `${uri}#resized`, ...size };
+        }),
       })),
     };
     return context;

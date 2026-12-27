@@ -1,5 +1,7 @@
+import { Directory, File, Paths } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
+import { Platform } from "react-native";
 import { checkPhoto } from "./localCheck";
 
 /** The long edge the app sends (rules/mobile.md Images); the API makes the variants. */
@@ -16,12 +18,53 @@ export type PickOutcome =
   | { kind: "denied" };
 
 /**
+ * Deletes one of the app's own copies of a picked photo (#884): the picker
+ * puts one in the app's cache, whole, and the resize another beside it, and
+ * the phone may keep them for weeks. Whoever holds a copy calls this once it
+ * is done with it. Only a file in the app's own cache is touched, never a
+ * picture in the person's library; the web target has no such file.
+ */
+export function dropPhotoCopy(uri: string): void {
+  if (Platform.OS === "web") return;
+  try {
+    if (uri.startsWith(Paths.cache.uri)) new File(uri).delete();
+  } catch {
+    // Gone already, or left in the cache, which no backup takes and the phone
+    // clears itself: never a reason to fail the upload.
+  }
+}
+
+/** The folder of the app's cache the picker copies into, on both platforms. */
+const PICKERS_FOLDER = "ImagePicker";
+
+// iOS copies once its sheet has closed, so one screen's pick can begin while
+// another's is still copying: how many are open, and how many ever began.
+let picksOpen = 0;
+let picksBegun = 0;
+
+/** The names of the picker's copies now in the cache; null where that cannot be told. */
+function pickersCopies(): string[] | null {
+  if (Platform.OS === "web") return null;
+  try {
+    const folder = new Directory(Paths.cache, PICKERS_FOLDER);
+    return folder.exists ? folder.list().map(({ name }) => name) : [];
+  } catch {
+    // Not known: the pick goes on, and one that fails leaves what it copied.
+    return null;
+  }
+}
+
+/**
  * Opens the phone's photo library for still images: up to `limit` of them,
  * in the order they were picked (#681), one when `limit` is one or less.
  * Denied covers a permission the person did not grant.
  */
 export async function pickPhotos(limit = 1): Promise<PickOutcome> {
   const most = Math.max(1, Math.floor(limit));
+  const before = picksOpen === 0 ? pickersCopies() : null;
+  picksOpen += 1;
+  picksBegun += 1;
+  const mine = picksBegun;
   let result: ImagePicker.ImagePickerResult;
   try {
     result = await ImagePicker.launchImageLibraryAsync({
@@ -34,13 +77,24 @@ export async function pickPhotos(limit = 1): Promise<PickOutcome> {
       exif: false,
     });
   } catch {
+    // The picker copies one photo after another, and one it cannot read (in
+    // iCloud, with no network) fails them all without a word of the copies made
+    // (#884). Only those: an earlier pick's may still be on their way, and
+    // beside another open pick nobody can tell whose a copy is.
+    const made =
+      before && mine === picksBegun
+        ? pickersCopies()?.filter((name) => !before.includes(name))
+        : null;
+    for (const name of made ?? []) dropPhotoCopy(new File(Paths.cache, PICKERS_FOLDER, name).uri);
     return { kind: "denied" };
+  } finally {
+    picksOpen -= 1;
   }
   if (result.canceled) return { kind: "cancelled" };
+  const all = result.assets ?? [];
   // A picker that ignores the limit is held to it here.
-  const assets = (result.assets ?? [])
-    .slice(0, most)
-    .map(({ uri, width, height }) => ({ uri, width, height }));
+  const assets = all.slice(0, most).map(({ uri, width, height }) => ({ uri, width, height }));
+  for (const { uri } of all.slice(most)) dropPhotoCopy(uri);
   if (assets.length === 0) return { kind: "cancelled" };
   return { kind: "picked", assets };
 }
@@ -78,13 +132,18 @@ export type PreparedPick =
 /**
  * One picked picture made ready to send (#48): the on-device check on the
  * picked file, before the resize and before any byte leaves the phone, then
- * the pre-resize.
+ * the pre-resize. The picker's copy goes whatever comes of it; the resized one
+ * is the caller's to drop (`dropPhotoCopy`).
  */
 export async function prepareChecked(
   asset: PickedAsset,
 ): Promise<Extract<PreparedPick, { kind: "picked" | "refused_local" }>> {
-  if ((await checkPhoto(asset.uri)) === "refuse") return { kind: "refused_local" };
-  return { kind: "picked", photo: await prepareForUpload(asset) };
+  try {
+    if ((await checkPhoto(asset.uri)) === "refuse") return { kind: "refused_local" };
+    return { kind: "picked", photo: await prepareForUpload(asset) };
+  } finally {
+    dropPhotoCopy(asset.uri);
+  }
 }
 
 /**

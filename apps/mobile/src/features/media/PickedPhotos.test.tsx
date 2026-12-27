@@ -252,7 +252,13 @@ describe("PickedPhotos: a pick", () => {
       manipulate.mockImplementation(resize);
     }
     expect(onAdd.mock.calls[0]?.[0]).toHaveLength(3);
-    expect([...files.keys()]).toEqual(["file:///library/c.jpg"]);
+    // Beside the library's own file, only the resized ones, which are the caller's now.
+    expect([...files.keys()].sort()).toEqual([
+      `${copy("b")}#resized`,
+      `${copy("gone")}#resized`,
+      "file:///library/c.jpg",
+      "file:///library/c.jpg#resized",
+    ]);
     files.clear();
   });
 

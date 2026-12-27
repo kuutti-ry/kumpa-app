@@ -132,6 +132,9 @@ const photoMessage = (
   },
 });
 const launch = ImagePicker.launchImageLibraryAsync as jest.Mock;
+const { __files: files } = jest.requireMock("expo-file-system") as {
+  __files: Map<string, unknown>;
+};
 /** The next pick hands back this picture from the library. */
 const picks = (uri = "file:///roll/1.jpg") =>
   launch.mockResolvedValueOnce({ canceled: false, assets: [{ uri, width: 3000, height: 2000 }] });
@@ -2499,6 +2502,245 @@ describe("a photo in a conversation (#350)", () => {
     expect(calls.find((c) => c.method === "POST" && c.path.endsWith("/messages"))?.body).toEqual({
       clientId: "33333333-3333-4333-8333-333333333333",
       body: "Taas",
+    });
+  });
+
+  // The picker's copy goes as the photo is resized (pick.test.ts). The resized
+  // one is what the composer holds and sends, and goes with it (#884).
+  describe("the phone's copy of the attached photo", () => {
+    const COPY = "file:///cache/ImagePicker/1.jpg";
+    const RESIZED = `${COPY}#resized`;
+    const left = () => [...files.keys()];
+    const picksCopy = (uri = COPY) => {
+      files.set(uri, "copy");
+      picks(uri);
+    };
+    /** The screen with a photo attached; its `unmount` is the person leaving it. */
+    const withPhoto = async () => {
+      files.clear();
+      conversation(detail(), [[]]);
+      const view = await renderWithTheme(<ConversationScreen id={ID} />);
+      await screen.findByLabelText("Message");
+      picksCopy();
+      await press("Add photo");
+      expect(attached()).toBeTruthy();
+      expect(left()).toEqual([RESIZED]);
+      return view;
+    };
+    const send = () => userEvent.setup().press(sendButton());
+    const answer = async (n: number, how: (upload: SteppedXhr | undefined) => void) => {
+      await act(async () => how(uploads()[n]));
+      await settle();
+    };
+    const sent = (upload: SteppedXhr | undefined) =>
+      upload?.answer(201, { ...photoMessage(1, "mine", null), clientId: ONE });
+    const refused = (code: string, status: number) => (upload: SteppedXhr | undefined) =>
+      upload?.answer(status, { error: { code, message: "x", requestId: "r" } });
+
+    // The image library would keep a third copy, on disk, of what it draws.
+    it("is drawn from the file, in the field and on its way, with no copy on disk", async () => {
+      await withPhoto();
+      const policyOf = (testID: string) =>
+        screen.getByTestId(testID, { includeHiddenElements: true }).props.cachePolicy;
+      expect(policyOf("photo-attached")).toBe("memory");
+      await send();
+      expect(policyOf("photo-sending")).toBe("memory");
+    });
+
+    it("goes when the photo is taken off", async () => {
+      await withPhoto();
+      await press("Remove photo");
+      expect(left()).toEqual([]);
+    });
+
+    it("goes when another photo takes its place", async () => {
+      await withPhoto();
+      const other = "file:///cache/ImagePicker/2.jpg";
+      picksCopy(other);
+      await press("Add photo");
+      expect(left()).toEqual([`${other}#resized`]);
+    });
+
+    it("is there until the photo is sent, and goes then", async () => {
+      await withPhoto();
+      await send();
+      expect(left()).toEqual([RESIZED]);
+      await answer(0, sent);
+      expect(left()).toEqual([]);
+    });
+
+    it("goes when the photo is refused", async () => {
+      await withPhoto();
+      await send();
+      await answer(0, refused("photo_rejected_nudity", 400));
+      expect(attached()).toBeNull();
+      expect(left()).toEqual([]);
+    });
+
+    it.each([
+      ["the send failed", (upload: SteppedXhr | undefined) => upload?.fail()],
+      ["there were too many messages", refused("message_budget_exceeded", 429)],
+    ])("stays for another try when %s, and goes once that is sent", async (_, how) => {
+      await withPhoto();
+      await send();
+      await answer(0, how);
+      expect(attached()).toBeTruthy();
+      expect(left()).toEqual([RESIZED]);
+      await send();
+      await answer(1, sent);
+      expect(left()).toEqual([]);
+    });
+
+    it("goes when a photo put back after a failure is taken off", async () => {
+      await withPhoto();
+      await send();
+      await answer(0, (upload) => upload?.fail());
+      expect(left()).toEqual([RESIZED]);
+      await press("Remove photo");
+      expect(left()).toEqual([]);
+    });
+
+    it("goes when the screen is left with the photo attached", async () => {
+      const { unmount } = await withPhoto();
+      await unmount();
+      expect(left()).toEqual([]);
+    });
+
+    it.each([
+      ["sent", sent],
+      ["refused", refused("photo_rejected_nudity", 400)],
+      ["not sent", (upload: SteppedXhr | undefined) => upload?.fail()],
+    ])(
+      "stays while the photo is on its way from a screen that was left, and goes once it is %s",
+      async (_, how) => {
+        const { unmount } = await withPhoto();
+        await send();
+        await unmount();
+        expect(left()).toEqual([RESIZED]);
+        await answer(0, how);
+        expect(left()).toEqual([]);
+      },
+    );
+
+    describe("with the socket open", () => {
+      const receive = (sent: unknown) => FakeWebSocket.latest().receive(sent);
+      const frame = (sent: unknown) => act(async () => receive(sent));
+      const ends = (state: "closed" | "gone") => ({
+        type: "conversation",
+        conversationId: ID,
+        state,
+        closedHow: state === "closed" ? "unmatch" : null,
+      });
+      /** `withPhoto`, under the live provider. */
+      const withPhotoLive = async () => {
+        files.clear();
+        FakeWebSocket.install();
+        conversation(detail(), [[]]);
+        const view = await renderWithTheme(
+          <ChatLiveProvider>
+            <ConversationScreen id={ID} />
+          </ChatLiveProvider>,
+        );
+        await screen.findByLabelText("Message");
+        await waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1));
+        await act(async () => {
+          FakeWebSocket.latest().open();
+          receive({ type: "ready" });
+        });
+        picksCopy();
+        await press("Add photo");
+        expect(left()).toEqual([RESIZED]);
+        return view;
+      };
+
+      it.each(["closed", "gone"] as const)(
+        "goes when the conversation is %s with the photo attached",
+        async (state) => {
+          await withPhotoLive();
+          await frame(ends(state));
+          expect(left()).toEqual([]);
+        },
+      );
+
+      it("stays while a photo is on its way as the conversation ends, and goes when it was not sent", async () => {
+        await withPhotoLive();
+        await send();
+        await frame(ends("closed"));
+        expect(left()).toEqual([RESIZED]);
+        await answer(0, (upload) => upload?.fail());
+        expect(left()).toEqual([]);
+      });
+
+      it("goes when a photo put back after a failure turns out sent", async () => {
+        await withPhotoLive();
+        await send();
+        await answer(0, (upload) => upload?.fail());
+        expect(left()).toEqual([RESIZED]);
+        await frame({
+          type: "message",
+          conversationId: ID,
+          message: { ...photoMessage(1, "mine", null), clientId: ONE },
+        });
+        expect(attached()).toBeNull();
+        expect(left()).toEqual([]);
+      });
+    });
+
+    it("sends nothing when Send is pressed before the photo picked is drawn", async () => {
+      await withPhoto();
+      const other = "file:///cache/ImagePicker/2.jpg";
+      let picked: (result: unknown) => void = () => undefined;
+      launch.mockReturnValueOnce(
+        new Promise((resolve) => {
+          picked = resolve;
+        }),
+      );
+      await press("Add photo");
+      files.set(other, "copy");
+      await act(async () => {
+        picked({ canceled: false, assets: [{ uri: other, width: 3000, height: 2000 }] });
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        fireEvent.press(sendButton());
+      });
+      await settle();
+      expect(uploads()).toHaveLength(0);
+      expect(left()).toEqual([`${other}#resized`]);
+      await send();
+      expect(fieldsOf(0)).toContainEqual(["photo", `${other}#resized`]);
+    });
+
+    it("goes when the screen is left as a failed send puts the photo back", async () => {
+      const { unmount } = await withPhoto();
+      await send();
+      // Both before the screen is drawn again.
+      await act(async () => {
+        uploads()[0]?.fail();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        await unmount();
+      });
+      expect(left()).toEqual([]);
+    });
+
+    it("goes, with nothing said, when the screen was left before the photo was ready", async () => {
+      files.clear();
+      conversation(detail(), [[]]);
+      const { unmount } = await renderWithTheme(<ConversationScreen id={ID} />);
+      await screen.findByLabelText("Message");
+      let picked: (result: unknown) => void = () => undefined;
+      launch.mockReturnValueOnce(
+        new Promise((resolve) => {
+          picked = resolve;
+        }),
+      );
+      await press("Add photo");
+      await unmount();
+      files.set(COPY, "copy");
+      await act(async () => {
+        picked({ canceled: false, assets: [{ uri: COPY, width: 3000, height: 2000 }] });
+        await settle();
+      });
+      expect(left()).toEqual([]);
+      expect(heard()).toEqual([]);
     });
   });
 

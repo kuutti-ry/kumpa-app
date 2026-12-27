@@ -144,7 +144,7 @@ flowchart TB
 
 19. In a conversation, the person presses Add photo beside the field and picks one picture from the phone's library. Without access to the photos: "Kumpa could not open your photos. Allow access in the phone's settings and try again."
 20. Not built yet (#184): the app is to check the picture on the phone before any of it leaves the phone, and refuse a nude one there and then ("This photo cannot be used."). Until then every picture passes.
-21. The app shrinks the picture on the phone, which leaves its location and camera data behind, and shows it above the field with Remove photo; a screen reader hears "Photo attached." A picture the phone cannot read: "The photo could not be read. Try another picture."
+21. The app shrinks the picture on the phone, which leaves its location and camera data behind, and shows it above the field with Remove photo; a screen reader hears "Photo attached." A picture the phone cannot read: "The photo could not be read. Try another picture." The app's own copy of the picture is deleted once it is sent, refused for the picture itself, taken off or replaced, or once the conversation has ended or is left; while it stays attached for another try (24), so does the copy.
 22. The person may write a few words to go under it, and presses Send. The photo shows in the thread with "Sending…" and how far it has gone.
 23. The API first refuses what it can without reading the picture: a conversation that has ended; words that break a message's rules (step 11); the day's photos, `message_photos_per_day`, or the day's tries, refused ones included, `message_photo_attempts_per_day`, both until midnight in Finland; and `messages_per_minute`, shared with the texts. Refused: 24. Otherwise: 25.
 24. The app says why: "You’ve reached today’s limit for sending photos. You can send more after midnight." for the day's photos, step 11's words for the words and the pace, and step 25's and 26's for the picture. A refusal of the words or the pace, or a busy check, keeps the photo attached for the next try; a refusal of the picture takes it off. Back to 22, or to 19 for another picture.
@@ -294,3 +294,4 @@ flowchart TB
 - 2026-11-26 (#463): a conversation shows above its first message the part of each other's card the two likes named, a photo with a small copy of it.
 - 2026-12-25 (#55): the sharing dialog warns that the other person may save a contact before sharing stops.
 - 2026-12-26 (#861): a match always says "Well, hello!"; the older "It's a match" went with the look it belonged to.
+- 2026-12-27 (#884): the app deletes its own copy of an attached photo once it is sent, refused for the picture itself, taken off or left behind; the phone kept it for weeks.

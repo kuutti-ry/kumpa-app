@@ -156,6 +156,8 @@ export function SendingPhotoBubble({
         <Image
           testID="photo-sending"
           source={{ uri }}
+          // Drawn from the file: no second copy in the image library's own cache (#884).
+          cachePolicy="memory"
           contentFit="cover"
           style={SQUARE}
           {...DECORATIVE}

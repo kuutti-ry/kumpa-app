@@ -22,7 +22,13 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
-import { PhotoImage, type PickedPhoto, pickPrepared, UPLOAD_REFUSALS } from "@/features/media";
+import {
+  dropPhotoCopy,
+  PhotoImage,
+  type PickedPhoto,
+  pickPrepared,
+  UPLOAD_REFUSALS,
+} from "@/features/media";
 import { partWords } from "@/features/profile";
 import { ConversationActions, type SafetyOutcome } from "@/features/safety";
 import { codeOf, statusOf } from "@/lib/api";
@@ -190,6 +196,24 @@ export function ConversationScreen({ id }: { id: string }) {
   // sequence: a message the caller may not read still has its place.
   const [more, setMore] = useState(false);
   const unsent = useRef<{ body: string; clientId: string; photo: PickedPhoto | null } | null>(null);
+  // The phone's copy of the attached photo (#884) has one owner, who drops it:
+  // the composer while it holds the photo, then the send that took it over,
+  // which outlives the screen. A ref beside the state, so that a screen left
+  // before it is drawn again still knows what it held.
+  const inComposer = useRef<PickedPhoto | null>(null);
+  const holdPhoto = useCallback((photo: PickedPhoto | null) => {
+    if (inComposer.current && inComposer.current !== photo) dropPhotoCopy(inComposer.current.uri);
+    inComposer.current = photo;
+    setAttached(photo);
+  }, []);
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+      if (inComposer.current) dropPhotoCopy(inComposer.current.uri);
+    };
+  }, []);
   // Only a screen in front marks read: one under another screen, or under
   // the app switcher or the control centre (iOS's inactive), is not being read.
   const focused = useRef(false);
@@ -254,7 +278,7 @@ export function ConversationScreen({ id }: { id: string }) {
         unsent.current = null;
         setRefusal(null);
         setText((words) => (words === lost.body ? "" : words));
-        setAttached((photo) => (photo === lost.photo ? null : photo));
+        if (inComposer.current === lost.photo) holdPhoto(null);
       }
       // The newest is on the screen now: read up to it, once per new message of theirs.
       const newest = messages.at(-1);
@@ -270,7 +294,7 @@ export function ConversationScreen({ id }: { id: string }) {
         });
       }
     },
-    [id, heldDetail],
+    [id, heldDetail, holdPhoto],
   );
 
   const load = useCallback(async () => {
@@ -419,8 +443,11 @@ export function ConversationScreen({ id }: { id: string }) {
     setPicking(true);
     try {
       const picked = await pickPrepared();
-      if (picked.kind === "picked") {
-        setAttached(picked.photo);
+      if (left.current) {
+        // Nobody is here to send it, or to be told of it.
+        if (picked.kind === "picked") dropPhotoCopy(picked.photo.uri);
+      } else if (picked.kind === "picked") {
+        holdPhoto(picked.photo);
         // The picture and Remove photo show it: said, not drawn (#581).
         sayAloud(t("chat.composer.photoAttached"));
       } else if (picked.kind === "denied") setRefusal("photos.error.permission");
@@ -434,6 +461,8 @@ export function ConversationScreen({ id }: { id: string }) {
   };
 
   const send = async () => {
+    // A photo has come that is not drawn yet: nothing goes that was not seen.
+    if (inComposer.current !== attached) return;
     const body = text.trim();
     const photo = attached;
     tap();
@@ -444,9 +473,12 @@ export function ConversationScreen({ id }: { id: string }) {
         ? again.clientId
         : globalThis.expo.uuidv4();
     unsent.current = { body, clientId, photo };
+    let kept = false;
     setPending({ body, at: new Date().toISOString(), clientId, photo });
     setPercent(0);
     setText("");
+    // Not `holdPhoto(null)`: the file is this send's now.
+    inComposer.current = null;
     setAttached(null);
     setRefusal(null);
     try {
@@ -479,10 +511,15 @@ export function ConversationScreen({ id }: { id: string }) {
       const code = codeOf(error) ?? "";
       const refused = REFUSALS.get(code);
       setRefusal(refused ?? "chat.composer.error.failed");
-      if (photo && (!refused || KEEPS_PHOTO.has(code))) setAttached(photo);
+      if (photo && !left.current && (!refused || KEEPS_PHOTO.has(code))) {
+        kept = true;
+        holdPhoto(photo);
+      }
       // A refusal is final for these words; only a failure is tried again with the same id.
       if (refused) unsent.current = null;
       if (code === "conversation_closed") void load();
+    } finally {
+      if (photo && !kept) dropPhotoCopy(photo.uri);
     }
   };
 
@@ -535,6 +572,12 @@ export function ConversationScreen({ id }: { id: string }) {
     }
     hadComposer.current = state !== "closed";
   }, [state, closedHow, acting, view, t]);
+  // Over with a photo attached, or one put back since: there is no composer to
+  // send it from or take it off (#884).
+  const over = shown.status === "gone" || state === "closed";
+  useEffect(() => {
+    if (over && attached) holdPhoto(null);
+  }, [over, attached, holdPhoto]);
   return (
     <SafeAreaView className="flex-1 bg-background">
       <ScreenHeader title={title} backLabel={t("chat.back")}>
@@ -655,7 +698,7 @@ export function ConversationScreen({ id }: { id: string }) {
                 onAttach={() => void attach()}
                 onDetach={() => {
                   tap();
-                  setAttached(null);
+                  holdPhoto(null);
                 }}
                 onSend={() => void send()}
               />
@@ -871,6 +914,8 @@ function Composer({
             testID="photo-attached"
             source={{ uri: attached.uri }}
             contentFit="cover"
+            // Drawn from the file: no second copy in the image library's own cache (#884).
+            cachePolicy="memory"
             style={{ width: ATTACHED_EDGE, height: ATTACHED_EDGE, borderRadius: 8 }}
             {...DECORATIVE}
           />
