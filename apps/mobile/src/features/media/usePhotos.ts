@@ -1,6 +1,7 @@
 import type { Photo, PhotoCaption, PhotoList } from "@kuutti/schema";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { codeOf, sessionCheck } from "@/lib/api";
+import { isCurrentSession, sessionGeneration } from "@/lib/session";
 import {
   appealPhoto,
   deletePhoto,
@@ -128,6 +129,7 @@ export function usePhotos() {
 
   const list = state.list;
   const add = useCallback(async () => {
+    const owner = sessionGeneration();
     const requireOwner = sessionCheck();
     update({ busy: { kind: "picking" }, notice: null });
     // As many as the account may still hold; one while the list is not known.
@@ -173,10 +175,8 @@ export function usePhotos() {
     } catch (error) {
       // What went before the failure stays, and the tips are read for it.
       fail(error);
-      if (sent > 0) await refresh();
-      return;
     }
-    if (sent > 0) await refresh();
+    if (sent > 0 && isCurrentSession(owner)) await refresh();
   }, [list, update, refresh, settle, fail]);
 
   const remove = useCallback(

@@ -175,12 +175,19 @@ function EmailForm({
   const wordsOf = (lines: readonly Notice[]): string =>
     lines.map((line) => t(NOTICE[line])).join(" ");
 
-  const run = async (call: () => Promise<readonly Notice[]>) => {
+  /**
+   * One press, its calls and what is said of them, for the session it was made in.
+   * Answered once that is over, it is nothing to whoever has signed in since:
+   * nothing more is sent in their name, or said aloud on their phone (#882).
+   */
+  const run = async (call: (owner: number) => Promise<readonly Notice[]>) => {
+    const owner = sessionGeneration();
     tap();
     setBusy(true);
     setSaid([]);
     try {
-      const next = await call();
+      const next = await call(owner);
+      if (!isCurrentSession(owner)) return;
       // What shows by itself (#581): an address kept, and a code on its way if
       // one went, in the field, the row's value and the line over the code's
       // field; a removal, in the empty field; a first code, in its section,
@@ -217,9 +224,10 @@ function EmailForm({
     }));
 
   /** A refused send or confirmation in words; the refusals that leave no code take the waiting one away. */
-  const refused = async (error: unknown): Promise<readonly Notice[]> => {
+  const refused = async (error: unknown, owner: number): Promise<readonly Notice[]> => {
     const reason = codeOf(error);
     if (CHANGED_ELSEWHERE.has(reason)) {
+      if (!isCurrentSession(owner)) return [];
       try {
         const now = await fetchEmail();
         adopt(now);
@@ -234,12 +242,12 @@ function EmailForm({
     return [REFUSALS.get(reason) ?? "codeFailed"];
   };
 
-  const send = async (): Promise<readonly Notice[]> => {
+  const send = async (owner: number): Promise<readonly Notice[]> => {
     let sent: AccountEmailResponse;
     try {
       sent = await sendEmailCode();
     } catch (error) {
-      return refused(error);
+      return refused(error, owner);
     }
     adopt(sent);
     setCode("");
@@ -247,28 +255,28 @@ function EmailForm({
     return sent.codeExpiresAt === null ? [] : ["codeSent"];
   };
 
-  const confirm = async (): Promise<readonly Notice[]> => {
+  const confirm = async (owner: number): Promise<readonly Notice[]> => {
     try {
       adopt(await confirmEmailCode(code));
       return ["confirmedNow"];
     } catch (error) {
-      return refused(error);
+      return refused(error, owner);
     } finally {
       setCode("");
     }
   };
 
   /** A save or a removal, and the one code a new address gets. */
-  const keep = async (call: () => Promise<AccountEmailResponse>): Promise<readonly Notice[]> => {
-    const owner = sessionGeneration();
+  const keep = async (
+    owner: number,
+    call: () => Promise<AccountEmailResponse>,
+  ): Promise<readonly Notice[]> => {
     let next: AccountEmailResponse;
     try {
       next = await call();
     } catch (error) {
       return [statusOf(error) === 400 ? "invalid" : "failed"];
     }
-    // Answered too late, it is nothing to whoever has signed in since: no code is
-    // asked for in their name, and nothing is said aloud on their phone (#882).
     if (!isCurrentSession(owner)) return [];
     setForm({ stored: next, typed: next.email ?? "" });
     setCode("");
@@ -277,7 +285,7 @@ function EmailForm({
     // itself sends nothing, so a send that fails leaves the address saved:
     // "Saved.", then what the send says (ADR-043 §2).
     const needsCode = !next.confirmed && next.codeExpiresAt === null;
-    return needsCode ? ["saved", ...(await send())] : ["saved"];
+    return needsCode ? ["saved", ...(await send(owner))] : ["saved"];
   };
 
   const words = said.length === 0 ? null : wordsOf(said);
@@ -298,7 +306,7 @@ function EmailForm({
         returnKeyType="send"
         onSubmitEditing={() => {
           if (!busy && address.length > 0 && address !== stored.email) {
-            void run(() => keep(() => saveEmail(address)));
+            void run((owner) => keep(owner, () => saveEmail(address)));
           }
         }}
         onChangeText={(text) => {
@@ -310,7 +318,7 @@ function EmailForm({
       {address !== stored.email && (
         <Button
           disabled={busy || address.length === 0}
-          onPress={() => void run(() => keep(() => saveEmail(address)))}
+          onPress={() => void run((owner) => keep(owner, () => saveEmail(address)))}
         >
           {t("account.email.save")}
         </Button>
@@ -334,7 +342,11 @@ function EmailForm({
         </Text>
       )}
       {stored.email !== null && (
-        <Button variant="outline" disabled={busy} onPress={() => void run(() => keep(clearEmail))}>
+        <Button
+          variant="outline"
+          disabled={busy}
+          onPress={() => void run((owner) => keep(owner, clearEmail))}
+        >
           {t("account.email.clear")}
         </Button>
       )}

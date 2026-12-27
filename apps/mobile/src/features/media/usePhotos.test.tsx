@@ -434,8 +434,8 @@ describe("usePhotos: adding several at once (#681)", () => {
       });
       class Xhr extends FakeXhr {
         override send(body: FormData | null): void {
-          const first = FakeXhr.sent.length === 0;
-          if (step === "the upload of a" && first) void then().then(() => super.send(body));
+          const name = "abc"[FakeXhr.sent.length];
+          if (step === `the upload of ${name}`) void then().then(() => super.send(body));
           else super.send(body);
         }
       }
@@ -450,13 +450,19 @@ describe("usePhotos: adding several at once (#681)", () => {
       ["the upload of a", ["file:///a.jpg#resized"]],
       ["the check of b", ["file:///a.jpg#resized"]],
       ["the check of c", ["file:///a.jpg#resized", "file:///b.jpg#resized"]],
+      [
+        "the upload of c",
+        ["file:///a.jpg#resized", "file:///b.jpg#resized", "file:///c.jpg#resized"],
+      ],
     ])("somebody else signed in during %s", async (step, sent) => {
-      serve(listing(() => json(list(1))));
+      const seen = serve(listing(() => json(list(1))));
       during(step, () => saveSession(signedIn("7a2d1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b", "next")));
       const { result } = await ready();
       await act(async () => result.current.add());
       expect(sentFiles()).toEqual(sent);
       expect(bearers()).toEqual(sent.map(() => `Bearer ${token("access")}`));
+      // Nor is the next person's list read for a screen that was the first one's.
+      expect(seen.filter(isList)).toHaveLength(1);
     });
 
     it("but goes on when only the token was renewed", async () => {

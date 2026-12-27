@@ -923,41 +923,76 @@ describe("EmailCard, saving and removing", () => {
   });
 });
 
-// Each request takes the session of the moment it is sent, so the code that
-// follows a late save would be asked for in the next person's name (#882).
-describe("a save or a removal answered once the session it was made in is over sends nothing more and says nothing", () => {
-  const over: Record<string, () => Promise<void>> = {
-    "somebody else has signed in": () =>
-      saveSession({ ...SESSION, sessionId: "7a2d1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b" }),
-    "nobody is signed in": () => clearSession(),
+// Each request takes the session of the moment it is sent, so what follows a
+// late answer would be asked for in the next person's name, and what came of it
+// said aloud on their phone (#882).
+describe("what comes back once the session it was asked for in is over sends nothing more and says nothing", () => {
+  const UNCONFIRMED = { email: "aino@example.fi" };
+  const save = async () => {
+    await type(screen.getByLabelText("E-mail address"), "aino@example.org");
+    await press(button("Send a confirmation code"));
   };
+  const confirm = async () => {
+    await type(screen.getByLabelText(TEXT.codeLabel), RIGHT_CODE);
+    await press(button(TEXT.confirm));
+  };
+  const SAVE = "PUT /account/email";
+  const CODE = "POST /account/email/code";
 
-  it.each([
-    ["Send a confirmation code", "PUT /account/email", "somebody else has signed in"],
-    ["Send a confirmation code", "PUT /account/email", "nobody is signed in"],
-    ["Remove the address", "DELETE /account/email", "somebody else has signed in"],
-    ["Remove the address", "DELETE /account/email", "nobody is signed in"],
-  ])("%s (%s), and %s", async (name, route, what) => {
-    const { calls } = fakeApi({ email: "aino@example.fi", confirmed: true });
-    const answer = globalThis.fetch;
-    const held = deferred<void>();
-    globalThis.fetch = jest.fn(async (input: Request | string, init?: RequestInit) => {
-      const request = input instanceof Request ? input : new Request(input, init);
-      if (request.method !== "GET") await held.promise;
-      return answer(request);
-    }) as unknown as typeof fetch;
-    await show(<EmailCard />);
-    if (route.startsWith("PUT")) {
-      await type(screen.getByLabelText("E-mail address"), "aino@example.org");
-    }
-    await press(button(name));
-    await act(async () => over[what]?.());
-    await act(async () => {
-      held.resolve();
-      await settle();
+  describe.each([
+    [
+      "somebody else has signed in",
+      () => saveSession({ ...SESSION, sessionId: "7a2d1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b" }),
+    ],
+    ["nobody is signed in", () => clearSession()],
+  ])("%s", (_, change) => {
+    it.each<[string, Partial<Server>, () => Promise<void>, string[], (() => Response) | null]>([
+      ["a save", UNCONFIRMED, save, [SAVE], null],
+      ["a save that failed", UNCONFIRMED, save, [SAVE], () => refusal("internal_error", 500)],
+      ["the code of a save", UNCONFIRMED, save, [SAVE, CODE], null],
+      [
+        "a removal",
+        UNCONFIRMED,
+        () => press(button("Remove the address")),
+        ["DELETE /account/email"],
+        null,
+      ],
+      ["a code", UNCONFIRMED, () => press(button(TEXT.send)), [CODE], null],
+      [
+        "a code refused, the address confirmed on another phone",
+        UNCONFIRMED,
+        () => press(button(TEXT.send)),
+        [CODE],
+        () => refusal("email_confirmed", 409),
+      ],
+      [
+        "a confirmation",
+        { ...UNCONFIRMED, codeExpiresAt: LATER },
+        confirm,
+        ["POST /account/email/confirm"],
+        null,
+      ],
+    ])("%s", async (_what, initial, ask, routes, refused) => {
+      const { calls, refuse } = fakeApi(initial);
+      const late = routes.at(-1) as string;
+      if (refused) refuse(late, refused);
+      const answer = globalThis.fetch;
+      const held = deferred<void>();
+      globalThis.fetch = jest.fn(async (input: Request | string, init?: RequestInit) => {
+        const request = input instanceof Request ? input : new Request(input, init);
+        if (`${request.method} ${new URL(request.url).pathname}` === late) await held.promise;
+        return answer(request);
+      }) as unknown as typeof fetch;
+      await show(<EmailCard />);
+      await ask();
+      await act(change);
+      await act(async () => {
+        held.resolve();
+        await settle();
+      });
+      expect(calls).toEqual(["GET /account/email", ...routes]);
+      expect([...announced(), ...queued()]).toEqual([]);
     });
-    expect(calls).toEqual(["GET /account/email", route]);
-    expect([...announced(), ...queued()]).toEqual([]);
   });
 });
 
