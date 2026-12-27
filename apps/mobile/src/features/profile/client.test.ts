@@ -1,6 +1,6 @@
 import type { PreferencesUpdate } from "@kuutti/schema";
 import { ApiError } from "@/lib/api";
-import { saveSession } from "@/lib/session";
+import { clearSession, saveSession } from "@/lib/session";
 import {
   fetchCardPreview,
   fetchDealBreakers,
@@ -57,14 +57,17 @@ function answering(...answers: Response[]) {
 }
 const pathOf = (request: Request | undefined) => new URL(request?.url ?? "").pathname;
 
+/** A session of the person `who`, a or b. */
+const sessionOf = (who: "a" | "b") => ({
+  sessionId: `6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4${who}`,
+  accessToken: token(who),
+  accessExpiresAt: "2030-01-01T00:15:00.000Z",
+  refreshToken: `${token("family")}.${token("refresh")}`,
+  refreshExpiresAt: "2030-04-01T00:00:00.000Z",
+});
+
 beforeEach(async () => {
-  await saveSession({
-    sessionId: "6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b",
-    accessToken: token("access"),
-    accessExpiresAt: "2030-01-01T00:15:00.000Z",
-    refreshToken: `${token("family")}.${token("refresh")}`,
-    refreshExpiresAt: "2030-04-01T00:00:00.000Z",
-  });
+  await saveSession(sessionOf("a"));
 });
 
 describe("the profile client", () => {
@@ -783,6 +786,68 @@ describe("the profile client: a save on its way (#238)", () => {
       await expect(lost).rejects.toBeInstanceOf(TypeError);
       expect(await savePreferences({ seeks: ["woman"] })).toEqual(PREFERENCES);
       expect(await fetchPreferences()).toEqual(PREFERENCES);
+    });
+  });
+
+  // A save sends the whole document it has read, and waits for the one before
+  // it: with the session gone meanwhile, one person's profile would go to the
+  // account of whoever signed in since (#880).
+  describe("when the session it was made in has ended", () => {
+    const ended = { status: 401, code: "session_revoked" };
+    const STORED = {
+      ...EMPTY,
+      profile: {
+        ...update,
+        bio: "aino@example.com",
+        specialCategoryConsent: null,
+        updatedAt: FROM,
+      },
+    };
+    const changes: [string, () => Promise<void>][] = [
+      ["somebody else signed in", () => saveSession(sessionOf("b"))],
+      ["nobody signed in", () => clearSession()],
+    ];
+    const reads: [string, () => Promise<unknown>, string, unknown][] = [
+      ["the profile", () => saveProfile(() => update), "GET /profile", STORED],
+      [
+        "a deal-breaker",
+        () => saveDealBreaker("smoking", { accept: ["never"], includeUnknown: true }),
+        "GET /preferences/deal-breakers",
+        DEAL_BREAKERS,
+      ],
+    ];
+
+    describe.each(changes)("and %s", (_, change) => {
+      it.each(reads)("sends nothing of %s it has read", async (_what, save, read, stored) => {
+        const waiting = holding();
+        const saving = expect(save()).rejects.toMatchObject(ended);
+        await flush();
+        expect(sent(waiting)).toEqual([read]);
+        await change();
+        waiting[0]?.answer(json(stored));
+        await saving;
+        await flush();
+        expect(sent(waiting)).toEqual([read]);
+      });
+
+      it("sends none of the saves still in the line, and lets the next person's through", async () => {
+        const waiting = holding();
+        const first = expect(saveGender("woman")).rejects.toMatchObject(ended);
+        const second = expect(saveHome({ postalCode: "00530" })).rejects.toMatchObject(ended);
+        const third = expect(savePreferences({ seeks: ["man"] })).rejects.toMatchObject(ended);
+        await flush();
+        expect(sent(waiting)).toEqual(["PUT /account/gender"]);
+        await change();
+        const since = saveGender("man");
+        // The API took it, and still it fails: what its screen would send next is not to go either.
+        waiting[0]?.answer(new Response(null, { status: 204 }));
+        await Promise.all([first, second, third]);
+        await flush();
+        expect(sent(waiting)).toEqual(["PUT /account/gender", "PUT /account/gender"]);
+        expect(await waiting[1]?.request.json()).toEqual({ gender: "man" });
+        waiting[1]?.answer(new Response(null, { status: 204 }));
+        await expect(since).resolves.toBeUndefined();
+      });
     });
   });
 });

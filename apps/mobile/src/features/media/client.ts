@@ -11,14 +11,8 @@ import {
 } from "@kuutti/schema";
 import { Platform } from "react-native";
 import { readAnswer } from "@/lib/answer";
-import { ApiError, api, apiBaseUrl, failed } from "@/lib/api";
-import {
-  accessTokenIsStale,
-  currentSession,
-  isCurrentSession,
-  refreshSession,
-  sessionGeneration,
-} from "@/lib/session";
+import { ApiError, api, apiBaseUrl, failed, sessionCheck } from "@/lib/api";
+import { accessTokenIsStale, currentSession, refreshSession } from "@/lib/session";
 import type { PickedPhoto } from "./pick";
 
 // The photo routes as the app calls them (#48). Reads and small writes go
@@ -178,12 +172,7 @@ export async function uploadPicture(
   fields: Readonly<Record<string, string>> = {},
   onProgress?: (fraction: number) => void,
 ): Promise<UploadAnswer> {
-  const generation = sessionGeneration();
-  const requireOwner = () => {
-    if (!isCurrentSession(generation)) {
-      throw new ApiError("signed out", 401, "session_revoked");
-    }
-  };
+  const requireOwner = sessionCheck();
   let session = currentSession();
   if (session && accessTokenIsStale(session)) session = await refreshSession();
   if (!session) throw new ApiError("no session", 401, "unauthenticated");

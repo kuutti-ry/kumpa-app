@@ -1,5 +1,5 @@
 import type { SessionTokens } from "@kuutti/schema";
-import { ApiError, api, codeOf, failed, fetchHealth, statusOf } from "./api";
+import { ApiError, api, codeOf, failed, fetchHealth, sessionCheck, statusOf } from "./api";
 import { clearSession, currentSession, saveSession } from "./session";
 
 // The typed client's own behaviour beyond the session round trip of
@@ -87,6 +87,41 @@ describe("a request with a session about to expire", () => {
     expect(currentSession()).toBeNull();
     // No second refresh for a request that carried no token.
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("sessionCheck: work of more than one request (#880)", () => {
+  const next: SessionTokens = {
+    ...tokens(9, 15 * 60 * 1000),
+    sessionId: "0b7c9d1e-2f3a-4b5c-8d6e-7f8091a2b3c4",
+  };
+  const ended = { status: 401, code: "session_revoked" };
+
+  it("lets the work go on in the session it began in, its tokens rotated or not", async () => {
+    await saveSession(tokens(1, 15 * 60 * 1000));
+    const check = sessionCheck();
+    expect(check).not.toThrow();
+    await saveSession(tokens(2, 15 * 60 * 1000));
+    expect(check).not.toThrow();
+  });
+
+  it.each<[string, () => Promise<void>]>([
+    ["ended", () => clearSession()],
+    ["gave way to another", () => saveSession(next)],
+    [
+      "ended and another began",
+      async () => {
+        await clearSession();
+        await saveSession(next);
+      },
+    ],
+  ])("stops it once that session %s", async (_, change) => {
+    await saveSession(tokens(1, 15 * 60 * 1000));
+    const check = sessionCheck();
+    await change();
+    expect(check).toThrow(expect.objectContaining(ended));
+    // Work begun since is the new session's own.
+    expect(sessionCheck()).not.toThrow();
   });
 });
 

@@ -1,6 +1,8 @@
 import { CONSENT_VERSIONS } from "@kuutti/i18n";
+import { waitFor } from "@testing-library/react-native";
 import { Directory, Paths } from "expo-file-system";
 import { clearSession, saveSession } from "@/lib/session";
+import { deferred } from "@/test/deferred";
 import type { HeldAnswers } from "../held-answers";
 import {
   answersWaiting,
@@ -174,14 +176,33 @@ const lines = (calls: ReturnType<typeof serve>) => calls.map((call) => call.line
 const sent = (calls: ReturnType<typeof serve>, line: string) =>
   calls.find((call) => call.line === line)?.body;
 
+/** A session of the person `who`, a or b. */
+const sessionOf = (who: "a" | "b") => ({
+  sessionId: `6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4${who}`,
+  accessToken: token(who),
+  accessExpiresAt: "2030-01-01T00:15:00.000Z",
+  refreshToken: `${token("family")}.${token("refresh")}`,
+  refreshExpiresAt: "2030-04-01T00:00:00.000Z",
+});
+/**
+ * The API's answers to `line` held from now on: each call to it is taken, and
+ * answered as it would have been once `go` is called.
+ */
+function holdTheAnswerTo(line: string) {
+  const turn = deferred<void>();
+  const serving = globalThis.fetch;
+  globalThis.fetch = (async (input: Request) => {
+    const copy = input.clone();
+    const answer = await serving(input);
+    const kind = copy.method === "POST" ? ` ${(await copy.json()).kind}` : "";
+    if (`${copy.method} ${new URL(copy.url).pathname}${kind}` === line) await turn.promise;
+    return answer;
+  }) as typeof fetch;
+  return () => turn.resolve();
+}
+
 beforeEach(async () => {
-  await saveSession({
-    sessionId: "6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b",
-    accessToken: token("access"),
-    accessExpiresAt: "2030-01-01T00:15:00.000Z",
-    refreshToken: `${token("family")}.${token("refresh")}`,
-    refreshExpiresAt: "2030-04-01T00:00:00.000Z",
-  });
+  await saveSession(sessionOf("a"));
   // What the module keeps between the save and onboarding: each test starts with none.
   globalThis.fetch = jest.fn() as unknown as typeof fetch;
   await saveHeldAnswers(null);
@@ -591,11 +612,12 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
         expect(takeSavedHome()).toBeNull();
 
         const after = serve();
-        await saveWaitingAnswers();
+        // The home it set comes with it, for the step of what the card shows.
+        expect(await saveWaitingAnswers()).toEqual(KALLIO);
         expect(lines(after)).toContain("PUT /profile");
-        expect(takeSavedHome()).toEqual(KALLIO);
+        expect(takeSavedHome()).toBeNull();
         const count = after.length;
-        await saveWaitingAnswers();
+        expect(await saveWaitingAnswers()).toBeNull();
         expect(after).toHaveLength(count);
       },
     );
@@ -616,10 +638,42 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
     expect(calls).toEqual([]);
     expect(takeHeldPhotos()).toEqual([]);
     expect(takeArrival()).toBe(false);
+  });
 
+  // Onboarding can open before the next sign-in has saved anything of its own (#880).
+  it("keeps the home saved for the person who signed in, never for whoever does after them", async () => {
+    serve();
     await saveHeldAnswers(ALL);
-    await saveHeldAnswers(null);
+    await saveSession(sessionOf("b"));
     expect(takeSavedHome()).toBeNull();
+  });
+
+  // The same for what waits in memory for onboarding: the photos to upload, the
+  // answers the terms held back, and that the sign-in brought any (#880, #863).
+  describe.each<[string, () => Promise<void>]>([
+    ["somebody else has signed in", () => saveSession(sessionOf("b"))],
+    ["the person has signed out", () => clearSession()],
+  ])("once %s", (_, change) => {
+    it("gives the photos, the waiting answers and the arrival of the sign-in before to nobody", async () => {
+      let calls = serve({ terms: null });
+      await saveHeldAnswers(ALL);
+      await change();
+      expect(takeHeldPhotos()).toEqual([]);
+      expect(takeArrival()).toBe(false);
+      expect(answersWaiting()).toBe(false);
+      // Nor are they saved from the welcome step of whoever is here now.
+      calls = serve();
+      await saveWaitingAnswers();
+      expect(calls).toEqual([]);
+    });
+  });
+
+  it("still gives them to the person who brought them", async () => {
+    serve({ terms: null });
+    await saveHeldAnswers(ALL);
+    expect(answersWaiting()).toBe(true);
+    expect(takeArrival()).toBe(true);
+    expect(takeHeldPhotos()).toEqual(PHOTOS);
   });
 
   it.each([
@@ -643,4 +697,117 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       expect(lines(calls)).toContain("PUT /profile");
     },
   );
+
+  // Each save takes the session of the moment it is sent, and a phone's request
+  // has no time limit: one that hung past a sign-out let the rest of one
+  // person's answers go to the next person's account (#880).
+  describe("when the session it saves for ends under it", () => {
+    const ALL_LINES = [
+      "GET /onboarding",
+      "PUT /account/gender",
+      "POST /consents special_category",
+      "PUT /preferences",
+      "GET /profile",
+      "PUT /profile",
+      "PUT /account/home",
+    ];
+    describe.each<[string, () => Promise<void>]>([
+      ["and somebody else signs in", () => saveSession(sessionOf("b"))],
+      ["and nobody signs in", () => clearSession()],
+    ])("%s", (_, change) => {
+      it.each(ALL_LINES.map((line, at) => [line, ALL_LINES.slice(0, at + 1)] as const))(
+        "sends nothing after %s",
+        async (line, sent) => {
+          const calls = serve();
+          const go = holdTheAnswerTo(line);
+          const saving = saveHeldAnswers(ALL);
+          await waitFor(() => expect(lines(calls)).toEqual(sent));
+          await change();
+          go();
+          await expect(saving).resolves.toBeUndefined();
+          expect(lines(calls)).toEqual(sent);
+          // Nor is one person's home shown to the next.
+          expect(takeSavedHome()).toBeNull();
+        },
+      );
+
+      it("sends the profile no second time, without the words, after a refusal that came once the session was over", async () => {
+        const calls = serve({}, (line) =>
+          line === "PUT /profile" ? refused("text_contact_details", 422) : false,
+        );
+        const go = holdTheAnswerTo("PUT /profile");
+        const saving = saveHeldAnswers(ALL);
+        await waitFor(() => expect(lines(calls)).toContain("PUT /profile"));
+        await change();
+        go();
+        await saving;
+        expect(lines(calls).filter((line) => line === "PUT /profile")).toHaveLength(1);
+        expect(lines(calls)).not.toContain("PUT /account/home");
+      });
+
+      it("leaves the photo files alone when the account turns out to have its photos", async () => {
+        new Directory(Paths.cache, "kumpa-held-photos").create({ idempotent: true });
+        for (const photo of PHOTOS) files.set(photo.uri, "resized");
+        const calls = serve({ photos: true });
+        const go = holdTheAnswerTo("GET /onboarding");
+        const saving = saveHeldAnswers(ALL);
+        await waitFor(() => expect(lines(calls)).toEqual(["GET /onboarding"]));
+        await change();
+        go();
+        await saving;
+        // They may be the next person's by now, picked before their bank login.
+        expect(files.size).toBe(PHOTOS.length);
+      });
+    });
+
+    it("leaves the home the next person saved meanwhile, for onboarding to show", async () => {
+      const calls = serve();
+      const go = holdTheAnswerTo("POST /consents special_category");
+      const first = saveHeldAnswers(ALL);
+      await waitFor(() => expect(lines(calls)).toContain("POST /consents special_category"));
+      await saveSession(sessionOf("b"));
+      await saveHeldAnswers({ at: NOW, postalCode: "00530" });
+      go();
+      await first;
+      // Asked for once only: a second save would have put the first person's home over it.
+      expect(lines(calls).filter((line) => line === "PUT /account/home")).toHaveLength(1);
+      expect(takeSavedHome()).toEqual(KALLIO);
+    });
+
+    it("takes nothing of the home the next person saved, when its own wait ends after their sign-in", async () => {
+      serve({ terms: null });
+      await saveHeldAnswers(ALL);
+      // Onboarding's welcome step, the terms in by now, waits for the account's status.
+      const calls = serve();
+      const go = holdTheAnswerTo("GET /onboarding");
+      const late = saveWaitingAnswers();
+      await waitFor(() => expect(lines(calls)).toEqual(["GET /onboarding"]));
+      await saveSession(sessionOf("b"));
+      serve();
+      await saveHeldAnswers({ at: NOW, postalCode: "00530" });
+      go();
+      expect(await late).toBeNull();
+      // Theirs still waits for their own onboarding.
+      expect(takeSavedHome()).toEqual(KALLIO);
+    });
+
+    it("leaves what the next person brought from the phone, for their onboarding", async () => {
+      const calls = serve({ terms: null });
+      const go = holdTheAnswerTo("GET /onboarding");
+      const first = saveHeldAnswers(ALL);
+      await waitFor(() => expect(lines(calls)).toEqual(["GET /onboarding"]));
+      await saveSession(sessionOf("b"));
+      // The next person's own sign-in is answered at once, and finds the terms missing too.
+      serve({ terms: null });
+      await saveHeldAnswers({ at: NOW, name: "Eino", photos: [PHOTOS[1]] } as HeldAnswers);
+      go();
+      await first;
+      // The first person's late answer puts nothing of theirs in the way.
+      expect(takeHeldPhotos()).toEqual([PHOTOS[1]]);
+      expect(takeArrival()).toBe(true);
+      const later = serve();
+      await saveWaitingAnswers();
+      expect(sent(later, "PUT /profile")).toMatchObject({ displayName: "Eino" });
+    });
+  });
 });

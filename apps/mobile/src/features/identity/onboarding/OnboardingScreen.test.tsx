@@ -5,7 +5,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useLocales } from "expo-localization";
 import type * as React from "react";
 import { AccessibilityInfo, PixelRatio, Platform } from "react-native";
-import { saveSession } from "@/lib/session";
+import { clearSession, saveSession } from "@/lib/session";
 import { a11yProblems, type HostNode, pressables, visit } from "@/test/a11y";
 import { deferred } from "@/test/deferred";
 import { FAILED_TO_LOAD } from "@/test/failed";
@@ -784,6 +784,62 @@ describe("OnboardingScreen", () => {
       await show(<OnboardingScreen />);
       expect(files.size).toBe(0);
       expect(FakeXhr.sent).toEqual([]);
+    });
+
+    // Each upload takes the session of the moment it starts, and has no time
+    // limit: one that hung past a sign-out would send the rest of one person's
+    // photos to whoever signed in next (#880).
+    describe.each<[string, () => Promise<void>]>([
+      [
+        "somebody else has signed in",
+        () =>
+          saveSession({
+            sessionId: "6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4c",
+            accessToken: token("other"),
+            accessExpiresAt: "2030-01-01T00:15:00.000Z",
+            refreshToken: `${token("family")}.${token("refresh")}`,
+            refreshExpiresAt: "2030-04-01T00:00:00.000Z",
+          }),
+      ],
+      ["the person has signed out", () => clearSession()],
+    ])("once %s while a photo is on its way", (_, change) => {
+      /** Two photos brought, each upload answered when the test says so. */
+      const uploading = async () => {
+        await signedIn(2);
+        const waiting: (() => void)[] = [];
+        const send = FakeXhr.prototype.send;
+        jest.spyOn(FakeXhr.prototype, "send").mockImplementation(function (this: FakeXhr, body) {
+          waiting.push(() => send.call(this, body));
+        });
+        FakeXhr.answers = [taken];
+        await show(<OnboardingScreen />);
+        await waitFor(() => expect(waiting).toHaveLength(1));
+        return waiting;
+      };
+      const answer = async (send: (() => void) | undefined) => {
+        await act(async () => {
+          send?.();
+          await settle();
+        });
+      };
+
+      it("sends no more of them", async () => {
+        const waiting = await uploading();
+        await act(change);
+        await answer(waiting[0]);
+        expect(waiting).toHaveLength(1);
+        expect(files.size).toBe(2);
+      });
+
+      it("leaves the files on the phone though the last one went up", async () => {
+        const waiting = await uploading();
+        await answer(waiting[0]);
+        expect(waiting).toHaveLength(2);
+        await act(change);
+        await answer(waiting[1]);
+        // They may be the next person's by now, picked before their bank login.
+        expect(files.size).toBe(2);
+      });
     });
   });
 

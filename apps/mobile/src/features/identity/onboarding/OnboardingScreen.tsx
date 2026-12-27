@@ -43,6 +43,7 @@ import {
 import { fetchInvitations, InvitationStep } from "@/features/rewards";
 import { useT } from "@/lib/locale";
 import { readPreference, writePreference } from "@/lib/preferences";
+import { isCurrentSession, sessionGeneration } from "@/lib/session";
 import { useHapticTap } from "@/theme/haptics";
 import { useReducedMotion } from "@/theme/useReducedMotion";
 import { agreementsOf, giveAgreements } from "../agreements";
@@ -247,8 +248,7 @@ export function OnboardingScreen() {
     if (catchUp === "unasked" && answersWaiting()) {
       setCatchUp("running");
       void (async () => {
-        await saveWaitingAnswers();
-        const saved = takeSavedHome();
+        const saved = await saveWaitingAnswers();
         if (saved !== null) setHomeShown(saved);
         await reload();
         setCatchUp("done");
@@ -278,12 +278,17 @@ export function OnboardingScreen() {
   /**
    * Sends the photos up one after another, in the order they were picked, so
    * the first is the main photo. One the API does not take is kept for
-   * another try; when all are up their files go from the phone.
+   * another try; when all are up their files go from the phone. They are one
+   * person's: each upload takes the session of the moment it starts, so once
+   * the session these began in is over no more of them goes up, and the files
+   * are left alone, since the phone may hold the next person's by then (#880).
    */
   const sendPhotos = useCallback(
     async (photos: HeldPhoto[]) => {
+      const owner = sessionGeneration();
       const failed: HeldPhoto[] = [];
       for (const [at, photo] of photos.entries()) {
+        if (!isCurrentSession(owner)) return;
         setUpload({ at, total: photos.length, running: true, failed: [] });
         try {
           await uploadPhoto(photo);
@@ -292,6 +297,7 @@ export function OnboardingScreen() {
           failed.push(photo);
         }
       }
+      if (!isCurrentSession(owner)) return;
       if (failed.length === 0) forgetPhotos();
       // What is up may have ended the photos step, and the status says so
       // before this step goes: cleared first, it would leave a status that
@@ -523,8 +529,7 @@ export function OnboardingScreen() {
                   // The answers from the phone waited for these (`save-held.ts`).
                   void step(async () => {
                     await giveAgreements(agreementsOf(locale));
-                    await saveWaitingAnswers();
-                    const saved = takeSavedHome();
+                    const saved = await saveWaitingAnswers();
                     if (saved !== null) setHomeShown(saved);
                   });
                 }}

@@ -17,7 +17,7 @@ import {
   photoWithKnownDescription,
 } from "@kuutti/schema";
 import { readAnswer } from "@/lib/answer";
-import { api, failed } from "@/lib/api";
+import { api, failed, sessionCheck } from "@/lib/api";
 
 // The profile routes as the app calls them (#47), through the typed client;
 // the zod contracts guard the runtime (ADR-003).
@@ -29,9 +29,21 @@ import { api, failed } from "@/lib/api";
 // out of order. Settled either way: a failed save is its screen's to report.
 let lastSave: Promise<unknown> = Promise.resolve();
 
-/** A save in the line: it goes once the one before has settled, taken or not, and the next one waits for it. */
-function inLine<T>(send: () => Promise<T>): Promise<T> {
-  const sent = lastSave.then(send);
+/**
+ * A save in the line: it goes once the one before has settled, taken or not,
+ * and the next one waits for it. It is of the session it was asked for in, and
+ * fails once that is over: before it is sent, between its read and its write
+ * (`requireOwner`), and as its answer comes, so that no save its screen has to
+ * follow it goes to the next person's account (#880).
+ */
+function inLine<T>(send: (requireOwner: () => void) => Promise<T>): Promise<T> {
+  const requireOwner = sessionCheck();
+  const sent = lastSave.then(async () => {
+    requireOwner();
+    const answer = await send(requireOwner);
+    requireOwner();
+    return answer;
+  });
   lastSave = sent.catch(() => undefined);
   return sent;
 }
@@ -57,8 +69,9 @@ export async function fetchProfile(): Promise<ProfileResponse> {
 export function saveProfile(
   build: (stored: ProfileDocument | null) => ProfileUpdate,
 ): Promise<ProfileResponse> {
-  return inLine(async () => {
+  return inLine(async (requireOwner) => {
     const { profile } = await readProfile();
+    requireOwner();
     // The generated body type spells the strict objects with an index signature
     // the zod type has no room for; the contract is the zod schema (ADR-003).
     const { data, error, response } = await api.PUT("/profile", {
@@ -166,8 +179,9 @@ export function saveDealBreaker(
   field: DealBreakerField,
   filter: DealBreakerFilter,
 ): Promise<DealBreakersResponse> {
-  return inLine(async () => {
+  return inLine(async (requireOwner) => {
     const { dealBreakers } = await readDealBreakers();
+    requireOwner();
     const update: DealBreakersUpdate = {
       dealBreakers: [
         ...dealBreakers.flatMap(({ paused: _, ...kept }) => (kept.field === field ? [] : [kept])),

@@ -154,6 +154,11 @@ Feature: Onboarding and consents
     Then it says the identity is verified and that the age is always on the card, before anything else
     And an account that comes back to an open step later is not told again
 
+  Scenario: What a sign-in still had to save reaches nobody who signs in after it
+    Given a newcomer whose code was exchanged and whose first save is still without an answer
+    When they are signed out, somebody else signs in on the phone and the answer comes
+    Then nothing more of theirs is sent
+
   Scenario: Answers held for another attempt are saved in nobody's account
     Given answers bound to one bank attempt
     When the code of another attempt is exchanged
