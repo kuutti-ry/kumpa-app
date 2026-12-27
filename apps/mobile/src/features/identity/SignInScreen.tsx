@@ -289,6 +289,8 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     if (stage === "identify") setStage(path === "new" ? "terms" : "intro");
     else if (stage === "terms" && path === "new") setStage("questions");
     else setStage("intro");
+    // A switch turned on at the terms and left there is no consent: the next visit asks with it off.
+    setConsentAgain(false);
     setPhase({ kind: "idle" });
   };
   // Android's back key steps back through the screens before the bank, and leaves the app from the
@@ -353,7 +355,12 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
       // and a code from the first's browser tab is refused (ADR-027).
       const verifier = newVerifier();
       const now = Date.now();
-      // A newcomer's answers go with this attempt: only its exchange saves
+      // The acceptances go with this attempt; carried into another already,
+      // they are asked again. Bound before anything is waited for, as they
+      // were looked at above: the app can leave the screen while the keychain
+      // answers, and the bank would open with none.
+      const agreed = heldAgreements() === null || bindAgreements(challengeOf(verifier), now);
+      // A newcomer's answers go with this attempt too: only its exchange saves
       // them. A consent another attempt carried, one whose sheet was closed
       // with no answer, is no longer held, and the terms ask it again: the
       // bank is never opened for sensitive answers that would not be saved.
@@ -364,9 +371,6 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
         setHeld(bound);
         consentGone = bound !== null && bound.specialCategory === undefined;
       }
-      // The acceptances go with this attempt too; carried into another
-      // already, they are asked again.
-      const agreed = heldAgreements() === null || bindAgreements(challengeOf(verifier), now);
       if (!agreed || consentGone) {
         if (!recorded || consentGone) setStage("terms");
         return;

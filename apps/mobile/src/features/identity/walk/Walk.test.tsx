@@ -714,6 +714,23 @@ describe("the photos, before there is an account to send them to", () => {
     expect(files.size).toBe(0);
   });
 
+  it("keep nothing of a pick the phone was still preparing when the walk was left and started over", async () => {
+    const view = await openAt("photos");
+    const pick = deferred<unknown>();
+    library.mockReturnValueOnce(pick.promise);
+    const copy = jest.spyOn(File.prototype, "copy");
+    await press("Add a photo");
+    // Back to the first screen and Start over, while the picker is still up.
+    await view.unmount();
+    await dropHeldAnswers();
+    await act(async () => pick.resolve({ canceled: false, assets: [picked(1)] }));
+    // The picture reached the app's folder, and went again: nothing lists it.
+    await waitFor(() => expect(copy).toHaveBeenCalledTimes(1));
+    await act(async () => undefined);
+    expect(files.size).toBe(0);
+    expect(store.has(HELD)).toBe(false);
+  });
+
   it("stop at six", async () => {
     await openAt("photos");
     choose(1, 2, 3, 4, 5, 6, 7);

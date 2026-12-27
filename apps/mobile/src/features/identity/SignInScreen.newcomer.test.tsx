@@ -750,6 +750,57 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     });
   });
 
+  it("asks the consent with its switch off again once the terms were left without agreeing", async () => {
+    await answeredInAnotherRun();
+    await renderWithTheme(<SignInScreen />);
+    await press("Continue where you left off");
+    await heading(TERMS_TITLE);
+    await fireEvent.press(consent());
+    expect(consentOn()).toBe(true);
+    // Back to the walk's last screen, and on to the terms again.
+    await press("Back");
+    await heading("About you");
+    await press("Ask me later");
+    await heading(TERMS_TITLE);
+    expect(consentOn()).toBe(false);
+    expect(
+      screen.getByRole("button", { name: "Agree and continue" }).props.accessibilityState?.disabled,
+    ).toBe(true);
+  });
+
+  it("takes the acceptances to the bank though the app was left while the keychain still waited", async () => {
+    const { calls } = serve();
+    const appState = appStates();
+    await answeredInThisRun();
+    const view = await renderWithTheme(<SignInScreen />);
+    await press("Continue where you left off");
+    await press("Agree and continue");
+    await heading("Identification");
+    // The bank's button waits for the keychain to bind the answers (#867); the
+    // app is left meanwhile and comes back.
+    const [asked, turn] = [deferred<void>(), deferred<void>()];
+    const write = SecureStore.setItemAsync as jest.Mock;
+    const plain = write.getMockImplementation() as (...args: unknown[]) => Promise<void>;
+    write.mockImplementationOnce(async (...args: unknown[]) => {
+      asked.resolve();
+      await turn.promise;
+      return plain(...args);
+    });
+    await press("Sign in with your bank");
+    await asked.promise;
+    await appState("background");
+    await appState("active");
+    await act(async () => turn.resolve());
+    await waitFor(() => expect(sheet).toHaveBeenCalledTimes(1));
+    // What was agreed went with the attempt, and its exchange records it.
+    await view.rerender(underProviders(<SignInScreen code={CODE} />));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    const lines = calls.map((call) => call.line);
+    expect(lines).toContain("POST /consents terms");
+    expect(lines).toContain("POST /consents privacy");
+    expect(lines).toContain("POST /consents special_category");
+  });
+
   it("drops the consent held when the app leaves the terms, and one turned on there with it", async () => {
     const appState = appStates();
     await renderWithTheme(<SignInScreen />);

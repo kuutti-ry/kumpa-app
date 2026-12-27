@@ -185,6 +185,17 @@ export function Walk({
     return () => subscription.remove();
   }, []);
 
+  // Whether the walk is still on the screen: a pick the phone is still
+  // preparing when it is left (Back to the first screen, then Start over) is
+  // kept nowhere.
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+
   // Each screen starts at its top, as onboarding's steps do.
   const scroll = useRef<ScrollView>(null);
   useEffect(() => {
@@ -457,7 +468,8 @@ export function Walk({
                     // under it says so, and Add a photo takes another.
                   }
                 }
-                await setPhotos([...photos, ...kept]);
+                if (live.current) await setPhotos([...photos, ...kept]);
+                else for (const photo of kept) forgetPhoto(photo);
               }}
               onRemove={(index) => {
                 const gone = photos[index];
