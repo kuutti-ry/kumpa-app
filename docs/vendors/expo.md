@@ -1,6 +1,6 @@
 # Expo (650 Industries, Inc.)
 
-What Expo is to Kuutti, and what it receives. Expo builds the app (EAS Build), delivers its JavaScript updates (EAS Update, ADR-004) and, since #102, carries its pushes (ADR-055). The project is `kuutti` under the account `kuutti` (`apps/mobile/app.json`, `owner` and `extra.eas.projectId`); the maintainer acts through the admin member `superseacat`, CI through a robot user's `EXPO_TOKEN`. No credentials in this file.
+What Expo is to Kuutti, and what it receives. Expo builds the app (EAS Build), delivers its JavaScript updates (EAS Update, ADR-004) and, since #102, carries its pushes (ADR-055). The project is `kuutti` under the account `kuutti` (`apps/mobile/app.json`, `owner` and `extra.eas.projectId`); the maintainer acts through an Admin login of their own, never the owner's, CI through a robot user's `EXPO_TOKEN`. No credentials in this file.
 
 ## The push service
 
