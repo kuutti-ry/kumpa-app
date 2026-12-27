@@ -4,6 +4,7 @@ import type * as React from "react";
 import { AccessibilityInfo, Platform, Share } from "react-native";
 import { clearSession, currentSession, saveSession } from "@/lib/session";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
+import { deferred } from "@/test/deferred";
 import { renderWithTheme } from "@/test/render";
 import { AccountActions, ExportData, shareExport } from "./AccountActions";
 
@@ -26,6 +27,11 @@ const session = {
   accessExpiresAt: "2030-01-01T00:15:00.000Z",
   refreshToken: `${token("family")}.${token("refresh")}`,
   refreshExpiresAt: "2030-04-01T00:00:00.000Z",
+};
+const NEXT = {
+  ...session,
+  sessionId: "7a2d1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b",
+  accessToken: token("next"),
 };
 // The API answers a zip (#237); what is inside is held by the API's tests.
 const ZIP = new Uint8Array([
@@ -54,7 +60,7 @@ const announced = () =>
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-function fetchMock(handlers: Array<(req: Request) => Response | null>) {
+function fetchMock(handlers: Array<(req: Request) => Response | Promise<Response> | null>) {
   const calls: Request[] = [];
   globalThis.fetch = jest.fn(async (input: Request | string) => {
     const req = input instanceof Request ? input : new Request(input);
@@ -68,6 +74,11 @@ function fetchMock(handlers: Array<(req: Request) => Response | null>) {
   return calls;
 }
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 10)));
+/** What can become of the session an export was asked for in (#882). */
+const OVER: Array<[string, () => Promise<void>]> = [
+  ["somebody else has signed in", () => saveSession(NEXT)],
+  ["nobody is signed in", () => clearSession()],
+];
 /** Every text on the screen, in order. */
 const drawn = () => screen.queryAllByText(/./).map((node) => node.props.children);
 const show = async (ui: React.ReactElement) => {
@@ -301,6 +312,22 @@ describe("AccountActions", () => {
     ).toBe(true);
   });
 
+  it.each(OVER)("opens no sheet with one person's data once %s", async (_, change) => {
+    const answer = deferred<Response>();
+    const requests = fetchMock([
+      (req) => (new URL(req.url).pathname === "/account/export" ? answer.promise : null),
+    ]);
+    const share = jest.fn(async () => ({ action: "sharedAction" as const }));
+    await show(<ExportData share={share as never} />);
+    await fireEvent.press(screen.getByRole("button", { name: "Download my data" }));
+    await waitFor(() => expect(exportRequests(requests)).toHaveLength(1));
+    await act(change);
+    answer.resolve(zip());
+    await settle();
+    expect(share).not.toHaveBeenCalled();
+    expect(cache.size).toBe(0);
+  });
+
   it("closes the deletion question from its close control without deleting", async () => {
     const requests = fetchMock([]);
     await show(<AccountActions />);
@@ -395,6 +422,36 @@ describe("ExportData on Android", () => {
     expect(bytesOf(cache.get(`content://picked/${ZIP_NAME}`))).toEqual(Array.from(ZIP));
     // Android's live region says it; the announcement is iOS's alone.
     expect(announced()).toEqual([]);
+  });
+
+  it.each(OVER)("writes nothing to the folder one person chose once %s", async (_, change) => {
+    const answer = deferred<Response>();
+    const requests = fetchMock([
+      (req) => (new URL(req.url).pathname === "/account/export" ? answer.promise : null),
+    ]);
+    await show(<ExportData />);
+    await fireEvent.press(screen.getByRole("button", { name: "Download my data" }));
+    await waitFor(() => expect(exportRequests(requests)).toHaveLength(1));
+    await act(change);
+    answer.resolve(zip());
+    await settle();
+    expect(cache.size).toBe(0);
+  });
+
+  it.each(OVER)("asks for nobody's data when %s while the picker was open", async (_, change) => {
+    const requests = fetchMock([
+      (req) => (new URL(req.url).pathname === "/account/export" ? zip() : null),
+    ]);
+    const folder = deferred<Directory>();
+    pickDirectory.mockImplementationOnce(() => folder.promise);
+    await show(<ExportData />);
+    await fireEvent.press(screen.getByRole("button", { name: "Download my data" }));
+    await waitFor(() => expect(pickDirectory).toHaveBeenCalledTimes(1));
+    await act(change);
+    folder.resolve(new Directory("content://picked"));
+    await settle();
+    expect(exportRequests(requests)).toHaveLength(0);
+    expect(cache.size).toBe(0);
   });
 
   it("says the day's copies are used up after the folder is chosen, and writes nothing", async () => {

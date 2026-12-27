@@ -1,6 +1,6 @@
 import type { Photo, PhotoCaption, PhotoList } from "@kuutti/schema";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { codeOf } from "@/lib/api";
+import { codeOf, sessionCheck } from "@/lib/api";
 import {
   appealPhoto,
   deletePhoto,
@@ -46,8 +46,9 @@ export type PhotosState = {
  * is a chain on the phone before anything is sent: pick as many as there is
  * room for (#681), then for each in the order picked the on-device check, the
  * pre-resize and the upload; a refusal by the check skips that one with no
- * request made, and is said once at the end. Order changes are optimistic and
- * reloaded from the API when refused.
+ * request made, and is said once at the end. The photos are one person's: once
+ * the session they were added in is over, the rest are not sent (#882). Order
+ * changes are optimistic and reloaded from the API when refused.
  */
 export function usePhotos() {
   const [state, setState] = useState<PhotosState>({
@@ -127,6 +128,7 @@ export function usePhotos() {
 
   const list = state.list;
   const add = useCallback(async () => {
+    const requireOwner = sessionCheck();
     update({ busy: { kind: "picking" }, notice: null });
     // As many as the account may still hold; one while the list is not known.
     const room = list ? list.maxPhotos - list.photos.length : 1;
@@ -149,6 +151,7 @@ export function usePhotos() {
           refused += 1;
           continue;
         }
+        requireOwner();
         update({ busy: uploading(0) });
         const photo = await uploadPhoto(prepared.photo, (fraction) =>
           update({ busy: uploading(Math.round(fraction * 100)) }),

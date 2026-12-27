@@ -15,6 +15,7 @@ import { Text } from "@/components/ui/text";
 import { codeOf, statusOf } from "@/lib/api";
 import { useT } from "@/lib/locale";
 import { useRowData } from "@/lib/row-data";
+import { isCurrentSession, sessionGeneration } from "@/lib/session";
 import { useReportUnsaved } from "@/lib/unsaved";
 import { useHapticTap } from "@/theme/haptics";
 import { clearEmail, confirmEmailCode, fetchEmail, saveEmail, sendEmailCode } from "./email-client";
@@ -259,12 +260,16 @@ function EmailForm({
 
   /** A save or a removal, and the one code a new address gets. */
   const keep = async (call: () => Promise<AccountEmailResponse>): Promise<readonly Notice[]> => {
+    const owner = sessionGeneration();
     let next: AccountEmailResponse;
     try {
       next = await call();
     } catch (error) {
       return [statusOf(error) === 400 ? "invalid" : "failed"];
     }
+    // Answered too late, it is nothing to whoever has signed in since: no code is
+    // asked for in their name, and nothing is said aloud on their phone (#882).
+    if (!isCurrentSession(owner)) return [];
     setForm({ stored: next, typed: next.email ?? "" });
     setCode("");
     if (next.email === null) return ["removed"];
