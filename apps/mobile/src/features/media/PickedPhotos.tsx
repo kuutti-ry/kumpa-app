@@ -1,30 +1,13 @@
-import { File, Paths } from "expo-file-system";
 import { Image } from "expo-image";
 import Trash2 from "lucide-react-native/icons/trash-2";
 import { useState } from "react";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
 import { useHapticTap } from "@/theme/haptics";
 import { type PickedPhoto, pickPhotos, prepareChecked } from "./pick";
-
-/**
- * The picker's own copy of a picked picture, in full size in the app's cache,
- * removed once the resized one is made or the picture is refused: what the
- * list holds is then all that is left of a pick, and it goes with the answers
- * (ADR-010 §23). Only a file in the app's own cache is touched, never a
- * picture in the person's library.
- */
-function dropPickersCopy(uri: string): void {
-  if (Platform.OS === "web") return;
-  try {
-    if (uri.startsWith(Paths.cache.uri)) new File(uri).delete();
-  } catch {
-    // Left in the cache, which no backup takes and the phone clears itself.
-  }
-}
 
 /** What the last pick ended with, when it is something to say. */
 type Notice = { kind: "denied" } | { kind: "refused"; refused: number; picked: number } | null;
@@ -33,10 +16,11 @@ type Notice = { kind: "denied" } | { kind: "refused"; refused: number; picked: n
  * The photos a person picks before there is an account to upload them to
  * (#863, ADR-010 §23): the library's picker, the on-device check and the
  * resize on each (`prepareChecked`), exactly as before an upload, and then
- * nothing is sent. The pictures are the caller's to keep and to give back
- * here; this draws them in the card's order, the first the main photo, each
- * with a way to the first place and a way off the list, as buttons. Removing
- * one asks nothing: no copy of it has left the phone.
+ * nothing is sent. The picker's own copies are deleted there too (#884). The
+ * pictures are the caller's to keep and to give back here; this draws them in
+ * the card's order, the first the main photo, each with a way to the first
+ * place and a way off the list, as buttons. Removing one asks nothing: no copy
+ * of it has left the phone.
  */
 export function PickedPhotos({
   photos,
@@ -75,8 +59,6 @@ export function PickedPhotos({
         } catch {
           // A picture the phone could not read or resize is one that cannot be
           // used: counted with those the check refused, and the others go on.
-        } finally {
-          dropPickersCopy(asset.uri);
         }
       }
       try {

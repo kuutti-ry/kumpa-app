@@ -345,11 +345,20 @@ describe("held answers (#863, ADR-010 §23)", () => {
       expect([...files.keys()]).toEqual([photo.uri]);
     });
 
-    it("says so when the picture cannot be kept", async () => {
-      jest.spyOn(File.prototype, "copy").mockRejectedValueOnce(new Error("no room"));
-      await expect(keepPhoto(picked(1), NOW)).rejects.toThrow("no room");
-      expect(files.size).toBe(0);
-    });
+    it.each(["copy", "create"] as const)(
+      "says so when the picture cannot be kept (%s), and the picked file goes too",
+      async (step) => {
+        const no = () => {
+          throw new Error("no room");
+        };
+        if (step === "copy")
+          jest.spyOn(File.prototype, "copy").mockImplementationOnce(async () => no());
+        else jest.spyOn(Directory.prototype, "create").mockImplementationOnce(no);
+        files.set("file:///picker/1.jpg", "one");
+        await expect(keepPhoto(picked(1), NOW)).rejects.toThrow("no room");
+        expect(files.size).toBe(0);
+      },
+    );
 
     it("a kept photo is still there at the next read, whose folder's address ends with a slash on a phone", async () => {
       const photos = [await keepPhoto(picked(1), NOW), await keepPhoto(picked(2), NOW)];
