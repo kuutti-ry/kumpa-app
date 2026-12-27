@@ -6,6 +6,8 @@ Nothing in this runbook is typed by an agent: root credentials, card details, ph
 
 ## 0. The mailbox
 
+Since 2026-12-25 root's mail and the contacts go to the administrators' address at the association (`custody.md`), and an Identity Center user has the person's own address there. What follows is how it was set up in September, before the association had mail of its own.
+
 There is no project domain mail yet, so the root identity is a dedicated Gmail mailbox created for the project. It is not your personal address and never will be; when the project domain has mail, the root email is changed to the alias in AWS account settings (root sign-in, account menu, Account, Edit next to the account settings, root user email; AWS verifies the new address by code).
 
 1. At accounts.google.com choose Create account, "For my personal use". First name `Kuutti`, last name `AWS`. Username along the lines of `kuutti.aws`; write the exact address down, the rest of this runbook calls it `MAILBOX`.
@@ -17,7 +19,7 @@ There is no project domain mail yet, so the root identity is a dedicated Gmail m
 | role | address |
 |---|---|
 | AWS root user | `MAILBOX` |
-| Identity Center user (step 5) | `MAILBOX+admin` |
+| Identity Center user (step 5) | `MAILBOX+admin` at first; the person's own address since |
 | alternate contacts (step 3) | `MAILBOX+billing`, `MAILBOX+ops`, `MAILBOX+security` |
 | `billing_alert_email` in `infra/bootstrap/terraform.tfvars` | `MAILBOX+billing` |
 
@@ -68,16 +70,16 @@ This is the only human login from here on. Root is used again only for billing, 
 1. Region selector (top right): switch to Europe (Frankfurt) `eu-central-1` before anything else. Identity Center lives in exactly one region and moving it later means deleting and re-creating it.
 2. Open IAM Identity Center (search "IAM Identity Center"). Instance configuration: Single-Region instance. Leave the KMS key at the AWS-managed default and Enable multi-account permissions on. Choose Enable.
 3. The page "Enable IAM Identity Center with AWS Organizations" appears: it creates an organisation with this account as management account. Creating the organisation expires the USD 100 sign-up credits immediately, on either plan (AWS Free Tier FAQ). That is accepted: the no-static-keys rule is worth more than the credits (ADR-001, admin access). Read the notice, then Enable.
-4. Users, Add user. Username `maintainer`; Password: Send an email to this user with password setup instructions; Email `MAILBOX+admin`; first and last name yours; Next. On Add user to groups choose Create group, name `admins`, Create group, close the tab, Refresh, tick `admins`, Next, Add user.
+4. Users, Add user. Username: the person's own address at the association (it was `maintainer` until 2026-12-27; the console cannot change a username, `aws identitystore update-user` can, and the group and the password stay); Password: Send an email to this user with password setup instructions; Email the same address; first and last name yours; Next. On Add user to groups choose Create group, name `admins`, Create group, close the tab, Refresh, tick `admins`, Next, Add user.
 5. Multi-account permissions, AWS accounts. Tick the management account (the only one), Assign users or groups. Step 1: the `admins` group, Next. Step 2: Create permission set (new tab): Predefined permission set, AdministratorAccess, Next; leave the name `AdministratorAccess` and the one-hour session, Next, Create; close the tab, Refresh, tick `AdministratorAccess`, Next. Step 3: Submit. Wait for the account to finish provisioning.
 6. Settings, Authentication: Multi-factor authentication, Configure. Prompt users for MFA: Every time they sign in. Users can authenticate with: Security keys and built-in authenticators, and Authenticator apps. If a user does not yet have a registered MFA device: Require them to register an MFA device at sign in. Save.
 7. Dashboard: copy the AWS access portal URL (`https://<id>.awsapps.com/start`). It goes into the password-manager entry and into `aws configure sso` below.
 8. Sign out of root.
 9. In the mailbox, open "Invitation to join IAM Identity Center", Accept invitation, set the user's password (another password-manager entry, `kuutti Identity Center`), and register the hardware key as MFA when prompted. Sign in to the access portal; it shows the `kuutti` account with the `AdministratorAccess` role. Choose the role link once to confirm the console opens.
 
-**A second person** (ADR-001, #192), by somebody of the group, with that person in the room: Users, Add user; username of their choice, their own address at the association; Send an email with password setup instructions; group `admins`; Add user. They accept the invitation, set their own password and register an MFA device at the first sign-in, then a second one. Then `pnpm aws:login` on their computer. When somebody leaves: Users, the user, Disable, then Active sessions, Delete; a level already open lasts until its session ends (eight hours at most).
+**A second person** (ADR-001, #192), by somebody of the group, with that person in the room: Users, Add user; their own address at the association as the username and as the email; Send an email with password setup instructions; group `admins`; Add user. They accept the invitation, set their own password and register an MFA device at the first sign-in. Then `pnpm aws:login` on their computer. When somebody leaves: Users, the user, Disable, then Active sessions, Delete; a level already open lasts until its session ends (eight hours at most).
 
-**The group's `AdministratorAccess`** is given by hand and not by the bootstrap, whose own apply runs under it: AWS accounts, the account, Assign users or groups, the group `admins`, `AdministratorAccess`. An assignment of it to a user directly is removed only after `AWS_PROFILE=kuutti-admin aws sts get-caller-identity` has worked for a person whose only hold on it is the group: with neither, root is the way back in.
+**The group's `AdministratorAccess`** is given by hand and not by the bootstrap, whose own apply runs under it: AWS accounts, the account, Assign users or groups, the group `admins`, `AdministratorAccess`. An assignment of it to a user directly is removed only after `AWS_PROFILE=kuutti-admin aws sts get-caller-identity` has worked for a person whose only hold on it is the group: with neither, root is the way back in. The one there was, the maintainer's, went on 2026-12-27.
 
 ## 6. The terminal
 
@@ -91,7 +93,7 @@ pnpm aws:login
 The first run writes the SSO profiles (`[sso-session kuutti]`, `[default]` with the role `Read`, `[profile kuutti-operate]` with `Operate` and `[profile kuutti-admin]` with `AdministratorAccess` in `~/.aws/config`, start URL `https://d-99674f16c9.awsapps.com/start`, account `438298963814`, region `eu-central-1`), opens the browser for the access-portal sign-in, then prints the identity and the root check:
 
 ```
-signed in as arn:aws:sts::438298963814:assumed-role/AWSReservedSSO_Read_.../maintainer
+signed in as arn:aws:sts::438298963814:assumed-role/AWSReservedSSO_Read_.../<username>
 ```
 
 It also runs the root checks of section 2 and warns only if root has no MFA or has an access key.
@@ -107,8 +109,8 @@ Everything from here is in `infra/README.md`, Bootstrap, run once: fill `infra/b
 - [ ] Mailbox exists, 2-Step Verification on, credentials in the association's password manager
 - [x] Account `kuutti` on the paid plan, no free-plan banner in Billing; `aws freetier get-account-plan-state --region us-east-1` says `PAID` (verified 2026-09-19: PAID, ACTIVE, sign-up credits 0)
 - [x] Domain registrant verified: `aws route53domains get-contact-reachability-status --region us-east-1 --domain-name kuutti.app` says `DONE` (a `PENDING` domain is suspended 15 days after registration) (verified 2026-09-19: DONE)
-- [ ] Root: two MFA devices, zero access keys, sign-in asks for the key
+- [x] Root: two MFA devices, zero access keys, sign-in asks for one of them (verified 2026-12-26: two authenticator apps, held by two people)
 - [ ] Alternate contacts set to the three plus-addresses
 - [ ] Receive CloudWatch Billing Alerts ticked
-- [ ] Identity Center in eu-central-1, user `maintainer` in group `admins`, the group assigned `AdministratorAccess` by hand and, by the bootstrap, `Read` and `Operate`, no level assigned to a user by itself, MFA required every sign-in
+- [x] Identity Center in eu-central-1, every user in group `admins`, the group assigned `AdministratorAccess` by hand and, by the bootstrap, `Read` and `Operate`, no level assigned to a user by itself, MFA required every sign-in (verified 2026-12-27)
 - [ ] `aws sts get-caller-identity` works without a profile and with `kuutti-admin`; account summary shows MFA 1, access keys 0

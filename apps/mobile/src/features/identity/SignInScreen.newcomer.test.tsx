@@ -1,14 +1,17 @@
 import { CONSENT_VERSIONS } from "@kuutti/i18n";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
+import * as SecureStore from "expo-secure-store";
+import { useEffect } from "react";
 import { AppState, BackHandler, Platform } from "react-native";
-import { clearSession, currentSession, markLoginStarted } from "@/lib/session";
+import { clearSession, currentSession, markLoginStarted, saveSession } from "@/lib/session";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
 import { deferred } from "@/test/deferred";
 import { renderWithTheme, underProviders } from "@/test/render";
 import { dropAgreements } from "./agreements";
 import { dropHeldAnswers, HELD_ANSWERS_FOR_MS, holdAnswers, readHeldAnswers } from "./held-answers";
 import { SignInScreen } from "./SignInScreen";
+import { useSession } from "./session";
 
 /**
  * The newcomer's way in (#681, ADR-010 §22): what Kumpa is, the four
@@ -226,6 +229,28 @@ function appStates() {
   };
 }
 
+/**
+ * An iPhone's one queue for native calls, held as another module holds it
+ * while it waits for iOS: every call to the keychain waits its turn, in order,
+ * until the test lets the queue go. The keychain itself answers all the while.
+ */
+function holdTheQueue() {
+  const turn = deferred<void>();
+  const calls = [SecureStore.getItemAsync, SecureStore.setItemAsync, SecureStore.deleteItemAsync];
+  for (const call of calls as unknown as jest.Mock[]) {
+    const plain = call.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+    call.mockImplementation(async (...args: unknown[]) => {
+      await turn.promise;
+      return plain(...args);
+    });
+    putBack.push(() => call.mockImplementation(plain));
+  }
+  return async () => {
+    await act(async () => turn.resolve());
+  };
+}
+const putBack: (() => void)[] = [];
+
 /** The saves after the exchange, in order, each with what it carried, bound to the new account. */
 const SAVED = [
   "GET /onboarding",
@@ -248,7 +273,95 @@ beforeEach(async () => {
   dropAgreements();
   sheet.mockReset().mockResolvedValue({ type: "cancel" });
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  for (const undo of putBack.splice(0)) undo();
+  jest.restoreAllMocks();
+});
+
+// After Log out the first screen drew nothing until the keychain had been asked
+// for held answers, and on an iPhone that call waits behind every other native
+// one: seconds, while iOS starts its notification service (#867).
+describe("SignInScreen: the first screen while the phone's native calls wait", () => {
+  it("is there at once, with its languages and its buttons, and stays as it is", async () => {
+    const release = holdTheQueue();
+    await renderWithTheme(<SignInScreen />);
+    expect(screen.getByRole("heading", { name: "A more confident start to dating" })).toBeTruthy();
+    expect(screen.getAllByRole("radio")).toHaveLength(3);
+    for (const language of ["English", "Suomi", "Svenska"]) expect(row(language)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Get started" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "I already have an account" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Start over" })).toBeNull();
+    noProblems();
+    const before = drawn();
+    await release();
+    expect(drawn()).toEqual(before);
+  });
+
+  it("offers to go on from held answers at once, never a new start first", async () => {
+    store.set(HELD, JSON.stringify({ name: "Aino", gender: "woman", at: Date.now() }));
+    holdTheQueue();
+    await renderWithTheme(<SignInScreen />);
+    expect(screen.getByRole("button", { name: "Start over" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Get started" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Continue where you left off" }));
+    expect(screen.getByText("Step 3 of 4")).toBeTruthy();
+  });
+
+  it("shows nothing of answers started over from, though their removal still waits", async () => {
+    store.set(HELD, JSON.stringify({ ...WALKED, at: Date.now() }));
+    const view = await renderWithTheme(<SignInScreen />);
+    const release = holdTheQueue();
+    await fireEvent.press(screen.getByRole("button", { name: "Start over" }));
+    await view.unmount();
+    // The keychain still has them; the next screen, for the next person, does not.
+    expect(held()).toMatchObject(WALKED);
+    await renderWithTheme(<SignInScreen />);
+    expect(screen.getByRole("button", { name: "Get started" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Start over" })).toBeNull();
+    await release();
+    expect(held()).toBeNull();
+  });
+
+  it("stays at the first question when the last answer comes after the answers were started over", async () => {
+    await answeredInThisRun({ postalCode: undefined });
+    const release = holdTheQueue();
+    await renderWithTheme(<SignInScreen />);
+    await press("Continue where you left off");
+    fireEvent.changeText(await screen.findByLabelText("Postal code"), "00530");
+    await press("0 0 5 3 0, Kallio");
+    for (let step = 4; step > 0; step--) await press("Back");
+    await press("Start over");
+    await release();
+    expect(held()).toBeNull();
+    expect(screen.getByText("Step 1 of 4")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Accept terms of use" })).toBeNull();
+  });
+
+  it("keeps nothing of an answer that still waited when the answers were started over", async () => {
+    store.set(HELD, JSON.stringify({ name: "Aino", gender: "woman", at: Date.now() }));
+    const release = holdTheQueue();
+    await renderWithTheme(<SignInScreen />);
+    await press("Continue where you left off");
+    await fireEvent.press(row("Men"));
+    await fireEvent.press(
+      screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers"),
+    );
+    await press("Continue");
+    // Its turn has not come, and the way back is open all the while.
+    for (const step of ["Step 3 of 4", "Step 2 of 4", "Step 1 of 4"]) {
+      expect(screen.getByText(step)).toBeTruthy();
+      await press("Back");
+    }
+    await press("Start over");
+    await release();
+    expect(held()).toBeNull();
+    expect(screen.getByText("Step 1 of 4")).toBeTruthy();
+    expect(screen.getByLabelText("Name on your card").props.value).toBe("");
+    await press("Back");
+    expect(screen.getByRole("button", { name: "Get started" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Start over" })).toBeNull();
+  });
+});
 
 describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () => {
   it("The first screen says what Kumpa is before anything is asked", async () => {
@@ -630,7 +743,8 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
     await renderWithTheme(<SignInScreen />);
     expect(await screen.findByRole("button", { name: "Get started" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Start over" })).toBeNull();
-    expect(store.has(HELD)).toBe(false);
+    // Removed by the screen's own read, behind what it already shows (#867).
+    await waitFor(() => expect(store.has(HELD)).toBe(false));
   });
 
   it("The bank login saves the held answers right after the exchange", async () => {
@@ -801,6 +915,24 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
     await view.rerender(underProviders(<SignInScreen code={CODE} />));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
     expect(order.slice(-SAVED.length - 1, -1)).toEqual(SAVED);
+  });
+
+  it("goes on as a newcomer after a cancelled bank login also where the lock signed the phone out before", async () => {
+    // The lock's notice stands until the next session, and opens the bank for somebody with an account.
+    store.set(HELD, JSON.stringify({ ...WALKED, at: Date.now(), attempt: "a".repeat(43) }));
+    await saveSession(tokens);
+    serve();
+    function AfterTheLock() {
+      const { status, signOut } = useSession();
+      useEffect(() => {
+        if (status === "signed-in") void signOut("lock");
+      }, [status, signOut]);
+      return status === "signed-out" ? <SignInScreen error="auth_cancelled" /> : null;
+    }
+    await renderWithTheme(<AfterTheLock />);
+    expect(await screen.findByText("Nothing was saved.")).toBeTruthy();
+    await press("Try again");
+    expect(await screen.findByText(/^To save your answers, accept the terms/)).toBeTruthy();
   });
 
   it("asks the consent after the bank when the attempt it went with was left without an answer", async () => {

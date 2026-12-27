@@ -58,6 +58,8 @@ function LogOut() {
 
 const deleteItem = SecureStore.deleteItemAsync as jest.Mock;
 const plainDelete = deleteItem.getMockImplementation() as (key: string) => Promise<void>;
+const getItem = SecureStore.getItemAsync as jest.Mock;
+const plainGet = getItem.getMockImplementation() as (key: string) => Promise<string | null>;
 /** The keychain's answer to the session's delete, held until a test lets it go. */
 let release = deferred<void>();
 
@@ -89,6 +91,7 @@ afterEach(() => {
   // A test that stopped half-way leaves no write waiting under the next one.
   release.resolve();
   deleteItem.mockImplementation(plainDelete);
+  getItem.mockImplementation(plainGet);
 });
 
 describe("the first screen while a log-out waits for the phone's keychain", () => {
@@ -117,6 +120,11 @@ describe("the first screen while a log-out waits for the phone's keychain", () =
         await release.promise;
       }
       return plainDelete(key);
+    });
+    // Every read asked for after it waits behind it (#867).
+    getItem.mockImplementation(async (key: string) => {
+      await release.promise;
+      return plainGet(key);
     });
     let signingOut!: Promise<void>;
     await act(async () => {
