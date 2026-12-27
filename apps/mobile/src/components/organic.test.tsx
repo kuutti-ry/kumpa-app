@@ -4,7 +4,7 @@ import { StyleSheet } from "react-native";
 import { renderWithTheme } from "@/test/render";
 import { GradientBlob } from "./organic";
 
-// The soft shapes of the Organic Pop try (outside production): decoration,
+// The soft shapes behind a moment (the hello, Profile ready): decoration,
 // never read, and in high contrast not drawn at all, their room kept, since a
 // gradient under the words would take them below that set's 7:1.
 
@@ -37,7 +37,7 @@ afterEach(() => store.delete(CONTRAST));
 
 describe("GradientBlob", () => {
   it("draws its shape at the size asked, where no screen reader reaches it", async () => {
-    await renderWithTheme(<GradientBlob width={180} height={120} shape="bean" />);
+    await renderWithTheme(<GradientBlob width={180} height={120} shape="bean" run="soft" />);
     expect(drawings().map((node) => [node.props?.width, node.props?.height])).toEqual([[180, 120]]);
     expect(box()?.props).toMatchObject({
       pointerEvents: "none",
@@ -48,7 +48,7 @@ describe("GradientBlob", () => {
 
   it("keeps its room in high contrast and draws nothing in it", async () => {
     store.set(CONTRAST, "true");
-    await renderWithTheme(<GradientBlob width={180} height={120} shape="bean" />);
+    await renderWithTheme(<GradientBlob width={180} height={120} shape="bean" run="soft" />);
     await waitFor(() => expect(drawings()).toEqual([]));
     expect(box()?.props).toMatchObject({
       pointerEvents: "none",

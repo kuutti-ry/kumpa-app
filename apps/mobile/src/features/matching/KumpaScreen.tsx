@@ -4,7 +4,6 @@ import { useRouter } from "expo-router";
 import { type Ref, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Backdrop } from "@/components/backdrop";
 import { LoadFailed } from "@/components/LoadFailed";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Button } from "@/components/ui/button";
@@ -14,8 +13,7 @@ import { useT } from "@/lib/locale";
 import { cn } from "@/lib/utils";
 import { DECORATIVE, focusOnMount, MINIMUM_TARGET } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
-import { pressFill } from "@/theme/looks";
-import { useLookTraits } from "@/theme/ThemeProvider";
+import { PRESS_FILL } from "@/theme/looks";
 import {
   choose,
   type LaterOrder,
@@ -57,7 +55,6 @@ function Pick({
   ref?: Ref<View>;
 }) {
   const { t } = useT();
-  const traits = useLookTraits();
   const { name, age, photo } = person;
   const who = t("profile.card.nameAge", { name, years: age });
   // The card's own shape, three wide and four high (`card`, 800 x 1067), and
@@ -69,7 +66,7 @@ function Pick({
       accessibilityRole="button"
       accessibilityLabel={who}
       accessibilityHint={t("stars.kumpa.pick.hint")}
-      className={cn("items-center gap-2 rounded-xl p-1", across && "flex-1", pressFill(traits))}
+      className={cn("items-center gap-2 rounded-xl p-1", across && "flex-1", PRESS_FILL)}
       style={MINIMUM_TARGET}
       onPress={onPick}
     >
@@ -160,7 +157,6 @@ export function KumpaScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <Backdrop />
       <ScreenHeader title={t("stars.kumpa.title")} backLabel={t("stars.card.back")} />
       <ScrollView contentContainerClassName="flex-grow gap-4 p-6">
         {(view.status === "loading" || (view.status === "ready" && saved === null)) && (

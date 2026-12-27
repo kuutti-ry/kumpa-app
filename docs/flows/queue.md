@@ -206,7 +206,7 @@ flowchart TB
 ### Steps
 
 32. The API opens a conversation for the two, in the decision's own transaction: a match. The like that made it is final, and changing it is refused (part 2, step 23). An earlier conversation of the two that stands archived is closed, so a pair has one conversation to write in. The part each like named goes with the conversation, which shows it above its first message ([Chat](chat.md)). Then 33 for the person, 37 for the other person, and 39 while nobody writes.
-33. The app says "Well, hello!" over the two people's first photos, "You’ve both said you’d like to get to know each other.", with "Say hello" and "Back to people"; in today's look, chosen on the tech screen, "It's a match", with "Go to the conversation". Nothing offers the like back.
+33. The app says "Well, hello!" over the two people's first photos, "You’ve both said you’d like to get to know each other.", with "Say hello" and "Back to people". Nothing offers the like back.
 34. Which does the person choose? Say hello: 35. Back to people: 36.
 35. The conversation opens over People: see [Chat](chat.md). Coming back, People goes on (36). After reporting one of the conversation's photos, the conversation list takes the conversation's place, and Back from the list leads to People.
 36. People shows the next card: part 2, step 27.
@@ -453,3 +453,4 @@ flowchart TB
 - 2026-11-26 (#463): a like or a flower may name one part of the card, a photo, an answer, the bio or a shared item, marked by a tap; the person liked reads it under the card's reason, a photo with a small copy of it, and a match brings both likes' parts into the conversation.
 - 2026-11-26 (#764): Kumpa? puts the Later list in the person's own order, two at a time, one under the other on a phone held upright and side by side on a wide window, the first of each pair drawn at random, a tap putting one before the other; the order stays on the phone, whoever came since is marked Not compared yet, and a sign-out forgets it.
 - 2026-12-25 (#55): the queue explains when a choice expired at midnight and when relaxing a deal-breaker added nobody.
+- 2026-12-26 (#861): a match always says "Well, hello!"; the older "It's a match" went with the look it belonged to.

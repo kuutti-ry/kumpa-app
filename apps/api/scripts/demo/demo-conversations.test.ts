@@ -8,10 +8,11 @@ import {
   personaBirth,
   personaOf,
 } from "@kuutti/db/demo";
+import { contactDetailsIn } from "@kuutti/schema";
 import { describe, expect, it } from "vitest";
 import { bandBetween, inEachOthersPool, type PoolPerson } from "../../src/matching/index.ts";
 import { keptPlace, pointOf } from "../../src/pond/index.ts";
-import { ageInYears, contactDetailsIn } from "../../src/profile/index.ts";
+import { ageInYears } from "../../src/profile/index.ts";
 
 // The stories' conversations (#348) are matches the product's own rules
 // allow: each pair in the other's pool, both ways (rule 7), and every message

@@ -13,7 +13,12 @@ import {
   renewPopulationConsents,
   writePopulation,
 } from "@kuutti/db/demo";
-import { BIO_MIN_FOR_COMPLETENESS, PreferencesUpdate, ProfileUpdate } from "@kuutti/schema";
+import {
+  BIO_MIN_FOR_COMPLETENESS,
+  contactDetailsIn,
+  PreferencesUpdate,
+  ProfileUpdate,
+} from "@kuutti/schema";
 import { it } from "vitest";
 import { CURRENT_CONSENT_VERSIONS, hmacKeyFromHex } from "../../src/identity/index.ts";
 import { subjectsAmong } from "../../src/jobs/pool.ts";
@@ -22,11 +27,7 @@ import { starredPeople } from "../../src/jobs/stars.ts";
 import { finnishDay } from "../../src/lib/finnish-day.ts";
 import { inEachOthersPool, type PoolPerson } from "../../src/matching/index.ts";
 import { keptPlace, pointOf } from "../../src/pond/index.ts";
-import {
-  ageInYears,
-  contactDetailsIn,
-  SPECIAL_CATEGORY_CONSENT_VERSION,
-} from "../../src/profile/index.ts";
+import { ageInYears, SPECIAL_CATEGORY_CONSENT_VERSION } from "../../src/profile/index.ts";
 import { captureLogger, describe, expect, test } from "../../src/test/harness.ts";
 import { giveCastStories } from "./histories.ts";
 import { castWithHomes, peopleToWrite } from "./homes.ts";

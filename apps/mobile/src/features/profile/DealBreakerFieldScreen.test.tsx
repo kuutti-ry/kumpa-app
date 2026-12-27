@@ -256,7 +256,7 @@ describe("DealBreakerFieldScreen", () => {
     expect(drawn()).toEqual([
       "Smoking",
       "Fine with me",
-      "✓ Everyone",
+      "Everyone",
       "Never",
       "Sometimes",
       "While drinking",

@@ -15,19 +15,20 @@ import {
   type ProfileUpdate,
   universityOfGuild,
 } from "@kuutti/schema";
-import Eye from "lucide-react-native/icons/eye";
-import EyeOff from "lucide-react-native/icons/eye-off";
 import type React from "react";
 import { useState } from "react";
 import { AccessibilityInfo, View } from "react-native";
+import { CardNote } from "@/components/CardNote";
 import { Choice } from "@/components/Choice";
+import { ChoiceMark } from "@/components/ChoiceMark";
 import { Button } from "@/components/ui/button";
-import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
+import { Slider } from "@/components/ui/slider";
 import { Stepper } from "@/components/ui/stepper";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
+import { usePlainButtons } from "@/lib/plain-buttons";
 import { useHapticTap } from "@/theme/haptics";
 import { FieldLabel, HobbyGroupLabel } from "./fieldIcons";
 import { OptionGlyph, optionGlyph } from "./glyphs";
@@ -142,13 +143,18 @@ export function OptionSearch({
   );
 }
 
-/** One choice: a button that says whether it is chosen, never a colour alone. */
+/**
+ * One choice: a button that says whether it is chosen, never a colour alone.
+ * Among a field's options it carries the question's mark, a circle for one
+ * answer and a box for several (`ChoiceMark`, #863).
+ */
 export function Chip({
   label,
   selected,
   disabled,
   onPress,
   glyph,
+  several,
 }: {
   label: string;
   selected: boolean;
@@ -157,11 +163,14 @@ export function Chip({
   onPress: () => void;
   /** A decorative glyph before the label (#213); the label still names the button. */
   glyph?: React.ReactNode;
+  /** Whether several of its group can stand together; left out, it carries no mark. */
+  several?: boolean;
 }) {
   const variant = selected ? "default" : "outline";
+  const drawn = glyph !== undefined && glyph !== null && glyph !== false;
   // Never wider than its row: a long name, a guild's (#677), wraps inside its chip. The phone's layout
   // holds a chip to the row by itself; a browser's lets it run past the edge.
-  if (glyph === undefined || glyph === null || glyph === false) {
+  if (!drawn && several === undefined) {
     return (
       <Button
         variant={variant}
@@ -178,12 +187,14 @@ export function Chip({
     <Button
       variant={variant}
       className="max-w-full"
+      disabled={disabled}
       accessibilityState={{ selected }}
       onPress={onPress}
       accessibilityLabel={label}
     >
       <View className="shrink flex-row items-center gap-2">
-        {glyph}
+        {several !== undefined && <ChoiceMark several={several} chosen={selected} />}
+        {drawn && glyph}
         <Text className="shrink">{label}</Text>
       </View>
     </Button>
@@ -191,17 +202,17 @@ export function Chip({
 }
 
 /**
- * What a field's title says about the card (#515). Everything a card can
- * carry shows until the person says otherwise, so the one thing to do here is
- * "Hide", and only once there is an answer: a long form stays a form, with no
- * row of switches to go through. A hidden answer says so, and says that
- * matching still reads it only where it does: nothing reads a hobby or a
+ * What the card does with a field's answer, under its options (#515; as a
+ * line of its own since #863, the maintainer's word of 26/12/2026 after
+ * Gaiane's screens). Everything a card can carry shows until the person says
+ * otherwise: a tick box, "Show on my card", ticked. Unticked, the answer says
+ * that matching still reads it only where it does: nothing reads a hobby or a
  * religion. A soft field never reaches a card, by the service's decision
- * (ADR-019 §2), and says that instead, since it has no "Hide" to ask about.
- * The title's row keeps its height, so the first answer moves no chip from
- * under the finger.
+ * (ADR-019 §2), and says that with a crossed eye, since it has no box to tick;
+ * so does the field under "hide me from my field", which the card leaves out
+ * whatever the box would say (#150).
  */
-function FieldHeading({
+function CardLine({
   field,
   draft,
   update,
@@ -216,14 +227,13 @@ function FieldHeading({
   const answered = (draft.fields as Record<string, unknown>)[field] !== undefined;
   const hiddenFields = draft.hiddenFields ?? [];
   const chose = hiddenFields.includes(field);
-  // Under "hide me from my field" the card leaves the field out whatever this says (#150).
   const bySetting = field === "field" && draft.fields.hideFromField === true;
-  const hidden = answered && (chose || bySetting);
-  const label = t(fieldLabelKey(field));
   const hiddenNote =
     PROFILE_FIELDS[field].preferenceAbout === "none"
       ? t("profile.hide.hidden")
       : t("profile.hide.hiddenMatching");
+  if (!onCards) return <CardNote kind="never" />;
+  if (bySetting) return <Text variant="muted">{hiddenNote}</Text>;
   const toggle = () => {
     tap();
     update({
@@ -231,39 +241,24 @@ function FieldHeading({
     });
     AccessibilityInfo.announceForAccessibility(chose ? t("profile.hide.shown") : hiddenNote);
   };
-
-  if (!onCards) {
-    return (
-      <>
-        <FieldLabel field={field} />
-        <Text variant="muted">{t("profile.hide.never")}</Text>
-      </>
-    );
-  }
   return (
     <>
-      {/* A 44 pt row around a line of small text: the margins keep the title with its answers. */}
-      <View className="-my-2 min-h-touch flex-row flex-wrap content-center items-center justify-between gap-x-3">
-        <FieldLabel field={field} className="shrink" />
-        {answered && !bySetting && (
-          <Button
-            variant="ghost"
-            className="-mr-2 px-2"
-            accessibilityLabel={t(chose ? "profile.hide.showLabel" : "profile.hide.actionLabel", {
-              field: label,
-            })}
-            onPress={toggle}
-          >
-            <View className="flex-row items-center gap-1">
-              <Icon as={chose ? Eye : EyeOff} size={16} />
-              <Text className="text-label">
-                {t(chose ? "profile.hide.show" : "profile.hide.action")}
-              </Text>
-            </View>
-          </Button>
-        )}
-      </View>
-      {hidden && <Text variant="muted">{hiddenNote}</Text>}
+      <Button
+        variant="ghost"
+        className="-mx-2 justify-start self-start px-2"
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: !chose }}
+        // react-native-web reads the ARIA prop, not accessibilityState.
+        aria-checked={!chose}
+        accessibilityLabel={t("profile.hide.showLabel", { field: t(fieldLabelKey(field)) })}
+        onPress={toggle}
+      >
+        <View className="shrink flex-row items-center gap-2">
+          <ChoiceMark several chosen={!chose} />
+          <Text className="shrink text-label">{t("profile.onCard.show")}</Text>
+        </View>
+      </Button>
+      {answered && chose && <Text variant="muted">{hiddenNote}</Text>}
     </>
   );
 }
@@ -272,9 +267,11 @@ function FieldHeading({
  * One field of the registry as the person answers it (#47, #148, ADR-019):
  * choices as chips, with a search box over a long list, the first languages
  * before it and the hobbies in their groups, or as whole-width rows where it
- * is what its screen asks (`alone`) and the list is short; a number as a
- * stepper; a short text; a setting as a switch; with its title, what the card
- * does with the answer (FieldHeading).
+ * is what its screen asks (`alone`) and the list is short; a number on a
+ * slider, or between a minus and a plus (`usePlainButtons`, #861); a short
+ * text; a setting as a switch; with its title above, each option's mark
+ * (`ChoiceMark`) and, under them, what the card does with the answer
+ * (CardLine).
  * Nothing here is particular to a field beyond the widget its kind asks for
  * and the one adaptive text of the sheet, but for the guilds (#677): they are
  * asked only of the schools named, under each school's name and by faculty
@@ -287,18 +284,22 @@ export function FieldEditor({
   draft,
   update,
   alone = false,
+  untitled = false,
 }: {
   field: ProfileFieldKey;
   draft: Draft;
   update: Update;
   /** What its screen asks, with at most a companion, not one field of a section's several. */
   alone?: boolean;
+  /** Its screen's own title asks it, so its name is not written over it again. */
+  untitled?: boolean;
 }) {
   const { t, locale } = useT();
   const tap = useHapticTap();
   const [search, setSearch] = useState("");
   // The schools outside the capital area wait behind Other (#863): the ten lead the picker.
   const [elsewhere, setElsewhere] = useState(false);
+  const buttons = usePlainButtons();
   const spec = PROFILE_FIELDS[field];
   const value = (draft.fields as Record<string, unknown>)[field];
   const chosen = Array.isArray(value) ? (value as string[]) : [];
@@ -376,6 +377,7 @@ export function FieldEditor({
         key={option}
         label={words}
         selected={selected}
+        several={spec.kind === "multi"}
         glyph={
           optionGlyph(field, option) && (
             <OptionGlyph
@@ -412,11 +414,14 @@ export function FieldEditor({
 
   return (
     <View className="gap-2">
-      <FieldHeading field={field} draft={draft} update={update} />
+      {!untitled && <FieldLabel field={field} />}
       {spec.kind === "text" && (
         <>
           <Input
             accessibilityLabel={label}
+            placeholder={
+              field === "occupationTitle" ? t("profile.occupationTitle.placeholder") : undefined
+            }
             value={typeof value === "string" ? value : ""}
             maxLength={spec.maxLength}
             onChangeText={(text) => setField(text.length > 0 ? text : undefined)}
@@ -427,24 +432,44 @@ export function FieldEditor({
       {spec.kind === "number" && (
         <>
           {/* No label of its own: the FieldLabel above names it (#238). */}
-          <Stepper
-            value={typeof value === "number" ? value : Math.round((spec.min + spec.max) / 2)}
-            shown={
-              typeof value === "number" ? formatHeight(locale, value) : t("profile.number.unset")
-            }
-            downLabel={t("profile.number.down")}
-            upLabel={t("profile.number.up")}
-            canDown={typeof value !== "number" || value > spec.min}
-            canUp={typeof value !== "number" || value < spec.max}
-            onChange={(next) =>
-              // The first press sets the middle of the range; every later one moves by one.
-              setField(
-                typeof value === "number"
-                  ? Math.min(spec.max, Math.max(spec.min, next))
-                  : Math.round((spec.min + spec.max) / 2),
-              )
-            }
-          />
+          {buttons ? (
+            <Stepper
+              value={typeof value === "number" ? value : Math.round((spec.min + spec.max) / 2)}
+              shown={
+                typeof value === "number" ? formatHeight(locale, value) : t("profile.number.unset")
+              }
+              downLabel={t("profile.number.down")}
+              upLabel={t("profile.number.up")}
+              canDown={typeof value !== "number" || value > spec.min}
+              canUp={typeof value !== "number" || value < spec.max}
+              onChange={(next) =>
+                // The first press sets the middle of the range; every later one moves by one.
+                setField(
+                  typeof value === "number"
+                    ? Math.min(spec.max, Math.max(spec.min, next))
+                    : Math.round((spec.min + spec.max) / 2),
+                )
+              }
+            />
+          ) : (
+            <>
+              {/* A value, not a heading. Unanswered, the knob waits in the middle and says so. */}
+              <Text variant="h2" role="none">
+                {typeof value === "number"
+                  ? formatHeight(locale, value)
+                  : t("profile.number.unset")}
+              </Text>
+              <Slider
+                min={spec.min}
+                max={spec.max}
+                values={[typeof value === "number" ? value : Math.round((spec.min + spec.max) / 2)]}
+                labels={[label]}
+                shown={(height) => formatHeight(locale, height)}
+                ends={[formatHeight(locale, spec.min), formatHeight(locale, spec.max)]}
+                onChange={([next]) => setField(next)}
+              />
+            </>
+          )}
           {typeof value === "number" && (
             <Button
               variant="outline"
@@ -545,6 +570,7 @@ export function FieldEditor({
           )}
         </>
       )}
+      <CardLine field={field} draft={draft} update={update} />
     </View>
   );
 }

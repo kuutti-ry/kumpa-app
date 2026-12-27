@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { contrastRatio, hslChannelsToRgb, parseTokenSets } from "@/theme/contrast";
-import { LOOK_CLASS, LOOKS, PRESS_FILL, pressFill, traitsOf } from "@/theme/looks";
+import { LOOK_CLASS, PRESS_FILL } from "@/theme/looks";
 
 const SETS = parseTokenSets(readFileSync(resolve(__dirname, "tokens.css"), "utf8"));
 
@@ -18,47 +18,43 @@ const rgbOf = (selector: string, token: string): Rgb => {
 const over = (ground: Rgb, tint: Rgb, alpha: number): Rgb =>
   ground.map((channel, at) => alpha * (tint[at] ?? 0) + (1 - alpha) * channel) as Rgb;
 
-describe("pressTint", () => {
-  it.each([false, true])("is today's --accent, with high contrast %s", (highContrast) => {
-    expect(traitsOf("today", highContrast).pressTint).toBe(false);
-    expect(pressFill(traitsOf("today", highContrast))).toBe(PRESS_FILL.accent);
+describe("PRESS_FILL", () => {
+  it("fills with the ink at a tenth when pressed, and never with the loud accent", () => {
+    // What the contrast below is held at: a change of the alpha changes it.
+    expect(PRESS_FILL.split(" ")).toEqual(["active:bg-foreground/10"]);
   });
 
-  it.each(
-    LOOKS.filter((look) => look !== "today").flatMap((look) => [
-      [look, false],
-      [look, true],
-    ]),
-  )("is the ink's tint in %s, with high contrast %s", (look, highContrast) => {
-    expect(traitsOf(look, highContrast).pressTint).toBe(true);
-    expect(pressFill(traitsOf(look, highContrast))).toBe(PRESS_FILL.tint);
-  });
-
-  it("fills with the ink at a tenth when pressed and a twentieth when hovered", () => {
-    // What the contrast below is held at: a change of either alpha changes it.
-    expect(PRESS_FILL.tint).toContain("active:bg-foreground/10");
-    expect(PRESS_FILL.tint).not.toContain("bg-accent");
-    expect(PRESS_FILL.accent).toContain("active:bg-accent");
+  it("adds a twentieth of the ink under the pointer on the web", () => {
+    jest.isolateModules(() => {
+      const { Platform } = jest.requireActual<typeof import("react-native")>("react-native");
+      jest
+        .spyOn(Platform, "select")
+        .mockImplementation(
+          ((spec: Record<string, unknown>) => spec.web) as typeof Platform.select,
+        );
+      const web = jest.requireActual<typeof import("@/theme/looks")>("@/theme/looks");
+      expect(web.PRESS_FILL.split(" ")).toEqual([
+        "active:bg-foreground/10",
+        "hover:bg-foreground/5",
+      ]);
+    });
   });
 });
 
 // A pressed row's words keep their colour on its ground tinted with the ink:
-// every try set, and the high-contrast pair, which a try style with high
-// contrast on draws with, at 4.5:1 and 7:1, on the screen and on a card,
-// unpressed, hovered and pressed.
+// Kumpa's sets at 4.5:1 and the high-contrast pair, which wins over them, at
+// 7:1, on the screen and on a card, unpressed, hovered and pressed.
 describe("the words on a pressed row", () => {
-  const trySets = Object.values(LOOK_CLASS).flatMap(({ light, dark }) =>
-    [light, dark].filter((set): set is string => set !== undefined).map((set) => `.${set}`),
-  );
+  const kumpa = Object.values(LOOK_CLASS).map((set) => `.${set}`);
   const cases = [
-    ...trySets.map((selector) => [selector, 4.5] as const),
+    ...kumpa.map((selector) => [selector, 4.5] as const),
     [".high-contrast", 7] as const,
     [".high-contrast-dark", 7] as const,
   ];
 
-  it("covers every try set", () => {
-    expect(trySets).toHaveLength(10);
-    for (const selector of trySets) expect(SETS[selector]).toBeDefined();
+  it("covers Kumpa's light and dark sets, which tokens.css defines", () => {
+    expect(kumpa).toEqual([".look-kumpa", ".look-kumpa-dark"]);
+    for (const selector of kumpa) expect(SETS[selector]).toBeDefined();
   });
 
   it.each(cases)("read in %s at %s:1", (selector, floor) => {
@@ -72,15 +68,5 @@ describe("the words on a pressed row", () => {
       }),
     );
     expect(failures).toEqual([]);
-  });
-});
-
-describe("the look a phone starts in", () => {
-  it("is Kumpa, the one look whose card is a poster (the HS design, 20/11/2026)", () => {
-    // jest.setup.js pins the suite to today's look; the real module says what a phone gets.
-    const actual = jest.requireActual<typeof import("@/theme/looks")>("@/theme/looks");
-    expect(actual.DEFAULT_LOOK).toBe("kumpa");
-    expect(LOOKS.filter((look) => traitsOf(look, false).poster)).toEqual(["kumpa"]);
-    expect(LOOKS.filter((look) => traitsOf(look, true).poster)).toEqual(["kumpa"]);
   });
 });

@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
 import type * as React from "react";
+import { AccessibilityInfo } from "react-native";
 import { saveSession } from "@/lib/session";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
 import { FAILED_TO_LOAD } from "@/test/failed";
@@ -8,8 +9,9 @@ import { expectPinnedHeader } from "@/test/layout";
 import { renderWithTheme } from "@/test/render";
 import { SeekAgesScreen } from "./SeekAgesScreen";
 
-// The age window (#542): the bounds of onboarding, from the stored answer, two
-// steppers that never cross, saved on leaving. Every answer is a button.
+// The age window (#542): the bounds of onboarding, from the stored answer, the
+// two ends never crossing, saved on leaving. Most of it runs with plain buttons
+// (`usePlainButtons`, #861), two steppers; the last describe has the slider.
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 10));
 const show = async (ui: React.ReactElement) => {
@@ -147,6 +149,7 @@ const opened = async (start?: Partial<Server>) => {
 const saved = (ageWindow: Window) => ({ method: "PUT", path: "/preferences", body: { ageWindow } });
 
 beforeEach(async () => {
+  (AccessibilityInfo.isScreenReaderEnabled as jest.Mock).mockResolvedValue(true);
   router.push.mockClear();
   router.replace.mockClear();
   router.back.mockClear();
@@ -159,6 +162,8 @@ beforeEach(async () => {
     refreshExpiresAt: "2030-04-01T00:00:00.000Z",
   });
 });
+
+afterEach(() => jest.restoreAllMocks());
 
 describe("SeekAgesScreen", () => {
   it("keeps the question and the way back to the list pinned above the steppers", async () => {
@@ -190,7 +195,7 @@ describe("SeekAgesScreen", () => {
     expect(screen.getByText("47").props.accessibilityLiveRegion).toBe("polite");
   });
 
-  it("has four buttons and the way back, each labelled and a full target: no slider and no Save", async () => {
+  it("has four buttons and the way back with plain buttons, each labelled and a full target: no slider and no Save", async () => {
     await opened();
     expect(screen.getAllByRole("button").map((node) => node.props.accessibilityLabel)).toEqual([
       BACK,
@@ -537,5 +542,40 @@ describe("SeekAgesScreen", () => {
     } finally {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
     }
+  });
+});
+
+describe("SeekAgesScreen on a slider (#861)", () => {
+  beforeEach(() => {
+    (AccessibilityInfo.isScreenReaderEnabled as jest.Mock).mockResolvedValue(false);
+  });
+  const knob = (name: "Youngest" | "Oldest") => screen.getByRole("adjustable", { name });
+  const step = (name: "Youngest" | "Oldest", actionName: "increment" | "decrement") =>
+    act(async () => {
+      fireEvent(knob(name), "accessibilityAction", { nativeEvent: { actionName } });
+      await settle();
+    });
+
+  it("has two knobs from the stored window, with no steppers and no Save", async () => {
+    fakeApi({ ageWindow: { min: 31, max: 47 } });
+    await show(<SeekAgesScreen />);
+    await waitFor(() => expect(screen.getByText("31 – 47")).toBeTruthy());
+    expect(knob("Youngest").props.accessibilityValue).toMatchObject({ now: 31, text: "31" });
+    expect(knob("Oldest").props.accessibilityValue).toMatchObject({ now: 47, text: "47" });
+    expect(screen.getAllByRole("button").map((node) => node.props.accessibilityLabel)).toEqual([
+      BACK,
+    ]);
+  });
+
+  it("saves the moved window once, on leaving", async () => {
+    const { writes } = fakeApi({ ageWindow: { min: 25, max: 40 } });
+    const view = await show(<SeekAgesScreen />);
+    await waitFor(() => expect(screen.getByText("25 – 40")).toBeTruthy());
+    await step("Youngest", "increment");
+    await step("Oldest", "decrement");
+    expect(screen.getByText("26 – 39")).toBeTruthy();
+    expect(writes).toEqual([]);
+    await leaveAndGo(view);
+    expect(writes).toEqual([saved({ min: 26, max: 39 })]);
   });
 });

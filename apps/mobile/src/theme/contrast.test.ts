@@ -27,20 +27,12 @@ describe("contrast", () => {
     expect(hslChannelsToRgb("8px")).toBeNull();
   });
 
-  it("finds the token sets of tokens.css: the base four and the try's styles", () => {
+  it("finds the token sets of tokens.css: the base four and Kumpa's two", () => {
     expect(Object.keys(parseTokenSets(TOKENS))).toEqual([
       ":root",
       ".dark:root",
       ".high-contrast",
       ".high-contrast-dark",
-      ".look-neubrutalism",
-      ".look-neubrutalism-dark",
-      ".look-organic",
-      ".look-organic-dark",
-      ".look-glass",
-      ".look-glass-dark",
-      ".look-bold",
-      ".look-bold-dark",
       ".look-kumpa",
       ".look-kumpa-dark",
     ]);
@@ -91,7 +83,7 @@ describe("contrast", () => {
     },
   );
 
-  // The neubrutalism try's stroke bounds a control or a container (WCAG 1.4.11).
+  // The ink's stroke bounds a control or a container (WCAG 1.4.11).
   it("fails a stroke fainter than 3:1 on the background or a card", () => {
     const light = parseTokenSets(TOKENS)[":root"];
     if (!light) throw new Error("no :root set");

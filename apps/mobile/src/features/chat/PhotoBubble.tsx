@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { DECORATIVE } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
 import { useMotionDuration } from "@/theme/useReducedMotion";
-import { MessageFrame, useBubble } from "./Bubble";
+import { bubbleOf, MessageFrame } from "./Bubble";
 import type { ChatPhotoParams } from "./ChatPhotoScreen";
 import { timeOf } from "./time";
 
@@ -51,7 +51,7 @@ export function PhotoBubble({
   const tap = useHapticTap();
   const transition = useMotionDuration(200);
   const mine = message.side === "mine";
-  const colours = useBubble(mine);
+  const colours = bubbleOf(mine);
   const time = timeOf(locale, message.createdAt);
   const caption = message.body;
   const { photo } = message;
@@ -140,7 +140,7 @@ export function SendingPhotoBubble({
   percent: number;
 }) {
   const { t, locale } = useT();
-  const colours = useBubble(true);
+  const colours = bubbleOf(true);
   return (
     <MessageFrame mine at={at} note={t("chat.photo.uploading", { percent })} live>
       <View

@@ -10,9 +10,9 @@ const INVISIBLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u3164]/u;
 const REPLACEMENT = "\uFFFD";
 // Contact details a translation must not add: a web address, an e-mail address,
 // a phone number. On a dating app they are how a scam starts. The model is
-// contactDetailsIn in apps/api/src/profile/text.ts (the plain-text rule of
-// #47): this package cannot import from an app (rules/layout.md), so the
-// patterns are kept alike by hand. Like there, the text is compatibility-
+// contactDetailsIn in packages/schema/src/plain-text.ts (the plain-text rule of
+// #47): this package does not depend on the schema's, so the patterns are
+// kept alike by hand. Like there, the text is compatibility-
 // normalised first (full-width and other look-alike digits and letters), a
 // top-level domain is letters of any script, and a phone number is digits of
 // any script. A false refusal (a date written out as 2026-09-27, "Valmis.Jatka"

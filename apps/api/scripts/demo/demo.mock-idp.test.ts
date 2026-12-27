@@ -765,12 +765,12 @@ describe.skipIf(!reachable)("the personas, through the mock bank", () => {
       "name",
       "gender",
       "seeks",
-      "home",
-      "terms",
-      "privacy",
       "age_window",
       "intent",
+      "home",
       "photos",
+      "terms",
+      "privacy",
     ]);
     expect((await as("noa")).onboarding.gender).toBe("non_binary");
 
@@ -845,7 +845,7 @@ describe.skipIf(!reachable)("the personas, through the mock bank", () => {
 
     // The wording moved on: an active account that is asked for the terms again, and only for them.
     const kerttu = await as("kerttu");
-    expect(kerttu.onboarding).toMatchObject({ state: "active", missing: ["terms", "photos"] });
+    expect(kerttu.onboarding).toMatchObject({ state: "active", missing: ["photos", "terms"] });
     const { rows: older } = await ctx.client.query<{ version: string }>(
       `SELECT c.version FROM consent c JOIN account a ON a.id = c.account_id
        JOIN identity i ON i.id = a.identity_id WHERE i.broker_subject = 'kerttu' AND c.kind = 'terms'`,

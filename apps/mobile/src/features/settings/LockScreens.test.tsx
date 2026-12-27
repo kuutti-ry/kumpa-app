@@ -174,7 +174,7 @@ describe("the lock's settings", () => {
       TEXT.remove,
       TEXT.grace,
       "Straight away",
-      "✓ 1 minute",
+      "1 minute",
       "5 minutes",
       "15 minutes",
     ]);

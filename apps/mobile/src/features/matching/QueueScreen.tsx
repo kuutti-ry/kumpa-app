@@ -7,7 +7,6 @@ import Undo2 from "lucide-react-native/icons/undo-2";
 import { type ReactNode, type Ref, useCallback, useRef, useState } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Backdrop } from "@/components/backdrop";
 import { SightProvider, useSightScroll } from "@/components/InSight";
 import { LoadFailed } from "@/components/LoadFailed";
 import { useSpokenOnIos } from "@/components/Notice";
@@ -22,12 +21,11 @@ import { useT } from "@/lib/locale";
 import { cn } from "@/lib/utils";
 import { focusOnMount, MINIMUM_TARGET } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
-import { HARD_SHADOW, useHardShadow, useLift } from "@/theme/shadow";
-import { useLookTraits, useTheme } from "@/theme/ThemeProvider";
+import { HARD_SHADOW, useHardShadow } from "@/theme/shadow";
+import { useTheme } from "@/theme/ThemeProvider";
 import { useReducedMotion } from "@/theme/useReducedMotion";
 import { Dandelion } from "./dandelion";
 import { DECISION_ICONS, type DecisionIcons } from "./faceButtons";
-import { MatchHello } from "./MatchHello";
 import { MatchPop } from "./MatchPop";
 import { ShortPool } from "./ShortPool";
 import { StarsButton } from "./StarsButton";
@@ -73,18 +71,6 @@ const NAMES_A_PART: ReadonlySet<QueueChoice> = new Set(["like", "fish"]);
 const WORDLESS_UNDO_FONT_SCALE = 1.3;
 
 /**
- * How what floats over the card stands off it (#681): a drawn button in a style
- * of hard shadows keeps its own, and everything else, a drawn button elsewhere
- * and the plain pieces with the ground's fill, takes the lift.
- */
-function useFloat(): { drawn: ViewStyle | undefined; plain: ViewStyle } {
-  const { ink } = useLookTraits();
-  const lift = useLift();
-  const hard = useHardShadow(HARD_SHADOW.control);
-  return { drawn: ink ? undefined : lift, plain: ink ? hard : lift };
-}
-
-/**
  * The queue (#379, #502, ADR-034, ADR-062): one card at a time through the card
  * others see (#47), with why it is there above it, and Block or report on it
  * (ADR-030 §11), as far as the person likes, to the end of who fits them. Like
@@ -106,10 +92,8 @@ function useFloat(): { drawn: ViewStyle | undefined; plain: ViewStyle } {
  * in one column at the bottom on that side, Undo brought down from the header,
  * within a thumb's reach. A like that makes a match says so and leads to the
  * conversation; one refused over the conversations waiting says how many, and
- * the card stays (ADR-062 §5). In every look but today's (Kumpa, the look
- * every phone starts in, and the tech screen's tries) the match is a hello
- * instead, `MatchPop` in the pill styles, Kumpa's among them, and `MatchHello`
- * in neubrutalism, with the same two ways on. The queue's
+ * the card stays (ADR-062 §5). The match is a hello (`MatchPop`), with the
+ * same two ways on. The queue's
  * end says so, with no count and nothing about tomorrow, which in a thin set
  * would be false for a month; then the way to the Later list while it shows
  * somebody, what may be relaxed for today (#99, ADR-042), and one plain way
@@ -136,7 +120,6 @@ function useFloat(): { drawn: ViewStyle | undefined; plain: ViewStyle } {
  */
 export function QueueScreen({ star }: { star?: string }) {
   const { t } = useT();
-  const { poster } = useLookTraits();
   const router = useRouter();
   const tap = useHapticTap();
   const queue = useQueue(star);
@@ -191,24 +174,22 @@ export function QueueScreen({ star }: { star?: string }) {
       if (refused === "anchor_not_on_card") pick(place, null);
     });
   };
-  // Every look but today's, Kumpa's among them: a match is a hello. Read here,
-  // long before a match, so the setting is known when the hello mounts.
+  // A match is a hello. Read here, long before a match, so the setting is
+  // known when the hello mounts.
   const still = useReducedMotion();
-  const { moment } = useLookTraits();
   const { highContrast } = useTheme();
-  const hello = moment !== "plain" && match !== null ? liked?.entry.card : undefined;
+  const hello = match !== null ? liked?.entry.card : undefined;
   const helloPhoto = hello?.photos[0];
-  // The pill styles' hello is Sini's, its way on a pill of the accent colour.
-  // High contrast makes the accent the background's colour, which would leave
-  // the way on as bare words, so there it is the plain button.
-  const pop = hello !== undefined && moment === "pop";
-  const lime = pop && !highContrast;
-  const Hello = pop ? MatchPop : MatchHello;
+  // The hello's way on is a pill of the accent colour. High contrast makes the
+  // accent the background's colour, which would leave the way on as bare
+  // words, so there it is the plain button.
+  const lime = hello !== undefined && !highContrast;
 
   // Where the decision buttons sit (#82): for the right hand or the left,
   // and one-handed in a column on that side with Undo among them.
   const { settings: placement } = useDecisionButtons();
-  const float = useFloat();
+  // What floats over the card stands off it on the ink's hard shadow (#681); a drawn button has its own.
+  const float = useHardShadow(HARD_SHADOW.control);
   // The floating bar's height, which the card's end scrolls clear of (#681).
   const [barHeight, setBarHeight] = useState(0);
   // A card's photos further down are asked for as they scroll into sight (ADR-008).
@@ -250,7 +231,6 @@ export function QueueScreen({ star }: { star?: string }) {
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <Backdrop />
       <ScreenHeader
         title={t(star ? "stars.title" : "queue.title")}
         backLabel={t(star ? "stars.card.back" : "queue.back")}
@@ -292,7 +272,7 @@ export function QueueScreen({ star }: { star?: string }) {
             {match !== null && (
               <View className="gap-4">
                 {hello ? (
-                  <Hello
+                  <MatchPop
                     name={hello.displayName}
                     still={still}
                     you={<OwnPhoto label={t("queue.hello.you")} />}
@@ -392,7 +372,7 @@ export function QueueScreen({ star }: { star?: string }) {
                   <Text>{t(REVISIT[current.entry.decision])}</Text>
                 )}
                 <ProfileCardView
-                  bleed={poster}
+                  bleed
                   card={current.entry.card}
                   distance={current.entry.distance}
                   // No block or report while a decision is on its way: one finishing
@@ -466,7 +446,6 @@ export function QueueScreen({ star }: { star?: string }) {
                 left={placement.hand === "left"}
                 oneHanded={placement.oneHanded}
                 icons={DECISION_ICONS[placement.style]}
-                poster={poster}
                 undo={undo}
                 float={float}
                 anchor={picked}
@@ -481,7 +460,7 @@ export function QueueScreen({ star }: { star?: string }) {
                 pointerEvents="box-none"
                 className={cn("w-2/3", placement.hand === "left" ? "self-start" : "self-end")}
               >
-                <Afloat className="rounded-full" style={float.plain}>
+                <Afloat className="rounded-full" style={float}>
                   {undo}
                 </Afloat>
               </View>
@@ -496,7 +475,8 @@ export function QueueScreen({ star }: { star?: string }) {
 /**
  * A piece of what floats over the card (#681): the ground's fill in the piece's
  * shape, so its words read over any photo, a busy button's too, which is drawn
- * with no fill of its own, and the lift that stands it off the card.
+ * with no fill of its own. A plain piece takes the hard shadow that stands it
+ * off the card as its `style`; a drawn button under it has its own.
  */
 function Afloat({
   className,
@@ -504,7 +484,7 @@ function Afloat({
   children,
 }: {
   className: string;
-  style: ViewStyle | undefined;
+  style?: ViewStyle;
   children: ReactNode;
 }) {
   return (
@@ -572,7 +552,6 @@ function DecisionBar({
   left,
   oneHanded,
   icons,
-  poster,
   undo,
   float,
   anchor,
@@ -589,12 +568,10 @@ function DecisionBar({
   oneHanded: boolean;
   /** Like's and Pass's icons, in the person's style (#520); nothing else changes with it. */
   icons: DecisionIcons;
-  /** Kumpa's poster (the HS design): Pass, Like and Later as round buttons in a row of their own. */
-  poster: boolean;
   /** Undo, which comes down from the header in one-handed mode; nothing while there is nothing to undo. */
   undo: ReactNode;
-  /** How the pieces stand off the card (`useFloat`). */
-  float: { drawn: ViewStyle | undefined; plain: ViewStyle };
+  /** How the plain pieces stand off the card: the ink's hard shadow. */
+  float: ViewStyle;
   /** The part of the card a like or the flower will name (#463), or none. */
   anchor: LikeAnchor | null;
   onClear: () => void;
@@ -604,10 +581,7 @@ function DecisionBar({
   const { entry } = card;
   const naming = anchor ? partWords(t, "queue.anchor", anchor) : undefined;
   const named = naming && (
-    <Afloat
-      className="flex-row items-center gap-2 self-stretch rounded-lg pl-3"
-      style={float.plain}
-    >
+    <Afloat className="flex-row items-center gap-2 self-stretch rounded-lg pl-3" style={float}>
       <Text testID="queue-anchor" className="flex-1">
         {naming}
       </Text>
@@ -619,7 +593,7 @@ function DecisionBar({
   const likes = (
     <Afloat
       className={cn("rounded-lg px-3 py-1", oneHanded && (left ? "self-start" : "self-end"))}
-      style={float.plain}
+      style={float}
     >
       <Text variant="muted" className={cn(!left && "text-right")}>
         {t("queue.likesLeft", { likes: likesLeft })}
@@ -630,7 +604,7 @@ function DecisionBar({
   // card whose like is paid for (#503, the maintainer's of 01/11/2026).
   const fishCanGo = fishToSend && (likesLeft > 0 || entry.decision === "like");
   const fish = !ANSWERS_A_LIKE.has(entry.reason) && (fishCanGo || entry.decision === "fish") && (
-    <Afloat className="rounded-lg" style={float.drawn}>
+    <Afloat className="rounded-lg">
       <Button
         variant="secondary"
         className="rounded-lg"
@@ -646,7 +620,7 @@ function DecisionBar({
     </Afloat>
   );
   const later = (
-    <Afloat className="rounded-full" style={float.plain}>
+    <Afloat className="rounded-full" style={float}>
       <Button
         variant="ghost"
         className="rounded-full"
@@ -660,7 +634,7 @@ function DecisionBar({
     </Afloat>
   );
   const pass = (
-    <Afloat key="pass" className={cn("rounded-md", !oneHanded && "flex-1")} style={float.drawn}>
+    <Afloat key="pass" className={cn("rounded-md", !oneHanded && "flex-1")}>
       <Button
         variant="outline"
         size="lg"
@@ -676,7 +650,7 @@ function DecisionBar({
     </Afloat>
   );
   const like = (
-    <Afloat key="like" className={cn("rounded-full", !oneHanded && "flex-1")} style={float.drawn}>
+    <Afloat key="like" className={cn("rounded-full", !oneHanded && "flex-1")}>
       <Button
         size="lg"
         className="rounded-full"
@@ -691,7 +665,8 @@ function DecisionBar({
       </Button>
     </Afloat>
   );
-  const round = poster && !oneHanded;
+  // Pass, Like and Later as round buttons in a row of their own (Kumpa, the HS design); one-handed, the column.
+  const round = !oneHanded;
   const rounds = round && [
     <RoundChoice
       key="pass"
@@ -732,7 +707,7 @@ function DecisionBar({
           className={cn("w-2/3 gap-3", left ? "self-start" : "self-end")}
         >
           {undo && (
-            <Afloat className="rounded-full" style={float.plain}>
+            <Afloat className="rounded-full" style={float}>
               {undo}
             </Afloat>
           )}

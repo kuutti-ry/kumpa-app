@@ -29,7 +29,8 @@ const GOLDEN: Record<string, { version: string; hash: string }> = {
 
 describe("consent versions", () => {
   // The app says that the English counts above a legal text read in Finnish
-  // and nowhere else (FirstQuestions, OnboardingScreen): a Swedish phone reads
+  // and nowhere else (SensitiveConsent, on the walk before the bank, the terms
+  // and onboarding): a Swedish phone reads
   // the English itself. A wording in a third language is a translation too,
   // and those screens have to say so of it before it lands here.
   it("names every kind the API requires, in English and Finnish and in no other language", () => {

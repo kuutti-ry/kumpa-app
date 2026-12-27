@@ -33,8 +33,10 @@ describe("SeeksChips", () => {
     expect(screen.queryByRole("radio")).toBeNull();
     expect(radioGroups()).toEqual([]);
     expect(checked("Men")).toBe(true);
-    expect(screen.getByText("✓ Men")).toBeTruthy();
-    expect(screen.queryByText("Men")).toBeNull();
+    // The tick is in the name alone, the drawn word has its ticked box (#863).
+    expect(row("Men").props.accessibilityLabel).toBe("✓ Men");
+    expect(screen.getByText("Men")).toBeTruthy();
+    expect(screen.queryByText("✓ Men")).toBeNull();
     // A column, not a row that wraps: as chips they filled a third of the screen.
     expect(row("Men").parent?.props.className).not.toMatch(/\bflex-row\b/);
     const found = pressables(screen.toJSON() as HostNode);

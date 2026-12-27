@@ -23,7 +23,7 @@ apps/admin/src/features/media/PhotoQueue.tsx
 apps/admin/src/features/safety/TakeDown.tsx
 -->
 
-How a person adds photos to their profile, what the automatic check and the moderators do with each one before anyone else sees it, what an approved photo opens, and how a moderator takes one down later. Two people go through it: the owner of the photos, in the app, and a moderator, in the admin panel. Photos sent in a conversation are the chat's ([Chat](chat.md#part-2-a-photo)), and onboarding's photos step, the same screen under the step's own heading, is [Onboarding](onboarding.md#part-3-the-ages-the-home-photos-and-a-few-words)'s.
+How a person adds photos to their profile, what the automatic check and the moderators do with each one before anyone else sees it, what an approved photo opens, and how a moderator takes one down later. Two people go through it: the owner of the photos, in the app, and a moderator, in the admin panel. Photos sent in a conversation are the chat's ([Chat](chat.md#part-2-a-photo)), and a newcomer's first photos are [Onboarding](onboarding.md#part-2-before-the-bank-what-can-wait-the-photos-and-ones-own-words)'s: picked before the bank, kept on the phone, and sent up after it through the same pipeline as every photo here (part 1, from step 5), with the photos step, this screen under the step's own heading, for what is still missing ([part 4](onboarding.md#part-4-after-the-bank-the-photos-going-up-anything-still-open-and-profile-ready)).
 
 ## Part 1: adding a photo
 
@@ -63,7 +63,7 @@ flowchart TB
 
 ### Steps
 
-1. The person opens "Your photos" from "Your profile", its "Photos" row, starred as "Needed before your card can be shown" ([Profile](profile.md#part-1-the-profile-and-a-section)). The screen says "Hold a photo and drag it to change the order. A new photo is checked before anyone else sees it." Below the limit the count of photos is not drawn: a screen reader hears it each time it changes, the one word that a photo landed. The arrow at the top, "Back to your profile", and "Done" at the end both go back; the screen has no back gesture, which the drag would start. Onboarding's step 7 is this screen with no arrow, its Continue the only way on.
+1. The person opens "Your photos" from "Your profile", its "Photos" row, starred as "Needed before your card can be shown" ([Profile](profile.md#part-1-the-profile-and-a-section)). The screen says "Hold a photo and drag it to change the order. A new photo is checked before anyone else sees it." Below the limit the count of photos is not drawn: a screen reader hears it each time it changes, the one word that a photo landed. The arrow at the top, "Back to your profile", and "Done" at the end both go back; the screen has no back gesture, which the drag would start. Onboarding's photos step is this screen with no arrow, its Continue the only way on.
 2. Does the person have fewer photos than `max_photos`? Every photo counts, one not accepted too. Yes: 4. No: 3.
 3. Above "Add a photo" stands how many photos there are, of at most `max_photos`, and the button is unavailable; removing a photo (step 59) makes room. The flow ends here.
 4. The person chooses "Add a photo" and picks pictures from the phone's photo library, as many as `max_photos` still leaves room for, in the order they want them; the app offers no camera, and says nothing until the upload starts. Each picture goes through steps 5 to 11 in the order picked, one after another. A cancelled choice changes nothing; when the app may not open the photos, it says "Kumpa could not open your photos. Allow access in the phone's settings and try again." Each notice of this screen closes with "OK".
@@ -471,5 +471,6 @@ flowchart TB
 - 2026-11-19 (#681): a finished profile asks no words, so the approved photos open the card with the name, whom one seeks and the age window alone.
 - 2026-11-26 (#745): home's matching card lists what the profile lacks, as Your profile does, with the way there.
 - 2026-12-25 (#55): the app explains when the daily viewing limit resets and when a photo can be submitted again.
+- 2026-12-26 (#863): a newcomer picks the first photos before the bank; they wait on the phone and go up after it, through the same pipeline and check.
 - 2026-12-27 (#882): when several photos were picked and the person is signed out before all have gone, the rest are not sent, where they could go to the account of whoever signed in next on the phone.
 - 2026-12-27 (#884): the app deletes its own copies of a picked photo once it is sent, refused or failed; the phone kept them for weeks.

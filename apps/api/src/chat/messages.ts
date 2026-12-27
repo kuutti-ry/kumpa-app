@@ -1,6 +1,7 @@
 import { type Queryable, transaction } from "@kuutti/db";
 import {
   type ChatMessage,
+  contactDetailsIn,
   type MessagePage,
   type MessagesQuery,
   messageLength,
@@ -8,7 +9,6 @@ import {
 import { AppError } from "../lib/errors.ts";
 import { matchingConfigNumber } from "../lib/matching-config.ts";
 import { issueMessagePhotoUrls } from "../media/index.ts";
-import { contactDetailsIn } from "../profile/index.ts";
 import {
   type ChatDeps,
   contactDetailsRefused,

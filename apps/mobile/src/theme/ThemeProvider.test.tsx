@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 import * as SecureStore from "expo-secure-store";
 import * as ReactNative from "react-native";
 import { AccessibilityInfo, Animated, Platform, Pressable, Text } from "react-native";
-import { ThemeProvider, useLookTraits, useTheme } from "./ThemeProvider";
+import { ThemeProvider, useTheme } from "./ThemeProvider";
 
 // The theme (#12, #143): light and dark through NativeWind, high contrast as a
 // second token set that follows the OS until the person chooses, both choices
@@ -55,14 +55,11 @@ function osSettings({
 
 function Probe() {
   const theme = useTheme();
-  const traits = useLookTraits();
   return (
     <>
       <Text testID="scheme">{theme.scheme}</Text>
       <Text testID="preference">{theme.preference}</Text>
       <Text testID="contrast">{String(theme.highContrast)}</Text>
-      <Text testID="look">{theme.look}</Text>
-      <Text testID="traits">{JSON.stringify(traits)}</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="dark"
@@ -82,21 +79,6 @@ function Probe() {
         accessibilityRole="button"
         accessibilityLabel="contrast off"
         onPress={() => theme.setHighContrast(false)}
-      />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="glass"
-        onPress={() => theme.setLook("glass")}
-      />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="neubrutalism"
-        onPress={() => theme.setLook("neubrutalism")}
-      />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="today's style"
-        onPress={() => theme.setLook("today")}
       />
     </>
   );
@@ -229,77 +211,37 @@ describe("ThemeProvider", () => {
     await waitFor(() => expect(store.get("kuutti.preference.highContrast")).toBe("false"));
   });
 
-  // The designers' try (looks.ts, tokens.css): today's colours are the base
-  // sets, each style's its own class on the root view in the scheme's set, and
-  // high contrast wins over them.
-  it("draws today's style until one is chosen, keeps that, and forgets it again", async () => {
-    osSettings();
-    await show();
-    expect(textOf("look")).toBe("today");
-    expect(rootClass()).not.toMatch(/look-/);
-    await fireEvent.press(screen.getByLabelText("glass"));
-    expect(textOf("look")).toBe("glass");
-    expect(rootClass().split(" ")).toContain("look-glass");
-    await waitFor(() => expect(store.get("kuutti.preference.look")).toBe("glass"));
-    await fireEvent.press(screen.getByLabelText("neubrutalism"));
-    expect(rootClass().split(" ")).toContain("look-neubrutalism");
-    expect(rootClass()).not.toMatch(/look-glass/);
-    await fireEvent.press(screen.getByLabelText("today's style"));
-    expect(textOf("look")).toBe("today");
-    expect(rootClass()).not.toMatch(/look-/);
-    await waitFor(() => expect(store.has("kuutti.preference.look")).toBe(false));
-  });
+  // Kumpa is the one look (#861): its class on the root view in the scheme's set.
+  const looks = () =>
+    rootClass()
+      .split(" ")
+      .filter((name) => name.startsWith("look-"));
 
   it.each([
-    ["neubrutalism", "light", "look-neubrutalism"],
-    ["neubrutalism", "dark", "look-neubrutalism-dark"],
-    ["organic", "light", "look-organic"],
-    ["organic", "dark", "look-organic-dark"],
-    ["glass", "light", "look-glass"],
-    ["glass", "dark", "look-glass-dark"],
-    ["bold", "light", "look-bold"],
-    ["bold", "dark", "look-bold-dark"],
-  ] as const)(
-    "puts %s's %s set on the root view when it was chosen last time",
-    async (look, scheme, set) => {
-      mockColorScheme = scheme;
-      osSettings();
-      store.set("kuutti.preference.look", look);
-      await show();
-      expect(textOf("look")).toBe(look);
-      expect(rootClass().split(" ")).toContain(set);
-      expect(
-        rootClass()
-          .split(" ")
-          .filter((name) => name.startsWith("look-")),
-      ).toEqual([set]);
-    },
-  );
-
-  it("keeps today's style for a stored one it does not know", async () => {
+    ["light", "look-kumpa"],
+    ["dark", "look-kumpa-dark"],
+  ] as const)("puts Kumpa's %s set, and no other, on the root view", async (scheme, set) => {
+    mockColorScheme = scheme;
     osSettings();
-    store.set("kuutti.preference.look", "memphis");
     await show();
-    expect(textOf("look")).toBe("today");
-    expect(rootClass()).not.toMatch(/look-/);
+    expect(looks()).toEqual([set]);
   });
 
-  it("lets high contrast win over a style's colours, and takes its glass and backdrop away", async () => {
-    osSettings({ darker: true });
+  it("draws Kumpa on a phone that kept a style of the removed picker", async () => {
+    osSettings();
     store.set("kuutti.preference.look", "glass");
     await show();
-    expect(textOf("look")).toBe("glass");
+    expect(looks()).toEqual(["look-kumpa"]);
+  });
+
+  it("lets high contrast win over Kumpa's colours, and gives them back with it off", async () => {
+    osSettings({ darker: true });
+    await show();
     expect(rootClass()).toMatch(/\bhigh-contrast\b/);
-    expect(rootClass()).not.toMatch(/look-/);
-    expect(JSON.parse(textOf("traits"))).toMatchObject({
-      pill: true,
-      glass: false,
-      headline: "italic",
-      backdrop: "none",
-    });
+    expect(looks()).toEqual([]);
     await fireEvent.press(screen.getByLabelText("contrast off"));
-    expect(rootClass().split(" ")).toContain("look-glass");
-    expect(JSON.parse(textOf("traits"))).toMatchObject({ glass: true, backdrop: "bubbles" });
+    expect(looks()).toEqual(["look-kumpa"]);
+    expect(rootClass()).not.toMatch(/high-contrast/);
   });
 
   it("fades a change of appearance in, briefly", async () => {
@@ -359,13 +301,14 @@ describe("ThemeProvider on the web preview", () => {
     expect(mockSetColorScheme).toHaveBeenLastCalledWith("dark");
   });
 
-  it("puts the high-contrast set on the body too, where portalled dialogs live, and takes it off again", async () => {
+  it("puts the root view's set on the body too, where portalled dialogs live, one at a time", async () => {
     osSettings();
     const view = await show();
-    expect(classList.add).not.toHaveBeenCalled();
+    expect(classList.add.mock.calls).toEqual([["look-kumpa"]]);
     await fireEvent.press(screen.getByLabelText("contrast on"));
-    expect(classList.add).toHaveBeenCalledWith("high-contrast");
+    expect(classList.remove).toHaveBeenLastCalledWith("look-kumpa");
+    expect(classList.add).toHaveBeenLastCalledWith("high-contrast");
     await view.unmount();
-    expect(classList.remove).toHaveBeenCalledWith("high-contrast");
+    expect(classList.remove).toHaveBeenLastCalledWith("high-contrast");
   });
 });

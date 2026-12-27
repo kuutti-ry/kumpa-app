@@ -1,7 +1,16 @@
 import type { HiddenField, HomeSummary, ProfileUpdate } from "@kuutti/schema";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import { saveSession } from "@/lib/session";
-import { changesOf, EMPTY_PROFILE, useProfile, withChanges, withField } from "./useProfile";
+import {
+  changesOf,
+  EMPTY_PROFILE,
+  fillingOf,
+  type ProfileChanges,
+  saveWhereMissing,
+  useProfile,
+  withChanges,
+  withField,
+} from "./useProfile";
 
 // The profile as a draft (#47): what the API stored, what is typed since, the
 // save that trims and leaves unanswered prompts out, and what a failed read or
@@ -528,5 +537,156 @@ describe("withField", () => {
     withField(fields, "smoking", undefined);
     withField(fields, "drinking", "socially");
     expect(fields).toEqual({ height: 180, smoking: "no" });
+  });
+});
+
+describe("fillingOf: what was answered before an account, only where the document has nothing (#863)", () => {
+  const empty = (over: Partial<ProfileUpdate> = {}): ProfileUpdate => ({
+    ...EMPTY_PROFILE,
+    ...over,
+  });
+  const PROMPT = { key: "sunday", answer: "A long breakfast." } as const;
+
+  it("takes everything on a document that has nothing", () => {
+    const changes = {
+      displayName: "Aino",
+      bio: "Long walks.",
+      prompts: [PROMPT],
+      fields: { intent: "casual", height: 170 },
+      hidden: { height: true },
+    } as ProfileChanges;
+    expect(fillingOf(empty(), changes)).toEqual({ ...changes, bioPreset: null });
+  });
+
+  it("takes nothing where the document has it all, and nothing where nothing was answered", () => {
+    const changes = {
+      displayName: "Other",
+      bio: "Other words.",
+      prompts: [{ key: "hidden_talent", answer: "Whistling." }],
+      fields: { intent: "casual", height: 190 },
+      hidden: { height: true },
+    } as ProfileChanges;
+    expect(fillingOf(DOCUMENT, changes)).toEqual({});
+    expect(fillingOf(empty(), {})).toEqual({});
+  });
+
+  it.each([
+    ["none", "", { displayName: "Aino" }],
+    ["blanks", "  ", { displayName: "Aino" }],
+    ["one", "Helmi", {}],
+  ])("takes the name where the document has %s", (_what, displayName, filling) => {
+    expect(fillingOf(empty({ displayName }), { displayName: "Aino" })).toEqual(filling);
+  });
+
+  it.each([
+    ["a bio on neither", {}, { bio: "Mine." }, { bio: "Mine.", bioPreset: null }],
+    [
+      "a ready line on neither",
+      {},
+      { bioPreset: "photos_speak" },
+      { bio: null, bioPreset: "photos_speak" },
+    ],
+    [
+      "the bio of the two given: the API takes one",
+      {},
+      { bio: "Mine.", bioPreset: "photos_speak" },
+      { bio: "Mine.", bioPreset: null },
+    ],
+    ["nothing over a bio", { bio: "Stored." }, { bioPreset: "photos_speak" }, {}],
+    ["nothing over a ready line", { bioPreset: "ask_me_instead" }, { bio: "Mine." }, {}],
+    ["nothing where both were left empty", {}, { bio: null, bioPreset: null }, {}],
+  ] as [string, Partial<ProfileUpdate>, ProfileChanges, ProfileChanges][])(
+    "takes %s",
+    (_what, stored, changes, filling) => {
+      expect(fillingOf(empty(stored), changes)).toEqual(filling);
+    },
+  );
+
+  it("takes the questions only whole: given some, and the document has none", () => {
+    expect(fillingOf(empty(), { prompts: [PROMPT] })).toEqual({ prompts: [PROMPT] });
+    expect(fillingOf(empty(), { prompts: [] })).toEqual({});
+    expect(
+      fillingOf(empty({ prompts: [{ key: "hidden_talent", answer: "Whistling." }] }), {
+        prompts: [PROMPT],
+      }),
+    ).toEqual({});
+  });
+
+  it("takes each field on its own, beside the ones that are answered", () => {
+    const stored = empty({ fields: { height: 170 } });
+    expect(
+      fillingOf(stored, { fields: { height: 190, smoking: "never", drinking: undefined } }),
+    ).toEqual({ fields: { smoking: "never" } });
+  });
+
+  it.each([
+    ["with its answer", {}, { smoking: "never" }, { smoking: true }, { smoking: true }],
+    [
+      "not where the document has the answer",
+      { smoking: "vaping" },
+      { smoking: "never" },
+      { smoking: true },
+      undefined,
+    ],
+    ["not without an answer", {}, {}, { smoking: true }, undefined],
+    ["not where it is shown", {}, { smoking: "never" }, { smoking: false }, undefined],
+  ] as [
+    string,
+    ProfileUpdate["fields"],
+    ProfileUpdate["fields"],
+    ProfileChanges["hidden"],
+    unknown,
+  ][])("takes not on my card %s", (_what, fields, answered, hidden, expected) => {
+    expect(fillingOf(empty({ fields }), { fields: answered, hidden }).hidden).toEqual(expected);
+  });
+
+  it("takes a guild with its schools, and not onto schools the document names itself (#677)", () => {
+    const fields = {
+      university: ["aalto"],
+      guild: ["aalto_fyysikkokilta"],
+    } as ProfileUpdate["fields"];
+    expect(fillingOf(empty(), { fields })).toEqual({ fields });
+    const stored = empty({ fields: { university: ["hanken"] } });
+    expect(fillingOf(stored, { fields, hidden: { guild: true } })).toEqual({});
+  });
+});
+
+describe("saveWhereMissing (#863)", () => {
+  const changes = {
+    displayName: "Other",
+    fields: { height: 190, smoking: "never" },
+    hidden: { smoking: true },
+  } as ProfileChanges;
+
+  it("fills the stored document as it is when the save goes, and keeps what it says", async () => {
+    const saved = serve(
+      [() => json(stored({ ...DOCUMENT, hiddenFields: ["height"] }))],
+      [() => json(stored(DOCUMENT))],
+    );
+    await act(async () => {
+      await saveWhereMissing(changes);
+    });
+    expect(saved).toEqual([
+      {
+        ...DOCUMENT,
+        fields: { intent: "long_term", height: 170, smoking: "never" },
+        hiddenFields: ["height", "smoking"],
+      },
+    ]);
+  });
+
+  it("writes the answers alone where nothing is stored yet", async () => {
+    const saved = serve([() => json(stored(null))], [() => json(stored(DOCUMENT))]);
+    await act(async () => {
+      await saveWhereMissing(changes);
+    });
+    expect(saved).toEqual([
+      {
+        ...EMPTY_PROFILE,
+        displayName: "Other",
+        fields: { height: 190, smoking: "never" },
+        hiddenFields: ["smoking"],
+      },
+    ]);
   });
 });

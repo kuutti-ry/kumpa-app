@@ -528,7 +528,7 @@ describe("SignInScreen on a phone never turned", () => {
   it("draws no lock on the terms' screen or the questions: the first screen and the bank's carry it", async () => {
     await renderWithTheme(<SignInScreen />);
     await press("Get started");
-    expect(await screen.findByText("Step 1 of 4")).toBeTruthy();
+    expect(await screen.findByText("Step 1 of 8")).toBeTruthy();
     expect(screen.queryByRole("button", { name: LOCK })).toBeNull();
   });
 });

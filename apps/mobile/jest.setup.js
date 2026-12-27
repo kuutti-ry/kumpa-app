@@ -204,19 +204,28 @@ jest.mock("expo-router", () => {
   };
 });
 
-// The phone's photo picker and the image manipulator are native (#48). The
-// picker cancels unless a test says otherwise; the manipulator "resizes" by
-// returning the requested size and a new uri, so a test can see the picture
-// went through the pre-resize before the upload.
-// The export's hand-over (#237): files written to a fake cache, a picker a
-// test can resolve or cancel. What a test needs to see is on __files.
+// The export's hand-over (#237) and the photos held before the bank (#863):
+// files written to a fake cache, folders made and removed with what lies in
+// them, a picker a test can resolve or cancel. What a test needs to see is on
+// __files. As on both phones, a folder's uri ends with a slash and a file's
+// never does, a removal of what is not there throws, and nothing is copied
+// into a folder nobody made. The source of a copy is not asked for: a test
+// may hand on a picture that it never put there.
 jest.mock("expo-file-system", () => {
   const files = new Map();
-  const joined = (parts) =>
-    parts.map((part) => (typeof part === "string" ? part : part.uri)).join("/");
+  const folders = new Set(["file:///cache/", "content://picked/"]);
+  const join = (parts) =>
+    parts
+      .map((part) => (typeof part === "string" ? part : part.uri))
+      .map((part, at) => (at < parts.length - 1 ? part.replace(/\/$/, "") : part))
+      .join("/");
+  const folderOf = (uri) => uri.slice(0, uri.lastIndexOf("/") + 1);
   class File {
     constructor(...parts) {
-      this.uri = joined(parts);
+      this.uri = join(parts).replace(/\/$/, "");
+    }
+    get exists() {
+      return files.has(this.uri);
     }
     get name() {
       return this.uri.split("/").pop();
@@ -224,30 +233,47 @@ jest.mock("expo-file-system", () => {
     write(content) {
       files.set(this.uri, content);
     }
+    async copy(to) {
+      if (!folders.has(folderOf(to.uri))) throw new Error("the folder does not exist");
+      if (files.has(to.uri)) throw new Error("the file is there already");
+      files.set(to.uri, files.get(this.uri) ?? `copy of ${this.uri}`);
+    }
     delete() {
-      // As on the phone, a file that is not there cannot be deleted.
-      if (!files.delete(this.uri)) throw new Error("path does not exist");
+      if (!files.delete(this.uri)) throw new Error("the file does not exist");
     }
   }
   class Directory {
     constructor(...parts) {
-      this.uri = joined(parts);
+      this.uri = `${join(parts).replace(/\/$/, "")}/`;
     }
     get exists() {
-      return this.list().length > 0;
+      // A file a test puts there stands for its folder too, as the picker's copies do.
+      return folders.has(this.uri) || this.list().length > 0;
     }
     list() {
       return [...files.keys()]
-        .filter((uri) => uri.startsWith(`${this.uri}/`))
+        .filter((uri) => uri.startsWith(this.uri))
         .map((uri) => new File(uri));
+    }
+    create({ idempotent = false } = {}) {
+      if (this.exists && !idempotent) throw new Error("the folder is there already");
+      folders.add(this.uri);
     }
     createFile(name) {
       return new File(this, name);
+    }
+    delete() {
+      if (!folders.delete(this.uri)) throw new Error("the folder does not exist");
+      for (const uri of [...files.keys()]) if (uri.startsWith(this.uri)) files.delete(uri);
     }
   }
   Directory.pickDirectoryAsync = jest.fn(async () => new Directory("content://picked"));
   return { Directory, File, Paths: { cache: new Directory("file:///cache") }, __files: files };
 });
+// The phone's photo picker and the image manipulator are native (#48). The
+// picker cancels unless a test says otherwise; the manipulator "resizes" by
+// returning the requested size and a new uri, so a test can see the picture
+// went through the pre-resize before the upload.
 jest.mock("expo-image-picker", () => ({
   launchImageLibraryAsync: jest.fn(async () => ({ canceled: true, assets: null })),
 }));
@@ -278,11 +304,3 @@ jest.mock("expo-image-manipulator", () => {
     SaveFormat: { JPEG: "jpeg", PNG: "png", WEBP: "webp" },
   };
 });
-
-// The suite was written for today's look and renders in it. Kumpa, the look a
-// phone starts in since the HS design (20/11/2026), has its own tests, which
-// ask for it through the real module (`jest.requireActual`).
-jest.mock("./src/theme/looks", () => ({
-  ...jest.requireActual("./src/theme/looks"),
-  DEFAULT_LOOK: "today",
-}));

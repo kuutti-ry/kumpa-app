@@ -111,6 +111,55 @@ export const saveChanges = (changes: ProfileChanges) =>
   saveProfile((stored) => withChanges(stored ? toUpdate(stored) : EMPTY_PROFILE, changes));
 
 /**
+ * Of the changes, those that fill what the document lacks, each on its own: a
+ * name where there is none, an answer to a field that has none, the words
+ * about oneself and the questions where the document has neither. An answer's
+ * "not on my card" goes with the answer, and a guild only with the schools it
+ * is of (#677). What the document has stays as it is.
+ */
+export function fillingOf(document: ProfileUpdate, changes: ProfileChanges): ProfileChanges {
+  const filling: ProfileChanges = {};
+  if (changes.displayName !== undefined && document.displayName.trim() === "") {
+    filling.displayName = changes.displayName;
+  }
+  const words = changes.bio ?? changes.bioPreset;
+  if (words != null && document.bio == null && document.bioPreset == null) {
+    filling.bio = changes.bio ?? null;
+    filling.bioPreset = changes.bio == null ? (changes.bioPreset ?? null) : null;
+  }
+  if (
+    changes.prompts !== undefined &&
+    changes.prompts.length > 0 &&
+    document.prompts.length === 0
+  ) {
+    filling.prompts = changes.prompts;
+  }
+  const has = document.fields as Record<string, unknown>;
+  const fields: Record<string, unknown> = {};
+  const hidden: Record<string, boolean> = {};
+  for (const [key, value] of Object.entries(changes.fields ?? {})) {
+    if (value === undefined || has[key] !== undefined) continue;
+    if (key === "guild" && has.university !== undefined) continue;
+    fields[key] = value;
+    if (changes.hidden?.[key]) hidden[key] = true;
+  }
+  if (Object.keys(fields).length > 0) filling.fields = fields;
+  if (Object.keys(hidden).length > 0) filling.hidden = hidden;
+  return filling;
+}
+
+/**
+ * Saves what was answered before there was an account (#863, ADR-010 §23),
+ * only where the document as stored when the save goes has nothing: somebody
+ * who has an account and walked the questions anyway keeps what it says.
+ */
+export const saveWhereMissing = (changes: ProfileChanges) =>
+  saveProfile((stored) => {
+    const document = stored ? toUpdate(stored) : EMPTY_PROFILE;
+    return withChanges(document, fillingOf(document, changes));
+  });
+
+/**
  * The person's profile as a draft they edit (#47): the API stores the
  * document, answers it back with what is still missing, and the screen shows
  * both. A save sends what the draft changed, put on the document as stored

@@ -81,7 +81,7 @@ flowchart TB
 
 ### Steps
 
-1. The person likes someone in [People](queue.md) who has already liked them, or does so on a card opened from the Later list: it's a match. The screen says "Well, hello!", with "Say hello" and "Back to people" ("Back to Later list" on a card opened from it); in today's look, chosen on the tech screen, "It's a match", with "Go to the conversation".
+1. The person likes someone in [People](queue.md) who has already liked them, or does so on a card opened from the Later list: it's a match. The screen says "Well, hello!", with "Say hello" and "Back to people" ("Back to Later list" on a card opened from it).
 2. In the same moment the API opens a new conversation for the two, with nothing said in it yet, so it is both people's turn. The part of the card each like named, if any ([People](queue.md), part 2), goes with it. A conversation of the same two left archived from an earlier match ends then, as an end does, with what either shared there (part 4): a pair has one conversation they can write in.
 3. After the like's answer, the API pushes the other person, the one whose earlier like the match met: "You have a new match", never saying with whom, whether or not they have the app open, if their Matches switch is on, it is not the quiet hours, and a phone of theirs is signed in and lets Kuutti notify ([Notifications](notifications.md)). The person who just liked is pushed nothing: they saw the match.
 4. The other person finds the conversation at their next look at Conversations, under Your turn, with no line under the name; a tap on the push opens Conversations. Nothing else tells them: there is no notice in the app.
@@ -293,4 +293,5 @@ flowchart TB
 - 2026-11-20 (#411): in the Kumpa look, the one a phone starts in, a match says "Well, hello!" and its way to the conversation is "Say hello".
 - 2026-11-26 (#463): a conversation shows above its first message the part of each other's card the two likes named, a photo with a small copy of it.
 - 2026-12-25 (#55): the sharing dialog warns that the other person may save a contact before sharing stops.
+- 2026-12-26 (#861): a match always says "Well, hello!"; the older "It's a match" went with the look it belonged to.
 - 2026-12-27 (#884): the app deletes its own copy of an attached photo once it is sent, refused for the picture itself, taken off or left behind; the phone kept it for weeks.

@@ -1,6 +1,7 @@
 import { type Queryable, transaction } from "@kuutti/db";
 import { CONSENT_VERSIONS } from "@kuutti/i18n";
 import {
+  contactDetailsIn,
   PROFILE_FIELD_KEYS,
   PROFILE_FIELDS,
   type ProfileDocument,
@@ -18,7 +19,6 @@ import {
   type SpecialCategoryConsent,
 } from "./card.ts";
 import * as repo from "./repo.ts";
-import { contactDetailsIn } from "./text.ts";
 
 /**
  * The consent_version of the special-category wording as built

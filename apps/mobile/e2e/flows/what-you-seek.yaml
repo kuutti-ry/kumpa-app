@@ -7,8 +7,11 @@
 # screens under it do not say it again, but for what one is here for. Beside the
 # deal-breakers' heading how many are in use, and the app's one (i), which opens
 # what they ask of a person (#581). Ritva seeks men aged 60 to 72 for something
-# long-term, and she is this flow's alone; it ends as it began. A run that stops
-# half-way leaves a change: `pnpm demo:reset` puts her back.
+# long-term, and she is this flow's alone; it ends as it began. The ages are one
+# track with two knobs, and a minus and a plus on a phone that shows the photo
+# descriptions (#861): the flow turns that switch on for them and off again. A
+# run that stops half-way leaves a change: `pnpm demo:reset` puts her back, and
+# the switch, if it stopped there, is Settings' Photo descriptions.
 appId: fi.kumpa
 name: What you seek lists whom, the ages, why and the deal-breakers, and each change is kept by going back
 ---
@@ -90,13 +93,67 @@ name: What you seek lists whom, the ages, why and the deal-breakers, and each ch
     timeout: 15000
 - waitForAnimationToEnd
 
-# The ages: a year at a time, kept by going back, with no line over them: the
-# buttons stop at the bounds themselves.
+# The ages: one track with two knobs, the range written over it, and no minus
+# or plus (#861). Maestro reads the range as drawn on Android and as said on
+# iOS. What a drag does is onboarding.yaml's and age-window-bounds.yaml's.
 - tapOn: "(What age range\\?|Minkä ikäisiä\\?|Vilka åldrar\\?)(, .*)?"
 - extendedWaitUntil:
-    visible: "60"
+    visible: "60 – 72|60 to 72 years|60–72 vuotta|60 till 72 år"
     timeout: 15000
+- assertVisible: "(Youngest|Nuorin|Lägsta ålder)(, \\d+)?"
+- assertVisible: "(Oldest|Vanhin|Högsta ålder)(, \\d+)?"
+- assertNotVisible: "Youngest, one year older|Nuorin, vuotta vanhempi|Höj den lägsta åldern med ett år"
+- waitForAnimationToEnd
+- tapOn: "Back to what you seek|Takaisin siihen, mitä etsit|Tillbaka till vad du söker"
+- extendedWaitUntil:
+    visible: "Your choices affect who you see and who sees you\\..*|Nämä toimivat molempiin suuntiin: ne ratkaisevat, keitä näet ja ketkä näkevät sinut\\..*|Dina svar avgör vilka du ser och vilka som ser dig\\..*"
+    timeout: 15000
+- waitForAnimationToEnd
+
+# With the photo descriptions shown under the photos, a setting of this phone
+# (#296), the ages are a minus and a plus each instead (#861): a year at a
+# time, kept by going back, with no line over them, the buttons stopping at
+# the bounds themselves. The switch is left as it was found, off.
+- openLink: fi.kumpa://settings
+- extendedWaitUntil:
+    visible: "Settings|Asetukset|Inställningar"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Appearance and language|Ulkoasu ja kieli|Utseende och språk"
+    direction: UP
+    timeout: 30000
+- runFlow:
+    file: ../common/open-settings-row.yaml
+    env:
+      ROW: "(Photo descriptions|Kuvien kuvaukset|Bildbeskrivningar)(, .*)?"
+      INSIDE: "Show under photos|Näytä kuvien alla|Visa under fotona"
+# A switch's text, to Maestro, is its value ("0" off, "1" on), right of its words.
+- assertVisible:
+    text: "0|(Show under photos|Näytä kuvien alla|Visa under fotona), off"
+    rightOf: "Show under photos|Näytä kuvien alla|Visa under fotona"
+- tapOn: "Show under photos|Näytä kuvien alla|Visa under fotona"
+- extendedWaitUntil:
+    visible:
+      text: "1|(Show under photos|Näytä kuvien alla|Visa under fotona), on"
+      rightOf: "Show under photos|Näytä kuvien alla|Visa under fotona"
+    timeout: 15000
+- runFlow:
+    file: ../common/close-settings-row.yaml
+    env:
+      ROW: "(Photo descriptions|Kuvien kuvaukset|Bildbeskrivningar)(, .*)?"
+      INSIDE: "Show under photos|Näytä kuvien alla|Visa under fotona"
+- openLink: fi.kumpa://profile/seek
+- extendedWaitUntil:
+    visible: "Your choices affect who you see and who sees you\\..*|Nämä toimivat molempiin suuntiin: ne ratkaisevat, keitä näet ja ketkä näkevät sinut\\..*|Dina svar avgör vilka du ser och vilka som ser dig\\..*"
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: "(What age range\\?|Minkä ikäisiä\\?|Vilka åldrar\\?)(, .*)?"
+- extendedWaitUntil:
+    visible: "Youngest, one year older|Nuorin, vuotta vanhempi|Höj den lägsta åldern med ett år"
+    timeout: 15000
+- assertVisible: "60"
 - assertVisible: "72"
+- assertNotVisible: "60 – 72|60 to 72 years|60–72 vuotta|60 till 72 år"
 - waitForAnimationToEnd
 - tapOn: "Youngest, one year older|Nuorin, vuotta vanhempi|Höj den lägsta åldern med ett år"
 - assertVisible: "61"
@@ -117,18 +174,35 @@ name: What you seek lists whom, the ages, why and the deal-breakers, and each ch
     visible: "Your choices affect who you see and who sees you\\..*|Nämä toimivat molempiin suuntiin: ne ratkaisevat, keitä näet ja ketkä näkevät sinut\\..*|Dina svar avgör vilka du ser och vilka som ser dig\\..*"
     timeout: 15000
 - waitForAnimationToEnd
-
-# What she is here for: its own screen, which says beside the answer what the
-# answer does, and where a second press clears nothing.
-- tapOn: "(What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?)(, .*)?"
+- openLink: fi.kumpa://settings
 - extendedWaitUntil:
-    visible: "Only people looking for the same thing will see your card\\.|Sinut näkevät vain ne, jotka etsivät samaa kuin sinä\\.|Du syns bara för personer som söker samma sak som du\\."
+    visible: "Settings|Asetukset|Inställningar"
     timeout: 15000
-- waitForAnimationToEnd
-- assertVisible: "✓ Something long-term|✓ Jotain pitkäaikaista|✓ Något långvarigt"
-- tapOn: "✓ Something long-term|✓ Jotain pitkäaikaista|✓ Något långvarigt"
-- assertVisible: "✓ Something long-term|✓ Jotain pitkäaikaista|✓ Något långvarigt"
-- tapOn: "Back to what you seek|Takaisin siihen, mitä etsit|Tillbaka till vad du söker"
+- scrollUntilVisible:
+    element: "Appearance and language|Ulkoasu ja kieli|Utseende och språk"
+    direction: UP
+    timeout: 30000
+- runFlow:
+    file: ../common/open-settings-row.yaml
+    env:
+      ROW: "(Photo descriptions|Kuvien kuvaukset|Bildbeskrivningar)(, .*)?"
+      INSIDE: "Show under photos|Näytä kuvien alla|Visa under fotona"
+# A switch's text, to Maestro, is its value ("0" off, "1" on), right of its words.
+- assertVisible:
+    text: "1|(Show under photos|Näytä kuvien alla|Visa under fotona), on"
+    rightOf: "Show under photos|Näytä kuvien alla|Visa under fotona"
+- tapOn: "Show under photos|Näytä kuvien alla|Visa under fotona"
+- extendedWaitUntil:
+    visible:
+      text: "0|(Show under photos|Näytä kuvien alla|Visa under fotona), off"
+      rightOf: "Show under photos|Näytä kuvien alla|Visa under fotona"
+    timeout: 15000
+- runFlow:
+    file: ../common/close-settings-row.yaml
+    env:
+      ROW: "(Photo descriptions|Kuvien kuvaukset|Bildbeskrivningar)(, .*)?"
+      INSIDE: "Show under photos|Näytä kuvien alla|Visa under fotona"
+- openLink: fi.kumpa://profile/seek
 - extendedWaitUntil:
     visible: "Your choices affect who you see and who sees you\\..*|Nämä toimivat molempiin suuntiin: ne ratkaisevat, keitä näet ja ketkä näkevät sinut\\..*|Dina svar avgör vilka du ser och vilka som ser dig\\..*"
     timeout: 15000
@@ -155,8 +229,9 @@ name: What you seek lists whom, the ages, why and the deal-breakers, and each ch
     timeout: 15000
 - waitForAnimationToEnd
 
-# One answer, one door: the profile's own section no longer asks it.
-- tapOn: "Back|Takaisin|Tillbaka"
+# One answer, one door: the profile's own section no longer asks it. By its
+# link, since Back from this list now leads to Settings, where the flow came from.
+- openLink: fi.kumpa://profile
 - extendedWaitUntil:
     visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
     timeout: 15000

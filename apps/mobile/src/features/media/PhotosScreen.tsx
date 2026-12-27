@@ -12,7 +12,6 @@ import Trash from "lucide-react-native/icons/trash";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Backdrop } from "@/components/backdrop";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { sayAloud } from "@/components/Notice";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -23,10 +22,8 @@ import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
 import { usePhotoDescriptionText } from "@/lib/photo-descriptions";
-import { cn } from "@/lib/utils";
 import { MINIMUM_TARGET } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
-import { useLookTraits } from "@/theme/ThemeProvider";
 import { useMotionDuration } from "@/theme/useReducedMotion";
 import { CaptionDialog } from "./CaptionDialog";
 import { captionKey } from "./captions";
@@ -121,11 +118,6 @@ export function PhotosScreen({
   step?: { reading: boolean; onContinue: () => void };
 }) {
   const { t } = useT();
-  // The pill styles (Kumpa, the look every phone starts in, and the tech
-  // screen's Organic Pop, Glass and Bold Contrast): rounder tiles, the main
-  // photo's word as a tag of the accent colour and Add a photo as a soft
-  // button, as Sini's photo step.
-  const pop = useLookTraits().pill;
   const router = useRouter();
   const tap = useHapticTap();
   const photos = usePhotos();
@@ -186,7 +178,6 @@ export function PhotosScreen({
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <Backdrop />
       {!step && <ScreenHeader title={t("photos.title")} backLabel={t("photos.back")} />}
       <ScrollView
         contentContainerClassName="flex-grow gap-4 p-6"
@@ -250,7 +241,7 @@ export function PhotosScreen({
                       accessibilityLabel={t("photos.open", { position: index + 1 })}
                       accessibilityActions={tileActions}
                       onAccessibilityAction={(event) => act(photo, event.nativeEvent.actionName)}
-                      className={cn("overflow-hidden bg-muted", pop ? "rounded-3xl" : "rounded-lg")}
+                      className="overflow-hidden rounded-3xl bg-muted"
                       style={MINIMUM_TARGET}
                       onPress={() => {
                         tap();
@@ -313,16 +304,14 @@ export function PhotosScreen({
                     </Pressable>
                     {(photo.id === mainId || photo.state !== "approved" || words !== null) && (
                       <View className="gap-0.5">
-                        {photo.id === mainId &&
-                          (pop ? (
-                            <View className="self-start rounded-full bg-accent px-2.5 py-0.5">
-                              <Text variant="small" className="text-accent-foreground">
-                                {t("photos.main")}
-                              </Text>
-                            </View>
-                          ) : (
-                            <Text variant="small">{t("photos.main")}</Text>
-                          ))}
+                        {photo.id === mainId && (
+                          // The main photo's word as a tag of the accent colour.
+                          <View className="self-start rounded-full bg-accent px-2.5 py-0.5">
+                            <Text variant="small" className="text-accent-foreground">
+                              {t("photos.main")}
+                            </Text>
+                          </View>
+                        )}
                         {inReview(photo.state) && (
                           <View className="flex-row items-center gap-1">
                             <Icon as={Hourglass} size={16} />
@@ -397,14 +386,14 @@ export function PhotosScreen({
         {atMax && <Text variant="muted">{count}</Text>}
         <Button
           accessibilityLabel={t("photos.add")}
-          variant={pop ? "secondary" : "default"}
+          variant="secondary"
           disabled={busy || atMax || photos.status !== "ready"}
           onPress={() => {
             tap();
             void photos.add();
           }}
         >
-          {pop && <Icon as={Plus} />}
+          <Icon as={Plus} />
           <Text>{t("photos.add")}</Text>
         </Button>
         {step ? (

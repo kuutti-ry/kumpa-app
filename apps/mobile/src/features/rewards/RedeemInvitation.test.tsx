@@ -66,6 +66,11 @@ beforeEach(async () => {
 afterEach(() => jest.restoreAllMocks());
 
 describe("RedeemInvitation", () => {
+  it("shows the shape of a code in the empty box (#863)", async () => {
+    await renderWithTheme(<RedeemInvitation onRedeemed={jest.fn()} />);
+    expect(field().props.placeholder).toBe("XXXXX-XXXXX");
+  });
+
   it.each([
     ["nothing typed", "", true],
     ["nine characters", "ABCDE-FGHJ", true],
