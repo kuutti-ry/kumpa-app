@@ -1,5 +1,8 @@
 import { CONSENT_VERSIONS } from "@kuutti/i18n";
+import { waitFor } from "@testing-library/react-native";
 import * as SecureStore from "expo-secure-store";
+import { clearSession, saveSession } from "@/lib/session";
+import { deferred } from "@/test/deferred";
 import {
   type Agreements,
   agreedOnThisPhone,
@@ -68,12 +71,23 @@ const networkDown = () => {
 const answers: Agreements = { terms: TERMS, privacy: PRIVACY, locale: "sv" };
 const later: Agreements = { ...answers, locale: "fi" };
 
+const token = (seed: string) => (seed + "x".repeat(43)).slice(0, 43);
+/** A session of the person `who`, a or b. */
+const sessionOf = (who: "a" | "b") => ({
+  sessionId: `6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4${who}`,
+  accessToken: token(who),
+  accessExpiresAt: "2030-01-01T00:15:00.000Z",
+  refreshToken: `${token("family")}.${token("refresh")}`,
+  refreshExpiresAt: "2030-04-01T00:00:00.000Z",
+});
+
 beforeEach(() => {
   dropAgreements();
   store.delete(AGREED);
   routes.length = 0;
 });
-afterEach(() => {
+afterEach(async () => {
+  await clearSession();
   jest.restoreAllMocks();
   expect(routes.filter((route) => route !== "POST /consents")).toEqual([]);
 });
@@ -311,4 +325,30 @@ describe("giveAgreements", () => {
     expect(posted.map((p) => p.kind)).toEqual(["terms", "privacy"]);
     expect(store.has(AGREED)).toBe(false);
   });
+
+  it.each<[string, () => Promise<void>]>([
+    ["nobody", () => clearSession()],
+    ["somebody else", () => saveSession(sessionOf("b"))],
+  ])(
+    "gives no privacy summary when the terms are answered with %s signed in (#880)",
+    async (_, change) => {
+      await saveSession(sessionOf("a"));
+      const answer = deferred<Response>();
+      const posted = serve();
+      const serving = globalThis.fetch;
+      globalThis.fetch = (async (input: Request) => {
+        await serving(input);
+        return answer.promise;
+      }) as typeof fetch;
+      const given = expect(giveAgreements(answers)).rejects.toMatchObject({
+        code: "session_revoked",
+      });
+      await waitFor(() => expect(posted).toHaveLength(1));
+      await change();
+      answer.resolve(consents());
+      await given;
+      expect(posted.map((p) => p.kind)).toEqual(["terms"]);
+      expect(store.has(AGREED)).toBe(false);
+    },
+  );
 });

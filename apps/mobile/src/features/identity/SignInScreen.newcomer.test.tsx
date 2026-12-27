@@ -1198,6 +1198,118 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
     expect(store.has(HELD)).toBe(false);
   });
 
+  // A request on a phone has no time limit, and each takes the session of the
+  // moment it is sent: one that hung past a sign-out let the rest of one
+  // person's answers go to whoever signed in next (#880).
+  describe("the saves of a sign-in whose session ended under them", () => {
+    const NEXT = {
+      ...tokens,
+      sessionId: "0b7c9d1e-2f3a-4b5c-8d6e-7f8091a2b3c4",
+      accessToken: token("next"),
+    };
+    /** The API as `serve` has it, its first answer to `line` held until `go`. */
+    function holdTheAnswerTo(line: string) {
+      const turn = deferred<void>();
+      const serving = fetchMock.getMockImplementation() as (input: Request) => Promise<Response>;
+      let before = true;
+      fetchMock.mockImplementation(async (input) => {
+        const copy = (input as Request).clone();
+        const answer = await serving(input as Request);
+        const path = new URL(copy.url).pathname;
+        const kind = path === "/consents" ? ` ${(await copy.json()).kind}` : "";
+        if (before && `${copy.method} ${path}${kind}` === line) {
+          before = false;
+          await turn.promise;
+        }
+        return answer;
+      });
+      return () => act(async () => turn.resolve());
+    }
+    const LINES = ["POST /consents terms", "POST /consents privacy", ...SAVED];
+    /** A newcomer's code exchanged, the API silent at `line`. */
+    async function signingIn(line: string) {
+      const { calls } = serve();
+      const go = holdTheAnswerTo(line);
+      await answeredInThisRun();
+      const view = await renderWithTheme(<SignInScreen />);
+      await press("Continue where you left off");
+      await toTheBrowser();
+      await view.rerender(underProviders(<SignInScreen code={CODE} />));
+      await waitFor(() => expect(calls.at(-1)?.line).toBe(line));
+      return { calls, go };
+    }
+
+    it("What a sign-in still had to save reaches nobody who signs in after it", async () => {
+      const { calls, go } = await signingIn("POST /consents terms");
+      await act(async () => {
+        await clearSession();
+        await saveSession(NEXT);
+      });
+      await go();
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      expect(calls.map((call) => call.line)).toEqual([
+        "POST /auth/exchange",
+        "POST /consents terms",
+      ]);
+    });
+
+    // Not after the last of them, which nothing follows.
+    it.each(LINES.slice(1, -1).map((line, at) => [line, LINES.slice(0, at + 2)] as const))(
+      "sends nothing more when it was at %s",
+      async (line, sent) => {
+        const { calls, go } = await signingIn(line);
+        await act(async () => {
+          await clearSession();
+          await saveSession(NEXT);
+        });
+        await go();
+        await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+        expect(calls.map((call) => call.line)).toEqual(["POST /auth/exchange", ...sent]);
+      },
+    );
+
+    it("sends nothing at all when the keychain says what was held only after the change", async () => {
+      const { calls } = serve();
+      await answeredInThisRun();
+      const view = await renderWithTheme(<SignInScreen />);
+      await press("Continue where you left off");
+      await toTheBrowser();
+      const turn = deferred<void>();
+      const get = SecureStore.getItemAsync as jest.Mock;
+      const read = get.getMockImplementation() as (key: string) => Promise<string | null>;
+      let asked = false;
+      get.mockImplementation(async (key: string) => {
+        if (key === HELD) {
+          asked = true;
+          await turn.promise;
+        }
+        return read(key);
+      });
+      putBack.push(() => get.mockImplementation(read));
+      await view.rerender(underProviders(<SignInScreen code={CODE} />));
+      await waitFor(() => expect(asked).toBe(true));
+      await act(async () => {
+        await clearSession();
+        await saveSession(NEXT);
+      });
+      await act(async () => turn.resolve());
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      expect(calls.map((call) => call.line)).toEqual(["POST /auth/exchange"]);
+    });
+
+    it("takes its answers off the phone at once, and none of the next person's", async () => {
+      const { go } = await signingIn("POST /consents terms");
+      await waitFor(() => expect(store.has(HELD)).toBe(false));
+      await act(async () => {
+        await clearSession();
+        await holdAnswers({ name: "Iida" });
+      });
+      await go();
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      expect(held()).toMatchObject({ name: "Iida" });
+    });
+  });
+
   it("saves the word given after a non-binary gender with the name", async () => {
     const { calls } = serve();
     await answeredInThisRun({ gender: "non_binary", identityLabel: "agender" });

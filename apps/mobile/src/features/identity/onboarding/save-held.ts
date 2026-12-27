@@ -1,5 +1,6 @@
 import type { HomeSummary } from "@kuutti/schema";
 import { saveChanges, saveGender, saveHome, savePreferences } from "@/features/profile";
+import { sessionCheck } from "@/lib/api";
 import type { HeldAnswers } from "../held-answers";
 import { fetchOnboarding, giveConsent } from "./client";
 
@@ -11,15 +12,6 @@ export function takeSavedHome(): HomeSummary | null {
   const home = savedHome;
   savedHome = null;
   return home;
-}
-
-/** A save that may fail: what did not land, onboarding asks again. */
-async function tried<T>(save: () => Promise<T>): Promise<T | null> {
-  try {
-    return await save();
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -35,12 +27,24 @@ async function tried<T>(save: () => Promise<T>): Promise<T | null> {
  * leaves every answer to onboarding, after its welcome step. Each save stands
  * alone, and one that fails is left to onboarding, which asks what is still
  * missing. Never throws: the sign-in is done whatever this finds. Every
- * exchange comes through here, with nothing held too, so a home saved for the
- * last person on the phone is never shown to the next.
+ * exchange whose session lasts comes through here, with nothing held too, so a
+ * home saved for the last person on the phone is never shown to the next. The
+ * answers are one person's: once the session this began in is over, nothing more
+ * of them is sent, and what a late answer says is not kept either (#880).
  */
 export async function saveHeldAnswers(held: HeldAnswers | null): Promise<void> {
   savedHome = null;
   if (held === null) return;
+  const requireOwner = sessionCheck();
+  /** A save that may fail: what did not land, onboarding asks again. */
+  const tried = async <T>(save: () => Promise<T>): Promise<T | null> => {
+    try {
+      requireOwner();
+      return await save();
+    } catch {
+      return null;
+    }
+  };
   const status = await tried(fetchOnboarding);
   if (status === null) return;
   const { consents, currentVersions } = status;
@@ -75,6 +79,7 @@ export async function saveHeldAnswers(held: HeldAnswers | null): Promise<void> {
   }
   if (status.home === null && held.postalCode) {
     const postalCode = held.postalCode;
-    savedHome = await tried(() => saveHome({ postalCode }));
+    const home = await tried(() => saveHome({ postalCode }));
+    if (home) savedHome = home;
   }
 }

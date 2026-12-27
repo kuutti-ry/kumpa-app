@@ -104,6 +104,11 @@ Feature: Onboarding and consents
     Then the terms and the privacy notice, the name, the gender, the consent, whom they seek and the home are saved in the new account before the app goes home
     And the answers are gone from the phone
 
+  Scenario: What a sign-in still had to save reaches nobody who signs in after it
+    Given a newcomer whose code was exchanged and whose first save is still without an answer
+    When they are signed out, somebody else signs in on the phone and the answer comes
+    Then nothing more of theirs is sent
+
   Scenario: Answers held for another attempt are saved in nobody's account
     Given answers bound to one bank attempt
     When the code of another attempt is exchanged
