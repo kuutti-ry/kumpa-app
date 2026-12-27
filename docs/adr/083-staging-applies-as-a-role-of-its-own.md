@@ -1,6 +1,6 @@
 # ADR-083: Staging applies as a role of its own
 
-- Status: proposed (#25, on the maintainer's choice of 2026-12-25 in chat among the ways to close the path: a role limited to staging, with no click added; built as written here and applied nowhere yet: the bootstrap's applies and the variable, "Carrying it out" below, are his, and so is accepting it)
+- Status: proposed (#25, on the maintainer's choice of 2026-12-25 in chat among the ways to close the path: a role limited to staging, with no click added; built as written here and applied by him on 2026-12-25, "Carrying it out" below; accepting it is his)
 - Date: 2026-12-25
 - Follows: TD-4 (one vendor, one account), TD-19 (the parameter store and the instance role), ADR-001 (the CI roles and the permissions boundary, amended here), ADR-018 (staging holds invented people), ADR-025 (its Open list named this), ADR-043 §6 (whom staging may mail), ADR-049 (production is applied from a tag, behind a reviewer), ADR-066 and ADR-067 (what the plan role may not read), ADR-078 (the reboot alarm), CLAUDE.md rule 2; issue #25
 
@@ -86,4 +86,5 @@ Merged before step 1, `apply staging` goes red at the box's boundary, which does
 
 ## History
 
+- 2026-12-27 (#25): carried out. Steps 1 to 4 were the maintainer's on 2026-12-25. Step 5 passed on 2026-12-27: staging ran as its own role and was refused production's role and state ([run](https://github.com/kuutti-ry/kumpa-app/actions/runs/52071066362)), and the same check behind `prod`'s reviewer ran as `kuutti-ci-apply` ([run](https://github.com/kuutti-ry/kumpa-app/actions/runs/52072850822)). Step 6: staging answers, and its Dokploy backups of 26 and 27 December are in the bucket.
 - 2026-12-25: written, and built in the same pull request.

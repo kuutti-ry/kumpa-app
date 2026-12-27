@@ -30,10 +30,10 @@ There is no rotation calendar. Rotate when a value may have been seen by someone
 |---|---|---|---|---|
 | `/kuutti/<env>/db-app-password` | SSM SecureString | the API at boot; migrations | maintainer (AWS admin) | 1 |
 | RDS master password (`kuutti_admin`) | Secrets Manager, held by AWS | `db-app-role.sh`, `db-audit-owner.sh` when run | AWS | 3 |
-| `/kuutti/<env>/telia-signing-key`, `/kuutti/<env>/telia-encryption-key` | SSM SecureString; the offline medium; staging also `~/kuutti-staging-keys` on the laptop | the API at boot | maintainer, as Telia's technical contact | 4 |
+| `/kuutti/<env>/telia-signing-key`, `/kuutti/<env>/telia-encryption-key` | SSM SecureString; production also the offline medium | the API at boot | maintainer, as Telia's technical contact | 4 |
 | Telia's own signing keys | Telia's JWKS | the API, from discovery | Telia | 5 |
-| `/kuutti/<env>/hetu-hmac-key` | SSM SecureString; the offline medium; production also on paper in the sealed envelope | the API at boot | **nobody: never rotated** | 6 |
-| `/kuutti/<env>/cloudfront-signing-key` | SSM SecureString; the offline medium; the public half in `infra/envs/<env>/` | the API at boot | maintainer | 7 |
+| `/kuutti/<env>/hetu-hmac-key` | SSM SecureString; production also the offline medium, and on paper in the sealed envelope | the API at boot | **nobody: never rotated** | 6 |
+| `/kuutti/<env>/cloudfront-signing-key` | SSM SecureString; production also the offline medium; the public half in `infra/envs/<env>/` | the API at boot | maintainer | 7 |
 | `/kuutti/<env>/origin-secret`, and the key `origin-secret` of the store `kuutti-<env>-origin-proof` | SSM SecureString; a CloudFront key value store; the offline medium | the API at boot; the distribution's CloudFront Function on every request | maintainer | 17 |
 | `/kuutti/<env>/review-password` | SSM SecureString; the stores' own forms (App Store Connect's review notes, Play Console's Sign in details) | the API at boot | maintainer | 18 |
 | `/kuutti/<env>/expo-access-token` | SSM SecureString, the same value in both environments; no other copy | the API at boot | an Expo owner or Admin, with the maintainer (AWS admin) | 19 |
@@ -123,7 +123,7 @@ Two RSA pairs per environment, `sig` and `enc` (`docs/vendors/telia.md`). The AP
 
 **Steps.**
 
-1. Mount the offline medium. Generate the new pair into a **new directory** on it: `telia-keys.sh` refuses to overwrite a key, and its file names are fixed, so the old pair must stay where it is.
+1. Mount the offline medium. Generate the new pair into a **new directory** on it: `telia-keys.sh` refuses to overwrite a key, and its file names are fixed, so the old pair must stay where it is. For staging, here and in section 7, use a new folder made by `mktemp -d` in place of the medium and delete it once the check below has passed: staging's keys have no copy outside SSM (`custody.md`, Rules).
 
    ```sh
    mkdir /Volumes/<offline-medium>/telia-<yyyy-mm>
@@ -140,7 +140,7 @@ Two RSA pairs per environment, `sig` and `enc` (`docs/vendors/telia.md`). The AP
    aws ssm put-parameter --name /kuutti/<env>/telia-encryption-key --type SecureString --overwrite --value "file://$d/kuutti-<env>-telia-enc.pem"
    ```
 
-4. Ask Telia to remove the old keys. Then destroy the old private files on the medium; staging also replaces its laptop copy in `~/kuutti-staging-keys`. Write the new kids into `docs/vendors/telia.md` (Registered kids) in a pull request.
+4. Ask Telia to remove the old keys. Then destroy the old private files on the medium. Write the new kids into `docs/vendors/telia.md` (Registered kids) in a pull request.
 
 **Check.** The boot line `bank identification` lists `keys` with the two new kids, the same the script printed. Then one bank login end to end: on staging a Telia test person (`docs/vendors/telia.md`); on production a member of the team.
 
@@ -159,7 +159,7 @@ CLAUDE.md rule 2 and TD-1: the key is never rotated and never leaves SSM, except
 **If it leaks.** Do not rotate. Treat it as an incident (`incident.md`, #191) and work out what leaked with it.
 
 1. **What the key is worth.** Alone, nothing: it signs nobody in, and a login needs the bank. With the `hetu_hmac` column it is every member's identity code: the hetu has few possible values (a date of birth, a three-digit individual number and a check character), so whoever has both can try them all. The key is the lock that keeps the column from being a list of identity codes.
-2. **Where it could have come from.** SSM (`/kuutti/<env>/hetu-hmac-key`, readable by that environment's instance role and by AWS admins), the offline medium, production's sealed envelope, and on staging the laptop copy. Until 2026-11-16 a pull request's preview ran its code with the staging instance role, which can read every `/kuutti/staging/*` parameter (ADR-070).
+2. **Where it could have come from.** SSM (`/kuutti/<env>/hetu-hmac-key`, readable by that environment's instance role and by AWS admins), for production the offline medium and the sealed envelope, and for staging, until 2026-12-27, a copy on the laptop. Until 2026-11-16 a pull request's preview ran its code with the staging instance role, which can read every `/kuutti/staging/*` parameter (ADR-070).
 3. **Close that path.** A box that may be compromised is rebuilt (`infra/README.md`, Backups and rebuilding the box). Every other secret its role could read is rotated by the sections above.
 4. **Find out whether the database, a snapshot or a backup left too.** If it did not, the members' identity codes are still safe, and the database is now the only lock: keep it that way. If it did, the identity codes of every member are exposed. That is a personal data breach the association must handle; the notification duties are for the association's counsel (draft, not legal advice).
 5. A new key scheme would change rule 2 and TD-1. That is the maintainer's decision and an ADR, not a step of this page.
