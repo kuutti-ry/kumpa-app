@@ -1,5 +1,7 @@
 import { CONSENT_VERSIONS } from "@kuutti/i18n";
+import { waitFor } from "@testing-library/react-native";
 import { clearSession, saveSession } from "@/lib/session";
+import { deferred } from "@/test/deferred";
 import type { HeldAnswers } from "../held-answers";
 import { saveHeldAnswers, takeSavedHome } from "./save-held";
 
@@ -129,14 +131,33 @@ const lines = (calls: ReturnType<typeof serve>) => calls.map((call) => call.line
 const sent = (calls: ReturnType<typeof serve>, line: string) =>
   calls.find((call) => call.line === line)?.body;
 
+/** A session of the person `who`, a or b. */
+const sessionOf = (who: "a" | "b") => ({
+  sessionId: `6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4${who}`,
+  accessToken: token(who),
+  accessExpiresAt: "2030-01-01T00:15:00.000Z",
+  refreshToken: `${token("family")}.${token("refresh")}`,
+  refreshExpiresAt: "2030-04-01T00:00:00.000Z",
+});
+/**
+ * The API's answers to `line` held from now on: each call to it is taken, and
+ * answered as it would have been once `go` is called.
+ */
+function holdTheAnswerTo(line: string) {
+  const turn = deferred<void>();
+  const serving = globalThis.fetch;
+  globalThis.fetch = (async (input: Request) => {
+    const copy = input.clone();
+    const answer = await serving(input);
+    const kind = copy.method === "POST" ? ` ${(await copy.json()).kind}` : "";
+    if (`${copy.method} ${new URL(copy.url).pathname}${kind}` === line) await turn.promise;
+    return answer;
+  }) as typeof fetch;
+  return () => turn.resolve();
+}
+
 beforeEach(async () => {
-  await saveSession({
-    sessionId: "6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b",
-    accessToken: token("access"),
-    accessExpiresAt: "2030-01-01T00:15:00.000Z",
-    refreshToken: `${token("family")}.${token("refresh")}`,
-    refreshExpiresAt: "2030-04-01T00:00:00.000Z",
-  });
+  await saveSession(sessionOf("a"));
   takeSavedHome();
 });
 afterEach(async () => {
@@ -286,12 +307,18 @@ describe("saveHeldAnswers (#681, ADR-010 §22)", () => {
     expect(takeSavedHome()).toBeNull();
   });
 
-  it("with nothing held saves nothing, and forgets the home saved for whoever signed in before", async () => {
+  it("with nothing held saves nothing", async () => {
     const calls = serve();
-    await saveHeldAnswers(ALL);
-    const before = calls.length;
     await saveHeldAnswers(null);
-    expect(calls).toHaveLength(before);
+    expect(calls).toEqual([]);
+    expect(takeSavedHome()).toBeNull();
+  });
+
+  // Onboarding can open before the next sign-in has saved anything of its own (#880).
+  it("keeps the home saved for the person who signed in, never for whoever does after them", async () => {
+    serve();
+    await saveHeldAnswers(ALL);
+    await saveSession(sessionOf("b"));
     expect(takeSavedHome()).toBeNull();
   });
 
@@ -309,5 +336,54 @@ describe("saveHeldAnswers (#681, ADR-010 §22)", () => {
     await expect(saveHeldAnswers(ALL)).resolves.toBeUndefined();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(takeSavedHome()).toBeNull();
+  });
+
+  // Each save takes the session of the moment it is sent, and a phone's request
+  // has no time limit: one that hung past a sign-out let the rest of one
+  // person's answers go to the next person's account (#880).
+  describe("when the session it saves for ends under it", () => {
+    const ALL_LINES = [
+      "GET /onboarding",
+      "GET /profile",
+      "PUT /profile",
+      "PUT /account/gender",
+      "POST /consents special_category",
+      "PUT /preferences",
+      "PUT /account/home",
+    ];
+    describe.each<[string, () => Promise<void>]>([
+      ["and somebody else signs in", () => saveSession(sessionOf("b"))],
+      ["and nobody signs in", () => clearSession()],
+    ])("%s", (_, change) => {
+      it.each(ALL_LINES.map((line, at) => [line, ALL_LINES.slice(0, at + 1)] as const))(
+        "sends nothing after %s",
+        async (line, sent) => {
+          const calls = serve();
+          const go = holdTheAnswerTo(line);
+          const saving = saveHeldAnswers(ALL);
+          await waitFor(() => expect(lines(calls)).toEqual(sent));
+          await change();
+          go();
+          await expect(saving).resolves.toBeUndefined();
+          expect(lines(calls)).toEqual(sent);
+          // Nor is one person's home shown to the next.
+          expect(takeSavedHome()).toBeNull();
+        },
+      );
+    });
+
+    it("leaves the home the next person saved meanwhile, for onboarding to show", async () => {
+      const calls = serve();
+      const go = holdTheAnswerTo("POST /consents special_category");
+      const first = saveHeldAnswers(ALL);
+      await waitFor(() => expect(lines(calls)).toContain("POST /consents special_category"));
+      await saveSession(sessionOf("b"));
+      await saveHeldAnswers({ at: NOW, postalCode: "00530" });
+      go();
+      await first;
+      // Asked for once only: a second save would have put the first person's home over it.
+      expect(lines(calls).filter((line) => line === "PUT /account/home")).toHaveLength(1);
+      expect(takeSavedHome()).toEqual(KALLIO);
+    });
   });
 });

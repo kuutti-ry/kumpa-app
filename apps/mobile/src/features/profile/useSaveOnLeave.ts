@@ -1,6 +1,6 @@
 import { type Href, useNavigation, useRouter } from "expo-router";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { currentSession } from "@/lib/session";
+import { currentSession, isCurrentSession, sessionGeneration } from "@/lib/session";
 
 /**
  * Drafts the API refused after their screen had gone, by screen (#238). A
@@ -48,12 +48,14 @@ export function useSaveOnLeave<Draft>({
   const left = useRef(false);
   const onLeave = useEffectEvent(() => {
     if (left.current) return;
+    const owner = sessionGeneration();
     const saving = save();
     if (!saving) return;
     left.current = true;
     void saving.then((draft) => {
-      // A session that ended has taken the person to the sign-in, and the draft with it.
-      if (!draft || !currentSession()) return;
+      // A session that ended has taken the person to the sign-in, and the draft with it,
+      // whoever has signed in since (#880).
+      if (!draft || !currentSession() || !isCurrentSession(owner)) return;
       refusedDrafts.set(screen, draft);
       router.push(path);
     });

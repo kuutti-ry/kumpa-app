@@ -46,6 +46,19 @@ export const codeOf = (error: unknown): string | undefined =>
 export const statusOf = (error: unknown): number | undefined =>
   error instanceof ApiError ? error.status : undefined;
 
+/**
+ * For work of more than one request: each takes the session of the moment it
+ * is sent, and none has a time limit, so one that hangs past a sign-out would
+ * let the rest go out in the name of whoever signed in since (#880). The check
+ * throws once the session it was taken in has ended or given way to another.
+ */
+export function sessionCheck(): () => void {
+  const generation = sessionGeneration();
+  return () => {
+    if (!isCurrentSession(generation)) throw new ApiError("signed out", 401, "session_revoked");
+  };
+}
+
 /** Routes that never carry a session: the login itself, the probe and the reviewers' lock (ADR-081). */
 const ANONYMOUS = new Set(["/health", "/auth/exchange", "/auth/refresh", "/review/unlock"]);
 

@@ -48,16 +48,19 @@ const sending =
 /** The draft a screen opened now would take up, and take away from the next. */
 const openedAgain = (name: string) => renderHook(() => useRefusedDraft<Draft>(name));
 
+/** A session of the person `who`, a or b. */
+const sessionOf = (who: "a" | "b") => ({
+  sessionId: `6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4${who}`,
+  accessToken: token(who),
+  accessExpiresAt: "2030-01-01T00:15:00.000Z",
+  refreshToken: `${token("family")}.${token("refresh")}`,
+  refreshExpiresAt: "2030-04-01T00:00:00.000Z",
+});
+
 beforeEach(async () => {
   router.push.mockClear();
   router.back.mockClear();
-  await saveSession({
-    sessionId: "6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b",
-    accessToken: token("access"),
-    accessExpiresAt: "2030-01-01T00:15:00.000Z",
-    refreshToken: `${token("family")}.${token("refresh")}`,
-    refreshExpiresAt: "2030-04-01T00:00:00.000Z",
-  });
+  await saveSession(sessionOf("a"));
 });
 
 describe("useRefusedDraft", () => {
@@ -156,10 +159,20 @@ describe("useSaveOnLeave", () => {
     expect((await openedAgain("gone")).result.current).toEqual({ bio: "aino@example.com" });
   });
 
-  it("pushes nothing and holds nothing when the session ended on the way", async () => {
+  it.each<[string, () => Promise<void>]>([
+    ["the session ended on the way", () => clearSession()],
+    // One person's draft is never opened on the next one's phone (#880).
+    [
+      "somebody else signed in on the way",
+      async () => {
+        await clearSession();
+        await saveSession(sessionOf("b"));
+      },
+    ],
+  ])("pushes nothing and holds nothing when %s", async (when, change) => {
     let refuse: ((draft: Draft) => void) | undefined;
     await screenAt(
-      "signed out",
+      when,
       () =>
         new Promise<Draft>((resolve) => {
           refuse = resolve;
@@ -167,12 +180,19 @@ describe("useSaveOnLeave", () => {
     );
     await leave();
     await act(async () => {
-      await clearSession();
+      await change();
       refuse?.({ bio: "aino@example.com" });
       await settle();
     });
     expect(router.push).not.toHaveBeenCalled();
-    expect((await openedAgain("signed out")).result.current).toBeUndefined();
+    expect((await openedAgain(when)).result.current).toBeUndefined();
+  });
+
+  it("pushes nothing when the screen went because the session had ended", async () => {
+    await screenAt("left signed out", sending([], "bio", { bio: "aino@example.com" }));
+    await clearSession();
+    await leave();
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it("stops listening when its screen is gone", async () => {

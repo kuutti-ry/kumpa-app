@@ -1,25 +1,17 @@
 import type { HomeSummary } from "@kuutti/schema";
 import { saveChanges, saveGender, saveHome, savePreferences } from "@/features/profile";
+import { isCurrentSession, sessionGeneration } from "@/lib/session";
 import type { HeldAnswers } from "../held-answers";
 import { fetchOnboarding, giveConsent } from "./client";
 
-/** The home saved from the phone, for onboarding to show once what the card says of it. */
-let savedHome: HomeSummary | null = null;
+/** The home saved from the phone, for onboarding to show once what the card says of it, and whose session saved it. */
+let saved: { home: HomeSummary; owner: number } | null = null;
 
-/** The home the last save from the phone set, once: onboarding's step of what the card shows. */
+/** The home the save from the phone set in this session, once: onboarding's step of what the card shows. */
 export function takeSavedHome(): HomeSummary | null {
-  const home = savedHome;
-  savedHome = null;
-  return home;
-}
-
-/** A save that may fail: what did not land, onboarding asks again. */
-async function tried<T>(save: () => Promise<T>): Promise<T | null> {
-  try {
-    return await save();
-  } catch {
-    return null;
-  }
+  const taken = saved;
+  saved = null;
+  return taken && isCurrentSession(taken.owner) ? taken.home : null;
 }
 
 /**
@@ -34,13 +26,22 @@ async function tried<T>(save: () => Promise<T>): Promise<T | null> {
  * in force are the account's (ADR-010 §22): an acceptance that did not land
  * leaves every answer to onboarding, after its welcome step. Each save stands
  * alone, and one that fails is left to onboarding, which asks what is still
- * missing. Never throws: the sign-in is done whatever this finds. Every
- * exchange comes through here, with nothing held too, so a home saved for the
- * last person on the phone is never shown to the next.
+ * missing. Never throws: the sign-in is done whatever this finds. The answers
+ * are one person's: once the session this began in is over, nothing more of
+ * them is sent, and what was saved is shown to nobody else (#880).
  */
 export async function saveHeldAnswers(held: HeldAnswers | null): Promise<void> {
-  savedHome = null;
   if (held === null) return;
+  const owner = sessionGeneration();
+  /** A save that may fail: what did not land, onboarding asks again. */
+  const tried = async <T>(save: () => Promise<T>): Promise<T | null> => {
+    if (!isCurrentSession(owner)) return null;
+    try {
+      return await save();
+    } catch {
+      return null;
+    }
+  };
   const status = await tried(fetchOnboarding);
   if (status === null) return;
   const { consents, currentVersions } = status;
@@ -75,6 +76,7 @@ export async function saveHeldAnswers(held: HeldAnswers | null): Promise<void> {
   }
   if (status.home === null && held.postalCode) {
     const postalCode = held.postalCode;
-    savedHome = await tried(() => saveHome({ postalCode }));
+    const home = await tried(() => saveHome({ postalCode }));
+    if (home) saved = { home, owner };
   }
 }

@@ -12,7 +12,12 @@ import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { apiBaseUrl, codeOf } from "@/lib/api";
 import { useT } from "@/lib/locale";
-import { markLoginStarted, takeLoginStarted } from "@/lib/session";
+import {
+  isCurrentSession,
+  markLoginStarted,
+  sessionGeneration,
+  takeLoginStarted,
+} from "@/lib/session";
 import { useHapticTap } from "@/theme/haptics";
 import {
   agreedOnThisPhone,
@@ -260,11 +265,15 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
       reclaim(attempt);
       try {
         await signIn(code, verifier);
+        const owner = sessionGeneration();
+        // Both taken off the phone before the first request, which can hang past
+        // a sign-out: by then the next person's could be held there (#880).
+        const agreements = takeAgreements(attempt);
+        const answers = await takeHeldAnswers(attempt);
         // Before the status is read: home reads it only once it has the focus,
         // which the replace below gives it, so onboarding finds these saved.
-        const agreements = takeAgreements(attempt);
-        if (agreements) await recordAgreements(agreements);
-        await saveHeldAnswers(await takeHeldAnswers(attempt));
+        if (agreements && isCurrentSession(owner)) await recordAgreements(agreements);
+        if (isCurrentSession(owner)) await saveHeldAnswers(answers);
         // "Signing you in…" stands until the next screen takes over, home or the first open step (#581).
         router.replace("/");
       } catch (failure: unknown) {

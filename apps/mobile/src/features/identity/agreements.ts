@@ -1,4 +1,5 @@
 import { CONSENT_VERSIONS } from "@kuutti/i18n";
+import { sessionCheck } from "@/lib/api";
 import { readPreference, writePreference } from "@/lib/preferences";
 import { bundledVersion, consentLocale, giveConsent } from "./onboarding/client";
 
@@ -143,10 +144,13 @@ export async function recordAgreements(agreements: Agreements): Promise<void> {
 /**
  * The terms and the privacy summary given, in that order, then remembered on
  * this phone, so that the next sign-in here goes straight to the bank (#418):
- * right after the exchange, and on the welcome step.
+ * right after the exchange, and on the welcome step. Both are of one person:
+ * the second is not given once the session changed under the first (#880).
  */
 export async function giveAgreements(agreements: Agreements): Promise<void> {
+  const requireOwner = sessionCheck();
   await giveConsent("terms", agreements.terms, agreements.locale);
+  requireOwner();
   await giveConsent("privacy", agreements.privacy, agreements.locale);
   await rememberAgreed();
 }
