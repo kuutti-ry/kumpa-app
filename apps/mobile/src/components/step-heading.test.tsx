@@ -1,6 +1,7 @@
-import { screen } from "@testing-library/react-native";
+import { fireEvent, screen } from "@testing-library/react-native";
 import { Dimensions, StyleSheet } from "react-native";
-import { renderWithTheme } from "@/test/render";
+import { renderWithTheme, underProviders } from "@/test/render";
+import { Slab } from "./celebration";
 import { StepProgress, StepTitle } from "./step-heading";
 
 // A step's question and where the walk stands (onboarding, #581, #863): the
@@ -84,6 +85,88 @@ describe("A step's heading", () => {
     jest.spyOn(Dimensions, "get").mockReturnValue({ width, height: 800, scale: 2, fontScale: 1 });
     await renderWithTheme(<StepTitle>{QUESTION}</StepTitle>);
     expect(StyleSheet.flatten(screen.getByRole("heading").props.style).fontSize).toBe(size);
+  });
+});
+
+// The slab sets its own size, so the heading's own rule (#757) does not reach
+// it: it keeps its words whole itself. Seen on an iPhone in Finnish, where the
+// star sign's title stood as "Horoskooppime" over "rkki" (#863).
+describe("A title's word too wide for the slab", () => {
+  const LONG = "Horoskooppimerkki";
+  /** What the phone reports after laying the text out: each line with the space it ends at. */
+  const layout = (...lines: string[]) => ({
+    nativeEvent: { lines: lines.map((text) => ({ text })) },
+  });
+  const size = () => StyleSheet.flatten(screen.getByRole("heading").props.style).fontSize;
+  const lineHeight = () => StyleSheet.flatten(screen.getByRole("heading").props.style).lineHeight;
+  const laidOut = (event: ReturnType<typeof layout>) =>
+    fireEvent(screen.getByRole("heading"), "textLayout", event);
+
+  beforeEach(() => {
+    jest
+      .spyOn(Dimensions, "get")
+      .mockReturnValue({ width: 402, height: 874, scale: 3, fontScale: 1 });
+  });
+
+  it("is drawn smaller once a line ends inside the word, and again while one still does", async () => {
+    await renderWithTheme(<StepTitle>{LONG}</StepTitle>);
+    expect(size()).toBe(40);
+    await laidOut(layout("Horoskooppime", "rkki"));
+    expect(size()).toBe(36);
+    expect(lineHeight()).toBe(39);
+    await laidOut(layout("Horoskooppimer", "kki"));
+    expect(size()).toBe(32);
+    // Whole at last: the size stays.
+    await laidOut(layout(LONG));
+    expect(size()).toBe(32);
+  });
+
+  it.each([
+    ["on one line", layout("Who are you looking for?")],
+    ["between its words", layout("Who are you ", "looking for?")],
+    ["after a hyphen", layout("Ei-", "monogaminen")],
+    ["at a line's end", layout("Who are you\n", "looking for?")],
+    ["with no lines reported", layout()],
+  ])("keeps its size when the lines break %s", async (_where, event) => {
+    await renderWithTheme(<StepTitle>{QUESTION}</StepTitle>);
+    await laidOut(event);
+    expect(size()).toBe(40);
+  });
+
+  it("stops at half its size, and leaves the word to break there", async () => {
+    await renderWithTheme(<StepTitle>{LONG}</StepTitle>);
+    const sizes = [size()];
+    for (let pass = 0; pass < 12; pass += 1) {
+      await laidOut(layout("Horo", "skooppimerkki"));
+      sizes.push(size());
+    }
+    // 40, then nine tenths each time, rounded down, while that is 20 or more.
+    expect(sizes.slice(0, 7)).toEqual([40, 36, 32, 28, 25, 22, 22]);
+    expect(Math.min(...sizes)).toBe(22);
+  });
+
+  it("starts other words at their full size, and keeps what it found for these", async () => {
+    const { rerender } = await renderWithTheme(<StepTitle>{LONG}</StepTitle>);
+    await laidOut(layout("Horoskooppime", "rkki"));
+    expect(size()).toBe(36);
+    // Drawn again as it is, it keeps the size found for it.
+    await rerender(underProviders(<StepTitle>{LONG}</StepTitle>));
+    expect(size()).toBe(36);
+    await rerender(underProviders(<StepTitle>{QUESTION}</StepTitle>));
+    expect(size()).toBe(40);
+    await rerender(underProviders(<StepTitle>{LONG}</StepTitle>));
+    expect(size()).toBe(36);
+  });
+
+  it("starts the same words at their full size in another width", async () => {
+    const { rerender } = await renderWithTheme(<Slab room={300}>{LONG}</Slab>);
+    expect(size()).toBe(47);
+    await laidOut(layout("Horoskooppi", "merkki"));
+    expect(size()).toBe(42);
+    await rerender(underProviders(<Slab room={340}>{LONG}</Slab>));
+    expect(size()).toBe(53);
+    await rerender(underProviders(<Slab room={300}>{LONG}</Slab>));
+    expect(size()).toBe(42);
   });
 });
 

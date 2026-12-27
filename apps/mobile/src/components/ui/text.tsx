@@ -205,4 +205,4 @@ function Words({
   );
 }
 
-export { Text, TextClassContext };
+export { breaksInWord, Text, TextClassContext };

@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { Platform, View } from "react-native";
 import { Path } from "react-native-svg";
 import { drawn, Icon } from "@/components/ui/icon";
-import { Text } from "@/components/ui/text";
+import { breaksInWord, Text } from "@/components/ui/text";
 import { useHardShadow } from "@/theme/shadow";
 
 // The loud pieces of a step's title and of a moment, after Sini's screens of
@@ -46,6 +47,10 @@ export function Sparks({ size, line = 4 }: { size: number; line?: number }) {
 
 /** The headline's size at its largest, the `display` step of tailwind.config.js. */
 const DISPLAY = 54;
+/** How much smaller the words are drawn each time a line still ends inside one. */
+const SHRINK = 0.9;
+/** The least of their size the words shrink to: past it a word is left to break. */
+const FLOOR = 0.5;
 
 /**
  * A headline in a slab of the accent colour, with the ink around it and its
@@ -54,6 +59,9 @@ const DISPLAY = 54;
  * it has, so that a word of the length of "Profiili" stays whole on a 320-point
  * phone; and it does not grow with the OS's text size, being drawn larger
  * already than h1 at its largest (HEADING_FONT_SCALE: the larger, the less).
+ * It sets its own size, so it keeps its words whole itself (#467, #757): once
+ * the phone ends a line inside a word, as in "Horoskooppime" over "rkki"
+ * (#863), the words are drawn smaller, again until none does or the floor.
  */
 export function Slab({
   children,
@@ -66,7 +74,11 @@ export function Slab({
   max?: number;
 }) {
   const shadow = useHardShadow(LOUD_SHADOW);
-  const size = Math.min(max, Math.floor(room * 0.158));
+  const full = Math.min(max, Math.floor(room * 0.158));
+  // The size these words in this room were too large at. Other words, or
+  // another width, start at the full size again.
+  const [tight, setTight] = useState<{ words: string; room: number; size: number }>();
+  const size = tight?.words === children && tight.room === room ? tight.size : full;
   return (
     <View
       className="rounded-xl border-solid border-stroke bg-accent px-5 py-1.5"
@@ -78,6 +90,12 @@ export function Slab({
         maxFontSizeMultiplier={1}
         className="text-display text-accent-foreground"
         style={{ fontSize: size, lineHeight: Math.round(size * 1.08) }}
+        onTextLayout={({ nativeEvent }) => {
+          const smaller = Math.floor(size * SHRINK);
+          if (breaksInWord(nativeEvent.lines) && smaller >= full * FLOOR) {
+            setTight({ words: children, room, size: smaller });
+          }
+        }}
       >
         {children}
       </Text>
