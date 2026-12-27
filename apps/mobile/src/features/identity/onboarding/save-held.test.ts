@@ -307,12 +307,18 @@ describe("saveHeldAnswers (#681, ADR-010 §22)", () => {
     expect(takeSavedHome()).toBeNull();
   });
 
-  it("with nothing held saves nothing, and forgets the home saved for whoever signed in before", async () => {
+  it("with nothing held saves nothing", async () => {
     const calls = serve();
-    await saveHeldAnswers(ALL);
-    const before = calls.length;
     await saveHeldAnswers(null);
-    expect(calls).toHaveLength(before);
+    expect(calls).toEqual([]);
+    expect(takeSavedHome()).toBeNull();
+  });
+
+  // Onboarding can open before the next sign-in has saved anything of its own (#880).
+  it("keeps the home saved for the person who signed in, never for whoever does after them", async () => {
+    serve();
+    await saveHeldAnswers(ALL);
+    await saveSession(sessionOf("b"));
     expect(takeSavedHome()).toBeNull();
   });
 
