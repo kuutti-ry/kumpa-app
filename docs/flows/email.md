@@ -60,7 +60,7 @@ flowchart TB
 6. The API checks that it is an e-mail address of a bounded length. No: 7. Yes: 8.
 7. The app says "That does not look like an e-mail address." Nothing is stored (5).
 8. The API stores the address. An address different from the one stored is unconfirmed, and a code that waited for the old one stops working. Storing sends nothing, so a send that fails never undoes the address.
-9. Since no code waits, the app asks for one by itself (part 2, step 11). "Saved." and, once the code is on its way, "A code is on its way to the address." are heard, not drawn: the code's part shows it.
+9. Since no code waits, the app asks for one by itself (part 2, step 11). "Saved." and, once the code is on its way, "A code is on its way to the address." are heard, not drawn: the code's part shows it. If the person was signed out before the save was answered, the app asks for no code. An answer to anything on this screen that comes after a sign-out is neither shown nor heard.
 
 ## Part 2: the code
 
@@ -249,3 +249,4 @@ flowchart TB
 - 2026-11-18 (#196): an announcement's e-mail carries the person's one-click unsubscribe in its headers, which turns their Announcements switch off.
 - 2026-12-25 (#55): the confirmation screen explains which e-mails arrive after confirmation and how to turn announcements off.
 - 2026-12-25 (#196) One optional reminder has its own switch and unsubscribe. A permanent bounce or complaint stops all mail to the address.
+- 2026-12-27 (#882): a save answered once its person is signed out asks for no code, where it could ask in the name of whoever signed in next on the phone; and what comes of a save, a removal, a code or a confirmation is no longer read aloud to them.

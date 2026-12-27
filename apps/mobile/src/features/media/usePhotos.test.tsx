@@ -84,18 +84,21 @@ async function ready() {
   return view;
 }
 
+const signedIn = (sessionId: string, seed: string) => ({
+  sessionId,
+  accessToken: token(seed),
+  accessExpiresAt: "2030-01-01T00:15:00.000Z",
+  refreshToken: `${token("family")}.${token("refresh")}`,
+  refreshExpiresAt: "2030-04-01T00:00:00.000Z",
+});
+const FIRST = "6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b";
+
 beforeEach(async () => {
   FakeXhr.install();
   launch.mockReset();
   launch.mockResolvedValue({ canceled: true, assets: null });
   setLocalCheck(null);
-  await saveSession({
-    sessionId: "6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b",
-    accessToken: token("access"),
-    accessExpiresAt: "2030-01-01T00:15:00.000Z",
-    refreshToken: `${token("family")}.${token("refresh")}`,
-    refreshExpiresAt: "2030-04-01T00:00:00.000Z",
-  });
+  await saveSession(signedIn(FIRST, "access"));
 });
 
 describe("usePhotos: the list", () => {
@@ -413,6 +416,64 @@ describe("usePhotos: adding several at once (#681)", () => {
     expect(FakeXhr.sent).toHaveLength(1);
     expect(result.current.notice).toEqual({ kind: "error", code: "internal_error" });
     expect(seen.filter(isList)).toHaveLength(1);
+  });
+
+  // Each upload takes the session of the moment it starts, so the photos still
+  // to go would be put on the account of whoever has signed in since (#882).
+  describe("sends no more of them once the session they were picked in has given way", () => {
+    /** Runs `then` during the named step of adding a.jpg, b.jpg and c.jpg. */
+    const during = (step: string, then: () => Promise<void>) => {
+      const assets = ["a", "b", "c"].map(asset);
+      launch.mockImplementationOnce(async () => {
+        if (step === "the picker") await then();
+        return { canceled: false, assets };
+      });
+      setLocalCheck(async (uri) => {
+        if (step === `the check of ${uri.slice(8, 9)}`) await then();
+        return "allow";
+      });
+      class Xhr extends FakeXhr {
+        override send(body: FormData | null): void {
+          const name = "abc"[FakeXhr.sent.length];
+          if (step === `the upload of ${name}`) void then().then(() => super.send(body));
+          else super.send(body);
+        }
+      }
+      (globalThis as { XMLHttpRequest: unknown }).XMLHttpRequest = Xhr;
+      FakeXhr.answers = [2, 3, 4].map((n) => ({ status: 201, body: JSON.stringify(photo(n)) }));
+    };
+    const bearers = () => FakeXhr.sent.map((request) => request.headers.authorization);
+
+    it.each([
+      ["the picker", []],
+      ["the check of a", []],
+      ["the upload of a", ["file:///a.jpg#resized"]],
+      ["the check of b", ["file:///a.jpg#resized"]],
+      ["the check of c", ["file:///a.jpg#resized", "file:///b.jpg#resized"]],
+      [
+        "the upload of c",
+        ["file:///a.jpg#resized", "file:///b.jpg#resized", "file:///c.jpg#resized"],
+      ],
+    ])("somebody else signed in during %s", async (step, sent) => {
+      const seen = serve(listing(() => json(list(1))));
+      during(step, () => saveSession(signedIn("7a2d1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b", "next")));
+      const { result } = await ready();
+      await act(async () => result.current.add());
+      expect(sentFiles()).toEqual(sent);
+      expect(bearers()).toEqual(sent.map(() => `Bearer ${token("access")}`));
+      // Nor is the next person's list read for a screen that was the first one's.
+      expect(seen.filter(isList)).toHaveLength(1);
+    });
+
+    it("but goes on when only the token was renewed", async () => {
+      serve(listing(() => json(list(1))));
+      during("the upload of a", () => saveSession(signedIn(FIRST, "renewed")));
+      const { result } = await ready();
+      await act(async () => result.current.add());
+      expect(sentFiles()).toHaveLength(3);
+      expect(bearers().slice(1)).toEqual(Array(2).fill(`Bearer ${token("renewed")}`));
+      expect(result.current.notice).toBeNull();
+    });
   });
 });
 
