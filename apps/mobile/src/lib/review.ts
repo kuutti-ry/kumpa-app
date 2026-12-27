@@ -2,7 +2,7 @@ import { reloadAppAsync } from "expo";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { REVIEW_MARK } from "./api-url";
-import { sessionForgotten } from "./session";
+import { clearSession, currentSession, sessionForgotten } from "./session";
 
 /**
  * Turning a phone to the test environment and back (#560, ADR-081). A store's
@@ -32,19 +32,27 @@ async function restart(): Promise<boolean> {
 /**
  * No session is left alive behind a turn (ADR-081 §5). The screens read as
  * signed out from the moment a session ends, which can be before the keychain
- * has let it go, or without it ever doing so: a turn waits for the keychain,
- * and is refused over a session it kept, which the other environment's start
- * would otherwise strip of what a signed-out phone forgets (the app's lock).
+ * has let it go, or without it ever doing so, and where the start could not
+ * read the one it holds. So a turn deletes whatever is still stored, each time
+ * it is asked, and waits for the keychain: a refusal says to try again, and
+ * trying again must be able to work. Refused while the keychain keeps the
+ * session, which the other environment's start would otherwise strip of what a
+ * signed-out phone forgets (the app's lock). Refused too over somebody signed
+ * in, before the delete and after it: a sign-in can finish while the password
+ * is checked or the keychain answers, and its session is not a turn's to end.
  */
 async function nothingKept(): Promise<void> {
-  if (!(await sessionForgotten())) throw new Error("the keychain still holds a session");
+  const kept = "the keychain still holds a session";
+  if (currentSession() !== null) throw new Error(kept);
+  await clearSession();
+  if (!(await sessionForgotten()) || currentSession() !== null) throw new Error(kept);
 }
 
 /**
  * Marks the phone and restarts into the test environment. Called only with
  * no session on the phone: the lock that leads here draws itself for a
  * signed-out phone alone (`features/identity/review/`). Fails when the
- * keychain still holds an ended session, or the mark could not be written;
+ * keychain would not let a session go, or the mark could not be written;
  * answers false when it was written and the restart was not, which the next
  * start of the app makes good.
  */

@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/react-native";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import * as SecureStore from "expo-secure-store";
 import { ApiError } from "@/lib/api";
@@ -570,7 +571,29 @@ describe("SessionProvider: a way out the keychain has not answered yet", () => {
     },
   );
 
-  it.each(WAYS)(
+  it.each(WAYS.filter(({ path }) => path === "/auth/logout"))(
+    "signs the screens out at $way when the keychain refuses the delete, reports it and leaves the caller nothing to catch",
+    async ({ path, leave, notice }) => {
+      await saveSession(tokens());
+      serve({ [`POST ${path}`]: () => new Response(null, { status: 204 }) });
+      const { result } = await session();
+      const report = Sentry.captureException as jest.Mock;
+      report.mockClear();
+      const failure = new Error("synthetic secure-store failure");
+      deleteItem.mockImplementationOnce(async () => {
+        throw failure;
+      });
+      await act(async () => {
+        await expect(leave(result.current)).resolves.toBeUndefined();
+      });
+      expect(report.mock.calls).toEqual([[failure]]);
+      expect(currentSession()).toBeNull();
+      expect(result.current.status).toBe("signed-out");
+      expect(noticeOf(result.current)).toBe(notice);
+    },
+  );
+
+  it.each(WAYS.filter(({ path }) => path !== "/auth/logout"))(
     "signs the screens out at $way when the keychain refuses the delete, and tells the caller",
     async ({ path, leave, notice }) => {
       await saveSession(tokens());
