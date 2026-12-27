@@ -671,13 +671,20 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
     const consent = () =>
       screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers");
     expect(consent().props.accessibilityState?.checked).toBe(true);
+    const early = { ...held(), at: Date.now() - 60_000 };
+    store.set(HELD, JSON.stringify(early));
     await fireEvent.press(consent());
     await waitFor(async () =>
       expect(await readHeldAnswers()).toEqual({ ...WALKED, at: expect.any(Number) }),
     );
     expect(onwardDisabled()).toBe(true);
-    // Whom one seeks stays held; the next walk asks the consent with it.
-    expect(held()).toMatchObject({ seeks: ["man"] });
+    // Whom one seeks stays held, no longer than it was; the next walk asks the consent with it.
+    expect(held()).toEqual(early);
+    // Off for good: the step opened anew from the first screen shows it off too.
+    for (let back = 0; back < 3; back++) await press("Back");
+    await press("Continue where you left off");
+    await screen.findByText("Step 3 of 4");
+    expect(consent().props.accessibilityState?.checked).toBe(false);
   });
 
   // The bank's return opens a screen of its own (`/auth`) over the first one,
@@ -992,6 +999,24 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
       await screen.findByText("Couldn’t sign in");
       await toSeeks();
       expect(checked("Men")).toBe(true);
+      expect(agreed()).toBe(false);
+      expect(onwardDisabled()).toBe(true);
+    });
+
+    it("asks the consent again when the app was left before the keychain said whose code it was", async () => {
+      serve({ exchange: () => json({ error: { code: "x", message: "x", requestId: "r" } }, 500) });
+      const appState = appStates();
+      const view = await renderWithTheme(<SignInScreen />);
+      await walkTheQuestions();
+      await toTheBrowser();
+      const release = holdTheQueue();
+      await view.rerender(underProviders(<SignInScreen code={CODE} />));
+      await appState("background");
+      await appState("active");
+      expect(fetchMock).not.toHaveBeenCalled();
+      await release();
+      await screen.findByText("Couldn’t sign in");
+      await toSeeks();
       expect(agreed()).toBe(false);
       expect(onwardDisabled()).toBe(true);
     });

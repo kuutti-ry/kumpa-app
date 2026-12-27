@@ -249,6 +249,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     exchanged.current = code;
     setPhase({ kind: "exchanging" });
     setStage("identify");
+    const reclaim = reclaimConsent();
     void (async () => {
       const verifier = await takeLoginStarted();
       if (!verifier || status === "signed-in") {
@@ -256,7 +257,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
         return;
       }
       const attempt = challengeOf(verifier);
-      reclaimConsent(attempt);
+      reclaim(attempt);
       try {
         await signIn(code, verifier);
         // Before the status is read: home reads it only once it has the focus,

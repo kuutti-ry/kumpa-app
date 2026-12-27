@@ -21,7 +21,7 @@ import {
 } from "@/features/profile";
 import { useT } from "@/lib/locale";
 import { useHapticTap } from "@/theme/haptics";
-import { type HeldAnswers, holdAnswers } from "./held-answers";
+import { type HeldAnswers, holdAnswers, withdrawConsent } from "./held-answers";
 import { LegalTextLink } from "./LegalTextLink";
 import { bundledVersion, consentLocale } from "./onboarding/client";
 
@@ -249,12 +249,9 @@ export function FirstQuestions({
                     onCheckedChange={(on) => {
                       tap();
                       setConsented(on);
-                      // Also one that is not shown here, still carried by an attempt left without an answer.
-                      if (!on) {
-                        void holdAnswers({ specialCategory: undefined }).then((kept) => {
-                          if (kept !== null) onHeld(kept);
-                        });
-                      }
+                      if (on) return;
+                      withdrawConsent();
+                      if (held !== null) onHeld({ ...held, specialCategory: undefined });
                     }}
                   />
                 </View>

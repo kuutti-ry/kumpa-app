@@ -16,6 +16,7 @@ import {
   reclaimConsent,
   releaseConsent,
   takeHeldAnswers,
+  withdrawConsent,
 } from "./held-answers";
 
 const { __store: store } = jest.requireMock("expo-secure-store") as {
@@ -412,10 +413,16 @@ describe("held answers (#681, ADR-010 §22)", () => {
 
     it("goes as it is taken back, before the keychain answers", async () => {
       await holdAnswers(ALL, NOW);
-      const kept = holdAnswers({ specialCategory: undefined }, NOW);
+      withdrawConsent();
       expect(consentHeld()).toBe(false);
-      expect(await kept).toEqual({ ...STORED, at: NOW });
-      expect(consentHeld()).toBe(false);
+      expect(await readHeldAnswers(NOW)).toEqual({ ...STORED, at: NOW });
+
+      // One an attempt carries, which no screen shows once the app was left, goes too.
+      await holdAnswers(ALL, NOW);
+      await bindHeldAnswers(A, NOW);
+      dropUnboundConsent();
+      withdrawConsent();
+      expect(await takeHeldAnswers(A, NOW)).toEqual({ ...STORED, at: NOW, attempt: A });
     });
 
     it("goes with the next try after a link back from the bank, and is asked again once another attempt carried it", async () => {
@@ -467,11 +474,7 @@ describe("held answers (#681, ADR-010 §22)", () => {
       expect(await takeHeldAnswers(A, NOW)).toEqual({ ...STORED, at: NOW, attempt: A });
     });
 
-    it("goes when the switch is turned off, at a removal, and when the answers are gone", async () => {
-      await holdAnswers(ALL, NOW);
-      await holdAnswers({ specialCategory: undefined }, NOW);
-      expect(await readHeldAnswers(NOW)).toEqual({ ...STORED, at: NOW });
-
+    it("goes at a removal, and when the answers are gone", async () => {
       await holdAnswers({ specialCategory: CONSENT }, NOW);
       await dropHeldAnswers();
       keep({ ...STORED, at: NOW });
@@ -515,7 +518,10 @@ describe("held answers (#681, ADR-010 §22)", () => {
         (SecureStore.getItemAsync as jest.Mock).mockRejectedValueOnce(new Error("locked"));
         expect(await bindHeldAnswers(attempt, NOW)).toBe(false);
         releaseConsent();
-        expect(await readHeldAnswers(NOW)).toMatchObject(STORED);
+        // Whose they are could not be taken off them: an account's sign-in leaves none behind.
+        const left = await readHeldAnswers(NOW);
+        if (attempt === null) expect(left).toBeNull();
+        else expect(left).toEqual({ ...STORED, at: NOW, attempt: A });
         expect(consentHeld()).toBe(false);
       },
     );
@@ -561,14 +567,18 @@ describe("held answers (#681, ADR-010 §22)", () => {
       await holdAnswers(ALL, NOW);
       await bindHeldAnswers(A, NOW);
       dropUnboundConsent();
-      reclaimConsent(B);
+      const reclaim = reclaimConsent();
+      reclaim(B);
       expect(consentHeld()).toBe(false);
-      reclaimConsent(A);
+      reclaim(A);
       expect(consentHeld()).toBe(true);
-      // Left while the code is exchanged, which is refused only then.
+      // Left while the keychain has yet to say whose the code is.
       dropUnboundConsent();
+      reclaim(A);
+      expect(consentHeld()).toBe(false);
+      // Left while the code is exchanged, which is refused only then.
       releaseConsent(A);
-      reclaimConsent(A);
+      reclaimConsent()(A);
       expect(await readHeldAnswers(NOW)).toEqual({ ...STORED, at: NOW, attempt: A });
       expect(consentHeld()).toBe(false);
     });

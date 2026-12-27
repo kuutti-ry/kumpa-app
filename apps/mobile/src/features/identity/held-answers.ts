@@ -197,8 +197,16 @@ export async function readHeldAnswers(now = Date.now()): Promise<HeldAnswers | n
 }
 
 /**
+ * The consent taken back, one an older attempt still carries too. At once and
+ * in memory alone, so it waits for no keychain, and no answer's hour moves.
+ */
+export function withdrawConsent(): void {
+  consent = null;
+}
+
+/**
  * The answers with `patch` put on them, kept from now; an answer set to
- * undefined is removed, the consent too. The consent goes to memory alone, and
+ * undefined is removed. The consent goes to memory alone, and
  * a new one is carried into no attempt yet; the answers given back have it only
  * while it is held, not when the app was left meanwhile. Null when the answers
  * were removed meanwhile: starting over takes an answer still waiting for the
@@ -210,15 +218,10 @@ export async function holdAnswers(
 ): Promise<HeldAnswers | null> {
   const before = removals;
   const here = departures;
-  // Taken back at once: the screen under the bank's may ask before the keychain answers.
-  if ("specialCategory" in patch && !patch.specialCategory) consent = null;
   const held = (await readHeldAnswers(now)) ?? { at: now };
   if (removals !== before) return null;
-  if ("specialCategory" in patch) {
-    consent =
-      patch.specialCategory && departures === here
-        ? { given: patch.specialCategory, attempt: null }
-        : null;
+  if (patch.specialCategory) {
+    consent = departures === here ? { given: patch.specialCategory, attempt: null } : null;
   }
   const next: HeldAnswers = { ...held, ...patch, at: now };
   for (const key of Object.keys(next) as (keyof HeldAnswers)[]) {
@@ -249,7 +252,12 @@ export async function bindHeldAnswers(attempt: string | null, now = Date.now()):
   const free = consent?.attempt === null || consent?.attempt === attempt;
   if (attempt === null || !free) consent = null;
   const held = await readHeldAnswers(now);
-  if (held === null || removals !== before) return false;
+  if (removals !== before) return false;
+  if (held === null) {
+    // None, or a store that cannot be read and may still name the older attempt: see below.
+    if (attempt === null) await clear();
+    return false;
+  }
   if (consent !== null) consent = { ...consent, attempt };
   try {
     await writeAnswers({ ...held, attempt: attempt ?? undefined });
@@ -261,9 +269,19 @@ export async function bindHeldAnswers(attempt: string | null, now = Date.now()):
   return true;
 }
 
-/** A link back from the bank with the code of `attempt`: the consent it carries is the person's who came back. */
-export function reclaimConsent(attempt: string): void {
-  if (consent?.attempt === attempt) consent = { given: consent.given, attempt };
+/**
+ * A link back from the bank with a code: called as it arrives, and what it
+ * gives once the keychain has said which attempt's the code is. The consent
+ * that attempt carries is the person's who came back, unless the app was left
+ * again while the keychain was asked.
+ */
+export function reclaimConsent(): (attempt: string) => void {
+  const here = departures;
+  return (attempt) => {
+    if (departures === here && consent?.attempt === attempt) {
+      consent = { given: consent.given, attempt };
+    }
+  };
 }
 
 /**
