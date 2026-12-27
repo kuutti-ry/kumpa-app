@@ -2,6 +2,7 @@ import { reloadAppAsync } from "expo";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { REVIEW_MARK } from "./api-url";
+import { sessionForgotten } from "./session";
 
 /**
  * Turning a phone to the test environment and back (#560, ADR-081). A store's
@@ -29,20 +30,34 @@ async function restart(): Promise<boolean> {
 }
 
 /**
+ * No session is left alive behind a turn (ADR-081 §5). The screens read as
+ * signed out from the moment a session ends, which can be before the keychain
+ * has let it go, or without it ever doing so: a turn waits for the keychain,
+ * and is refused over a session it kept, which the other environment's start
+ * would otherwise strip of what a signed-out phone forgets (the app's lock).
+ */
+async function nothingKept(): Promise<void> {
+  if (!(await sessionForgotten())) throw new Error("the keychain still holds a session");
+}
+
+/**
  * Marks the phone and restarts into the test environment. Called only with
  * no session on the phone: the lock that leads here draws itself for a
- * signed-out phone alone (`features/identity/review/`). Fails when the mark
- * could not be written; answers false when it was written and the restart
- * was not, which the next start of the app makes good.
+ * signed-out phone alone (`features/identity/review/`). Fails when the
+ * keychain still holds an ended session, or the mark could not be written;
+ * answers false when it was written and the restart was not, which the next
+ * start of the app makes good.
  */
 export async function turnToReview(): Promise<boolean> {
+  await nothingKept();
   if (Platform.OS === "web") globalThis.localStorage?.setItem(REVIEW_MARK, "1");
   else await SecureStore.setItemAsync(REVIEW_MARK, "1", THIS_DEVICE);
   return restart();
 }
 
-/** Removes the mark and restarts into the build's own environment. Called only with no session on the phone, as the turn is: the card draws itself for a signed-out phone alone. */
+/** Removes the mark and restarts into the build's own environment. Called only with no session on the phone, as the turn is: the card draws itself for a signed-out phone alone. Fails as the turn does. */
 export async function leaveReview(): Promise<boolean> {
+  await nothingKept();
   if (Platform.OS === "web") globalThis.localStorage?.removeItem(REVIEW_MARK);
   else await SecureStore.deleteItemAsync(REVIEW_MARK);
   return restart();

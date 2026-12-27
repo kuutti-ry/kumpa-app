@@ -42,7 +42,8 @@ export function ReviewNotice() {
       if (await leaveReview()) return;
       words = "signIn.review.restart";
     } catch {
-      // The mark is still there: the button is there to press again.
+      // The mark is still there: the button is there to press again. So it
+      // is when the keychain still holds a session that has ended.
       words = "load.failed.press";
     }
     say(words);

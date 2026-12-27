@@ -350,6 +350,25 @@ describe("SessionProvider: signing out", () => {
     expect(currentSession()).toBeNull();
   });
 
+  it("keeps the lock's notice when the session's own refused refresh ended it during the logout", async () => {
+    await saveSession(tokens());
+    const seen = serve({
+      "POST /auth/logout": () => refusal("unauthenticated", 401),
+      "POST /auth/refresh": () => refusal("session_revoked", 401),
+    });
+    const unheard = jest.fn(async () => undefined);
+    const { result } = await session(unheard);
+    await act(async () => result.current.signOut("lock"));
+    // The store signed the device out before the logout's answer was back.
+    expect(seen.map((s) => `${s.method} ${s.path}`)).toEqual([
+      "POST /auth/logout",
+      "POST /auth/refresh",
+    ]);
+    expect(result.current).toMatchObject({ status: "signed-out", notice: "lock" });
+    expect(currentSession()).toBeNull();
+    expect(unheard).toHaveBeenCalledTimes(1);
+  });
+
   it("signs the device out within five seconds when the API never answers the logout", async () => {
     await saveSession(tokens());
     const { result } = await session();
@@ -477,6 +496,125 @@ describe("SessionProvider: signing out", () => {
     expect(error).toMatchObject({ status: 500, message: "log out everywhere answered 500" });
     expect(result.current.status).toBe("signed-in");
     expect(currentSession()).not.toBeNull();
+  });
+});
+
+describe("SessionProvider: a way out the keychain has not answered yet", () => {
+  // The delete of the stored session is a native call that waits its turn, and
+  // on 26/12/2026 an iPhone simulator kept it waiting for 13 seconds and more.
+  // The phone holds no token from the moment the session ends, so the screens
+  // are signed out from that moment too, with what the sign-in screen says.
+  const { __store: store } = jest.requireMock("expo-secure-store") as {
+    __store: Map<string, string>;
+  };
+  const KEY = "kuutti.session";
+  const deleteItem = SecureStore.deleteItemAsync as jest.Mock;
+  type Api = ReturnType<typeof useSession>;
+  const WAYS = [
+    { way: "a log out", path: "/auth/logout", leave: (s: Api) => s.signOut() },
+    {
+      way: "the lock's way out",
+      path: "/auth/logout",
+      leave: (s: Api) => s.signOut("lock"),
+      notice: "lock",
+    },
+    {
+      way: "a log out everywhere",
+      path: "/auth/logout-all",
+      leave: (s: Api) => s.signOutEverywhere(),
+    },
+    { way: "a deletion", path: "/account/delete", leave: (s: Api) => s.deleteAccount() },
+    {
+      way: "a break",
+      path: "/account/pause",
+      leave: (s: Api) => s.pauseAccount(),
+      notice: "paused",
+    },
+  ];
+  const noticeOf = (state: Api) => (state as { notice?: string }).notice;
+
+  it.each(WAYS)(
+    "signs the screens out at $way while the keychain still holds the session",
+    async ({ path, leave, notice }) => {
+      await saveSession(tokens());
+      serve({ [`POST ${path}`]: () => new Response(null, { status: 204 }) });
+      const { result } = await session();
+      const entered = deferred<void>();
+      const release = deferred<void>();
+      deleteItem.mockImplementationOnce(async (key: string) => {
+        entered.resolve();
+        await release.promise;
+        store.delete(key);
+      });
+      let leaving!: Promise<void>;
+      await act(async () => {
+        leaving = leave(result.current);
+        await entered.promise;
+      });
+      const whilePending = {
+        token: currentSession(),
+        stored: store.has(KEY),
+        status: result.current.status,
+        notice: noticeOf(result.current),
+      };
+      await act(async () => {
+        release.resolve();
+        await leaving;
+      });
+
+      // The API had answered and the phone held no token; only the keychain was still to come.
+      expect(whilePending).toEqual({ token: null, stored: true, status: "signed-out", notice });
+      expect(store.has(KEY)).toBe(false);
+      expect(result.current.status).toBe("signed-out");
+      expect(noticeOf(result.current)).toBe(notice);
+    },
+  );
+
+  it.each(WAYS)(
+    "signs the screens out at $way when the keychain refuses the delete, and tells the caller",
+    async ({ path, leave, notice }) => {
+      await saveSession(tokens());
+      serve({ [`POST ${path}`]: () => new Response(null, { status: 204 }) });
+      const { result } = await session();
+      const failure = new Error("synthetic secure-store failure");
+      deleteItem.mockImplementationOnce(async () => {
+        throw failure;
+      });
+      let error: unknown;
+      await act(async () => {
+        error = await leave(result.current).catch((caught: unknown) => caught);
+      });
+      expect(error).toBe(failure);
+      expect(currentSession()).toBeNull();
+      expect(result.current.status).toBe("signed-out");
+      expect(noticeOf(result.current)).toBe(notice);
+    },
+  );
+
+  it("has the phone drop its push after a logout the API did not take, without waiting for the keychain (#102)", async () => {
+    await saveSession(tokens());
+    serve({});
+    const unheard = jest.fn(async () => undefined);
+    const { result } = await session(unheard);
+    const entered = deferred<void>();
+    const release = deferred<void>();
+    deleteItem.mockImplementationOnce(async (key: string) => {
+      entered.resolve();
+      await release.promise;
+      store.delete(key);
+    });
+    let leaving!: Promise<void>;
+    await act(async () => {
+      leaving = result.current.signOut();
+      await entered.promise;
+    });
+    const askedWhilePending = unheard.mock.calls.length;
+    await act(async () => {
+      release.resolve();
+      await leaving;
+    });
+    expect(askedWhilePending).toBe(1);
+    expect(unheard).toHaveBeenCalledTimes(1);
   });
 });
 
