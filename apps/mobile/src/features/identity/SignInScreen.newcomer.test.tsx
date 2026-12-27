@@ -950,6 +950,22 @@ describe("SignInScreen: the questions before the bank (#681, ADR-010 §22)", () 
       expect(order).toContain("PUT /account/home");
     });
 
+    it("leaves the consent an attempt carries to it when the switch is only turned on", async () => {
+      const { order } = serve();
+      const appState = appStates();
+      const view = await renderWithTheme(<SignInScreen />);
+      await walkTheQuestions();
+      await toTheBrowser();
+      await appState("background");
+      await appState("active");
+      await toSeeks();
+      await fireEvent.press(screen.getByLabelText(SWITCH));
+      expect(agreed()).toBe(true);
+      await view.rerender(underProviders(<SignInScreen code={CODE} />));
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      expect(order.slice(-SAVED.length - 1, -1)).toEqual(SAVED);
+    });
+
     it("saves the consent of the person who went to the bank's own app and came back", async () => {
       const { order } = serve();
       const appState = appStates();
