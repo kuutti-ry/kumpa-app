@@ -3,14 +3,15 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { BackHandler, Platform, Text, View } from "react-native";
 import { inReview } from "@/lib/api-url";
 import { turnToReview } from "@/lib/review";
-import { clearSession, markLoginStarted, saveSession } from "@/lib/session";
+import { clearSession, currentSession, markLoginStarted, saveSession } from "@/lib/session";
 import { noProblems } from "@/test/a11y";
 import { deferred } from "@/test/deferred";
 import { renderWithTheme, underProviders } from "@/test/render";
-import { dropAgreements } from "./agreements";
+import { bindAgreements, dropAgreements, holdAgreements } from "./agreements";
 import { dropHeldAnswers } from "./held-answers";
 import { SignInScreen } from "./SignInScreen";
 import { useSession } from "./session";
+import { challengeOf } from "./verifier";
 
 // The reviewers' way in on the signed-out screens (#560, ADR-081): the lock in
 // the top corner of the first screen and of the bank's, the screen it opens
@@ -28,6 +29,9 @@ const turn = turnToReview as jest.Mock;
 
 const { __store: store } = jest.requireMock("expo-secure-store") as {
   __store: Map<string, string>;
+};
+const { __router: router } = jest.requireMock("expo-router") as {
+  __router: { replace: jest.Mock };
 };
 const { openBrowserAsync: sheet } = jest.requireMock("expo-web-browser") as {
   openBrowserAsync: jest.Mock;
@@ -82,10 +86,13 @@ async function openedSignedIn(link: { error?: string }) {
 const heading = (name: string) => screen.findByRole("heading", { name });
 const press = async (name: string) => fireEvent.press(await screen.findByRole("button", { name }));
 const fetchMock = jest.fn<Promise<Response>, [Request | string]>();
+const json = (body: unknown, status: number) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 beforeEach(async () => {
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   fetchMock.mockReset();
+  router.replace.mockReset();
   turned.mockReset().mockReturnValue(false);
   turn.mockReset().mockResolvedValue(true);
   sheet.mockReset().mockResolvedValue({ type: "cancel" });
@@ -250,6 +257,106 @@ describe("SignInScreen: the reviewers' lock (#560, ADR-081)", () => {
     await press("Open the test environment");
     await waitFor(() => expect(turn).toHaveBeenCalledTimes(1));
     expect(seen).toEqual([{ path: "/review/unlock", body: { password: PASSWORD } }]);
+  });
+});
+
+describe("SignInScreen: Android's back key while a code is exchanged (ADR-081 §5)", () => {
+  it.each([
+    { phone: "a phone of the build's own", review: false, offered: LOCK },
+    { phone: "a phone turned to the test environment", review: true, offered: LEAVE },
+  ])("leads nowhere on $phone, and the sign-in goes through", async ({ review, offered }) => {
+    jest.replaceProperty(Platform, "OS", "android");
+    turned.mockReturnValue(review);
+    await markLoginStarted(VERIFIER);
+    const answer = deferred<Response>();
+    fetchMock.mockReturnValue(answer.promise);
+    const backKey = backKeyOf();
+    await renderWithTheme(<SignInScreen code={CODE} />);
+    await screen.findByText("Signing you in…");
+
+    // Held by the screen, twice too: not handed to the system, which would leave it.
+    expect(await backKey()).toBe(true);
+    expect(await backKey()).toBe(true);
+    expect(screen.getByText("Signing you in…")).toBeTruthy();
+    expect(screen.queryByText(FIRST)).toBeNull();
+    expect(screen.queryByRole("button", { name: offered })).toBeNull();
+
+    await act(async () => answer.resolve(json({ ...SESSION, outcome: "resumed" }, 200)));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    expect(currentSession()).toEqual(SESSION);
+  });
+
+  it.each([
+    { phone: "a phone of the build's own", review: false, offered: LOCK },
+    { phone: "a phone turned to the test environment", review: true, offered: LEAVE },
+  ])(
+    "steps back again on $phone once somebody is signed in, though the answers are still being recorded",
+    async ({ review, offered }) => {
+      jest.replaceProperty(Platform, "OS", "android");
+      turned.mockReturnValue(review);
+      await markLoginStarted(VERIFIER);
+      holdAgreements({ terms: "t", privacy: "p", locale: "en" });
+      bindAgreements(challengeOf(VERIFIER));
+      const recorded = deferred<Response>();
+      fetchMock.mockImplementation(async (input) =>
+        new URL((input as Request).url).pathname === "/auth/exchange"
+          ? json({ ...SESSION, outcome: "created" }, 200)
+          : recorded.promise,
+      );
+      const backKey = backKeyOf();
+      await renderWithTheme(<SignInScreen code={CODE} />);
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      expect(currentSession()).toEqual(SESSION);
+      expect(screen.getByText("Signing you in…")).toBeTruthy();
+
+      // Nothing of the reviewers' is drawn for somebody signed in, so the key has nothing to hold back.
+      expect(await backKey()).toBe(true);
+      expect(await heading(FIRST)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: offered })).toBeNull();
+
+      await act(async () => recorded.resolve(json({}, 500)));
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    },
+  );
+
+  it("steps back again once the sign-in was refused", async () => {
+    jest.replaceProperty(Platform, "OS", "android");
+    await markLoginStarted(VERIFIER);
+    fetchMock.mockResolvedValue(
+      json({ error: { code: "auth_code_used", message: "x", requestId: "r" } }, 401),
+    );
+    const backKey = backKeyOf();
+    await renderWithTheme(<SignInScreen code={CODE} />);
+    await screen.findByRole("button", { name: "Try again" });
+    expect(await backKey()).toBe(true);
+    expect(await heading(FIRST)).toBeTruthy();
+    expect(await backKey()).toBe(false);
+  });
+
+  it("steps back again once the API has not answered for the code's minute", async () => {
+    jest.replaceProperty(Platform, "OS", "android");
+    await markLoginStarted(VERIFIER);
+    const sent = deferred<void>();
+    fetchMock.mockImplementation(() => {
+      sent.resolve();
+      return new Promise<Response>(() => undefined);
+    });
+    const backKey = backKeyOf();
+    jest.useFakeTimers();
+    try {
+      await renderWithTheme(<SignInScreen code={CODE} />);
+      await act(async () => sent.promise);
+      await act(async () => jest.advanceTimersByTime(59_999));
+      expect(await backKey()).toBe(true);
+      expect(screen.getByText("Signing you in…")).toBeTruthy();
+      await act(async () => jest.advanceTimersByTime(1));
+      expect(screen.getByText("Couldn’t sign in")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+      expect(await backKey()).toBe(true);
+      expect(screen.getByRole("heading", { name: FIRST })).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 

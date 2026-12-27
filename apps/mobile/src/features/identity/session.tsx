@@ -13,6 +13,7 @@ import {
   saveSession,
   sessionGeneration,
 } from "@/lib/session";
+import { within } from "@/lib/within";
 
 /**
  * Whether this device is signed in (#35). "loading" until the stored session
@@ -40,6 +41,13 @@ const DEFAULT_EXPORT_NAME = "kumpa-data.zip";
 
 /** How long a logout waits for the API before the phone signs out anyway. */
 const LOGOUT_WAIT_MS = 5_000;
+
+/**
+ * How long a sign-in waits for the exchange: the minute its one-time code
+ * lives. A phone's own fetch sets no limit, and the screen offers no way off
+ * while it waits.
+ */
+const EXCHANGE_WAIT_MS = 60_000;
 
 /**
  * The name from `Content-Disposition: attachment; filename="..."`, or the
@@ -127,9 +135,14 @@ export function SessionProvider({
     // An iPhone whose build can says with Apple's word that it is the app
     // (ADR-069 §2), over the code itself; anything else signs in without.
     const attestation = await attest(code);
-    const { data, error, response } = await api.POST("/auth/exchange", {
-      body: { code, verifier, ...(attestation ? { attestation } : {}) },
-    });
+    const answer = await within(
+      EXCHANGE_WAIT_MS,
+      api.POST("/auth/exchange", {
+        body: { code, verifier, ...(attestation ? { attestation } : {}) },
+      }),
+    );
+    if (!answer) throw new ApiError("sign-in was not answered in time");
+    const { data, error, response } = answer;
     if (!data) {
       throw new ApiError(`sign-in answered ${response.status}`, response.status, error?.error.code);
     }

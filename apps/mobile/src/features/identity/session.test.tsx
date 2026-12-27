@@ -194,6 +194,62 @@ describe("SessionProvider: signing in", () => {
     expect(currentSession()).toBeNull();
   });
 
+  it("gives up on an exchange the API never answers after the code's minute, and saves nothing of a late answer", async () => {
+    const late = deferred<Response>();
+    const { result } = await session();
+    jest.useFakeTimers();
+    try {
+      serve({ "POST /auth/exchange": () => late.promise });
+      let error: unknown;
+      await act(async () => {
+        void result.current.signIn(token("code"), VERIFIER).catch((caught: unknown) => {
+          error = caught;
+        });
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(59_999);
+      });
+      expect(error).toBeUndefined();
+      await act(async () => {
+        jest.advanceTimersByTime(1);
+      });
+      // Without a status or a code, as when the network fails: the screen says its own words.
+      expect(error).toBeInstanceOf(ApiError);
+      expect(error).toMatchObject({ status: undefined, code: undefined });
+
+      await act(async () => late.resolve(json({ ...tokens(), outcome: "created" })));
+      expect(result.current.status).toBe("signed-out");
+      expect(currentSession()).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("signs in with an answer that comes within the code's minute", async () => {
+    const slow = deferred<Response>();
+    const { result } = await session();
+    jest.useFakeTimers();
+    try {
+      serve({ "POST /auth/exchange": () => slow.promise });
+      await act(async () => {
+        void result.current.signIn(token("code"), VERIFIER);
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(59_999);
+      });
+      await act(async () => slow.resolve(json({ ...tokens(), outcome: "resumed" })));
+      expect(result.current).toMatchObject({ status: "signed-in", outcome: "resumed" });
+      // The wait ended with the answer: nothing is left to run out later.
+      await act(async () => {
+        jest.advanceTimersByTime(60_000);
+      });
+      expect(result.current.status).toBe("signed-in");
+      expect(currentSession()).toEqual(tokens());
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("keeps the newer sign-in's tokens and outcome when an earlier exchange finishes last", async () => {
     const first = deferred<Response>();
     const started = deferred<void>();

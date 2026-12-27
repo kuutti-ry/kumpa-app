@@ -297,9 +297,14 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     setPhase({ kind: "idle" });
   };
   // Android's back key steps back through the screens before the bank, and leaves the app from the
-  // first; no other platform has the key, and the web warns at a listener.
+  // first; no other platform has the key, and the web warns at a listener. While a code is
+  // exchanged it does nothing, as the arrow is not drawn then: the screens behind have the
+  // reviewers' lock and the way back, which end a sign-in under way (ADR-081 §5). Neither is
+  // drawn for somebody signed in, and what is recorded for them after the exchange has no time
+  // limit of its own, so the key works again from there.
+  const keyHeld = phase.kind === "exchanging" && status !== "signed-in";
   const backRef = useRef(back);
-  backRef.current = back;
+  backRef.current = keyHeld ? () => undefined : back;
   const stepsBack = stage === "terms" || stage === "identify" || stage === "review";
   useEffect(() => {
     if (!stepsBack || Platform.OS !== "android") return;
