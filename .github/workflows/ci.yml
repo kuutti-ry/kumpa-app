@@ -71,6 +71,10 @@ jobs:
       # for aws: each environment's names and callbacks, the kids, the refusals.
       - name: telia-keys writes what Telia is sent and refuses what it should
         run: infra/scripts/telia-keys.sh --self-test
+      # The AWS sign-in over a throwaway config and a stand-in for aws: it signs in
+      # when any level is refused, though another still answers (#192).
+      - name: aws-login signs in when any level has expired
+        run: infra/scripts/aws-login --self-test
       # What the hooks hold an agent to, over stand-ins of a session's transcript
       # and of GitHub (#525).
       - name: The pull request duties refuse what they should
