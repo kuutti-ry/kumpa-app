@@ -2591,6 +2591,15 @@ describe("a photo in a conversation (#350)", () => {
       expect(left()).toEqual([]);
     });
 
+    it("goes when a photo put back after a failure is taken off", async () => {
+      await withPhoto();
+      await send();
+      await answer(0, (upload) => upload?.fail());
+      expect(left()).toEqual([RESIZED]);
+      await press("Remove photo");
+      expect(left()).toEqual([]);
+    });
+
     it("goes when the screen is left with the photo attached", async () => {
       const { unmount } = await withPhoto();
       await unmount();
