@@ -36,6 +36,7 @@ import {
   heldAnswersNow,
   holdAnswers,
   readHeldAnswers,
+  reclaimConsent,
   releaseConsent,
   takeHeldAnswers,
 } from "./held-answers";
@@ -189,19 +190,27 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     if (back && answers?.attempt !== undefined) setPath("new");
     if (!back && answers === null) forgetPhotos();
   }, []);
-  // The store can lose the answers under this screen: their thirty days run out, or
-  // the bank's screen over it removes them at a refusal that lasts. Read again
+  // The store can lose the answers under this screen: their thirty days run
+  // out, or the bank's screen over it removes them at a refusal that lasts, or
+  // as somebody starts over there and gives answers of their own. Read again
   // when the screen has the focus and when the app has it back, and nothing of
-  // them shows once they went; this read also removes the old ones. A read
-  // only ever clears here, so one that finishes after a removal brings nothing
-  // back. A consent dropped or turned off on the bank's screen goes at once.
+  // the old ones shows once they went; this read also removes those thirty
+  // days old. It brings nothing back once this screen has none, so one that
+  // finishes after a removal is no matter. A consent dropped or turned off on
+  // the bank's screen goes at once.
   const heldNow = useRef(held);
   heldNow.current = held;
+  // An answer just held is shown at once: a read behind it would take it for another person's (`recheck`).
+  const show = (kept: HeldAnswers) => {
+    heldNow.current = kept;
+    setHeld(kept);
+  };
   const recheck = useCallback(() => {
     if (!consentHeld()) setHeld((now) => now && { ...now, specialCategory: undefined });
     void readHeldAnswers().then((answers) => {
-      if (answers !== null || heldNow.current === null) return;
-      setHeld(null);
+      const shown = heldNow.current;
+      if (shown === null || (answers !== null && answers.at <= shown.at)) return;
+      setHeld(answers);
       setStage((now) => (now === "questions" ? "intro" : now));
     });
   }, []);
@@ -241,7 +250,10 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     if (LASTING_REFUSALS.has(error)) {
       void dropHeldAnswers();
       setHeld(null);
-    } else releaseConsent();
+    } else {
+      releaseConsent();
+      setHeld(heldAnswersNow());
+    }
   }, [error, until, reason]);
 
   const status = session.status;
@@ -250,6 +262,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     exchanged.current = code;
     setPhase({ kind: "exchanging" });
     setStage("identify");
+    const reclaim = reclaimConsent();
     void (async () => {
       const verifier = await takeLoginStarted();
       if (!verifier || status === "signed-in") {
@@ -257,6 +270,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
         return;
       }
       const attempt = challengeOf(verifier);
+      reclaim(attempt);
       try {
         await signIn(code, verifier);
         // Before the status is read: home reads it only once it has the focus,
@@ -276,6 +290,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
         );
         dropAgreements(attempt);
         releaseConsent(attempt);
+        setHeld(heldAnswersNow());
       }
     })();
   }, [code, status, signIn, router]);
@@ -361,16 +376,15 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
       // answers, and the bank would open with none.
       const agreed = heldAgreements() === null || bindAgreements(challengeOf(verifier), now);
       // A newcomer's answers go with this attempt too: only its exchange saves
-      // them. A consent another attempt carried, one whose sheet was closed
-      // with no answer, is no longer held, and the terms ask it again: the
-      // bank is never opened for sensitive answers that would not be saved.
-      let consentGone = false;
-      if (path === "new") {
-        await bindHeldAnswers(challengeOf(verifier), now);
-        const bound = await readHeldAnswers(now);
-        setHeld(bound);
-        consentGone = bound !== null && bound.specialCategory === undefined;
-      }
+      // them. Somebody signing in to an account takes none, nor may an older
+      // attempt's pass for theirs when the bank's return opens a screen anew
+      // (`opened`). A consent another attempt carried, one whose sheet was
+      // closed with no answer, is no longer held, and the terms ask it again:
+      // the bank is never opened for sensitive answers that would not be saved.
+      await bindHeldAnswers(path === "new" ? challengeOf(verifier) : null, now);
+      const bound = await readHeldAnswers(now);
+      setHeld(bound);
+      const consentGone = path === "new" && bound !== null && bound.specialCategory === undefined;
       if (!agreed || consentGone) {
         if (!recorded || consentGone) setStage("terms");
         return;
@@ -448,7 +462,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     return (
       <Walk
         held={held}
-        onHeld={setHeld}
+        onHeld={show}
         onDone={() => setStage("terms")}
         onBack={() => setStage("intro")}
       />
@@ -505,7 +519,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
                   },
                 }).then((kept) => {
                   // Null once the answers were started over from meanwhile: nothing is held to show.
-                  if (kept !== null) setHeld(kept);
+                  if (kept !== null) show(kept);
                 });
                 setConsentAgain(false);
               }

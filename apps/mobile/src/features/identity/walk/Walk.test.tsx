@@ -9,6 +9,7 @@ import { a11yProblems, type HostNode, pressables, visit } from "@/test/a11y";
 import { deferred } from "@/test/deferred";
 import { renderWithTheme } from "@/test/render";
 import {
+  consentHeld,
   dropHeldAnswers,
   type HeldAnswers,
   holdAnswers,
@@ -636,10 +637,17 @@ describe("the consent on the screen that asks whom one seeks (ADR-019 §4)", () 
     expect(disabled("Continue")).toBe(true);
   });
 
-  it("is withdrawn as its switch goes off, whom one seeks still held", async () => {
+  it("is withdrawn at once as its switch goes off, whom one seeks still held and no longer than it was", async () => {
     await openAt("seeks");
+    const early = { ...held(), at: Date.now() - 60_000 };
+    store.set(HELD, JSON.stringify(early));
+    const write = (SecureStore.setItemAsync as jest.Mock).mockClear();
     await fireEvent.press(consent());
-    await waitFor(async () => expect((await readHeldAnswers())?.specialCategory).toBeUndefined());
+    // In memory alone (#877): it waits for no keychain, and the answers' thirty days do not start again.
+    expect(consentHeld()).toBe(false);
+    expect(write).not.toHaveBeenCalled();
+    expect((await readHeldAnswers())?.specialCategory).toBeUndefined();
+    expect(held()).toEqual(early);
     expect(held()).toMatchObject({ seeks: ["man"] });
     expect(disabled("Continue")).toBe(true);
   });
@@ -812,12 +820,6 @@ describe("one's own words", () => {
 describe("answers removed while a change of this screen still waits for the keychain", () => {
   it.each<[string, WalkStep, string, () => Promise<unknown>]>([
     ["a screen's Continue", "seeks", "Who are you looking for?", () => press("Continue")],
-    [
-      "the consent turned off",
-      "seeks",
-      "Who are you looking for?",
-      async () => fireEvent.press(consent()),
-    ],
     [
       "a photo added",
       "photos",

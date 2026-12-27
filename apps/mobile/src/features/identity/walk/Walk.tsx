@@ -45,6 +45,7 @@ import {
   type HeldPhoto,
   holdAnswers,
   keepPhoto,
+  withdrawHeldConsent,
 } from "../held-answers";
 import { bundledVersion, consentLocale } from "../onboarding/client";
 import { SensitiveConsent } from "../SensitiveConsent";
@@ -356,11 +357,10 @@ export function Walk({
               disabled={busy}
               onChange={(on) => {
                 setConsented(on);
-                if (!on && held?.specialCategory !== undefined) {
-                  void holdAnswers({ specialCategory: undefined }).then((kept) => {
-                    if (kept !== null) onHeld(kept);
-                  });
-                }
+                if (on) return;
+                // Taken back at once and in memory alone, one an older bank attempt still carries too (#877).
+                withdrawHeldConsent();
+                if (held !== null) onHeld({ ...held, specialCategory: undefined });
               }}
             />
             <CardNote kind="nobody" />

@@ -159,6 +159,11 @@ Feature: Onboarding and consents
     When the code of another attempt is exchanged
     Then nothing held is saved and the answers are gone from the phone
 
+  Scenario: Somebody who signs in to an account is given none of the answers held before
+    Given answers bound to a bank attempt that was closed without an answer
+    When somebody chooses I already have an account, is cancelled at the bank and signs in at the next try
+    Then nothing held is saved and the answers are gone from the phone
+
   Scenario Outline: A refusal that lasts removes the held answers
     Given a newcomer whose answers are bound to the bank attempt they opened
     When the bank login comes back refused with <refusal>

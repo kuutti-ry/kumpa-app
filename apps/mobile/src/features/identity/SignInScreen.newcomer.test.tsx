@@ -768,29 +768,38 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     ).toBe(true);
   });
 
+  /** The bank's button holds its read of the held answers, which comes after the acceptances were looked at; the release. */
+  const holdTheAnswersRead = () => {
+    const [asked, turn] = [deferred<void>(), deferred<void>()];
+    const read = SecureStore.getItemAsync as jest.Mock;
+    const plain = read.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+    read.mockImplementation(async (...args: unknown[]) => {
+      if (args[0] === HELD) {
+        asked.resolve();
+        await turn.promise;
+      }
+      return plain(...args);
+    });
+    putBack.push(() => read.mockImplementation(plain));
+    return { asked: asked.promise, release: () => act(async () => turn.resolve()) };
+  };
+
   it("takes the acceptances to the bank though the app was left while the keychain still waited", async () => {
     const { calls } = serve();
     const appState = appStates();
-    await answeredInThisRun();
     const view = await renderWithTheme(<SignInScreen />);
-    await press("Continue where you left off");
+    // Somebody with an account, on a phone that has no record of the terms.
+    await press("I already have an account");
+    await heading(TERMS_TITLE);
     await press("Agree and continue");
     await heading("Identification");
-    // The bank's button waits for the keychain to bind the answers (#867); the
-    // app is left meanwhile and comes back.
-    const [asked, turn] = [deferred<void>(), deferred<void>()];
-    const write = SecureStore.setItemAsync as jest.Mock;
-    const plain = write.getMockImplementation() as (...args: unknown[]) => Promise<void>;
-    write.mockImplementationOnce(async (...args: unknown[]) => {
-      asked.resolve();
-      await turn.promise;
-      return plain(...args);
-    });
+    // The bank's button waits for the keychain (#867); the app is left meanwhile and comes back.
+    const keychain = holdTheAnswersRead();
     await press("Sign in with your bank");
-    await asked.promise;
+    await keychain.asked;
     await appState("background");
     await appState("active");
-    await act(async () => turn.resolve());
+    await keychain.release();
     await waitFor(() => expect(sheet).toHaveBeenCalledTimes(1));
     // What was agreed went with the attempt, and its exchange records it.
     await view.rerender(underProviders(<SignInScreen code={CODE} />));
@@ -798,7 +807,26 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     const lines = calls.map((call) => call.line);
     expect(lines).toContain("POST /consents terms");
     expect(lines).toContain("POST /consents privacy");
-    expect(lines).toContain("POST /consents special_category");
+  });
+
+  it("asks a newcomer's consent again, and opens no bank, when the app was left while the bank's button still waited", async () => {
+    const appState = appStates();
+    await answeredInThisRun();
+    await renderWithTheme(<SignInScreen />);
+    await press("Continue where you left off");
+    await press("Agree and continue");
+    await heading("Identification");
+    const keychain = holdTheAnswersRead();
+    await press("Sign in with your bank");
+    await keychain.asked;
+    await appState("background");
+    await appState("active");
+    await keychain.release();
+    // Whoever comes back is asked (#877): the attempt that never opened carries nothing to the bank.
+    await heading(TERMS_TITLE);
+    expect(screen.getByText(AGAIN)).toBeTruthy();
+    expect(consentOn()).toBe(false);
+    expect(sheet).not.toHaveBeenCalled();
   });
 
   it("drops the consent held when the app leaves the terms, and one turned on there with it", async () => {
@@ -934,6 +962,62 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       expect(on("return").onwardDisabled()).toBe(false);
     });
 
+    describe("started over from on the return screen, with one new answer", () => {
+      /** The next person: starts over on the return screen, gives a name, and goes back to the screen under it. */
+      async function startOver(view: Awaited<ReturnType<typeof renderWithTheme>>) {
+        const of = within(screen.getByTestId("return"));
+        await on("return").toTerms();
+        await on("return").toSeeks();
+        for (const shown of ["How do you describe yourself?", "What should we call you?"]) {
+          await fireEvent.press(of.getByRole("button", { name: "Back" }));
+          await of.findByRole("heading", { name: shown });
+        }
+        await fireEvent.press(of.getByRole("button", { name: "Back" }));
+        await fireEvent.press(await of.findByRole("button", { name: "Start over" }));
+        await fireEvent.changeText(await of.findByLabelText("Name on your card"), "Eino");
+        await fireEvent.press(of.getByRole("button", { name: "Continue" }));
+        await of.findByRole("heading", { name: "How do you describe yourself?" });
+        await view.rerender(underProviders(both(null)));
+        await act(async () => focus());
+      }
+
+      it("shows nothing of the last person's on the bank's screen under it", async () => {
+        serve();
+        const view = await backFromTheBank({ error: "auth_cancelled" });
+        await startOver(view);
+        // Back from the bank and the terms, the walk opens where the new person's stands.
+        await on("under").toTerms();
+        await press("Back");
+        await heading("How do you describe yourself?");
+        expect(checked("Woman")).toBe(false);
+        expect(files.size).toBe(0);
+        await press("Back");
+        expect((await screen.findByLabelText("Name on your card")).props.value).toBe("Eino");
+        // Nor is whom the last person seeks there, or their consent.
+        await press("Continue");
+        await fireEvent.press(row("Man"));
+        await press("Continue");
+        await heading(SEEKS);
+        expect(checked("Men")).toBe(false);
+        expect(consentOn()).toBe(false);
+      });
+
+      it("leaves the last person's question under it for the first screen, which goes on from the new answer", async () => {
+        serve();
+        const view = await renderWithTheme(both(null));
+        await walkTheQuestions();
+        await toTheBrowser();
+        await on("under").toTerms();
+        await on("under").toSeeks();
+        await view.rerender(underProviders(both({ error: "auth_cancelled" })));
+        await within(screen.getByTestId("return")).findByText("Couldn’t sign in");
+        await startOver(view);
+        await press("Continue where you left off");
+        expect(await screen.findByText("Step 2 of 8")).toBeTruthy();
+        expect(checked("Woman")).toBe(false);
+      });
+    });
+
     it("is off on the screen under it once turned off on the return screen", async () => {
       serve();
       const view = await backFromTheBank({ error: "auth_cancelled" });
@@ -951,6 +1035,265 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       await on("under").toSeeks();
       expect(on("under").agreed()).toBe(false);
       expect(on("under").onwardDisabled()).toBe(true);
+    });
+  });
+
+  // The person who answered closed the bank's page, and the phone passes on.
+  describe("one person's answers and the next person on the phone", () => {
+    const SWITCH = CONSENT;
+    const agreed = consentOn;
+    /** The walk's screens from the terms back to whom one seeks, as "Not now" at the offer leaves them. */
+    const BACK_TO_SEEKS = [
+      TERMS_TITLE,
+      "Two photos of you",
+      "Finish your profile",
+      "Where do you live?",
+      "Height",
+      "Relationship structure",
+      "What are you here for?",
+      "What age range?",
+      "Who are you looking for?",
+    ];
+    const backThrough = async (titles: string[]) => {
+      for (const shown of titles) {
+        await press("Back");
+        await heading(shown);
+      }
+    };
+    /** From the bank's screen back to whom one seeks. */
+    const toSeeks = () => backThrough(BACK_TO_SEEKS);
+    /** From the bank's screen back through the terms and the questions to the first screen. */
+    const toTheFirstScreen = async () => {
+      await backThrough([
+        ...BACK_TO_SEEKS,
+        "How do you describe yourself?",
+        "What should we call you?",
+      ]);
+      await press("Back");
+      await screen.findByRole("button", { name: "I already have an account" });
+    };
+
+    it("Somebody who signs in to an account is given none of the answers held before", async () => {
+      const { order } = serve();
+      const first = await renderWithTheme(<SignInScreen />);
+      await walkTheQuestions();
+      await toTheBrowser();
+      // The next person, who has an account, or believes so.
+      await toTheFirstScreen();
+      await press("I already have an account");
+      await press("Sign in with your bank");
+      await toTheBrowser();
+      await first.unmount();
+      const view = await renderWithTheme(<SignInScreen error="auth_cancelled" />);
+      await press("Try again");
+      await screen.findByRole("heading", { name: "Accept terms of use" });
+      // Nobody's answers are about to be saved, and the terms do not say so.
+      expect(screen.queryByText(/^To save your answers/)).toBeNull();
+      await toTheBrowser();
+      await view.rerender(underProviders(<SignInScreen code={CODE} />));
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      expect(order).toEqual([
+        "POST /auth/exchange",
+        "POST /consents terms",
+        "POST /consents privacy",
+        "replace /",
+      ]);
+      expect(store.has(HELD)).toBe(false);
+      // Nor do the first person's photos wait for anybody's account.
+      expect(files.size).toBe(0);
+    });
+
+    it("gives them none either when the app was closed in between, on a phone that knows the terms", async () => {
+      store.set(AGREED, JSON.stringify({ terms: TERMS, privacy: PRIVACY }));
+      store.set(HELD, JSON.stringify({ ...WALKED, at: Date.now(), attempt: "a".repeat(43) }));
+      const { order } = serve();
+      const first = await renderWithTheme(<SignInScreen />);
+      await press("I already have an account");
+      await press("Sign in with your bank");
+      await waitFor(() => expect(sheet).toHaveBeenCalledTimes(1));
+      await first.unmount();
+      const view = await renderWithTheme(<SignInScreen error="auth_cancelled" />);
+      await press("Try again");
+      await waitFor(() => expect(sheet).toHaveBeenCalledTimes(2));
+      await view.rerender(underProviders(<SignInScreen code={CODE} />));
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      expect(order).toEqual(["POST /auth/exchange", "replace /"]);
+    });
+
+    it("still offers to go on from them, with the consent asked again", async () => {
+      store.set(AGREED, JSON.stringify({ terms: TERMS, privacy: PRIVACY }));
+      await answeredInThisRun();
+      await renderWithTheme(<SignInScreen />);
+      await press("I already have an account");
+      await press("Sign in with your bank");
+      await waitFor(() => expect(sheet).toHaveBeenCalledTimes(1));
+      await press("Back");
+      await press("Continue where you left off");
+      // The walk was walked to its end, so the terms come next, and ask the consent again.
+      await heading(TERMS_TITLE);
+      expect(screen.getByText(AGAIN)).toBeTruthy();
+      expect(agreed()).toBe(false);
+      expect(
+        screen.getByRole("button", { name: "Agree and continue" }).props.accessibilityState
+          ?.disabled,
+      ).toBe(true);
+      // Whom they seek is still held, and their photos.
+      expect(held()).toMatchObject({ ...WALKED, step: "terms" });
+      expect(files.size).toBe(2);
+    });
+
+    it("asks the consent again once the app was left after a bank page closed with no answer", async () => {
+      serve();
+      const appState = appStates();
+      await renderWithTheme(<SignInScreen />);
+      await walkTheQuestions();
+      await toTheBrowser();
+      await appState("background");
+      await appState("active");
+      await toSeeks();
+      expect(checked("Men")).toBe(true);
+      expect(agreed()).toBe(false);
+      expect(onwardDisabled()).toBe(true);
+    });
+
+    it("withdraws the consent an attempt still carries when the switch is turned on and off again", async () => {
+      const { order, calls } = serve();
+      const appState = appStates();
+      const view = await renderWithTheme(<SignInScreen />);
+      await walkTheQuestions();
+      await toTheBrowser();
+      await appState("background");
+      await appState("active");
+      await toSeeks();
+      await fireEvent.press(screen.getByLabelText(SWITCH));
+      await fireEvent.press(screen.getByLabelText(SWITCH));
+      expect(agreed()).toBe(false);
+      // The page was still open in the phone's browser, and its code comes after all.
+      await view.rerender(underProviders(<SignInScreen code={CODE} />));
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      expect(order).not.toContain("POST /consents special_category");
+      // The ages are saved; whom one seeks is not, without the consent.
+      expect(calls.find((call) => call.line === "PUT /preferences")?.body).toEqual({
+        ageWindow: WALKED.ageWindow,
+      });
+      expect(order).toContain("PUT /account/home");
+    });
+
+    it("leaves the consent an attempt carries to it when the switch is only turned on", async () => {
+      const { order } = serve();
+      const appState = appStates();
+      const view = await renderWithTheme(<SignInScreen />);
+      await walkTheQuestions();
+      await toTheBrowser();
+      await appState("background");
+      await appState("active");
+      await toSeeks();
+      await fireEvent.press(screen.getByLabelText(SWITCH));
+      expect(agreed()).toBe(true);
+      await view.rerender(underProviders(<SignInScreen code={CODE} />));
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      expect(order.slice(-SAVED.length - 1, -1)).toEqual(SAVED);
+    });
+
+    it("saves the consent of the person who went to the bank's own app and came back", async () => {
+      const { order } = serve();
+      const appState = appStates();
+      const view = await renderWithTheme(<SignInScreen />);
+      await walkTheQuestions();
+      await toTheBrowser();
+      await appState("background");
+      await appState("active");
+      await view.rerender(underProviders(<SignInScreen code={CODE} />));
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      expect(order.slice(-SAVED.length - 1, -1)).toEqual(SAVED);
+    });
+
+    it.each<[string, { error?: string; code?: string }]>([
+      ["cancelled there", { error: "auth_cancelled" }],
+      ["whose code was refused", { code: CODE }],
+    ])("shows it still given to that person, %s", async (_what, refusal) => {
+      serve({ exchange: () => json({ error: { code: "x", message: "x", requestId: "r" } }, 500) });
+      const appState = appStates();
+      const first = await renderWithTheme(<SignInScreen />);
+      await walkTheQuestions();
+      await toTheBrowser();
+      await appState("background");
+      await appState("active");
+      await first.unmount();
+      await renderWithTheme(<SignInScreen {...refusal} />);
+      await screen.findByText("Couldn’t sign in");
+      await toSeeks();
+      expect(agreed()).toBe(true);
+      expect(onwardDisabled()).toBe(false);
+    });
+
+    it("asks the consent again when the app was left while the code that was then refused was exchanged", async () => {
+      const answer = deferred<Response>();
+      serve({ exchange: () => answer.promise });
+      const appState = appStates();
+      const view = await renderWithTheme(<SignInScreen />);
+      await walkTheQuestions();
+      await toTheBrowser();
+      await view.rerender(underProviders(<SignInScreen code={CODE} />));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+      await appState("background");
+      await appState("active");
+      await act(async () =>
+        answer.resolve(json({ error: { code: "x", message: "x", requestId: "r" } }, 500)),
+      );
+      await screen.findByText("Couldn’t sign in");
+      await toSeeks();
+      expect(checked("Men")).toBe(true);
+      expect(agreed()).toBe(false);
+      expect(onwardDisabled()).toBe(true);
+    });
+
+    it("asks the consent again when the app was left before the keychain said whose code it was", async () => {
+      serve({ exchange: () => json({ error: { code: "x", message: "x", requestId: "r" } }, 500) });
+      const appState = appStates();
+      const view = await renderWithTheme(<SignInScreen />);
+      await walkTheQuestions();
+      await toTheBrowser();
+      const release = holdTheQueue();
+      await view.rerender(underProviders(<SignInScreen code={CODE} />));
+      await appState("background");
+      await appState("active");
+      expect(fetchMock).not.toHaveBeenCalled();
+      await release();
+      await screen.findByText("Couldn’t sign in");
+      await toSeeks();
+      expect(agreed()).toBe(false);
+      expect(onwardDisabled()).toBe(true);
+    });
+
+    it("asks the consent again when the app was left before the keychain had the answer", async () => {
+      serve();
+      const appState = appStates();
+      await renderWithTheme(<SignInScreen />);
+      await press("Get started");
+      fireEvent.changeText(await screen.findByLabelText("Name on your card"), "Aino");
+      await press("Continue");
+      await waitFor(() => expect(row("Woman")).toBeTruthy());
+      await fireEvent.press(row("Woman"));
+      await press("Continue");
+      await waitFor(() => expect(row("Men")).toBeTruthy());
+      await fireEvent.press(row("Men"));
+      await fireEvent.press(screen.getByLabelText(SWITCH));
+      const release = holdTheQueue();
+      await press("Continue");
+      await appState("background");
+      await appState("active");
+      await release();
+      await heading("What age range?");
+      for (let step = 0; step < 4; step += 1) await press("Back");
+      // The walk opens where it stood, and the question before it has the consent off.
+      await press("Continue where you left off");
+      expect(await screen.findByText("Step 4 of 8")).toBeTruthy();
+      await press("Back");
+      await heading("Who are you looking for?");
+      expect(checked("Men")).toBe(true);
+      expect(agreed()).toBe(false);
+      expect(onwardDisabled()).toBe(true);
     });
   });
 
@@ -975,6 +1318,37 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       store.delete(HELD);
       await back(appState);
       expect(await screen.findByRole("button", { name: "Get started" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Start over" })).toBeNull();
+    });
+
+    it("stays on its question when the app comes back while its own answer is on the way to the keychain", async () => {
+      const appState = appStates();
+      await renderWithTheme(<SignInScreen />);
+      await press("Get started");
+      fireEvent.changeText(await screen.findByLabelText("Name on your card"), "Aino");
+      await press("Continue");
+      await waitFor(() => expect(row("Woman")).toBeTruthy());
+      await fireEvent.press(row("Woman"));
+      // An iPhone's queue: the write waits its turn, and the read of the app
+      // coming back stands behind it.
+      const [set, get] = [SecureStore.setItemAsync, SecureStore.getItemAsync] as jest.Mock[];
+      const turn = deferred<void>();
+      let written: Promise<unknown> = turn.promise;
+      const write = set?.getMockImplementation() as (...args: unknown[]) => Promise<void>;
+      const read = get?.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+      set?.mockImplementationOnce((...args: unknown[]) => {
+        written = turn.promise.then(() => write(...args));
+        return written;
+      });
+      putBack.push(() => get?.mockImplementation(read));
+      await press("Continue");
+      get?.mockImplementation(async (...args: unknown[]) => {
+        await written;
+        return read(...args);
+      });
+      await appState("active");
+      await act(async () => turn.resolve());
+      expect(await screen.findByText("Step 3 of 8")).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Start over" })).toBeNull();
     });
 
