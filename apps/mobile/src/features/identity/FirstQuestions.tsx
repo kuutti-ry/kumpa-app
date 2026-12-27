@@ -119,12 +119,14 @@ export function FirstQuestions({
     scroll.current?.scrollTo({ y: 0, animated: false });
   }, [question]);
 
-  /** Holds the answer, then goes on. */
+  /** Holds the answer, then goes on, unless the answers were started over from meanwhile. */
   const hold = async (patch: Parameters<typeof holdAnswers>[0], next: Question | "done") => {
     tap();
     setBusy(true);
     try {
-      onHeld(await holdAnswers(patch));
+      const kept = await holdAnswers(patch);
+      if (kept === null) return;
+      onHeld(kept);
     } finally {
       setBusy(false);
     }
@@ -248,7 +250,9 @@ export function FirstQuestions({
                       tap();
                       setConsented(on);
                       if (!on && held?.specialCategory !== undefined) {
-                        void holdAnswers({ specialCategory: undefined }).then(onHeld);
+                        void holdAnswers({ specialCategory: undefined }).then((kept) => {
+                          if (kept !== null) onHeld(kept);
+                        });
                       }
                     }}
                   />
