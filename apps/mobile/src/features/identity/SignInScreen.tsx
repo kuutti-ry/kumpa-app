@@ -36,6 +36,7 @@ import {
   type HeldAnswers,
   heldAnswersNow,
   readHeldAnswers,
+  reclaimConsent,
   releaseConsent,
   takeHeldAnswers,
 } from "./held-answers";
@@ -183,18 +184,21 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     if (returned.current) setPath("new");
   }, []);
   // The store can lose the answers under this screen: their hour runs out, or
-  // the bank's screen over it removes them at a refusal that lasts. Read again
-  // when the screen has the focus and when the app has it back, and nothing of
-  // them shows once they went; this read also removes the old ones. A read
-  // only ever clears here, so one that finishes after a removal brings nothing
-  // back. A consent dropped or turned off on the bank's screen goes at once.
+  // the bank's screen over it removes them at a refusal that lasts, or as
+  // somebody starts over there and gives answers of their own. Read again when
+  // the screen has the focus and when the app has it back, and nothing of the
+  // old ones shows once they went; this read also removes an hour's old. It
+  // brings nothing back once this screen has none, so one that finishes after a
+  // removal is no matter. A consent dropped or turned off on the bank's screen
+  // goes at once.
   const heldNow = useRef(held);
   heldNow.current = held;
   const recheck = useCallback(() => {
     if (!consentHeld()) setHeld((now) => now && { ...now, specialCategory: undefined });
     void readHeldAnswers().then((answers) => {
-      if (answers !== null || heldNow.current === null) return;
-      setHeld(null);
+      const shown = heldNow.current;
+      if (shown === null || (answers !== null && answers.at <= shown.at)) return;
+      setHeld(answers);
       setStage((now) => (now === "questions" ? "intro" : now));
     });
   }, []);
@@ -233,7 +237,10 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     if (LASTING_REFUSALS.has(error)) {
       void dropHeldAnswers();
       setHeld(null);
-    } else releaseConsent();
+    } else {
+      releaseConsent();
+      setHeld(heldAnswersNow());
+    }
   }, [error, until, reason]);
 
   const status = session.status;
@@ -242,6 +249,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     exchanged.current = code;
     setPhase({ kind: "exchanging" });
     setStage("identify");
+    const reclaim = reclaimConsent();
     void (async () => {
       const verifier = await takeLoginStarted();
       if (!verifier || status === "signed-in") {
@@ -249,6 +257,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
         return;
       }
       const attempt = challengeOf(verifier);
+      reclaim(attempt);
       try {
         await signIn(code, verifier);
         // Before the status is read: home reads it only once it has the focus,
@@ -268,6 +277,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
         );
         dropAgreements(attempt);
         releaseConsent(attempt);
+        setHeld(heldAnswersNow());
       }
     })();
   }, [code, status, signIn, router]);
@@ -351,11 +361,11 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
         return;
       }
       // So do a newcomer's answers: only this attempt's exchange saves them.
+      // Somebody signing in to an account takes none, nor may an older attempt's
+      // pass for theirs when the bank's return opens a screen anew (`returned`).
       // A consent another attempt carried is no longer held: the screen shows so.
-      if (path === "new") {
-        await bindHeldAnswers(challengeOf(verifier), now);
-        setHeld(await readHeldAnswers(now));
-      }
+      await bindHeldAnswers(path === "new" ? challengeOf(verifier) : null, now);
+      setHeld(await readHeldAnswers(now));
       await markLoginStarted(verifier, now);
       // The bank's chooser in the app's language, which can differ from the
       // phone's and so from the browser's (#55); en-XA asks for English, Stadi
@@ -432,7 +442,11 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
       <FirstQuestions
         held={held}
         start={questionsFrom}
-        onHeld={setHeld}
+        onHeld={(kept) => {
+          // At once: a read behind this answer would take it for another person's (`recheck`).
+          heldNow.current = kept;
+          setHeld(kept);
+        }}
         onDone={() => setStage("terms")}
         onBack={() => setStage("intro")}
       />

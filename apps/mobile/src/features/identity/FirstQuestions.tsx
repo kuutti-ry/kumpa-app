@@ -21,7 +21,7 @@ import {
 } from "@/features/profile";
 import { useT } from "@/lib/locale";
 import { useHapticTap } from "@/theme/haptics";
-import { type HeldAnswers, holdAnswers } from "./held-answers";
+import { type HeldAnswers, holdAnswers, withdrawHeldConsent } from "./held-answers";
 import { LegalTextLink } from "./LegalTextLink";
 import { bundledVersion, consentLocale } from "./onboarding/client";
 
@@ -249,11 +249,9 @@ export function FirstQuestions({
                     onCheckedChange={(on) => {
                       tap();
                       setConsented(on);
-                      if (!on && held?.specialCategory !== undefined) {
-                        void holdAnswers({ specialCategory: undefined }).then((kept) => {
-                          if (kept !== null) onHeld(kept);
-                        });
-                      }
+                      if (on) return;
+                      withdrawHeldConsent();
+                      if (held !== null) onHeld({ ...held, specialCategory: undefined });
                     }}
                   />
                 </View>

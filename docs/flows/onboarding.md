@@ -90,7 +90,7 @@ flowchart TB
 13. "Accept terms of use", then the bank: [Signing in](sign-in.md), step 6. Nothing of the four is on the account until the bank login saves it, right after the exchange (Signing in, step 17): what the account already has is kept, and what the save could not land is asked again after the bank (part 3).
 14. The person leaves the app, or closes it, before the bank.
 15. Opened again within the hour of the last answer: 16. Later: 17.
-16. The first screen offers "Continue where you left off", which opens the first question not yet answered, or the terms when all four are, and "Start over", which removes the answers and the acceptances and opens the first question. The consent went when the app left the screen, unless a bank attempt carried it: whom one seeks opens again with its choice made and the switch off.
+16. The first screen offers "Continue where you left off", which opens the first question not yet answered, or the terms when all four are, and "Start over", which removes the answers and the acceptances and opens the first question. The consent went when the app left the screen, and one a bank attempt carries is for that login alone: whom one seeks opens again with its choice made and the switch off.
 17. The answers are removed as they are read, and the first screen offers "Get started" as on the first day.
 
 ## Part 2: after the bank: arriving, the terms and a friend's code
@@ -348,3 +348,4 @@ flowchart TB
 - 2026-11-20 (#411): in Kumpa, the look every phone starts in, a walk that asked something ends on "Profile ready!" before the offer to finish the profile or home; today's look, on the tech screen, goes straight on.
 - 2026-12-23 (#560): the answers held before the bank also go when a store's reviewer turns the phone to the test environment, or back.
 - 2026-12-25 (#55): the first questions explain how gender and preferences affect matching and which location details stay private.
+- 2026-12-27 (#877): a consent a bank attempt carries is for that login alone once the app was left, so the switch is off for whoever comes back; before, it could show the last person's.
