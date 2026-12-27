@@ -11,6 +11,7 @@ import { renderWithTheme, underProviders } from "@/test/render";
 import { FakeXhr } from "@/test/xhr";
 import { dropAgreements } from "./agreements";
 import {
+  consentHeld,
   dropHeldAnswers,
   dropUnboundConsent,
   HELD_ANSWERS_FOR_MS,
@@ -827,6 +828,72 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     expect(screen.getByText(AGAIN)).toBeTruthy();
     expect(consentOn()).toBe(false);
     expect(sheet).not.toHaveBeenCalled();
+  });
+
+  it("asks the consent again when the app was left while the terms' Continue still waited for the keychain", async () => {
+    const appState = appStates();
+    await answeredInAnotherRun();
+    await renderWithTheme(<SignInScreen />);
+    await press("Continue where you left off");
+    await heading(TERMS_TITLE);
+    await fireEvent.press(consent());
+    const keychain = holdTheAnswersRead();
+    await press("Agree and continue");
+    await keychain.asked;
+    await appState("background");
+    await appState("active");
+    await keychain.release();
+    await heading("Identification");
+    // Given by whoever left: it is not held, and the terms ask whoever came back.
+    expect(consentHeld()).toBe(false);
+    await press("Sign in with your bank");
+    await heading(TERMS_TITLE);
+    expect(screen.getByText(AGAIN)).toBeTruthy();
+    expect(consentOn()).toBe(false);
+    expect(sheet).not.toHaveBeenCalled();
+  });
+
+  it("shows nothing of answers a refusal that lasts removed while the bank's button still waited", async () => {
+    await answeredInThisRun();
+    const view = await renderWithTheme(<SignInScreen />);
+    await press("Continue where you left off");
+    await press("Agree and continue");
+    await heading("Identification");
+    // The button's second read of the answers, as the keychain gave it before the removal, waits its turn.
+    const [asked, turn] = [deferred<void>(), deferred<void>()];
+    const read = SecureStore.getItemAsync as jest.Mock;
+    const plain = read.getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
+    let reads = 0;
+    read.mockImplementation(async (...args: unknown[]) => {
+      if (args[0] !== HELD) return plain(...args);
+      reads += 1;
+      if (reads !== 2) return plain(...args);
+      const then = await plain(...args);
+      asked.resolve();
+      await turn.promise;
+      return then;
+    });
+    putBack.push(() => read.mockImplementation(plain));
+    await press("Sign in with your bank");
+    await asked.promise;
+    // A link with a refusal that lasts reaches the same screen meanwhile.
+    await view.rerender(underProviders(<SignInScreen error="auth_under_18" />));
+    await screen.findByText(/Kumpa is for adults/);
+    await waitFor(() => expect(store.has(HELD)).toBe(false));
+    await act(async () => turn.resolve());
+    // The refusal stands, and the terms do not come up over it for answers that are gone.
+    expect(screen.getByText(/Kumpa is for adults/)).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: TERMS_TITLE })).toBeNull();
+    expect(store.has(HELD)).toBe(false);
+    expect(files.size).toBe(0);
+    // Nothing of the answers is on the way back: the walk opens empty, and the first screen has nothing to go on from.
+    await press("Back");
+    await heading(TERMS_TITLE);
+    await press("Back");
+    expect((await screen.findByLabelText("Name on your card")).props.value).toBe("");
+    await press("Back");
+    expect(await screen.findByRole("button", { name: "Get started" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Continue where you left off" })).toBeNull();
   });
 
   it("drops the consent held when the app leaves the terms, and one turned on there with it", async () => {

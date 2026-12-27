@@ -319,14 +319,18 @@ export function heldAnswersNow(now = Date.now()): HeldAnswers | null {
  * those asks the questions again. Old ones are removed here, the consent and
  * the photos with them. With nothing stored the photo files are left alone:
  * right after the exchange they are the signed-in person's, on their way up.
+ * Null too when the answers were removed while the keychain was asked: what it
+ * gave then is nobody's to show or to bind.
  */
 export async function readHeldAnswers(now = Date.now()): Promise<HeldAnswers | null> {
+  const before = removals;
   let raw: string | null;
   try {
     raw = await readRaw();
   } catch {
     return null;
   }
+  if (removals !== before) return null;
   if (raw === null) {
     consent = null;
     return null;

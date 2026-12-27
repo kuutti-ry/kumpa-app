@@ -518,6 +518,21 @@ describe("held answers (#863, ADR-010 §23)", () => {
       expect(await holdAnswers({ name: "Eino" }, NOW)).toEqual({ name: "Eino", at: NOW });
     });
 
+    it("are not given back by a read that still waited", async () => {
+      keep({ ...STORED, at: NOW });
+      const read = holdNext(SecureStore.getItemAsync);
+      const reading = readHeldAnswers(NOW);
+      await read.asked;
+      const removal = holdNext(SecureStore.deleteItemAsync);
+      const gone = dropHeldAnswers();
+      // The keychain answers the read with what it held before the removal reached it.
+      read.letGo();
+      removal.letGo();
+      expect(await reading).toBeNull();
+      await gone;
+      expect(store.has(KEY)).toBe(false);
+    });
+
     it("are not bound to a bank attempt", async () => {
       keep({ ...STORED, at: NOW });
       const read = holdNext(SecureStore.getItemAsync);
