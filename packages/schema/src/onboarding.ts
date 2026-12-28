@@ -174,20 +174,26 @@ export type ConsentsResponse = z.infer<typeof ConsentsResponse>;
 
 /**
  * The steps of onboarding in the order the app asks them (#146, #681, #863,
- * ADR-010 §23), all of them before the bank: the name, the gender, whom one
- * seeks (with the special-category consent), the ages, the intent, the home,
- * the photos, then the terms and the privacy notice. After the bank the app
- * saves what it held and asks what is still missing, the terms first. The bio
- * and the prompts are no step since #681: the app offers them on the way.
+ * ADR-010 §23), all of them before the bank: about oneself, the name, the
+ * gender, the height, the home, the education and the languages; about whom
+ * one seeks (with the special-category consent), the ages and the intent; the
+ * photos and the prompts; then the terms and the privacy notice. After the
+ * bank the app saves what it held and asks what is still missing, the terms
+ * first. The height, the education, the languages and the prompts are steps
+ * since 28/12/2026 (the maintainer); the bio is none.
  */
 export const ONBOARDING_STEPS = [
   "name",
   "gender",
+  "height",
+  "home",
+  "education",
+  "languages",
   "seeks",
   "age_window",
   "intent",
-  "home",
   "photos",
+  "prompts",
   "terms",
   "privacy",
 ] as const;

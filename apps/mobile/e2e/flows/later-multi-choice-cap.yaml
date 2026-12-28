@@ -1,12 +1,14 @@
 # Several fields and several answers to what one does now, as many as apply
 # (#178, ADR-019 §1; no cap since #239): a fourth tap is taken like the first,
-# and Ask me later keeps what was stored. A list of fourteen or more has a
-# search box (#148, #239), which filters the chips as one types: the fields
-# have one since study and work are one list of seventeen (#863), the five
-# answers to what one does now have none. Sanna's field is arts and culture
-# and she is at work; nothing is saved.
+# and Ask me later keeps what was stored. A list of fourteen or more shows its
+# ten commonest first, with what one has chosen among them, and Show more adds
+# the next ten until there are no more; nothing is searched (the maintainer,
+# 28/12/2026). The seventeen fields take one press, the languages four, and the
+# five answers to what one does now stand whole. Sanna's field is arts and
+# culture, which stands past the first ten, and she is at work; nothing is
+# saved.
 appId: fi.kumpa
-name: Field and work status take as many choices as apply, Ask me later keeps what was stored, and long lists can be searched
+name: Field and work status take as many choices as apply, Ask me later keeps what was stored, and long lists show more on a press
 ---
 - runFlow: ../common/sign-in.yaml
 - openLink: fi.kumpa://profile/later/field
@@ -14,9 +16,11 @@ name: Field and work status take as many choices as apply, Ask me later keeps wh
     visible: "Field of study or work|Opiskelu- tai työala|Studie- eller yrkesområde"
     timeout: 15000
 - waitForAnimationToEnd
-- assertVisible: "Search|Hae|Sök"
+- assertNotVisible: "Science and research|Tiede ja tutkimus|Vetenskap och forskning"
 - assertVisible: "✓ Arts and culture|✓ Taide ja kulttuuri|✓ Konst och kultur"
 - tapOn: "Tech|Teknologia|Teknik"
+- tapOn: "Show more|Näytä lisää|Visa fler"
+- assertNotVisible: "Show more|Näytä lisää|Visa fler"
 - tapOn: "Science and research|Tiede ja tutkimus|Vetenskap och forskning"
 - assertVisible: "✓ Tech|✓ Teknologia|✓ Teknik"
 - assertVisible: "✓ Science and research|✓ Tiede ja tutkimus|✓ Vetenskap och forskning"
@@ -47,7 +51,7 @@ name: Field and work status take as many choices as apply, Ask me later keeps wh
     visible: "Work status|Työtilanne|Sysselsättning"
     timeout: 15000
 - waitForAnimationToEnd
-- assertNotVisible: "Search|Hae|Sök"
+- assertNotVisible: "Show more|Näytä lisää|Visa fler"
 # Five answers alone on a screen are whole-width rows, chosen by their tick (README).
 - assertVisible: "✓ (At work|Töissä|I arbete)"
 - tapOn: "Student|Opiskelija|Studerande"
@@ -64,19 +68,26 @@ name: Field and work status take as many choices as apply, Ask me later keeps wh
     timeout: 60000
 - tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
 
-# The languages are named in the app's language (#238); Tagalog is the one
-# name the three catalogues share, so one search finds it in any of them.
+# The languages are named in the app's language (#238), the most spoken first;
+# Tagalog, whose name the three catalogues share, comes with the second ten.
 - openLink: fi.kumpa://profile/later/languages
 - extendedWaitUntil:
     visible: "Languages|Kielet|Språk"
     timeout: 15000
 - waitForAnimationToEnd
-- tapOn: "Search|Hae|Sök"
-- inputText: "taga"
+- assertVisible: "Somali|Somaliska"
+- assertNotVisible: "Tagalog"
+- tapOn: "Show more|Näytä lisää|Visa fler"
 - assertVisible: "Tagalog"
-# The chips follow each keystroke; the last one takes a moment.
-- extendedWaitUntil:
-    notVisible: "Swedish|Ruotsi|Svenska"
-    timeout: 10000
-# Closed with a tap on the field's label, which is no button.
-- tapOn: "Languages|Kielet|Språk"
+- assertNotVisible: "Latvian|Latvia|Lettiska"
+- scrollUntilVisible:
+    element: "Show more|Näytä lisää|Visa fler"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- tapOn: "Show more|Näytä lisää|Visa fler"
+- scrollUntilVisible:
+    element: "Latvian|Latvia|Lettiska"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000

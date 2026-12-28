@@ -67,14 +67,17 @@ export const photo = pgTable(
     // unless it was sure of nudity; cleared by the appeal or a person's decision.
     appealable: boolean("appealable").notNull().default(false),
     purpose: photoPurpose("purpose").notNull().default("profile"),
-    // 0 is the main photo. The owner orders; the API renumbers 0..n-1. A
-    // message photo has none.
+    // 0 is the first photo others see. The owner orders; the API renumbers
+    // 0..n-1. A message photo has none.
     position: smallint("position"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     // The owner's line for the photo (#296): a key of PHOTO_CAPTIONS, never
     // the person's text, so there is nothing to check; the words are the
     // client's, per language.
     caption: text("caption"),
+    // The owner keeps an approved photo back (the maintainer, 28/12/2026):
+    // nobody else sees it, and it counts for nothing.
+    hidden: boolean("hidden").notNull().default(false),
   },
   (table) => [
     index("photo_account_position_idx").on(table.accountId, table.position),

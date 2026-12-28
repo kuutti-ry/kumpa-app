@@ -96,6 +96,13 @@ profile.home.open:
   fi: "Profiilisi"
   sv: "Din profil"
 
+profile.home.photosInReview:
+  en: "Your profile is finished. Your photos are in review."
+  description: "On home's matching card, in place of pond.gate.incomplete, for a person who has given everything and whose photos the check or a person has yet to look at: nothing is left to them (the maintainer, 28/12/2026). The first sentence is pond.gate.closed's."
+  fi: "Profiilisi on valmis. Kuvasi ovat tarkistuksessa."
+  sv: "Din profil är färdig. Dina foton granskas."
+  max_length: 90
+
 profile.back:
   en: "Back"
   description: "Screen-reader label of the back arrow of the profile list (#227)."
@@ -252,30 +259,6 @@ profile.bio.count:
   fi: "{typed, number} / {max, number}"
   sv: "{typed, number} / {max, number}"
 
-profile.bio.orPreset:
-  en: "Or pick a line instead"
-  description: "Heading of the three canned placeholder bios."
-  fi: "Tai valitse valmis teksti"
-  sv: "Eller välj en färdig rad"
-
-profile.bioPreset.lazy_nice_fellow:
-  en: "I was too lazy to write anything here, so this placeholder says I am a nice fellow."
-  description: "Placeholder bio option (#47)."
-  fi: "Olin liian laiska kirjoittamaan tänne mitään, joten tämä täyteteksti kertoo, että olen mukava tyyppi."
-  sv: "Jag var för lat för att skriva något själv, så jag låter den här färdiga raden intyga att jag är en trevlig typ."
-
-profile.bioPreset.ask_me_instead:
-  en: "Ask me. I’m better in conversation."
-  description: "Placeholder bio option."
-  fi: "Kysy minulta. Vastaan paremmin kuin kirjoitan."
-  sv: "Fråga mig. Jag svarar bättre än jag skriver."
-
-profile.bioPreset.photos_speak:
-  en: "My photos tell half the story. How about coffee for the rest?"
-  description: "Placeholder bio option."
-  fi: "Kuvat kertovat. Loput kahvilla."
-  sv: "Bilderna får tala för sig själva. Resten tar vi över en kopp kaffe."
-
 profile.field.languages:
   en: "Languages"
   description: "Label of the languages field of the profile registry (#47)."
@@ -301,10 +284,10 @@ profile.field.nicotine:
   sv: "Annat nikotin"
 
 profile.field.education:
-  en: "Education"
+  en: "Education level"
   description: "Label of the education field of the profile registry (#47)."
-  fi: "Koulutus"
-  sv: "Utbildning"
+  fi: "Koulutustaso"
+  sv: "Utbildningsnivå"
 
 profile.field.field:
   en: "Field of study or work"
@@ -449,12 +432,6 @@ profile.number.up:
   description: "Screen-reader label of the plus button of a number field (#148)."
   fi: "Yksi enemmän"
   sv: "Öka med ett"
-
-profile.clear:
-  en: "Clear the answer"
-  description: "Button that removes a number field's value (#148)."
-  fi: "Tyhjennä vastaus"
-  sv: "Rensa svaret"
 
 profile.hide.showLabel:
   en: "Show on my card: {field}"
@@ -674,7 +651,7 @@ profile.seek.explain:
 
 profile.seek.whom.keepOne:
   en: "Keep at least one."
-  description: "Said when the person presses the only gender they seek (#542): it stays chosen, since whom one seeks takes one to three."
+  description: "Said when the person presses the only gender they seek (#542), or the only language they speak (the maintainer, 28/12/2026): it stays chosen, since each takes at least one."
   fi: "Valitse vähintään yksi vaihtoehto."
   sv: "Behåll minst en."
 
@@ -822,23 +799,11 @@ profile.later.skip:
   fi: "Kysy myöhemmin"
   sv: "Fråga mig senare"
 
-profile.later.next:
-  en: "Save and continue"
-  description: "Button that saves the answer and moves to the next later screen (#148)."
-  fi: "Tallenna ja jatka"
-  sv: "Spara och fortsätt"
-
 profile.later.open:
   en: "Fill in the rest when you have a moment"
   description: "Row on the profile list that opens the later screens (#148), shown while a later field is unanswered (#239)."
   fi: "Täydennä loput, kun sinulla on hetki"
   sv: "Fyll i resten när du har en stund"
-
-profile.later.search:
-  en: "Search"
-  description: "Label and placeholder of the search box over a long list of options (#148)."
-  fi: "Hae"
-  sv: "Sök"
 
 profile.optionWithKids.wantsKids.want:
   en: "Want more"
@@ -1896,6 +1861,54 @@ profile.option.university.abroad:
   fi: "Yliopisto ulkomailla"
   sv: "Universitet utomlands"
 
+profile.options.more:
+  en: "Show more"
+  description: "Button after the options of a long list (schools, languages, lines of work): it adds the next batch, the most common come first. Gone once all are shown (the maintainer, 28/12/2026)."
+  fi: "Näytä lisää"
+  sv: "Visa fler"
+
+profile.hobbyPart.outdoors:
+  en: "Outdoors"
+  description: "Heading that opens the outdoors part of the hobbies; one part is open at a time (the maintainer, 28/12/2026)."
+  fi: "Ulkoilu"
+  sv: "Friluftsliv"
+
+profile.hobbyPart.sports:
+  en: "Sports and wellbeing"
+  description: "Heading that opens the sports part of the hobbies; one part is open at a time (the maintainer, 28/12/2026)."
+  fi: "Urheilu ja hyvinvointi"
+  sv: "Sport och välmående"
+
+profile.hobbyPart.culture:
+  en: "Arts and culture"
+  description: "Heading that opens the culture part of the hobbies; one part is open at a time (the maintainer, 28/12/2026)."
+  fi: "Kulttuuri ja luovuus"
+  sv: "Kultur och skapande"
+
+profile.hobbyPart.food:
+  en: "Food and company"
+  description: "Heading that opens the food part of the hobbies; one part is open at a time (the maintainer, 28/12/2026)."
+  fi: "Ruoka ja seura"
+  sv: "Mat och umgänge"
+
+profile.hobbyPart.games:
+  en: "Games and tech"
+  description: "Heading that opens the games part of the hobbies; one part is open at a time (the maintainer, 28/12/2026)."
+  fi: "Pelit ja tekniikka"
+  sv: "Spel och teknik"
+
+profile.hobbyPart.home:
+  en: "Home and travel"
+  description: "Heading that opens the home part of the hobbies; one part is open at a time (the maintainer, 28/12/2026)."
+  fi: "Koti ja matkailu"
+  sv: "Hem och resor"
+
+profile.hobbyPart.animals:
+  en: "Animals"
+  description: "Heading that opens the animals part of the hobbies; one part is open at a time (the maintainer, 28/12/2026)."
+  fi: "Eläimet"
+  sv: "Djur"
+
 profile.option.politics.kok:
   en: "National Coalition Party"
   description: "Option kok of the politics field (#145 registry, ADR-019)."
@@ -2358,84 +2371,6 @@ profile.option.languages.other:
   fi: "Muu kieli"
   sv: "Ett annat språk"
 
-profile.hobbyGroup.outdoors:
-  en: "Outdoors"
-  description: "Heading of the outdoors group of the hobby chip grid (#145, #148)."
-  fi: "Ulkoilu"
-  sv: "Friluftsliv"
-
-profile.hobbyGroup.sports:
-  en: "Sports"
-  description: "Heading of the sports group of the hobby chip grid (#145, #148)."
-  fi: "Urheilu"
-  sv: "Sport"
-
-profile.hobbyGroup.creative:
-  en: "Creative"
-  description: "Heading of the creative group of the hobby chip grid (#145, #148)."
-  fi: "Luovat harrastukset"
-  sv: "Kreativt"
-
-profile.hobbyGroup.food:
-  en: "Food and drink"
-  description: "Heading of the food group of the hobby chip grid (#145, #148)."
-  fi: "Ruoka ja juoma"
-  sv: "Mat och dryck"
-
-profile.hobbyGroup.culture:
-  en: "Culture"
-  description: "Heading of the culture group of the hobby chip grid (#145, #148)."
-  fi: "Kulttuuri"
-  sv: "Kultur"
-
-profile.hobbyGroup.games:
-  en: "Games"
-  description: "Heading of the games group of the hobby chip grid (#145, #148)."
-  fi: "Pelit"
-  sv: "Spel"
-
-profile.hobbyGroup.home:
-  en: "Home"
-  description: "Heading of the home group of the hobby chip grid (#145, #148)."
-  fi: "Koti"
-  sv: "Hemma"
-
-profile.hobbyGroup.travel:
-  en: "Travel"
-  description: "Heading of the travel group of the hobby chip grid (#145, #148)."
-  fi: "Matkailu"
-  sv: "Resor"
-
-profile.hobbyGroup.animals:
-  en: "Animals"
-  description: "Heading of the animals group of the hobby chip grid (#145, #148)."
-  fi: "Eläimet"
-  sv: "Djur"
-
-profile.hobbyGroup.tech:
-  en: "Tech and science"
-  description: "Heading of the tech group of the hobby chip grid (#145, #148)."
-  fi: "Tekniikka ja tiede"
-  sv: "Teknik och vetenskap"
-
-profile.hobbyGroup.social:
-  en: "Social"
-  description: "Heading of the social group of the hobby chip grid (#145, #148)."
-  fi: "Seuraelämä"
-  sv: "Socialt"
-
-profile.hobbyGroup.wellbeing:
-  en: "Wellbeing"
-  description: "Heading of the wellbeing group of the hobby chip grid (#145, #148)."
-  fi: "Hyvinvointi"
-  sv: "Välmående"
-
-profile.university.other:
-  en: "Other"
-  description: "A button after the capital area's ten schools in the university picker (#863, the maintainer's of 26/12/2026): it opens the rest of Finland's universities and universities of applied sciences and 'University abroad', and closes them again. No answer by itself."
-  fi: "Muu"
-  sv: "Annan"
-
 profile.guild.other:
   en: "Another guild"
   description: "The last option under each school in the guild picker, and its chip on a card (#677): the person's guild or student association is not on that school's list. A listed guild is shown by its own name, which is never translated."
@@ -2529,7 +2464,7 @@ profile.prompt.proud_of:
 profile.prompt.argue_about:
   en: "I will happily argue about"
   description: "Prompt argue_about (#47); the person answers it in a line or two."
-  fi: "Väittelen mielelläni aiheesta"
+  fi: "Tästä väittelen mielelläni"
   sv: "Det här debatterar jag gärna"
 
 profile.prompt.unpopular_opinion:
@@ -2586,6 +2521,622 @@ profile.prompt.ask_me:
   fi: "Kysy minulta"
   sv: "Fråga mig om"
 
+profile.prompt.mornings:
+  en: "My mornings, honestly"
+  description: "Prompt mornings (#891); the person answers it in a line or two."
+  fi: "Aamuni ihan rehellisesti"
+  sv: "Mina morgnar, helt ärligt"
+  max_length: 48
+
+profile.prompt.bad_day:
+  en: "A bad day is saved by"
+  description: "Prompt bad_day (#891); the person answers it in a line or two."
+  fi: "Huonon päivän pelastaa"
+  sv: "En dålig dag räddas av"
+  max_length: 48
+
+profile.prompt.cancelled_plans:
+  en: "When plans get cancelled, I"
+  description: "Prompt cancelled_plans (#891); the person answers it in a line or two."
+  fi: "Kun suunnitelmat peruuntuvat"
+  sv: "När planerna ställs in"
+  max_length: 48
+
+profile.prompt.rainy_day:
+  en: "On a rainy day you'll find me"
+  description: "Prompt rainy_day (#891); the person answers it in a line or two."
+  fi: "Sadepäivänä minut löytää"
+  sv: "En regnig dag hittar du mig"
+  max_length: 48
+
+profile.prompt.no_shame:
+  en: "A pleasure I refuse to feel guilty about"
+  description: "Prompt no_shame (#891); the person answers it in a line or two."
+  fi: "Pahe, jota en häpeä"
+  sv: "Ett nöje jag inte skäms för"
+  max_length: 48
+
+profile.prompt.odd_habit:
+  en: "My oddest habit"
+  description: "Prompt odd_habit (#891); the person answers it in a line or two."
+  fi: "Oudoin tapani"
+  sv: "Min märkligaste vana"
+  max_length: 48
+
+profile.prompt.fridge:
+  en: "Always in my fridge"
+  description: "Prompt fridge (#891); the person answers it in a line or two."
+  fi: "Jääkaapistani löytyy aina"
+  sv: "I mitt kylskåp finns alltid"
+  max_length: 48
+
+profile.prompt.late_snack:
+  en: "What I eat when nobody's looking"
+  description: "Prompt late_snack (#891); the person answers it in a line or two."
+  fi: "Tätä syön, kun kukaan ei näe"
+  sv: "Det här äter jag när ingen ser"
+  max_length: 48
+
+profile.prompt.signature_dish:
+  en: "The dish I'm known for"
+  description: "Prompt signature_dish (#891); the person answers it in a line or two."
+  fi: "Bravuurini keittiössä"
+  sv: "Min paradrätt"
+  max_length: 48
+
+profile.prompt.pizza:
+  en: "On my pizza there has to be"
+  description: "Prompt pizza (#891); the person answers it in a line or two."
+  fi: "Pizzassani on oltava"
+  sv: "På min pizza ska det finnas"
+  max_length: 48
+
+profile.prompt.cook_for_you:
+  en: "If I cooked for you, you'd get"
+  description: "Prompt cook_for_you (#891); the person answers it in a line or two."
+  fi: "Jos kokkaisin sinulle, saisit"
+  sv: "Om jag lagade mat åt dig skulle du få"
+  max_length: 48
+
+profile.prompt.best_lunch:
+  en: "The best lunch in town"
+  description: "Prompt best_lunch (#891); the person answers it in a line or two."
+  fi: "Kaupungin paras lounas"
+  sv: "Stans bästa lunch"
+  max_length: 48
+
+profile.prompt.ice_cream:
+  en: "At the ice cream kiosk I pick"
+  description: "Prompt ice_cream (#891); the person answers it in a line or two."
+  fi: "Jäätelökioskilla valitsen"
+  sv: "I glasskiosken väljer jag"
+  max_length: 48
+
+profile.prompt.midsummer:
+  en: "My kind of Midsummer"
+  description: "Prompt midsummer (#891); the person answers it in a line or two."
+  fi: "Minun juhannukseni"
+  sv: "Min sorts midsommar"
+  max_length: 48
+
+profile.prompt.sauna_rules:
+  en: "My rules in the sauna"
+  description: "Prompt sauna_rules (#891); the person answers it in a line or two."
+  fi: "Saunasääntöni"
+  sv: "Mina bastureglar"
+  max_length: 48
+
+profile.prompt.november:
+  en: "How I get through November"
+  description: "Prompt november (#891); the person answers it in a line or two."
+  fi: "Näin selviän marraskuusta"
+  sv: "Så klarar jag november"
+  max_length: 48
+
+profile.prompt.first_snow:
+  en: "When the first snow falls, I"
+  description: "Prompt first_snow (#891); the person answers it in a line or two."
+  fi: "Kun ensilumi sataa"
+  sv: "När första snön faller"
+  max_length: 48
+
+profile.prompt.summer_day:
+  en: "A summer day at its best"
+  description: "Prompt summer_day (#891); the person answers it in a line or two."
+  fi: "Kesäpäivä parhaimmillaan"
+  sv: "En sommardag när den är som bäst"
+  max_length: 48
+
+profile.prompt.forest:
+  en: "In the forest I look for"
+  description: "Prompt forest (#891); the person answers it in a line or two."
+  fi: "Metsästä etsin"
+  sv: "I skogen letar jag efter"
+  max_length: 48
+
+profile.prompt.cabin:
+  en: "My job at the summer cabin"
+  description: "Prompt cabin (#891); the person answers it in a line or two."
+  fi: "Hommani mökillä"
+  sv: "Min uppgift på sommarstugan"
+  max_length: 48
+
+profile.prompt.home_town:
+  en: "What nobody tells you about my home town"
+  description: "Prompt home_town (#891); the person answers it in a line or two."
+  fi: "Tätä kotiseudustani ei kerrota"
+  sv: "Det här berättar ingen om min hemort"
+  max_length: 48
+
+profile.prompt.show_you:
+  en: "A place I'd like to show you"
+  description: "Prompt show_you (#891); the person answers it in a line or two."
+  fi: "Paikka, jonka haluaisin näyttää sinulle"
+  sv: "Ett ställe jag skulle vilja visa dig"
+  max_length: 48
+
+profile.prompt.home_word:
+  en: "A word from back home I still use"
+  description: "Prompt home_word (#891); the person answers it in a line or two."
+  fi: "Murresana, josta en luovu"
+  sv: "Dialektordet jag aldrig släpper"
+  max_length: 48
+
+profile.prompt.as_a_child:
+  en: "As a child I wanted to be"
+  description: "Prompt as_a_child (#891); the person answers it in a line or two."
+  fi: "Lapsena unelma-ammattini oli"
+  sv: "Som barn ville jag bli"
+  max_length: 48
+
+profile.prompt.smell:
+  en: "A smell that takes me back"
+  description: "Prompt smell (#891); the person answers it in a line or two."
+  fi: "Tuoksu, joka vie lapsuuteen"
+  sv: "En doft som tar mig tillbaka"
+  max_length: 48
+
+profile.prompt.at_school:
+  en: "At school I was the one who"
+  description: "Prompt at_school (#891); the person answers it in a line or two."
+  fi: "Koulussa olin se, joka"
+  sv: "I skolan var jag den som"
+  max_length: 48
+
+profile.prompt.summer_job:
+  en: "My strangest summer job"
+  description: "Prompt summer_job (#891); the person answers it in a line or two."
+  fi: "Oudoin kesätyöni"
+  sv: "Mitt konstigaste sommarjobb"
+  max_length: 48
+
+profile.prompt.learned_late:
+  en: "Something I learned far too late"
+  description: "Prompt learned_late (#891); the person answers it in a line or two."
+  fi: "Tämän opin aivan liian myöhään"
+  sv: "Det här lärde jag mig alldeles för sent"
+  max_length: 48
+
+profile.prompt.family_story:
+  en: "The story my family always tells about me"
+  description: "Prompt family_story (#891); the person answers it in a line or two."
+  fi: "Tämän tarinan sukuni kertoo minusta aina"
+  sv: "Historien min släkt alltid drar om mig"
+  max_length: 48
+
+profile.prompt.childrens_show:
+  en: "A children's programme I still love"
+  description: "Prompt childrens_show (#891); the person answers it in a line or two."
+  fi: "Lastenohjelma, jota rakastan yhä"
+  sv: "Ett barnprogram jag fortfarande älskar"
+  max_length: 48
+
+profile.prompt.style_mistake:
+  en: "My worst fashion mistake"
+  description: "Prompt style_mistake (#891); the person answers it in a line or two."
+  fi: "Pahin tyylivirheeni"
+  sv: "Mitt värsta stilmisstag"
+  max_length: 48
+
+profile.prompt.karaoke:
+  en: "My karaoke song"
+  description: "Prompt karaoke (#891); the person answers it in a line or two."
+  fi: "Karaokebiisini"
+  sv: "Min karaokelåt"
+  max_length: 48
+
+profile.prompt.film_again:
+  en: "A film I can watch any time"
+  description: "Prompt film_again (#891); the person answers it in a line or two."
+  fi: "Elokuva, jonka voin katsoa milloin vain"
+  sv: "En film jag kan se när som helst"
+  max_length: 48
+
+profile.prompt.book:
+  en: "A book that stayed with me"
+  description: "Prompt book (#891); the person answers it in a line or two."
+  fi: "Kirja, joka jäi mieleen"
+  sv: "En bok som satte spår"
+  max_length: 48
+
+profile.prompt.headphones:
+  en: "In my headphones right now"
+  description: "Prompt headphones (#891); the person answers it in a line or two."
+  fi: "Kuulokkeissani soi nyt"
+  sv: "I mina hörlurar just nu"
+  max_length: 48
+
+profile.prompt.game:
+  en: "The game where I show no mercy"
+  description: "Prompt game (#891); the person answers it in a line or two."
+  fi: "Peli, jossa en tunne armoa"
+  sv: "Spelet där jag inte visar nåd"
+  max_length: 48
+
+profile.prompt.learning_now:
+  en: "Right now I'm learning"
+  description: "Prompt learning_now (#891); the person answers it in a line or two."
+  fi: "Opettelen parhaillaan"
+  sv: "Just nu lär jag mig"
+  max_length: 48
+
+profile.prompt.year_off:
+  en: "If I had a year off, I'd"
+  description: "Prompt year_off (#891); the person answers it in a line or two."
+  fi: "Jos saisin vuoden vapaata"
+  sv: "Om jag fick ett år ledigt"
+  max_length: 48
+
+profile.prompt.rabbit_hole:
+  en: "The last thing I read about for hours"
+  description: "Prompt rabbit_hole (#891); the person answers it in a line or two."
+  fi: "Viimeksi uppouduin tuntikausiksi"
+  sv: "Det senaste jag läste om i flera timmar"
+  max_length: 48
+
+profile.prompt.fact:
+  en: "A fact I tell everybody"
+  description: "Prompt fact (#891); the person answers it in a line or two."
+  fi: "Fakta, jonka kerron kaikille"
+  sv: "Ett faktum jag berättar för alla"
+  max_length: 48
+
+profile.prompt.can_fix:
+  en: "I know how to fix"
+  description: "Prompt can_fix (#891); the person answers it in a line or two."
+  fi: "Osaan korjata"
+  sv: "Det här kan jag reparera"
+  max_length: 48
+
+profile.prompt.friends_ask:
+  en: "Friends ask for my help with"
+  description: "Prompt friends_ask (#891); the person answers it in a line or two."
+  fi: "Tähän kaverit pyytävät minulta apua"
+  sv: "Vännerna ber mig om hjälp med"
+  max_length: 48
+
+profile.prompt.collect:
+  en: "I collect"
+  description: "Prompt collect (#891); the person answers it in a line or two."
+  fi: "Keräilen"
+  sv: "Jag samlar på"
+  max_length: 48
+
+profile.prompt.made_by_hand:
+  en: "The last thing I made with my hands"
+  description: "Prompt made_by_hand (#891); the person answers it in a line or two."
+  fi: "Viimeksi tein käsilläni"
+  sv: "Det senaste jag gjorde med händerna"
+  max_length: 48
+
+profile.prompt.leave_tomorrow:
+  en: "I'd leave tomorrow for"
+  description: "Prompt leave_tomorrow (#891); the person answers it in a line or two."
+  fi: "Tänne lähtisin vaikka huomenna"
+  sv: "Hit skulle jag åka redan i morgon"
+  max_length: 48
+
+profile.prompt.trip_went_wrong:
+  en: "A trip that went wrong in the best way"
+  description: "Prompt trip_went_wrong (#891); the person answers it in a line or two."
+  fi: "Reissu, joka meni pieleen parhaalla tavalla"
+  sv: "En resa som gick fel på bästa sätt"
+  max_length: 48
+
+profile.prompt.never_travel_without:
+  en: "I never travel without"
+  description: "Prompt never_travel_without (#891); the person answers it in a line or two."
+  fi: "En matkusta ilman"
+  sv: "Jag reser aldrig utan"
+  max_length: 48
+
+profile.prompt.train_ride:
+  en: "On a long train ride I"
+  description: "Prompt train_ride (#891); the person answers it in a line or two."
+  fi: "Pitkällä junamatkalla minä"
+  sv: "På en lång tågresa"
+  max_length: 48
+
+profile.prompt.look_up_to:
+  en: "Someone I look up to"
+  description: "Prompt look_up_to (#891); the person answers it in a line or two."
+  fi: "Ihminen, jota ihailen"
+  sv: "En människa jag ser upp till"
+  max_length: 48
+
+profile.prompt.friends_say:
+  en: "My friends would say I'm"
+  description: "Prompt friends_say (#891); the person answers it in a line or two."
+  fi: "Ystävieni mielestä olen"
+  sv: "Mina vänner tycker att jag är"
+  max_length: 48
+
+profile.prompt.matters_most:
+  en: "What matters most to me"
+  description: "Prompt matters_most (#891); the person answers it in a line or two."
+  fi: "Minulle tärkeintä on"
+  sv: "Viktigast för mig är"
+  max_length: 48
+
+profile.prompt.advice:
+  en: "The best advice I've been given"
+  description: "Prompt advice (#891); the person answers it in a line or two."
+  fi: "Paras neuvo, jonka olen saanut"
+  sv: "Det bästa rådet jag fått"
+  max_length: 48
+
+profile.prompt.changed_mind:
+  en: "I've changed my mind about"
+  description: "Prompt changed_mind (#891); the person answers it in a line or two."
+  fi: "Olen muuttanut mieleni tästä"
+  sv: "Det här har jag ändrat mig om"
+  max_length: 48
+
+profile.prompt.bravest:
+  en: "The bravest thing I've done"
+  description: "Prompt bravest (#891); the person answers it in a line or two."
+  fi: "Rohkein tekoni"
+  sv: "Det modigaste jag gjort"
+  max_length: 48
+
+profile.prompt.get_along:
+  en: "We'll get along if you"
+  description: "Prompt get_along (#891); the person answers it in a line or two."
+  fi: "Tulemme juttuun, jos"
+  sv: "Vi kommer överens om du"
+  max_length: 48
+
+profile.prompt.kindest:
+  en: "The kindest thing anyone has done for me"
+  description: "Prompt kindest (#891); the person answers it in a line or two."
+  fi: "Kauneinta, mitä joku on tehnyt minulle"
+  sv: "Det finaste någon gjort för mig"
+  max_length: 48
+
+profile.prompt.feel_at_home:
+  en: "I feel at home when"
+  description: "Prompt feel_at_home (#891); the person answers it in a line or two."
+  fi: "Tunnen oloni kotoisaksi, kun"
+  sv: "Jag känner mig hemma när"
+  max_length: 48
+
+profile.prompt.moved_me:
+  en: "The last thing that moved me"
+  description: "Prompt moved_me (#891); the person answers it in a line or two."
+  fi: "Viimeksi liikutuin"
+  sv: "Senast blev jag rörd av"
+  max_length: 48
+
+profile.prompt.when_wrong:
+  en: "When I'm wrong, I"
+  description: "Prompt when_wrong (#891); the person answers it in a line or two."
+  fi: "Kun olen väärässä"
+  sv: "När jag har fel"
+  max_length: 48
+
+profile.prompt.together:
+  en: "Together we could"
+  description: "Prompt together (#891); the person answers it in a line or two."
+  fi: "Yhdessä voisimme"
+  sv: "Tillsammans kunde vi"
+  max_length: 48
+
+profile.prompt.looking_for:
+  en: "I'm looking for someone who"
+  description: "Prompt looking_for (#891); the person answers it in a line or two."
+  fi: "Etsin ihmistä, joka"
+  sv: "Jag söker någon som"
+  max_length: 48
+
+profile.prompt.good_sign:
+  en: "A good sign is"
+  description: "Prompt good_sign (#891); the person answers it in a line or two."
+  fi: "Hyvä merkki on"
+  sv: "Ett gott tecken är"
+  max_length: 48
+
+profile.prompt.show_i_care:
+  en: "How I show I care"
+  description: "Prompt show_i_care (#891); the person answers it in a line or two."
+  fi: "Näin näytän, että välitän"
+  sv: "Så visar jag att jag bryr mig"
+  max_length: 48
+
+profile.prompt.write_if:
+  en: "Write to me if"
+  description: "Prompt write_if (#891); the person answers it in a line or two."
+  fi: "Kirjoita minulle, jos"
+  sv: "Skriv till mig om"
+  max_length: 48
+
+profile.prompt.free_date:
+  en: "A date that costs nothing"
+  description: "Prompt free_date (#891); the person answers it in a line or two."
+  fi: "Treffit, jotka eivät maksa mitään"
+  sv: "En dejt som inte kostar något"
+  max_length: 48
+
+profile.prompt.meet_again:
+  en: "I want to meet again when"
+  description: "Prompt meet_again (#891); the person answers it in a line or two."
+  fi: "Haluan tavata uudestaan, kun"
+  sv: "Jag vill ses igen när"
+  max_length: 48
+
+profile.prompt.fall_for:
+  en: "I fall for people who"
+  description: "Prompt fall_for (#891); the person answers it in a line or two."
+  fi: "Ihastun ihmisiin, jotka"
+  sv: "Jag faller för människor som"
+  max_length: 48
+
+profile.prompt.ordinary_tuesday:
+  en: "An ordinary Tuesday with me"
+  description: "Prompt ordinary_tuesday (#891); the person answers it in a line or two."
+  fi: "Tavallinen tiistai kanssani"
+  sv: "En vanlig tisdag med mig"
+  max_length: 48
+
+profile.prompt.question_for_you:
+  en: "My question to you"
+  description: "Prompt question_for_you (#891); the person answers it in a line or two."
+  fi: "Kysymykseni sinulle"
+  sv: "Min fråga till dig"
+  max_length: 48
+
+profile.prompt.two_truths:
+  en: "Two truths and a lie"
+  description: "Prompt two_truths (#891); the person answers it in a line or two."
+  fi: "Kaksi totuutta ja yksi valhe"
+  sv: "Två sanningar och en lögn"
+  max_length: 48
+
+profile.prompt.convince_me:
+  en: "Convince me that"
+  description: "Prompt convince_me (#891); the person answers it in a line or two."
+  fi: "Vakuuta minut siitä, että"
+  sv: "Övertyga mig om att"
+  max_length: 48
+
+profile.prompt.too_seriously:
+  en: "A small thing I take far too seriously"
+  description: "Prompt too_seriously (#891); the person answers it in a line or two."
+  fi: "Pikkuasia, jonka otan liian tosissani"
+  sv: "En småsak jag tar på för stort allvar"
+  max_length: 48
+
+profile.prompt.time_machine:
+  en: "With a time machine I'd go to"
+  description: "Prompt time_machine (#891); the person answers it in a line or two."
+  fi: "Aikakoneella menisin"
+  sv: "Med en tidsmaskin skulle jag åka till"
+  max_length: 48
+
+profile.prompt.dinner_with:
+  en: "If I could have dinner with anyone"
+  description: "Prompt dinner_with (#891); the person answers it in a line or two."
+  fi: "Jos saisin valita illallisseurani"
+  sv: "Om jag fick äta middag med vem som helst"
+  max_length: 48
+
+profile.prompt.boat_name:
+  en: "I'd name my boat"
+  description: "Prompt boat_name (#891); the person answers it in a line or two."
+  fi: "Veneeni nimi olisi"
+  sv: "Min båt skulle heta"
+  max_length: 48
+
+profile.prompt.memoirs:
+  en: "The title of my memoirs"
+  description: "Prompt memoirs (#891); the person answers it in a line or two."
+  fi: "Muistelmieni nimi olisi"
+  sv: "Titeln på mina memoarer"
+  max_length: 48
+
+profile.prompt.laugh_now:
+  en: "I can laugh about this now"
+  description: "Prompt laugh_now (#891); the person answers it in a line or two."
+  fi: "Tälle osaan jo nauraa"
+  sv: "Det här kan jag skratta åt nu"
+  max_length: 48
+
+profile.prompt.favourite_word:
+  en: "My favourite word"
+  description: "Prompt favourite_word (#891); the person answers it in a line or two."
+  fi: "Lempisanani"
+  sv: "Mitt favoritord"
+  max_length: 48
+
+profile.prompt.joke:
+  en: "The joke I always tell"
+  description: "Prompt joke (#891); the person answers it in a line or two."
+  fi: "Vitsi, jonka kerron aina"
+  sv: "Skämtet jag alltid drar"
+  max_length: 48
+
+profile.prompt.underrated:
+  en: "Underrated"
+  description: "Prompt underrated (#891); the person answers it in a line or two."
+  fi: "Aliarvostettua"
+  sv: "Underskattat"
+  max_length: 48
+
+profile.prompt.annoys_me:
+  en: "Nothing annoys me like"
+  description: "Prompt annoys_me (#891); the person answers it in a line or two."
+  fi: "Mikään ei ärsytä niin kuin"
+  sv: "Inget irriterar mig som"
+  max_length: 48
+
+profile.prompt.phone_away:
+  en: "When I put my phone away, I"
+  description: "Prompt phone_away (#891); the person answers it in a line or two."
+  fi: "Kun laitan puhelimen pois"
+  sv: "När jag lägger undan telefonen"
+  max_length: 48
+
+profile.prompt.houseplants:
+  en: "My houseplants are"
+  description: "Prompt houseplants (#891); the person answers it in a line or two."
+  fi: "Huonekasvini voivat"
+  sv: "Mina krukväxter mår"
+  max_length: 48
+
+profile.prompt.animal_in_my_life:
+  en: "The animal in my life"
+  description: "Prompt animal_in_my_life (#891); the person answers it in a line or two."
+  fi: "Eläin elämässäni"
+  sv: "Djuret i mitt liv"
+  max_length: 48
+
+profile.prompt.shout_at_tv:
+  en: "I shout at the TV when"
+  description: "Prompt shout_at_tv (#891); the person answers it in a line or two."
+  fi: "Huudan televisiolle, kun"
+  sv: "Jag skriker åt teven när"
+  max_length: 48
+
+profile.prompt.ten_years:
+  en: "In ten years I hope to"
+  description: "Prompt ten_years (#891); the person answers it in a line or two."
+  fi: "Kymmenen vuoden päästä toivon"
+  sv: "Om tio år hoppas jag"
+  max_length: 48
+
+profile.prompt.never_but:
+  en: "I've never done this, but I'd like to"
+  description: "Prompt never_but (#891); the person answers it in a line or two."
+  fi: "En ole koskaan, mutta haluaisin"
+  sv: "Jag har aldrig, men skulle vilja"
+  max_length: 48
+
+profile.prompt.bus_seat:
+  en: "On the bus I always sit"
+  description: "Prompt bus_seat (#891); the person answers it in a line or two."
+  fi: "Bussissa istun aina"
+  sv: "På bussen sitter jag alltid"
+  max_length: 48
+
 profile.progress.short:
   en: "{answered, number}/{total, number}"
   description: "How much of a part of the profile is answered, as a count (#239): on a row of the profile list, over the questions and, of how many may stand, beside the deal-breakers' heading (#581). A screen reader hears profile.progress.answered or profile.dealBreakers.count instead."
@@ -2628,6 +3179,36 @@ profile.prompts.removeButton:
   fi: "Poista"
   sv: "Ta bort"
 
+profile.prompts.change:
+  en: "Change the question: {prompt}"
+  description: "Accessibility label of the button that puts another question in this one's place; {prompt} is the question's text."
+  fi: "Vaihda kysymys: {prompt}"
+  sv: "Byt fråga: {prompt}"
+
+profile.prompts.changeButton:
+  en: "Change question"
+  description: "Visible text of the button that puts another question in this one's place; the answer written stays. Stands where Remove does while three questions or fewer are picked (#891)."
+  fi: "Vaihda kysymys"
+  sv: "Byt fråga"
+
+profile.prompts.explain:
+  en: "Answer at least three and at most six."
+  description: "Under the questions' heading in onboarding (#891)."
+  fi: "Vastaa vähintään kolmeen ja enintään kuuteen."
+  sv: "Svara på minst tre och högst sex."
+
+profile.prompts.others:
+  en: "Show other questions"
+  description: "Accessibility label of the button in the corner of the list of questions: ten others take the place of the ten shown (#891)."
+  fi: "Näytä muita kysymyksiä"
+  sv: "Visa andra frågor"
+
+profile.prompts.othersShown:
+  en: "Other questions"
+  description: "Said to a screen reader once the button in the corner has changed the ten questions of the list."
+  fi: "Muita kysymyksiä"
+  sv: "Andra frågor"
+
 profile.prompts.pick:
   en: "Add a question"
   description: "Heading of the list of questions still available."
@@ -2646,11 +3227,42 @@ profile.completeness.display_name:
   fi: "Nimi kortille"
   sv: "Ett namn på kortet"
 
+profile.completeness.height:
+  en: "Your height"
+  description: "Missing item of the completeness checklist (the maintainer, 28/12/2026)."
+  fi: "Pituutesi"
+  sv: "Din längd"
+
+profile.completeness.education:
+  en: "Your education level"
+  description: "Missing item of the completeness checklist (the maintainer, 28/12/2026)."
+  fi: "Koulutustasosi"
+  sv: "Din utbildningsnivå"
+
+profile.completeness.languages:
+  en: "At least one language you speak"
+  description: "Missing item of the completeness checklist (the maintainer, 28/12/2026)."
+  fi: "Vähintään yksi kieli, jota puhut"
+  sv: "Minst ett språk du talar"
+
 profile.completeness.photos:
   en: "At least {min, number} approved photos"
   description: "Missing item; {min} is the threshold."
   fi: "Vähintään {min, number} hyväksyttyä kuvaa"
   sv: "Minst {min, number} godkända foton"
+
+profile.completeness.photosInReview:
+  en: "Your photos are in review"
+  description: "In place of the missing item about the photos, on the profile and on home, while the person has added enough of them and the check or a person has yet to look (the maintainer, 28/12/2026)."
+  fi: "Kuvasi ovat tarkistuksessa"
+  sv: "Dina foton granskas"
+  max_length: 60
+
+profile.completeness.prompts:
+  en: "At least {min, number} answered questions"
+  description: "Missing item of the completeness checklist (#891); {min} is three."
+  fi: "Vähintään {min, number} vastattua kysymystä"
+  sv: "Minst {min, number} besvarade frågor"
 
 profile.completeness.seeks:
   en: "Who you’re looking for"
@@ -2725,22 +3337,22 @@ profile.tip.few_photos:
   sv: "Med fler godkända foton får andra en bättre bild av dig."
 
 profile.tip.revealing:
-  en: "Your main photo is the first one people see. Try one that shows a little less skin."
-  description: "Advisory tip when the main photo (the first approved one) shows swimwear, underwear, a shirtless chest or partial nudity; never a rejection (#253)."
-  fi: "Muut näkevät pääkuvasi ensimmäisenä. Kokeile kuvaa, jossa sinulla on enemmän vaatteita päällä."
-  sv: "Prova en huvudbild där du har mer kläder på dig. Det är den första bilden andra ser."
+  en: "Your first photo is the one people see first. Try one that shows a little less skin."
+  description: "Advisory tip when the first photo (the first approved one) shows swimwear, underwear, a shirtless chest or partial nudity; never a rejection (#253)."
+  fi: "Muut näkevät ensimmäisen kuvasi ennen muita. Kokeile kuvaa, jossa sinulla on enemmän vaatteita päällä."
+  sv: "Den första bilden är den andra ser först. Prova en där du har mer kläder på dig."
 
 profile.tip.fish:
-  en: "A fish in the main photo is a classic. Try putting yourself first and the fish second."
-  description: "Light advisory tip when the main photo (the first approved one) shows a fish or fishing, the cliché of dating photos (#253)."
-  fi: "Kalakuva on klassikko. Kokeile pääkuvaa, jossa olet yksin. Kala pääsee toiseksi."
-  sv: "En fisk på huvudbilden är en klassiker. Prova en bild på bara dig först och låt fisken komma på andra plats."
+  en: "A fish in the first photo is a classic. Try putting yourself first and the fish second."
+  description: "Light advisory tip when the first photo (the first approved one) shows a fish or fishing, the cliché of dating photos (#253)."
+  fi: "Kalakuva on klassikko. Kokeile ensimmäiseksi kuvaa, jossa olet yksin. Kala pääsee toiseksi."
+  sv: "En fisk på första bilden är en klassiker. Prova en bild på bara dig först och låt fisken komma på andra plats."
 
 profile.tip.fish_species:
   en: "Nice catch. Is that {species, select, pike {a pike} perch {a perch} salmon {a salmon} trout {a trout} carp {a carp} eel {an eel} cod {a cod} herring {a herring} halibut {a halibut} other {a fish}}? Try putting yourself first and the fish second."
-  description: "The fish tip when the check is sure which fish it is (#253): the main photo shows a fish of Finland or nearby waters, named by its species; each language carries the species' own form (with its article in Swedish and English). Light and warm, never mocking."
-  fi: "Komea saalis. Onko tuo {species, select, pike {hauki} perch {ahven} salmon {lohi} trout {taimen} carp {karppi} eel {ankerias} cod {turska} herring {silakka} halibut {ruijanpallas} other {kala}}? Kokeile silti pääkuvaa ilman saalista. Kala pääsee toiseksi."
-  sv: "Vilken fångst! Är det {species, select, pike {en gädda} perch {en abborre} salmon {en lax} trout {en öring} carp {en karp} eel {en ål} cod {en torsk} herring {en strömming} halibut {en hälleflundra} other {en fisk}}? Prova ändå en huvudbild utan fångsten och låt fisken komma på andra plats."
+  description: "The fish tip when the check is sure which fish it is (#253): the first photo shows a fish of Finland or nearby waters, named by its species; each language carries the species' own form (with its article in Swedish and English). Light and warm, never mocking."
+  fi: "Komea saalis. Onko tuo {species, select, pike {hauki} perch {ahven} salmon {lohi} trout {taimen} carp {karppi} eel {ankerias} cod {turska} herring {silakka} halibut {ruijanpallas} other {kala}}? Kokeile silti ensimmäiseksi kuvaa ilman saalista. Kala pääsee toiseksi."
+  sv: "Vilken fångst! Är det {species, select, pike {en gädda} perch {en abborre} salmon {en lax} trout {en öring} carp {en karp} eel {en ål} cod {en torsk} herring {en strömming} halibut {en hälleflundra} other {en fisk}}? Prova ändå en bild utan fångsten först och låt fisken komma på andra plats."
 
 profile.card.open:
   en: "See your card"
@@ -3076,6 +3688,18 @@ errors.photo_not_appealable:
   description: Photo appeal (409), the photo was not rejected by the automatic check, was appealed already, or showed nudity the check was very sure of (#253).
   fi: "Tätä kuvaa ei voi lähettää moderaattorin tarkistettavaksi."
   sv: "Det går inte att be om en manuell granskning av det här fotot."
+
+errors.photo_not_hideable:
+  en: "Two photos need to stay visible. Add another before you hide this one."
+  description: "Hiding one's own photo (409): fewer than two approved photos would be left in sight, or the photo is not approved (the maintainer, 28/12/2026)."
+  fi: "Vähintään kahden kuvan on oltava näkyvissä. Lisää uusi kuva ennen kuin piilotat tämän."
+  sv: "Minst två foton måste synas. Lägg till ett nytt innan du döljer det här."
+
+errors.prompts_too_few:
+  en: "Your profile needs at least three answers. Change a question instead of removing it."
+  description: "Saving a profile (409): it had three answered questions or more and the change leaves fewer (#891). The app shows it too, over the questions."
+  fi: "Profiilissasi on oltava vähintään kolme vastausta. Vaihda kysymys sen sijaan, että poistat sen."
+  sv: "Din profil behöver minst tre svar. Byt ut en fråga i stället för att ta bort den."
 
 errors.media_busy:
   en: Many photos are being processed right now. Try again in a moment.
@@ -3947,12 +4571,6 @@ admin.licenses.link:
 
 # --- Onboarding (#46) ---
 
-onboarding.progress:
-  en: "Step {step, number} of {total, number}"
-  description: "Progress line above each onboarding step."
-  fi: "Vaihe {step, number} / {total, number}"
-  sv: "Steg {step, number} av {total, number}"
-
 onboarding.changeFrom:
   en: "Next change possible: {date}."
   description: "Under errors.change_too_soon in onboarding: the day from which the gender may be changed again, from the status's nextChange (#147, ADR-060 §9). {date} is d.M.yyyy (formatDate)."
@@ -4109,6 +4727,18 @@ onboarding.home.title:
   fi: "Missä asut?"
   sv: "Var bor du?"
 
+onboarding.height.title:
+  en: "How tall are you?"
+  description: "Heading of onboarding's height page: a question, so that it cannot be read as the height one looks for (the maintainer, 28/12/2026)."
+  fi: "Kuinka pitkä olet?"
+  sv: "Hur lång är du?"
+
+onboarding.languages.title:
+  en: "Which languages do you speak?"
+  description: "Heading of onboarding's languages page."
+  fi: "Mitä kieliä puhut?"
+  sv: "Vilka språk talar du?"
+
 onboarding.intent.title:
   en: "What are you here for?"
   description: "Heading of the intent step (#146)."
@@ -4182,22 +4812,22 @@ onboarding.photos.explain:
   sv: "När ditt ansikte syns på bilden är det lättare att lägga märke till din profil."
 
 onboarding.offer.title:
-  en: "Finish your profile"
+  en: "Tell a little more?"
   description: "Heading of the offer after the bank, shown once at the end of the first walk (#681, ADR-010 §22)."
-  fi: "Viimeistele profiilisi"
-  sv: "Gör klart din profil"
+  fi: "Kerrotko vähän lisää?"
+  sv: "Vill du berätta lite mer?"
 
 onboarding.offer.body:
-  en: "A fuller profile helps Kumpa suggest people to meet. You can add a few words about yourself, answer some questions or continue as you are."
-  description: "The offer's one line (#681, ADR-010 §22): the maintainer's reason (14/11/2026), and that going on without it is fine. No reminder comes back: the profile's own screen carries the rest."
-  fi: "Mitä enemmän kerrot itsestäsi, sitä paremmin ehdotukset sopivat sinulle. Kirjoita muutama sana itsestäsi tai vastaa kysymyksiin. Voit myös jatkaa saman tien."
-  sv: "Ju mer du berättar, desto bättre blir förslagen. Skriv några ord om dig själv, svara på några frågor eller gå vidare direkt."
+  en: "The next questions are optional. A fuller profile helps Kumpa suggest people to meet. Your photos come after them."
+  description: "Over the optional pages of onboarding, religion to star sign: the maintainer's reason (14/11/2026), and that they can be passed at once. The photos and the questions come either way."
+  fi: "Seuraavat kysymykset ovat vapaaehtoisia. Mitä enemmän kerrot itsestäsi, sitä paremmin ehdotukset sopivat sinulle. Kuvien vuoro on niiden jälkeen."
+  sv: "De kommande frågorna är frivilliga. Ju mer du berättar, desto bättre blir förslagen. Efter dem kommer dina foton."
 
 onboarding.offer.finish:
-  en: "Finish my profile"
+  en: "Tell more"
   description: "The offer's first button (#681, ADR-010 §22): opens the profile."
-  fi: "Viimeistele profiilini"
-  sv: "Gör klart min profil"
+  fi: "Kerro lisää"
+  sv: "Berätta mer"
 
 onboarding.offer.later:
   en: "Not now"
@@ -4207,15 +4837,27 @@ onboarding.offer.later:
 
 onboarding.aboutProgress:
   en: "About you {step, number} of {total, number}"
-  description: "Over each of the nine optional screens of the walk before the bank login, in the place of Step x of y (#863): which of them this is."
+  description: "Over each page of onboarding's first part, about the person: name, gender, height, home, education and languages (the maintainer, 28/12/2026). Which of them this is."
   fi: "Sinusta {step, number} / {total, number}"
   sv: "Om dig {step, number} av {total, number}"
 
+onboarding.seekProgress:
+  en: "Looking for {step, number} of {total, number}"
+  description: "Over each page of onboarding's second part, about the people one looks for: gender, ages, what for and the relationship structure (the maintainer, 28/12/2026)."
+  fi: "Mitä etsit {step, number} / {total, number}"
+  sv: "Vad du söker {step, number} av {total, number}"
+
+onboarding.moreProgress:
+  en: "More about you {step, number} of {total, number}"
+  description: "Over each of the optional pages after the offer to tell more: religion to star sign."
+  fi: "Lisää sinusta {step, number} / {total, number}"
+  sv: "Mer om dig {step, number} av {total, number}"
+
 onboarding.wordsProgress:
-  en: "Your words {step, number} of {total, number}"
-  description: "Over the two optional screens for the person's own words before the bank login, the questions and the words about oneself (#863)."
-  fi: "Omin sanoin {step, number} / {total, number}"
-  sv: "Med egna ord {step, number} av {total, number}"
+  en: "Photos and words {step, number} of {total, number}"
+  description: "Over the last part of onboarding: the photos, the questions and the words about oneself (the maintainer, 28/12/2026)."
+  fi: "Kuvat ja sanat {step, number} / {total, number}"
+  sv: "Foton och ord {step, number} av {total, number}"
 
 onboarding.about.lifestyle:
   en: "Lifestyle"
@@ -4241,23 +4883,11 @@ onboarding.about.work:
   fi: "Työ"
   sv: "Arbete"
 
-onboarding.photos.checked:
-  en: "A new photo is checked before anyone else sees it."
-  description: "Under the photos picked before the bank login (#863): they wait on the phone and go through the check once there is an account."
-  fi: "Uusi kuva tarkistetaan, ennen kuin kukaan muu näkee sen."
-  sv: "Nya foton granskas innan andra får se dem."
-
 onboarding.photos.removeLabel:
   en: "Remove photo {position, number}"
   description: "Spoken label of the button that takes a picked photo off the list before the bank login (#863). Nothing has been sent, so nothing is asked again."
   fi: "Poista kuva {position, number}"
   sv: "Ta bort foto {position, number}"
-
-onboarding.photos.makeMainLabel:
-  en: "Make photo {position, number} the main photo"
-  description: "Spoken label of the button that moves a picked photo to the first place before the bank login (#863)."
-  fi: "Aseta kuva {position, number} pääkuvaksi"
-  sv: "Gör foto {position, number} till huvudfoto"
 
 onboarding.photos.picked:
   en: "Photo {position, number} of {total, number}"
@@ -4405,9 +5035,39 @@ photos.uploading.many:
 
 photos.state.pending:
   en: "In review"
-  description: "Photos screen, the words under the hourglass on a photo waiting for the check or for a person, both states alike (the maintainer, 04/11/2026); only the owner sees the photo."
+  description: "Photos screen, the words beside the hourglass on a photo waiting for the check or for a person, both states alike (the maintainer, 04/11/2026 and 28/12/2026); only the owner sees the photo."
   fi: "Tarkistuksessa"
   sv: "Under granskning"
+
+photos.state.hidden:
+  en: "Hidden"
+  description: "Photos screen, on an approved photo the person has hidden: nobody else sees it, and it keeps its place (the maintainer, 28/12/2026)."
+  fi: "Piilotettu"
+  sv: "Dolt"
+
+photos.hide:
+  en: "Hide"
+  description: "Photos screen, the link under an approved photo that takes it out of others' sight and keeps it here; its accessibility label says which photo."
+  fi: "Piilota"
+  sv: "Dölj"
+
+photos.hideLabel:
+  en: "Hide photo {position, number}"
+  description: "Accessibility label of the Hide button; {position} is the photo's place in the order."
+  fi: "Piilota kuva {position, number}"
+  sv: "Dölj foto {position, number}"
+
+photos.show:
+  en: "Show"
+  description: "Photos screen, the link under a hidden photo that puts it back in others' sight."
+  fi: "Näytä"
+  sv: "Visa"
+
+photos.showLabel:
+  en: "Show photo {position, number}"
+  description: "Accessibility label of the Show button; {position} is the photo's place in the order."
+  fi: "Näytä kuva {position, number}"
+  sv: "Visa foto {position, number}"
 
 photos.state.rejected:
   en: Not accepted
@@ -4415,23 +5075,11 @@ photos.state.rejected:
   fi: Ei hyväksytty
   sv: Inte godkänt
 
-photos.main:
-  en: Main photo
-  description: Photos screen, label on the first approved photo, the one the card leads with (ADR-009 §4, #239).
-  fi: Pääkuva
-  sv: Huvudfoto
-
 photos.open:
   en: "Open photo {position, number}"
   description: Photos screen, screen-reader label of a photo tile; tapping opens it large. {position} counts from 1.
   fi: "Avaa kuva {position, number}"
   sv: "Öppna foto {position, number}"
-
-photos.makeMain:
-  en: Make main photo
-  description: Photos screen, accessibility action on a photo tile (a screen reader's way instead of dragging, #179) that moves the photo to the first position.
-  fi: Aseta pääkuvaksi
-  sv: Gör till huvudfoto
 
 photos.moveEarlier:
   en: Move earlier
@@ -4558,6 +5206,12 @@ photos.error.photo_not_appealable:
   description: "Photos screen, the appeal was refused (409): appealed already, or not the check's own rejection (#253)."
   fi: "Tätä kuvaa ei voi lähettää moderaattorin tarkistettavaksi. Poista kuva ja kokeile toista."
   sv: "Det går inte att be om en manuell granskning av det här fotot. Ta bort det och prova ett annat."
+
+photos.error.photo_not_hideable:
+  en: "Two photos need to stay visible. Add another before you hide this one."
+  description: "Photos screen, under the photo whose Hide was pressed while only two are in others' sight (the maintainer, 28/12/2026)."
+  fi: "Vähintään kahden kuvan on oltava näkyvissä. Lisää uusi kuva ennen kuin piilotat tämän."
+  sv: "Minst två foton måste synas. Lägg till ett nytt innan du döljer det här."
 
 photos.error.media_unavailable:
   en: Photos are not available right now.
@@ -6189,10 +6843,6 @@ admin.account.bio:
   en: "Bio"
   description: "Admin panel, a person's page, profile label (#306)."
 
-admin.account.bioPreset:
-  en: "A ready line: {preset}"
-  description: "Admin panel, a person's page: the person chose a canned bio line instead of their own words; {preset} is its key (#306)."
-
 admin.account.photosTitle:
   en: "Photos"
   description: "Admin panel, a person's page, the heading of the photos (#306)."
@@ -6204,6 +6854,10 @@ admin.account.image:
 admin.account.photoFailed:
   en: "The photo could not be shown."
   description: "Admin panel, a person's page, a photo's signed URL was refused or failed (#306)."
+
+admin.account.photoHidden:
+  en: "hidden by its owner"
+  description: "Admin panel, a person's page, in the line of a photo: approved, and kept back by its owner, so that nobody but them and staff sees it."
 
 admin.takeDown.action:
   en: "Take down…"
@@ -6218,7 +6872,7 @@ admin.takeDown.effect:
   description: "Admin panel, the take-down's confirm step (#477, ADR-006 §2): what taking down an approved photo does, in words."
 
 admin.takeDown.tooFew:
-  en: "This leaves them fewer than {photos, number} approved photos: until another is approved, nobody is shown their card and they read no queue."
+  en: "This leaves them fewer than {photos, number} approved photos others can see: until there is another, nobody is shown their card and they read no queue."
   description: "Admin panel, the take-down's confirm step (#477), only when the person would be left with fewer approved photos than a complete profile needs. {photos} is that number."
 
 admin.takeDown.confirm:
@@ -7105,7 +7759,7 @@ account.export.anchor.prompt:
 
 account.export.anchor.bio:
   en: "Liked their bio"
-  description: "Inside the downloaded data file (#463), the part the reader's own like named: the other person's bio or its ready line, which count as one."
+  description: "Inside the downloaded data file (#463), the part the reader's own like named: the other person's bio."
   fi: "Tykkäsit esittelystä"
   sv: "Gillade presentationen"
 
@@ -7796,7 +8450,7 @@ queue.likedYour.prompt:
 
 queue.likedYour.bio:
   en: "Liked your bio"
-  description: "On a liked-you or flower card of the queue (#463): this person's like named the reader's bio or its ready line, which count as one."
+  description: "On a liked-you or flower card of the queue (#463): this person's like named the reader's bio."
   fi: "Tykkäsi esittelystäsi"
   sv: "Gillade din presentation"
 
@@ -7820,7 +8474,7 @@ queue.anchor.prompt:
 
 queue.anchor.bio:
   en: "Liking their bio"
-  description: "Floating above Like and the flower while the reader has picked the card's bio or its ready line (#463)."
+  description: "Floating above Like and the flower while the reader has picked the card's bio (#463)."
   fi: "Tykkäät esittelystä"
   sv: "Du gillar presentationen"
 
@@ -9319,24 +9973,6 @@ settings.contacts.phoneInvalid:
   description: "Said under a number's field when it is no number under the code chosen (#511); {code} is the calling code (+358), never a country's name, which Finnish would inflect."
   fi: "Puhelinnumero ei vastaa maatunnusta {code}. Tarkista numero tai valitse toinen maatunnus."
   sv: "Numret stämmer inte med landsnumret {code}. Kontrollera numret eller välj ett annat landsnummer."
-
-settings.country.search:
-  en: "Search"
-  description: "Visible label over the search field of the list of countries (#511)."
-  fi: "Hae"
-  sv: "Sök"
-
-settings.country.searchLabel:
-  en: "Search by country or code"
-  description: "Screen-reader label of the search field of the list of countries (#511): a name in the app's language or in English, or the code's digits."
-  fi: "Hae maan tai maatunnuksen mukaan"
-  sv: "Sök på land eller landsnummer"
-
-settings.country.none:
-  en: "No country matches."
-  description: "Said in the list of countries when a search finds none (#511)."
-  fi: "Yksikään maa ei vastaa hakua."
-  sv: "Inget land matchar."
 
 settings.country.near:
   en: "Near Finland"

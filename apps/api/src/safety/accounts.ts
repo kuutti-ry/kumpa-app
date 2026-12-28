@@ -111,7 +111,6 @@ export async function accountPage(
       ? {
           displayName: profile.displayName,
           bio: profile.bio,
-          bioPreset: profile.bioPreset,
           prompts: profile.prompts,
           fields: fieldsOnCard(profile),
         }
@@ -119,6 +118,7 @@ export async function accountPage(
     photos: photos.slice(0, 50).map((p) => ({
       id: p.id,
       state: p.state,
+      hidden: p.hidden,
       rejectionReason: p.rejectionReason,
       appealable: p.appealable,
       uploadedAt: p.createdAt,

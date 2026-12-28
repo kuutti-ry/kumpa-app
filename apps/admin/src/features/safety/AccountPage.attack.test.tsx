@@ -28,6 +28,7 @@ const photo = (n: number, state = "approved") => ({
   rejectionReason: state === "rejected" ? "nudity" : null,
   appealable: false,
   uploadedAt: THEN,
+  hidden: false,
 });
 /** A person's page: active, in good standing, named `name`, with the photos given. */
 const page = (id: string, name = "Aino", photos: unknown[] = []) => ({
@@ -41,7 +42,7 @@ const page = (id: string, name = "Aino", photos: unknown[] = []) => ({
   suspensionEndsAt: null,
   age: 34,
   gender: "woman",
-  profile: { displayName: name, bio: null, bioPreset: null, prompts: [], fields: {} },
+  profile: { displayName: name, bio: null, prompts: [], fields: {} },
   photos,
   feedback: [],
   audit: [],

@@ -86,7 +86,7 @@ describe("route ownership attacks against another person's conversation", () => 
   }
 });
 
-const photoCases = ["thumb", "card", "full", "delete", "caption", "order"] as const;
+const photoCases = ["thumb", "card", "full", "delete", "caption", "hidden", "order"] as const;
 describe("route ownership attacks against another person's photos", () => {
   for (const operation of photoCases) {
     const run = (owner: boolean) =>
@@ -109,9 +109,11 @@ describe("route ownership attacks against another person's photos", () => {
         const body =
           operation === "caption"
             ? { caption: "ask_me" }
-            : operation === "order"
-              ? { order: photos.rows.map((photo) => photo.id) }
-              : undefined;
+            : operation === "hidden"
+              ? { hidden: true }
+              : operation === "order"
+                ? { order: photos.rows.map((photo) => photo.id) }
+                : undefined;
         const response = await app.request(path, {
           method: operation === "delete" ? "DELETE" : body ? "PUT" : "GET",
           headers: jsonHeaders(caller.headers),

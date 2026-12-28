@@ -1,55 +1,43 @@
-import { PHOTOS_FOR_COMPLETENESS, type ProfileFieldKey } from "@kuutti/schema";
+import {
+  PHOTOS_FOR_COMPLETENESS,
+  PROMPTS_FOR_COMPLETENESS,
+  type ProfileFieldKey,
+} from "@kuutti/schema";
 import type { HeldAnswers } from "../held-answers";
 
 /**
- * The walk before the bank, in the designers' order (#863, ADR-010 §23): what
- * the app cannot be used without, then nine screens nobody has to answer,
- * then the photos and one's own words. The identity label shares the gender's
- * number and is asked after a non-binary gender only (ADR-019 §1); the offer
- * stands between the first part and the second and has no number.
+ * The walk before the bank in its four parts (#863, ADR-010 §23; the
+ * maintainer, 28/12/2026): about oneself and whom one looks for, which a card
+ * is not shown without, but for the structure of the relationship; seven
+ * screens nobody has to answer; and what others see and read.
  */
-const FIRST_STEPS = [
-  "name",
-  "gender",
-  "seeks",
-  "ages",
-  "intent",
-  "monogamy",
-  "height",
-  "home",
-] as const;
-const ABOUT_STEPS = [
-  "religion",
-  "politics",
-  "lifestyle",
-  "kids",
-  "education",
-  "work",
-  "languages",
-  "hobbies",
-  "zodiac",
-] as const;
-const WORD_STEPS = ["prompts", "bio"] as const;
+const PARTS = {
+  about: ["name", "gender", "height", "home", "education", "languages"],
+  seek: ["seeks", "ages", "intent", "monogamy"],
+  more: ["religion", "politics", "lifestyle", "kids", "work", "hobbies", "zodiac"],
+  words: ["photos", "prompts", "bio"],
+} as const;
 
-type FirstStep = (typeof FIRST_STEPS)[number];
-type AboutStep = (typeof ABOUT_STEPS)[number];
-type WordStep = (typeof WORD_STEPS)[number];
-export type WalkStep = FirstStep | "identityLabel" | "offer" | AboutStep | "photos" | WordStep;
+type Part = keyof typeof PARTS;
+/**
+ * The identity label shares the gender's number and is asked after a
+ * non-binary gender only (ADR-019 §1); the offer to go on to what can be left
+ * out stands before the third part and has no number.
+ */
+export type WalkStep = (typeof PARTS)[Part][number] | "identityLabel" | "offer";
 
 const ORDER: readonly WalkStep[] = [
   "name",
   "gender",
   "identityLabel",
-  "seeks",
-  "ages",
-  "intent",
-  "monogamy",
   "height",
   "home",
+  "education",
+  "languages",
+  ...PARTS.seek,
   "offer",
-  ...ABOUT_STEPS,
-  "photos",
-  ...WORD_STEPS,
+  ...PARTS.more,
+  ...PARTS.words,
 ];
 
 /** The profile's answers a screen asks, in the order it asks them. */
@@ -72,22 +60,17 @@ export const STEP_FIELDS: Partial<Record<WalkStep, readonly ProfileFieldKey[]>> 
 /** The screens a person may leave with "Ask me later". */
 export const OPTIONAL_STEPS: ReadonlySet<WalkStep> = new Set<WalkStep>([
   "monogamy",
-  "height",
-  ...ABOUT_STEPS,
-  ...WORD_STEPS,
+  ...PARTS.more,
+  "bio",
 ]);
 
-/** What the walk knows beyond the answers: whether the offer to finish the profile was turned down. */
+/** What the walk knows beyond the answers: whether the offer to tell more was turned down. */
 type Way = { gender: HeldAnswers["gender"] | null; skipped: boolean };
 
-/** Whether a screen is on this person's way at all. */
+/** Whether a screen is on this person's way at all: "Not now" at the offer passes everything nobody has to answer. */
 function onTheWay(step: WalkStep, { gender, skipped }: Way): boolean {
   if (step === "identityLabel") return gender === "non_binary";
-  if (!skipped) return true;
-  // "Not now" at the offer passes everything nobody has to answer: the nine and the words.
-  return (
-    !(ABOUT_STEPS as readonly WalkStep[]).includes(step) && step !== "prompts" && step !== "bio"
-  );
+  return !skipped || !((PARTS.more as readonly WalkStep[]).includes(step) || step === "bio");
 }
 
 /** The screen after this one, or "done" after the last: the terms come next. */
@@ -122,53 +105,64 @@ export const WALK_DONE = "terms";
  */
 export const walkDone = (held: HeldAnswers | null): boolean => held?.step === WALK_DONE;
 
-/** The walk's last screen: the photos after "Not now" at the offer, else the person's own words. */
-const lastOf = (skipped: boolean): WalkStep => (skipped ? "photos" : "bio");
+/** The walk's last screen: the questions after "Not now" at the offer, else the few words about oneself. */
+const lastOf = (skipped: boolean): WalkStep => (skipped ? "prompts" : "bio");
+
+/**
+ * What each screen must leave before the walk goes past it, in the walk's
+ * order: a card is shown to nobody without it. The consent for sensitive
+ * answers is not among them: the terms ask it where the run no longer has it.
+ */
+const MUST: readonly (readonly [WalkStep, (held: HeldAnswers) => boolean])[] = [
+  ["name", (held) => (held.name ?? "").trim().length > 0],
+  ["gender", (held) => held.gender !== undefined],
+  ["height", (held) => held.fields?.height !== undefined],
+  ["home", (held) => held.postalCode !== undefined],
+  ["education", (held) => held.fields?.education !== undefined],
+  ["languages", (held) => held.fields?.languages !== undefined],
+  ["seeks", (held) => held.seeks !== undefined],
+  ["ages", (held) => held.ageWindow !== undefined],
+  ["intent", (held) => held.fields?.intent !== undefined],
+  ["photos", (held) => (held.photos?.length ?? 0) >= PHOTOS_FOR_COMPLETENESS],
+  ["prompts", (held) => (held.prompts?.length ?? 0) >= PROMPTS_FOR_COMPLETENESS],
+];
+
+/** The first screen whose answer is still to give, or undefined with every one held. */
+const openStep = (held: HeldAnswers | null) =>
+  MUST.find(([, has]) => held === null || !has(held))?.[0];
+
+/** Whether everything a card is not shown without is answered, so the terms come next. */
+export const answeredAll = (held: HeldAnswers | null): boolean => openStep(held) === undefined;
+
+const placeOf = (step: WalkStep): number => ORDER.indexOf(step);
 
 /**
  * Where a walk picks up again: the screen it stood on, as long as everything
  * the screens before it must have is still held; otherwise the first of those
  * without an answer. A walk that was done opens at its last screen, which is
- * where Back from the terms leads. Past the photos with fewer than two, it is
- * the photos, whose own Continue waits for two. The consent for sensitive
- * answers sends nobody back: the terms ask it where the run no longer has it.
+ * where Back from the terms leads. One that names no screen of the walk goes
+ * on from the offer, once the parts before it are answered.
  */
 export function startOf(held: HeldAnswers | null): WalkStep {
-  const open: WalkStep | null = !held?.name?.trim()
-    ? "name"
-    : !held.gender
-      ? "gender"
-      : !held.seeks
-        ? "seeks"
-        : !held.ageWindow
-          ? "ages"
-          : held.fields?.intent === undefined
-            ? "intent"
-            : !held.postalCode
-              ? "home"
-              : null;
   const marked = walkDone(held)
     ? lastOf(held?.passed === true)
-    : (ORDER as readonly string[]).includes(held?.step ?? "")
-      ? (held?.step as WalkStep)
-      : null;
-  if (open !== null) {
-    return marked !== null && ORDER.indexOf(marked) < ORDER.indexOf(open) ? marked : open;
-  }
-  if (marked === null) return "offer";
-  const short = (held?.photos?.length ?? 0) < PHOTOS_FOR_COMPLETENESS;
-  return short && ORDER.indexOf(marked) > ORDER.indexOf("photos") ? "photos" : marked;
+    : (ORDER.find((step) => step === held?.step) ?? "offer");
+  const open = openStep(held);
+  return open !== undefined && placeOf(open) < placeOf(marked) ? open : marked;
 }
 
-/** Which numbered counter a screen stands under, and where in it. */
+/** Which part of the walk a screen is of, and where in it, counting the screens on this person's way. */
 export function counterOf(
   step: WalkStep,
-): { kind: "step" | "about" | "words"; step: number; total: number } | null {
-  const first = FIRST_STEPS.indexOf((step === "identityLabel" ? "gender" : step) as FirstStep);
-  if (first >= 0) return { kind: "step", step: first + 1, total: FIRST_STEPS.length };
-  const about = ABOUT_STEPS.indexOf(step as AboutStep);
-  if (about >= 0) return { kind: "about", step: about + 1, total: ABOUT_STEPS.length };
-  const words = WORD_STEPS.indexOf(step as WordStep);
-  if (words >= 0) return { kind: "words", step: words + 1, total: WORD_STEPS.length };
+  skipped: boolean,
+): { kind: Part; step: number; total: number } | null {
+  const counted = step === "identityLabel" ? "gender" : step;
+  for (const kind of Object.keys(PARTS) as Part[]) {
+    const steps = (PARTS[kind] as readonly WalkStep[]).filter((one) =>
+      onTheWay(one, { gender: null, skipped }),
+    );
+    const at = steps.indexOf(counted);
+    if (at >= 0) return { kind, step: at + 1, total: steps.length };
+  }
   return null;
 }

@@ -44,7 +44,6 @@ const json = (body: unknown, status = 200) =>
 type Document = {
   displayName?: string;
   bio?: string | null;
-  bioPreset?: string | null;
   fields?: Record<string, unknown>;
   prompts?: Array<{ key: string; answer: string }>;
 };
@@ -95,7 +94,6 @@ function fakeApi(
           ? {
               displayName: "Aino",
               bio: null,
-              bioPreset: null,
               fields: {},
               prompts: [],
               ...document,
@@ -291,13 +289,8 @@ describe("ProfileScreen", () => {
       },
     );
 
-    it("has no hint on Questions, and no line: its title and its count say it", async () => {
-      await ready();
-      expect(row("Questions").props.accessibilityHint).toBeUndefined();
-      expect(screen.queryByText("Up to three questions, answered in your own words")).toBeNull();
-    });
-
     it.each([
+      ["Questions", "Answer at least three and at most six."],
       ["Photos", "What others see first on your card"],
       ["What you seek", "Whom, what ages, what you are here for and your deal-breakers"],
     ])("has only what the star says as the hint on %s, and no line (#616)", async (title, line) => {
@@ -313,7 +306,7 @@ describe("ProfileScreen", () => {
           .getAllByText(/./, { includeHiddenElements: true })
           .map((node) => node.props.children);
       expect(lines("Lifestyle")).toEqual(["Lifestyle", "0/6"]);
-      expect(lines("Questions")).toEqual(["Questions", "0/3"]);
+      expect(lines("Questions")).toEqual(["Questions *", "0/3"]);
       expect(lines("Photos")).toEqual(["Photos *", "0/2"]);
       expect(lines("What you seek")).toEqual(["What you seek *"]);
     });
@@ -324,9 +317,16 @@ describe("ProfileScreen", () => {
         "Elämäntavat",
         "Tupakointi, nikotiini, alkoholi, huumeet, liikunta ja lemmikit",
         "Kysymykset",
+        "Tarvitaan, ennen kuin korttisi voidaan näyttää",
       ],
-      ["sv-FI", "Livsstil", "Rökning, nikotin, alkohol, droger, motion och husdjur", "Frågor"],
-    ])("says it in %s", async (tag, title, hint, questions) => {
+      [
+        "sv-FI",
+        "Livsstil",
+        "Rökning, nikotin, alkohol, droger, motion och husdjur",
+        "Frågor",
+        "Behövs innan ditt kort kan visas",
+      ],
+    ])("says it in %s", async (tag, title, hint, questions, needed) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
       try {
         fakeApi([[]]);
@@ -334,7 +334,7 @@ describe("ProfileScreen", () => {
         await waitFor(() => expect(row(title)).toBeTruthy());
         expect(row(title).props.accessibilityHint).toBe(hint);
         expect(screen.queryByText(hint)).toBeNull();
-        expect(row(questions).props.accessibilityHint).toBeUndefined();
+        expect(row(questions).props.accessibilityHint).toBe(needed);
       } finally {
         (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
       }
@@ -342,20 +342,25 @@ describe("ProfileScreen", () => {
   });
 
   it.each([
-    ["en-US", "Photos", "What you seek", NEEDED],
-    ["fi-FI", "Kuvat", "Mitä etsit", "Tarvitaan, ennen kuin korttisi voidaan näyttää"],
-    ["sv-FI", "Foton", "Vad du söker", "Behövs innan ditt kort kan visas"],
+    ["en-US", ["Photos", "Questions", "What you seek"], NEEDED],
+    [
+      "fi-FI",
+      ["Kuvat", "Kysymykset", "Mitä etsit"],
+      "Tarvitaan, ennen kuin korttisi voidaan näyttää",
+    ],
+    ["sv-FI", ["Foton", "Frågor", "Vad du söker"], "Behövs innan ditt kort kan visas"],
   ])(
-    "stars in %s what the card needs, the photos and what one seeks alone, and says under the list what the star means, complete or not (#616)",
-    async (tag, photos, seek, words) => {
+    "stars in %s what the card needs, the photos, the questions and what one seeks, and says under the list what the star means, complete or not (#616, #891)",
+    async (tag, titles, words) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
       try {
         fakeApi([[]]);
         await show(<ProfileScreen />);
-        await waitFor(() => expect(screen.getByText(`${photos} *`)).toBeTruthy());
-        expect(screen.getByText(`${seek} *`)).toBeTruthy();
-        // No section is starred: each holds what the card does not need too.
-        expect(screen.getAllByText(/ \*$/)).toHaveLength(2);
+        await waitFor(() => expect(screen.getByText(`${titles[0]} *`)).toBeTruthy());
+        // No other section is: each holds what the card does not need too.
+        expect(screen.getAllByText(/ \*$/).map((title) => title.props.children)).toEqual(
+          titles.map((title) => `${title} *`),
+        );
         const note = screen.getByText(`* ${words}`);
         // Heard without the star, which a screen reader would read out as a word.
         expect(note.props.accessibilityLabel).toBe(words);
@@ -570,6 +575,34 @@ describe("ProfileScreen", () => {
         await settle();
       });
       expect(screen.queryByText("Woman")).toBeNull();
+    });
+  });
+
+  describe("the photos a card still needs (the maintainer, 28/12/2026)", () => {
+    const waiting = (n: number) => ({ ...approved(n), state: "pending" });
+    const withPhotos = async (photos: ReturnType<typeof approved>[]) => {
+      fakeApi([["photos", "prompts"]], { photos });
+      await show(<ProfileScreen />);
+      await waitFor(() => expect(progressValue("Photos")).toBeDefined());
+    };
+
+    it("are said to be in review once enough of them are picked", async () => {
+      await withPhotos([approved(1), waiting(2)]);
+      expect(screen.getByText("Your photos are in review")).toBeTruthy();
+      expect(screen.queryByText("At least 2 approved photos")).toBeNull();
+      // What else is missing keeps its own line.
+      expect(screen.getByText("At least 3 answered questions")).toBeTruthy();
+    });
+
+    // A hidden one is nobody's to see, and a refused one never comes: one more is to pick.
+    it.each([
+      ["none beside it", []],
+      ["a hidden one beside it", [{ ...waiting(2), hidden: true }]],
+      ["a refused one beside it", [{ ...waiting(2), state: "rejected" }]],
+    ])("are asked for with one in review and %s", async (_, others) => {
+      await withPhotos([waiting(1), ...others]);
+      expect(screen.getByText("At least 2 approved photos")).toBeTruthy();
+      expect(screen.queryByText("Your photos are in review")).toBeNull();
     });
   });
 

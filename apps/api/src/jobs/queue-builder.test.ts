@@ -494,7 +494,7 @@ describe("whom the queue holds", () => {
     const answers: ProfileFields[] = [
       { education: "kandi", drinking: "never" },
       { education: "kandi" },
-      {},
+      { education: "tohtori" },
     ];
     const chosen: (string | undefined)[] = [];
     for (const fields of answers) {

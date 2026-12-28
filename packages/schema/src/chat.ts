@@ -67,7 +67,7 @@ export const ConversationParams = z.object({ id: z.uuid() }).meta({ id: "Convers
 export type ConversationParams = z.infer<typeof ConversationParams>;
 
 /**
- * The counterpart's main photo as a thumb: a signed URL of fifteen minutes,
+ * The counterpart's first photo as a thumb: a signed URL of fifteen minutes,
  * logged as a fetch (ADR-008), the blurhash to paint first, and the photo's
  * id for the cache key (rules/mobile.md). Null when there is none to show:
  * no approved photo, the person not active, or the day's thumbs spent.

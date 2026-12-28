@@ -30,11 +30,11 @@ name: With few people left, the queue's end offers the deal-breakers to relax fo
 - waitForAnimationToEnd
 - tapOn: "Never|En koskaan|Aldrig"
 - scrollUntilVisible:
-    element: "Save and continue|Tallenna ja jatka|Spara och fortsätt"
+    element: "Continue|Jatka|Fortsätt"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- tapOn: "Save and continue|Tallenna ja jatka|Spara och fortsätt"
+- tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
     notVisible: "Smoking|Tupakointi|Rökning"
     timeout: 15000
@@ -135,11 +135,11 @@ name: With few people left, the queue's end offers the deal-breakers to relax fo
 - waitForAnimationToEnd
 - tapOn: "✓ Never|✓ En koskaan|✓ Aldrig"
 - scrollUntilVisible:
-    element: "Save and continue|Tallenna ja jatka|Spara och fortsätt"
+    element: "Continue|Jatka|Fortsätt"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- tapOn: "Save and continue|Tallenna ja jatka|Spara och fortsätt"
+- tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
     notVisible: "Smoking|Tupakointi|Rökning"
     timeout: 15000

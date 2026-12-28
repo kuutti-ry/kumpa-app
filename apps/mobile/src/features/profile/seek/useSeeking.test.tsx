@@ -25,7 +25,6 @@ const PREFERENCES = { seeks: ["woman"], ageWindow: AGES };
 const stored = (overrides: Record<string, unknown> = {}) => ({
   displayName: "Aino",
   bio: null,
-  bioPreset: null,
   fields: { intent: "long_term" },
   prompts: [],
   specialCategoryConsent: { version: "2026-10-01", at: "2026-10-01T10:00:00.000Z" },

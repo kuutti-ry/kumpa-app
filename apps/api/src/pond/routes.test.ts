@@ -6,6 +6,7 @@ import {
   OnboardingStatus,
   ProfileResponse,
 } from "@kuutti/schema";
+import { HOME_RULES_AT_START } from "@kuutti/schema/places";
 import type { QueryResultRow } from "pg";
 import { describe, expect } from "vitest";
 import { createApp } from "../app.ts";
@@ -23,7 +24,7 @@ import {
   testConfig,
 } from "../test/harness.ts";
 import { HOME, people } from "../test/people.ts";
-import { readHome } from "./home.ts";
+import { homeRules, readHome } from "./home.ts";
 
 // PUT /account/home (#514, ADR-061, features/pond/home.feature) and the gate's
 // route. The other routes' figures are counter.test.ts. The database is real
@@ -479,6 +480,20 @@ describe("the features of the home", () => {
     expect(OnboardingStatus.parse(await own.json()).home?.area).toEqual(KALLIO);
     const mine = await app.request("/profile", { headers: a.headers });
     expect(ProfileResponse.parse(await mine.json()).home?.town).toEqual(HELSINKI);
+  });
+});
+
+describe("the rules a home is read by", () => {
+  test("are the two tunables, the latest version of each", async ({ ctx }) => {
+    // What the phone says a card will show, before there is an account to ask
+    // for them, is worked out from these same two.
+    expect(await homeRules(ctx.client)).toEqual(HOME_RULES_AT_START);
+    expect(HOME_RULES_AT_START).toEqual({ minInhabitants: 3000, townMin: 20000 });
+    await ctx.client.query(
+      `INSERT INTO matching_config (version, key, value, created_by)
+       VALUES (2, 'home_min_inhabitants', '5000'::jsonb, 'home test')`,
+    );
+    expect(await homeRules(ctx.client)).toEqual({ minInhabitants: 5000, townMin: 20000 });
   });
 });
 

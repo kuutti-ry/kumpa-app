@@ -1,6 +1,6 @@
 # The postal list: source and terms
 
-`postal-areas.generated.ts` here and `apps/api/src/pond/places.generated.ts` are made by `pnpm places` (`scripts/places.ts`, ADR-061 §4) from Statistics Finland's open data. They are not under the repository's licence (`LICENSE`) but under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and Statistics Finland has not endorsed Kuutti or this use of them.
+`postal-areas.generated.ts` and `places.generated.ts` here are made by `pnpm places` (`scripts/places.ts`, ADR-061 §4) from Statistics Finland's open data. They are not under the repository's licence (`LICENSE`) but under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and Statistics Finland has not endorsed Kuutti or this use of them.
 
 Paavo, open data by postal code area 2026, and Municipalities 2026 (1:4 500 000), Statistics Finland. Downloaded from Statistics Finland's interface service on 31.10.2026, licence CC BY 4.0, https://creativecommons.org/licenses/by/4.0/.
 

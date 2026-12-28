@@ -25,6 +25,7 @@ export * from "./plain-text.ts";
 export * from "./pond-counter.ts";
 export * from "./profile.ts";
 export * from "./profile-fields.ts";
+export * from "./prompts.ts";
 export * from "./report.ts";
 export * from "./rewards.ts";
 export * from "./sanction.ts";

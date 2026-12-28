@@ -1,6 +1,5 @@
 import { type AnyLocale, type PlainMessageKey, realLocale } from "@kuutti/i18n";
 import {
-  type BioPreset,
   type CompletenessItem,
   type DealBreakerField,
   type Gender,
@@ -11,14 +10,14 @@ import {
   type LikedPart,
   PHOTOS_FOR_COMPLETENESS,
   type PlaceName,
+  PROMPTS_FOR_COMPLETENESS,
   type PromptKey,
   type SharedField,
 } from "@kuutti/schema";
 import type { useT } from "@/lib/locale";
 
-// The registry in packages/schema names fields, options, prompts and
-// placeholder bios by key; their texts are messages.yaml entries with the
-// same key. ProfileScreen.test.tsx renders every one of them and fails on a
+// The registry in packages/schema names fields, options and prompts by key;
+// their texts are messages.yaml entries with the same key. ProfileScreen.test.tsx renders every one of them and fails on a
 // text that is still a key, which keeps the catalogue and the registry equal.
 // `distance` is a deal-breaker with no field of the registry (ADR-061 §7), and
 // its options are the four bands, the words of a card's line as of the filter.
@@ -88,9 +87,6 @@ export const filterOptionKey = (field: DealBreakerField, option: string): PlainM
 export const promptKey = (key: PromptKey): PlainMessageKey =>
   `profile.prompt.${key}` as PlainMessageKey;
 
-export const presetKey = (key: BioPreset): PlainMessageKey =>
-  `profile.bioPreset.${key}` as PlainMessageKey;
-
 /**
  * A place's name in the reader's language (ADR-061 §3): the list has Finnish
  * and Swedish, English reads Finnish, and Stadi is Finnish here, a place's
@@ -104,16 +100,24 @@ export const placeName = (place: PlaceName, locale: AnyLocale): string =>
 export const shownPlaceName = (home: HomeSummary, locale: AnyLocale): string =>
   placeName(home.showArea && home.area ? home.area : home.town, locale);
 
-/** What is missing, in words; the two thresholds come from the contract, not from the text. */
-export function completenessText(t: ReturnType<typeof useT>["t"], item: CompletenessItem): string {
+/**
+ * What is missing, in words; the thresholds come from the contract, not from
+ * the text. Photos enough for the card once their review is over are said to be
+ * in review: there is nothing left for the person to add.
+ */
+export function completenessText(
+  t: ReturnType<typeof useT>["t"],
+  item: CompletenessItem,
+  photosWaiting = false,
+): string {
   switch (item) {
     case "photos":
-      return t("profile.completeness.photos", { min: PHOTOS_FOR_COMPLETENESS });
-    case "display_name":
-      return t("profile.completeness.display_name");
-    case "seeks":
-      return t("profile.completeness.seeks");
-    case "age_window":
-      return t("profile.completeness.age_window");
+      return photosWaiting
+        ? t("profile.completeness.photosInReview")
+        : t("profile.completeness.photos", { min: PHOTOS_FOR_COMPLETENESS });
+    case "prompts":
+      return t("profile.completeness.prompts", { min: PROMPTS_FOR_COMPLETENESS });
+    default:
+      return t(`profile.completeness.${item}`);
   }
 }

@@ -30,7 +30,6 @@ const answer = (app: App, headers: Headers, fields: ProfileUpdate["fields"]) =>
     body: JSON.stringify({
       displayName: "Aino",
       bio: null,
-      bioPreset: null,
       fields,
       prompts: [],
     } satisfies ProfileUpdate),

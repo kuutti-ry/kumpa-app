@@ -84,9 +84,12 @@ async function onboard(app: App, headers: Headers) {
 const PROFILE = {
   displayName: "Aino",
   bio: "A bio long enough to count for completeness, which is fifty characters.",
-  bioPreset: null,
-  fields: { intent: "casual" },
-  prompts: [],
+  fields: { intent: "casual", height: 170, education: "kandi", languages: ["fi"] },
+  prompts: [
+    { key: "sunday", answer: "A long breakfast." },
+    { key: "ask_me", answer: "The bees." },
+    { key: "forest", answer: "Chanterelles." },
+  ],
 };
 const putProfile = (app: App, headers: Headers, body: unknown) =>
   app.request("/profile", {
@@ -105,7 +108,7 @@ const declare = (app: App, headers: Headers, gender: string) =>
 /** A profile with an identity label, and a hide on it (#515). */
 const LABELLED = {
   ...PROFILE,
-  fields: { intent: "casual", identityLabel: "genderfluid" },
+  fields: { ...PROFILE.fields, identityLabel: "genderfluid" },
   hiddenFields: ["identityLabel"],
 };
 async function uploadPhotos(app: App, headers: Headers, n: number) {
@@ -203,14 +206,23 @@ describe("onboarding and consents", () => {
     await answerUpToTheHome(app, a.headers);
     const waiting = await status(app, a.headers);
     expect(waiting.state).toBe("registered");
-    expect(waiting.missing).toEqual(["name", "intent", "home", "photos"]);
+    expect(waiting.missing).toEqual([
+      "name",
+      "height",
+      "home",
+      "education",
+      "languages",
+      "intent",
+      "photos",
+      "prompts",
+    ]);
     expect((await putHome(app, a.headers, "00530")).status).toBe(200);
     const after = await status(app, a.headers);
     // Active on the six of ADR-010 §6; the profile steps of the sheet stay open (#146).
     expect(after).toMatchObject({
       state: "active",
       complete: false,
-      missing: ["name", "intent", "photos"],
+      missing: ["name", "height", "education", "languages", "intent", "photos", "prompts"],
       gender: "woman",
       home: { town: { fi: "Helsinki", sv: "Helsingfors" }, area: { fi: "Kallio", sv: "Berghäll" } },
       preferences: { seeks: ["man", "non_binary"], ageWindow: { min: 25, max: 35 } },
@@ -334,7 +346,7 @@ describe("onboarding and consents", () => {
     }
     expect((await declare(app, a.headers, "woman")).status).toBe(204);
     const { profile } = await profileOf(app, a.headers);
-    expect(profile?.fields).toEqual({ intent: "casual" });
+    expect(profile?.fields).toEqual(PROFILE.fields);
     expect(profile?.hiddenFields).toEqual(["identityLabel"]);
     expect(profile?.displayName).toBe(PROFILE.displayName);
     expect(profile?.bio).toBe(PROFILE.bio);
@@ -584,6 +596,15 @@ describe("onboarding and consents", () => {
   });
 
   it("missingSteps names the open steps in the order the app asks them, and activation waits for six of them", () => {
+    const nothing = {
+      name: false,
+      height: false,
+      education: false,
+      languages: false,
+      intent: false,
+      photos: false,
+      prompts: false,
+    };
     const none = missingSteps({
       gender: null,
       preferences: { seeks: null, ageWindow: null },
@@ -591,7 +612,7 @@ describe("onboarding and consents", () => {
       terms: null,
       privacy: null,
       specialCategory: null,
-      profile: { name: false, intent: false, photos: false },
+      profile: nothing,
     });
     expect(none).toEqual([...ONBOARDING_STEPS]);
     const answered = {
@@ -605,7 +626,15 @@ describe("onboarding and consents", () => {
       terms: "v",
       privacy: "v",
       specialCategory: "v",
-      profile: { name: true, intent: true, photos: true },
+      profile: {
+        name: true,
+        height: true,
+        education: true,
+        languages: true,
+        intent: true,
+        photos: true,
+        prompts: true,
+      },
     };
     expect(missingSteps(answered)).toEqual([]);
     // A seek answer without the special-category consent is no answer (ADR-019 §4);
@@ -613,10 +642,26 @@ describe("onboarding and consents", () => {
     const open = missingSteps({
       ...answered,
       specialCategory: null,
-      profile: { name: false, intent: false, photos: false },
+      profile: nothing,
     });
-    expect(open).toEqual(["name", "seeks", "intent", "photos"]);
+    expect(open).toEqual([
+      "name",
+      "height",
+      "education",
+      "languages",
+      "seeks",
+      "intent",
+      "photos",
+      "prompts",
+    ]);
     expect(activationWaitsFor(open)).toEqual(["seeks"]);
+    // Each of the profile's own steps is open for its own answer alone.
+    for (const step of ["height", "education", "languages", "prompts"] as const) {
+      expect(
+        missingSteps({ ...answered, profile: { ...answered.profile, [step]: false } }),
+        step,
+      ).toEqual([step]);
+    }
     // The home is asked before the bank since #681, and holds activation back (ADR-061 §1).
     const homeless = missingSteps({ ...answered, home: null });
     expect(homeless).toEqual(["home"]);
@@ -629,11 +674,37 @@ describe("onboarding and consents", () => {
     const { app } = await appWith(ctx);
     const a = await signedInAccount(ctx.client, undefined, { state: "registered" });
     await onboard(app, a.headers);
-    expect((await status(app, a.headers)).missing).toEqual(["name", "intent", "photos"]);
-    expect((await putProfile(app, a.headers, PROFILE)).status).toBe(200);
-    expect((await status(app, a.headers)).missing).toEqual(["photos"]);
+    const missing = async () => (await status(app, a.headers)).missing;
+    expect(await missing()).toEqual([
+      "name",
+      "height",
+      "education",
+      "languages",
+      "intent",
+      "photos",
+      "prompts",
+    ]);
+    const answered = (many: number) =>
+      putProfile(app, a.headers, { ...PROFILE, prompts: PROFILE.prompts.slice(0, many) });
+    expect((await answered(0)).status).toBe(200);
+    expect(await missing()).toEqual(["photos", "prompts"]);
     // Uploaded counts here, with the moderator still to look (ADR-006); the card waits for approval.
     await uploadPhotos(app, a.headers, 3);
+    expect(await missing()).toEqual(["prompts"]);
+    // One the person hides is not one of the two a card needs (the maintainer, 28/12/2026).
+    const hide = (from: number) =>
+      ctx.client.query("UPDATE photo SET hidden = position >= $2 WHERE account_id = $1", [
+        a.accountId,
+        from,
+      ]);
+    await hide(1);
+    expect(await missing()).toEqual(["photos", "prompts"]);
+    await hide(2);
+    expect(await missing()).toEqual(["prompts"]);
+    // Two questions are not three (#891).
+    expect((await answered(2)).status).toBe(200);
+    expect(await missing()).toEqual(["prompts"]);
+    expect((await answered(3)).status).toBe(200);
     const done = await status(app, a.headers);
     expect(done.missing).toEqual([]);
     expect(done.complete).toBe(true);
@@ -668,7 +739,7 @@ describe("onboarding and consents", () => {
     const profile = ProfileResponse.parse(
       await (await app.request("/profile", { headers: a.headers })).json(),
     );
-    expect(profile.profile?.fields).toEqual({ intent: "casual" });
+    expect(profile.profile?.fields).toEqual(PROFILE.fields);
     expect(profile.profile?.specialCategoryConsent).toBeNull();
     expect(logs().filter((l) => l.msg === "special-category answers cleared")).toHaveLength(1);
     // The value never reached a log line (rule 5).

@@ -203,7 +203,7 @@ export async function writeLaterLists(
         await tx.query(
           `INSERT INTO card_shown (account_id, photo_id, at)
            SELECT $1, p.id, $3 FROM photo p
-            WHERE p.account_id = $2 AND p.purpose = 'profile' AND p.state = 'approved'
+            WHERE p.account_id = $2 AND p.purpose = 'profile' AND p.state = 'approved' AND NOT p.hidden
            ON CONFLICT (account_id, photo_id) DO NOTHING`,
           [of, candidate, at],
         );

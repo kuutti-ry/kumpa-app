@@ -22,7 +22,7 @@ const listRoute = createRoute({
   path: "/stars",
   summary: "The people the caller saved for later",
   description:
-    "Those who may be shown now, the latest star first and in no other order: both people's filters, the accounts' state and the inbox stop are asked on every read, and whoever does not pass is left out with no word why. Each with a name, an age and the main one of the photos the caller was shown, whose thumb is asked for as any photo's. It serves no card and signs no photo.",
+    "Those who may be shown now, the latest star first and in no other order: both people's filters, the accounts' state and the inbox stop are asked on every read, and whoever does not pass is left out with no word why. Each with a name, an age and the first of the photos the caller was shown, whose thumb is asked for as any photo's. It serves no card and signs no photo.",
   ...bearer,
   responses: {
     200: { description: "The list, perhaps empty.", ...json(StarList) },

@@ -40,7 +40,7 @@ export function AgeWindowPicker({
             labels={[t("onboarding.age.youngest"), t("onboarding.age.oldest")]}
             shown={years}
             ends={[years(AGE_MIN), years(AGE_MAX)]}
-            onChange={([min = ages.min, max = ages.max]) => onChange({ min, max })}
+            onChange={([min, max]) => onChange({ min, max })}
           />
         </CardContent>
       </Card>

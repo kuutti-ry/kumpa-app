@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
-import { listPhotos } from "@/features/media";
+import { listPhotos, type PhotosInSight, photosInSight } from "@/features/media";
 import { useT } from "@/lib/locale";
 import { useHapticTap } from "@/theme/haptics";
 import { fetchOwnGender } from "./client";
@@ -41,19 +41,20 @@ function filled(
 }
 
 /**
- * The approved photos, for the photos row's mark; null until known, and when
- * the list could not be read: the row then shows no mark, the photos screen
- * says what failed. Read again whenever the list is back in front.
+ * The photos others see, for the photos row's mark, and whether those in review
+ * would make them enough; null until known, and when the list could not be
+ * read: the row then shows no mark, the photos screen says what failed. Read
+ * again whenever the list is back in front.
  */
-function useApprovedPhotos(): [number | null, () => void] {
-  const [approved, setApproved] = useState<number | null>(null);
+function usePhotosInSight(): [PhotosInSight | null, () => void] {
+  const [photos, setPhotos] = useState<PhotosInSight | null>(null);
   const read = useCallback(() => {
     listPhotos().then(
-      (list) => setApproved(list.photos.filter((p) => p.state === "approved").length),
-      () => setApproved(null),
+      (list) => setPhotos(photosInSight(list.photos)),
+      () => setPhotos(null),
     );
   }, []);
-  return [approved, read];
+  return [photos, read];
 }
 
 /**
@@ -90,7 +91,7 @@ export function ProfileScreen() {
   const tap = useHapticTap();
   const profile = useProfile();
   const { reload } = profile;
-  const [approvedPhotos, readPhotos] = useApprovedPhotos();
+  const [inSight, readPhotos] = usePhotosInSight();
   const [gender, readGender] = useOwnGenderRow();
   // The first focus is the mount, which the hook reads already.
   const shown = useRef(false);
@@ -123,7 +124,7 @@ export function ProfileScreen() {
   }
 
   const later = laterProgress(profile.saved.fields);
-  const photos = approvedPhotos === null ? undefined : photoProgress(approvedPhotos);
+  const photos = inSight === null ? undefined : photoProgress(inSight.approved);
   const missing = profile.completeness?.complete === false ? profile.completeness.missing : [];
   const genderWord = gender ? t(genderKey(gender)) : undefined;
 
@@ -148,7 +149,7 @@ export function ProfileScreen() {
             </CardHeader>
             <CardContent className="gap-1">
               {missing.map((item) => (
-                <Text key={item}>{completenessText(t, item)}</Text>
+                <Text key={item}>{completenessText(t, item, inSight?.waiting)}</Text>
               ))}
             </CardContent>
           </Card>
@@ -188,6 +189,8 @@ export function ProfileScreen() {
                 {
                   key: section.id,
                   title: t(sectionTitleKey(section.id)),
+                  // Starred where the whole section is what a card needs; in the others the fields are.
+                  needed: section.id === "prompts" ? t("profile.needed.hint") : undefined,
                   hint: hint && t(hint),
                   onPress: open(sectionPath(section.id)),
                 },

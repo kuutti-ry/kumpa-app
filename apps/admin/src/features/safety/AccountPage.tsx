@@ -193,9 +193,11 @@ function AccountContents({ id }: { id: string }) {
     );
   }
   const { page, sanctions } = state;
-  // A take-down that leaves fewer approved photos than a complete profile
-  // needs takes the person out of everyone's queue, and their own (#477).
-  const approved = page.photos.filter((photo) => photo.state === "approved").length;
+  // A take-down that leaves fewer approved photos in sight than a complete
+  // profile needs takes the person out of everyone's queue, and their own
+  // (#477). One its owner keeps back counts for nothing, so taking it down
+  // changes nothing of that.
+  const inSight = page.photos.filter((photo) => photo.state === "approved" && !photo.hidden).length;
   if (page.state === "deleted") {
     return (
       <section aria-labelledby="account-title" className="space-y-6">
@@ -257,12 +259,7 @@ function AccountContents({ id }: { id: string }) {
                 <dt>{t("admin.account.gender")}</dt>
                 <dd>{page.gender ?? "–"}</dd>
                 <dt>{t("admin.account.bio")}</dt>
-                <dd>
-                  {page.profile.bio ??
-                    (page.profile.bioPreset
-                      ? t("admin.account.bioPreset", { preset: page.profile.bioPreset })
-                      : "–")}
-                </dd>
+                <dd>{page.profile.bio ?? "–"}</dd>
                 {page.profile.prompts.map((p) => (
                   <div key={p.key}>
                     <dt>
@@ -300,7 +297,7 @@ function AccountContents({ id }: { id: string }) {
                 <PersonPhoto
                   key={photo.id}
                   photo={photo}
-                  leavesTooFew={approved <= PHOTOS_FOR_COMPLETENESS}
+                  leavesTooFew={!photo.hidden && inSight <= PHOTOS_FOR_COMPLETENESS}
                   onTakeDownOpen={() => setPhotoDone("")}
                   onTakenDown={takenDown}
                 />
@@ -403,7 +400,8 @@ function PersonPhoto({
     <li className="flex flex-col gap-3 rounded-lg border p-3">
       <p id={line} className="text-muted-foreground">
         {photo.state}
-        {photo.rejectionReason && ` · ${photo.rejectionReason}`} · {uploaded}
+        {photo.rejectionReason && ` · ${photo.rejectionReason}`}
+        {photo.hidden && ` · ${t("admin.account.photoHidden")}`} · {uploaded}
       </p>
       {url ? (
         <img

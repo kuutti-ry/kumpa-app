@@ -1,6 +1,7 @@
 import {
   PHOTOS_FOR_COMPLETENESS,
   PROFILE_FIELDS,
+  PROMPTS_FOR_COMPLETENESS,
   PROMPTS_MAX,
   type ProfileFieldKey,
   type ProfileUpdate,
@@ -27,9 +28,17 @@ export const countsAsAnswer = (field: ProfileFieldKey): boolean =>
   PROFILE_FIELDS[field].kind !== "text" &&
   !NEVER_A_GAP.includes(field);
 
-/** The prompts that hold an answer: what a save keeps (useProfile leaves an empty one out). */
-export const answeredPrompts = (prompts: ProfileUpdate["prompts"]): number =>
-  prompts.filter((prompt) => prompt.answer.trim() !== "").length;
+/**
+ * How many questions are answered, of the three a card needs, and past those of
+ * the six it takes (#891). An empty one is none: a save leaves it out.
+ */
+export function promptsProgress(prompts: ProfileUpdate["prompts"]): Progress {
+  const answered = prompts.filter((prompt) => prompt.answer.trim() !== "").length;
+  return {
+    answered,
+    total: answered > PROMPTS_FOR_COMPLETENESS ? PROMPTS_MAX : PROMPTS_FOR_COMPLETENESS,
+  };
+}
 
 /**
  * What one item of a section adds to its progress: an answer that counts
@@ -41,12 +50,15 @@ function itemProgress(item: SectionItem, profile: ProfileUpdate): Progress {
     case "displayName":
       return { answered: profile.displayName.trim() === "" ? 0 : 1, total: 1 };
     case "bio":
-      return { answered: profile.bio !== null || profile.bioPreset !== null ? 1 : 0, total: 1 };
-    case "prompts":
+      return { answered: profile.bio === null ? 0 : 1, total: 1 };
+    case "prompts": {
+      // Done with the three a card needs, however many more are answered.
+      const { answered } = promptsProgress(profile.prompts);
       return {
-        answered: Math.min(answeredPrompts(profile.prompts), PROMPTS_MAX),
-        total: PROMPTS_MAX,
+        answered: Math.min(answered, PROMPTS_FOR_COMPLETENESS),
+        total: PROMPTS_FOR_COMPLETENESS,
       };
+    }
     case "identityLabel":
       return { answered: 0, total: 0 };
     default:
@@ -57,9 +69,9 @@ function itemProgress(item: SectionItem, profile: ProfileUpdate): Progress {
 
 /**
  * A section's progress for its row on the profile list (#239): each field
- * answered counts one, the prompts count each answered one of three. Every
- * field is optional (ADR-019), so this is no task list: the row says how far
- * the section is filled, and a check mark once it is.
+ * answered counts one, the prompts each answered one of the three a card needs.
+ * Most fields are optional (ADR-019), so this is no task list: the row says how
+ * far the section is filled, and a check mark once it is.
  */
 export function sectionProgress(section: ProfileSection, profile: ProfileUpdate): Progress {
   return section.items.reduce<Progress>(

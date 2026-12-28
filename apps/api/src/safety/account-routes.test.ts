@@ -252,6 +252,8 @@ async function seededPerson(ctx: TestContext, api: Api, moderator: Staff) {
     position: 0,
     createdAt: at(-30 * DAY),
   });
+  // Its owner keeps it back from others; staff see it, and that it is hidden.
+  await ctx.client.query("UPDATE photo SET hidden = true WHERE id = $1", [approved.id]);
   const rejected = await photoOf(ctx, person.accountId, {
     state: "rejected",
     position: 1,
@@ -331,7 +333,6 @@ describe("GET /admin/accounts/{id}", () => {
       profile: {
         displayName: DISPLAY_NAME,
         bio: BIO,
-        bioPreset: null,
         prompts: PROMPTS,
         fields: CARD,
       },
@@ -342,6 +343,7 @@ describe("GET /admin/accounts/{id}", () => {
           rejectionReason: null,
           appealable: false,
           uploadedAt: iso(-30 * DAY),
+          hidden: true,
         },
         {
           id: s.rejected.id,
@@ -349,6 +351,7 @@ describe("GET /admin/accounts/{id}", () => {
           rejectionReason: "other",
           appealable: true,
           uploadedAt: iso(-29 * DAY),
+          hidden: false,
         },
       ],
       feedback: [
@@ -698,21 +701,6 @@ describe("GET /admin/accounts/{id}", () => {
     ]);
     const page = await pageOf(await open(api, moderator.headers, person.accountId));
     expect(page.profile?.fields).toEqual({ intent: "long_term" });
-  });
-
-  test("shows a ready bio line as the card does, when the person chose one instead of their words", async ({
-    ctx,
-    api,
-  }) => {
-    const moderator = await staffSession(ctx.client, "moderator");
-    const person = await signedInAccount(ctx.client);
-    await profileOf(ctx, person.accountId, ProfileFields.parse({ intent: "long_term" }));
-    await ctx.client.query("UPDATE profile SET bio = NULL, bio_preset = $2 WHERE account_id = $1", [
-      person.accountId,
-      "lazy_nice_fellow",
-    ]);
-    const page = await pageOf(await open(api, moderator.headers, person.accountId));
-    expect(page.profile).toMatchObject({ bio: null, bioPreset: "lazy_nice_fellow" });
   });
 
   test("shows a shadow-banned account as shadow_banned to staff, its standing untouched", async ({

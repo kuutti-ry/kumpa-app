@@ -16,6 +16,7 @@ import {
   PhotoCaptionRequest,
   PhotoDescription,
   PhotoFetchBudget,
+  PhotoHiddenRequest,
   PhotoId,
   PhotoList,
   PhotoOrderRequest,
@@ -113,6 +114,7 @@ describe("a photo as its owner reads it", () => {
     createdAt: at,
     caption: null,
     description: null,
+    hidden: false,
   };
 
   it("parses with its id branded", () => {
@@ -120,6 +122,14 @@ describe("a photo as its owner reads it", () => {
     expect(parsed).toEqual(photo);
     const id: PhotoId = parsed.id;
     expect(PhotoId.parse(id)).toBe(uuid(1));
+  });
+
+  it("is in sight where the answer does not say, and hidden where its owner keeps it back", () => {
+    const { hidden: _, ...older } = photo;
+    expect(Photo.parse(older).hidden).toBe(false);
+    expect(Photo.parse({ ...photo, hidden: true }).hidden).toBe(true);
+    expect(codes(PhotoHiddenRequest, {})).toEqual(["invalid_type"]);
+    expect(PhotoHiddenRequest.parse({ hidden: false })).toEqual({ hidden: false });
   });
 
   it.each(["pending", "approved", "queued", "rejected"])("may be %s", (state) => {

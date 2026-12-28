@@ -1,10 +1,10 @@
-import { PHOTOS_FOR_COMPLETENESS, PROMPTS_MAX, type ProfileUpdate } from "@kuutti/schema";
+import { PHOTOS_FOR_COMPLETENESS, PROMPT_KEYS, type ProfileUpdate } from "@kuutti/schema";
 import {
-  answeredPrompts,
   countsAsAnswer,
   isDone,
   type Progress,
   photoProgress,
+  promptsProgress,
   sectionProgress,
 } from "./progress";
 import { findSection, PROFILE_SECTIONS, type SectionId } from "./sections";
@@ -16,6 +16,11 @@ const profile = (patch: Partial<ProfileUpdate> = {}): ProfileUpdate => ({
   ...EMPTY_PROFILE,
   ...patch,
 });
+/** Questions picked, answered or with blanks alone, each another one. */
+const questions = {
+  filled: (count: number) => PROMPT_KEYS.slice(0, count).map((key) => ({ key, answer: "x" })),
+  blank: (count: number) => PROMPT_KEYS.slice(-count).map((key) => ({ key, answer: " \n" })),
+};
 const of = (id: SectionId, p: ProfileUpdate): Progress => {
   const section = findSection(id);
   if (!section) throw new Error(id);
@@ -26,7 +31,7 @@ describe("sectionProgress", () => {
   it("counts nothing answered on an empty profile, with each section's total", () => {
     expect(Object.fromEntries(PROFILE_SECTIONS.map(({ id }) => [id, of(id, profile())]))).toEqual({
       basics: { answered: 0, total: 4 },
-      prompts: { answered: 0, total: PROMPTS_MAX },
+      prompts: { answered: 0, total: 3 },
       intent: { answered: 0, total: 1 },
       relationship: { answered: 0, total: 3 },
       work: { answered: 0, total: 3 },
@@ -36,11 +41,10 @@ describe("sectionProgress", () => {
     });
   });
 
-  it("counts the name only when it holds more than blanks, and a bio or its placeholder alike", () => {
+  it("counts the name only when it holds more than blanks, and the few words about oneself", () => {
     expect(of("basics", profile({ displayName: "   " }))).toEqual({ answered: 0, total: 4 });
     expect(of("basics", profile({ displayName: "Aino" }))).toEqual({ answered: 1, total: 4 });
     expect(of("basics", profile({ bio: "Hello" }))).toEqual({ answered: 1, total: 4 });
-    expect(of("basics", profile({ bioPreset: "photos_speak" }))).toEqual({ answered: 1, total: 4 });
     expect(
       of(
         "basics",
@@ -89,18 +93,15 @@ describe("sectionProgress", () => {
     ).toEqual({ answered: 3, total: 3 });
   });
 
-  it("counts each prompt with an answer, never a blank one or more than three", () => {
-    expect(
-      of(
-        "prompts",
-        profile({
-          prompts: [
-            { key: "sunday", answer: "A long breakfast." },
-            { key: "hidden_talent", answer: "  " },
-          ],
-        }),
-      ),
-    ).toEqual({ answered: 1, total: PROMPTS_MAX });
+  it("is done with the three questions a card needs, however many more are answered", () => {
+    const { filled, blank } = questions;
+    expect(of("prompts", profile({ prompts: [...filled(1), ...blank(1)] }))).toEqual({
+      answered: 1,
+      total: 3,
+    });
+    for (const more of [3, 4, 6]) {
+      expect(of("prompts", profile({ prompts: filled(more) }))).toEqual({ answered: 3, total: 3 });
+    }
   });
 
   it("counts other nicotine, smoking's companion on the later screens, like any choice (#239)", () => {
@@ -131,17 +132,22 @@ describe("countsAsAnswer", () => {
   });
 });
 
-describe("answeredPrompts", () => {
-  it("counts the prompts that hold more than blanks", () => {
-    expect(answeredPrompts([])).toBe(0);
-    expect(
-      answeredPrompts([
-        { key: "sunday", answer: "x" },
-        { key: "hidden_talent", answer: "" },
-        { key: "teach_me", answer: " \n" },
-      ]),
-    ).toBe(1);
-  });
+describe("promptsProgress", () => {
+  const { filled, blank } = questions;
+  it.each([
+    ["none", [], 0, 3],
+    ["questions picked and not answered", blank(2), 0, 3],
+    ["two, one of them blanks alone", [...filled(1), ...blank(1)], 1, 3],
+    ["the three a card needs", filled(3), 3, 3],
+    ["three, and a fourth picked", [...filled(3), ...blank(1)], 3, 3],
+    ["one more than a card needs", filled(4), 4, 6],
+    ["as many as it takes", filled(6), 6, 6],
+  ])(
+    "counts the answers of the three needed, and past them of six: %s",
+    (_what, prompts, answered, total) => {
+      expect(promptsProgress(prompts)).toEqual({ answered, total });
+    },
+  );
 });
 
 describe("photoProgress", () => {

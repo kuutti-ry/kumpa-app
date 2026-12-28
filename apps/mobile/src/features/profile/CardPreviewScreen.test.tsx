@@ -41,8 +41,7 @@ const card = {
     politics: ["kok", "vihr"],
     zodiac: "corgi",
   },
-  bio: null,
-  bioPreset: "photos_speak",
+  bio: "I own too many plants.",
   prompts: [
     { key: "sunday", answer: "A long breakfast." },
     { key: "hidden_talent", answer: "I can whistle with my mouth full." },
@@ -60,13 +59,17 @@ const textsOf = (node: unknown): string[] => {
   return [];
 };
 
-function serveCard(completeness = { complete: false, missing: ["seeks", "age_window"] }) {
+function serveCard(
+  completeness = { complete: false, missing: ["seeks", "age_window"] },
+  own?: readonly unknown[],
+) {
   const calls: string[] = [];
   globalThis.fetch = jest.fn(async (input: Request | string, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(input, init);
     const path = new URL(request.url).pathname;
     calls.push(path);
     if (path === "/profile/card") return json({ card, completeness });
+    if (path === "/photos" && own) return json({ photos: own, maxPhotos: 6, tips: [] });
     if (path.startsWith("/photos/")) {
       const variant = path.split("/").pop();
       return json({
@@ -103,6 +106,43 @@ afterEach(() => {
 });
 
 describe("CardPreviewScreen", () => {
+  it.each([
+    [
+      "enough photos sent, one still being checked",
+      ["approved", "pending"],
+      "Your photos are in review",
+    ],
+    ["one photo alone", ["approved"], "At least 2 approved photos"],
+    ["a list that cannot be read", null, "At least 2 approved photos"],
+  ])("says over the card what its photos wait for: %s", async (_case, states, line) => {
+    const calls = serveCard(
+      { complete: false, missing: ["photos"] },
+      states?.map((state) => ({
+        id: PHOTO_A,
+        blurhash: card.photos[0]?.blurhash,
+        width: 1200,
+        height: 1600,
+        state,
+        rejectionReason: null,
+        appealable: false,
+        position: 0,
+        hidden: false,
+        createdAt: "2026-12-28T12:00:00.000Z",
+      })),
+    );
+    await show();
+    await waitFor(() => expect(screen.getByText(line)).toBeTruthy());
+    expect(screen.queryAllByText(/approved photos|in review/)).toHaveLength(1);
+    expect(calls.slice(0, 2)).toEqual(["/profile/card", "/photos"]);
+  });
+
+  it("asks for the list of photos only while they are missing", async () => {
+    const calls = serveCard();
+    await show();
+    await waitFor(() => expect(screen.getByText("Who you’re looking for")).toBeTruthy());
+    expect(calls).not.toContain("/photos");
+  });
+
   it("shows the card as others see it: the name with the age, the gender with its label, the photos through the photo route, the choices in words", async () => {
     const calls = serveCard();
     await show();
@@ -126,9 +166,7 @@ describe("CardPreviewScreen", () => {
     expect(screen.getByText("Architect")).toBeTruthy();
     expect(screen.getByLabelText("Hobbies: Yoga, shared")).toBeTruthy();
     expect(screen.getByText("Hiking")).toBeTruthy();
-    expect(
-      screen.getByText("My photos tell half the story. How about coffee for the rest?"),
-    ).toBeTruthy();
+    expect(screen.getByText("I own too many plants.")).toBeTruthy();
     expect(screen.getByText("I can whistle with my mouth full.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Show the whole card" })).toBeNull();
     // The identity label stands in the header, not among the fields.
@@ -139,12 +177,8 @@ describe("CardPreviewScreen", () => {
     expect(order.indexOf("Non-binary")).toBeLessThan(order.indexOf("Genderfluid"));
     const at = (text: string) => order.indexOf(text);
     expect(at("Something long-term")).toBeLessThan(at("A long breakfast."));
-    expect(at("A long breakfast.")).toBeLessThan(
-      at("My photos tell half the story. How about coffee for the rest?"),
-    );
-    expect(at("My photos tell half the story. How about coffee for the rest?")).toBeLessThan(
-      at("I can whistle with my mouth full."),
-    );
+    expect(at("A long breakfast.")).toBeLessThan(at("I own too many plants."));
+    expect(at("I own too many plants.")).toBeLessThan(at("I can whistle with my mouth full."));
     expect(at("I can whistle with my mouth full.")).toBeLessThan(at("Hobbies"));
     // The first photo once the card is laid out, the next only once the screen's
     // scroll brings it into sight, in the card size as well (ADR-008).

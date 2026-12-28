@@ -14,7 +14,7 @@ import { KumpaScreen } from "./KumpaScreen";
 // Kumpa on the phone (ADR-064 §6, the maintainer, 26/11/2026): two people of the
 // Later list, one under the other on a window higher than it is wide and side by
 // side on one wider, which of the two comes first drawn for each pair, each with
-// the main photo they were shown in the card's shape, a tap that puts that one
+// the first photo they were shown in the card's shape, a tap that puts that one
 // first and the order kept on the phone, the next pair, the line once the list is
 // in order with the way back and Start again, the order taken up where it
 // stopped, and what it says while it loads, fails or has nobody. The order's own
@@ -153,7 +153,7 @@ describe("Kumpa", () => {
     noProblems();
   });
 
-  it("asks the card's size of the main photo of the two on the screen, and nobody's ahead of them", async () => {
+  it("asks the card's size of the first photo of the two on the screen, and nobody's ahead of them", async () => {
     const calls = api(list(HENNA, KATJA, MINNA));
     await show();
 

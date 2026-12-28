@@ -59,12 +59,11 @@ const SPECIAL = "2026-10-draft-2";
 type Profile = {
   displayName: string;
   bio: string | null;
-  bioPreset: string | null;
   fields: Record<string, unknown>;
   prompts: { key: string; answer: string }[];
 };
 
-/** A tiny server for the profile: the later screens read it, "Save and continue" writes it whole. */
+/** A tiny server for the profile: the later screens read it, "Continue" writes it whole. */
 function fakeApi(profile: Profile | null = null) {
   const server = { profile };
   const puts: Profile[] = [];
@@ -98,7 +97,6 @@ function fakeApi(profile: Profile | null = null) {
 const named = (fields: Record<string, unknown>): Profile => ({
   displayName: "Aino",
   bio: null,
-  bioPreset: null,
   fields,
   prompts: [],
 });
@@ -220,18 +218,18 @@ describe("LaterFieldScreen", () => {
     expect(router.push).toHaveBeenCalledWith("/profile/later/wantsKids");
     expect(puts).toEqual([]);
     await press(answer("Yes, living with me"));
-    await press(screen.getByRole("button", { name: "Save and continue" }));
+    await press(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(puts[0]).toMatchObject({ displayName: "Aino", fields: { hasKids: "yes_with_me" } });
     await waitFor(() => expect(router.push).toHaveBeenCalledTimes(2));
     expect(screen.getByText("1 of 16 answered")).toBeTruthy();
   });
 
-  // A long list's search comes after its first options, where the keyboard comes up.
+  // The job title stands under the field of work, where the keyboard comes up.
   it("keeps the field typed into in sight above the keyboard, and a tap beside it counts", async () => {
     fakeApi(named({}));
-    await show(<LaterFieldScreen field="languages" />);
-    await waitFor(() => expect(screen.getByLabelText("Search")).toBeTruthy());
+    await show(<LaterFieldScreen field="field" />);
+    await waitFor(() => expect(screen.getByLabelText("Job title")).toBeTruthy());
     const scroll = screen.container.queryAll((node) => node.type === "RCTScrollView")[0];
     expect(scroll?.props).toMatchObject({
       automaticallyAdjustKeyboardInsets: true,
@@ -289,7 +287,7 @@ describe("LaterFieldScreen", () => {
     expect(puts).toEqual([]);
   });
 
-  it("saves a Hide with the answer on Save and continue, and drops it on Ask me later (#515)", async () => {
+  it("saves a Hide with the answer on Continue, and drops it on Ask me later (#515)", async () => {
     const { puts } = fakeApi(named({}));
     await show(<LaterFieldScreen field="hasKids" />);
     await waitFor(() => expect(screen.getByText("When you have a moment")).toBeTruthy());
@@ -301,7 +299,7 @@ describe("LaterFieldScreen", () => {
 
     await press(answer("Yes, living with me"));
     await press(cardBox("Kids"));
-    await press(screen.getByRole("button", { name: "Save and continue" }));
+    await press(screen.getByRole("button", { name: "Continue" }));
     expect(puts).toMatchObject([{ fields: { hasKids: "yes_with_me" }, hiddenFields: ["hasKids"] }]);
     checkA11y();
   });
@@ -398,7 +396,6 @@ describe("LaterFieldScreen", () => {
       ["the parties", "politics", "Greens", "checkbox"],
       ["the star signs", "zodiac", "Corgi", "radio"],
       ["the languages", "languages", "Finnish", "checkbox"],
-      ["the hobbies", "hobbies", "Yoga", "checkbox"],
     ] as const)("a long list as what its marks show, %s", async (_what, field, word, role) => {
       fakeApi(named({}));
       await show(<LaterFieldScreen field={field} />);
@@ -428,29 +425,38 @@ describe("LaterFieldScreen", () => {
     expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
     checkA11y();
     await press(answer("Greens"));
-    await press(screen.getByRole("button", { name: "Save and continue" }));
+    await press(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(puts[0]).toMatchObject({ fields: { politics: ["vihr"] } });
     expect(puts[0]).not.toHaveProperty("specialCategoryConsent");
     expect(router.push).toHaveBeenCalledWith("/profile/later/religion");
   });
 
-  it("searches a long list, and shows the hobbies in their groups", async () => {
+  it("brings a long list ten at a time, with nothing to type into (the maintainer, 28/12/2026)", async () => {
     fakeApi(named({}));
     await show(<LaterFieldScreen field="languages" />);
-    await waitFor(() => expect(screen.getByText("Finnish")).toBeTruthy());
-    expect(screen.getByText("English")).toBeTruthy();
-    await type(screen.getByLabelText("Search"), "fin");
-    expect(screen.getByText("Finnish")).toBeTruthy();
-    expect(screen.queryByText("English")).toBeNull();
+    await waitFor(() => expect(answerBoxes()).toHaveLength(10));
+    expect(screen.queryByText("German")).toBeNull();
+    await press(screen.getByRole("button", { name: "Show more" }));
+    expect(answerBoxes()).toHaveLength(20);
+    await press(screen.getByRole("button", { name: "Show more" }));
+    expect(answerBoxes()).toHaveLength(30);
+    expect(screen.getByText("German")).toBeTruthy();
+    expect(screen.container.queryAll((node) => node.type === "TextInput")).toEqual([]);
+    checkA11y();
   });
 
-  it("groups the hobbies and keeps the companion of a field on its screen", async () => {
+  it("opens one group of the hobbies at a time, and keeps the companion of a field on its screen", async () => {
     fakeApi(named({}));
     await show(<LaterFieldScreen field="hobbies" />);
     await waitFor(() => expect(screen.getByText("Outdoors")).toBeTruthy());
-    expect(screen.getByText("Hiking")).toBeTruthy();
-    expect(screen.getByText("Something else")).toBeTruthy();
+    expect(answerBoxes().map((box) => box.props.accessibilityLabel)).toEqual(["Something else"]);
+    await press(screen.getByRole("button", { name: "Outdoors" }));
+    expect(answer("Hiking")).toBeTruthy();
+    await press(screen.getByRole("button", { name: "Sports and wellbeing" }));
+    expect(answer("Yoga")).toBeTruthy();
+    expect(screen.queryByText("Hiking")).toBeNull();
+    checkA11y();
     const { unmount } = await act(async () => {
       const rendered = renderWithTheme(<LaterFieldScreen field="field" />);
       await settle();
@@ -472,7 +478,7 @@ describe("LaterFieldScreen", () => {
     // Answered on the screen, nothing comes back or goes: the screen reads the stored document.
     expect(answer("Snus")).toBeTruthy();
     expect(screen.queryAllByRole("radio")).toHaveLength(0);
-    await press(screen.getByRole("button", { name: "Save and continue" }));
+    await press(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(puts[0]).toMatchObject({ fields: { smoking: "never", nicotine: ["snus"] } });
   });
@@ -494,7 +500,7 @@ describe("LaterFieldScreen", () => {
     // Smoking answered on the screen stays there beside other nicotine (#616).
     expect(screen.getAllByRole("radio")).toHaveLength(6);
     await press(answer("Snus"));
-    await press(screen.getByRole("button", { name: "Save and continue" }));
+    await press(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(puts[0]).toMatchObject({ fields: { smoking: "vaping", nicotine: ["snus"] } });
   });
@@ -521,9 +527,14 @@ describe("LaterFieldScreen", () => {
       await press(school("Aalto University"));
       expect(screen.getByText("Guild or student association")).toBeTruthy();
       checkA11y();
+      // The guilds' own list comes ten at a time too, under the schools'.
+      const more = () => screen.queryAllByRole("button", { name: "Show more" });
+      while (screen.queryByRole("checkbox", { name: "Fyysikkokilta (FK)" }) === null) {
+        await press(more().at(-1) as ReturnType<typeof screen.getByRole>);
+      }
       await press(school("Fyysikkokilta (FK)"));
       await press(answer("Master's or YAMK"));
-      await press(screen.getByRole("button", { name: "Save and continue" }));
+      await press(screen.getByRole("button", { name: "Continue" }));
       await waitFor(() => expect(puts).toHaveLength(1));
       expect(puts[0]?.fields).toEqual({
         education: "maisteri",
@@ -550,7 +561,7 @@ describe("LaterFieldScreen", () => {
       await waitFor(() => expect(school("Fyysikkokilta (FK)")).toBeTruthy());
       await press(school("Aalto University"));
       expect(screen.queryByText("Guild or student association")).toBeNull();
-      await press(screen.getByRole("button", { name: "Save and continue" }));
+      await press(screen.getByRole("button", { name: "Continue" }));
       await waitFor(() => expect(puts).toHaveLength(1));
       expect(puts[0]?.fields).toEqual({ education: "kandi" });
     });
@@ -566,42 +577,26 @@ describe("LaterFieldScreen", () => {
     });
   });
 
-  it("moves a number on its slider from the middle of its range, saves it, and clears it again (#861)", async () => {
+  it("takes the height from its wheel, in centimetres, and never takes it back", async () => {
     const { puts } = fakeApi(named({}));
     await show(<LaterFieldScreen field="height" />);
-    await waitFor(() => expect(screen.getByText("No answer yet")).toBeTruthy());
-    const knob = () => screen.getByRole("adjustable", { name: "Height" });
-    expect(knob().props.accessibilityValue).toMatchObject({ now: 175 });
-    await act(async () => {
-      fireEvent(knob(), "accessibilityAction", { nativeEvent: { actionName: "increment" } });
-      await settle();
-    });
-    expect(screen.getByText("176\u00a0cm")).toBeTruthy();
-    await press(screen.getByRole("button", { name: "Save and continue" }));
+    const wheel = () => screen.getByRole("adjustable", { name: "Height" });
+    await waitFor(() => expect(wheel()).toBeTruthy());
+    expect(wheel().props.accessibilityValue).toMatchObject({ text: "No answer yet" });
+    const turn = (actionName: string) =>
+      act(async () => {
+        fireEvent(wheel(), "accessibilityAction", { nativeEvent: { actionName } });
+        await settle();
+      });
+    // From the middle it stands at, which is no answer until it is moved.
+    await turn("increment");
+    await turn("increment");
+    expect(wheel().props.accessibilityValue).toMatchObject({ text: "177\u00a0cm" });
+    await press(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(puts).toHaveLength(1));
-    expect(puts[0]?.fields).toEqual({ height: 176 });
-    await press(screen.getByRole("button", { name: "Clear the answer" }));
-    expect(screen.getByText("No answer yet")).toBeTruthy();
-  });
-
-  it("steps a number from the middle of its range with plain buttons, and clears it again", async () => {
-    reader(true);
-    const { puts } = fakeApi(named({}));
-    await show(<LaterFieldScreen field="height" />);
-    await waitFor(() => expect(screen.getByRole("button", { name: "One more" })).toBeTruthy());
-    expect(screen.getByText("No answer yet")).toBeTruthy();
-    checkA11y();
-    await press(screen.getByRole("button", { name: "One more" }));
-    expect(screen.getByText("175\u00a0cm")).toBeTruthy();
-    await press(screen.getByRole("button", { name: "One more" }));
-    expect(screen.getByText("176\u00a0cm")).toBeTruthy();
-    await press(screen.getByRole("button", { name: "One less" }));
-    expect(screen.getByText("175\u00a0cm")).toBeTruthy();
-    await press(screen.getByRole("button", { name: "Save and continue" }));
-    await waitFor(() => expect(puts).toHaveLength(1));
-    expect(puts[0]?.fields).toEqual({ height: 175 });
-    await press(screen.getByRole("button", { name: "Clear the answer" }));
-    expect(screen.getByText("No answer yet")).toBeTruthy();
+    expect(puts[0]?.fields).toEqual({ height: 177 });
+    // A card needs it (the maintainer, 28/12/2026).
+    expect(screen.queryByRole("button", { name: "Clear the answer" })).toBeNull();
   });
 
   it("leads from the last field to the e-mail, and from an unknown one to the first", async () => {
@@ -687,7 +682,7 @@ describe("LaterFieldScreen", () => {
     await show(<LaterFieldScreen field="field" />);
     await waitFor(() => expect(screen.getByLabelText("Job title")).toBeTruthy());
     await type(screen.getByLabelText("Job title"), "aino@example.test");
-    await press(screen.getByRole("button", { name: "Save and continue" }));
+    await press(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByText(/Remove any e-mail addresses, links/)).toBeTruthy();
     expect(router.push).not.toHaveBeenCalled();
   });
@@ -697,7 +692,7 @@ describe("LaterFieldScreen", () => {
     await show(<LaterFieldScreen field="smoking" />);
     await waitFor(() => expect(screen.getByText("When you have a moment")).toBeTruthy());
     await press(answer("Never"));
-    await press(screen.getByRole("button", { name: "Save and continue" }));
+    await press(screen.getByRole("button", { name: "Continue" }));
     expect(
       screen.getByText("We couldn’t save your changes. Check your answers and try again."),
     ).toBeTruthy();
@@ -720,7 +715,7 @@ describe("LaterFieldScreen", () => {
         await waitFor(() => expect(answer("Never")).toBeTruthy());
         await press(answer("Never"));
         expect(said).not.toHaveBeenCalled();
-        await press(screen.getByRole("button", { name: "Save and continue" }));
+        await press(screen.getByRole("button", { name: "Continue" }));
         expect(said.mock.calls).toEqual(heard);
         expect(screen.queryByText("Saving…")).toBeNull();
         // Answered, as the next test's read waits for a save on its way.
@@ -756,8 +751,8 @@ describe("LaterFieldScreen", () => {
     await show(<LaterFieldScreen field="smoking" />);
     await waitFor(() => expect(screen.getByText("When you have a moment")).toBeTruthy());
     await press(answer("Never"));
-    await press(screen.getByRole("button", { name: "Save and continue" }));
-    for (const name of ["Save and continue", "Ask me later"]) {
+    await press(screen.getByRole("button", { name: "Continue" }));
+    for (const name of ["Continue", "Ask me later"]) {
       expect(screen.getByRole("button", { name }).props.accessibilityState?.disabled).toBe(true);
     }
     await act(async () => {
@@ -778,7 +773,7 @@ describe("LaterFieldScreen", () => {
   });
 
   /**
-   * Save and continue, then away by the arrow with the save on its way (#542):
+   * Continue, then away by the arrow with the save on its way (#542):
    * the stack takes the screen at once, and the save lands after it.
    */
   async function leftWhileSaving(ui: React.ReactElement, arrow: string) {
@@ -789,7 +784,7 @@ describe("LaterFieldScreen", () => {
       return rendered;
     });
     await waitFor(() => expect(screen.getByText("When you have a moment")).toBeTruthy());
-    await press(screen.getByRole("button", { name: "Save and continue" }));
+    await press(screen.getByRole("button", { name: "Continue" }));
     await press(screen.getByRole("button", { name: arrow }));
     await act(async () => {
       unmount();
@@ -828,13 +823,13 @@ describe("LaterFieldScreen", () => {
     });
     await waitFor(() => expect(screen.getByText("When you have a moment")).toBeTruthy());
     await press(answer("No kids"));
-    await press(screen.getByRole("button", { name: "Save and continue" }));
+    await press(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(puts).toHaveLength(1));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/profile/later/wantsKids"));
   });
 
   describe("opened for its one answer (#542)", () => {
-    const SAVE = "Save and continue";
+    const SAVE = "Continue";
     const SKIP = "Ask me later";
     const ARROW = "Back to your deal-breakers";
     const ASKED = "Leave without saving?";

@@ -6,7 +6,7 @@ import {
   PROFILE_FIELDS,
 } from "@kuutti/schema";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type Ref, useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Choice } from "@/components/Choice";
@@ -24,8 +24,8 @@ import { ConfirmLeaveDialog } from "./ConfirmLeave";
 import { type DealBreakerFilter, fetchDealBreakers, saveDealBreaker } from "./client";
 import { dealBreakerPath, isOpenToFilter, ownAnswerPath } from "./DealBreakerRows";
 import { profileErrorText } from "./errorText";
-import { OptionSearch, SEARCHABLE_FROM, visibleOptions } from "./FieldEditor";
 import { fieldLabelKey, filterOptionKey } from "./keys";
+import { OptionPills } from "./options";
 import { SEEK_PATH } from "./seek/SeekScreen";
 import { type ProfileNotice, useProfile } from "./useProfile";
 import { useRefusedDraft, useSaveOnLeave } from "./useSaveOnLeave";
@@ -68,13 +68,6 @@ const isChosen = (field: DealBreakerField, option: string, accept: readonly stri
     ? DISTANCE_FILTER_BANDS.filter((band) => accept.includes(band)).at(-1) === option
     : accept.includes(option);
 
-/** How many options lead the accept list before the search: the languages' first ten, as in their picker (#239). */
-const shownFirstOf = (field: DealBreakerField): number | undefined => {
-  if (field === "distance") return undefined;
-  const spec = PROFILE_FIELDS[field];
-  return spec.kind === "multi" ? spec.shownFirst : undefined;
-};
-
 /**
  * One deal-breaker on a screen of its own (#551), saved on leaving as What you
  * seek's other screens are. Everyone comes first, which is having none, then
@@ -102,7 +95,6 @@ export function DealBreakerFieldScreen({ field: key }: { field: string }) {
   const [response, setResponse] = useState<DealBreakersResponse | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
   const [draft, setDraft] = useState<DealBreakerFilter | null>(held?.filter ?? null);
-  const [search, setSearch] = useState("");
   // An option once pressed stays in view on this visit, accepted or not, as in the field editor (#239).
   const [seen, setSeen] = useState<readonly string[]>([]);
   // How many times an answer was pressed past the limit: each is said, and any other choice ends them.
@@ -210,9 +202,11 @@ export function DealBreakerFieldScreen({ field: key }: { field: string }) {
     chosen: boolean,
     disabled: boolean,
     onPress: () => void,
+    ref?: Ref<View>,
   ) => (
     <Choice
       key={id}
+      ref={ref}
       label={label}
       row={rows}
       chosen={chosen}
@@ -221,6 +215,25 @@ export function DealBreakerFieldScreen({ field: key }: { field: string }) {
       onPress={onPress}
     />
   );
+
+  const everyone = drawn("everyone", t("profile.dealBreakers.everyone"), !on, false, () => {
+    tap();
+    // Paused, the answers go and the line above them changes, with nothing left in focus.
+    if (on && !answered) sayAloud(t("profile.dealBreakers.everyoneAgain"));
+    setRefused(0);
+    change({ accept: [] });
+  });
+  // Paused, only what stands: every answer drawn alike read-only would not say which.
+  const standing = answered ? options : options.filter((option) => isChosen(field, option, accept));
+  const answer = (option: string, ref?: Ref<View>) =>
+    drawn(
+      option,
+      textOf(option),
+      isChosen(field, option, accept),
+      !answered,
+      () => choose(option),
+      ref,
+    );
 
   return (
     <SafeAreaView className="flex-1 bg-background">
@@ -245,33 +258,23 @@ export function DealBreakerFieldScreen({ field: key }: { field: string }) {
         {(answered || on) && (
           <View className="gap-2">
             <Text variant="muted">{t("profile.dealBreakers.accept")}</Text>
-            {answered && options.length >= SEARCHABLE_FROM && (
-              <OptionSearch value={search} onChange={setSearch} />
+            {rows ? (
+              <View
+                accessibilityRole={takesOne(field) ? "radiogroup" : undefined}
+                accessibilityLabel={takesOne(field) ? t("profile.dealBreakers.accept") : undefined}
+                className="gap-[10px]"
+              >
+                {everyone}
+                {standing.map((option) => answer(option))}
+              </View>
+            ) : (
+              <OptionPills
+                options={standing}
+                kept={[...accept, ...seen]}
+                lead={everyone}
+                draw={answer}
+              />
             )}
-            <View
-              accessibilityRole={rows && takesOne(field) ? "radiogroup" : undefined}
-              accessibilityLabel={
-                rows && takesOne(field) ? t("profile.dealBreakers.accept") : undefined
-              }
-              className={rows ? "gap-[10px]" : "flex-row flex-wrap gap-[8px]"}
-            >
-              {drawn("everyone", t("profile.dealBreakers.everyone"), !on, false, () => {
-                tap();
-                // Paused, the answers go and the line above them changes, with nothing left in focus.
-                if (on && !answered) sayAloud(t("profile.dealBreakers.everyoneAgain"));
-                setRefused(0);
-                change({ accept: [] });
-              })}
-              {/* Paused, only what stands: every answer drawn alike read-only would not say which. */}
-              {(answered
-                ? visibleOptions(options, shownFirstOf(field), [...accept, ...seen], search, textOf)
-                : options.filter((option) => isChosen(field, option, accept))
-              ).map((option) =>
-                drawn(option, textOf(option), isChosen(field, option, accept), !answered, () =>
-                  choose(option),
-                ),
-              )}
-            </View>
           </View>
         )}
         {refused > 0 && response && (

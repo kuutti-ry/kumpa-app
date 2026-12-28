@@ -113,7 +113,6 @@ function fakeApi(start: Partial<Server> = {}) {
         profile: {
           displayName: "Aino",
           bio: null,
-          bioPreset: null,
           fields: server.fields,
           prompts: [],
           specialCategoryConsent: null,
@@ -249,17 +248,6 @@ describe("DealBreakerFieldScreen", () => {
     expect(router.back).toHaveBeenCalledTimes(1);
   });
 
-  // A long list's search comes after its first options, where the keyboard comes up.
-  it("keeps the field typed into in sight above the keyboard, and a tap beside it counts", async () => {
-    await opened("languages");
-    expect(screen.getByLabelText("Search")).toBeTruthy();
-    const scroll = screen.container.queryAll((node) => node.type === "RCTScrollView")[0];
-    expect(scroll?.props).toMatchObject({
-      automaticallyAdjustKeyboardInsets: true,
-      keyboardShouldPersistTaps: "handled",
-    });
-  });
-
   it("has no line of its own: What you seek's says it works both ways, and it counts nobody (#581)", async () => {
     await opened("smoking");
     expect(drawn()).toEqual([
@@ -306,14 +294,13 @@ describe("DealBreakerFieldScreen", () => {
       },
     );
 
-    it("the languages, of which several stand, as checkboxes side by side, the long list keeping its search", async () => {
+    it("the languages, of which several stand, as checkboxes side by side", async () => {
       await opened("languages");
       expect(screen.queryByRole("radio")).toBeNull();
       expect(radioGroups()).toEqual([]);
       expect(answer(EVERYONE).props.accessibilityRole).toBe("checkbox");
       expect(chosen(EVERYONE)).toBe(true);
       expect(parent("Finnish")?.props.className).toMatch(/\bflex-row\b/);
-      expect(screen.getByLabelText("Search")).toBeTruthy();
       checkA11y();
     });
 
@@ -773,17 +760,22 @@ describe("DealBreakerFieldScreen", () => {
   });
 
   describe("the languages", () => {
-    it("searches its long list, Everyone staying where it is", async () => {
+    it("brings ten more at a press until its list ends, Everyone staying first, with nothing to type into (the maintainer, 28/12/2026)", async () => {
       await opened("languages");
-      expect(answer("Finnish")).toBeTruthy();
-      await act(async () => {
-        fireEvent.changeText(screen.getByLabelText("Search"), " GERM ");
-        await settle();
-      });
-      expect(answer("German")).toBeTruthy();
-      expect(screen.queryByRole("checkbox", { name: "Finnish" })).toBeNull();
-      expect(answer(EVERYONE)).toBeTruthy();
-      expect(screen.getByLabelText("Search").props.value).toBe(" GERM ");
+      const boxes = () =>
+        screen.getAllByRole("checkbox").map((box) => String(box.props.accessibilityLabel));
+      expect(boxes()).toHaveLength(11);
+      const counts: number[] = [];
+      while (screen.queryByRole("button", { name: "Show more" })) {
+        await press(button("Show more"));
+        counts.push(boxes().length);
+      }
+      // Forty languages and Everyone; "Another language" names none two people share (#616).
+      expect(counts).toEqual([21, 31, 41]);
+      expect(boxes()[0]).toBe(`✓ ${EVERYONE}`);
+      expect(boxes()).not.toContain("Another language");
+      expect(screen.container.queryAll((node) => node.type === "TextInput")).toEqual([]);
+      checkA11y();
     });
 
     it("leads with the first ten, as their picker does, and keeps an accepted one in view (#239)", async () => {
@@ -800,35 +792,19 @@ describe("DealBreakerFieldScreen", () => {
       expect(chosen("German")).toBe(true);
     });
 
-    it("offers no Another language, which names no language two people share, even to a search for it (#616)", async () => {
+    it("keeps a language pressed twice in view beside the ones it came with", async () => {
       await opened("languages");
-      expect(screen.queryByRole("checkbox", { name: "Another language" })).toBeNull();
-      await act(async () => {
-        fireEvent.changeText(screen.getByLabelText("Search"), "another");
-        await settle();
-      });
-      expect(screen.queryByRole("checkbox", { name: "Another language" })).toBeNull();
-    });
-
-    it("keeps a language found by searching in view once the search is cleared", async () => {
-      await opened("languages");
-      await act(async () => {
-        fireEvent.changeText(screen.getByLabelText("Search"), "French");
-        await settle();
-      });
+      await press(button("Show more"));
+      await press(button("Show more"));
       await press(answer("French"));
       await press(answer("French"));
-      await act(async () => {
-        fireEvent.changeText(screen.getByLabelText("Search"), "");
-        await settle();
-      });
       expect(chosen("French")).toBe(false);
       expect(chosen(EVERYONE)).toBe(true);
     });
 
-    it("has no search on a short list", async () => {
+    it("offers no more of a short list, which stands whole", async () => {
       await opened("smoking");
-      expect(screen.queryByLabelText("Search")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
     });
   });
 
@@ -908,13 +884,13 @@ describe("DealBreakerFieldScreen", () => {
       expect(puts).toEqual([]);
     });
 
-    it("draws what stands of a long list too, past its first ten, with no search over it", async () => {
+    it("draws what stands of a long list too, past its first ten, with no more to show", async () => {
       await opened("languages", {
         fields: {},
         dealBreakers: [{ field: "languages", accept: ["fi", "de"], includeUnknown: true }],
       });
       expect(controls()).toEqual(["Back", ANSWER, EVERYONE, "✓ Finnish", "✓ German"]);
-      expect(screen.queryByLabelText("Search")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
       expect(unknownSwitch().props.accessibilityState).toMatchObject({
         checked: true,
         disabled: true,

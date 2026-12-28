@@ -5,7 +5,6 @@ import fc from "fast-check";
 import { Platform } from "react-native";
 import { deferred } from "@/test/deferred";
 import {
-  answeredAll,
   bindHeldAnswers,
   consentHeld,
   dropHeldAnswers,
@@ -41,6 +40,7 @@ const STORED = {
   seeks: ["man"],
   ageWindow: { min: 28, max: 40 },
   postalCode: "00530",
+  showArea: true,
   fields: {
     intent: "long_term",
     identityLabel: "agender",
@@ -68,6 +68,7 @@ const picked = (n: number): HeldPhoto => ({
   height: 1600,
   mimeType: "image/jpeg",
 });
+const SIX = ["sunday", "ask_me", "overrated", "first_date", "never_again", "bad_day"];
 const AALTO_GUILD = otherGuildOf("aalto");
 const HELSINKI_GUILD = otherGuildOf("helsinki");
 const A = "a".repeat(64);
@@ -119,10 +120,10 @@ describe("held answers (#863, ADR-010 §23)", () => {
 
   it("removes an answer set to nothing, and leaves the others", async () => {
     keep({ ...STORED, at: NOW });
-    const next = await holdAnswers({ bio: undefined, bioPreset: "photos_speak" }, NOW + 1);
+    const next = await holdAnswers({ bio: undefined, name: "Aino K" }, NOW + 1);
     expect(next).not.toHaveProperty("bio");
     const { bio: _bio, ...rest } = STORED;
-    expect(stored()).toEqual({ ...rest, bioPreset: "photos_speak", at: NOW + 1 });
+    expect(stored()).toEqual({ ...rest, name: "Aino K", at: NOW + 1 });
   });
 
   it("Held answers go thirty days after the last answer", async () => {
@@ -216,12 +217,18 @@ describe("held answers (#863, ADR-010 §23)", () => {
     ],
     ["words longer than they may be", { bio: "x".repeat(501) }, {}],
     ["words of spaces", { bio: "   " }, {}],
-    ["a ready line no longer known", { bioPreset: "nope" }, {}],
-    ["words and a ready line", { bio: "Hi", bioPreset: "photos_speak" }, { bio: "Hi" }],
+    ["the ready line an earlier build held", { bioPreset: "photos_speak" }, {}],
     [
-      "words of spaces and a ready line",
-      { bio: " ", bioPreset: "photos_speak" },
-      { bioPreset: "photos_speak" },
+      "the area of a home",
+      { postalCode: "00530", showArea: true },
+      { postalCode: "00530", showArea: true },
+    ],
+    ["the area of no home", { showArea: true }, {}],
+    ["an area in a word", { postalCode: "00530", showArea: "yes" }, { postalCode: "00530" }],
+    [
+      "the town, which a card shows unasked",
+      { postalCode: "00530", showArea: false },
+      { postalCode: "00530" },
     ],
     [
       "questions that do not read, and one twice",
@@ -239,9 +246,9 @@ describe("held answers (#863, ADR-010 §23)", () => {
     [
       "more questions than a profile takes",
       {
-        prompts: ["sunday", "ask_me", "overrated", "teach_me"].map((key) => ({ key, answer: "x" })),
+        prompts: [...SIX, "teach_me"].map((key) => ({ key, answer: "x" })),
       },
-      { prompts: ["sunday", "ask_me", "overrated"].map((key) => ({ key, answer: "x" })) },
+      { prompts: SIX.map((key) => ({ key, answer: "x" })) },
     ],
     ["a screen's name longer than any", { step: "x".repeat(41) }, {}],
     ["the offer turned down", { passed: true }, { passed: true }],
@@ -266,16 +273,18 @@ describe("held answers (#863, ADR-010 §23)", () => {
     for (const key of Object.keys(STORED)) {
       const { [key as keyof typeof STORED]: _gone, ...rest } = all;
       keep(rest);
-      expect(await readHeldAnswers(NOW)).toEqual(rest);
+      // The area is a home's, and goes with it.
+      const { showArea: _area, ...without } = rest as typeof all;
+      expect(await readHeldAnswers(NOW)).toEqual(key === "postalCode" ? without : rest);
     }
   });
 
   it("reads anything the keychain may hold as answers the app could write, or as none, and never as a consent", async () => {
-    const KEYS = [...Object.keys(STORED), "bioPreset", "photos", "at", "attempt"];
+    const KEYS = [...Object.keys(STORED), "photos", "at", "attempt"];
     // Any value in each place, often one the app writes, so the reads that keep something are many.
     const answer = fc.oneof(
       fc.jsonValue(),
-      fc.constantFrom<unknown>(...Object.values(STORED), "photos_speak", A, CONSENT),
+      fc.constantFrom<unknown>(...Object.values(STORED), A, CONSENT),
     );
     const field = fc.oneof(
       fc.jsonValue(),
@@ -956,40 +965,5 @@ describe("held answers (#863, ADR-010 §23)", () => {
       await dropHeldAnswers();
       os.restore();
     }
-  });
-
-  describe("whether everything the app cannot be used without is answered", () => {
-    const { intent } = STORED.fields;
-    const ENOUGH: HeldAnswers = {
-      name: "Aino",
-      gender: "woman",
-      seeks: ["man"],
-      ageWindow: { min: 18, max: 99 },
-      fields: { intent },
-      postalCode: "00530",
-      photos: [picked(1), picked(2)],
-      at: NOW,
-    };
-
-    it("is so with a name, a gender, whom one seeks, the ages, what one is here for, a home and two photos", () => {
-      // The consent is the terms' screen's to ask again: it is not one of them.
-      expect(answeredAll(ENOUGH)).toBe(true);
-    });
-
-    it.each<[string, HeldAnswers | null]>([
-      ["nothing held", null],
-      ["no name", { ...ENOUGH, name: undefined }],
-      ["a name of spaces", { ...ENOUGH, name: "   " }],
-      ["no gender", { ...ENOUGH, gender: undefined }],
-      ["nobody sought", { ...ENOUGH, seeks: undefined }],
-      ["no ages", { ...ENOUGH, ageWindow: undefined }],
-      ["no answers of the profile", { ...ENOUGH, fields: undefined }],
-      ["nothing one is here for", { ...ENOUGH, fields: { height: 172 } }],
-      ["no home", { ...ENOUGH, postalCode: undefined }],
-      ["no photos", { ...ENOUGH, photos: undefined }],
-      ["one photo", { ...ENOUGH, photos: [picked(1)] }],
-    ])("is not so with %s", (_, answers) => {
-      expect(answeredAll(answers)).toBe(false);
-    });
   });
 });

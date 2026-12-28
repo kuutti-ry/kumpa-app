@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest";
 import { homeRules } from "../pond/index.ts";
 import { signedInAccount, withMatchingConfig } from "../test/account.ts";
 import { captureLogger, type TestContext, test } from "../test/harness.ts";
+import { NEEDED, promptsOf } from "../test/people.ts";
 import { buildCard, type CardDeps, fieldsOnCard, sharedAnswers } from "./card.ts";
 import {
   contactDetailsInUpdate,
@@ -43,6 +44,7 @@ const onboarded: CardDeps["readPreferences"] = async () => ({
   ageWindow: { min: 20, max: 40 },
 });
 
+/** A profile with the answers and the three prompts a card needs, unless the test says otherwise. */
 async function profileRow(
   ctx: TestContext,
   accountId: string,
@@ -54,8 +56,8 @@ async function profileRow(
     [
       accountId,
       row.bio === undefined ? LONG_BIO : row.bio,
-      JSON.stringify(row.fields ?? {}),
-      JSON.stringify(row.prompts ?? []),
+      JSON.stringify(row.fields ?? NEEDED),
+      JSON.stringify(row.prompts ?? promptsOf(3)),
     ],
   );
 }
@@ -129,7 +131,7 @@ describe("the card for a viewer who is not the owner", () => {
     const { deps } = await depsOf(ctx, { readPreferences: onboarded });
     const viewer = await signedInAccount(ctx.client);
     const subject = await signedInAccount(ctx.client);
-    await profileRow(ctx, subject.accountId, { fields: { hobbies: ["yoga"], languages: ["fi"] } });
+    await profileRow(ctx, subject.accountId, { fields: { ...NEEDED, hobbies: ["yoga"] } });
     await approvedPhotos(ctx, subject.accountId, 2);
     const served = await buildCard(deps, {
       viewerAccountId: viewer.accountId,
@@ -163,6 +165,40 @@ describe("the card for a viewer who is not the owner", () => {
       subjectAccountId: subject.accountId,
     });
     expect(served.card?.photos.map((p) => p.caption)).toEqual([null, "summer_day"]);
+  });
+
+  test("a photo its owner keeps back is on nobody's card, nor on the owner's preview of it", async ({
+    ctx,
+  }) => {
+    await withMatchingConfig(ctx.client, { exposure_cards_per_day: 5 });
+    const { deps } = await depsOf(ctx, { readPreferences: onboarded });
+    const viewer = await signedInAccount(ctx.client);
+    const subject = await signedInAccount(ctx.client);
+    await profileRow(ctx, subject.accountId);
+    await approvedPhotos(ctx, subject.accountId, 3);
+    const hide = (position: number) =>
+      ctx.client.query("UPDATE photo SET hidden = true WHERE account_id = $1 AND position = $2", [
+        subject.accountId,
+        position,
+      ]);
+    const ids = async () =>
+      (
+        await ctx.client.query<{ id: string }>(
+          "SELECT id FROM photo WHERE account_id = $1 ORDER BY position",
+          [subject.accountId],
+        )
+      ).rows.map((row) => row.id);
+    const cardFor = (viewerAccountId: string) =>
+      buildCard(deps, { viewerAccountId, subjectAccountId: subject.accountId });
+    await hide(0);
+    const [, second, third] = await ids();
+    for (const who of [viewer.accountId, subject.accountId]) {
+      expect((await cardFor(who)).card?.photos.map((photo) => photo.id)).toEqual([second, third]);
+    }
+    // One in sight is no card, however many are approved.
+    await hide(1);
+    expect((await cardFor(subject.accountId)).completeness.missing).toEqual(["photos"]);
+    await expect(cardFor(viewer.accountId)).rejects.toMatchObject({ status: 404 });
   });
 
   test("without a preference reader nothing is complete: the owner's preview says what onboarding still owes", async ({
@@ -491,7 +527,7 @@ describe("a school and a guild, over any answers (#677)", () => {
     fc.shuffledSubarray([...of], { maxLength: Math.min(atMost, of.length) });
 
   it("takes an update whose guilds are all of schools it names, and refuses any other at the guild", () => {
-    const base = { displayName: "Aino", bio: null, bioPreset: null, prompts: [] };
+    const base = { displayName: "Aino", bio: null, prompts: [] };
     fc.assert(
       fc.property(
         fc.shuffledSubarray([...UNIVERSITIES]).chain((schools) =>
@@ -657,7 +693,6 @@ describe("saving without the routes' readers", () => {
   const update: ProfileUpdate = {
     displayName: "Aino",
     bio: LONG_BIO,
-    bioPreset: null,
     fields: { intent: "long_term" },
     prompts: [],
   };
@@ -679,6 +714,24 @@ describe("saving without the routes' readers", () => {
     expect(rows).toEqual([]);
   });
 
+  test("an answer to a question the list no longer has holds nobody to three", async ({ ctx }) => {
+    const { deps } = await depsOf(ctx);
+    const me = await signedInAccount(ctx.client);
+    const two = promptsOf(2);
+    const one = promptsOf(1);
+    await profileRow(ctx, me.accountId, {
+      prompts: [...two, { key: "a_question_taken_out", answer: "Gone." }],
+    });
+    // Two answers count, so one of them may go; with three that count it could not.
+    expect(
+      (await saveProfile(deps, me.accountId, { ...update, prompts: one })).profile?.prompts,
+    ).toHaveLength(1);
+    await saveProfile(deps, me.accountId, { ...update, prompts: promptsOf(3) });
+    await expect(
+      saveProfile(deps, me.accountId, { ...update, prompts: promptsOf(2) }),
+    ).rejects.toMatchObject({ status: 409, code: "prompts_too_few", detail: { least: 3 } });
+  });
+
   test("with no consent reader a politics answer is refused, as no consent is on record", async ({
     ctx,
   }) => {
@@ -696,7 +749,6 @@ describe("contact details in an update", () => {
   const base: ProfileUpdate = {
     displayName: "Aino",
     bio: null,
-    bioPreset: null,
     fields: {},
     prompts: [],
   };

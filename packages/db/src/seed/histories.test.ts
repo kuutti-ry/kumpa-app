@@ -1,3 +1,4 @@
+import { FIELDS_FOR_COMPLETENESS, fieldAnswered, PROMPTS_FOR_COMPLETENESS } from "@kuutti/schema";
 import { postalMatches } from "@kuutti/schema/postal-areas";
 import { ageFromYearMonth } from "@kuutti-ry/tunnistus-oidc/hetu";
 import { describe, expect, it } from "vitest";
@@ -59,10 +60,16 @@ describe("the stories of the personas", () => {
       expect(history?.onboarding, persona.key).not.toBeNull();
       expect(["nothing", "older_terms"], persona.key).toContain(history?.afterwards);
       expect(history?.profile?.fields.intent, persona.key).toBeDefined();
-      expect(
-        history?.profile?.bio ?? history?.profile?.bioPreset ?? null,
-        persona.key,
-      ).not.toBeNull();
+    }
+    // Everybody with a profile has what a card needs beside the photos, so that
+    // an onboarding done opens at home (the maintainer, 28/12/2026).
+    for (const history of PERSONA_HISTORIES) {
+      if (!history.profile || history.afterwards === "deleted") continue;
+      const { fields, prompts } = history.profile;
+      for (const key of FIELDS_FOR_COMPLETENESS) {
+        expect(fieldAnswered(fields, key), `${history.key}: ${key}`).toBe(true);
+      }
+      expect(prompts.length, history.key).toBeGreaterThanOrEqual(PROMPTS_FOR_COMPLETENESS);
     }
     // The states a flow needs are on people of the mock bank alone.
     for (const history of PERSONA_HISTORIES) {

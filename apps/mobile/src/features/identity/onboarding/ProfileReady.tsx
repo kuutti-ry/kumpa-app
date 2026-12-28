@@ -68,9 +68,8 @@ export function ProfileReady({
           {t("onboarding.ready.body")}
         </Text>
       </ScrollView>
-      <View className="px-[20px] pb-[16px] pt-[10px]">
+      <View className="px-[24px] pb-[16px] pt-[10px]">
         <StepFoot
-          wide
           onward={{
             label: t("onboarding.continue"),
             onPress: () => {

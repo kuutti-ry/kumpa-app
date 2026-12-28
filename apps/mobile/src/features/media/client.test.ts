@@ -6,6 +6,7 @@ import {
   appealPhoto,
   deletePhoto,
   fetchPhotoUrl,
+  hidePhoto,
   listPhotos,
   readPhotoList,
   reorderPhotos,
@@ -33,6 +34,7 @@ const stored = {
   caption: null,
   description: null,
   position: 0,
+  hidden: false,
   createdAt: "2026-09-25T12:00:00.000Z",
 };
 const picked = {
@@ -240,6 +242,27 @@ describe("the photo routes", () => {
       code: "photo_order_invalid",
     });
   });
+
+  it.each([true, false])(
+    "sets whether a photo is hidden (%s), answers the list, and fails a refusal",
+    async (hidden) => {
+      const list = {
+        photos: [{ ...stored, state: "approved", hidden }],
+        maxPhotos: 6,
+        tips: [],
+        fishSpecies: null,
+      };
+      const seen = answering(json(list), refusal("photo_not_hideable", 409));
+      expect(await hidePhoto(stored.id, hidden)).toEqual(list);
+      expect(seen[0]?.method).toBe("PUT");
+      expect(pathOf(seen[0])).toBe(`/photos/${stored.id}/hidden`);
+      expect(JSON.parse(await (seen[0] as Request).text())).toEqual({ hidden });
+      await expect(hidePhoto(stored.id, hidden)).rejects.toMatchObject({
+        status: 409,
+        code: "photo_not_hideable",
+      });
+    },
+  );
 
   it("asks for one variant's URL, and fails the day's budget with its code", async () => {
     const url = {

@@ -1,4 +1,5 @@
 import type { HomeSummary } from "@kuutti/schema";
+import { HOME_RULES_AT_START, homeSummary } from "@kuutti/schema/places";
 import { POSTAL_CODE_LENGTH, type PostalMatch, postalMatches } from "@kuutti/schema/postal-areas";
 import { useEffect, useState } from "react";
 import { Keyboard, View } from "react-native";
@@ -8,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
+import { useRevealOn } from "@/lib/reveal";
 import { UNSPOKEN } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
 import { placeName, shownPlaceName } from "./keys";
@@ -66,33 +68,45 @@ function offerWords(t: ReturnType<typeof useT>["t"], offer: PlaceOffer): string 
  * The postal code, in onboarding and on the home screen (ADR-061 §1): a
  * number field, never focused by itself, since a tap meant for what lies under
  * it would land on the number pad (apps/mobile/e2e/README.md), and the areas
- * that match under it, each a named button whose tap is the answer. The list
+ * that match under it. On the home screen each is a named button whose tap is
+ * the answer; on a page that holds its answer until its way on (`chosen`) each
+ * is an option, and a whole code typed is the answer too. The list
  * says the digits one at a time; how many there are is heard, not drawn (#581),
  * but that there are more than it shows, which a line under it says; and
  * digits the list lacks are said in a line above it. The
  * digits stay in this state: never in the profile's draft, whose refused
- * changes are kept, and never in storage or with Android's autofill service,
- * another company's as often as not (§9). The fifth digit closes the keyboard:
+ * changes are kept, and never with Android's autofill service, another
+ * company's as often as not (§9). The fifth digit closes the keyboard:
  * nothing is left to type, and the list under the field may lie behind it. A
  * screen that stays after a save takes them away by giving this a new key.
- * `refused` says the API refused the row tapped last; the screen says so itself.
  */
 export function PlacePicker({
   busy,
-  refused = false,
+  refused = null,
+  chosen,
   onPick,
+  onClear,
 }: {
   busy: boolean;
-  refused?: boolean;
+  /**
+   * The code the API refused last, no row to tap again. The home screen says so
+   * itself, until its next save; a page that holds its answer leaves it to the
+   * field, which says it of the digits in it and of no others.
+   */
+  refused?: string | null;
+  /** The code held, or null for none yet, where the page holds it until its way on. */
+  chosen?: string | null;
   onPick: (postalCode: string) => void;
+  /** The digits no longer name the code held. */
+  onClear?: () => void;
 }) {
   const { t, locale } = useT();
   const tap = useHapticTap();
-  const [digits, setDigits] = useState("");
-  const [picked, setPicked] = useState<string | null>(null);
-  const refusedCode = refused ? picked : null;
-  const offer = placeOffer(digits, refusedCode);
-  const words = refusedCode !== null && offer.state === "unknown" ? null : offerWords(t, offer);
+  const [digits, setDigits] = useState(chosen ?? "");
+  const holds = chosen !== undefined;
+  const offer = placeOffer(digits, refused);
+  const saidByScreen = refused !== null && !holds;
+  const words = saidByScreen && offer.state === "unknown" ? null : offerWords(t, offer);
   const unknown = offer.state === "unknown" ? words : null;
   useSpokenOnIos(unknown);
   // The rows show how many match: a screen reader is told as the digits go in (#581).
@@ -104,6 +118,18 @@ export function PlacePicker({
     const typed = text.replace(/\D/g, "").slice(0, POSTAL_CODE_LENGTH);
     setDigits(typed);
     if (typed.length === POSTAL_CODE_LENGTH) Keyboard.dismiss();
+    if (!holds || typed === chosen) return;
+    const [whole] = typed.length === POSTAL_CODE_LENGTH ? matchesOf(typed, 1, refused) : [];
+    if (whole) onPick(whole.code);
+    else if (chosen !== null) onClear?.();
+  };
+  const pick = (code: string) => {
+    tap();
+    if (holds) {
+      setDigits(code);
+      Keyboard.dismiss();
+    }
+    onPick(code);
   };
   return (
     <View className="gap-[10px]">
@@ -129,25 +155,28 @@ export function PlacePicker({
       )}
       {offer.rows.map((row) => {
         const name = placeName(row, locale);
-        return (
+        const label = t("profile.place.row", { digits: row.code, name });
+        const spoken = t("profile.place.row", { digits: [...row.code].join(" "), name });
+        return holds ? (
+          <Choice
+            key={row.code}
+            row
+            label={label}
+            spoken={spoken}
+            chosen={row.code === chosen}
+            disabled={busy}
+            onPress={() => pick(row.code)}
+          />
+        ) : (
           <Button
             key={row.code}
             variant="option"
             size="row"
             disabled={busy}
-            accessibilityLabel={t("profile.place.row", {
-              digits: [...row.code].join(" "),
-              name,
-            })}
-            onPress={() => {
-              tap();
-              setPicked(row.code);
-              onPick(row.code);
-            }}
+            accessibilityLabel={spoken}
+            onPress={() => pick(row.code)}
           >
-            <Text className="shrink font-bold text-control">
-              {t("profile.place.row", { digits: row.code, name })}
-            </Text>
+            <Text className="shrink font-bold text-control">{label}</Text>
           </Button>
         );
       })}
@@ -173,13 +202,10 @@ export function PlaceChoice({
   home,
   busy,
   onChoose,
-  heading = "h3",
 }: {
   home: HomeSummary;
   busy: boolean;
   onChoose: (showArea: boolean) => void;
-  /** Its heading's level on the screen that holds it. */
-  heading?: "h1" | "h3";
 }) {
   const { t, locale } = useT();
   const tap = useHapticTap();
@@ -191,14 +217,14 @@ export function PlaceChoice({
   };
   if (!area || area === town) {
     return (
-      <Text variant={heading} accessibilityRole="header">
+      <Text variant="h3" accessibilityRole="header">
         {t("profile.place.onCard", { place: shownPlaceName(home, locale) })}
       </Text>
     );
   }
   return (
     <View className="gap-[14px]">
-      <Text variant={heading} accessibilityRole="header">
+      <Text variant="h3" accessibilityRole="header">
         {t("profile.place.choice")}
       </Text>
       <View
@@ -210,5 +236,52 @@ export function PlaceChoice({
         <Choice row label={area} chosen={home.showArea} onPress={() => choose(true)} />
       </View>
     </View>
+  );
+}
+
+/** A home as a page holds it until its way on: the code, and whether the card names its area. */
+export type HomeAnswer = { postalCode: string; showArea: boolean };
+
+/**
+ * The home on a page that asks it and nothing else, in the walk before the bank
+ * and in onboarding: the code and, once the list knows it, what a card shows of
+ * it, asked where the code is (the maintainer, 28/12/2026). It is worked out on
+ * the phone, from the list the API reads too (ADR-061 §3, §4), since before the
+ * bank there is nobody to ask; the API's own answer, at the save, is what
+ * counts. Another code starts from the town again (§3).
+ */
+export function HomeEditor({
+  home,
+  busy,
+  refused,
+  onChange,
+}: {
+  home: HomeAnswer | null;
+  busy: boolean;
+  /** The code the API refused, as `PlacePicker` takes it. */
+  refused?: string | null;
+  onChange: (home: HomeAnswer | null) => void;
+}) {
+  const shown = home && homeSummary(home.postalCode, home.showArea, HOME_RULES_AT_START);
+  const part = useRevealOn(home?.postalCode ?? null);
+  return (
+    <>
+      <PlacePicker
+        busy={busy}
+        refused={refused}
+        chosen={home?.postalCode ?? null}
+        onPick={(postalCode) => onChange({ postalCode, showArea: false })}
+        onClear={() => onChange(null)}
+      />
+      {home && shown && (
+        <View ref={part} className="pt-[10px]">
+          <PlaceChoice
+            home={shown}
+            busy={busy}
+            onChoose={(showArea) => onChange({ ...home, showArea })}
+          />
+        </View>
+      )}
+    </>
   );
 }

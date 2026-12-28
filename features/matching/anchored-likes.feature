@@ -1,7 +1,7 @@
 # features/matching/anchored-likes.feature
 Feature: A like that names the part of the card it is for
   A like, a fish too, may name one part of the card it was given on: a photo,
-  an answered prompt, the bio or its ready line, or one of the card's "you too"
+  an answered prompt, the bio, or one of the card's "you too"
   items (#463, ADR-077; the maintainer, 25/10/2026 and 26/11/2026). It is a
   reference to the card the queue built for that place, never a copy of
   anybody's words, and no words of the sender travel with it. It follows the
@@ -66,7 +66,6 @@ Feature: A like that names the part of the card it is for
       | the second photo  | "liked your photo", with that photo     |
       | the first prompt  | "liked your answer to" the prompt       |
       | the bio           | "liked your bio"                        |
-      | the ready line    | "liked your bio"                        |
       | the shared hobby  | "liked that you both" have the hobby    |
 
   Scenario Outline: A part that has gone since reads as a plain liked you
@@ -76,11 +75,11 @@ Feature: A like that names the part of the card it is for
     Then "B"'s card is labelled liked you and names no part
 
     Examples:
-      | part              | change                            |
-      | the second photo  | "A" removed that photo            |
-      | the first prompt  | "A" cleared that prompt's answer  |
-      | the bio           | "A" removed the bio               |
-      | the shared hobby  | "B" no longer has the hobby       |
+      | part              | change                              |
+      | the second photo  | "A" removed that photo              |
+      | the first prompt  | "A" changed that prompt for another |
+      | the bio           | "A" removed the bio                 |
+      | the shared hobby  | "B" no longer has the hobby         |
 
   Scenario: The sender's export names the part, never the other person's words
     Given "A" liked "B" today naming "B"'s answered prompt

@@ -1,16 +1,14 @@
 import { MATCHING_CONFIG_V1 } from "@kuutti/db";
 import { castPeople, generatePopulation, type HomePlaces } from "@kuutti/db/demo";
-import { keptPlace } from "../../src/pond/index.ts";
-// biome-ignore lint/style/noRestrictedImports: the list's own rows, read as places.ts reads them: how many people live where is a thing only the demo asks, so the slice's index does not carry it
-import { PLACE_AREA_ROWS } from "../../src/pond/places.generated.ts";
+import { keptPlace, PLACE_AREA_ROWS } from "@kuutti/schema/places";
 
 /**
  * Where the synthetic population lives (#514, ADR-061 §2): every place a home
  * can be kept in, with the people behind it. What is kept is `keptPlace`'s to
  * say, so a small area's people count for the municipality or the neighbour
  * that keeps them, and the population is spread as the country's people are.
- * Here and not with the generator: the list and the rule are the API's, and
- * packages/db is handed this as it is handed the consents' versions.
+ * Here and not with the generator: packages/db knows no list of places, and is
+ * handed this as it is handed the consents' versions.
  */
 export function populationHomes(
   minInhabitants: number = MATCHING_CONFIG_V1.home_min_inhabitants,

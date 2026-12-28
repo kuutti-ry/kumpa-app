@@ -12,7 +12,7 @@
  * - packages/schema/src/postal-areas.generated.ts, codes and names, which the
  *   phone's autocomplete reads, and the credit as one meta object;
  * - packages/schema/src/postal-areas.NOTICE.md, the same credit beside the data;
- * - apps/api/src/pond/places.generated.ts, the areas' centres and inhabitants,
+ * - packages/schema/src/places.generated.ts, the areas' centres and inhabitants,
  *   and the municipalities, whose inhabitants are their areas' sum and whose
  *   centre is the inhabitant-weighted mean of their areas' centres.
  *
@@ -73,7 +73,7 @@ const LICENCE = "CC BY 4.0";
 const LICENCE_URL = "https://creativecommons.org/licenses/by/4.0/";
 const POSTAL_FILE = "packages/schema/src/postal-areas.generated.ts";
 const NOTICE_FILE = "packages/schema/src/postal-areas.NOTICE.md";
-const PLACES_FILE = "apps/api/src/pond/places.generated.ts";
+const PLACES_FILE = "packages/schema/src/places.generated.ts";
 /** Biome's line width, which the object of the credit is written to. */
 const LINE = 100;
 /** The contract's PLACE_NAME_MAX: a longer name would refuse every card that shows it. */
@@ -287,7 +287,7 @@ export const PLACE_MUNICIPALITY_ROWS = \`${municipalities.map(municipalityRow).j
 function noticeFile(credit: Credit): string {
   return `# The postal list: source and terms
 
-\`postal-areas.generated.ts\` here and \`apps/api/src/pond/places.generated.ts\` are made by \`pnpm places\` (\`scripts/places.ts\`, ADR-061 §4) from Statistics Finland's open data. They are not under the repository's licence (\`LICENSE\`) but under [${credit.licence}](${credit.licenceUrl}), and Statistics Finland has not endorsed Kuutti or this use of them.
+\`postal-areas.generated.ts\` and \`places.generated.ts\` here are made by \`pnpm places\` (\`scripts/places.ts\`, ADR-061 §4) from Statistics Finland's open data. They are not under the repository's licence (\`LICENSE\`) but under [${credit.licence}](${credit.licenceUrl}), and Statistics Finland has not endorsed Kuutti or this use of them.
 
 ${credit.en.source}
 

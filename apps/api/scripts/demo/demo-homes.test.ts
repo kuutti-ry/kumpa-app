@@ -6,10 +6,11 @@ import {
   writePopulation,
 } from "@kuutti/db/demo";
 import { DISTANCE_BANDS } from "@kuutti/schema";
+import { homeSummary, keptPlace, pointOf } from "@kuutti/schema/places";
 import { POSTAL_CODE_LENGTH } from "@kuutti/schema/postal-areas";
 import { it } from "vitest";
 import { bandBetween, type PoolPerson } from "../../src/matching/index.ts";
-import { homeSummary, keptPlace, pointOf, readHome } from "../../src/pond/index.ts";
+import { readHome } from "../../src/pond/index.ts";
 import { captureLogger, describe, expect, test } from "../../src/test/harness.ts";
 import { populationHomes, populationWithHomes } from "./homes.ts";
 

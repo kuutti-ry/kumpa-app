@@ -15,6 +15,7 @@ import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { single } from "@/lib/double-tap";
 import { useT } from "@/lib/locale";
+import { RevealProvider, useReveal } from "@/lib/reveal";
 import { cn } from "@/lib/utils";
 import { UNSPOKEN } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
@@ -29,16 +30,20 @@ const SPARE = 16;
 const SPACER = <View className="w-touch" />;
 
 const PROGRESS_WORDS = {
-  step: "onboarding.progress",
   about: "onboarding.aboutProgress",
+  seek: "onboarding.seekProgress",
+  more: "onboarding.moreProgress",
   words: "onboarding.wordsProgress",
 } as const;
 
 type Progress = {
   step: number;
   total: number;
-  /** Which run of screens is counted (#863): the steps, the optional ones about oneself, or one's own words. */
-  kind?: keyof typeof PROGRESS_WORDS;
+  /**
+   * Which run of screens is counted (the maintainer, 28/12/2026): about oneself,
+   * whom one looks for, the optional ones, or the photos and one's own words.
+   */
+  kind: keyof typeof PROGRESS_WORDS;
 };
 
 /** A press a step offers: its words, and what a screen reader says where they need more. */
@@ -50,11 +55,11 @@ export type Way = {
 };
 
 /**
- * Where a step stands, "Step 3 of 8", said where it changes, over a dot for
+ * Where a step stands, "About you 3 of 6", said where it changes, over a dot for
  * each step: those done and this one, drawn longer, in the button's colour. The
  * words say it all, so the dots are not spoken.
  */
-export function StepProgress({ step, total, kind = "step" }: Progress) {
+export function StepProgress({ step, total, kind }: Progress) {
   const { t } = useT();
   return (
     <View className="items-center gap-[6px]">
@@ -96,58 +101,43 @@ export function BackButton({ label, onPress }: { label: string; onPress: () => v
 }
 
 /**
- * The foot of a step: the way on, at the right with what is answered beside
- * it, or over the whole width with the other way under it.
+ * The foot of a step: the way on over the whole width, always (the maintainer,
+ * 28/12/2026), under what is answered so far, and over the other ways.
  */
 export function StepFoot({
   onward,
   answered,
   others = [],
-  wide: alone = false,
 }: {
   onward: Way;
-  /** "2 of 3", beside the button. */
-  answered?: { answered: number; total: number };
-  /** The other ways, links under a button that takes the whole width. */
+  /** "2 of 3 answered", in a line over the button; `needed` where they are not the person's to leave. */
+  answered?: { answered: number; total: number; needed?: boolean };
+  /** The other ways, links under the button. */
   others?: Way[];
-  /** The whole width with nothing under it. */
-  wide?: boolean;
 }) {
   const { t } = useT();
-  const { fontScale } = useWindowDimensions();
-  const wide = alone || others.length > 0 || fontScale > STACKED_FROM;
-  const button = (
-    <Button
-      size="lg"
-      accessibilityLabel={onward.spoken}
-      disabled={onward.disabled}
-      onPress={single(onward.onPress)}
-    >
-      {onward.label}
-    </Button>
-  );
-  const count = answered !== undefined && (
-    <View className={cn(!wide && "flex-1")}>
-      <Text className="font-bold text-option" accessibilityLiveRegion="polite">
-        {t("profile.later.progress", answered)}
-      </Text>
-      <Text variant="muted" className="text-caption">
-        {t("onboarding.optional", { total: answered.total })}
-      </Text>
-    </View>
-  );
-  if (!wide) {
-    return (
-      <View className="flex-row items-center justify-end gap-[14px]">
-        {count}
-        {button}
-      </View>
-    );
-  }
   return (
     <View className="gap-[8px]">
-      {count}
-      {button}
+      {answered !== undefined && (
+        <View className="flex-row flex-wrap items-center justify-between gap-x-[12px]">
+          <Text className="font-bold text-option" accessibilityLiveRegion="polite">
+            {t("profile.later.progress", answered)}
+          </Text>
+          {!answered.needed && (
+            <Text variant="muted" className="text-caption">
+              {t("onboarding.optional", { total: answered.total })}
+            </Text>
+          )}
+        </View>
+      )}
+      <Button
+        size="lg"
+        accessibilityLabel={onward.spoken}
+        disabled={onward.disabled}
+        onPress={single(onward.onPress)}
+      >
+        {onward.label}
+      </Button>
       {others.map((other) => (
         <Button
           key={other.label}
@@ -218,6 +208,7 @@ export function StepFrame({
   const own = useRef<ScrollView>(null);
   const list = scroll ?? own;
   const offset = useRef(0);
+  const { scrollProps, reveal } = useReveal(list);
 
   // The room shrinks to end above the keyboard. Android's scroll view then
   // brings the field typed into back into sight by itself; an iPhone's does
@@ -255,7 +246,7 @@ export function StepFrame({
     <SafeAreaView className="flex-1 bg-background">
       <KeyboardAvoidingView behavior="padding" className="flex-1">
         {(back || progress || skip || corner) && (
-          <View className="px-[20px] pb-[8px] pt-[12px]">
+          <View className="px-[24px] pb-[8px] pt-[12px]">
             <View className="flex-row items-center justify-between gap-[8px]">
               {back ? <BackButton label={back.label} onPress={back.onPress} /> : SPACER}
               {progress && !stacked && <StepProgress {...progress} />}
@@ -281,17 +272,20 @@ export function StepFrame({
           </View>
         )}
         <ScrollView
-          ref={list}
+          {...scrollProps}
           className="flex-1"
-          contentContainerClassName="gap-[14px] px-[20px] pb-[24px] pt-[12px]"
+          contentContainerClassName="gap-[14px] px-[24px] pb-[24px] pt-[12px]"
           keyboardShouldPersistTaps="handled"
+          // A field of several lines has no key that puts the keyboard down, and
+          // what stands under it on the page is one pull away.
+          keyboardDismissMode="on-drag"
           scrollEnabled={scrollEnabled}
           // A step that fits does not move under a finger.
           alwaysBounceVertical={false}
           onScroll={(event) => {
             offset.current = event.nativeEvent.contentOffset.y;
+            scrollProps.onScroll(event);
           }}
-          scrollEventThrottle={16}
         >
           {art}
           {title !== undefined && (
@@ -309,12 +303,12 @@ export function StepFrame({
               {refusal}
             </Text>
           )}
-          {children}
+          <RevealProvider value={reveal}>{children}</RevealProvider>
         </ScrollView>
         {note && (
-          <View className="mx-[20px] gap-[4px] border-border border-t pt-[12px]">{note}</View>
+          <View className="mx-[24px] gap-[4px] border-border border-t pt-[12px]">{note}</View>
         )}
-        {foot && <View className="px-[20px] pb-[16px] pt-[10px]">{foot}</View>}
+        {foot && <View className="px-[24px] pb-[16px] pt-[10px]">{foot}</View>}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

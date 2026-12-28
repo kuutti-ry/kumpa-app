@@ -133,5 +133,5 @@ Feature: Conversations and their text messages
   Scenario: The list's thumb is logged as a fetch and never counted as a card
     Given "A" and "B" are in a conversation and "B" has an approved photo
     When "A" asks for the list, and again without thumbs
-    Then the first carries the signed thumb of "B"'s main photo with a fetch-log row, no card is counted, and the second signs nothing
+    Then the first carries the signed thumb of "B"'s first photo with a fetch-log row, no card is counted, and the second signs nothing
     And "B" paused, banned or blocked has no thumb, nor an ended conversation once a ban is lifted

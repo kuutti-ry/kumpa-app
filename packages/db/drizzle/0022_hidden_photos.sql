@@ -1,0 +1,1 @@
+ALTER TABLE "photo" ADD COLUMN "hidden" boolean DEFAULT false NOT NULL;

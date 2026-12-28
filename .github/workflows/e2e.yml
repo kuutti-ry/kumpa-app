@@ -297,9 +297,20 @@ jobs:
       # are the running system's and go with it, so an emulator that shows one
       # once the app is installed is started again, once, and says so. The
       # forwards are made last, since a restart drops them.
+      #
+      # An emulator can say that it has booted, with its package manager
+      # answering, while its settings service is not there yet: the first
+      # `settings put` then ended the job before a flow had run (#892's run
+      # 52335024711, part 5). So it is up once everything this step speaks to
+      # answers.
       - name: Wait for the emulator
         timeout-minutes: 14
         run: |
+          answers() {
+            adb shell pm path android 2> /dev/null | grep -q '^package:' \
+              && adb shell settings get global window_animation_scale > /dev/null 2>&1 \
+              && adb shell device_config get activity_manager_native_boot freeze_debounce_timeout > /dev/null 2>&1
+          }
           booted() {
             timeout 300 adb wait-for-device || { cat emulator.log; exit 1; }
             for _ in $(seq 1 150); do
@@ -308,10 +319,10 @@ jobs:
             done
             [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -50 emulator.log; exit 1; }
             for _ in $(seq 1 60); do
-              adb shell pm path android 2> /dev/null | grep -q '^package:' && break
+              answers && break
               sleep 2
             done
-            adb shell pm path android | grep -q '^package:' || { tail -50 emulator.log; exit 1; }
+            answers || { tail -50 emulator.log; exit 1; }
           }
           install() {
             adb install -r dev-client/app-debug.apk || return 1

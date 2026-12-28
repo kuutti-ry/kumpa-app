@@ -9,9 +9,9 @@ import {
   personaOf,
 } from "@kuutti/db/demo";
 import { contactDetailsIn } from "@kuutti/schema";
+import { keptPlace, pointOf } from "@kuutti/schema/places";
 import { describe, expect, it } from "vitest";
 import { bandBetween, inEachOthersPool, type PoolPerson } from "../../src/matching/index.ts";
-import { keptPlace, pointOf } from "../../src/pond/index.ts";
 import { ageInYears } from "../../src/profile/index.ts";
 
 // The stories' conversations (#348) are matches the product's own rules

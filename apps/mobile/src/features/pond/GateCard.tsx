@@ -16,7 +16,9 @@ import { useGate } from "./useGate";
  * screen hands it for two of the three: once matching is open, the way to the
  * queue (#379, ADR-062); while the profile lacks something, what it lacks, in
  * the profile's words, and the way to the profile as the one thing to do there,
- * which otherwise follows the card (#745).
+ * which otherwise follows the card (#745). What it lacks takes the card's
+ * sentence with it, which asks for nothing where only the photos' check is left
+ * (the maintainer, 28/12/2026).
  */
 export function GateCard({
   whenOpen,
@@ -24,7 +26,7 @@ export function GateCard({
   toProfile,
 }: {
   whenOpen?: ReactNode;
-  whenIncomplete?: ReactNode;
+  whenIncomplete?: (sentence: ReactNode) => ReactNode;
   /** The way to the profile, told whether it is drawn in the card or after it. */
   toProfile?: (inCard: boolean) => ReactNode;
 }) {
@@ -33,6 +35,7 @@ export function GateCard({
   const view = useGate();
   const gate = view.status === "ready" ? view.gate : null;
   const lacking = gate?.state === "incomplete";
+  const unfinished = <Text>{t("pond.gate.incomplete")}</Text>;
 
   return (
     <>
@@ -52,8 +55,7 @@ export function GateCard({
           )}
           {lacking && (
             <>
-              <Text>{t("pond.gate.incomplete")}</Text>
-              {whenIncomplete}
+              {whenIncomplete ? whenIncomplete(unfinished) : unfinished}
               {toProfile?.(true)}
             </>
           )}

@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useLocales } from "expo-localization";
 import * as SecureStore from "expo-secure-store";
@@ -104,7 +104,7 @@ const list = (n: number, maxPhotos = 3) => ({
   maxPhotos,
   tips: [],
 });
-/** Every photo approved: each one others see, so each but the first can be made the main one. */
+/** Every photo approved: each one others see, and can be hidden from them. */
 const approvedList = (n: number, maxPhotos = 3) => ({
   photos: Array.from({ length: n }, (_, i) => ({ ...photo(i + 1), state: "approved" })),
   maxPhotos,
@@ -158,7 +158,7 @@ beforeEach(async () => {
   router.push.mockReset();
   router.back.mockReset();
   setLocalCheck(null);
-  // Which tips were said for which main photo lives on the device (#297): each test starts with none said.
+  // Which tips were said for which first photo lives on the device (#297): each test starts with none said.
   store.delete("kuutti.preference.photoTipsSeen");
   // The photo descriptions setting too (#296): each test starts from the defaults.
   store.delete("kuutti.preference.photoDescriptions");
@@ -166,12 +166,13 @@ beforeEach(async () => {
 });
 
 describe("PhotosScreen", () => {
-  it("lists the photos as thumbs with their state, the main photo first, and every control labelled", async () => {
+  it("lists the photos as thumbs with their state, in the card's order, and every control labelled", async () => {
     const { calls } = fetchMock([answersList(list(2)), answersUrls]);
     await show(<PhotosScreen />);
     expect(await screen.findByRole("heading", { name: "Your photos" })).toBeTruthy();
-    expect(await screen.findByText("Main photo")).toBeTruthy();
-    expect(screen.getByText("In review")).toBeTruthy();
+    expect(await screen.findByText("In review")).toBeTruthy();
+    // No photo is called the main one (the maintainer, 28/12/2026): their order says it.
+    expect(screen.queryByText(/main photo/i)).toBeNull();
     // thumb for the grid; never card or full here (rules/mobile.md Images).
     await waitFor(() =>
       expect(calls.filter((c) => /\/thumb$/.test(new URL(c.url).pathname))).toHaveLength(2),
@@ -180,42 +181,21 @@ describe("PhotosScreen", () => {
 
     const found = pressables(screen.toJSON() as HostNode);
     expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
-    // The arrow back (#616). Each photo: open, caption (#296), remove. Plus add and done. The moves are the tiles' actions, not buttons (#179).
-    expect(found).toHaveLength(9);
+    // The arrow back (#616). Each photo: open, caption (#296), remove; the approved one's way out of sight.
+    // Plus add and done. The moves are the tiles' actions, not buttons (#179).
+    expect(found).toHaveLength(10);
     expect(screen.queryByRole("button", { name: "Move later" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Make main photo" })).toBeNull();
     const tiles = screen.getAllByRole("button", { name: /^Open photo/ });
     expect(tiles).toHaveLength(2);
     for (const each of tiles) {
       expect(each.props.accessibilityActions).toEqual([
         { name: "moveEarlier", label: "Move earlier" },
         { name: "moveLater", label: "Move later" },
-        { name: "makeMain", label: "Make main photo" },
       ]);
     }
   });
 
-  it("calls the first approved photo the main one, the one the card leads with, not one still in review (#239)", async () => {
-    fetchMock([
-      answersList({
-        photos: [
-          { ...photo(1), state: "queued" },
-          { ...photo(2), state: "approved" },
-          { ...photo(3), state: "approved" },
-        ],
-        maxPhotos: 3,
-        tips: [],
-      }),
-      answersUrls,
-    ]);
-    await show(<PhotosScreen />);
-    await screen.findByText("In review");
-    expect(
-      screen.getAllByText(/^(Main photo|In review)$/).map((node) => node.props.children),
-    ).toEqual(["In review", "Main photo"]);
-  });
-
-  it("marks a photo in review on the photo itself, hidden from a screen reader, which hears the words under it (#376)", async () => {
+  it("says on the photo itself that it is in review, in words a screen reader reads too, and nothing on the others (#376; the maintainer, 28/12/2026)", async () => {
     fetchMock([
       answersList({
         photos: [
@@ -234,19 +214,15 @@ describe("PhotosScreen", () => {
     expect(await screen.findAllByText("In review")).toHaveLength(2);
     expect(screen.queryByText("Waiting for review")).toBeNull();
     expect(screen.queryByText("Being reviewed")).toBeNull();
-    // The sign is on the two in review only, and a screen reader is not sent to it.
     for (const position of [1, 2]) {
-      const sign = screen.getByTestId(`photo-in-review-${position}`, {
-        includeHiddenElements: true,
-      });
-      expect(sign.props.importantForAccessibility).toBe("no-hide-descendants");
-      expect(sign.props.accessibilityElementsHidden).toBe(true);
-      expect(screen.queryByTestId(`photo-in-review-${position}`)).toBeNull();
+      const sign = screen.getByTestId(`photo-in-review-${position}`);
+      expect(within(sign).getByText("In review")).toBeTruthy();
+      // It stands over the photo, and a touch goes through it to the photo.
+      expect(sign.props.pointerEvents).toBe("none");
+      expect(within(slot(position)).getByTestId(`photo-in-review-${position}`)).toBeTruthy();
     }
     for (const position of [3, 4]) {
-      expect(
-        screen.queryByTestId(`photo-in-review-${position}`, { includeHiddenElements: true }),
-      ).toBeNull();
+      expect(screen.queryByTestId(`photo-in-review-${position}`)).toBeNull();
     }
     expect(pressables(screen.toJSON() as HostNode).flatMap((n) => a11yProblems(n))).toEqual([]);
   });
@@ -281,8 +257,8 @@ describe("PhotosScreen", () => {
     await show(<PhotosScreen />);
     expect(await screen.findByText(/A profile photo has to show you/)).toBeTruthy();
     expect(screen.queryByText("Not accepted")).toBeNull();
-    // Shown to nobody, so no main photo (#250).
-    expect(screen.queryByText("Main photo")).toBeNull();
+    // Shown to nobody, so there is nothing to hide.
+    expect(screen.queryByRole("button", { name: /^Hide photo/ })).toBeNull();
   });
 
   it("offers to ask a person to look at the check's rejection, and shows it queued again (#253)", async () => {
@@ -424,17 +400,17 @@ describe("PhotosScreen", () => {
   it("numbers no step, as onboarding's or on its own: the count was of the questions before the bank (#681)", async () => {
     fetchMock([answersList(list(2)), answersUrls]);
     await show(<PhotosScreen step={{ reading: false, onContinue: jest.fn() }} />);
-    expect(await screen.findByText("Main photo")).toBeTruthy();
+    expect(await screen.findByText("In review")).toBeTruthy();
     expect(screen.queryByText(/^Step /)).toBeNull();
     await show(<PhotosScreen />);
-    expect(await screen.findByText("Main photo")).toBeTruthy();
+    expect(await screen.findByText("In review")).toBeTruthy();
     expect(screen.queryByText(/^Step /)).toBeNull();
   });
 
   it("has its title and the arrow back pinned above the grid, and both the arrow and Done return to where the person came from (#616)", async () => {
     fetchMock([answersList(list(2)), answersUrls]);
     await show(<PhotosScreen />);
-    await screen.findByText("Main photo");
+    await screen.findByText("In review");
     expectPinnedHeader("Your photos", "Back to your profile");
     await press(screen.getByRole("button", { name: "Back to your profile" }));
     expect(router.back).toHaveBeenCalledTimes(1);
@@ -524,7 +500,7 @@ describe("PhotosScreen", () => {
     it("keeps its own title and Done where it is no step, with no line and no Continue", async () => {
       fetchMock([answersList(approvedList(2)), answersUrls]);
       await show(<PhotosScreen />);
-      await screen.findByText("Main photo");
+      await screen.findByRole("button", { name: "Open photo 2" });
       expect(screen.getByRole("heading", { name: "Your photos" })).toBeTruthy();
       expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
@@ -952,7 +928,7 @@ describe("PhotosScreen", () => {
       const said = queued();
       fetchMock([answersList(list(2)), answersUrls]);
       await show(<PhotosScreen />);
-      await screen.findByText("Main photo");
+      await screen.findByText("In review");
       fetchMock([answersList(list(3)), answersUrls]);
       await show(<PhotosScreen />);
       await screen.findByText("3 photos, at most 3");
@@ -1032,7 +1008,7 @@ describe("PhotosScreen", () => {
       setLocalCheck(async () => "refuse");
       await press(screen.getByRole("button", { name: "Add a photo" }));
       expect(await screen.findByText("This photo cannot be used.")).toBeTruthy();
-      await action(tile(2), "makeMain");
+      await action(tile(2), "moveEarlier");
       await waitFor(() => expect(orders).toHaveLength(1));
       expect(said).not.toHaveBeenCalled();
     });
@@ -1114,16 +1090,14 @@ describe("PhotosScreen", () => {
     it("says nothing under a photo that is through: silence is the word for it", async () => {
       fetchMock([answersList(approvedList(2)), answersUrls]);
       await show(<PhotosScreen />);
-      await screen.findByText("Main photo");
-      // The main photo's name, and nothing else of either's state.
-      const lines = drawn();
-      expect(lines.filter((line) => line === "Main photo")).toHaveLength(1);
-      expect(lines).toEqual([
+      await screen.findByRole("button", { name: "Open photo 2" });
+      expect(drawn()).toEqual([
         "Your photos",
         EXPLAIN,
-        "Main photo",
         "Add a caption",
+        "Hide",
         "Add a caption",
+        "Hide",
         "Add a photo",
         "Done",
       ]);
@@ -1258,7 +1232,7 @@ describe("PhotosScreen", () => {
     expect(
       screen.getByRole("button", { name: "Add a photo" }).props.accessibilityState?.disabled,
     ).toBe(true);
-    await action(tile(2), "makeMain");
+    await action(tile(2), "moveEarlier");
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
     // Nor does a tile lift while the screen is busy.
     await fireEvent(tile(2), "longPress");
@@ -1458,21 +1432,160 @@ describe("PhotosScreen", () => {
     expect(screen.getByText("Not accepted")).toBeTruthy();
   });
 
-  it("the actions make a photo the main one and move the last one a step towards the front; a name it does not know changes nothing", async () => {
+  it("the actions move a photo a step towards the front or the back; a name it does not know changes nothing", async () => {
     const orders: string[][] = [];
     fetchMock([answersList(approvedList(3)), answersUrls, ordering(orders)]);
     await show(<PhotosScreen />);
     await screen.findByText("3 photos, at most 3");
-    await action(tile(3), "makeMain");
-    await waitFor(() => expect(orders).toHaveLength(1));
-    // Photo 1 is the last tile now; its move earlier swaps it with photo 2.
     await action(tile(3), "moveEarlier");
+    await waitFor(() => expect(orders).toHaveLength(1));
+    // Photo 1 is still the first tile; its move later swaps it with photo 3.
+    await action(tile(1), "moveLater");
     await waitFor(() => expect(orders).toHaveLength(2));
-    await action(tile(1), "swapWithTheNeighbour");
+    await action(tile(1), "makeMain");
     expect(orders).toEqual([
+      [photo(1).id, photo(3).id, photo(2).id],
       [photo(3).id, photo(1).id, photo(2).id],
-      [photo(3).id, photo(2).id, photo(1).id],
     ]);
+  });
+
+  // The maintainer, 28/12/2026: "a person can hide approved photos, if they are
+  // unsure, this leaving at least 2 visible".
+  describe("hiding a photo", () => {
+    const hidden = (n: number, ...away: number[]) => ({
+      ...approvedList(n),
+      photos: approvedList(n).photos.map((each, index) => ({
+        ...each,
+        hidden: away.includes(index + 1),
+      })),
+    });
+    /** The API's answer to a press, by the photo and what is asked. */
+    const hiding = (answer: (id: string, hide: boolean) => Response) => (req: Request) => {
+      const [, id] = /^\/photos\/([^/]+)\/hidden$/.exec(new URL(req.url).pathname) ?? [];
+      return id && req.method === "PUT"
+        ? req.json().then((body: { hidden: boolean }) => answer(id, body.hidden))
+        : null;
+    };
+    const button = (name: string) => screen.getByRole("button", { name });
+    const KEEPS = "Two photos need to stay visible. Add another before you hide this one.";
+
+    it("takes an approved photo out of others' sight and brings it back, the word for it on the photo", async () => {
+      const asked: [string, boolean][] = [];
+      fetchMock([
+        answersList(hidden(3)),
+        answersUrls,
+        hiding((id, hide) => {
+          asked.push([id, hide]);
+          return json(hidden(3, ...(hide ? [2] : [])));
+        }),
+      ]);
+      await show(<PhotosScreen />);
+      await press(button("Hide photo 2"));
+      expect(asked).toEqual([[photo(2).id, true]]);
+      expect(within(screen.getByTestId("photo-hidden-2")).getByText("Hidden")).toBeTruthy();
+      // It keeps its place, and the others say nothing of it.
+      expect(screen.queryByTestId("photo-hidden-1")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Hide photo 2" })).toBeNull();
+      expect(button("Show photo 2").props.accessibilityState?.disabled).toBe(false);
+      expect(pressables(screen.toJSON() as HostNode).flatMap((n) => a11yProblems(n))).toEqual([]);
+      await press(button("Show photo 2"));
+      expect(asked).toEqual([
+        [photo(2).id, true],
+        [photo(2).id, false],
+      ]);
+      expect(screen.queryByText("Hidden")).toBeNull();
+      expect(button("Hide photo 2")).toBeTruthy();
+    });
+
+    it("offers it for the approved ones alone: the others nobody sees yet, or ever", async () => {
+      fetchMock([
+        answersList({
+          photos: [
+            photo(1),
+            photo(2),
+            { ...photo(3), state: "queued" },
+            { ...photo(4), state: "rejected", rejectionReason: "no_person" },
+          ],
+          maxPhotos: 6,
+          tips: [],
+        }),
+        answersUrls,
+      ]);
+      await show(<PhotosScreen />);
+      expect(
+        screen
+          .getAllByRole("button", { name: /^(Hide|Show) photo/ })
+          .map((each) => each.props.accessibilityLabel),
+      ).toEqual(["Hide photo 1"]);
+    });
+
+    it.each([
+      ["en-US", "Hide photo 2", KEEPS],
+      [
+        "fi-FI",
+        "Piilota kuva 2",
+        "Vähintään kahden kuvan on oltava näkyvissä. Lisää uusi kuva ennen kuin piilotat tämän.",
+      ],
+      [
+        "sv-FI",
+        "Dölj foto 2",
+        "Minst två foton måste synas. Lägg till ett nytt innan du döljer det här.",
+      ],
+    ])("says in %s, under the photo asked about, that two stay", async (tag, name, words) => {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+      try {
+        fetchMock([
+          answersList(hidden(2)),
+          answersUrls,
+          hiding(() =>
+            json({ error: { code: "photo_not_hideable", message: "x", requestId: "r" } }, 409),
+          ),
+        ]);
+        await show(<PhotosScreen />);
+        await press(button(name));
+        // Under that photo and nowhere else: no card at the top, nothing to dismiss.
+        expect(screen.getAllByText(words)).toHaveLength(1);
+        expect(within(slot(2)).getByText(words)).toBeTruthy();
+        expect(screen.queryByTestId("photo-hidden-2")).toBeNull();
+        expect(button(name).props.accessibilityState?.disabled).toBe(false);
+      } finally {
+        (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+      }
+    });
+
+    it("says another failure at the top, as any other", async () => {
+      fetchMock([
+        answersList(hidden(3)),
+        answersUrls,
+        hiding(() =>
+          json({ error: { code: "internal_error", message: "x", requestId: "r" } }, 500),
+        ),
+      ]);
+      await show(<PhotosScreen />);
+      await press(button("Hide photo 2"));
+      expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy();
+      expect(within(slot(2)).queryByText("That didn’t work. Try again.")).toBeNull();
+      expect(screen.queryByText(KEEPS)).toBeNull();
+    });
+
+    it("does not count towards the two of onboarding's step", async () => {
+      const step = { reading: false, onContinue: jest.fn() };
+      fetchMock([answersList(hidden(3, 1)), answersUrls]);
+      await show(<PhotosScreen step={step} />);
+      expect(button("Continue").props.accessibilityState?.disabled).toBe(false);
+      fetchMock([answersList(hidden(3, 1, 2)), answersUrls]);
+      await show(<PhotosScreen step={step} />);
+      expect(button("Continue").props.accessibilityState?.disabled).toBe(true);
+    });
+
+    it("reads a tip about the first photo for the first one others see", async () => {
+      fetchMock([answersList({ ...hidden(3, 1), tips: ["fish"] }), answersUrls]);
+      await show(<PhotosScreen />);
+      expect(screen.getByText(/A fish in the first photo is a classic/)).toBeTruthy();
+      expect(JSON.parse(store.get("kuutti.preference.photoTipsSeen") ?? "null")).toMatchObject({
+        firstId: photo(2).id,
+      });
+    });
   });
 
   it("shows one tip at a time by the photos; a dismissed one gives way to the next and is not said again (#287, #297)", async () => {
@@ -1509,11 +1622,11 @@ describe("PhotosScreen", () => {
   it("says the plain fish tip when the API names no fish, and nothing with no tip", async () => {
     fetchMock([answersList({ ...approvedList(1), tips: ["fish"] }), answersUrls]);
     await show(<PhotosScreen />);
-    expect(await screen.findByText(/A fish in the main photo is a classic/)).toBeTruthy();
+    expect(await screen.findByText(/A fish in the first photo is a classic/)).toBeTruthy();
     expect(screen.queryByText(/Is that/)).toBeNull();
     fetchMock([answersList(approvedList(1)), answersUrls]);
     await show(<PhotosScreen />);
-    expect(await screen.findByText("Main photo")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Open photo 1" })).toBeTruthy();
     expect(screen.queryByText("A tip for your photos")).toBeNull();
   });
 
@@ -1565,7 +1678,7 @@ describe("PhotosScreen", () => {
       return find(screen.toJSON() as HostNode)?.props.scrollEnabled;
     };
 
-    it("a tile dragged to the first slot becomes the main photo, and the order is saved once, on drop", async () => {
+    it("a tile dragged to the first slot stands first, and the order is saved once, on drop", async () => {
       const { orders } = grid();
       await shown();
       await layOut(1, 2, 3);
@@ -1585,7 +1698,6 @@ describe("PhotosScreen", () => {
       expect(orders).toEqual([[photo(3).id, photo(1).id, photo(2).id]]);
       expect(lifted(3)).toBe(false);
       expect(scrollEnabled()).toBe(true);
-      expect(screen.getAllByText("Main photo")).toHaveLength(1);
     });
 
     it("keeps the last tile crossed when the finger rests in a gap, and saves that", async () => {
@@ -1721,7 +1833,7 @@ describe("PhotosScreen", () => {
 });
 
 // The photo step as the wireframe draws it (27/12/2026): the photos as tiles in
-// the ink's outline, the main photo's word a tag on it, Add a photo a white
+// the ink's outline, what stands with a photo a tag on it, Add a photo a white
 // button under them and Continue at the foot.
 describe("how the photo step is drawn", () => {
   /** Whether any drawing under a node is one a screen reader would reach. */
@@ -1741,17 +1853,19 @@ describe("how the photo step is drawn", () => {
   it("says the step's words in their order, every control labelled, and none of its drawings", async () => {
     fetchMock([answersList(list(2)), answersUrls]);
     await show(<PhotosScreen step={{ reading: false, onContinue: jest.fn() }} />);
-    expect(await screen.findByText("Main photo")).toBeTruthy();
+    expect(await screen.findByText("In review")).toBeTruthy();
     await waitFor(() =>
       expect(
         String(screen.getAllByRole("button", { name: /^Open photo/ })[0]?.props.className),
       ).toMatch(/\brounded-\[12px\]/),
     );
-    expect(drawn().filter((each) => each !== "Main photo" && each !== "In review")).toEqual([
+    expect(drawn()).toEqual([
       "Two photos of you",
       "A photo that shows your face helps people notice your profile.",
       "Hold a photo and drag it to change the order. A new photo is checked before anyone else sees it.",
       "Add a caption",
+      "Hide",
+      "In review",
       "Add a caption",
       "Add a photo",
       "Continue",
@@ -1765,14 +1879,5 @@ describe("how the photo step is drawn", () => {
     expect(pressables(screen.toJSON() as HostNode).flatMap((node) => a11yProblems(node))).toEqual(
       [],
     );
-  });
-
-  it("still names the main photo in words, the first approved one", async () => {
-    fetchMock([answersList(list(2)), answersUrls]);
-    await show(<PhotosScreen />);
-    expect(await screen.findByText("Main photo")).toBeTruthy();
-    expect(
-      screen.getAllByText(/^(Main photo|In review)$/).map((node) => node.props.children),
-    ).toEqual(["Main photo", "In review"]);
   });
 });

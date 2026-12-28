@@ -82,7 +82,7 @@ export type CastPerson = {
   hobbies: NonNullable<ProfileFields["hobbies"]>;
   pets: NonNullable<ProfileFields["pets"]>;
   bio: string;
-  /** Three, as many as a profile holds: the card puts each after a photo. */
+  /** Three, as many as a profile needs: the card puts each after a photo. */
   prompts: readonly PromptAnswer[];
   about: CastAbout;
 };
@@ -2270,7 +2270,6 @@ export function castPeople(keep: (postalCode: string) => string | null): Synthet
       profile: {
         displayName: person.name,
         bio: person.bio,
-        bioPreset: null,
         fields: {
           intent: person.answers.intent,
           languages: LANGUAGES[person.locale],

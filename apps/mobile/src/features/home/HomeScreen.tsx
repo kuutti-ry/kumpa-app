@@ -94,7 +94,7 @@ export function HomeScreen() {
                   <PushOffer />
                 </>
               }
-              whenIncomplete={<MissingFromProfile />}
+              whenIncomplete={(sentence) => <MissingFromProfile>{sentence}</MissingFromProfile>}
               toProfile={(inCard) => (
                 <Button
                   variant={inCard ? "default" : "outline"}

@@ -77,8 +77,8 @@ export async function starPlace(
 
 /**
  * The Later list (ADR-064 §6), one statement that names the person (rule 6): the
- * latest star first and in no other order, each with a name, an age, and the main
- * one of the approved photos the person was shown, since a photo never shown has no
+ * latest star first and in no other order, each with a name, an age, and the first
+ * of the approved photos the person was shown and still may see, since a photo never shown has no
  * `card_shown` row and goes nowhere (ADR-008 §3), its blurhash included.
  */
 export async function starredPeople(
@@ -102,6 +102,7 @@ export async function starredPeople(
        LEFT JOIN LATERAL (
          SELECT p.id, p.blurhash FROM photo p
           WHERE p.account_id = s.candidate_id AND p.purpose = 'profile' AND p.state = 'approved'
+            AND NOT p.hidden
             AND EXISTS (SELECT 1 FROM card_shown c WHERE c.account_id = s.account_id AND c.photo_id = p.id)
           ORDER BY p.position, p.id LIMIT 1) ph ON true
       WHERE s.account_id = $1

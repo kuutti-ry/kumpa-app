@@ -1728,6 +1728,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/photos/{id}/hidden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Hide a photo, or show it again
+         * @description An approved photo its owner is unsure of: hidden, nobody else sees it, on a card, in a conversation or by a URL, and it counts for nothing. Two approved photos stay in sight, so hiding one below that is refused; showing one again always works.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["PhotoId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PhotoHiddenRequest"];
+                };
+            };
+            responses: {
+                /** @description The photos, with the advisory tips that apply to them now that the first photo others see may have changed. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PhotoList"];
+                    };
+                };
+                /** @description Validation failed. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description unauthenticated, session_expired or session_revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not a photo of this account. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description photo_not_hideable: not approved, or fewer than two others would stay in sight. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/photos/order": {
         parameters: {
             query?: never;
@@ -1738,7 +1819,7 @@ export interface paths {
         get?: never;
         /**
          * Set the order of the photos
-         * @description Every photo of the account exactly once, first to last. The main photo is the first approved one in this order (ADR-009 §4).
+         * @description Every photo of the account exactly once, first to last: the order others see them in (ADR-009 §4).
          */
         put: {
             parameters: {
@@ -1753,7 +1834,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The photos in the new order, with the advisory tips that apply to them now that the main photo may have changed, highest priority first (the app shows one at a time), and the fish the fish tip names, or null. */
+                /** @description The photos in the new order, with the advisory tips that apply to them now that the first photo may have changed, highest priority first (the app shows one at a time), and the fish the fish tip names, or null. */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -3768,7 +3849,7 @@ export interface paths {
         };
         /**
          * The caller's conversations
-         * @description Open conversations, then the archived and the closed ones, each newest first by the last message the caller may read, else by the opening. Each with the counterpart (name, age and the main photo's thumb, signed for fifteen minutes and logged as a fetch; or deleted), the last message's first characters and the unread count. With thumbs=false, no thumb is signed.
+         * @description Open conversations, then the archived and the closed ones, each newest first by the last message the caller may read, else by the opening. Each with the counterpart (name, age and the first photo's thumb, signed for fifteen minutes and logged as a fetch; or deleted), the last message's first characters and the unread count. With thumbs=false, no thumb is signed.
          */
         get: {
             parameters: {
@@ -6889,7 +6970,7 @@ export interface paths {
         get?: never;
         /**
          * Like, pass or skip a card
-         * @description Recorded, or replacing the day's earlier decision on the card; the same decision again writes nothing. A day that has ended answers day_ended. A skip moves on, spends nothing and answers no like; the card returns another day. A like counts against the day's matching_config like_budget_balanced, a like back on a liked_you or fish card too; a pass or a skip never does. A new like or fish answers your_turn_limit with matching_config your_turn_limit conversations waiting on the caller, and not_found where either side's filters no longer let the two meet. A like of somebody whose like of the caller stands is a match: the answer names its conversation, and that like is final. A fish is a like with a mark, matching_config fish_budget of them in each fish_window_days counted from a Monday, the calendar week; on a liked_you or fish card it is a like. Past the fish's budget, a fish invitations earned the caller is used by itself, left out of the count after, and given back when the decision changes the same day. The answer's fishToSend, likesLeft and yourTurn are the queue's after this decision. A body with later: true asks the answer for later as well, where a skip left the person on the caller's Later list, null for any other decision; without it the answer has no such key, which is the answer an app built before the Later list reads. A like or a fish may name one part of the card (anchor): a photo on it, a prompt its person answered, the bio or its ready line, or one of its shared items, checked against the card built for that place as it stands; the same part again is the same decision, another part or none a revision, and a like that made a match keeps its part. The person liked reads it on the liker's card, and a match carries both parts to the conversation. A pass or a skip names none.
+         * @description Recorded, or replacing the day's earlier decision on the card; the same decision again writes nothing. A day that has ended answers day_ended. A skip moves on, spends nothing and answers no like; the card returns another day. A like counts against the day's matching_config like_budget_balanced, a like back on a liked_you or fish card too; a pass or a skip never does. A new like or fish answers your_turn_limit with matching_config your_turn_limit conversations waiting on the caller, and not_found where either side's filters no longer let the two meet. A like of somebody whose like of the caller stands is a match: the answer names its conversation, and that like is final. A fish is a like with a mark, matching_config fish_budget of them in each fish_window_days counted from a Monday, the calendar week; on a liked_you or fish card it is a like. Past the fish's budget, a fish invitations earned the caller is used by itself, left out of the count after, and given back when the decision changes the same day. The answer's fishToSend, likesLeft and yourTurn are the queue's after this decision. A body with later: true asks the answer for later as well, where a skip left the person on the caller's Later list, null for any other decision; without it the answer has no such key, which is the answer an app built before the Later list reads. A like or a fish may name one part of the card (anchor): a photo on it, a prompt its person answered, the bio, or one of its shared items, checked against the card built for that place as it stands; the same part again is the same decision, another part or none a revision, and a like that made a match keeps its part. The person liked reads it on the liker's card, and a match carries both parts to the conversation. A pass or a skip names none.
          */
         put: {
             parameters: {
@@ -7208,7 +7289,7 @@ export interface paths {
         };
         /**
          * The people the caller saved for later
-         * @description Those who may be shown now, the latest star first and in no other order: both people's filters, the accounts' state and the inbox stop are asked on every read, and whoever does not pass is left out with no word why. Each with a name, an age and the main one of the photos the caller was shown, whose thumb is asked for as any photo's. It serves no card and signs no photo.
+         * @description Those who may be shown now, the latest star first and in no other order: both people's filters, the accounts' state and the inbox stop are asked on every read, and whoever does not pass is left out with no word why. Each with a name, an age and the first of the photos the caller was shown, whose thumb is asked for as any photo's. It serves no card and signs no photo.
          */
         get: {
             parameters: {
@@ -7751,7 +7832,6 @@ export interface components {
         ProfileDocument: {
             displayName: string;
             bio: string | null;
-            bioPreset: components["schemas"]["BioPreset"];
             fields: components["schemas"]["ProfileFields"];
             prompts: components["schemas"]["PromptAnswer"][];
             /** @default [] */
@@ -7764,8 +7844,6 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         } | null;
-        /** @enum {string|null} */
-        BioPreset: "lazy_nice_fellow" | "ask_me_instead" | "photos_speak" | null;
         ProfileFields: {
             /** @enum {string} */
             intent?: "long_term" | "casual" | "open_to_either" | "dance_partner";
@@ -7793,10 +7871,10 @@ export interface components {
             exercise?: "never" | "sometimes" | "weekly" | "daily";
             pets?: ("dog" | "cat" | "other" | "none" | "allergic")[];
             status?: ("student" | "at_work" | "entrepreneur" | "between_jobs" | "retired")[];
-            field?: ("tech" | "engineering" | "business" | "arts" | "science" | "health" | "education" | "law" | "social" | "trades" | "service" | "public_sector" | "transport" | "agriculture" | "media" | "sports" | "other")[];
+            field?: ("health" | "service" | "trades" | "business" | "education" | "engineering" | "transport" | "public_sector" | "tech" | "law" | "agriculture" | "media" | "arts" | "sports" | "science" | "social" | "other")[];
             hideFromField?: boolean;
             occupationTitle?: string;
-            university?: ("helsinki" | "aalto" | "hanken" | "uniarts" | "metropolia" | "haaga_helia" | "laurea" | "arcada" | "diak" | "humak" | "uef" | "jyu" | "ulapland" | "lut" | "oulu" | "tuni" | "utu" | "uwasa" | "abo" | "centria" | "hamk" | "jamk" | "xamk" | "kamk" | "karelia" | "lab" | "lapin_amk" | "oamk" | "samk" | "savonia" | "seamk" | "tamk" | "turku_amk" | "vamk" | "novia" | "abroad")[];
+            university?: ("helsinki" | "tuni" | "aalto" | "metropolia" | "utu" | "uef" | "jyu" | "oulu" | "turku_amk" | "xamk" | "tamk" | "laurea" | "lab" | "haaga_helia" | "hamk" | "oamk" | "savonia" | "jamk" | "lut" | "samk" | "uwasa" | "lapin_amk" | "seamk" | "abo" | "novia" | "karelia" | "ulapland" | "centria" | "vamk" | "kamk" | "diak" | "hanken" | "arcada" | "humak" | "uniarts" | "abroad")[];
             guild?: ("helsinki_teologian_ylioppilaiden_tiedekuntayhdistys" | "helsinki_mythos" | "helsinki_orbis" | "helsinki_juristklubben_codex" | "helsinki_justus" | "helsinki_pykala" | "helsinki_foni" | "helsinki_ganglion" | "helsinki_hammaslaaketieteen_kandidaattiseura" | "helsinki_impactus" | "helsinki_kompleksi" | "helsinki_laaketieteen_kandidaattiseura" | "helsinki_medicinarklubben_thorax" | "helsinki_remedium_progressis" | "helsinki_synergia" | "helsinki_humanisticum" | "helsinki_aistimus" | "helsinki_aksentti" | "helsinki_aspekti" | "helsinki_bouffe" | "helsinki_dilemma" | "helsinki_eidos" | "helsinki_fibula" | "helsinki_historicus" | "helsinki_karavaani" | "helsinki_katharsis" | "helsinki_konteksti" | "helsinki_kouki" | "helsinki_kronos" | "helsinki_leffaryhma" | "helsinki_lycksalighetens_o" | "helsinki_lahi_idan_opiskelijat" | "helsinki_mesta" | "helsinki_nefa_helsinki" | "helsinki_origo_hy" | "helsinki_putkinotko" | "helsinki_repliikki" | "helsinki_rupla" | "helsinki_saga" | "helsinki_sasha" | "helsinki_setenta" | "helsinki_siula" | "helsinki_sub" | "helsinki_symposion" | "helsinki_synkooppi" | "helsinki_umlaut" | "helsinki_vastakarva" | "helsinki_matlu" | "helsinki_helsingin_yliopiston_kemistit" | "helsinki_integralis" | "helsinki_limes" | "helsinki_maantieteen_opiskelijat" | "helsinki_matrix" | "helsinki_meridiaani" | "helsinki_moodi" | "helsinki_resonanssi" | "helsinki_spektrum" | "helsinki_synop" | "helsinki_tko_aly" | "helsinki_vasara" | "helsinki_yliopiston_farmasiakunta" | "helsinki_biosfaari" | "helsinki_helix" | "helsinki_myy" | "helsinki_svenska_naturvetarklubben" | "helsinki_symbioosi" | "helsinki_condus" | "helsinki_aikuiskasvatuksen_kilta" | "helsinki_didacta" | "helsinki_ebe" | "helsinki_erikeepperi" | "helsinki_finlands_svenska_lararstuderande_forening" | "helsinki_helsingin_aineenopettajiksi_opiskelevat" | "helsinki_kopeda" | "helsinki_kasitys" | "helsinki_one_step_ahead" | "helsinki_peduca" | "helsinki_phenomena" | "helsinki_kannunvalajat" | "helsinki_cissi" | "helsinki_desistanssi" | "helsinki_ktto" | "helsinki_keho" | "helsinki_konstruktio" | "helsinki_kontakti" | "helsinki_kumous" | "helsinki_media" | "helsinki_polho" | "helsinki_status" | "helsinki_stigma" | "helsinki_stydi" | "helsinki_taso" | "helsinki_valta" | "helsinki_voo" | "helsinki_vaki" | "helsinki_mmyl" | "helsinki_agro_forst" | "helsinki_akateeminen_karjakerho" | "helsinki_akateemiset_kasvintuottajat" | "helsinki_lipidi" | "helsinki_markkina_agraarit" | "helsinki_metsaylioppilaat" | "helsinki_sampsa" | "helsinki_tekniikka_agraarit" | "helsinki_veke" | "helsinki_viikin_taloustieteilijat" | "helsinki_viri_lactis" | "helsinki_vuorovaikeutus" | "helsinki_elainlaaketieteen_kandidaattiyhdistys" | "helsinki_studorg" | "helsinki_habitus" | "helsinki_journalistforeningen" | "helsinki_konsensus" | "helsinki_octavia" | "helsinki_statsvett" | "helsinki_other" | "aalto_accounting" | "aalto_business_law" | "aalto_business_technology" | "aalto_economics" | "aalto_finance" | "aalto_management" | "aalto_marketing_society" | "aalto_arkkitehtikilta" | "aalto_ky" | "aalto_automaatio_ja_systeemitekniikan_kilta" | "aalto_inkubio" | "aalto_cems_club_helsinki" | "aalto_crust" | "aalto_dada" | "aalto_data_guild" | "aalto_klaffi" | "aalto_fyysikkokilta" | "aalto_grrr" | "aalto_idbm_klubi" | "aalto_athene" | "aalto_kemistikilta" | "aalto_koneinsinoorikilta" | "aalto_kooma" | "aalto_maanmittarikilta" | "aalto_nuoret_designerit" | "aalto_probba" | "aalto_prosessiteekkarit" | "aalto_puunjalostajakilta" | "aalto_rakennusinsinoorikilta" | "aalto_sahkoinsinoorikilta" | "aalto_tokyo" | "aalto_teknologforeningen" | "aalto_tietokilta" | "aalto_prodeko" | "aalto_vuorimieskilta" | "aalto_other" | "hanken_shs" | "hanken_other" | "uniarts_kuva_jaosto" | "uniarts_siba_jaosto" | "uniarts_teak_jaosto" | "uniarts_kamus" | "uniarts_kimu" | "uniarts_kukko" | "uniarts_kumulaatio" | "uniarts_maine" | "uniarts_sakko" | "uniarts_sima" | "uniarts_unisono" | "uniarts_vasy" | "uniarts_other" | "metropolia_aok" | "metropolia_demoni" | "metropolia_esn" | "metropolia_gooni" | "metropolia_hto" | "metropolia_kama" | "metropolia_me_bien" | "metropolia_myro" | "metropolia_mystery" | "metropolia_peritia_vestio" | "metropolia_rak" | "metropolia_talo" | "metropolia_trombi" | "metropolia_txo" | "metropolia_uio" | "metropolia_other" | "haaga_helia_helga" | "haaga_helia_other" | "laurea_lare" | "laurea_lato" | "laurea_laso" | "laurea_jenkins" | "laurea_other" | "arcada_ask" | "arcada_other" | "diak_odiako" | "diak_other" | "humak_humako" | "humak_other")[];
             politics?: ("kesk" | "kok" | "kd" | "liik" | "ps" | "pp" | "rkp" | "sdp" | "vas" | "vihr" | "none_of_them")[];
             /** @enum {string} */
@@ -7809,7 +7887,7 @@ export interface components {
             answer: string;
         };
         /** @enum {string} */
-        PromptKey: "sunday" | "proud_of" | "argue_about" | "unpopular_opinion" | "teach_me" | "first_date" | "never_again" | "overrated" | "hidden_talent" | "last_laugh" | "three_things" | "ask_me";
+        PromptKey: "sunday" | "proud_of" | "argue_about" | "unpopular_opinion" | "teach_me" | "first_date" | "never_again" | "overrated" | "hidden_talent" | "last_laugh" | "three_things" | "ask_me" | "mornings" | "bad_day" | "cancelled_plans" | "rainy_day" | "no_shame" | "odd_habit" | "fridge" | "late_snack" | "signature_dish" | "pizza" | "cook_for_you" | "best_lunch" | "ice_cream" | "midsummer" | "sauna_rules" | "november" | "first_snow" | "summer_day" | "forest" | "cabin" | "home_town" | "show_you" | "home_word" | "as_a_child" | "smell" | "at_school" | "summer_job" | "learned_late" | "family_story" | "childrens_show" | "style_mistake" | "karaoke" | "film_again" | "book" | "headphones" | "game" | "learning_now" | "year_off" | "rabbit_hole" | "fact" | "can_fix" | "friends_ask" | "collect" | "made_by_hand" | "leave_tomorrow" | "trip_went_wrong" | "never_travel_without" | "train_ride" | "look_up_to" | "friends_say" | "matters_most" | "advice" | "changed_mind" | "bravest" | "get_along" | "kindest" | "feel_at_home" | "moved_me" | "when_wrong" | "together" | "looking_for" | "good_sign" | "show_i_care" | "write_if" | "free_date" | "meet_again" | "fall_for" | "ordinary_tuesday" | "question_for_you" | "two_truths" | "convince_me" | "too_seriously" | "time_machine" | "dinner_with" | "boat_name" | "memoirs" | "laugh_now" | "favourite_word" | "joke" | "underrated" | "annoys_me" | "phone_away" | "houseplants" | "animal_in_my_life" | "shout_at_tv" | "ten_years" | "never_but" | "bus_seat";
         /** @enum {string} */
         HiddenField: "intent" | "identityLabel" | "monogamy" | "hasKids" | "wantsKids" | "smoking" | "nicotine" | "languages" | "hobbies" | "height" | "exercise" | "pets" | "status" | "field" | "occupationTitle" | "university" | "guild" | "politics" | "religion" | "zodiac";
         ExportedPhoto: {
@@ -7828,8 +7906,13 @@ export interface components {
             rejectionReason: "nudity" | "no_person" | "several_people" | "minor" | "violence" | "contact_details" | "other" | "not_reviewed" | null;
             /** @description The check rejected it and the owner may ask a person to look, once (POST /photos/{id}/appeal); never after sure nudity or a person's decision. */
             appealable: boolean;
-            /** @description 0 is first in the owner's order; the main photo is the first approved one (ADR-009 §4). */
+            /** @description 0 is first in the owner's order, which is the order others see them in. */
             position: number;
+            /**
+             * @description The owner keeps an approved photo back: nobody else sees it, and it counts for nothing (PUT /photos/{id}/hidden). False when absent, so an app that is newer than its API still reads the answer.
+             * @default false
+             */
+            hidden: boolean;
             /** Format: date-time */
             createdAt: string;
             /**
@@ -8463,8 +8546,13 @@ export interface components {
             rejectionReason: "nudity" | "no_person" | "several_people" | "minor" | "violence" | "contact_details" | "other" | "not_reviewed" | null;
             /** @description The check rejected it and the owner may ask a person to look, once (POST /photos/{id}/appeal); never after sure nudity or a person's decision. */
             appealable: boolean;
-            /** @description 0 is first in the owner's order; the main photo is the first approved one (ADR-009 §4). */
+            /** @description 0 is first in the owner's order, which is the order others see them in. */
             position: number;
+            /**
+             * @description The owner keeps an approved photo back: nobody else sees it, and it counts for nothing (PUT /photos/{id}/hidden). False when absent, so an app that is newer than its API still reads the answer.
+             * @default false
+             */
+            hidden: boolean;
             /** Format: date-time */
             createdAt: string;
             /**
@@ -8515,6 +8603,9 @@ export interface components {
         };
         /** @enum {string|null} */
         PhotoCaption: "recent" | "old_favourite" | "found_again" | "friends_chose" | "someone_else_took" | "everyday_me" | "in_my_element" | "favourite_place" | "travelling" | "summer_day" | "winter_day" | "four_legged" | "at_work" | "my_hobby" | "proud_of" | "ask_me" | null;
+        PhotoHiddenRequest: {
+            hidden: boolean;
+        };
         PhotoOrderRequest: {
             order: components["schemas"]["PhotoId"][];
         };
@@ -8581,7 +8672,7 @@ export interface components {
             missing: components["schemas"]["CompletenessItem"][];
         };
         /** @enum {string} */
-        CompletenessItem: "display_name" | "photos" | "seeks" | "age_window";
+        CompletenessItem: "display_name" | "height" | "education" | "languages" | "seeks" | "age_window" | "photos" | "prompts";
         HomeSummary: {
             town: components["schemas"]["PlaceName"];
             area: components["schemas"]["PlaceName"] & unknown;
@@ -8594,7 +8685,6 @@ export interface components {
         ProfileUpdate: {
             displayName: string;
             bio: string | null;
-            bioPreset: components["schemas"]["BioPreset"];
             fields: components["schemas"]["ProfileFields"];
             prompts: components["schemas"]["PromptAnswer"][];
             hiddenFields?: components["schemas"]["HiddenField"][];
@@ -8617,7 +8707,6 @@ export interface components {
             photos: components["schemas"]["CardPhoto"][];
             fields: components["schemas"]["ProfileFields"];
             bio: string | null;
-            bioPreset: components["schemas"]["BioPreset"];
             prompts: components["schemas"]["PromptAnswer"][];
             shared: {
                 hobbies: string[];
@@ -8661,7 +8750,7 @@ export interface components {
             special_category: string;
         };
         /** @enum {string} */
-        OnboardingStep: "name" | "gender" | "seeks" | "age_window" | "intent" | "home" | "photos" | "terms" | "privacy";
+        OnboardingStep: "name" | "gender" | "height" | "home" | "education" | "languages" | "seeks" | "age_window" | "intent" | "photos" | "prompts" | "terms" | "privacy";
         GenderUpdate: {
             gender: components["schemas"]["Gender"];
         };
@@ -9286,7 +9375,6 @@ export interface components {
             profile: {
                 displayName: string;
                 bio: string | null;
-                bioPreset: components["schemas"]["BioPreset"];
                 prompts: components["schemas"]["PromptAnswer"][];
                 fields: components["schemas"]["ProfileFields"];
             } | null;
@@ -9306,6 +9394,7 @@ export interface components {
             id: string;
             /** @enum {string} */
             state: "pending" | "queued" | "approved" | "rejected";
+            hidden: boolean;
             rejectionReason: string | null;
             appealable: boolean;
             /** Format: date-time */

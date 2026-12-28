@@ -35,7 +35,7 @@ export function InvitationStep({
       explain={reward.friendFish > 0 ? t("invite.redeem.earns", rewardParams(reward)) : undefined}
       foot={
         redeemed ? (
-          <StepFoot wide onward={{ label: t("onboarding.continue"), onPress: leave }} />
+          <StepFoot onward={{ label: t("onboarding.continue"), onPress: leave }} />
         ) : (
           <StepFoot onward={onward} others={[{ label: t("invite.step.skip"), onPress: leave }]} />
         )

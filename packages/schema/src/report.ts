@@ -204,8 +204,8 @@ export type ReportActable = z.infer<typeof ReportActable>;
 /**
  * The photo a card's report points at (#476), as the panel shows it: removed
  * once its owner deleted it; otherwise its id and state for a take-down beside
- * it (#477), and how many approved profile photos its owner has now, so the
- * take-down's step can say what follows. The picture itself is fetched on
+ * it (#477), and how many approved profile photos its owner has in sight now,
+ * itself among them, so the take-down's step can say what follows. The picture itself is fetched on
  * request (`GET /admin/reports/{id}/photo`, an audit row about the report).
  */
 export const ReportPointedPhoto = z

@@ -25,6 +25,7 @@ const photo = (n: number) => ({
   caption: null,
   description: null,
   position: n - 1,
+  hidden: false,
   createdAt: "2026-09-25T12:00:00.000Z",
 });
 const list = (...ns: number[]) => ({
@@ -736,19 +737,6 @@ describe("usePhotos: the order", () => {
     expect(result.current.list).toEqual(list(1, 2));
   });
 
-  it("makes another photo the main one, and does nothing for the main one or an unknown one", async () => {
-    const seen = serve(
-      listing(() => json(list(1, 2, 3))),
-      ordered,
-    );
-    const { result } = await ready();
-    await act(async () => result.current.makeMain(photo(1).id));
-    await act(async () => result.current.makeMain(photo(9).id));
-    expect(writes(seen)).toHaveLength(0);
-    await act(async () => result.current.makeMain(photo(3).id));
-    expect(ids(result.current)?.map(([id]) => id)).toEqual([photo(3).id, photo(1).id, photo(2).id]);
-  });
-
   it("places a photo at a position; nothing for a position past either end, a photo it does not have, or its own place", async () => {
     const seen = serve(
       listing(() => json(list(1, 2, 3))),
@@ -770,7 +758,7 @@ describe("usePhotos: the order", () => {
       (r) => (r.method === "PUT" ? refusal("photo_order_invalid", 422) : null),
     );
     const { result } = await ready();
-    await act(async () => result.current.makeMain(photo(2).id));
+    await act(async () => result.current.moveTo(1, 0));
     expect(result.current.notice).toEqual({ kind: "error", code: "photo_order_invalid" });
     expect(result.current.list).toEqual(list(1, 2));
     expect(seen.filter(isList)).toHaveLength(2);
@@ -784,8 +772,103 @@ describe("usePhotos: the order", () => {
     );
     const { result } = await ready();
     await act(async () => result.current.move(photo(1).id, 1));
-    await act(async () => result.current.makeMain(photo(2).id));
+    await act(async () => result.current.moveTo(1, 0));
     expect(writes(seen)).toHaveLength(0);
+  });
+});
+
+// The maintainer, 28/12/2026: a person can hide a photo they are unsure of,
+// while two stay in sight. The API holds the two; its answer is the list.
+describe("usePhotos: a photo out of others' sight and back", () => {
+  const PATH = `/photos/${photo(2).id}/hidden`;
+  const hiding = (answer: (hidden: boolean) => Response | Promise<Response>) => (r: Request) =>
+    r.method === "PUT" && new URL(r.url).pathname === PATH
+      ? r.json().then((body: { hidden: boolean }) => answer(body.hidden))
+      : null;
+  /** Three photos, the second as given, and the tips the API has for what others see. */
+  const three = (hidden: boolean, tips: string[] = []) => ({
+    ...list(1, 2, 3),
+    photos: [photo(1), { ...photo(2), hidden }, photo(3)],
+    tips,
+  });
+
+  it("takes the API's list as it answers it, the tips with it, and asks for no other", async () => {
+    const seen = serve(
+      listing(() => json(three(false))),
+      hiding((hidden) => json(three(hidden, hidden ? ["sunglasses"] : []))),
+    );
+    const { result } = await ready();
+    await act(async () => result.current.hide(photo(2).id, true));
+    expect(result.current.list).toMatchObject(three(true, ["sunglasses"]));
+    expect(result.current.busy).toEqual({ kind: "idle" });
+    expect(result.current.notice).toBeNull();
+    await act(async () => result.current.hide(photo(2).id, false));
+    expect(result.current.list).toMatchObject(three(false));
+    expect(seen.filter(isList)).toHaveLength(1);
+  });
+
+  it("is busy with that photo meanwhile", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    serve(
+      listing(() => json(three(false))),
+      hiding(() => new Promise((resolve) => (answer = resolve))),
+    );
+    const { result } = await ready();
+    let done: Promise<void> = Promise.resolve();
+    await act(async () => {
+      done = result.current.hide(photo(2).id, true);
+    });
+    await waitFor(() => expect(result.current.busy).toEqual({ kind: "hiding", id: photo(2).id }));
+    await act(async () => {
+      answer(json(three(true)));
+      await done;
+    });
+    expect(result.current.busy).toEqual({ kind: "idle" });
+  });
+
+  it.each([
+    ["two have to stay", "photo_not_hideable", 409, { kind: "not_hideable", id: photo(2).id }],
+    ["it is gone", "not_found", 404, { kind: "error", code: "not_found" }],
+    ["the API failed", "internal_error", 500, { kind: "error", code: "internal_error" }],
+  ])("leaves the list as it was when %s, and says so", async (_why, code, status, notice) => {
+    serve(
+      listing(() => json(three(false))),
+      hiding(() => refusal(code, status)),
+    );
+    const { result } = await ready();
+    await act(async () => result.current.hide(photo(2).id, true));
+    expect(result.current.list).toMatchObject(three(false));
+    expect(result.current.notice).toEqual(notice);
+    expect(result.current.busy).toEqual({ kind: "idle" });
+  });
+
+  it("does not let a read under way bring the photo back into sight", async () => {
+    let slow: (response: Response) => void = () => undefined;
+    let reads = 0;
+    serve(
+      (r) => {
+        if (!isList(r)) return null;
+        reads += 1;
+        return reads === 1
+          ? json(three(false))
+          : new Promise<Response>((resolve) => (slow = resolve));
+      },
+      (r) => (r.method === "DELETE" ? new Response(null, { status: 204 }) : null),
+      hiding((hidden) => json(three(hidden))),
+    );
+    const { result } = await ready();
+    // A photo removed: the list is being read again as the next is hidden.
+    let removed: Promise<void> = Promise.resolve();
+    await act(async () => {
+      removed = result.current.remove(photo(1).id);
+    });
+    await waitFor(() => expect(reads).toBe(2));
+    await act(async () => result.current.hide(photo(2).id, true));
+    await act(async () => {
+      slow(json(three(false)));
+      await removed;
+    });
+    expect(result.current.list).toMatchObject(three(true));
   });
 });
 

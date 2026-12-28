@@ -79,7 +79,7 @@ const show = async (
   await renderWithTheme(<Host onGone={onGone} photos={photos} />);
 };
 
-// A card's own photos (#476), as ProfileCardView names them: the main one in
+// A card's own photos (#476), as ProfileCardView names them: the first in
 // the card variant, the rest as thumbs, each heard with its caption and what
 // the check saw, and seen with its caption.
 const BLURHASH = "LEHV6nWB2yk8pyo0adR*.7kCMdnj";

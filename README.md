@@ -46,7 +46,7 @@ The licence covers the code, not the name or the look: a fork needs its own name
 
 The Telia Tunnistus relying-party kit is a repository of its own, [kuutti-ry/tunnistus-oidc](https://github.com/kuutti-ry/tunnistus-oidc), MIT, published as `@kuutti-ry/tunnistus-oidc` (ADR-017 §6), so that any Finnish relying party can take it; this repository takes it from npm.
 
-The postal list, `packages/schema/src/postal-areas.generated.ts` and `apps/api/src/pond/places.generated.ts`, is Statistics Finland's open data under CC BY 4.0 and not under this repository's licence; [its notice](packages/schema/src/postal-areas.NOTICE.md) gives the source and what Kuutti changed (ADR-061 §4).
+The postal list, `packages/schema/src/postal-areas.generated.ts` and `packages/schema/src/places.generated.ts`, is Statistics Finland's open data under CC BY 4.0 and not under this repository's licence; [its notice](packages/schema/src/postal-areas.NOTICE.md) gives the source and what Kuutti changed (ADR-061 §4).
 
 Dependencies stay within the licences listed in [scripts/license-policy.json](scripts/license-policy.json), so that nothing copyleft without an equivalent store permission ends up in the app (`pnpm check:licenses`).
 

@@ -79,6 +79,8 @@ export const ERROR_MESSAGE_KEYS = {
   photo_invalid: "errors.photo_invalid",
   photo_too_many_pixels: "errors.photo_too_many_pixels",
   photo_limit: "errors.photo_limit",
+  photo_not_hideable: "errors.photo_not_hideable",
+  prompts_too_few: "errors.prompts_too_few",
   photo_order_invalid: "errors.photo_order_invalid",
   media_busy: "errors.media_busy",
   media_unavailable: "errors.media_unavailable",

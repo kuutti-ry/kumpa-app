@@ -1,9 +1,18 @@
 import { type Queryable, transaction } from "@kuutti/db";
 import type { Locale } from "@kuutti/i18n";
 import type { AccountExport, HomeSummary, HomeUpdate, PlaceName } from "@kuutti/schema";
+import {
+  areaOf,
+  type HomeRules,
+  homeSummary,
+  keptPlace,
+  nameOf,
+  shownPlace,
+  townOf,
+} from "@kuutti/schema/places";
 import { AppError, noLiveAccount } from "../lib/errors.ts";
 import type { Logger } from "../lib/logger.ts";
-import { areaOf, homeRules, homeSummary, keptPlace, nameOf, shownPlace, townOf } from "./places.ts";
+import { matchingConfigNumbers } from "../lib/matching-config.ts";
 import * as repo from "./repo.ts";
 
 /**
@@ -14,6 +23,18 @@ import * as repo from "./repo.ts";
  * home is in no log line, error, event, frame or push.
  */
 export type HomeDeps = { db: Queryable; logger: Logger };
+
+/** The two numbers a home is read by, as they are in force. */
+export async function homeRules(db: Queryable): Promise<HomeRules> {
+  const numbers = await matchingConfigNumbers(db, [
+    "home_min_inhabitants",
+    "home_town_min_inhabitants",
+  ]);
+  return {
+    minInhabitants: numbers.home_min_inhabitants,
+    townMin: numbers.home_town_min_inhabitants,
+  };
+}
 
 /**
  * A new home, what the card shows, or both. A new postal code starts from the

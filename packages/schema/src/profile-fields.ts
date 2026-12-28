@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { GUILD_OPTIONS, UNIVERSITIES, UNIVERSITIES_SHOWN_FIRST } from "./guilds.ts";
+import { GUILD_OPTIONS, UNIVERSITIES } from "./guilds.ts";
 
 /**
  * The profile fields (#47, #145, TD-16, ADR-009, ADR-019): one registry, read
@@ -53,10 +53,9 @@ const single = <T extends Options>(options: T, r: Roles) => ({
  * What a multi-choice list may say beyond its options: `alone` names the
  * options that are an answer only by themselves ("none of them" next to a
  * party says both; the app clears the others and the contract refuses the
- * mix, #239), `shownFirst` how many lead the picker before the rest is
- * searched for (the languages, #239; the schools, #863).
+ * mix, #239).
  */
-type MultiExtra<T extends Options> = { alone?: readonly T[number][]; shownFirst?: number };
+type MultiExtra<T extends Options> = { alone?: readonly T[number][] };
 
 /**
  * Several answers of a closed list, as many as the person likes (the
@@ -70,7 +69,6 @@ const multi = <T extends Options>(options: T, r: Roles, extra: MultiExtra<T> = {
     kind: "multi" as const,
     options,
     alone,
-    shownFirst: extra.shownFirst,
     ...roles(r),
     schema: z
       .array(z.enum(options))
@@ -120,8 +118,8 @@ const flag = (r: Roles) => ({ kind: "flag" as const, ...roles(r), schema: z.bool
  * Romani, by their ISO 639-3 codes, since none has one of two letters (the
  * maintainer, 07/11/2026, #616; a sign language is no word on hearing, since
  * hearing people sign too, and the field can be hidden from the card). The
- * first LANGUAGES_SHOWN_FIRST lead the picker, the rest is found by search,
- * and "other" stays last, shown only once a search finds nothing else (#616).
+ * picker shows them a batch at a time in this order, so "other" comes last,
+ * once every language has been shown (#616; the maintainer, 28/12/2026).
  */
 const LANGUAGES = [
   "fi",
@@ -166,12 +164,12 @@ const LANGUAGES = [
   "rmf",
   "other",
 ] as const;
-export const LANGUAGES_SHOWN_FIRST = 10;
 
 /**
  * The hobbies: a fixed list so that shared ones can be highlighted on a card
- * (#150), never a score. Grouped for the chip grid of #148 in HOBBY_GROUPS;
- * "other" stands outside the groups.
+ * (#150), never a score. HOBBY_GROUPS sorts them for the icon each has on a
+ * card, HOBBY_PARTS for the headings a person picks them under; "other" stands
+ * outside both.
  */
 export const HOBBIES = [
   "hiking",
@@ -252,7 +250,7 @@ export const HOBBY_GROUP_KEYS = [
 ] as const;
 export type HobbyGroup = (typeof HOBBY_GROUP_KEYS)[number];
 
-/** Every hobby but "other" in exactly one group (a test holds that); texts are profile.hobbyGroup.<group>. */
+/** Every hobby but "other" in exactly one group (a test holds that): the group's icon stands before the hobby on a card. */
 export const HOBBY_GROUPS: Readonly<Record<HobbyGroup, readonly Hobby[]>> = {
   outdoors: [
     "hiking",
@@ -277,6 +275,27 @@ export const HOBBY_GROUPS: Readonly<Record<HobbyGroup, readonly Hobby[]>> = {
   social: ["volunteering", "karaoke", "pub_quiz", "dinner_parties"],
   wellbeing: ["meditation", "winter_swimming", "forest_walks", "slow_mornings"],
 };
+
+/**
+ * The seven parts the hobbies' screen folds away and opens one at a time (the
+ * maintainer, 28/12/2026, after the designers), each one or two whole groups;
+ * texts are profile.hobbyPart.<part>.
+ */
+export const HOBBY_PARTS = {
+  outdoors: ["outdoors"],
+  sports: ["sports", "wellbeing"],
+  culture: ["creative", "culture"],
+  food: ["food", "social"],
+  games: ["games", "tech"],
+  home: ["home", "travel"],
+  animals: ["animals"],
+} as const satisfies Readonly<Record<string, readonly HobbyGroup[]>>;
+export type HobbyPart = keyof typeof HOBBY_PARTS;
+export const HOBBY_PART_KEYS = Object.keys(HOBBY_PARTS) as readonly HobbyPart[];
+
+/** The hobbies of a part, its groups' one after the other. */
+export const hobbiesOf = (part: HobbyPart): readonly Hobby[] =>
+  HOBBY_PARTS[part].flatMap((group) => HOBBY_GROUPS[group]);
 
 // Room for every adult (#287): the tallest person on record in Finland stood
 // 251 cm, and adults of short stature are commonly between 90 and 140 cm.
@@ -354,11 +373,7 @@ export const PROFILE_FIELDS = {
     { role: "info", preferenceAbout: "none" },
     { alone: ["none"] },
   ),
-  languages: multi(
-    LANGUAGES,
-    { role: "info", preferenceAbout: "deal_breaker" },
-    { shownFirst: LANGUAGES_SHOWN_FIRST },
-  ),
+  languages: multi(LANGUAGES, { role: "info", preferenceAbout: "deal_breaker" }),
   /**
    * Five levels (the maintainer, 26/12/2026, #863): comprehensive school,
    * upper secondary or vocational school, bachelor's or AMK, master's or YAMK,
@@ -405,26 +420,29 @@ export const PROFILE_FIELDS = {
   /**
    * Fields of study or work, as many as apply (#178, #239). One list since
    * #863 (the maintainer, 26/12/2026): the fields of study and the lines of
-   * work named the same things twice.
+   * work named the same things twice. The most common first (the maintainer,
+   * 28/12/2026): the order is that of the people who work in each in Finland
+   * (Statistics Finland, StatFin 115i, 2024), its industries joined as these
+   * lines join them, and the picker shows them a batch at a time.
    */
   field: multi(
     [
-      "tech",
-      "engineering",
-      "business",
-      "arts",
-      "science",
       "health",
-      "education",
-      "law",
-      "social",
-      "trades",
       "service",
-      "public_sector",
+      "trades",
+      "business",
+      "education",
+      "engineering",
       "transport",
+      "public_sector",
+      "tech",
+      "law",
       "agriculture",
       "media",
+      "arts",
       "sports",
+      "science",
+      "social",
       "other",
     ],
     { role: "info", preferenceAbout: "none" },
@@ -435,14 +453,10 @@ export const PROFILE_FIELDS = {
   occupationTitle: text(40, { role: "info", preferenceAbout: "none" }),
   /**
    * The schools one studies or studied at (#677): the capital area's ten, and
-   * since #863 the rest of Finland's and a school abroad, found by search.
+   * since #863 the rest of Finland's and a school abroad, the biggest first.
    * Shown, never a filter, an order or a deal-breaker.
    */
-  university: multi(
-    UNIVERSITIES,
-    { role: "info", preferenceAbout: "none" },
-    { shownFirst: UNIVERSITIES_SHOWN_FIRST },
-  ),
+  university: multi(UNIVERSITIES, { role: "info", preferenceAbout: "none" }),
   /** The guilds of those schools, as many as apply, or "another guild" (#677, guilds.ts); the update refuses one whose school is not named. Shown like the school, and nothing reads it. */
   guild: multi(GUILD_OPTIONS, { role: "info", preferenceAbout: "none" }),
   /** Article 9: the parties the person could vote for, or none of them; shown only when filled, never a filter. */

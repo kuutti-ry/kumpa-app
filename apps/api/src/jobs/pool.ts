@@ -5,7 +5,9 @@ import {
   type GateResponse,
   PROFILE_FIELDS,
   type PreferencesResponse,
+  type ProfileFields,
 } from "@kuutti/schema";
+import { keptPlace, pointOf } from "@kuutti/schema/places";
 import { CURRENT_CONSENT_VERSIONS } from "../identity/index.ts";
 import { distanceEdges, matchingOpen } from "../lib/matching-config.ts";
 import {
@@ -15,8 +17,8 @@ import {
   preferencesFrom,
   type QueueCandidate,
 } from "../matching/index.ts";
-import { homeRules, keptPlace, pointOf } from "../pond/index.ts";
-import { ageInYears, answeredFieldsOf, completeness } from "../profile/index.ts";
+import { homeRules } from "../pond/index.ts";
+import { ageInYears, answeredFieldsOf, answeredPromptsOf, completeness } from "../profile/index.ts";
 
 /**
  * Who is complete, and what their pools ask of them (#94, #500, ADR-060): one
@@ -40,16 +42,11 @@ type FactsRow = {
   state: string;
   birth_year: number | null;
   birth_month: number | null;
-  display_name: string | null;
-  fields: unknown;
   intent: string | null;
-  approved_photos: string;
-  seeks: unknown;
-  age_window: unknown;
   terms: boolean;
   privacy: boolean;
   special_category: boolean;
-};
+} & ProfileFactsRow;
 
 /** A person whose profile and onboarding are complete, as the queue's builder sees them (#95). */
 export type Subject = QueueCandidate & {
@@ -57,12 +54,25 @@ export type Subject = QueueCandidate & {
   visible: boolean;
 };
 
+/** What `PROFILE_FACTS` reads: null throughout for an account with no profile yet. */
+export type ProfileFactsRow = {
+  display_name: string | null;
+  fields: unknown;
+  prompts: unknown;
+  approved_photos: string;
+  seeks: unknown;
+  age_window: unknown;
+};
+
 /**
- * What `profileComplete` reads of an account `a` beside its profile's own
- * columns: its approved profile photos, and its seeks and age window.
+ * What `profileComplete` reads of an account `a` and its profile `p`: the
+ * name, the answers, the prompts, its approved profile photos in sight, and
+ * its seeks and age window.
  */
-export const PROFILE_FACTS = `(SELECT count(*) FROM photo ph
-           WHERE ph.account_id = a.id AND ph.purpose = 'profile' AND ph.state = 'approved') AS approved_photos,
+export const PROFILE_FACTS = `p.display_name, p.fields, p.prompts,
+         (SELECT count(*) FROM photo ph
+           WHERE ph.account_id = a.id AND ph.purpose = 'profile' AND ph.state = 'approved'
+             AND NOT ph.hidden) AS approved_photos,
          (SELECT r.value FROM preferences r
            WHERE r.account_id = a.id AND r.mode = 'hard' AND r.field = 'seeks') AS seeks,
          (SELECT r.value FROM preferences r
@@ -74,11 +84,14 @@ export const PROFILE_FACTS = `(SELECT count(*) FROM photo ph
  * cannot disagree.
  */
 export function profileComplete(
-  row: { display_name: string | null; approved_photos: string },
+  row: ProfileFactsRow,
   preferences: PreferencesResponse,
+  fields: ProfileFields = answeredFieldsOf(row.fields),
 ): boolean {
   return completeness({
     displayName: row.display_name,
+    fields,
+    answeredPrompts: answeredPromptsOf(row.prompts),
     approvedPhotos: Number(row.approved_photos),
     seeks: preferences.seeks,
     ageWindow: preferences.ageWindow,
@@ -89,7 +102,7 @@ export function profileComplete(
 // (no consents yet), paused, suspended and banned accounts are hidden or gone.
 const FACTS = `
   SELECT a.id, a.identity_id, a.gender, a.home_place, a.state, a.birth_year, a.birth_month,
-         p.display_name, p.fields, p.fields->>'intent' AS intent,
+         p.fields->>'intent' AS intent,
          ${PROFILE_FACTS},
          EXISTS (SELECT 1 FROM consent c WHERE c.account_id = a.id AND c.kind = 'terms'
                   AND c.withdrawn_at IS NULL AND c.version = $2) AS terms,
@@ -145,7 +158,8 @@ function subjectFrom(
   if (!point) return null;
   // The seek answer counts only with the special-category consent (ADR-019 §4), as the status reads it.
   if (!row.terms || !row.privacy || !row.special_category) return null;
-  if (!profileComplete(row, preferences)) return null;
+  const fields = answeredFieldsOf(row.fields);
+  if (!profileComplete(row, preferences, fields)) return null;
   return {
     id: row.id,
     person: {
@@ -157,7 +171,7 @@ function subjectFrom(
       home: { ...point, edges: homes.edges },
       identityId: row.identity_id,
       blocks,
-      fields: answeredFieldsOf(row.fields),
+      fields,
       dealBreakers,
     },
     visible: row.state === "active",

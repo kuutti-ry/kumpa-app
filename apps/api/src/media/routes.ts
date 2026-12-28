@@ -3,6 +3,7 @@ import {
   PHOTO_MAX_BYTES,
   Photo,
   PhotoCaptionRequest,
+  PhotoHiddenRequest,
   PhotoList,
   PhotoOrderRequest,
   PhotoParams,
@@ -21,6 +22,7 @@ import {
   appealPhoto,
   captionPhoto,
   deletePhoto,
+  hidePhoto,
   issuePhotoUrl,
   listPhotos,
   mediaUnavailable,
@@ -125,18 +127,41 @@ const captionRoute = createRoute({
   },
 });
 
+const hiddenRoute = createRoute({
+  method: "put",
+  path: "/photos/{id}/hidden",
+  summary: "Hide a photo, or show it again",
+  description:
+    "An approved photo its owner is unsure of: hidden, nobody else sees it, on a card, in a conversation or by a URL, and it counts for nothing. Two approved photos stay in sight, so hiding one below that is refused; showing one again always works.",
+  ...bearer,
+  request: { params: PhotoParams, body: { required: true, ...json(PhotoHiddenRequest) } },
+  responses: {
+    200: {
+      description:
+        "The photos, with the advisory tips that apply to them now that the first photo others see may have changed.",
+      ...json(PhotoList),
+    },
+    400: errorContent("Validation failed."),
+    401: unauthenticated,
+    404: errorContent("Not a photo of this account."),
+    409: errorContent(
+      "photo_not_hideable: not approved, or fewer than two others would stay in sight.",
+    ),
+  },
+});
+
 const orderRoute = createRoute({
   method: "put",
   path: "/photos/order",
   summary: "Set the order of the photos",
   description:
-    "Every photo of the account exactly once, first to last. The main photo is the first approved one in this order (ADR-009 §4).",
+    "Every photo of the account exactly once, first to last: the order others see them in (ADR-009 §4).",
   ...bearer,
   request: { body: { required: true, ...json(PhotoOrderRequest) } },
   responses: {
     200: {
       description:
-        "The photos in the new order, with the advisory tips that apply to them now that the main photo may have changed, highest priority first (the app shows one at a time), and the fish the fish tip names, or null.",
+        "The photos in the new order, with the advisory tips that apply to them now that the first photo may have changed, highest priority first (the app shows one at a time), and the fish the fish tip names, or null.",
       ...json(PhotoList),
     },
     400: errorContent("Validation failed, or photo_order_invalid."),
@@ -191,9 +216,16 @@ export function photoRoutes(
   // (app.test.ts reads the order from the route table); then this route's own
   // size cap, which replaces the app-wide one that app.ts skips for it.
   const paths = new Set(
-    [listRoute, uploadRoute, deleteRoute, appealRoute, captionRoute, orderRoute, urlRoute].map(
-      (r) => r.getRoutingPath(),
-    ),
+    [
+      listRoute,
+      uploadRoute,
+      deleteRoute,
+      appealRoute,
+      captionRoute,
+      hiddenRoute,
+      orderRoute,
+      urlRoute,
+    ].map((r) => r.getRoutingPath()),
   );
   for (const path of paths) app.use(path, requireSession);
   app.use(uploadRoute.getRoutingPath(), photoBodyLimit());
@@ -235,6 +267,12 @@ export function photoRoutes(
       c.req.valid("json").caption,
     );
     return c.json(photo, 200);
+  });
+
+  app.openapi(hiddenRoute, async (c) => {
+    const { id } = c.req.valid("param");
+    const { hidden } = c.req.valid("json");
+    return c.json(await hidePhoto(serviceDeps(), callerOf(c).accountId, id, hidden), 200);
   });
 
   app.openapi(orderRoute, async (c) => {

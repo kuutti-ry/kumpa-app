@@ -163,7 +163,7 @@ const REGISTER: Record<string, Entry> = {
     why: "Only a photo a report's frozen copy holds, for its twelve months (#351, ADR-030 §12).",
     by: "erasePhotosOfAccount",
     stays:
-      "account_id appealable blurhash caption created_at height id key position purpose rejection_reason state width",
+      "account_id appealable blurhash caption created_at height hidden id key position purpose rejection_reason state width",
     exported: ["conversations", "photos"],
   },
   photo_access: { erasure: "goes", by: "erasePhotosOfAccount", exported: ["photoAccessLog"] },

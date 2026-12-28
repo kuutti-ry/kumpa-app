@@ -35,6 +35,8 @@ export function PlaceScreen() {
   const [saved, setSaved] = useState<HomeSummary | null>(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
+  /** The code the API refused last. */
+  const [refused, setRefused] = useState<string | null>(null);
   const [picks, setPicks] = useState(0);
   const words = notice === null ? null : t(NOTICE[notice]);
   useSpokenOnIos(words);
@@ -49,6 +51,7 @@ export function PlaceScreen() {
   const save = async (update: HomeUpdate) => {
     setSaving(true);
     setNotice(null);
+    setRefused(null);
     sayAloud(t("profile.saving"));
     try {
       setSaved(await saveHome(update));
@@ -58,6 +61,7 @@ export function PlaceScreen() {
     } catch (error) {
       const unknown = codeOf(error) === "postal_code_unknown";
       setNotice(unknown ? "unknown" : "failed");
+      if (unknown) setRefused(update.postalCode ?? null);
     } finally {
       setSaving(false);
     }
@@ -76,7 +80,7 @@ export function PlaceScreen() {
         <PlacePicker
           key={picks}
           busy={saving}
-          refused={notice === "unknown"}
+          refused={refused}
           onPick={(postalCode) => void save({ postalCode })}
         />
       </KeyboardScrollView>
