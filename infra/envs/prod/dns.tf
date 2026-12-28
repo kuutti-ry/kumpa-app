@@ -1,6 +1,6 @@
 # Production DNS (TD-4, ADR-072 §8). The bootstrap owns both zones. Both
-# API names reach the same Elastic IP until the media cutover (ADR-005),
-# then CloudFront connects to Caddy at origin.api.kumpa.fi. The panel
+# API names are the distribution's since the media cutover (ADR-005, #25),
+# and CloudFront connects to Caddy at origin.api.kumpa.fi. The panel
 # records belong to modules/admin (ADR-025).
 data "aws_route53_zone" "main" {
   name = var.domain
@@ -59,7 +59,7 @@ resource "aws_route53_record" "distribution_ipv6" {
 
 # The second names (ADR-072), the API's alone. With media_enabled, api is the
 # distribution's alias (module media's extra_aliases, main.tf) and origin.api
-# is the box; without it, as until the cutover, api points at the Elastic IP. The distribution connects to the box by
+# is the box; without it, as before the cutover, api points at the Elastic IP. The distribution connects to the box by
 # origin.api.<domain>, under kumpa.fi from its first day, so production's
 # origin never moves; its second name serves nothing and goes with
 # kuutti.app's hosts (§8).
