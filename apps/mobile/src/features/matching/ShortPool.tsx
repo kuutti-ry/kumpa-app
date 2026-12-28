@@ -93,8 +93,8 @@ export function ShortPool({
                         then(onRelax({ field: offer.field, kind }));
                       }}
                     >
-                      <Text className="text-left font-medium">{field(offer.field)}</Text>
-                      <Text className="text-left font-normal">{more}</Text>
+                      <Text className="text-left font-semibold">{field(offer.field)}</Text>
+                      <Text className="text-left font-sans">{more}</Text>
                     </Button>
                   );
                 })}

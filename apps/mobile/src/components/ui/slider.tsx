@@ -66,6 +66,7 @@ export function Slider({
   labels,
   shown,
   ends,
+  unanswered,
   onChange,
 }: {
   min: number;
@@ -78,6 +79,11 @@ export function Slider({
   shown: (value: number) => string;
   /** What is written at the track's two ends. */
   ends: readonly [string, string];
+  /**
+   * What a screen reader hears in the value's place while nothing is answered:
+   * the knob only waits where it stands, and no part of the track is drawn as chosen.
+   */
+  unanswered?: string;
   onChange: (values: number[]) => void;
 }) {
   const tap = useHapticTap();
@@ -144,7 +150,7 @@ export function Slider({
     move(knob, Math.min(max, Math.max(min, value)));
   };
 
-  // The part in the primary colour: between the two knobs, or from the start to the one.
+  // The part drawn in the ink: between the two knobs, or from the start to the one.
   const range = values.length > 1;
   const from = range ? left(values[0] ?? min) + KNOB / 2 : 0;
   const to = left(values[values.length - 1] ?? min) + KNOB / 2;
@@ -166,11 +172,13 @@ export function Slider({
           touch.current = null;
         }}
       >
-        <View pointerEvents="none" className="h-1.5 rounded-full bg-border">
-          <View
-            className="h-1.5 rounded-full bg-primary"
-            style={{ marginLeft: from, width: Math.max(0, to - from) }}
-          />
+        <View pointerEvents="none" className="h-[6px] rounded-full bg-border">
+          {unanswered === undefined && (
+            <View
+              className="h-[6px] rounded-full bg-stroke"
+              style={{ marginLeft: from, width: Math.max(0, to - from) }}
+            />
+          )}
         </View>
         {values.map((value, knob) => (
           <View
@@ -179,22 +187,26 @@ export function Slider({
             accessible
             accessibilityRole="adjustable"
             accessibilityLabel={labels[knob]}
-            accessibilityValue={{ min, max, now: value, text: shown(value) }}
+            accessibilityValue={{ min, max, now: value, text: unanswered ?? shown(value) }}
             accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
             onAccessibilityAction={onAction(knob)}
             className="absolute items-center justify-center"
             style={{ left: left(value), width: KNOB, height: TOUCH_TARGET }}
           >
             <View
-              className="rounded-full border-2 border-background bg-primary"
+              className="rounded-full border-2 border-solid border-stroke bg-primary"
               style={{ width: KNOB, height: KNOB }}
             />
           </View>
         ))}
       </View>
       <View className="flex-row justify-between" pointerEvents="none">
-        <Text variant="muted">{ends[0]}</Text>
-        <Text variant="muted">{ends[1]}</Text>
+        <Text variant="muted" className="text-caption">
+          {ends[0]}
+        </Text>
+        <Text variant="muted" className="text-caption">
+          {ends[1]}
+        </Text>
       </View>
     </View>
   );

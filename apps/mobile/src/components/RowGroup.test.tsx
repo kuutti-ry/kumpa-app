@@ -10,6 +10,39 @@ import { type Row, RowGroup } from "./RowGroup";
 // row with nothing to open is read with its detail.
 
 describe("RowGroup", () => {
+  // Android at 320 points and double text wrote "Relation" over "ship and kids" (28/12/2026).
+  it("never breaks a word of a title or a summary in the middle at a large text", async () => {
+    await renderWithTheme(
+      <RowGroup
+        rows={[
+          {
+            key: "a",
+            title: "Relationship and kids",
+            summary: "Puhelimen järjestelmäkieli",
+            onPress: () => undefined,
+          },
+        ]}
+      />,
+    );
+    for (const [words, cut, rest] of [
+      ["Relationship and kids", "Relation", "ship and kids"],
+      ["Puhelimen järjestelmäkieli", "Puhelimen järjestelmäk", "ieli"],
+    ] as const) {
+      await fireEvent(screen.getByText(words), "textLayout", {
+        nativeEvent: { lines: [{ text: cut }, { text: rest }] },
+      });
+      expect(screen.queryByText(words)).toBeNull();
+    }
+    for (const word of ["Relationship", "järjestelmäkieli"]) {
+      expect(screen.getByText(word).props).toMatchObject({
+        numberOfLines: 1,
+        adjustsFontSizeToFit: true,
+      });
+    }
+    // Said whole still.
+    expect(screen.getByRole("button", { name: "Relationship and kids" })).toBeTruthy();
+  });
+
   it("makes a button of a row that opens, with its words where a screen reader expects them", async () => {
     const open = jest.fn();
     await renderWithTheme(
@@ -47,14 +80,13 @@ describe("RowGroup", () => {
     }
     expect(theme.props.className).toMatch(/\bborder-0\b/);
     expect(theme.props.className).not.toMatch(/(^| )border(-b)?( |$)/);
-    // A row is read: its words are in the phone's font, not the Button's
-    // Saiga, the title at body size and the summary smaller (#408).
+    // A row is read, not a button's own bold words: its title stands out by its
+    // weight, and what is in it is smaller under it.
     const words = (text: string) => String(screen.getByText(text).props.className).split(" ");
-    expect(words("The basics")).toEqual(expect.arrayContaining(["font-system", "text-body"]));
-    expect(words("Name and height")).toEqual(expect.arrayContaining(["font-system", "text-small"]));
+    expect(words("The basics")).toEqual(expect.arrayContaining(["font-semibold", "text-control"]));
+    expect(words("Name and height")).toEqual(expect.arrayContaining(["font-sans", "text-small"]));
     for (const text of ["The basics", "Name and height"]) {
-      expect(words(text)).not.toContain("font-sans");
-      expect(words(text)).not.toContain("text-control");
+      expect(words(text)).not.toContain("font-bold");
     }
     await fireEvent.press(basics);
     expect(open).toHaveBeenCalledTimes(1);

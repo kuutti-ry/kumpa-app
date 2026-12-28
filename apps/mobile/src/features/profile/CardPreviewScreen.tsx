@@ -48,7 +48,8 @@ export function CardPreviewScreen() {
     <SafeAreaView className="flex-1 bg-background">
       <ScreenHeader title={t("profile.card.title")} backLabel={t("profile.card.back")} />
       <ScrollView
-        contentContainerClassName="flex-grow gap-4 p-6"
+        contentContainerClassName="flex-grow gap-4 p-[20px]"
+        alwaysBounceVertical={false}
         onScroll={scroll.onScroll}
         scrollEventThrottle={scroll.scrollEventThrottle}
       >

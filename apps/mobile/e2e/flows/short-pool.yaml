@@ -25,9 +25,7 @@ name: With few people left, the queue's end offers the deal-breakers to relax fo
 # The person's own answer first: a deal-breaker waits for it (#149).
 - openLink: fi.kumpa://profile/later/smoking
 - extendedWaitUntil:
-    visible:
-      text: "Never|En koskaan|Aldrig"
-      selected: false
+    visible: "Never|En koskaan|Aldrig"
     timeout: 15000
 - waitForAnimationToEnd
 - tapOn: "Never|En koskaan|Aldrig"

@@ -35,8 +35,8 @@ export function LegalTextLink({ kind, label: named }: { kind: LegalTextKind; lab
         void openBrowser(`${apiBaseUrl()}${legalLinkPath(kind, version)}`).catch(() => undefined)
       }
     >
-      <Text className="shrink text-primary underline">{label}</Text>
-      <Icon as={ExternalLink} className="text-primary" size={16} />
+      <Text className="shrink underline">{label}</Text>
+      <Icon as={ExternalLink} size={16} />
     </Button>
   );
 }

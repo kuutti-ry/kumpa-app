@@ -73,7 +73,7 @@ function Row({ conversation }: { conversation: ConversationSummary }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      className={cn("flex-row items-center gap-3 rounded-lg px-2 py-2", PRESS_FILL)}
+      className={cn("flex-row items-center gap-3 rounded-[12px] px-2 py-2", PRESS_FILL)}
       style={MINIMUM_TARGET}
       onPress={() => {
         tap();
@@ -95,7 +95,7 @@ function Row({ conversation }: { conversation: ConversationSummary }) {
         // the background itself (#467).
         <View
           testID={`thumb-${conversation.id}`}
-          className="h-12 w-12 rounded-full border border-border bg-muted"
+          className="size-[48px] rounded-full border-2 border-solid border-stroke bg-muted"
           {...DECORATIVE}
         />
       )}
@@ -152,7 +152,10 @@ function TurnWarning({ count }: { count: YourTurnCount }) {
   useSpokenOnIos(words);
   if (words === null) return null;
   return (
-    <View testID="turn-warning" className="rounded-lg border border-border p-4">
+    <View
+      testID="turn-warning"
+      className="rounded-[16px] border-2 border-solid border-stroke bg-card p-[14px]"
+    >
       <Text accessibilityLiveRegion="polite">{words}</Text>
     </View>
   );
@@ -194,7 +197,7 @@ export function ConversationsScreen() {
       <ConnectionLine />
       <ScrollView
         testID="conversations"
-        contentContainerClassName="gap-4 p-6"
+        contentContainerClassName="gap-4 p-[20px]"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void pull()} />}
       >
         {notice && (

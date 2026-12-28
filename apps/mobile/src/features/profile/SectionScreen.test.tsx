@@ -3,7 +3,7 @@ import { useLocales } from "expo-localization";
 import type * as React from "react";
 import { AccessibilityInfo } from "react-native";
 import { clearSession, saveSession } from "@/lib/session";
-import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
+import { a11yProblems, type HostNode, optionName, pressables } from "@/test/a11y";
 import { FAILED_TO_LOAD } from "@/test/failed";
 import { expectPinnedHeader, hasCutText } from "@/test/layout";
 import { renderWithTheme } from "@/test/render";
@@ -137,11 +137,9 @@ beforeEach(async () => {
   });
 });
 
-/** The checkboxes that are answers: every one but the card's own, "Show on my card: …" (#863). */
-const answerBoxes = () =>
-  screen
-    .queryAllByRole("checkbox")
-    .filter((node) => !String(node.props.accessibilityLabel).startsWith("Show on my card:"));
+/** An option by its word: a radio where one answer stands, a checkbox where several do. */
+const option = (words: string) =>
+  screen.getByRole(/^(radio|checkbox)$/, { name: optionName(words) });
 /** A screen reader running: a number is a minus and a plus, not a slider (`usePlainButtons`, #861). */
 const reader = (on: boolean) =>
   (AccessibilityInfo.isScreenReaderEnabled as jest.Mock).mockResolvedValue(on);
@@ -167,6 +165,18 @@ describe("SectionScreen", () => {
     },
   );
 
+  // The last question's answer lies low on the page, where the keyboard comes up.
+  it("keeps the field typed into in sight above the keyboard, and a tap beside it counts", async () => {
+    fakeApi();
+    await show(<SectionScreen section="prompts" />);
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+    const scroll = screen.container.queryAll((node) => node.type === "RCTScrollView")[0];
+    expect(scroll?.props).toMatchObject({
+      automaticallyAdjustKeyboardInsets: true,
+      keyboardShouldPersistTaps: "handled",
+    });
+  });
+
   it("shows the section's own fields only", async () => {
     fakeApi();
     await show(<SectionScreen section="lifestyle" />);
@@ -183,10 +193,10 @@ describe("SectionScreen", () => {
       await waitFor(() => expect(screen.getByLabelText("Job title")).toBeTruthy());
       expect(screen.getByText("University")).toBeTruthy();
       expect(screen.queryByText("Guild or student association")).toBeNull();
-      await press(screen.getByRole("button", { name: "Hanken School of Economics" }));
+      await press(option("Hanken School of Economics"));
       expect(screen.getByText("Guild or student association")).toBeTruthy();
       expect(
-        screen.getByRole("button", { name: "Svenska Handelshögskolans Studentkår" }),
+        screen.getByRole("checkbox", { name: "Svenska Handelshögskolans Studentkår" }),
       ).toBeTruthy();
       const found = pressables(screen.toJSON() as HostNode);
       expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
@@ -196,9 +206,9 @@ describe("SectionScreen", () => {
       const { puts } = fakeApi({ profile: stored({ education: "maisteri" }) });
       const view = await show(<SectionScreen section="work" />);
       await waitFor(() => expect(screen.getByText("University")).toBeTruthy());
-      await press(screen.getByRole("button", { name: "Aalto University" }));
-      await press(screen.getByRole("button", { name: "Teknologföreningen (TF)" }));
-      await press(screen.getByRole("button", { name: "Another guild" }));
+      await press(option("Aalto University"));
+      await press(option("Teknologföreningen (TF)"));
+      await press(option("Another guild"));
       await leaveAndGo(view);
       expect(puts).toHaveLength(1);
       expect((puts[0] as { fields: unknown }).fields).toEqual({
@@ -217,7 +227,7 @@ describe("SectionScreen", () => {
       });
       const view = await show(<SectionScreen section="work" />);
       await waitFor(() => expect(screen.getByText("University")).toBeTruthy());
-      await press(screen.getByRole("button", { name: "Aalto University" }));
+      await press(option("Aalto University"));
       expect(screen.queryByRole("button", { name: "Teknologföreningen (TF)" })).toBeNull();
       await leaveAndGo(view);
       expect(puts).toHaveLength(1);
@@ -304,8 +314,8 @@ describe("SectionScreen", () => {
     const view = await show(<SectionScreen section="basics" />);
     await waitFor(() => expect(screen.getByLabelText("Name on your card")).toBeTruthy());
     await type(screen.getByLabelText("Name on your card"), " Aino K ");
-    await press(screen.getByRole("button", { name: "Finnish" }));
-    await press(screen.getByRole("button", { name: "English" }));
+    await press(option("Finnish"));
+    await press(option("English"));
     // Held, the native swipe on iOS went back, forth and back again (#238).
     const event = await leaveAndGo(view);
     expect(event.preventDefault).not.toHaveBeenCalled();
@@ -344,7 +354,7 @@ describe("SectionScreen", () => {
   it("saves an answered prompt on leaving the prompts", async () => {
     const { puts } = fakeApi();
     const view = await show(<SectionScreen section="prompts" />);
-    await waitFor(() => expect(screen.getByText("My ideal Sunday")).toBeTruthy());
+    await press(await screen.findByRole("button", { name: "Add a question" }));
     await press(screen.getByRole("button", { name: "My ideal Sunday" }));
     await type(screen.getByLabelText("Your answer to: My ideal Sunday"), "A long breakfast.");
     await leaveAndGo(view);
@@ -562,14 +572,13 @@ describe("SectionScreen", () => {
   });
 
   describe("what it draws the answers as (#581)", () => {
-    it("a section of several fields as chips, however short the lists", async () => {
+    it("a section of several fields, each field's options by their own kind", async () => {
       fakeApi();
       await show(<SectionScreen section="lifestyle" />);
       await waitFor(() => expect(screen.getByText("Smoking")).toBeTruthy());
-      expect(screen.queryByRole("radio")).toBeNull();
-      expect(answerBoxes()).toEqual([]);
-      expect(screen.getByRole("button", { name: "Vaping" })).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Dog" })).toBeTruthy();
+      expect(option("Vaping").props.accessibilityRole).toBe("radio");
+      expect(option("Dog").props.accessibilityRole).toBe("checkbox");
+      expect(screen.getByLabelText("Smoking").props.accessibilityRole).toBe("radiogroup");
     });
 
     it("a section of one field as whole-width rows, where the list is short", async () => {
@@ -580,12 +589,27 @@ describe("SectionScreen", () => {
       expect(screen.getAllByRole("radio")).toHaveLength(4);
     });
 
-    it("a section of one field as chips, where the list is long: the hobbies", async () => {
+    it("the hobbies, of which any number stand, as checkboxes", async () => {
       fakeApi();
       await show(<SectionScreen section="hobbies" />);
-      await waitFor(() => expect(screen.getByRole("button", { name: "Yoga" })).toBeTruthy());
-      expect(answerBoxes()).toEqual([]);
+      await waitFor(() => expect(option("Yoga").props.accessibilityRole).toBe("checkbox"));
+      expect(screen.queryByRole("radio")).toBeNull();
     });
+  });
+
+  it("counts the bio's letters under its field for the eye alone, as they are typed", async () => {
+    fakeApi({ profile: { ...stored({}), bio: "Long walks." } });
+    await show(<SectionScreen section="basics" />);
+    await waitFor(() => expect(screen.getByLabelText("About you")).toBeTruthy());
+    const count = (words: string) => screen.getByText(words, { includeHiddenElements: true });
+    expect(count("11 / 500")).toBeTruthy();
+    // Said at every letter, it would talk over the letters.
+    expect(screen.queryByText("11 / 500")).toBeNull();
+    expect(count("11 / 500").props.accessibilityLiveRegion).toBeUndefined();
+    await type(screen.getByLabelText("About you"), "Long walks. Sauna.");
+    expect(count("18 / 500")).toBeTruthy();
+    await type(screen.getByLabelText("About you"), "");
+    expect(count("0 / 500")).toBeTruthy();
   });
 
   it("takes a written bio over a placeholder", async () => {
@@ -645,7 +669,7 @@ describe("SectionScreen", () => {
     fakeApi({ saveStatus: 403, saveCode: "consent_required" });
     const view = await show(<SectionScreen section="beliefs" />);
     await waitFor(() => expect(screen.getByText("Parties you could vote for")).toBeTruthy());
-    await press(screen.getByRole("button", { name: "National Coalition Party" }));
+    await press(option("National Coalition Party"));
     await leaveAndGo(view);
     await show(<SectionScreen section="beliefs" />);
     await waitFor(() =>
@@ -659,7 +683,7 @@ describe("SectionScreen", () => {
     fakeApi({ saveStatus: 422, saveCode: "validation_failed" });
     const view = await show(<SectionScreen section="lifestyle" />);
     await waitFor(() => expect(screen.getByText("Smoking")).toBeTruthy());
-    await press(screen.getByRole("button", { name: "Dog" }));
+    await press(option("Dog"));
     await leaveAndGo(view);
     await show(<SectionScreen section="lifestyle" />);
     await waitFor(() =>
@@ -823,7 +847,7 @@ describe("SectionScreen", () => {
       fakeApi({ saveStatus: 422 });
       const view = await show(<SectionScreen section="relationship" once />);
       await ready();
-      await press(screen.getByRole("button", { name: "Monogamous" }));
+      await press(option("Monogamous"));
       await leaveAndGo(view);
       expect(router.push).toHaveBeenCalledTimes(1);
       expect(router.push).toHaveBeenCalledWith({
@@ -836,9 +860,7 @@ describe("SectionScreen", () => {
       await waitFor(() => expect(screen.getByText("Leave without saving?")).toBeTruthy());
       await press(screen.getByRole("button", { name: "Keep editing" }));
       expectPinnedHeader(TITLE, ARROW);
-      expect(
-        screen.getByRole("button", { name: "Monogamous" }).props.accessibilityState?.selected,
-      ).toBe(true);
+      expect(option("Monogamous").props.accessibilityState?.checked).toBe(true);
     });
   });
 });

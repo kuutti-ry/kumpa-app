@@ -151,7 +151,7 @@ function DialogContent({
         <DialogPrimitive.Content
           accessibilityViewIsModal
           className={cn(
-            "bg-background border-stroke z-50 mx-auto flex w-full max-w-[calc(100%-2rem)] shrink flex-col gap-4 rounded-3xl border-2 border-solid p-6 sm:max-w-lg",
+            "bg-background border-stroke z-50 mx-auto flex w-full max-w-[calc(100%-2rem)] shrink flex-col gap-[16px] rounded-[20px] border-2 border-solid p-[20px] sm:max-w-lg",
             Platform.select({
               web: "animate-in fade-in-0 zoom-in-95 duration-200",
             }),
@@ -166,7 +166,7 @@ function DialogContent({
             accessibilityLabel={closeLabel}
             aria-label={closeLabel}
             className={cn(
-              "absolute right-1 top-1 min-h-touch min-w-touch items-center justify-center rounded-md",
+              "absolute right-1 top-1 min-h-touch min-w-touch items-center justify-center rounded-[12px]",
               PRESS_FILL,
               Platform.select({
                 web: "focus-visible:ring-ring outline-none focus-visible:ring-2",
@@ -200,7 +200,7 @@ function DialogFooter({ className, ...props }: ViewProps) {
 function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
   const hasClose = React.useContext(HasClose);
   // pr-8 ends the title where the close control starts: past the content's
-  // padding the control takes 26.5 pt on a phone (rem 14) and 24 on the web.
+  // padding the control takes 27.5 pt on a phone (rem 14) and 28 on the web.
   const classes = cn(hasClose && "pr-8", className);
   // On a phone the primitive's title is a bare heading, so it is Text's, whose
   // words never break in the middle (#757); on the web the primitive's names
@@ -208,7 +208,7 @@ function DialogTitle({ className, ...props }: React.ComponentProps<typeof Dialog
   if (Platform.OS !== "web") return <Text variant="title" className={classes} {...props} />;
   return (
     <DialogPrimitive.Title
-      className={cn("font-sans text-foreground text-title font-normal", classes)}
+      className={cn("font-heading text-foreground text-title", classes)}
       maxFontSizeMultiplier={HEADING_FONT_SCALE.title}
       {...props}
     />
@@ -221,7 +221,7 @@ function DialogDescription({
 }: React.ComponentProps<typeof DialogPrimitive.Description>) {
   return (
     <DialogPrimitive.Description
-      className={cn("font-system text-muted-foreground text-small", className)}
+      className={cn("font-sans text-muted-foreground text-small", className)}
       maxFontSizeMultiplier={MAX_FONT_SCALE}
       {...props}
     />

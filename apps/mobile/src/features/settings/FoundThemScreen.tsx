@@ -79,7 +79,7 @@ export function FoundThemScreen() {
         <>
           <Text>{t("account.foundThem.intro")}</Text>
           {/* The question in sight above the choices; the group carries it as its name too. */}
-          <Text variant="small" role="heading" aria-level="3">
+          <Text variant="question" role="heading" aria-level="3">
             {t("account.foundThem.question")}
           </Text>
           <View
@@ -91,6 +91,7 @@ export function FoundThemScreen() {
               <Choice
                 key={value}
                 label={t(label)}
+                row
                 chosen={reason === value}
                 // The answer on its way is the one chosen: no other is ticked meanwhile.
                 disabled={state === "sending"}

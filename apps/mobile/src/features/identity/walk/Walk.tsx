@@ -9,29 +9,28 @@ import {
   GUILD_SCHOOLS,
   type HiddenField,
   PHOTOS_FOR_COMPLETENESS,
+  PROMPTS_MAX,
   type ProfileFieldKey,
   type ProfileFields,
   type PromptAnswer,
 } from "@kuutti/schema";
-import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import { useEffect, useRef, useState } from "react";
-import { AppState, BackHandler, Platform, type ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { AppState, BackHandler, Platform, type ScrollView } from "react-native";
 import { CardNote } from "@/components/CardNote";
-import { KeyboardScrollView } from "@/components/KeyboardScrollView";
-import { StepProgress, StepTitle } from "@/components/step-heading";
-import { Button } from "@/components/ui/button";
-import { Icon } from "@/components/ui/icon";
+import { StepFoot, StepFrame } from "@/components/step-frame";
 import { Text } from "@/components/ui/text";
 import { PickedPhotos } from "@/features/media";
 import {
   AgeWindowPicker,
+  answeredPrompts,
   BioEditor,
+  CardLine,
   FieldEditor,
   fieldLabelKey,
   GenderChips,
   NameEditor,
   PlacePicker,
+  PromptChoices,
   PromptsEditor,
   SeeksChips,
 } from "@/features/profile";
@@ -102,13 +101,25 @@ const EXPLAINS: Partial<Record<WalkStep, PlainMessageKey>> = {
   identityLabel: "onboarding.identityLabel.explain",
   seeks: "onboarding.seeks.explain",
   intent: "onboarding.intent.explain",
-  // The first screens a person may pass say what passing does; the nine behind the offer were offered as optional.
+  // What passing a question does, where the wireframe says it: on the first
+  // that can be passed, and over the two about children.
   monogamy: "profile.later.explain",
-  height: "profile.later.explain",
+  kids: "profile.later.explain",
   home: "profile.place.explain",
   offer: "onboarding.offer.body",
   hobbies: "profile.section.hobbies.summary",
   photos: "onboarding.photos.explain",
+};
+
+/** What a card shows of an answer that is no field of the registry: those have a box to tick (`CardLine`). */
+const NOTES: Partial<Record<WalkStep, "always" | "nobody" | "words">> = {
+  name: "always",
+  gender: "always",
+  seeks: "nobody",
+  ages: "nobody",
+  photos: "always",
+  prompts: "words",
+  bio: "words",
 };
 
 /**
@@ -153,12 +164,15 @@ export function Walk({
   const [ages, setAges] = useState<AgeWindow>(held?.ageWindow ?? { min: AGE_MIN, max: AGE_MAX });
   const [draft, setDraft] = useState<Words>(() => wordsOf(held));
   const [busy, setBusy] = useState(false);
+  /** The list of questions to add, a page of its own over the questions' step. */
+  const [choosing, setChoosing] = useState(false);
   /** A text of this screen carries a way to reach the person: said, and the screen stays. */
   const [refused, setRefused] = useState(false);
   const way = { gender, skipped };
   const photos: HeldPhoto[] = held?.photos ?? [];
 
   const back = () => {
+    if (choosing) return setChoosing(false);
     const before = stepBefore(step, way);
     setRefused(false);
     // What this screen changed and did not hold stays here: another screen's
@@ -201,7 +215,7 @@ export function Walk({
   const scroll = useRef<ScrollView>(null);
   useEffect(() => {
     scroll.current?.scrollTo({ y: 0, animated: false });
-  }, [step]);
+  }, [step, choosing]);
 
   /** Holds the answers with the screen to go on from, then goes there, unless they were started over from meanwhile. */
   const hold = async (
@@ -260,288 +274,244 @@ export function Walk({
   const title = TITLES[step];
   const explain = EXPLAINS[step];
   const [only] = fields;
+  const alone = fields.length === 1 ? only : undefined;
+  const noted = NOTES[step];
+  const update = (patch: Partial<typeof draft>) => setDraft((now) => ({ ...now, ...patch }));
   const specialVersion = bundledVersion("special_category");
-  const onward = t(optional ? "profile.later.next" : "onboarding.continue");
 
   const setPhotos = async (next: HeldPhoto[]) => {
     const kept = await holdAnswers({ photos: next.length > 0 ? next : undefined });
     if (kept !== null) onHeld(kept);
   };
 
+  /** What the way on does on each screen, and what it waits for. A place goes on by being picked. */
+  const ways: Partial<Record<WalkStep, { ready?: boolean; go: () => void }>> = {
+    name: {
+      ready: name.trim().length > 0,
+      go: () => {
+        if (!refusedText(name)) void hold({ name: name.trim() }, after);
+      },
+    },
+    gender: {
+      ready: gender !== null,
+      go: () => {
+        if (!gender) return;
+        // The label is offered after a non-binary gender only, by design (ADR-019 §1).
+        const { identityLabel: _label, ...rest } = draft.fields;
+        const kept = gender === "non_binary" ? draft.fields : rest;
+        setDraft({ ...draft, fields: kept });
+        void hold({ gender, ...answers(kept) }, after);
+      },
+    },
+    seeks: {
+      ready: seeks.length > 0 && consented,
+      go: () =>
+        void hold(
+          { seeks, specialCategory: { version: specialVersion, locale: consentLocale(locale) } },
+          after,
+        ),
+    },
+    ages: { go: () => void hold({ ageWindow: ages }, after) },
+    photos: {
+      ready: photos.length >= PHOTOS_FOR_COMPLETENESS,
+      go: () => void hold({}, after),
+    },
+    prompts: {
+      go: () => {
+        // A question without an answer is no answer: it stays on the screen and is not held.
+        const prompts = draft.prompts
+          .map((prompt) => ({ ...prompt, answer: prompt.answer.trim() }))
+          .filter((prompt) => prompt.answer.length > 0);
+        if (refusedText(...prompts.map((prompt) => prompt.answer))) return;
+        void hold({ prompts: prompts.length > 0 ? prompts : undefined }, after);
+      },
+    },
+    bio: {
+      go: () => {
+        const bio = draft.bio?.trim() ?? "";
+        if (refusedText(bio)) return;
+        void hold(
+          {
+            bio: bio.length > 0 ? bio : undefined,
+            bioPreset: bio.length > 0 ? undefined : (draft.bioPreset ?? undefined),
+          },
+          after,
+        );
+      },
+    },
+  };
+  const wayOn =
+    ways[step] ??
+    (fields.length > 0
+      ? {
+          // What one is here for is a hard filter: the one of these the walk does not go on without.
+          ready: step !== "intent" || draft.fields.intent !== undefined,
+          go: () => {
+            if (!refusedText(draft.fields.occupationTitle)) void hold(answers(), after);
+          },
+        }
+      : undefined);
+  const offered = (passed: boolean) => () => {
+    // The offer is made once a phone (#681): whoever met it here is not asked again after the bank.
+    void writePreference("profileOffered", "true");
+    void hold({}, stepAfter(step, { gender, skipped: passed }), passed);
+  };
+  const foot =
+    step === "offer" ? (
+      <StepFoot
+        onward={{ label: t("onboarding.offer.finish"), disabled: busy, onPress: offered(false) }}
+        others={[{ label: t("onboarding.offer.later"), disabled: busy, onPress: offered(true) }]}
+      />
+    ) : (
+      wayOn && (
+        <StepFoot
+          onward={{
+            // "Save and continue" where a question can be passed, but for the eight first steps, which read alike.
+            label: t(
+              optional && counter?.kind !== "step" ? "profile.later.next" : "onboarding.continue",
+            ),
+            disabled: busy || wayOn.ready === false,
+            onPress: wayOn.go,
+          }}
+          answered={
+            step === "prompts"
+              ? { answered: answeredPrompts(draft.prompts), total: PROMPTS_MAX }
+              : optional && counted.length > 0
+                ? { answered, total: counted.length }
+                : undefined
+          }
+        />
+      )
+    );
+
+  if (choosing) {
+    return (
+      <StepFrame
+        scroll={scroll}
+        back={{ label: t("signIn.stage.back"), onPress: back }}
+        title={t("profile.prompts.pick")}
+      >
+        <PromptChoices
+          draft={draft}
+          onPick={(key) => {
+            setDraft({ ...draft, prompts: [...draft.prompts, { key, answer: "" }] });
+            setChoosing(false);
+          }}
+        />
+      </StepFrame>
+    );
+  }
   return (
-    <SafeAreaView className="flex-1 bg-background">
-      <KeyboardScrollView ref={scroll} contentContainerClassName="flex-grow gap-4 p-6">
-        <View className="gap-2">
-          <View className="flex-row items-center justify-between gap-2">
-            <Button
-              variant="ghost"
-              size="icon"
-              accessibilityLabel={t("signIn.stage.back")}
-              onPress={() => {
-                tap();
-                back();
-              }}
-            >
-              <Icon as={ArrowLeft} />
-            </Button>
-            {(optional || step === "identityLabel") && (
-              <Button
-                variant="ghost"
-                disabled={busy}
-                onPress={() => {
-                  if (step !== "identityLabel") return later();
-                  // The label goes, and its place on the card with it.
-                  const { identityLabel: _label, ...rest } = draft.fields;
-                  setDraft({ ...draft, fields: rest });
-                  void hold(answers(rest), after);
-                }}
-              >
-                {t(
-                  step === "identityLabel" ? "onboarding.identityLabel.skip" : "profile.later.skip",
-                )}
-              </Button>
-            )}
-          </View>
-          {counter && <StepProgress {...counter} />}
-        </View>
-
-        <StepTitle>{t(title ?? fieldLabelKey(only ?? "intent"))}</StepTitle>
-        {explain && <Text>{t(explain)}</Text>}
-        {refused && (
-          <Text accessibilityLiveRegion="assertive">{t("profile.error.text_contact_details")}</Text>
-        )}
-
-        {step === "name" && (
-          <>
-            <NameEditor value={name} onChange={setName} />
-            <CardNote kind="always" />
-            <Button
-              onward
-              disabled={busy || name.trim().length === 0}
-              onPress={() => {
-                if (!refusedText(name)) void hold({ name: name.trim() }, after);
-              }}
-            >
-              {onward}
-            </Button>
-          </>
-        )}
-
-        {step === "gender" && (
-          <>
-            <GenderChips chosen={gender} onChoose={setGender} />
-            <CardNote kind="always" />
-            <Button
-              onward
-              disabled={busy || gender === null}
-              onPress={() => {
-                if (!gender) return;
-                // The label is offered after a non-binary gender only, by design (ADR-019 §1).
+    <StepFrame
+      scroll={scroll}
+      back={{ label: t("signIn.stage.back"), onPress: back }}
+      progress={counter}
+      skip={
+        step === "identityLabel"
+          ? {
+              label: t("onboarding.identityLabel.skip"),
+              disabled: busy,
+              onPress: () => {
+                // The label goes, and its place on the card with it.
                 const { identityLabel: _label, ...rest } = draft.fields;
-                const kept = gender === "non_binary" ? draft.fields : rest;
-                setDraft({ ...draft, fields: kept });
-                void hold({ gender, ...answers(kept) }, after);
-              }}
-            >
-              {onward}
-            </Button>
-          </>
-        )}
+                setDraft({ ...draft, fields: rest });
+                void hold(answers(rest), after);
+              },
+            }
+          : optional
+            ? { label: t("profile.later.skip"), disabled: busy, onPress: later }
+            : undefined
+      }
+      title={t(title ?? fieldLabelKey(only ?? "intent"))}
+      explain={explain && t(explain)}
+      refusal={refused ? t("profile.error.text_contact_details") : null}
+      note={
+        alone ? (
+          <CardLine field={alone} draft={draft} update={update} />
+        ) : (
+          noted && <CardNote kind={noted} />
+        )
+      }
+      foot={foot}
+    >
+      {step === "name" && <NameEditor value={name} onChange={setName} />}
 
-        {step === "seeks" && (
-          <>
-            <SeeksChips chosen={seeks} onChange={setSeeks} />
-            {/* Article 9: the consent on the screen that collects the answer (ADR-019 §4), held with it. */}
-            <SensitiveConsent
-              checked={consented}
-              disabled={busy}
-              onChange={(on) => {
-                setConsented(on);
-                if (on) return;
-                // Taken back at once and in memory alone, one an older bank attempt still carries too (#877).
-                withdrawHeldConsent();
-                if (held !== null) onHeld({ ...held, specialCategory: undefined });
-              }}
-            />
-            <CardNote kind="nobody" />
-            <Button
-              onward
-              disabled={busy || seeks.length === 0 || !consented}
-              onPress={() =>
-                void hold(
-                  {
-                    seeks,
-                    specialCategory: { version: specialVersion, locale: consentLocale(locale) },
-                  },
-                  after,
-                )
-              }
-            >
-              {onward}
-            </Button>
-          </>
-        )}
+      {step === "gender" && <GenderChips chosen={gender} onChoose={setGender} />}
 
-        {step === "ages" && (
-          <>
-            <AgeWindowPicker ages={ages} onChange={setAges} />
-            <CardNote kind="nobody" />
-            <Button onward disabled={busy} onPress={() => void hold({ ageWindow: ages }, after)}>
-              {onward}
-            </Button>
-          </>
-        )}
+      {step === "seeks" && (
+        <>
+          <SeeksChips chosen={seeks} onChange={setSeeks} />
+          {/* Article 9: the consent on the screen that collects the answer (ADR-019 §4), held with it. */}
+          <SensitiveConsent
+            checked={consented}
+            disabled={busy}
+            onChange={(on) => {
+              setConsented(on);
+              if (on) return;
+              // Taken back at once and in memory alone, one an older bank attempt still carries too (#877).
+              withdrawHeldConsent();
+              if (held !== null) onHeld({ ...held, specialCategory: undefined });
+            }}
+          />
+        </>
+      )}
 
-        {step === "home" && (
-          <PlacePicker busy={busy} onPick={(postalCode) => void hold({ postalCode }, after)} />
-        )}
+      {step === "ages" && <AgeWindowPicker ages={ages} onChange={setAges} />}
 
-        {step === "offer" && (
-          <View className="gap-3">
-            <Button
-              onward
-              disabled={busy}
-              onPress={() => {
-                // The offer is made once a phone (#681): whoever met it here is not asked again after the bank.
-                void writePreference("profileOffered", "true");
-                void hold({}, stepAfter(step, { gender, skipped: false }), false);
-              }}
-            >
-              {t("onboarding.offer.finish")}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={busy}
-              onPress={() => {
-                void writePreference("profileOffered", "true");
-                void hold({}, stepAfter(step, { gender, skipped: true }), true);
-              }}
-            >
-              {t("onboarding.offer.later")}
-            </Button>
-          </View>
-        )}
+      {step === "home" && (
+        <PlacePicker busy={busy} onPick={(postalCode) => void hold({ postalCode }, after)} />
+      )}
 
-        {fields.length > 0 && (
-          <>
-            {fields.map((field) => (
-              <FieldEditor
-                key={field}
-                field={field}
-                draft={draft}
-                update={(patch) => setDraft((now) => ({ ...now, ...patch }))}
-                alone={fields.length === 1}
-                untitled={fields.length === 1}
-              />
-            ))}
-            {counted.length > 1 && (
-              <Text variant="muted" accessibilityLiveRegion="polite">
-                {t("profile.later.progress", { answered, total: counted.length })}
-              </Text>
-            )}
-            <Button
-              onward
-              // What one is here for is a hard filter: the one of these the walk does not go on without.
-              disabled={busy || (step === "intent" && draft.fields.intent === undefined)}
-              onPress={() => {
-                if (!refusedText(draft.fields.occupationTitle)) void hold(answers(), after);
-              }}
-            >
-              {onward}
-            </Button>
-          </>
-        )}
+      {fields.map((field) => (
+        <FieldEditor
+          key={field}
+          field={field}
+          draft={draft}
+          update={update}
+          // The languages' card is named, as the wireframe has it: the step's title asks more than its name says.
+          untitled={field === alone && field !== "languages"}
+          lineApart={field === alone}
+        />
+      ))}
 
-        {step === "photos" && (
-          <>
-            <PickedPhotos
-              photos={photos}
-              max={HELD_PHOTOS_MAX}
-              busy={busy}
-              onAdd={async (picked) => {
-                const kept: HeldPhoto[] = [];
-                for (const photo of picked) {
-                  try {
-                    kept.push(await keepPhoto(photo));
-                  } catch {
-                    // A picture the phone could not keep is not on the list: the count
-                    // under it says so, and Add a photo takes another.
-                  }
+      {step === "photos" && (
+        <>
+          <PickedPhotos
+            photos={photos}
+            max={HELD_PHOTOS_MAX}
+            busy={busy}
+            onAdd={async (picked) => {
+              const kept: HeldPhoto[] = [];
+              for (const photo of picked) {
+                try {
+                  kept.push(await keepPhoto(photo));
+                } catch {
+                  // A picture the phone could not keep is not on the list: the count
+                  // under it says so, and Add a photo takes another.
                 }
-                if (live.current) await setPhotos([...photos, ...kept]);
-                else for (const photo of kept) forgetPhoto(photo);
-              }}
-              onRemove={(index) => {
-                const gone = photos[index];
-                if (gone) forgetPhoto(gone);
-                void setPhotos(photos.filter((_, at) => at !== index));
-              }}
-              onMakeMain={(index) => {
-                const first = photos[index];
-                if (first) void setPhotos([first, ...photos.filter((_, at) => at !== index)]);
-              }}
-            />
-            <Text variant="muted">{t("onboarding.photos.checked")}</Text>
-            <CardNote kind="always" />
-            <Button
-              onward
-              disabled={busy || photos.length < PHOTOS_FOR_COMPLETENESS}
-              onPress={() => void hold({}, after)}
-            >
-              {onward}
-            </Button>
-          </>
-        )}
+              }
+              if (live.current) await setPhotos([...photos, ...kept]);
+              else for (const photo of kept) forgetPhoto(photo);
+            }}
+            onRemove={(index) => {
+              const gone = photos[index];
+              if (gone) forgetPhoto(gone);
+              void setPhotos(photos.filter((_, at) => at !== index));
+            }}
+            onMakeMain={(index) => {
+              const first = photos[index];
+              if (first) void setPhotos([first, ...photos.filter((_, at) => at !== index)]);
+            }}
+          />
+          <Text variant="muted">{t("onboarding.photos.checked")}</Text>
+        </>
+      )}
 
-        {step === "prompts" && (
-          <>
-            <PromptsEditor draft={draft} update={(patch) => setDraft({ ...draft, ...patch })} />
-            <CardNote kind="words" />
-            <Button
-              onward
-              disabled={busy}
-              onPress={() => {
-                // A question without an answer is no answer: it stays on the screen and is not held.
-                const prompts = draft.prompts
-                  .map((prompt) => ({ ...prompt, answer: prompt.answer.trim() }))
-                  .filter((prompt) => prompt.answer.length > 0);
-                if (refusedText(...prompts.map((prompt) => prompt.answer))) return;
-                void hold({ prompts: prompts.length > 0 ? prompts : undefined }, after);
-              }}
-            >
-              {onward}
-            </Button>
-          </>
-        )}
+      {step === "prompts" && (
+        <PromptsEditor onAdd={() => setChoosing(true)} draft={draft} update={update} />
+      )}
 
-        {step === "bio" && (
-          <>
-            <BioEditor
-              untitled
-              draft={draft}
-              update={(patch) => setDraft({ ...draft, ...patch })}
-            />
-            <CardNote kind="words" />
-            <Button
-              onward
-              disabled={busy}
-              onPress={() => {
-                const bio = draft.bio?.trim() ?? "";
-                if (refusedText(bio)) return;
-                void hold(
-                  {
-                    bio: bio.length > 0 ? bio : undefined,
-                    bioPreset: bio.length > 0 ? undefined : (draft.bioPreset ?? undefined),
-                  },
-                  after,
-                );
-              }}
-            >
-              {onward}
-            </Button>
-          </>
-        )}
-      </KeyboardScrollView>
-    </SafeAreaView>
+      {step === "bio" && <BioEditor untitled draft={draft} update={update} />}
+    </StepFrame>
   );
 }

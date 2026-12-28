@@ -35,7 +35,7 @@ name: A deal-breaker is offered only on what the person answered, and a row that
 - assertVisible: "((Distance|Etäisyys|Avstånd), )?(Everyone|Kaikki|Alla)"
 
 # Noa's languages are open: Everyone chosen, and what is fine to choose. The
-# languages are a long list, so chips, which say they are chosen as selected.
+# languages are a long list, so pills in a wrapping row.
 - scrollUntilVisible:
     element: "(Languages|Kielet|Språk)(, .*)?"
     direction: UP
@@ -43,9 +43,7 @@ name: A deal-breaker is offered only on what the person answered, and a row that
     timeout: 60000
 - tapOn: "(Languages|Kielet|Språk)(, .*)?"
 - extendedWaitUntil:
-    visible:
-      text: "Everyone|Kaikki|Alla"
-      selected: true
+    visible: "✓ Everyone|✓ Kaikki|✓ Alla"
     timeout: 15000
 - waitForAnimationToEnd
 - assertVisible: "Finnish|Suomi|Finska"

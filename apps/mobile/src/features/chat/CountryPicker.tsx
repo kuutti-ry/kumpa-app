@@ -1,9 +1,8 @@
-import Check from "lucide-react-native/icons/check";
 import { useMemo, useState } from "react";
 import { Modal, Platform, SectionList, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ChoiceMark } from "@/components/ChoiceMark";
 import { Button } from "@/components/ui/button";
-import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
@@ -58,7 +57,7 @@ export function CountryPicker({
       onRequestClose={onClose}
     >
       <SafeAreaView className="flex-1 bg-background">
-        <View className="flex-row items-center justify-between gap-2 border-b border-border px-4 py-2">
+        <View className="flex-row items-center justify-between gap-2 px-[20px] py-2">
           <Text variant="h4" className="flex-1">
             {t("settings.contacts.country")}
           </Text>
@@ -66,8 +65,8 @@ export function CountryPicker({
             {t("settings.country.close")}
           </Button>
         </View>
-        <View className="gap-1.5 px-4 py-3">
-          <Text variant="small">{t("settings.country.search")}</Text>
+        <View className="gap-[8px] px-[20px] py-3">
+          <Text variant="muted">{t("settings.country.search")}</Text>
           <Input
             accessibilityLabel={t("settings.country.searchLabel")}
             value={query}
@@ -78,17 +77,18 @@ export function CountryPicker({
           />
         </View>
         {found.length === 0 ? (
-          <Text className="px-4" accessibilityLiveRegion="polite">
+          <Text className="px-[20px]" accessibilityLiveRegion="polite">
             {t("settings.country.none")}
           </Text>
         ) : (
           <SectionList
             sections={sections}
             keyExtractor={(country, index) => `${country.region}-${index}`}
+            alwaysBounceVertical={false}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             renderSectionHeader={({ section }) => (
-              <Text variant="title" className="bg-background px-4 pb-1 pt-4">
+              <Text variant="title" className="bg-background px-[20px] pb-1 pt-4">
                 {section.title}
               </Text>
             )}
@@ -130,15 +130,17 @@ function CountryRow({
         country: country.name,
         code: country.code,
       })}
-      className="justify-start gap-3 rounded-none px-4"
+      className="justify-start gap-3 rounded-none px-[20px]"
       onPress={onPress}
     >
+      <ChoiceMark several={false} chosen={chosen} />
       <Text accessibilityElementsHidden importantForAccessibility="no">
         {country.flag}
       </Text>
-      <Text className="flex-1 font-system">{country.name}</Text>
-      <Text className="font-system text-muted-foreground">{country.code}</Text>
-      {chosen && <Icon as={Check} className="text-foreground" />}
+      <Text wholeWords className="flex-1 font-sans">
+        {country.name}
+      </Text>
+      <Text className="font-sans text-muted-foreground">{country.code}</Text>
     </Button>
   );
 }

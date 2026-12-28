@@ -169,7 +169,7 @@ export function SettingsPage({
           router.back();
         }}
       />
-      <KeyboardScrollView {...scrollProps} contentContainerClassName="gap-6 p-6">
+      <KeyboardScrollView {...scrollProps} contentContainerClassName="gap-6 p-[20px]">
         {children}
       </KeyboardScrollView>
     </SafeAreaView>

@@ -1,7 +1,7 @@
 import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LanguageChoices } from "@/components/LanguageChoices";
-import { Button } from "@/components/ui/button";
+import { StepFoot } from "@/components/step-frame";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
 import { useHapticTap } from "@/theme/haptics";
@@ -17,7 +17,8 @@ import { ReviewNotice } from "./review/ReviewNotice";
  * the button goes on from them, and Start over removes them, for the next
  * person on a shared phone too.
  *
- * In its top corner the reviewers' lock, where the build has one, and on a
+ * As the designers' wireframe has it: the title, the languages, the lines and
+ * the button at the foot. In its top corner the reviewers' lock, where the build has one, and on a
  * phone turned to the test environment the card that says so (#560, ADR-081).
  */
 export function Intro({
@@ -41,40 +42,38 @@ export function Intro({
   };
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <ScrollView contentContainerClassName="flex-grow gap-6 p-6">
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName="gap-[14px] px-[20px] pb-[16px] pt-[12px]"
+        alwaysBounceVertical={false}
+      >
         <ReviewNotice />
         {/* In the flow, never over the words: at the largest text the title would run under it. */}
-        <View className="flex-row items-start justify-between gap-2">
-          <View className="max-w-md flex-1">
-            <LanguageChoices intro />
-          </View>
-          <ReviewLock onOpen={onReview} />
-        </View>
-        <View className="flex-grow justify-center gap-6">
-          <Text variant="h1" accessibilityRole="header">
+        <View className="flex-row items-start justify-between gap-[8px]">
+          <Text variant="h1" className="flex-1">
             {t("signIn.start.title")}
           </Text>
-          <View className="gap-3">
-            <Text>{t("signIn.start.verified")}</Text>
-            <Text>{t("signIn.start.bankId")}</Text>
-            <Text>{t("signIn.start.free")}</Text>
-            <Text variant="muted">{t("signIn.start.phoneOnly")}</Text>
-          </View>
-          <View className="gap-3">
-            <Button onward onPress={press(onStart)}>
-              {t(resuming ? "signIn.start.resume" : "signIn.start.begin")}
-            </Button>
-            {resuming && (
-              <Button variant="outline" onPress={press(onStartOver)}>
-                {t("signIn.start.over")}
-              </Button>
-            )}
-            <Button variant="ghost" onPress={press(onHaveAccount)}>
-              {t("signIn.start.haveAccount")}
-            </Button>
-          </View>
+          <ReviewLock onOpen={onReview} />
         </View>
+        <LanguageChoices intro />
+        {(["verified", "bankId", "free", "phoneOnly"] as const).map((line) => (
+          <Text key={line} variant="muted" className="text-option">
+            {t(`signIn.start.${line}`)}
+          </Text>
+        ))}
       </ScrollView>
+      <View className="px-[20px] pb-[16px] pt-[10px]">
+        <StepFoot
+          onward={{
+            label: t(resuming ? "signIn.start.resume" : "signIn.start.begin"),
+            onPress: press(onStart),
+          }}
+          others={[
+            ...(resuming ? [{ label: t("signIn.start.over"), onPress: press(onStartOver) }] : []),
+            { label: t("signIn.start.haveAccount"), onPress: press(onHaveAccount) },
+          ]}
+        />
+      </View>
     </SafeAreaView>
   );
 }

@@ -48,7 +48,7 @@ export function BreakScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background">
       <ScreenHeader title={t("account.break.title")} backLabel={t("account.break.back")} />
-      <ScrollView contentContainerClassName="gap-6 p-6">
+      <ScrollView contentContainerClassName="gap-6 p-[20px]" alwaysBounceVertical={false}>
         <View className="gap-3" accessibilityRole="list">
           {CONSEQUENCES.map((key) => (
             <Text key={key} accessibilityRole="text">

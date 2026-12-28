@@ -159,10 +159,15 @@ name: The queue shows one card at a time, liking back makes a match, Later and U
     text: "Anything the moderators should know \\(optional, up to 500 characters\\)|Mitä muuta moderaattorien olisi hyvä tietää\\? \\(Vapaaehtoinen, enintään 500 merkkiä\\)|Något moderatorerna bör veta \\(valfritt, högst 500 tecken\\)"
     index: 1
 - inputText: "Kysyi numeroa"
-# A tap on the label, which is no button, closes the keyboard (README). The
-# field carries the label's words as its name, so the label is the first of
-# the two: found by what was typed, it was not, since a simulator's keyboard
-# can garble a long word as it is typed (a run of 21/10/2026).
+# A tap on the label, which is no button, closes the keyboard (README); twice,
+# for an iPhone simulator. The field carries the label's words as its name, so
+# the label is the first of the two: found by what was typed, it was not, since
+# a simulator's keyboard can garble a long word as it is typed (a run of
+# 21/10/2026).
+- tapOn:
+    text: "Anything the moderators should know \\(optional, up to 500 characters\\)|Mitä muuta moderaattorien olisi hyvä tietää\\? \\(Vapaaehtoinen, enintään 500 merkkiä\\)|Något moderatorerna bör veta \\(valfritt, högst 500 tecken\\)"
+    index: 0
+- waitForAnimationToEnd
 - tapOn:
     text: "Anything the moderators should know \\(optional, up to 500 characters\\)|Mitä muuta moderaattorien olisi hyvä tietää\\? \\(Vapaaehtoinen, enintään 500 merkkiä\\)|Något moderatorerna bör veta \\(valfritt, högst 500 tecken\\)"
     index: 0

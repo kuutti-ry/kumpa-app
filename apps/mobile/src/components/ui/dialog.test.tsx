@@ -43,15 +43,15 @@ describe("Dialog", () => {
     );
     expect(screen.getByText("Remove this photo?")).toBeTruthy();
     expect(screen.getByText("It is deleted for good.")).toBeTruthy();
-    // The title is a title in Saiga, growing as a title does; the description is read (#408).
+    // The title is a heading, growing as a title does; the description is read.
     const title = screen.getByText("Remove this photo?");
     expect(title.props.className.split(" ")).toEqual(
-      expect.arrayContaining(["font-sans", "text-title"]),
+      expect.arrayContaining(["font-heading", "text-title"]),
     );
     expect(title.props.maxFontSizeMultiplier).toBe(HEADING_FONT_SCALE.title);
     const body = screen.getByText("It is deleted for good.");
     expect(body.props.className.split(" ")).toEqual(
-      expect.arrayContaining(["font-system", "text-small"]),
+      expect.arrayContaining(["font-sans", "text-small"]),
     );
     expect(body.props.maxFontSizeMultiplier).toBe(MAX_FONT_SCALE);
     expect(screen.getByText("Footer")).toBeTruthy();
@@ -117,10 +117,10 @@ describe("A dialog's look (#408)", () => {
       (node) => typeof node.type === "string" && node.props.role === "dialog",
     );
     expect(String(dialog?.props.className).split(" ")).toEqual(
-      expect.arrayContaining(["rounded-3xl", "border-2", "border-solid", "border-stroke"]),
+      expect.arrayContaining(["rounded-[20px]", "border-2", "border-solid", "border-stroke"]),
     );
     expect(StyleSheet.flatten(dialog?.props.style).boxShadow).toBe(
-      "5px 5px 0px 0px hsl(222, 40%, 14%)",
+      "5px 6px 0px 0px hsl(222, 40%, 14%)",
     );
   });
 });
@@ -128,9 +128,13 @@ describe("A dialog's look (#408)", () => {
 describe("A dialog's title beside the close control (#530)", () => {
   // The close lies over the corner, out of the flow, so nothing but the title's
   // own room keeps its last word from under it. Jest resolves no classes, so this
-  // reads them on Tailwind's scale, where a step is a quarter of a rem.
-  const steps = (classes: unknown, utility: string) =>
-    Number(new RegExp(`(?:^| )${utility}-(\\d+)(?: |$)`).exec(String(classes))?.[1]) / 4;
+  // reads them: points in brackets, or Tailwind's scale, a quarter of a rem a step.
+  const points = (classes: unknown, utility: string, rem: number) => {
+    const found = new RegExp(`(?:^| )${utility}-(?:\\[(\\d+)px\\]|(\\d+))(?: |$)`).exec(
+      String(classes),
+    );
+    return found?.[1] ? Number(found[1]) : (Number(found?.[2]) / 4) * rem;
+  };
   const title = "Blocked. You will not see each other again.";
 
   it.each([
@@ -152,9 +156,10 @@ describe("A dialog's title beside the close control (#530)", () => {
     );
     const heading = screen.getByRole("heading", { name: title });
     const close = screen.getByRole("button", { name: "Close" });
-    const titleStops = steps(dialog?.props.className, "p") + steps(heading.props.className, "pr");
-    const closeStarts = steps(close.props.className, "right");
-    expect(titleStops * rem).toBeGreaterThanOrEqual(closeStarts * rem + TOUCH_TARGET);
+    const titleStops =
+      points(dialog?.props.className, "p", rem) + points(heading.props.className, "pr", rem);
+    const closeStarts = points(close.props.className, "right", rem);
+    expect(titleStops).toBeGreaterThanOrEqual(closeStarts + TOUCH_TARGET);
     expect(screen.getByText("It is final.").props.className).not.toMatch(/\bpr-/);
   });
 
@@ -279,7 +284,7 @@ describe("Dialog on the web preview", () => {
     expect(heading.props.onTextLayout).toBeUndefined();
     expect(heading.props.maxFontSizeMultiplier).toBe(HEADING_FONT_SCALE.title);
     expect(String(heading.props.className).split(" ")).toEqual(
-      expect.arrayContaining(["font-sans", "text-title"]),
+      expect.arrayContaining(["font-heading", "text-title"]),
     );
   });
 });

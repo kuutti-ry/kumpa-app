@@ -23,18 +23,20 @@ const TEXT_PAIRS: ReadonlyArray<readonly [foreground: string, background: string
   ["popover-foreground", "popover"],
   ["primary-foreground", "primary"],
   ["secondary-foreground", "secondary"],
-  // muted-foreground is also every disabled control's label, icon and thumb (#467).
+  // An option once chosen: its mark, its words and a party's own mark alike.
+  ["chosen-foreground", "chosen"],
+  // muted-foreground is also the label, icon and thumb of a control that is disabled
+  // and has no shadow to lose (#467); a button that loses one keeps the ink's words, on chip-3.
   ["muted-foreground", "muted"],
   ["muted-foreground", "background"],
   ["muted-foreground", "card"],
   ["accent-foreground", "accent"],
   ["destructive-foreground", "destructive"],
-  // primary and destructive are also used as text colours (links, errors).
-  ["primary", "background"],
-  ["primary", "card"],
+  // destructive is also a text colour (errors). primary is not: Kumpa's is a
+  // salmon, a fill for ink words, and a link is ink with a line under it.
   ["destructive", "background"],
   ["destructive", "card"],
-  // Kumpa's pastel chips carry the ink's words (the poster's chips, ProfileCardView).
+  // The poster's chips carry the ink's words (ProfileCardView).
   ["foreground", "chip-1"],
   ["foreground", "chip-2"],
   ["foreground", "chip-3"],
@@ -42,15 +44,16 @@ const TEXT_PAIRS: ReadonlyArray<readonly [foreground: string, background: string
 
 /**
  * What must stand apart to be seen (WCAG 1.4.11), 3:1: outlines that identify a
- * control, --border being decorative and exempt, and the neighbours in the seeks
- * bar (#581), which has no gap between them.
+ * control, and the neighbours in the seeks bar (#581), which has no gap between
+ * them. --border is exempt: what it outlines is known by its words and their mark.
  */
 const NON_TEXT_PAIRS: ReadonlyArray<readonly [foreground: string, background: string]> = [
   ["input", "background"],
   ["input", "card"],
   ["ring", "background"],
   ["ring", "card"],
-  // The structural stroke of a control or a container (neubrutalism's border).
+  // The ink round a control or a container: the salmon and the peach are too
+  // pale to stand on the ground alone.
   ["stroke", "background"],
   ["stroke", "card"],
   ["seeks-men", "seeks-everyone"],

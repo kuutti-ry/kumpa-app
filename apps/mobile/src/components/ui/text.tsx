@@ -8,26 +8,30 @@ import { HEADING_FONT_SCALE, MAX_FONT_SCALE } from "@/theme/a11y";
 // From React Native Reusables (#12, TD-9), adapted: text follows the OS font
 // size up to MAX_FONT_SCALE, headings less (HEADING_FONT_SCALE), and no
 // variant shrinks at a web breakpoint.
-// The type is #408's (ADR-052 §4): what is read, ours and people's, is in the
-// phone's own font (font-system) at 17 pt; Saiga (font-sans) draws headings
-// and short labels. Saiga Regular is as dark as the system font's Semibold, so
-// it takes Semibold's jobs, and Bold is for h1 alone.
+// The type is the designers' wireframe's (ADR-052): Bricolage Grotesque Bold
+// draws a screen's and a section's heading, DM Sans everything else. A weight
+// is a family of its own (src/theme/fonts.ts), so a variant names one family
+// and never a weight beside it.
 const textVariants = cva(
-  cn("font-system text-body text-foreground", Platform.select({ web: "select-text" })),
+  cn("font-sans text-body text-foreground", Platform.select({ web: "select-text" })),
   {
     variants: {
       variant: {
         default: "",
-        h1: "font-sans text-h1 font-bold",
-        h2: "font-sans text-h2 font-medium",
-        h3: "font-sans text-title font-medium",
-        h4: "font-sans text-control font-medium",
+        h1: "font-heading text-h1",
+        h2: "font-heading text-h2",
+        h3: "font-heading text-title",
+        h4: "font-bold text-control",
         // A heading inside a card or a dialog, or over an open row of Settings (#511).
-        title: "font-sans text-title font-normal",
-        // The heading of a group of rows: small and quiet, as the phone's own lists draw it.
-        group: "font-sans text-label font-normal text-muted-foreground",
+        title: "font-heading text-title",
+        // The heading of a group of options or of rows: small, bold, in capitals.
+        group: "font-bold text-group uppercase text-muted-foreground",
+        // A question over its options, or what a card of options is about.
+        question: "font-bold text-option",
+        // What a slider stands at.
+        value: "font-bold text-value",
         // A field's label, a chip's words, a short tag.
-        small: "font-sans text-label font-normal",
+        small: "text-label",
         muted: "text-small text-muted-foreground",
       },
     },
@@ -61,9 +65,28 @@ const TextClassContext = React.createContext<string | undefined>(undefined);
 
 type TextProps = React.ComponentProps<typeof RNText> &
   React.RefAttributes<RNText> &
-  TextVariantProps & { asChild?: boolean };
+  TextVariantProps & {
+    asChild?: boolean;
+    /** Its words never break in the middle, as a heading's never do: an option's, in its narrow pill. */
+    wholeWords?: boolean;
+  };
 
-function Text({ className, asChild = false, variant = "default", ...props }: TextProps) {
+/**
+ * What shrinks to its line has no line height. An iPhone fits the height too,
+ * and a line height stays while the letters shrink: with a rounding hair too
+ * little room for it no size fits, and a party's name was drawn at 4 points
+ * (27/12/2026, the largest text). Where it fits, the smaller letters would
+ * stand at the foot of the line.
+ */
+const NO_LINE_HEIGHT = { lineHeight: undefined };
+
+function Text({
+  className,
+  asChild = false,
+  wholeWords = false,
+  variant = "default",
+  ...props
+}: TextProps) {
   const textClass = React.useContext(TextClassContext);
   const drawn = cn(textVariants({ variant }), textClass);
   const own = {
@@ -72,21 +95,28 @@ function Text({ className, asChild = false, variant = "default", ...props }: Tex
     maxFontSizeMultiplier: (variant && FONT_SCALE[variant]) ?? MAX_FONT_SCALE,
     ...props,
   };
-  // asChild takes an element, so a heading of words is never one.
-  if (ofPlainWords(own)) return <Heading drawn={drawn} className={className} {...own} />;
+  // asChild takes an element, so plain words are never one.
+  if ((wholeWords || own.role === "heading") && ofPlainWords(own)) {
+    return <WholeWords drawn={drawn} className={className} {...own} />;
+  }
   const Component = asChild ? Slot : RNText;
-  return <Component className={cn(drawn, className)} {...own} />;
+  return (
+    <Component
+      className={cn(drawn, className)}
+      {...own}
+      style={own.adjustsFontSizeToFit ? [own.style, NO_LINE_HEIGHT] : own.style}
+    />
+  );
 }
 
 /**
- * A heading of plain words, whose lines are left to Text: not on the web,
- * where text keeps one size, nor where the caller sets the lines, the size or
- * the style, reads the layout or makes the heading pressable.
+ * Plain words, whose lines are left to Text: not on the web, where text keeps
+ * one size, nor where the caller sets the lines, the size or the style, reads
+ * the layout or makes the text pressable.
  */
 function ofPlainWords(props: TextProps): props is TextProps & { children: string } {
   return (
     Platform.OS !== "web" &&
-    props.role === "heading" &&
     typeof props.children === "string" &&
     props.numberOfLines === undefined &&
     props.adjustsFontSizeToFit === undefined &&
@@ -97,17 +127,18 @@ function ofPlainWords(props: TextProps): props is TextProps & { children: string
   );
 }
 
-type HeadingProps = TextProps & { children: string; drawn: string };
+type PlainWordsProps = TextProps & { children: string; drawn: string };
 
 /**
- * A heading's words never break in the middle (#467, #757). It is one text
+ * Words that never break in the middle: a heading's (#467, #757), and an
+ * option's, whose long word may be wider than its pill. It is one text
  * while the phone breaks its lines between words or after a hyphen, and is
  * drawn again as Words once a line ends inside a word. Either phone breaks a
  * word wider than the line anywhere in it, and Android never breaks after a
  * hyphen while hyphenation is off, React Native's default (Minikin leaves
  * hyphens to hyphenation): "Ihmiset Kumpa-so" over "velluksessa".
  */
-function Heading({ drawn, className, ...props }: HeadingProps) {
+function WholeWords({ drawn, className, ...props }: PlainWordsProps) {
   // The words the phone broke inside one. Other words, as in another
   // language, are one text again until their own lines say otherwise.
   const [broken, setBroken] = React.useState<string>();
@@ -142,7 +173,7 @@ const BREAK = /(?<= )(?=[^ ])|(?<=[^\s-]-)(?=[^\s\d-])/;
 const WORD_CLASS =
   /^(?:[\w-]+:)*!?(?:text-|font-|tracking-|leading-|italic$|not-italic$|uppercase$|lowercase$|capitalize$|normal-case$|underline$|line-through$|no-underline$)/;
 
-/** A heading drawn centred or at the end keeps its lines so. */
+/** Words drawn centred or at the end keep their lines so. */
 function alignment(classes: string): string | undefined {
   if (/(?:^| )text-center(?: |$)/.test(classes)) return "justify-center";
   if (/(?:^| )text-(?:right|end)(?: |$)/.test(classes)) return "justify-end";
@@ -150,11 +181,11 @@ function alignment(classes: string): string | undefined {
 }
 
 /**
- * A heading as its words. Each word, and each part of a hyphenated word up to
- * its hyphen, is a line of its own, so the heading breaks only between them;
- * one wider than the heading even alone shrinks to fit, #467's fallback. The
- * box takes the caller's layout and speaks the heading whole; its words take
- * the classes that draw text.
+ * A text as its words. Each word, and each part of a hyphenated word up to
+ * its hyphen, is a line of its own, so the text breaks only between them; one
+ * wider than the text even alone shrinks to fit, #467's fallback. The box
+ * takes the caller's layout and speaks a heading whole; an option's words are
+ * said by its control. Its words take the classes that draw text.
  */
 function Words({
   children,
@@ -163,8 +194,8 @@ function Words({
   maxFontSizeMultiplier,
   allowFontScaling,
   ...props
-}: HeadingProps) {
-  // The box takes what the caller gave the heading: its layout, its
+}: PlainWordsProps) {
+  // The box takes what the caller gave the text: its layout, its
   // accessibility and its ref, a host view as the text was, which a screen
   // reader's focus is sent to (focusOnMount). A view ignores a text's own props.
   const box = props as ViewProps & React.RefAttributes<View>;
@@ -177,8 +208,7 @@ function Words({
   let offset = 0;
   return (
     <View
-      accessible
-      accessibilityLabel={children}
+      {...(props.role === "heading" && { accessible: true, accessibilityLabel: children })}
       className={cn("flex-row flex-wrap", alignment(cn(drawn, className)), boxClass)}
       {...box}
     >
@@ -192,6 +222,7 @@ function Words({
             <RNText
               key={key}
               className={wordClass}
+              style={NO_LINE_HEIGHT}
               numberOfLines={1}
               adjustsFontSizeToFit
               maxFontSizeMultiplier={maxFontSizeMultiplier}
@@ -205,4 +236,4 @@ function Words({
   );
 }
 
-export { breaksInWord, Text, TextClassContext };
+export { Text, TextClassContext };

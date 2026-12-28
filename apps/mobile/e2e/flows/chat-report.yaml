@@ -72,17 +72,22 @@ name: A report from a conversation takes it from the reporter's list, and the ot
     below: "Anything the moderators should know \\(optional, up to 500 characters\\)|Mitä muuta moderaattorien olisi hyvä tietää\\? \\(Vapaaehtoinen, enintään 500 merkkiä\\)|Något moderatorerna bör veta \\(valfritt, högst 500 tecken\\)"
     above: "Send report|Lähetä ilmoitus|Skicka anmälan"
 - inputText: "Kysyy aina kotiosoitettani"
-# The dialog keeps the focused field in sight just above the keyboard, its
-# label above it: on iOS its scroll view insets itself and Send report stays
-# under the keyboard; on Android, drawn edge to edge, the whole dialog shrinks
-# into the space above the keyboard (the dialog primitive, #351), Send report
-# included. A tap on the label, which is no button, closes the keyboard
-# (README, the keyboard): the field carries the same words as its name, hence
-# the label above what was typed, matched by its last word, which the
-# keyboard never corrects.
+# The dialog keeps the focused field in sight just above the keyboard, its label
+# above it: on iOS its scroll view insets itself and Send report stays under the
+# keyboard; on Android, drawn edge to edge, the whole dialog shrinks into the
+# space above the keyboard (the dialog primitive, #351), Send report included. A
+# tap on the label, which is no button, closes the keyboard (README, the
+# keyboard): the field carries the same words as its name, so the label is the
+# first of the two, tapped twice for an iPhone simulator (README). Found by what
+# was typed, it was not: a simulator's keyboard dropped letters of the last word
+# (a run of 28/12/2026, as in queue.yaml).
 - tapOn:
     text: "Anything the moderators should know \\(optional, up to 500 characters\\)|Mitä muuta moderaattorien olisi hyvä tietää\\? \\(Vapaaehtoinen, enintään 500 merkkiä\\)|Något moderatorerna bör veta \\(valfritt, högst 500 tecken\\)"
-    above: "(.* )?kotiosoitettani"
+    index: 0
+- waitForAnimationToEnd
+- tapOn:
+    text: "Anything the moderators should know \\(optional, up to 500 characters\\)|Mitä muuta moderaattorien olisi hyvä tietää\\? \\(Vapaaehtoinen, enintään 500 merkkiä\\)|Något moderatorerna bör veta \\(valfritt, högst 500 tecken\\)"
+    index: 0
 - tapOn: "Send report|Lähetä ilmoitus|Skicka anmälan"
 # Back on the list, from the photo too: thanked, and the conversation is gone from it.
 - extendedWaitUntil:

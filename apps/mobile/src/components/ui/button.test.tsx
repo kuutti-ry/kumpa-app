@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import * as SecureStore from "expo-secure-store";
 import X from "lucide-react-native/icons/x";
 import { useContext } from "react";
 import { Text as RNText, StyleSheet } from "react-native";
@@ -19,12 +20,21 @@ jest.mock("nativewind", () => ({
 // reader announces, plain text that labels itself, and a disabled state that
 // is said and not only drawn.
 
+const store = (SecureStore as unknown as { __store: Map<string, string> }).__store;
+
+/** The class of a button's box, and of the words in it. */
+const boxOf = (name: string) =>
+  String(screen.getByRole("button", { name }).props.className).split(" ");
+const wordsOf = (words: string) => String(screen.getByText(words).props.className).split(" ");
+const styleOf = (name: string) =>
+  StyleSheet.flatten(screen.getByRole("button", { name }).props.style);
+
 describe("Button", () => {
   it("wraps plain text so it labels itself, and presses", async () => {
     const pressed = jest.fn();
     await renderWithTheme(<Button onPress={pressed}>Save</Button>);
     const button = screen.getByRole("button", { name: "Save" });
-    expect(StyleSheet.flatten(button.props.style)).toMatchObject({ minHeight: 44, minWidth: 44 });
+    expect(StyleSheet.flatten(button.props.style)).toMatchObject({ minHeight: 48, minWidth: 44 });
     expect(button.props.accessibilityState).toEqual({ disabled: false });
     expect(screen.getByText("Save").props.className).toMatch(/text-primary-foreground/);
     await fireEvent.press(button);
@@ -45,37 +55,77 @@ describe("Button", () => {
   });
 
   // Drawn, not faded (#467): opacity took the label to about 3:1 in the
-  // high-contrast sets. Every variant, disabled, is the same shape.
-  it.each(["default", "destructive", "outline", "secondary", "ghost"] as const)(
-    "draws the %s variant disabled as a dashed outline with a muted label, never faded",
+  // high-contrast sets. What stands on a shadow lies flat in the wireframe's
+  // beige, its outline and its words still the ink's.
+  it.each(["default", "destructive", "outline", "secondary"] as const)(
+    "draws the %s variant disabled flat and beige, in the ink, never faded",
     async (variant) => {
       await renderWithTheme(
         <Button variant={variant} disabled>
           Save
         </Button>,
       );
-      const classes = screen.getByRole("button", { name: "Save" }).props.className as string;
-      expect(classes).not.toMatch(/opacity-/);
-      expect(classes).toMatch(/(^| )border-2( |$)/);
-      expect(classes).toMatch(/\bborder-dashed\b/);
-      expect(classes).not.toMatch(/\bborder-solid\b/);
-      expect(classes).toMatch(/\bborder-input\b/);
-      expect(classes).toMatch(/(^| )bg-transparent( |$)/);
-      expect(classes).not.toMatch(/(^| )bg-(primary|destructive|secondary|card)( |$)/);
-      // No pressed fill either, which the web also draws under a hover.
-      expect(classes).toMatch(/\bactive:bg-transparent\b/);
-      expect(classes).not.toMatch(
-        /\bactive:bg-(primary|destructive|secondary|accent|foreground)\b/,
+      const box = boxOf("Save");
+      expect(box).toEqual(
+        expect.arrayContaining(["border-2", "border-solid", "border-stroke", "bg-chip-3"]),
       );
-      const label = screen.getByText("Save").props.className as string;
-      expect(label).toMatch(/\btext-muted-foreground\b/);
-      expect(label).not.toMatch(/\btext-(primary|destructive|secondary)-foreground\b/);
+      expect(
+        box.filter((name) => /^(opacity-|bg-(primary|destructive|secondary|card)$)/.test(name)),
+      ).toEqual([]);
+      // No pressed fill either, which the web also draws under a hover.
+      expect(box.filter((name) => name.startsWith("active:"))).toEqual(["active:bg-chip-3"]);
+      expect(styleOf("Save").boxShadow).toBeUndefined();
+      expect(wordsOf("Save")).toContain("text-foreground");
     },
   );
 
+  // The high-contrast sets have no beige to tell it by.
+  it("dashes the outline of a disabled button in high contrast", async () => {
+    store.set("kuutti.preference.highContrast", "true");
+    await renderWithTheme(<Button disabled>Save</Button>);
+    await waitFor(() => expect(boxOf("Save")).toContain("border-dashed"));
+    expect(boxOf("Save")).not.toContain("border-solid");
+    expect(boxOf("Save")).toContain("border-stroke");
+    store.delete("kuutti.preference.highContrast");
+  });
+
+  it.each(["ghost", "option", "chosen"] as const)(
+    "draws the %s variant, flat already, disabled as a dashed outline with a muted label",
+    async (variant) => {
+      await renderWithTheme(
+        <Button variant={variant} disabled>
+          Save
+        </Button>,
+      );
+      expect(boxOf("Save")).toEqual(
+        expect.arrayContaining(["border-2", "border-dashed", "border-input", "bg-muted"]),
+      );
+      expect(boxOf("Save")).not.toContain("border-solid");
+      expect(boxOf("Save").filter((name) => name.startsWith("active:"))).toEqual([
+        "active:bg-muted",
+      ]);
+      expect(wordsOf("Save")).toContain("text-muted-foreground");
+    },
+  );
+
+  it("takes the line from under a disabled link, and its fill when pressed", async () => {
+    await renderWithTheme(
+      <Button variant="link" disabled>
+        Not now
+      </Button>,
+    );
+    expect(wordsOf("Not now")).toEqual(
+      expect.arrayContaining(["text-muted-foreground", "no-underline"]),
+    );
+    expect(wordsOf("Not now")).not.toContain("underline");
+    expect(boxOf("Not now")).toEqual(
+      expect.arrayContaining(["border-transparent", "active:bg-transparent"]),
+    );
+  });
+
   // Android keeps a border's dash when its style goes away, so a button enabled
   // again has to say solid, on the same element (#548).
-  it.each(["default", "destructive", "outline", "secondary", "ghost"] as const)(
+  it.each(["default", "destructive", "outline", "secondary", "ghost", "option", "chosen"] as const)(
     "says solid when the %s variant is enabled again, so Android drops the dash",
     async (variant) => {
       const { rerender } = await renderWithTheme(
@@ -97,7 +147,7 @@ describe("Button", () => {
       return <RNText testID="probe">{useContext(TextClassContext)}</RNText>;
     }
     await renderWithTheme(
-      <Button variant="outline" size="icon" accessibilityLabel="Fewer" disabled>
+      <Button variant="ghost" size="icon" accessibilityLabel="Fewer" disabled>
         <Icon as={X} />
         <Probe />
       </Button>,
@@ -137,29 +187,44 @@ describe("Button", () => {
     expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
   });
 
-  it("draws a chosen choice (default) and an unchosen one (outline) the same size: both have a 2 px border (#239)", async () => {
-    await renderWithTheme(
-      <>
-        <Button accessibilityState={{ selected: true }}>Gemini</Button>
-        <Button variant="outline" accessibilityState={{ selected: false }}>
-          Cancer
-        </Button>
-      </>,
-    );
-    const chosen = screen.getByRole("button", { name: "Gemini" }).props.className;
-    const unchosen = screen.getByRole("button", { name: "Cancer" }).props.className;
-    expect(chosen).toMatch(/(^| )border-2( |$)/);
-    expect(unchosen).toMatch(/(^| )border-2( |$)/);
-  });
+  it.each(["pill", "row"] as const)(
+    "draws a chosen option and one not chosen the same size, a %s, their words from the start (#239)",
+    async (size) => {
+      await renderWithTheme(
+        <>
+          <Button variant="chosen" size={size} accessibilityState={{ selected: true }}>
+            Gemini
+          </Button>
+          <Button variant="option" size={size} accessibilityState={{ selected: false }}>
+            Cancer
+          </Button>
+        </>,
+      );
+      const shape = (name: string) =>
+        boxOf(name).filter((each) => !/^(active:|bg-|border-(stroke|border)$)/.test(each));
+      expect(shape("Gemini")).toEqual(shape("Cancer"));
+      expect(shape("Gemini")).toEqual(expect.arrayContaining(["border-2", "justify-start"]));
+      expect(shape("Gemini")).not.toContain("justify-center");
+      expect(styleOf("Gemini").minHeight).toBe(styleOf("Cancer").minHeight);
+      // Chosen: the peach and the ink's outline, beside the mark its caller draws.
+      expect(boxOf("Gemini")).toEqual(expect.arrayContaining(["bg-chosen", "border-stroke"]));
+      expect(boxOf("Cancer")).toEqual(expect.arrayContaining(["bg-card", "border-border"]));
+      expect(styleOf("Gemini").boxShadow).toBeUndefined();
+    },
+  );
 
-  // Saiga Regular, as dark as the system font's Semibold, the weight a phone
-  // gives a button's words (#408).
-  it("draws its words in Saiga Regular on one line at body size", async () => {
-    await renderWithTheme(<Button>Save</Button>);
-    const words = String(screen.getByText("Save").props.className).split(" ");
-    expect(words).toEqual(expect.arrayContaining(["font-sans", "text-control", "font-normal"]));
-    expect(words).not.toContain("font-system");
-    expect(words).not.toContain("font-semibold");
+  // Each weight is a family of its own (ADR-052 §4): a class names the family, never a weight.
+  it.each([
+    ["default", ["font-bold", "text-control"]],
+    ["outline", ["font-bold", "text-control"]],
+    ["ghost", ["font-semibold", "text-control"]],
+    ["link", ["font-semibold", "text-option", "underline"]],
+    ["option", ["font-semibold", "text-option"]],
+    ["chosen", ["font-semibold", "text-option"]],
+  ] as const)("draws the %s variant's words as the wireframe does", async (variant, classes) => {
+    await renderWithTheme(<Button variant={variant}>Save</Button>);
+    expect(wordsOf("Save")).toEqual(expect.arrayContaining([...classes]));
+    expect(wordsOf("Save").filter((name) => /^font-/.test(name))).toHaveLength(1);
   });
 
   it.each([
@@ -167,6 +232,9 @@ describe("Button", () => {
     ["outline", /text-foreground/],
     ["secondary", /text-secondary-foreground/],
     ["ghost", /text-foreground/],
+    ["link", /text-foreground/],
+    ["option", /text-foreground/],
+    ["chosen", /text-chosen-foreground/],
   ] as const)("hands the %s variant's text colour to its text", async (variant, pattern) => {
     await renderWithTheme(
       <Button variant={variant} accessibilityLabel="Label">
@@ -218,24 +286,13 @@ describe("Button", () => {
   });
 });
 
-// Kumpa's button (the HS design, 20/11/2026): a pill in a 2 px stroke in the
-// ink, on a hard shadow it moves into when pressed.
+// The wireframe's button (the maintainer, 27/12/2026): a block in a 2 px
+// outline in the ink, on a hard shadow it moves into when pressed.
 describe("Button's look", () => {
   const shown = async (ui: React.ReactElement, name: string) => {
     await renderWithTheme(ui);
     return () => screen.getByRole("button", { name });
   };
-
-  it("is the same pill with no theme above it", async () => {
-    await render(<Button>Send</Button>);
-    const button = screen.getByRole("button", { name: "Send" });
-    expect(String(button.props.className).split(" ")).toEqual(
-      expect.arrayContaining(["rounded-full", "border-2", "border-stroke", "bg-primary"]),
-    );
-    expect(StyleSheet.flatten(button.props.style).boxShadow).toBe(
-      "2px 2px 0px 0px hsl(222, 40%, 14%)",
-    );
-  });
 
   it.each([
     ["default", "border-stroke"],
@@ -243,29 +300,50 @@ describe("Button's look", () => {
     ["outline", "border-stroke"],
     ["secondary", "border-stroke"],
     ["ghost", "border-transparent"],
+    ["link", "border-transparent"],
+    ["option", "border-border"],
+    ["chosen", "border-stroke"],
   ] as const)(
     "gives the %s variant the same 2 px border, here %s, so disabling it never resizes it (#239, #467)",
     async (variant, colour) => {
-      const button = await shown(<Button variant={variant}>Block</Button>, "Block");
-      const classes = String(button().props.className).split(" ");
-      expect(classes).toEqual(expect.arrayContaining(["rounded-full", "border-2", colour]));
-      expect(classes).not.toContain("border");
+      await renderWithTheme(<Button variant={variant}>Block</Button>);
+      expect(boxOf("Block")).toEqual(expect.arrayContaining(["border-2", colour]));
+      expect(
+        boxOf("Block").filter((name) => /^border-(stroke|transparent|border)$/.test(name)),
+      ).toEqual([colour]);
+    },
+  );
+
+  // The wireframe's sizes in points, and never under the touch target.
+  it.each([
+    ["default", 48, "rounded-[16px]"],
+    ["lg", 54, "rounded-[16px]"],
+    ["icon", 44, "rounded-[12px]"],
+    ["pill", 44, "rounded-full"],
+    ["row", 52, "rounded-[12px]"],
+  ] as const)(
+    "is at least as high as the wireframe draws it at size %s, %s points",
+    async (size, least, corner) => {
+      await renderWithTheme(<Button size={size}>Block</Button>);
+      expect(styleOf("Block")).toMatchObject({ minHeight: least, minWidth: 44 });
+      expect(styleOf("Block").height).toBeUndefined();
+      expect(boxOf("Block")).toContain(corner);
     },
   );
 
   it("lies on its hard shadow, and pressed moves down into it", async () => {
     const button = await shown(<Button>Send</Button>, "Send");
     expect(StyleSheet.flatten(button().props.style)).toMatchObject({
-      boxShadow: "2px 2px 0px 0px hsl(222, 40%, 14%)",
-      minHeight: 44,
+      boxShadow: "3px 4px 0px 0px hsl(222, 40%, 14%)",
+      minHeight: 48,
     });
     await fireEvent(button(), "pressIn");
     const pressed = StyleSheet.flatten(button().props.style);
     expect(pressed.boxShadow).toBeUndefined();
-    expect(pressed.transform).toEqual([{ translateX: 2 }, { translateY: 2 }]);
+    expect(pressed.transform).toEqual([{ translateX: 3 }, { translateY: 4 }]);
     await fireEvent(button(), "pressOut");
     expect(StyleSheet.flatten(button().props.style).boxShadow).toBe(
-      "2px 2px 0px 0px hsl(222, 40%, 14%)",
+      "3px 4px 0px 0px hsl(222, 40%, 14%)",
     );
   });
 
@@ -285,7 +363,10 @@ describe("Button's look", () => {
   });
 
   it.each([
-    ["a ghost button, a row or a link", { variant: "ghost" as const }],
+    ["a ghost button", { variant: "ghost" as const }],
+    ["a link", { variant: "link" as const }],
+    ["an option", { variant: "option" as const }],
+    ["an option chosen", { variant: "chosen" as const }],
     ["a disabled button, which lies flat", { disabled: true }],
   ])("draws no shadow on %s", async (_what, props) => {
     const button = await shown(<Button {...props}>Later</Button>, "Later");
@@ -295,63 +376,17 @@ describe("Button's look", () => {
   });
 });
 
-/** The drawings inside a node, and those a screen reader would reach. */
-const drawingsIn = (node: unknown, hidden = false): { all: number; spoken: number } => {
-  if (Array.isArray(node)) {
-    return node.reduce(
-      (sum, each) => {
-        const found = drawingsIn(each, hidden);
-        return { all: sum.all + found.all, spoken: sum.spoken + found.spoken };
-      },
-      { all: 0, spoken: 0 },
-    );
-  }
-  if (!node || typeof node !== "object") return { all: 0, spoken: 0 };
-  const host = node as { type?: unknown; props?: Record<string, unknown>; children?: unknown };
-  const props = host.props ?? {};
-  const under =
-    hidden ||
-    props.accessibilityElementsHidden === true ||
-    props.importantForAccessibility === "no-hide-descendants" ||
-    props["aria-hidden"] === true;
-  const here = host.type === "RNSVGSvgView" ? 1 : 0;
-  const below = drawingsIn(host.children, under);
-  return { all: here + below.all, spoken: (here && !under ? 1 : 0) + below.spoken };
-};
-
-// A step's Continue (onward) has an arrow at its end, never read.
-describe("The way on, a step's Continue", () => {
-  it("carries an arrow, unheard, the words still its name and centred", async () => {
-    await renderWithTheme(<Button onward>Continue</Button>);
-    const button = screen.getByRole("button", { name: "Continue" });
-    expect(drawingsIn(screen.toJSON())).toEqual({ all: 1, spoken: 0 });
-    // Room at both ends, so the words stay at the middle and clear of the arrow.
-    expect(String(button.props.className).split(" ")).toContain("px-14");
-    expect(String(screen.getByText("Continue").props.className).split(" ")).toContain(
-      "text-center",
-    );
-  });
-
-  it("draws no arrow on a button that is not the way on", async () => {
-    await renderWithTheme(<Button>Later</Button>);
-    expect(drawingsIn(screen.toJSON()).all).toBe(0);
-    expect(
-      String(screen.getByRole("button", { name: "Later" }).props.className).split(" "),
-    ).not.toContain("px-14");
-  });
-});
-
 // A pressed ghost or outline keeps its words' colour (text-foreground) and so
 // needs a ground they are paired with: a tint of the ink, never the loud
 // --accent or --secondary (looks.test.ts holds the words on the tint).
-describe("A ghost or outline pressed", () => {
-  const classes = (name: string) =>
-    String(screen.getByRole("button", { name }).props.className).split(" ");
-
-  it.each(["ghost", "outline"] as const)("tints with the ink, %s", async (variant) => {
-    await renderWithTheme(<Button variant={variant}>Later</Button>);
-    expect(classes("Later").filter((name) => name.startsWith("active:bg-"))).toEqual([
-      "active:bg-foreground/10",
-    ]);
-  });
+describe("A button that keeps its words' colour when pressed", () => {
+  it.each(["ghost", "outline", "link", "option"] as const)(
+    "tints with the ink, %s",
+    async (variant) => {
+      await renderWithTheme(<Button variant={variant}>Later</Button>);
+      expect(boxOf("Later").filter((name) => name.startsWith("active:bg-"))).toEqual([
+        "active:bg-foreground/10",
+      ]);
+    },
+  );
 });

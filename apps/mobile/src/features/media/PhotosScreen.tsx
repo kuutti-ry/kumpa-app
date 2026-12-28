@@ -7,15 +7,13 @@ import {
 } from "@kuutti/schema";
 import { useRouter } from "expo-router";
 import Hourglass from "lucide-react-native/icons/hourglass";
-import Plus from "lucide-react-native/icons/plus";
-import Trash from "lucide-react-native/icons/trash";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { sayAloud } from "@/components/Notice";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { StepTitle } from "@/components/step-heading";
+import { StepFoot, StepFrame } from "@/components/step-frame";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
@@ -29,6 +27,7 @@ import { CaptionDialog } from "./CaptionDialog";
 import { captionKey } from "./captions";
 import { PhotoDescriptionText } from "./PhotoDescriptionText";
 import { PhotoImage } from "./PhotoImage";
+import { RemoveCorner } from "./RemoveCorner";
 import { PhotoTip } from "./tips";
 import { UPLOAD_REFUSALS } from "./uploadRefusals";
 import { useDragOrder } from "./useDragOrder";
@@ -176,72 +175,62 @@ export function PhotosScreen({
         })
       : t("photos.uploading", { percent: uploading.percent });
 
-  return (
-    <SafeAreaView className="flex-1 bg-background">
-      {!step && <ScreenHeader title={t("photos.title")} backLabel={t("photos.back")} />}
-      <ScrollView
-        contentContainerClassName="flex-grow gap-4 p-6"
-        scrollEnabled={drag.active === null}
-      >
-        {step && (
-          <>
-            <StepTitle>{t("onboarding.photos.title")}</StepTitle>
-            <Text>{t("onboarding.photos.explain")}</Text>
-          </>
-        )}
-        {list && <Text>{t("photos.explain")}</Text>}
+  const content = (
+    <>
+      {list && <Text variant="muted">{t("photos.explain")}</Text>}
 
-        {photos.notice && (
-          <Card>
-            <CardHeader>
-              {/* The words carry the state; nothing here is colour alone. */}
-              <CardDescription accessibilityLiveRegion="assertive">
-                {noticeText(photos.notice, t)}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button variant="outline" onPress={photos.dismissNotice}>
-                {t("photos.notice.dismiss")}
-              </Button>
-            </CardContent>
-          </Card>
-        )}
+      {photos.notice && (
+        <Card>
+          <CardHeader>
+            {/* The words carry the state; nothing here is colour alone. */}
+            <CardDescription accessibilityLiveRegion="assertive">
+              {noticeText(photos.notice, t)}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button variant="outline" onPress={photos.dismissNotice}>
+              {t("photos.notice.dismiss")}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
-        {/* By the photos it is about (#287): one advisory tip, the main photo's first. */}
-        {list && (
-          <PhotoTip
-            tips={list.tips}
-            fishSpecies={list.fishSpecies}
-            mainId={mainId ?? null}
-            photoIds={list.photos.map((photo) => photo.id)}
-          />
-        )}
+      {/* By the photos it is about (#287): one advisory tip, the main photo's first. */}
+      {list && (
+        <PhotoTip
+          tips={list.tips}
+          fishSpecies={list.fishSpecies}
+          mainId={mainId ?? null}
+          photoIds={list.photos.map((photo) => photo.id)}
+        />
+      )}
 
-        <View className="flex-row flex-wrap gap-3">
-          {list?.photos.map((photo, index) => {
-            const tile = drag.tile(index);
-            const words = described.under(photo.description);
-            return (
-              // The slot: laid out by the grid, measured for the drag, and the
-              // view that holds the touch once the tile is lifted. Nothing for
-              // a screen reader to land on; the tile inside is the control.
-              <View
-                key={photo.id}
-                className={fontScale >= ONE_COLUMN_FONT_SCALE ? "w-full" : "w-[47%]"}
-                style={{ zIndex: tile.zIndex }}
-                onLayout={tile.onLayout}
-                accessible={false}
-                testID={`photo-tile-${index + 1}`}
-                {...tile.responder}
-              >
-                <Animated.View style={{ transform: tile.transform }}>
-                  <View className="gap-2">
+      <View className="flex-row flex-wrap justify-between gap-y-[18px]">
+        {list?.photos.map((photo, index) => {
+          const tile = drag.tile(index);
+          const words = described.under(photo.description);
+          return (
+            // The slot: laid out by the grid, measured for the drag, and the
+            // view that holds the touch once the tile is lifted. Nothing for
+            // a screen reader to land on; the tile inside is the control.
+            <View
+              key={photo.id}
+              className={fontScale >= ONE_COLUMN_FONT_SCALE ? "w-full" : "w-[48%]"}
+              style={{ zIndex: tile.zIndex }}
+              onLayout={tile.onLayout}
+              accessible={false}
+              testID={`photo-tile-${index + 1}`}
+              {...tile.responder}
+            >
+              <Animated.View style={{ transform: tile.transform }}>
+                <View className="gap-[8px]">
+                  <View>
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={t("photos.open", { position: index + 1 })}
                       accessibilityActions={tileActions}
                       onAccessibilityAction={(event) => act(photo, event.nativeEvent.actionName)}
-                      className="overflow-hidden rounded-3xl bg-muted"
+                      className="overflow-hidden rounded-[12px] border-2 border-solid border-stroke bg-muted"
                       style={MINIMUM_TARGET}
                       onPress={() => {
                         tap();
@@ -296,135 +285,109 @@ export function PhotosScreen({
                           importantForAccessibility="no-hide-descendants"
                           className="absolute inset-0 items-center justify-center bg-background/60"
                         >
-                          <View className="rounded-full border border-border bg-background p-3">
+                          <View className="rounded-full border-2 border-solid border-stroke bg-card p-[10px]">
                             <Icon as={Hourglass} size={32} />
                           </View>
                         </View>
                       )}
                     </Pressable>
-                    {(photo.id === mainId || photo.state !== "approved" || words !== null) && (
-                      <View className="gap-0.5">
-                        {photo.id === mainId && (
-                          // The main photo's word as a tag of the accent colour.
-                          <View className="self-start rounded-full bg-accent px-2.5 py-0.5">
-                            <Text variant="small" className="text-accent-foreground">
-                              {t("photos.main")}
-                            </Text>
-                          </View>
-                        )}
-                        {inReview(photo.state) && (
-                          <View className="flex-row items-center gap-1">
-                            <Icon as={Hourglass} size={16} />
-                            {/* Wraps beside the icon at the largest text sizes, never clipped. */}
-                            <Text variant="small" className="shrink">
-                              {t("photos.state.pending")}
-                            </Text>
-                          </View>
-                        )}
-                        {photo.state === "rejected" && (
-                          <Text variant="muted">{refusalText(photo, t)}</Text>
-                        )}
-                        {words && <PhotoDescriptionText text={words} />}
+                    {photo.id === mainId && (
+                      // On the photo and beside its press: a screen reader still reads it.
+                      <View
+                        pointerEvents="none"
+                        className="absolute bottom-[8px] left-[8px] rounded-full border-2 border-solid border-stroke bg-secondary px-[10px] py-[2px]"
+                      >
+                        <Text className="font-semibold text-caption text-secondary-foreground">
+                          {t("photos.main")}
+                        </Text>
                       </View>
                     )}
-                    {/* The owner's line under the photo (#296): the button says the line, or asks for one. */}
-                    <Button
-                      variant="outline"
-                      accessibilityLabel={t("photos.caption.open", { position: index + 1 })}
-                      accessibilityValue={{ text: captionText(photo) }}
+                    <RemoveCorner
+                      label={t("photos.remove")}
                       disabled={busy}
                       onPress={() => {
                         tap();
-                        setCaptioningId(photo.id);
+                        setRemoving(photo);
+                      }}
+                    />
+                  </View>
+                  {(photo.state !== "approved" || words !== null) && (
+                    <View className="gap-[2px]">
+                      {inReview(photo.state) && (
+                        <View className="flex-row items-center gap-1">
+                          <Icon as={Hourglass} size={16} />
+                          {/* Wraps beside the icon at the largest text sizes, never clipped. */}
+                          <Text variant="small" className="shrink">
+                            {t("photos.state.pending")}
+                          </Text>
+                        </View>
+                      )}
+                      {photo.state === "rejected" && (
+                        <Text variant="muted">{refusalText(photo, t)}</Text>
+                      )}
+                      {words && <PhotoDescriptionText text={words} />}
+                    </View>
+                  )}
+                  {/* The owner's line under the photo (#296): the button says the line, or asks for one. */}
+                  <Button
+                    variant="outline"
+                    className="px-[12px]"
+                    accessibilityLabel={t("photos.caption.open", { position: index + 1 })}
+                    accessibilityValue={{ text: captionText(photo) }}
+                    disabled={busy}
+                    onPress={() => {
+                      tap();
+                      setCaptioningId(photo.id);
+                    }}
+                  >
+                    {photo.caption ? t(captionKey(photo.caption)) : t("photos.caption.add")}
+                  </Button>
+                  {photo.state === "rejected" && photo.appealable && (
+                    <Button
+                      variant="outline"
+                      className="px-[12px]"
+                      accessibilityLabel={t("photos.appeal.label", { position: index + 1 })}
+                      disabled={busy}
+                      onPress={() => {
+                        tap();
+                        void photos.appeal(photo.id);
                       }}
                     >
-                      {photo.caption ? t(captionKey(photo.caption)) : t("photos.caption.add")}
+                      {t("photos.appeal")}
                     </Button>
-                    {photo.state === "rejected" && photo.appealable && (
-                      <Button
-                        variant="outline"
-                        accessibilityLabel={t("photos.appeal.label", { position: index + 1 })}
-                        disabled={busy}
-                        onPress={() => {
-                          tap();
-                          void photos.appeal(photo.id);
-                        }}
-                      >
-                        {t("photos.appeal")}
-                      </Button>
-                    )}
-                    <View className="flex-row gap-1">
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        accessibilityLabel={t("photos.remove")}
-                        disabled={busy}
-                        onPress={() => {
-                          tap();
-                          setRemoving(photo);
-                        }}
-                      >
-                        <Icon as={Trash} />
-                      </Button>
-                    </View>
-                  </View>
-                </Animated.View>
-              </View>
-            );
-          })}
-        </View>
+                  )}
+                </View>
+              </Animated.View>
+            </View>
+          );
+        })}
+      </View>
 
-        {busyText && (
-          <Card>
-            <CardContent>
-              <Text accessibilityLiveRegion="polite">{busyText}</Text>
-            </CardContent>
-          </Card>
-        )}
+      {busyText && (
+        <Card>
+          <CardContent>
+            <Text accessibilityLiveRegion="polite">{busyText}</Text>
+          </CardContent>
+        </Card>
+      )}
 
-        {/* Why Add a photo stops, beside it. */}
-        {atMax && <Text variant="muted">{count}</Text>}
-        <Button
-          accessibilityLabel={t("photos.add")}
-          variant="secondary"
-          disabled={busy || atMax || photos.status !== "ready"}
-          onPress={() => {
-            tap();
-            void photos.add();
-          }}
-        >
-          <Icon as={Plus} />
-          <Text>{t("photos.add")}</Text>
-        </Button>
-        {step ? (
-          <Button
-            onward
-            // A failed read shows the upload's fallback above, and this reads the list again.
-            disabled={busy || step.reading || (photos.status !== "error" && !enough)}
-            onPress={() => {
-              tap();
-              // A photo refused since the list was read keeps the step here: the tile says why.
-              photos.dismissNotice();
-              void photos.reload();
-              step.onContinue();
-            }}
-          >
-            {t("onboarding.continue")}
-          </Button>
-        ) : (
-          // The end of the scroll's way back, beside the arrow at the top (#616).
-          <Button
-            variant="outline"
-            onPress={() => {
-              tap();
-              router.back();
-            }}
-          >
-            {t("photos.done")}
-          </Button>
-        )}
-      </ScrollView>
-
+      {/* Why Add a photo stops, beside it. */}
+      {atMax && <Text variant="muted">{count}</Text>}
+      <Button
+        variant="outline"
+        size="lg"
+        disabled={busy || atMax || photos.status !== "ready"}
+        onPress={() => {
+          tap();
+          void photos.add();
+        }}
+      >
+        {t("photos.add")}
+      </Button>
+    </>
+  );
+  const dialogs = (
+    <>
       <CaptionDialog
         photo={captioning}
         position={captioningIndex + 1}
@@ -450,6 +413,60 @@ export function PhotosScreen({
           if (photo) void photos.remove(photo.id);
         }}
       />
+    </>
+  );
+
+  if (step) {
+    return (
+      <>
+        <StepFrame
+          title={t("onboarding.photos.title")}
+          explain={t("onboarding.photos.explain")}
+          scrollEnabled={drag.active === null}
+          foot={
+            <StepFoot
+              onward={{
+                label: t("onboarding.continue"),
+                // A failed read shows the upload's fallback above, and this reads the list again.
+                disabled: busy || step.reading || (photos.status !== "error" && !enough),
+                onPress: () => {
+                  tap();
+                  // A photo refused since the list was read keeps the step here: the tile says why.
+                  photos.dismissNotice();
+                  void photos.reload();
+                  step.onContinue();
+                },
+              }}
+            />
+          }
+        >
+          {content}
+        </StepFrame>
+        {dialogs}
+      </>
+    );
+  }
+  return (
+    <SafeAreaView className="flex-1 bg-background">
+      <ScreenHeader title={t("photos.title")} backLabel={t("photos.back")} />
+      <ScrollView
+        contentContainerClassName="gap-[14px] px-[20px] pb-[24px] pt-[12px]"
+        alwaysBounceVertical={false}
+        scrollEnabled={drag.active === null}
+      >
+        {content}
+        {/* The end of the scroll's way back, beside the arrow at the top (#616). */}
+        <Button
+          variant="outline"
+          onPress={() => {
+            tap();
+            router.back();
+          }}
+        >
+          {t("photos.done")}
+        </Button>
+      </ScrollView>
+      {dialogs}
     </SafeAreaView>
   );
 }

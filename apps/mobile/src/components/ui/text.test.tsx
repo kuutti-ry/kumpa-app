@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react-native";
-import { Platform } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 import { renderWithTheme, underProviders } from "@/test/render";
 import { HEADING_FONT_SCALE, MAX_FONT_SCALE } from "@/theme/a11y";
 import { Text, TextClassContext } from "./text";
@@ -19,7 +19,7 @@ describe("Text", () => {
     expect(heading.props["aria-level"]).toBe(level);
   });
 
-  it.each(["default", "group", "small", "muted"] as const)(
+  it.each(["default", "group", "question", "value", "small", "muted"] as const)(
     "is plain text, not a heading, as %s",
     async (variant) => {
       await renderWithTheme(<Text variant={variant}>Body</Text>);
@@ -28,53 +28,43 @@ describe("Text", () => {
     },
   );
 
-  // What is read is in the phone's own font; Saiga draws headings and short
-  // labels (#408, ADR-052 §4).
-  const VARIANTS = ["h1", "h2", "h3", "h4", "title", "group", "small", "muted", "default"] as const;
-  const SAIGA = new Set<(typeof VARIANTS)[number]>([
-    "h1",
-    "h2",
-    "h3",
-    "h4",
-    "title",
-    "group",
-    "small",
-  ]);
-  const classesOf = async (variant: (typeof VARIANTS)[number]): Promise<string> => {
+  // Bricolage Grotesque draws headings, DM Sans everything else, and each
+  // weight is a family of its own (ADR-052 §4): a class of a weight beside a
+  // family would thicken a bold file once more on Android.
+  const FAMILY = {
+    h1: "font-heading",
+    h2: "font-heading",
+    h3: "font-heading",
+    h4: "font-bold",
+    title: "font-heading",
+    group: "font-bold",
+    question: "font-bold",
+    value: "font-bold",
+    small: "font-sans",
+    muted: "font-sans",
+    default: "font-sans",
+  } as const;
+  const VARIANTS = Object.keys(FAMILY) as (keyof typeof FAMILY)[];
+  const classesOf = async (variant: keyof typeof FAMILY): Promise<string[]> => {
     await renderWithTheme(<Text variant={variant}>Words</Text>);
-    return String(screen.getByText("Words").props.className);
+    return String(screen.getByText("Words").props.className).split(" ");
   };
-  const has = (className: string, utility: string): boolean =>
-    className.split(" ").includes(utility);
 
-  it.each(VARIANTS)("draws %s in the family of its role", async (variant) => {
-    const className = await classesOf(variant);
-    const [own, other] = SAIGA.has(variant)
-      ? ["font-sans", "font-system"]
-      : ["font-system", "font-sans"];
-    expect(has(className, own)).toBe(true);
-    expect(has(className, other)).toBe(false);
-  });
-
-  // Saiga Regular is as dark as the system font's Semibold: it takes
-  // Semibold's jobs, Bold is h1's alone, and Saiga has no semibold of its own.
-  it.each(VARIANTS)("gives %s no semibold, and Bold only if it is h1", async (variant) => {
-    const className = await classesOf(variant);
-    expect(has(className, "font-semibold")).toBe(false);
-    expect(has(className, "font-light")).toBe(false);
-    expect(has(className, "font-extrabold")).toBe(false);
-    expect(has(className, "font-bold")).toBe(variant === "h1");
+  it.each(VARIANTS)("draws %s in the one family of its role", async (variant) => {
+    const classes = await classesOf(variant);
+    expect(classes.filter((name) => /^font-/.test(name))).toEqual([FAMILY[variant]]);
   });
 
   // Headings grow less with the OS, the larger they are (#467).
-  const growth = (variant: (typeof VARIANTS)[number]): number =>
+  const growth = (variant: keyof typeof FAMILY): number =>
     (HEADING_FONT_SCALE as Partial<Record<string, number>>)[variant] ?? MAX_FONT_SCALE;
   // The scale's sizes, in points on a phone, read from the theme itself.
   const SCALE = jest.requireActual<{
     theme: { extend: { fontSize: Record<string, [string, object]> } };
   }>("../../../tailwind.config.js").theme.extend.fontSize;
   const points = (className: string): number => {
-    const size = Object.keys(SCALE).find((name) => has(className, `text-${name}`));
+    const classes = className.split(" ");
+    const size = Object.keys(SCALE).find((name) => classes.includes(`text-${name}`));
     if (size === undefined) throw new Error(`no font size in "${className}"`);
     return Number.parseFloat((SCALE[size] as [string, object])[0]);
   };
@@ -89,7 +79,7 @@ describe("Text", () => {
     },
   );
 
-  it("keeps the headings in order at the largest size, h1 to h3 and a title above body text", async () => {
+  it("keeps the headings in order at the largest size, h1 to a title above body text", async () => {
     // From the sizes the variants draw, so a new text class is held too.
     const ORDER = ["h1", "h2", "h3", "h4", "title", "default"] as const;
     await renderWithTheme(
@@ -111,7 +101,7 @@ describe("Text", () => {
     expect(largest.h2).toBeGreaterThan(largest.h3);
     expect(largest.h3).toBeGreaterThan(largest.h4);
     expect(largest.title).toBeGreaterThan(largest.default);
-    // h4 is body text's size at every size, set apart by Saiga Medium.
+    // h4 is body text's size at every size, set apart by its bold.
     expect(largest.h4).toBe(largest.default);
     // And none grows more than text does.
     for (const variant of VARIANTS) expect(growth(variant)).toBeLessThanOrEqual(MAX_FONT_SCALE);
@@ -202,7 +192,7 @@ describe("a heading's words (#757)", () => {
       expect(text.props.adjustsFontSizeToFit).toBe(true);
       expect(text.props.maxFontSizeMultiplier).toBe(HEADING_FONT_SCALE.title);
       expect(String(text.props.className).split(" ")).toEqual(
-        expect.arrayContaining(["font-sans", "text-title", "font-normal"]),
+        expect.arrayContaining(["font-heading", "text-title"]),
       );
     }
   });
@@ -357,6 +347,48 @@ describe("a heading's words (#757)", () => {
     await laidOut(HEADING, BROKEN);
     expect(onTextLayout).toHaveBeenCalledTimes(1);
     expect(texts()).toEqual([HEADING]);
+  });
+
+  // An iPhone shrinks a text until its height fits too, and a line height does
+  // not shrink: a hair too little room for it, and "Kristillisdemokraatit" was
+  // drawn at 4 points (27/12/2026).
+  it("gives a text that shrinks to its line no line height, and leaves every other its own", async () => {
+    await renderWithTheme(
+      <>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={{ opacity: 0.5 }}>
+          shrinks
+        </Text>
+        <Text numberOfLines={1} style={{ opacity: 0.5 }}>
+          stays
+        </Text>
+      </>,
+    );
+    const shrinks = StyleSheet.flatten(screen.getByText("shrinks").props.style);
+    expect(shrinks).toHaveProperty("lineHeight", undefined);
+    expect(shrinks).toHaveProperty("opacity", 0.5);
+    expect(StyleSheet.flatten(screen.getByText("stays").props.style)).toEqual({ opacity: 0.5 });
+  });
+
+  // An option's one long word is wider than its pill at the largest text:
+  // "Muunsukupuolinen" broke before its last letter (27/12/2026).
+  it("is drawn as its words where the caller asks for whole words, said by its control and not itself", async () => {
+    await renderWithTheme(
+      <Text wholeWords className="shrink font-bold">
+        Muunsukupuolinen
+      </Text>,
+    );
+    await laidOut("Muunsukupuolinen", layout("Muunsukupuoline", "n"));
+    const word = screen.getByText("Muunsukupuolinen");
+    expect(word.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
+    expect(StyleSheet.flatten(word.props.style)).toHaveProperty("lineHeight", undefined);
+    expect(String(word.props.className).split(" ")).toContain("font-bold");
+    const box = word.parent;
+    expect(String(box?.props.className).split(" ")).toEqual(
+      expect.arrayContaining(["flex-row", "flex-wrap", "shrink"]),
+    );
+    expect(box?.props.accessible).toBeUndefined();
+    expect(box?.props.accessibilityLabel).toBeUndefined();
+    expect(screen.queryByRole("heading")).toBeNull();
   });
 
   it("leaves text that is no heading one text", async () => {

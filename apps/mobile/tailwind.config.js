@@ -3,6 +3,9 @@
 // component is a review failure (rules/mobile.md).
 const token = (name) => `hsl(var(--${name}) / <alpha-value>)`;
 
+// For a browser before a face is in, and for a character it lacks (✓).
+const FALLBACK = ["system-ui", "-apple-system", "'Segoe UI'", "Roboto", "sans-serif"];
+
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   // "class": NativeWind drives .dark from the system colour scheme, and the
@@ -11,6 +14,8 @@ module.exports = {
   content: ["./app/**/*.{ts,tsx}", "./src/**/*.{ts,tsx}"],
   presets: [require("nativewind/preset")],
   theme: {
+    // No class sets a weight: the families below carry them.
+    fontWeight: {},
     extend: {
       colors: {
         background: token("background"),
@@ -19,6 +24,8 @@ module.exports = {
         popover: { DEFAULT: token("popover"), foreground: token("popover-foreground") },
         primary: { DEFAULT: token("primary"), foreground: token("primary-foreground") },
         secondary: { DEFAULT: token("secondary"), foreground: token("secondary-foreground") },
+        // An option once chosen: the wireframe's peach, and in high contrast the primary fill.
+        chosen: { DEFAULT: token("chosen"), foreground: token("chosen-foreground") },
         muted: { DEFAULT: token("muted"), foreground: token("muted-foreground") },
         accent: { DEFAULT: token("accent"), foreground: token("accent-foreground") },
         destructive: { DEFAULT: token("destructive"), foreground: token("destructive-foreground") },
@@ -49,38 +56,47 @@ module.exports = {
       },
       // The minimum touch target (CLAUDE.md Accessibility): min-h-touch min-w-touch.
       spacing: { touch: "44px" },
-      // Two families (#408, ADR-052 §4): Saiga, Kuutti's typeface, through
-      // `font-sans` for headings and controls, and the phone's own font through
-      // `font-system` for everything read, the Text primitive's default. A phone
-      // takes the first family only (NativeWind keeps one): iOS knows "System",
-      // and Android draws a family it does not know in its system font, as a
-      // build without Saiga draws Saiga's text. The web reads the whole stack,
-      // for a browser without Saiga and for a character it lacks (✓).
+      // The wireframe's two typefaces (src/theme/fonts.ts, ADR-052): DM Sans
+      // for what is read and pressed, Bricolage Grotesque for headings. A
+      // weight is a family here, never a fontWeight, so `font-bold` and
+      // `font-sans` are the same kind of class and the later one wins
+      // (src/lib/utils.ts). A phone takes the first family only (NativeWind
+      // keeps one) and draws one it does not know in its own font; the web
+      // reads the whole stack.
       fontFamily: {
-        sans: ["Saiga", "system-ui", "-apple-system", "'Segoe UI'", "Roboto", "sans-serif"],
-        system: ["System", "system-ui", "-apple-system", "'Segoe UI'", "Roboto", "sans-serif"],
+        sans: ["DMSans_400Regular", ...FALLBACK],
+        medium: ["DMSans_500Medium", ...FALLBACK],
+        semibold: ["DMSans_600SemiBold", ...FALLBACK],
+        bold: ["DMSans_700Bold", ...FALLBACK],
+        heading: ["BricolageGrotesque_700Bold", ...FALLBACK],
       },
-      // The type scale (#408): points on a phone and pixels on the web, which
-      // the rem-based sizes were not (rem 14 on a phone, 16 on the web). Saiga
-      // Regular is as dark as the system font's Semibold, so the variants of
-      // the Text primitive name Saiga's weight for each role.
+      // The type scale, the wireframe's: points on a phone and pixels on the
+      // web, which the rem-based sizes were not (rem 14 on a phone, 16 on the
+      // web).
       fontSize: {
-        // The headline in a slab of the designers' try (components/celebration.tsx):
-        // two or three short words, nowhere else.
-        display: ["54px", { lineHeight: "58px", letterSpacing: "-1px" }],
-        h1: ["30px", { lineHeight: "36px", letterSpacing: "-0.3px" }],
-        h2: ["24px", { lineHeight: "30px" }],
+        // One value or two words that fill a moment ("172 cm" is value).
+        display: ["40px", { lineHeight: "46px" }],
+        h1: ["28px", { lineHeight: "33px" }],
+        h2: ["24px", { lineHeight: "29px" }],
+        // What a slider stands at.
+        value: ["26px", { lineHeight: "32px" }],
         // h3 and the title of a card or a dialog.
-        title: ["20px", { lineHeight: "26px" }],
-        // What is read, in the phone's font.
-        body: ["17px", { lineHeight: "25px" }],
-        // One line at body size: a button's words, h4.
-        control: ["17px", { lineHeight: "22px" }],
-        // Saiga's small words: a field's label, a chip, the heading of a group.
-        label: ["15px", { lineHeight: "20px", letterSpacing: "0.15px" }],
-        // Secondary text, in the phone's font.
-        small: ["15px", { lineHeight: "20px" }],
-        caption: ["13px", { lineHeight: "18px" }],
+        title: ["20px", { lineHeight: "25px" }],
+        // What is read.
+        body: ["16px", { lineHeight: "23px" }],
+        // One line at body size: a button's words, a row's title, h4.
+        control: ["16px", { lineHeight: "21px" }],
+        // What is typed into a field of one line. No line height: an iPhone
+        // sets a field's letters at the foot of the line it is given.
+        field: "16px",
+        // An option's words.
+        option: ["15px", { lineHeight: "20px" }],
+        // A field's label, secondary text.
+        label: ["14px", { lineHeight: "19px" }],
+        small: ["14px", { lineHeight: "19px" }],
+        caption: ["13px", { lineHeight: "17px" }],
+        // The heading of a group of options, in capitals.
+        group: ["12px", { lineHeight: "16px", letterSpacing: "0.5px" }],
       },
     },
   },

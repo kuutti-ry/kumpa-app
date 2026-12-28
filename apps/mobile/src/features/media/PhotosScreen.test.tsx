@@ -903,8 +903,8 @@ describe("PhotosScreen", () => {
     afterEach(() => jest.restoreAllMocks());
 
     it.each([
-      ["the default size", 1, "w-[47%]"],
-      ["just under the line", 1.29, "w-[47%]"],
+      ["the default size", 1, "w-[48%]"],
+      ["just under the line", 1.29, "w-[48%]"],
       ["the line", 1.3, "w-full"],
       ["the largest", 2, "w-full"],
     ])(
@@ -1720,8 +1720,9 @@ describe("PhotosScreen", () => {
   });
 });
 
-// The photo step as Sini drew it: round tiles, the main photo's word as a tag,
-// Add a photo as a soft button with a plus, Continue with an arrow.
+// The photo step as the wireframe draws it (27/12/2026): the photos as tiles in
+// the ink's outline, the main photo's word a tag on it, Add a photo a white
+// button under them and Continue at the foot.
 describe("how the photo step is drawn", () => {
   /** Whether any drawing under a node is one a screen reader would reach. */
   const spokenDrawings = (node: unknown, hidden = false): number => {
@@ -1744,7 +1745,7 @@ describe("how the photo step is drawn", () => {
     await waitFor(() =>
       expect(
         String(screen.getAllByRole("button", { name: /^Open photo/ })[0]?.props.className),
-      ).toMatch(/\brounded-3xl\b/),
+      ).toMatch(/\brounded-\[12px\]/),
     );
     expect(drawn().filter((each) => each !== "Main photo" && each !== "In review")).toEqual([
       "Two photos of you",

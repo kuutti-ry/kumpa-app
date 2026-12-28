@@ -1,6 +1,6 @@
 {
   "name": "@kuutti/mobile",
-  "version": "0.156.4",
+  "version": "0.157.0",
   "private": true,
   "main": "expo-router/entry",
   "description": "Expo app. Routes under app/ stay thin; features live under src/features/<slice>/.",
@@ -26,6 +26,8 @@
     "eas-build-pre-install": "node ../../scripts/fonts.ts --soft"
   },
   "dependencies": {
+    "@expo-google-fonts/bricolage-grotesque": "0.4.2",
+    "@expo-google-fonts/dm-sans": "0.4.2",
     "@expo/app-integrity": "57.0.2",
     "@expo/metro-runtime": "~57.0.19",
     "@formatjs/intl-displaynames": "8.0.4",

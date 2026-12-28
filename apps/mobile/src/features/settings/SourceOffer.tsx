@@ -31,8 +31,8 @@ export function SourceOffer({ source }: { source: string }) {
         accessibilityHint={t("about.source.open")}
         onPress={() => void Linking.openURL(source)}
       >
-        <Text className="shrink text-primary underline">{source}</Text>
-        <Icon as={ExternalLink} className="text-primary" size={16} />
+        <Text className="shrink underline">{source}</Text>
+        <Icon as={ExternalLink} size={16} />
       </Button>
     </View>
   );

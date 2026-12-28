@@ -1,8 +1,8 @@
 import { screen } from "@testing-library/react-native";
 import X from "lucide-react-native/icons/x";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { Icon } from "@/components/ui/icon";
-import { type HostNode, hiddenNodes, markBefore } from "./a11y";
+import { type HostNode, hiddenNodes, markBefore, nameOf, optionName, pressables } from "./a11y";
 import { renderWithTheme } from "./render";
 
 // The checks the screens' tests use for a decorative mark (#474): the nodes a
@@ -29,6 +29,52 @@ describe("hiddenNodes", () => {
     await renderWithTheme(<Text>Words</Text>);
     expect(hiddenNodes(tree())).toEqual([]);
     expect(hiddenNodes(null)).toEqual([]);
+  });
+});
+
+describe("nameOf", () => {
+  it.each([
+    [
+      "its label, over the words on it",
+      <Pressable key="a" accessibilityLabel="Remove photo 2" onPress={jest.fn()}>
+        <Text>x</Text>
+      </Pressable>,
+      "Remove photo 2",
+    ],
+    [
+      "its ARIA label",
+      <Pressable key="b" aria-label="Back" onPress={jest.fn()}>
+        <Text>x</Text>
+      </Pressable>,
+      "Back",
+    ],
+    [
+      "the words on it, at any depth, where it has no label",
+      <Pressable key="c" onPress={jest.fn()}>
+        <View>
+          <Text>Sign </Text>
+        </View>
+        <Text>in</Text>
+      </Pressable>,
+      "Sign in",
+    ],
+    ["nothing, where it has neither", <Pressable key="d" onPress={jest.fn()} />, ""],
+  ])("is %s", async (_what, control, name) => {
+    await renderWithTheme(control);
+    expect(pressables(tree()).map(nameOf)).toEqual([name]);
+  });
+});
+
+describe("optionName", () => {
+  it.each([
+    ["Never", "Never", true],
+    ["Never", "✓ Never", true],
+    ["Never", "Never again", false],
+    ["Never", "Almost Never", false],
+    ["No kids?", "✓ No kids?", true],
+    ["No kids?", "No kid", false],
+  ])("finds %s in %s: %s", (words, name, found) => {
+    expect(optionName(words).test(name)).toBe(found);
   });
 });
 

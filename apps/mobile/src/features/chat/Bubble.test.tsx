@@ -15,16 +15,16 @@ it.each([
     "mine",
     true,
     "You",
-    ["bg-primary", "rounded-br-sm"],
-    "rounded-bl-sm",
+    ["bg-primary", "rounded-br-[4px]"],
+    "rounded-bl-[4px]",
     "text-primary-foreground",
   ],
   [
     "the other's",
     false,
     "Iida",
-    ["bg-secondary", "rounded-bl-sm"],
-    "rounded-br-sm",
+    ["bg-secondary", "rounded-bl-[4px]"],
+    "rounded-br-[4px]",
     "text-secondary-foreground",
   ],
 ] as const)(
@@ -33,7 +33,13 @@ it.each([
     await renderWithTheme(<TextBubble mine={mine} who={who} body="Moi!" at={AT} note={null} />);
     const box = classesOf(screen.getByLabelText(`${who}, ${timeOf("en", AT)}, Moi!`));
     expect(box).toEqual(
-      expect.arrayContaining(["rounded-xl", "border-2", "border-solid", "border-stroke", ...drawn]),
+      expect.arrayContaining([
+        "rounded-[16px]",
+        "border-2",
+        "border-solid",
+        "border-stroke",
+        ...drawn,
+      ]),
     );
     expect(box).not.toContain(otherTail);
     expect(classesOf(screen.getByText("Moi!"))).toContain(ink);

@@ -395,6 +395,15 @@ describe("Ways to reach you", () => {
     ).toMatchObject({
       checked: true,
     });
+    // The circle that says one answer stands comes first in every row, before
+    // the flag, however long the name (the maintainer, 27/12/2026).
+    const circles = (name: string) => {
+      const [mark] = screen.getAllByRole("radio", { name })[0]?.children ?? [];
+      if (!mark || typeof mark === "string") throw new Error(`nothing before ${name}`);
+      expect(mark.type).toBe("RNSVGSvgView");
+      return mark.queryAll((node) => node.type === "RNSVGCircle").length;
+    };
+    expect([circles("Finland, +358"), circles("Sweden, +46")]).toEqual([2, 1]);
     await act(async () => {
       fireEvent.changeText(screen.getByLabelText("Search by country or code"), "zzz");
     });

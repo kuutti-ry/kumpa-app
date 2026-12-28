@@ -8,11 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
+import { UNSPOKEN } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
 import { placeName, shownPlaceName } from "./keys";
 
-/** A plain list inside the page's scroll, so a short one: more digits narrow it. */
-export const PLACE_ROWS = 8;
+/** A plain list inside the page's scroll, so a short one, as the wireframe has it: more digits narrow it. */
+export const PLACE_ROWS = 5;
 
 type PlaceOffer = {
   rows: readonly PostalMatch[];
@@ -67,7 +68,8 @@ function offerWords(t: ReturnType<typeof useT>["t"], offer: PlaceOffer): string 
  * it would land on the number pad (apps/mobile/e2e/README.md), and the areas
  * that match under it, each a named button whose tap is the answer. The list
  * says the digits one at a time; how many there are is heard, not drawn (#581),
- * and digits the list lacks are said in a line above it. The
+ * but that there are more than it shows, which a line under it says; and
+ * digits the list lacks are said in a line above it. The
  * digits stay in this state: never in the profile's draft, whose refused
  * changes are kept, and never in storage or with Android's autofill service,
  * another company's as often as not (§9). The fifth digit closes the keyboard:
@@ -104,20 +106,22 @@ export function PlacePicker({
     if (typed.length === POSTAL_CODE_LENGTH) Keyboard.dismiss();
   };
   return (
-    <View className="gap-2">
-      <Text variant="small">{t("profile.place.code")}</Text>
-      <Input
-        accessibilityLabel={t("profile.place.code")}
-        placeholder={t("profile.place.codePlaceholder")}
-        value={digits}
-        maxLength={POSTAL_CODE_LENGTH}
-        inputMode="numeric"
-        keyboardType="number-pad"
-        textContentType="postalCode"
-        autoComplete="off"
-        autoCorrect={false}
-        onChangeText={onDigits}
-      />
+    <View className="gap-[10px]">
+      <View className="gap-[8px]">
+        <Text variant="muted">{t("profile.place.code")}</Text>
+        <Input
+          accessibilityLabel={t("profile.place.code")}
+          placeholder={t("profile.place.codePlaceholder")}
+          value={digits}
+          maxLength={POSTAL_CODE_LENGTH}
+          inputMode="numeric"
+          keyboardType="number-pad"
+          textContentType="postalCode"
+          autoComplete="off"
+          autoCorrect={false}
+          onChangeText={onDigits}
+        />
+      </View>
       {unknown !== null && (
         <Text variant="muted" accessibilityLiveRegion="polite">
           {unknown}
@@ -128,8 +132,8 @@ export function PlacePicker({
         return (
           <Button
             key={row.code}
-            variant="outline"
-            className="justify-start gap-3"
+            variant="option"
+            size="row"
             disabled={busy}
             accessibilityLabel={t("profile.place.row", {
               digits: [...row.code].join(" "),
@@ -141,11 +145,17 @@ export function PlacePicker({
               onPick(row.code);
             }}
           >
-            <Text className="font-system text-muted-foreground">{row.code}</Text>
-            <Text className="flex-1 text-left font-system">{name}</Text>
+            <Text className="shrink font-bold text-control">
+              {t("profile.place.row", { digits: row.code, name })}
+            </Text>
           </Button>
         );
       })}
+      {offer.state === "more" && (
+        <Text variant="muted" {...UNSPOKEN}>
+          {words}
+        </Text>
+      )}
     </View>
   );
 }
@@ -187,17 +197,17 @@ export function PlaceChoice({
     );
   }
   return (
-    <View className="gap-4">
+    <View className="gap-[14px]">
       <Text variant={heading} accessibilityRole="header">
         {t("profile.place.choice")}
       </Text>
       <View
         accessibilityRole="radiogroup"
         accessibilityLabel={t("profile.place.choice")}
-        className="gap-2"
+        className="gap-[10px]"
       >
-        <Choice label={town} chosen={!home.showArea} onPress={() => choose(false)} />
-        <Choice label={area} chosen={home.showArea} onPress={() => choose(true)} />
+        <Choice row label={town} chosen={!home.showArea} onPress={() => choose(false)} />
+        <Choice row label={area} chosen={home.showArea} onPress={() => choose(true)} />
       </View>
     </View>
   );

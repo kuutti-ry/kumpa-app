@@ -1,24 +1,20 @@
 import { View } from "react-native";
 import { Text, TextClassContext } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
-import { HARD_SHADOW, useHardShadow } from "@/theme/shadow";
 
 function Card({
   className,
-  style,
   ...props
 }: React.ComponentProps<typeof View> & React.RefAttributes<View>) {
-  const shadow = useHardShadow(HARD_SHADOW.container);
   return (
     <TextClassContext.Provider value="text-card-foreground">
       <View
         className={cn(
-          "flex flex-col gap-6 py-6",
-          // Kumpa's card: the ink's outline and hard shadow, round corners.
-          "rounded-3xl border-2 border-solid border-stroke bg-card",
+          "flex flex-col gap-[12px] py-[14px]",
+          // The wireframe's card: white in the ink's outline, lying flat.
+          "rounded-[16px] border-2 border-solid border-stroke bg-card",
           className,
         )}
-        style={[shadow, style]}
         {...props}
       />
     </TextClassContext.Provider>
@@ -29,7 +25,7 @@ function CardHeader({
   className,
   ...props
 }: React.ComponentProps<typeof View> & React.RefAttributes<View>) {
-  return <View className={cn("flex flex-col gap-1.5 px-6", className)} {...props} />;
+  return <View className={cn("flex flex-col gap-[6px] px-[14px]", className)} {...props} />;
 }
 
 function CardTitle({
@@ -60,14 +56,14 @@ function CardContent({
   className,
   ...props
 }: React.ComponentProps<typeof View> & React.RefAttributes<View>) {
-  return <View className={cn("px-6", className)} {...props} />;
+  return <View className={cn("px-[14px]", className)} {...props} />;
 }
 
 function CardFooter({
   className,
   ...props
 }: React.ComponentProps<typeof View> & React.RefAttributes<View>) {
-  return <View className={cn("flex flex-row items-center px-6", className)} {...props} />;
+  return <View className={cn("flex flex-row items-center px-[14px]", className)} {...props} />;
 }
 
 export { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle };

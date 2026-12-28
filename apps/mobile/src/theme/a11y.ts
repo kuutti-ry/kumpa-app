@@ -30,18 +30,27 @@ export const DECORATIVE = Platform.select({
   default: { accessibilityElementsHidden: true, importantForAccessibility: "no" as const },
 });
 
+/** Takes a subtree out of what a screen reader walks: the words beside it say it all. */
+export const UNSPOKEN = Platform.select({
+  web: { "aria-hidden": true },
+  default: {
+    accessibilityElementsHidden: true,
+    importantForAccessibility: "no-hide-descendants" as const,
+  },
+});
+
 /** Text follows the OS font size up to this factor; layouts must survive it. */
 export const MAX_FONT_SCALE = 2;
 
 /**
  * Headings follow it less, the larger they are drawn, as iOS's own type ramp
  * and Android 14's nonlinear font scaling do (#467, #408): at the largest size
- * h1 is 37.5 pt, h2 36, h3 and a title 35 over body text's 34, so the levels
+ * h1 is 37.8 pt, h2 36, h3 and a title 35 over body text's 32, so the levels
  * keep their order. h4, at body text's size, takes MAX_FONT_SCALE. Outside
  * ScreenHeader a heading breaks only between its words or after a hyphen, and
  * a word wider than its line shrinks to fit (`Text`, #757).
  */
-export const HEADING_FONT_SCALE = { h1: 1.25, h2: 1.5, h3: 1.75, title: 1.75 } as const;
+export const HEADING_FONT_SCALE = { h1: 1.35, h2: 1.5, h3: 1.75, title: 1.75 } as const;
 
 /**
  * hitSlop that extends a control drawn smaller than the minimum target (a

@@ -19,9 +19,7 @@ name: A party and a star sign saved on their screens show on the card, and clear
 - waitForAnimationToEnd
 - tapOn: "Centre Party|Keskusta|Centern"
 - tapOn: "Pirate Party|Piraattipuolue|Piratpartiet"
-- assertVisible:
-    text: "Pirate Party|Piraattipuolue|Piratpartiet"
-    selected: true
+- assertVisible: "✓ Pirate Party|✓ Piraattipuolue|✓ Piratpartiet"
 - scrollUntilVisible:
     element: "Save and continue|Tallenna ja jatka|Spara och fortsätt"
     direction: DOWN
@@ -76,13 +74,11 @@ name: A party and a star sign saved on their screens show on the card, and clear
 # read it; a tap before that is overwritten, so the flow waits for it.
 - openLink: fi.kumpa://profile/later/politics
 - extendedWaitUntil:
-    visible:
-      text: "Centre Party|Keskusta|Centern"
-      selected: true
+    visible: "✓ Centre Party|✓ Keskusta|✓ Centern"
     timeout: 15000
 - waitForAnimationToEnd
-- tapOn: "Centre Party|Keskusta|Centern"
-- tapOn: "Pirate Party|Piraattipuolue|Piratpartiet"
+- tapOn: "✓ Centre Party|✓ Keskusta|✓ Centern"
+- tapOn: "✓ Pirate Party|✓ Piraattipuolue|✓ Piratpartiet"
 - scrollUntilVisible:
     element: "Save and continue|Tallenna ja jatka|Spara och fortsätt"
     direction: DOWN
@@ -94,12 +90,10 @@ name: A party and a star sign saved on their screens show on the card, and clear
     timeout: 15000
 - openLink: fi.kumpa://profile/later/zodiac
 - extendedWaitUntil:
-    visible:
-      text: "Corgi"
-      selected: true
+    visible: "✓ Corgi"
     timeout: 15000
 - waitForAnimationToEnd
-- tapOn: "Corgi"
+- tapOn: "✓ Corgi"
 - scrollUntilVisible:
     element: "Save and continue|Tallenna ja jatka|Spara och fortsätt"
     direction: DOWN

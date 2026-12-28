@@ -139,7 +139,13 @@ export function ContactShare({
         <DialogHeader>
           <DialogTitle ref={focusOnMount}>{t("chat.contact.share.title")}</DialogTitle>
         </DialogHeader>
-        <ScrollView style={{ flexShrink: 1 }} contentContainerClassName="gap-4">
+        <ScrollView
+          // The list cuts what stands past its edge, and a button's shadow does.
+          className="-mr-[3px]"
+          style={{ flexShrink: 1 }}
+          contentContainerClassName="gap-4 pb-[4px] pr-[3px]"
+          alwaysBounceVertical={false}
+        >
           <DialogDescription>{t("chat.contact.share.body", { name })}</DialogDescription>
           {closed ? (
             <Text>{t("chat.state.ended")}</Text>

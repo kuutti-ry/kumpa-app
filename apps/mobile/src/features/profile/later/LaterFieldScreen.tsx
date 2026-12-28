@@ -1,8 +1,8 @@
 import { LATER_COMPANIONS, LATER_FIELD_ORDER, type ProfileFieldKey } from "@kuutti/schema";
 import { useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
-import { ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { KeyboardScrollView } from "@/components/KeyboardScrollView";
 import { LoadFailedScreen, LoadingScreen } from "@/components/LoadFailed";
 import { sayAloud } from "@/components/Notice";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -154,10 +154,7 @@ export function LaterFieldScreen({ field, once = false }: { field: string; once?
         backLabel={t(once ? "profile.later.backOnce" : "profile.later.back")}
         onBack={() => (once ? router.back() : router.dismissTo("/profile"))}
       />
-      <ScrollView
-        contentContainerClassName="flex-grow gap-6 p-6"
-        keyboardShouldPersistTaps="handled"
-      >
+      <KeyboardScrollView contentContainerClassName="gap-[14px] px-[20px] pb-[24px] pt-[14px]">
         <Text variant="muted" accessibilityLiveRegion="polite">
           {t("profile.later.progress", progress)}
         </Text>
@@ -168,7 +165,7 @@ export function LaterFieldScreen({ field, once = false }: { field: string; once?
         )}
 
         {laterFieldsShown(saved.fields, key, once).map((shown) => (
-          <FieldEditor key={shown} field={shown} draft={draft} update={update} alone />
+          <FieldEditor key={shown} field={shown} draft={draft} update={update} />
         ))}
 
         {profile.notice?.kind === "error" && (
@@ -200,7 +197,7 @@ export function LaterFieldScreen({ field, once = false }: { field: string; once?
         >
           {t("profile.later.skip")}
         </Button>
-      </ScrollView>
+      </KeyboardScrollView>
       <ConfirmLeaveDialog {...leaving} />
     </SafeAreaView>
   );

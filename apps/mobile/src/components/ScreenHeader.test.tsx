@@ -1,15 +1,26 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import * as SecureStore from "expo-secure-store";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 import { Platform, Text } from "react-native";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
 import { renderWithTheme } from "@/test/render";
 import { HEADING_FONT_SCALE } from "@/theme/a11y";
+import { useTheme } from "@/theme/ThemeProvider";
 import { ScreenHeader } from "./ScreenHeader";
 
 // The top of a screen: the way back and the title, pinned above the content
 // by the screen that draws it (src/test/layout.ts holds the screens to that).
 
-afterEach(() => jest.restoreAllMocks());
+// The theme itself, but where a test draws the web preview: the provider's own
+// web branch needs NativeWind's web build.
+jest.mock("@/theme/ThemeProvider", () => {
+  const actual = jest.requireActual("@/theme/ThemeProvider");
+  return { ...actual, useTheme: jest.fn(actual.useTheme) };
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+  // A jest.fn keeps what a test gave it: the theme is the theme's own again.
+  jest.mocked(useTheme).mockImplementation(jest.requireActual("@/theme/ThemeProvider").useTheme);
+});
 
 describe("ScreenHeader", () => {
   it("names the screen as a header and the arrow by where it goes", async () => {
@@ -42,7 +53,7 @@ describe("ScreenHeader", () => {
 
   it("lets the title wrap in the web preview, which cannot shrink it and would cut it at one line", async () => {
     jest.replaceProperty(Platform, "OS", "web");
-    // Without the theme, whose own web branch needs NativeWind's web build.
+    jest.mocked(useTheme).mockReturnValue({ highContrast: false } as ReturnType<typeof useTheme>);
     await render(
       <ScreenHeader title="Valintapainikkeet" backLabel="Takaisin" onBack={jest.fn()} />,
     );
@@ -84,19 +95,14 @@ describe("ScreenHeader's way back", () => {
   });
 });
 
-// One solid bar over what scrolls up under it, in high contrast too.
+// Solid over what scrolls up under it, with no line, as the wireframe's pages
+// have none (the maintainer, 27/12/2026).
 describe("ScreenHeader's ground", () => {
-  const store = (SecureStore as unknown as { __store: Map<string, string> }).__store;
-  afterEach(() => store.delete("kuutti.preference.highContrast"));
-  const bar = () =>
-    JSON.stringify(screen.toJSON()).match(/"className":"([^"]*\bborder-b\b[^"]*)"/)?.[1];
-
-  it.each([false, true])("is solid under a hairline, high contrast %s", async (contrast) => {
-    if (contrast) store.set("kuutti.preference.highContrast", "true");
+  it("is solid, with no line under it", async () => {
     await renderWithTheme(<ScreenHeader title="The basics" backLabel="Back" onBack={jest.fn()} />);
-    if (contrast) {
-      await waitFor(() => expect(JSON.stringify(screen.toJSON())).toContain("high-contrast"));
-    }
-    expect(bar()?.split(" ")).toEqual(expect.arrayContaining(["bg-background", "border-border"]));
+    const title = screen.getByRole("heading", { name: "The basics" });
+    const bar = String(title.parent?.props.className).split(" ");
+    expect(bar).toContain("bg-background");
+    expect(bar.filter((name) => name.startsWith("border"))).toEqual([]);
   });
 });

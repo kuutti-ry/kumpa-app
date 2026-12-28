@@ -61,8 +61,8 @@ describe("the credits of the images (#405)", () => {
 
   it("asks no credit for a public-domain or CC0 file, nor for a mark", () => {
     const terms = (file: string) => ROWS.find((row) => row.file === file) as Row;
-    expect(asksForCredit(terms("religion/muslim.svg"))).toBe(false);
-    expect(asksForCredit(terms("religion/lutheran.svg"))).toBe(false);
+    expect(asksForCredit(terms("politics/kd.svg"))).toBe(false);
+    expect(asksForCredit(terms("politics/vas.svg"))).toBe(false);
     expect(asksForCredit(terms("contact/telegram.svg"))).toBe(false);
     expect(asksForCredit(terms("politics/kok.svg"))).toBe(false);
     expect(asksForCredit(terms("mieli.png"))).toBe(false);

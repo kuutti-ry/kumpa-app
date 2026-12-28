@@ -4,7 +4,7 @@ import { Image, type ImageRef } from "expo-image";
 import { useLocales } from "expo-localization";
 import { useState } from "react";
 import { AccessibilityInfo, DeviceEventEmitter, Platform, StyleSheet } from "react-native";
-import { type HostNode, noProblems, pressables } from "@/test/a11y";
+import { type HostNode, markBefore, noProblems, pressables } from "@/test/a11y";
 import { textsInOrder as said } from "@/test/layout";
 import { renderWithTheme, underProviders } from "@/test/render";
 import { HEADING_FONT_SCALE } from "@/theme/a11y";
@@ -418,7 +418,8 @@ describe("SafetyActions", () => {
     await press(SECOND_HEARD, "radio");
     expect(photoChoices()).toEqual(["No specific photo", "Photo 1 of 2", `✓ ${SECOND_HEARD}`]);
     expect(checked(`✓ ${SECOND_HEARD}`)).toBe(true);
-    expect(screen.getByText("✓ Photo 2 of 2. A summer day")).toBeTruthy();
+    // Its drawn words stay as they are: the circle before them says it is chosen.
+    expect(markBefore(screen.toJSON() as HostNode, "Photo 2 of 2. A summer day")).toBe(true);
     // The photo is an addition: a reason is still needed.
     expect(disabled("Send report")).toBe(true);
     await press("Something else", "radio");

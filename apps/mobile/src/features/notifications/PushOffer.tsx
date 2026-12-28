@@ -49,7 +49,7 @@ function Offer({ onAnswered }: { onAnswered: () => void }) {
   };
 
   return (
-    <View className="mt-4 gap-2">
+    <View className="mt-4 gap-[14px]">
       <Text variant="title" accessibilityRole="header">
         {t("notifications.ask.heading")}
       </Text>

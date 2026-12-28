@@ -173,9 +173,7 @@ const THE_QUESTION = "Leave without saving?";
 const LOADING = "Loading…";
 
 const button = (name: string) => screen.getByRole("button", { name });
-/** A chip of the long list: the languages, whose chosen one says so in its state. */
-const selected = (name: string) => button(name).props.accessibilityState?.selected;
-/** An answer of a short list by its word, chosen or not: the chosen one's name carries its mark. */
+/** An answer by its word, chosen or not: a chosen row's name carries its mark. */
 const answer = (name: string) =>
   screen.getByRole(/^(checkbox|radio)$/, { name: new RegExp(`^(✓ )?${name}$`) });
 const chosen = (name: string) => answer(name).props.accessibilityState?.checked;
@@ -251,6 +249,17 @@ describe("DealBreakerFieldScreen", () => {
     expect(router.back).toHaveBeenCalledTimes(1);
   });
 
+  // A long list's search comes after its first options, where the keyboard comes up.
+  it("keeps the field typed into in sight above the keyboard, and a tap beside it counts", async () => {
+    await opened("languages");
+    expect(screen.getByLabelText("Search")).toBeTruthy();
+    const scroll = screen.container.queryAll((node) => node.type === "RCTScrollView")[0];
+    expect(scroll?.props).toMatchObject({
+      automaticallyAdjustKeyboardInsets: true,
+      keyboardShouldPersistTaps: "handled",
+    });
+  });
+
   it("has no line of its own: What you seek's says it works both ways, and it counts nobody (#581)", async () => {
     await opened("smoking");
     expect(drawn()).toEqual([
@@ -297,17 +306,13 @@ describe("DealBreakerFieldScreen", () => {
       },
     );
 
-    it("the languages as chips, the long list keeping its search", async () => {
+    it("the languages, of which several stand, as checkboxes side by side, the long list keeping its search", async () => {
       await opened("languages");
       expect(screen.queryByRole("radio")).toBeNull();
-      expect(screen.queryByRole("checkbox")).toBeNull();
       expect(radioGroups()).toEqual([]);
-      expect(
-        screen.getByRole("button", { name: EVERYONE }).props.accessibilityState?.selected,
-      ).toBe(true);
-      expect(screen.getByRole("button", { name: "Finnish" }).parent?.props.className).toMatch(
-        /\bflex-row\b/,
-      );
+      expect(answer(EVERYONE).props.accessibilityRole).toBe("checkbox");
+      expect(chosen(EVERYONE)).toBe(true);
+      expect(parent("Finnish")?.props.className).toMatch(/\bflex-row\b/);
       expect(screen.getByLabelText("Search")).toBeTruthy();
       checkA11y();
     });
@@ -770,14 +775,14 @@ describe("DealBreakerFieldScreen", () => {
   describe("the languages", () => {
     it("searches its long list, Everyone staying where it is", async () => {
       await opened("languages");
-      expect(button("Finnish")).toBeTruthy();
+      expect(answer("Finnish")).toBeTruthy();
       await act(async () => {
         fireEvent.changeText(screen.getByLabelText("Search"), " GERM ");
         await settle();
       });
-      expect(button("German")).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "Finnish" })).toBeNull();
-      expect(button(EVERYONE)).toBeTruthy();
+      expect(answer("German")).toBeTruthy();
+      expect(screen.queryByRole("checkbox", { name: "Finnish" })).toBeNull();
+      expect(answer(EVERYONE)).toBeTruthy();
       expect(screen.getByLabelText("Search").props.value).toBe(" GERM ");
     });
 
@@ -785,24 +790,24 @@ describe("DealBreakerFieldScreen", () => {
       await opened("languages", {
         dealBreakers: [{ field: "languages", accept: ["fi", "de"], includeUnknown: false }],
       });
-      expect(button("Somali")).toBeTruthy();
-      expect(button("German")).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "French" })).toBeNull();
+      expect(answer("Somali")).toBeTruthy();
+      expect(answer("German")).toBeTruthy();
+      expect(screen.queryByRole("checkbox", { name: "French" })).toBeNull();
       // Taken back, an accepted language beyond the ten stays to be accepted again.
-      await press(button("German"));
-      expect(selected("German")).toBe(false);
-      await press(button("German"));
-      expect(selected("German")).toBe(true);
+      await press(answer("German"));
+      expect(chosen("German")).toBe(false);
+      await press(answer("German"));
+      expect(chosen("German")).toBe(true);
     });
 
     it("offers no Another language, which names no language two people share, even to a search for it (#616)", async () => {
       await opened("languages");
-      expect(screen.queryByRole("button", { name: "Another language" })).toBeNull();
+      expect(screen.queryByRole("checkbox", { name: "Another language" })).toBeNull();
       await act(async () => {
         fireEvent.changeText(screen.getByLabelText("Search"), "another");
         await settle();
       });
-      expect(screen.queryByRole("button", { name: "Another language" })).toBeNull();
+      expect(screen.queryByRole("checkbox", { name: "Another language" })).toBeNull();
     });
 
     it("keeps a language found by searching in view once the search is cleared", async () => {
@@ -811,14 +816,14 @@ describe("DealBreakerFieldScreen", () => {
         fireEvent.changeText(screen.getByLabelText("Search"), "French");
         await settle();
       });
-      await press(button("French"));
-      await press(button("French"));
+      await press(answer("French"));
+      await press(answer("French"));
       await act(async () => {
         fireEvent.changeText(screen.getByLabelText("Search"), "");
         await settle();
       });
-      expect(selected("French")).toBe(false);
-      expect(selected(EVERYONE)).toBe(true);
+      expect(chosen("French")).toBe(false);
+      expect(chosen(EVERYONE)).toBe(true);
     });
 
     it("has no search on a short list", async () => {
@@ -908,7 +913,7 @@ describe("DealBreakerFieldScreen", () => {
         fields: {},
         dealBreakers: [{ field: "languages", accept: ["fi", "de"], includeUnknown: true }],
       });
-      expect(controls()).toEqual(["Back", ANSWER, EVERYONE, "Finnish", "German"]);
+      expect(controls()).toEqual(["Back", ANSWER, EVERYONE, "✓ Finnish", "✓ German"]);
       expect(screen.queryByLabelText("Search")).toBeNull();
       expect(unknownSwitch().props.accessibilityState).toMatchObject({
         checked: true,

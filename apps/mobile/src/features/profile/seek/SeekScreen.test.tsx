@@ -293,7 +293,6 @@ describe("SeekScreen", () => {
         a11yProblems(node),
       );
       expect(problems).toEqual([]);
-      expect(about().props.className).toMatch(/\bmin-h-touch\b/);
       expect(within(about()).queryAllByText(/./)).toEqual([]);
     });
 
