@@ -131,13 +131,10 @@ describe("what the app's build claims (apps/mobile/app.json)", () => {
       };
     };
   };
-  // Both names of both environments, until the old one retires (ADR-072 §1, §8).
-  const HOSTS = [
-    "api.kumpa.fi",
-    "api.kuutti.app",
-    "api.staging.kumpa.fi",
-    "api.staging.kuutti.app",
-  ];
+  // One name for each environment. The old ones still answer, but no build
+  // claims them, so that they can retire: Android 11 and older verify all of
+  // an app's hosts or none (ADR-072 §8, ADR-074 §1).
+  const HOSTS = ["api.kumpa.fi", "api.staging.kumpa.fi"];
 
   test("is the app the two files name", () => {
     expect(expo.android.package).toBe(ANDROID_PACKAGE);
@@ -150,7 +147,7 @@ describe("what the app's build claims (apps/mobile/app.json)", () => {
     expect(expo.scheme).toBe(APP_SCHEME);
   });
 
-  test("on an iPhone: the links of the four hosts, and nothing else of theirs", () => {
+  test("on an iPhone: the links of the two hosts, and nothing else of theirs", () => {
     expect(expo.ios.associatedDomains).toEqual(HOSTS.map((host) => `applinks:${host}`));
   });
 

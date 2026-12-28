@@ -13,12 +13,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "fi.kumpa",
-      "associatedDomains": [
-        "applinks:api.kumpa.fi",
-        "applinks:api.kuutti.app",
-        "applinks:api.staging.kumpa.fi",
-        "applinks:api.staging.kuutti.app"
-      ],
+      "associatedDomains": ["applinks:api.kumpa.fi", "applinks:api.staging.kumpa.fi"],
       "entitlements": {
         "com.apple.developer.devicecheck.appattest-environment": "production"
       },
@@ -45,12 +40,8 @@
           "data": [
             { "scheme": "https", "host": "api.kumpa.fi", "path": "/auth/return" },
             { "scheme": "https", "host": "api.kumpa.fi", "pathPrefix": "/i/" },
-            { "scheme": "https", "host": "api.kuutti.app", "path": "/auth/return" },
-            { "scheme": "https", "host": "api.kuutti.app", "pathPrefix": "/i/" },
             { "scheme": "https", "host": "api.staging.kumpa.fi", "path": "/auth/return" },
-            { "scheme": "https", "host": "api.staging.kumpa.fi", "pathPrefix": "/i/" },
-            { "scheme": "https", "host": "api.staging.kuutti.app", "path": "/auth/return" },
-            { "scheme": "https", "host": "api.staging.kuutti.app", "pathPrefix": "/i/" }
+            { "scheme": "https", "host": "api.staging.kumpa.fi", "pathPrefix": "/i/" }
           ],
           "category": ["BROWSABLE", "DEFAULT"]
         }
