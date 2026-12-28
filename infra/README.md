@@ -662,7 +662,7 @@ The guard requires the checked-in and applied phases to be `live` with `single` 
    gh variable set ADMIN_URL --env staging --body https://admin.staging.kumpa.fi
    ```
 
-   In EAS, `EXPO_PUBLIC_API_URL` in `preview` and `EXPO_PUBLIC_REVIEW_API_URL` in **both** `preview` and `production` (ADR-081 §9) become `https://api.staging.kumpa.fi`. Production's own API URL stays `https://api.kumpa.fi`, and its phones get the reviewer's address with production's next update.
+   In EAS, `EXPO_PUBLIC_API_URL` in `preview` and `EXPO_PUBLIC_REVIEW_API_URL` in **both** `preview` and `production` (ADR-081 §9) become `https://api.staging.kumpa.fi`. Production's own API URL stays `https://api.kumpa.fi`, and its phones get the reviewer's address with the next production build: no update reaches the builds of December 2026 once the app has dropped its links on the old hosts (ADR-074 §1).
 3. Merge. `infra.yml` applies, and the same merge's `build.yml` deploys the API, which reads the parameters at boot, the update and the panel. No job says whether the API booted before the apply ended; a sign-in's start does, by the callback it asks Telia for:
 
    ```sh
@@ -674,7 +674,7 @@ The guard requires the checked-in and applied phases to be `live` with `single` 
    If it names `kuutti.app`, deploy again: `gh workflow run deploy-button.yml --ref main -f environment=staging`.
 4. Run the checks below, then a test bank login, a staff login, reviewer mode, an invitation and a photo. Check the [verified links](../docs/runbooks/devices.md#verified-links-app-links-and-universal-links-36) on both domains.
 
-The way back is the same change reverted, with GitHub's `API_URL` and `ADMIN_URL` set back just before that merge: the panel is built for `API_URL`, and its CSP allows the address the apply wrote. Set them back too if the apply fails and cannot be run again. The EAS values can stay. Telia keeps both callbacks, and every `kuutti.app` name still answers.
+The way back is the same change reverted, with GitHub's `API_URL` and `ADMIN_URL` set back just before that merge: the panel is built for `API_URL`, and its CSP allows the address the apply wrote. Set them back too if the apply fails and cannot be run again. The EAS values can stay. Telia keeps both callbacks, and every `kuutti.app` name still answers. A build that claims the `kumpa.fi` hosts alone (ADR-074 §1, from version 0.156.4 on) would then get the bank's return through the browser and the scheme, not by the verified link.
 
 **Checks of staging.** Both API names should report the same version and a valid origin proof. The API should allow both panel origins and Dokploy should return 200. The panel's `connect-src` should name the API its build uses, `https://api.staging.kumpa.fi`, under both panel names.
 
