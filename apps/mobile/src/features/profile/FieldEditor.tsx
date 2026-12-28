@@ -22,6 +22,7 @@ import { CardNote } from "@/components/CardNote";
 import { Choice } from "@/components/Choice";
 import { ChoiceMark } from "@/components/ChoiceMark";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { Stepper } from "@/components/ui/stepper";
@@ -29,8 +30,8 @@ import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
 import { usePlainButtons } from "@/lib/plain-buttons";
+import { cn } from "@/lib/utils";
 import { useHapticTap } from "@/theme/haptics";
-import { FieldLabel, HobbyGroupLabel } from "./fieldIcons";
 import { OptionGlyph, optionGlyph } from "./glyphs";
 import { fieldLabelKey, guildWords, optionKey } from "./keys";
 import { withField } from "./useProfile";
@@ -42,14 +43,6 @@ import { withField } from "./useProfile";
  * over them was overkill (the maintainer, #239).
  */
 export const SEARCHABLE_FROM = 14;
-
-/**
- * On a screen that asks one thing, a list of up to this many options stands as
- * whole-width rows, one after another, as on I found someone (the maintainer,
- * 04/11/2026): as chips, six filled a third of the screen and left the rest
- * empty. A section with several fields and a longer list keep chips.
- */
-export const ROWS_UP_TO = 8;
 
 /**
  * The options a picker shows (#239): with something typed, every option whose
@@ -144,64 +137,6 @@ export function OptionSearch({
 }
 
 /**
- * One choice: a button that says whether it is chosen, never a colour alone.
- * Among a field's options it carries the question's mark, a circle for one
- * answer and a box for several (`ChoiceMark`, #863).
- */
-export function Chip({
-  label,
-  selected,
-  disabled,
-  onPress,
-  glyph,
-  several,
-}: {
-  label: string;
-  selected: boolean;
-  /** Read-only: says what stands and cannot be pressed (a paused deal-breaker's answers, #551). */
-  disabled?: boolean;
-  onPress: () => void;
-  /** A decorative glyph before the label (#213); the label still names the button. */
-  glyph?: React.ReactNode;
-  /** Whether several of its group can stand together; left out, it carries no mark. */
-  several?: boolean;
-}) {
-  const variant = selected ? "default" : "outline";
-  const drawn = glyph !== undefined && glyph !== null && glyph !== false;
-  // Never wider than its row: a long name, a guild's (#677), wraps inside its chip. The phone's layout
-  // holds a chip to the row by itself; a browser's lets it run past the edge.
-  if (!drawn && several === undefined) {
-    return (
-      <Button
-        variant={variant}
-        className="max-w-full"
-        disabled={disabled}
-        accessibilityState={{ selected }}
-        onPress={onPress}
-      >
-        {label}
-      </Button>
-    );
-  }
-  return (
-    <Button
-      variant={variant}
-      className="max-w-full"
-      disabled={disabled}
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      accessibilityLabel={label}
-    >
-      <View className="shrink flex-row items-center gap-2">
-        {several !== undefined && <ChoiceMark several={several} chosen={selected} />}
-        {drawn && glyph}
-        <Text className="shrink">{label}</Text>
-      </View>
-    </Button>
-  );
-}
-
-/**
  * What the card does with a field's answer, under its options (#515; as a
  * line of its own since #863, the maintainer's word of 26/12/2026 after
  * Gaiane's screens). Everything a card can carry shows until the person says
@@ -212,7 +147,7 @@ export function Chip({
  * so does the field under "hide me from my field", which the card leaves out
  * whatever the box would say (#150).
  */
-function CardLine({
+export function CardLine({
   field,
   draft,
   update,
@@ -245,7 +180,7 @@ function CardLine({
     <>
       <Button
         variant="ghost"
-        className="-mx-2 justify-start self-start px-2"
+        className="-mx-[8px] -my-[4px] justify-start self-start px-[8px]"
         accessibilityRole="checkbox"
         accessibilityState={{ checked: !chose }}
         // react-native-web reads the ARIA prop, not accessibilityState.
@@ -253,9 +188,9 @@ function CardLine({
         accessibilityLabel={t("profile.hide.showLabel", { field: t(fieldLabelKey(field)) })}
         onPress={toggle}
       >
-        <View className="shrink flex-row items-center gap-2">
+        <View className="shrink flex-row items-center gap-[8px]">
           <ChoiceMark several chosen={!chose} />
-          <Text className="shrink text-label">{t("profile.onCard.show")}</Text>
+          <Text className="shrink font-sans text-label">{t("profile.onCard.show")}</Text>
         </View>
       </Button>
       {answered && chose && <Text variant="muted">{hiddenNote}</Text>}
@@ -263,15 +198,42 @@ function CardLine({
   );
 }
 
+/** A question as the designers' wireframe draws it: a white card of its own. */
+function Question({ className, children }: { className?: string; children: React.ReactNode }) {
+  return (
+    <Card>
+      <CardContent className={cn("gap-[12px]", className)}>{children}</CardContent>
+    </Card>
+  );
+}
+
+function Pills({
+  oneOf,
+  children,
+}: {
+  /** The question's name, where one answer stands: its radios are heard as a group. */
+  oneOf?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <View
+      accessibilityRole={oneOf === undefined ? undefined : "radiogroup"}
+      accessibilityLabel={oneOf}
+      className="flex-row flex-wrap gap-[8px]"
+    >
+      {children}
+    </View>
+  );
+}
+
 /**
  * One field of the registry as the person answers it (#47, #148, ADR-019):
- * choices as chips, with a search box over a long list, the first languages
- * before it and the hobbies in their groups, or as whole-width rows where it
- * is what its screen asks (`alone`) and the list is short; a number on a
- * slider, or between a minus and a plus (`usePlainButtons`, #861); a short
- * text; a setting as a switch; with its title above, each option's mark
- * (`ChoiceMark`) and, under them, what the card does with the answer
- * (CardLine).
+ * a card with its name, its choices as pills and a search box over a long
+ * list, the hobbies a card for each of their groups; what one is here for and
+ * the word for one's gender as whole-width rows instead; a number
+ * on a slider, or between a minus and a plus (`usePlainButtons`, #861); a short
+ * text; a setting as a switch; with each option's mark (`ChoiceMark`) and,
+ * under them, what the card does with the answer (CardLine).
  * Nothing here is particular to a field beyond the widget its kind asks for
  * and the one adaptive text of the sheet, but for the guilds (#677): they are
  * asked only of the schools named, under each school's name and by faculty
@@ -283,16 +245,16 @@ export function FieldEditor({
   field,
   draft,
   update,
-  alone = false,
   untitled = false,
+  lineApart = false,
 }: {
   field: ProfileFieldKey;
   draft: Draft;
   update: Update;
-  /** What its screen asks, with at most a companion, not one field of a section's several. */
-  alone?: boolean;
   /** Its screen's own title asks it, so its name is not written over it again. */
   untitled?: boolean;
+  /** Its screen asks this alone and draws the CardLine over its way on, where a long list cannot hide it. */
+  lineApart?: boolean;
 }) {
   const { t, locale } = useT();
   const tap = useHapticTap();
@@ -329,8 +291,10 @@ export function FieldEditor({
 
   if (spec.kind === "flag") {
     return (
-      <View className="flex-row items-center justify-between gap-3">
-        <FieldLabel field={field} className="flex-1" />
+      <Question className="flex-row items-center justify-between">
+        <Text variant="question" className="flex-1">
+          {label}
+        </Text>
         <Switch
           accessibilityLabel={label}
           checked={value === true}
@@ -339,12 +303,12 @@ export function FieldEditor({
             setField(on ? true : undefined);
           }}
         />
-      </View>
+      </Question>
     );
   }
 
-  const rows =
-    alone && (spec.kind === "single" || spec.kind === "multi") && spec.options.length <= ROWS_UP_TO;
+  // The two questions the wireframe asks on a page of their own in few, whole answers.
+  const rows = spec.kind === "single" && (spec.role === "hard" || field === "identityLabel");
   const choice = (option: string) => {
     const selected =
       spec.kind === "multi" ? Array.isArray(value) && value.includes(option) : value === option;
@@ -361,29 +325,20 @@ export function FieldEditor({
         setField(selected ? undefined : option);
       }
     };
-    if (rows) {
-      return (
-        <Choice
-          key={option}
-          label={words}
-          chosen={selected}
-          several={spec.kind === "multi"}
-          onPress={press}
-        />
-      );
-    }
     return (
-      <Chip
+      <Choice
         key={option}
         label={words}
-        selected={selected}
+        row={rows}
+        chosen={selected}
         several={spec.kind === "multi"}
         glyph={
           optionGlyph(field, option) && (
             <OptionGlyph
               field={field}
               option={option}
-              className={selected ? "text-primary-foreground" : "text-foreground"}
+              // The colour of the words beside it, as the mark takes by itself.
+              className={selected ? "text-chosen-foreground" : undefined}
             />
           )
         }
@@ -412,9 +367,50 @@ export function FieldEditor({
       ? shownFirst
       : Number.POSITIVE_INFINITY;
 
+  // The search box stands over a list shown whole, and under one that shows its first options.
+  const searchBox = <OptionSearch value={search} onChange={setSearch} />;
+  const searched =
+    spec.kind !== "text" && spec.kind !== "number" && offered(spec.options) >= SEARCHABLE_FROM;
+  const name = <Text variant="question">{label}</Text>;
+  const cardLine = !lineApart && <CardLine field={field} draft={draft} update={update} />;
+  if (rows) {
+    return (
+      <View className="gap-[10px]">
+        {!untitled && name}
+        <View accessibilityRole="radiogroup" accessibilityLabel={label} className="gap-[10px]">
+          {(spec.options as readonly string[]).map(choice)}
+        </View>
+        {cardLine}
+      </View>
+    );
+  }
+  if (field === "hobbies") {
+    return (
+      <View className="gap-[14px]">
+        {!untitled && name}
+        {searchBox}
+        {HOBBY_GROUP_KEYS.map((group) => {
+          const options = HOBBY_GROUPS[group].filter(matches);
+          if (options.length === 0) return null;
+          return (
+            <Question key={group}>
+              <Text variant="question">{t(`profile.hobbyGroup.${group}` as PlainMessageKey)}</Text>
+              <Pills>{options.map(choice)}</Pills>
+            </Question>
+          );
+        })}
+        {(matches("other") || cardLine) && (
+          <Question>
+            {matches("other") && <Pills>{choice("other")}</Pills>}
+            {cardLine}
+          </Question>
+        )}
+      </View>
+    );
+  }
   return (
-    <View className="gap-2">
-      {!untitled && <FieldLabel field={field} />}
+    <Question>
+      {!untitled && name}
       {spec.kind === "text" && (
         <>
           <Input
@@ -431,7 +427,7 @@ export function FieldEditor({
       )}
       {spec.kind === "number" && (
         <>
-          {/* No label of its own: the FieldLabel above names it (#238). */}
+          {/* No label of its own: the name above it says what it is (#238). */}
           {buttons ? (
             <Stepper
               value={typeof value === "number" ? value : Math.round((spec.min + spec.max) / 2)}
@@ -454,7 +450,7 @@ export function FieldEditor({
           ) : (
             <>
               {/* A value, not a heading. Unanswered, the knob waits in the middle and says so. */}
-              <Text variant="h2" role="none">
+              <Text variant="value" role="none">
                 {typeof value === "number"
                   ? formatHeight(locale, value)
                   : t("profile.number.unset")}
@@ -466,13 +462,15 @@ export function FieldEditor({
                 labels={[label]}
                 shown={(height) => formatHeight(locale, height)}
                 ends={[formatHeight(locale, spec.min), formatHeight(locale, spec.max)]}
+                unanswered={typeof value === "number" ? undefined : t("profile.number.unset")}
                 onChange={([next]) => setField(next)}
               />
             </>
           )}
           {typeof value === "number" && (
             <Button
-              variant="outline"
+              variant="link"
+              className="self-center"
               onPress={() => {
                 tap();
                 setField(undefined);
@@ -483,38 +481,11 @@ export function FieldEditor({
           )}
         </>
       )}
-      {rows && (
-        <View
-          accessibilityRole={spec.kind === "single" ? "radiogroup" : undefined}
-          accessibilityLabel={spec.kind === "single" ? label : undefined}
-          className="gap-2"
-        >
-          {(spec.options as readonly string[]).map(choice)}
-        </View>
-      )}
-      {!rows && (spec.kind === "single" || spec.kind === "multi") && (
+      {(spec.kind === "single" || spec.kind === "multi") && (
         <>
-          {offered(spec.options) >= SEARCHABLE_FROM && (
-            <OptionSearch value={search} onChange={setSearch} />
-          )}
-          {field === "hobbies" ? (
-            <View className="gap-3">
-              {HOBBY_GROUP_KEYS.map((group) => {
-                const options = HOBBY_GROUPS[group].filter(matches);
-                if (options.length === 0) return null;
-                return (
-                  <View key={group} className="gap-1">
-                    <HobbyGroupLabel group={group} />
-                    <View className="flex-row flex-wrap gap-2">{options.map(choice)}</View>
-                  </View>
-                );
-              })}
-              {matches("other") && (
-                <View className="flex-row flex-wrap gap-2">{choice("other")}</View>
-              )}
-            </View>
-          ) : field === "guild" ? (
-            <View className="gap-6">
+          {searched && shownFirst === undefined && searchBox}
+          {field === "guild" ? (
+            <View className="gap-[20px]">
               {schools.map((school) => {
                 const found = guildsOf(school).filter((guild) => matches(guild.id));
                 // "Another guild" stays whatever is searched for: a search that
@@ -522,40 +493,40 @@ export function FieldEditor({
                 const other = otherGuildOf(school);
                 const byFaculty = guildsOf(school).some((guild) => guild.groups !== undefined);
                 return (
-                  <View key={school} className="gap-3">
-                    <Text variant="small">{t(optionKey("university", school))}</Text>
+                  <View key={school} className="gap-[10px]">
+                    <Text className="font-semibold text-label">
+                      {t(optionKey("university", school))}
+                    </Text>
                     {byFaculty &&
                       GUILD_GROUP_KEYS.map((group) => {
                         const guilds = found.filter((guild) => guild.groups?.includes(group));
                         if (guilds.length === 0) return null;
                         return (
-                          <View key={group} className="gap-1">
+                          <View key={group} className="gap-[6px]">
                             <Text variant="muted">
                               {t(`profile.guildGroup.${group}` as PlainMessageKey)}
                             </Text>
-                            <View className="flex-row flex-wrap gap-2">
-                              {guilds.map((guild) => choice(guild.id))}
-                            </View>
+                            <Pills>{guilds.map((guild) => choice(guild.id))}</Pills>
                           </View>
                         );
                       })}
-                    <View className="flex-row flex-wrap gap-2">
+                    <Pills>
                       {[...(byFaculty ? [] : found.map((guild) => guild.id)), other].map(choice)}
-                    </View>
+                    </Pills>
                   </View>
                 );
               })}
             </View>
           ) : (
-            <View className="flex-row flex-wrap gap-2">
+            <Pills oneOf={spec.kind === "single" ? label : undefined}>
               {plain.slice(0, lead).map(choice)}
               {lead < Number.POSITIVE_INFINITY && (
                 // Other opens the rest of Finland's schools and a school abroad, which the search finds
                 // too. It keeps its place after the ten, and what it opens follows it, so that a screen
                 // reader's next step from it is the first of them.
                 <Button
-                  variant={elsewhere ? "default" : "outline"}
-                  className="max-w-full"
+                  variant={elsewhere ? "chosen" : "option"}
+                  size="pill"
                   accessibilityState={{ expanded: elsewhere }}
                   onPress={() => {
                     tap();
@@ -566,11 +537,12 @@ export function FieldEditor({
                 </Button>
               )}
               {plain.slice(lead).map(choice)}
-            </View>
+            </Pills>
           )}
+          {searched && shownFirst !== undefined && searchBox}
         </>
       )}
-      <CardLine field={field} draft={draft} update={update} />
-    </View>
+      {cardLine}
+    </Question>
   );
 }

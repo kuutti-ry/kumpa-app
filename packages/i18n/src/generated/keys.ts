@@ -784,6 +784,7 @@ export type MessageParams = {
   "onboarding.offer.finish": Record<never, never>;
   "onboarding.offer.later": Record<never, never>;
   "onboarding.offer.title": Record<never, never>;
+  "onboarding.optional": { "total": number };
   "onboarding.photos.checked": Record<never, never>;
   "onboarding.photos.explain": Record<never, never>;
   "onboarding.photos.makeMainLabel": { "position": number };
@@ -972,6 +973,7 @@ export type MessageParams = {
   "pond.gate.incomplete": Record<never, never>;
   "pond.gate.open": Record<never, never>;
   "profile.back": Record<never, never>;
+  "profile.bio.count": { "typed": number; "max": number };
   "profile.bio.label": Record<never, never>;
   "profile.bio.orPreset": Record<never, never>;
   "profile.bio.placeholder": Record<never, never>;

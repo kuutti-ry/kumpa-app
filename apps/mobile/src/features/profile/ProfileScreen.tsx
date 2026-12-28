@@ -139,7 +139,7 @@ export function ProfileScreen() {
           <Icon as={Eye} />
         </Button>
       </ScreenHeader>
-      <ScrollView contentContainerClassName="flex-grow gap-6 p-6">
+      <ScrollView contentContainerClassName="flex-grow gap-6 p-[20px]" alwaysBounceVertical={false}>
         {/* Said only while the card cannot be shown, with what it lacks (#239). */}
         {missing.length > 0 && (
           <Card>

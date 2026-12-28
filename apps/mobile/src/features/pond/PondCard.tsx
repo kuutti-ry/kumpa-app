@@ -25,11 +25,11 @@ export function PondCard() {
 
   return (
     <Card className="w-full max-w-md">
-      <View accessibilityLabel={t("pond.counter.title")} className="gap-6">
+      <View accessibilityLabel={t("pond.counter.title")} className="gap-[10px]">
         <CardHeader>
           <CardTitle>{t("pond.counter.title")}</CardTitle>
         </CardHeader>
-        <CardContent className="gap-2">
+        <CardContent className="gap-[12px]">
           {counter.status === "loading" && (
             <Text accessibilityLiveRegion="polite">{t("load.loading")}</Text>
           )}

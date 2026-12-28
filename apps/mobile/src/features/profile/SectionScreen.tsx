@@ -1,8 +1,9 @@
-import { DISPLAY_NAME_MAX, type ProfileUpdate } from "@kuutti/schema";
+import { DISPLAY_NAME_MAX, PROMPTS_MAX, type ProfileUpdate } from "@kuutti/schema";
 import { useRouter } from "expo-router";
-import { useEffect } from "react";
-import { ScrollView, View } from "react-native";
+import { useEffect, useState } from "react";
+import { BackHandler, Platform, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { KeyboardScrollView } from "@/components/KeyboardScrollView";
 import { LoadFailedScreen, LoadingScreen } from "@/components/LoadFailed";
 import { NEEDED_MARK } from "@/components/RowGroup";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -14,7 +15,8 @@ import { ConfirmLeaveDialog } from "./ConfirmLeave";
 import { profileErrorText } from "./errorText";
 import { FieldEditor } from "./FieldEditor";
 import { NeededNote } from "./NeededNote";
-import { PromptsEditor } from "./PromptsEditor";
+import { PromptChoices, PromptsEditor } from "./PromptsEditor";
+import { answeredPrompts } from "./progress";
 import {
   findSection,
   INTENT_SECTION,
@@ -45,8 +47,8 @@ export function NameEditor({
 }) {
   const { t } = useT();
   return (
-    <View className="gap-2">
-      <Text variant="small">
+    <View className="gap-[8px]">
+      <Text variant="muted">
         {needed
           ? `${t("profile.displayName.label")}${NEEDED_MARK}`
           : t("profile.displayName.label")}
@@ -68,13 +70,14 @@ function ItemEditor({
   item,
   draft,
   update,
-  alone,
+  onAddPrompt,
 }: {
   item: SectionItem;
   draft: ProfileUpdate;
   update: Update;
-  alone: boolean;
+  onAddPrompt: () => void;
 }) {
+  const { t } = useT();
   if (item === "displayName") {
     return (
       <NameEditor
@@ -86,13 +89,24 @@ function ItemEditor({
   }
   // Neither is needed for a card since #681, so neither is starred.
   if (item === "bio") return <BioEditor draft={draft} update={update} />;
-  if (item === "prompts") return <PromptsEditor draft={draft} update={update} />;
+  if (item === "prompts") {
+    const progress = { answered: answeredPrompts(draft.prompts), total: PROMPTS_MAX };
+    return (
+      <>
+        {/* How many are answered, and nothing more: the title above names the prompts (#239). */}
+        <Text variant="muted" accessibilityLabel={t("profile.progress.answered", progress)}>
+          {t("profile.progress.short", progress)}
+        </Text>
+        <PromptsEditor draft={draft} update={update} onAdd={onAddPrompt} />
+      </>
+    );
+  }
   // The identity label is offered after a non-binary gender only, in
   // onboarding and on the gender screen (the registry's rule, #146, #552);
   // here it shows when it was given, to change or clear it, and is not
   // offered to everyone.
   if (item === "identityLabel" && draft.fields.identityLabel === undefined) return null;
-  return <FieldEditor field={item} draft={draft} update={update} alone={alone} />;
+  return <FieldEditor field={item} draft={draft} update={update} />;
 }
 
 /**
@@ -112,6 +126,17 @@ export function SectionScreen({ section: id, once = false }: { section: string; 
   const profile = useProfile(held);
   const { draft, update } = profile;
   const section = findSection(id);
+  // The list of questions to add stands in the section's place while one is picked.
+  const [choosing, setChoosing] = useState(false);
+  // Android's back closes that list as its arrow does; no other platform has the key.
+  useEffect(() => {
+    if (!choosing || Platform.OS !== "android") return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      setChoosing(false);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [choosing]);
   // Anything that is not a section goes to the list: a typed address, an old link.
   useEffect(() => {
     if (!section) router.replace("/profile");
@@ -136,6 +161,29 @@ export function SectionScreen({ section: id, once = false }: { section: string; 
     return <LoadFailedScreen error={profile.error} onRetry={() => void profile.reload()} />;
   }
 
+  if (choosing) {
+    return (
+      <SafeAreaView className="flex-1 bg-background">
+        <ScreenHeader
+          title={t("profile.prompts.pick")}
+          backLabel={t("signIn.stage.back")}
+          onBack={() => setChoosing(false)}
+        />
+        <ScrollView
+          contentContainerClassName="px-[20px] pb-[24px] pt-[14px]"
+          alwaysBounceVertical={false}
+        >
+          <PromptChoices
+            draft={draft}
+            onPick={(key) => {
+              update({ prompts: [...draft.prompts, { key, answer: "" }] });
+              setChoosing(false);
+            }}
+          />
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
   return (
     <SafeAreaView className="flex-1 bg-background">
       <ScreenHeader
@@ -148,10 +196,7 @@ export function SectionScreen({ section: id, once = false }: { section: string; 
               : "profile.section.back",
         )}
       />
-      <ScrollView
-        contentContainerClassName="flex-grow gap-6 p-6"
-        keyboardShouldPersistTaps="handled"
-      >
+      <KeyboardScrollView contentContainerClassName="gap-[14px] px-[20px] pb-[24px] pt-[14px]">
         {profile.notice?.kind === "error" && (
           <Text accessibilityLiveRegion="assertive">{profileErrorText(profile.notice, t)}</Text>
         )}
@@ -166,12 +211,12 @@ export function SectionScreen({ section: id, once = false }: { section: string; 
             item={item}
             draft={draft}
             update={update}
-            alone={section.items.length === 1}
+            onAddPrompt={() => setChoosing(true)}
           />
         ))}
         {/* What the name's star means, where it stands (#616). */}
         {section.items.includes("displayName") && <NeededNote />}
-      </ScrollView>
+      </KeyboardScrollView>
 
       <ConfirmLeaveDialog {...leaving} reason={profileErrorText(profile.notice, t)} />
     </SafeAreaView>

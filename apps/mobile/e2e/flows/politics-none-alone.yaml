@@ -26,9 +26,7 @@ name: The parties screen lists the parties and none of them, which stands alone,
 - assertVisible: "Left Alliance|Vasemmistoliitto|Vänsterförbundet"
 - assertVisible: "Greens|Vihreät|De Gröna"
 - tapOn: "Greens|Vihreät|De Gröna"
-- assertVisible:
-    text: "Greens|Vihreät|De Gröna"
-    selected: true
+- assertVisible: "✓ Greens|✓ Vihreät|✓ De Gröna"
 - scrollUntilVisible:
     element: "None of them|Ei mikään näistä|Inget av dem"
     direction: DOWN
@@ -36,9 +34,5 @@ name: The parties screen lists the parties and none of them, which stands alone,
     timeout: 60000
 - assertNotVisible: "The Coffee Party|Kahvipuolue|Kaffepartiet"
 - tapOn: "None of them|Ei mikään näistä|Inget av dem"
-- assertVisible:
-    text: "None of them|Ei mikään näistä|Inget av dem"
-    selected: true
-- assertVisible:
-    text: "Greens|Vihreät|De Gröna"
-    selected: false
+- assertVisible: "✓ None of them|✓ Ei mikään näistä|✓ Inget av dem"
+- assertNotVisible: "✓ Greens|✓ Vihreät|✓ De Gröna"

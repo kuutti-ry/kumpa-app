@@ -1,20 +1,18 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { Animated, Easing, useWindowDimensions, View } from "react-native";
-import { Sparks, UNSPOKEN } from "@/components/celebration";
-import { PopHeadline } from "@/components/organic";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
-import { focusOnMount } from "@/theme/a11y";
+import { focusOnMount, UNSPOKEN } from "@/theme/a11y";
 
 /** The widest the hello is drawn, on a tablet or the web preview. */
 const ROOM_MAX = 400;
 
-/** A face in a circle, ringed in the screen's own colour where it overlaps the other. */
+/** A face in a circle in the ink's outline. */
 function Round({ size, children }: { size: number; children: ReactNode }) {
   return (
     <View
-      className="overflow-hidden rounded-full border-solid border-background bg-secondary"
-      style={{ width: size, height: size, borderWidth: Math.max(4, Math.round(size * 0.03)) }}
+      className="overflow-hidden rounded-full border-2 border-solid border-stroke bg-secondary"
+      style={{ width: size, height: size }}
     >
       {children}
     </View>
@@ -22,11 +20,9 @@ function Round({ size, children }: { size: number; children: ReactNode }) {
 }
 
 /**
- * A match as a hello, from Sini's "It's a Match!" of 15/11/2026: the greeting
- * large on the ground,
- * three strokes beside it, the two faces in circles that come together until
- * they overlap, and the one sentence that says what happened. Nothing loops and
- * nothing counts; with reduce motion on (`still`) it stands as it ends.
+ * A match as a hello: the two faces in circles that come together until they
+ * overlap, the greeting, and the one sentence that says what happened. Nothing
+ * loops and nothing counts; with reduce motion on (`still`) it stands as it ends.
  *
  * It says that the two like each other, no more: no score, no fit, nothing the two
  * are said to share (CLAUDE.md, Product constraints). The reader is taken to
@@ -53,54 +49,27 @@ export function MatchPop({
   const face = Math.round(room * 0.5);
 
   const start = still ? 1 : 0;
-  const grow = useRef(new Animated.Value(start)).current;
   const meet = useRef(new Animated.Value(start)).current;
-  const pop = useRef(new Animated.Value(start)).current;
   useEffect(() => {
     if (still) {
-      for (const value of [grow, meet, pop]) value.setValue(1);
+      meet.setValue(1);
       return;
     }
-    // The shape swells in and the greeting with it, the two come together from
-    // 0.2 s, and the strokes appear at 0.7 s.
-    const spring = (value: Animated.Value) =>
-      Animated.spring(value, { toValue: 1, friction: 7, tension: 90, useNativeDriver: true });
-    const run = Animated.parallel([
-      spring(grow),
-      Animated.timing(meet, {
-        toValue: 1,
-        duration: 620,
-        delay: 200,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.sequence([Animated.delay(700), spring(pop)]),
-    ]);
+    const run = Animated.timing(meet, {
+      toValue: 1,
+      duration: 620,
+      delay: 200,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
     run.start();
     return () => run.stop();
-  }, [still, grow, meet, pop]);
+  }, [still, meet]);
 
   const apart = room * 0.14;
   const arriving = meet.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] });
   return (
-    <View className="w-full gap-5 self-center" style={{ maxWidth: ROOM_MAX }}>
-      <View className="items-center justify-center" style={{ minHeight: room * 0.6 }}>
-        <Animated.View
-          style={{
-            transform: [{ scale: grow.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }],
-          }}
-        >
-          <PopHeadline textRef={focusOnMount} size={Math.min(64, Math.floor(room * 0.17))}>
-            {t("queue.hello.title")}
-          </PopHeadline>
-        </Animated.View>
-        <Animated.View
-          style={{ position: "absolute", right: room * 0.02, top: -room * 0.02, opacity: pop }}
-          {...UNSPOKEN}
-        >
-          <Sparks size={44} line={3} />
-        </Animated.View>
-      </View>
+    <View className="w-full gap-[8px] self-center" style={{ maxWidth: ROOM_MAX }}>
       <View
         accessible
         accessibilityRole="image"
@@ -135,20 +104,12 @@ export function MatchPop({
           >
             <Round size={face}>{them}</Round>
           </Animated.View>
-          <Animated.View
-            style={{
-              position: "absolute",
-              left: room / 2 - 20,
-              top: -room * 0.09,
-              opacity: pop,
-              transform: [{ rotate: "-35deg" }],
-            }}
-          >
-            <Sparks size={40} line={3} />
-          </Animated.View>
         </View>
       </View>
-      <Text className="text-center text-title">{t("queue.hello.both")}</Text>
+      <Text ref={focusOnMount} variant="h1" className="pt-[10px] text-center">
+        {t("queue.hello.title")}
+      </Text>
+      <Text className="text-center">{t("queue.hello.both")}</Text>
     </View>
   );
 }

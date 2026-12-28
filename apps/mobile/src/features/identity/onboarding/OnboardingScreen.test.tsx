@@ -6,7 +6,7 @@ import { useLocales } from "expo-localization";
 import type * as React from "react";
 import { AccessibilityInfo, PixelRatio, Platform } from "react-native";
 import { clearSession, saveSession } from "@/lib/session";
-import { a11yProblems, type HostNode, pressables, visit } from "@/test/a11y";
+import { a11yProblems, type HostNode, pressables, scrolls, visit } from "@/test/a11y";
 import { deferred } from "@/test/deferred";
 import { FAILED_TO_LOAD } from "@/test/failed";
 import { hasCutText } from "@/test/layout";
@@ -325,9 +325,13 @@ const checkA11y = () => {
 };
 /** Every text on the screen, in order. */
 const drawn = () => screen.queryAllByText(/./).map((node) => node.props.children as unknown);
-/** The question as the screen's one heading, heard as one, over everything else (#581). */
-const asked = (question: string) => {
-  expect(drawn()[0]).toBe(question);
+/**
+ * The question as the screen's one heading, heard as one, over everything else
+ * (#581) but the way past it, where it has one, in the line at the top.
+ */
+const asked = (question: string, past?: string) => {
+  const first = past === undefined ? [question] : [past, question];
+  expect(drawn().slice(0, first.length)).toEqual(first);
   const heading = screen.getByRole("heading", { name: question });
   expect(heading.props["aria-level"]).toBe("1");
   const titles = screen.getAllByRole("heading").filter((h) => h.props["aria-level"] === "1");
@@ -382,6 +386,8 @@ const OFFER_BODY =
   "A fuller profile helps Kumpa suggest people to meet. You can add a few words about yourself, answer some questions or continue as you are.";
 const TERMS_TITLE = "Accept terms of use";
 const AGREE = "Agree and continue";
+const ACCEPT_LINE =
+  "By tapping Agree and continue, you accept our Terms of Use and our Privacy Notice.";
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -1202,6 +1208,7 @@ describe("OnboardingScreen", () => {
         "en-US",
         "Non-binary",
         "Continue",
+        "Skip",
         "Would you like to describe your gender in more detail?",
         "Shown on your card, never used for matching.",
       ],
@@ -1209,6 +1216,7 @@ describe("OnboardingScreen", () => {
         "fi-FI",
         "Muunsukupuolinen",
         "Jatka",
+        "Ohita",
         "Haluatko kuvailla sukupuoltasi tarkemmin?",
         "Sana näkyy kortillasi. Se ei vaikuta seuranhakuun.",
       ],
@@ -1216,10 +1224,11 @@ describe("OnboardingScreen", () => {
         "sv-FI",
         "Icke-binär",
         "Fortsätt",
+        "Hoppa över",
         "Vill du beskriva din könsidentitet med ett ord?",
         "Ditt svar syns på kortet men används aldrig för matchning.",
       ],
-    ])("on a %s phone, the word after %s", async (tag, gender, go, question, line) => {
+    ])("on a %s phone, the word after %s", async (tag, gender, go, past, question, line) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
       try {
         const { server } = fakeApi();
@@ -1229,12 +1238,30 @@ describe("OnboardingScreen", () => {
         await press(screen.getByRole("button", { name: go }));
         await flush();
         await waitFor(() => expect(screen.getByText(question)).toBeTruthy());
-        asked(question);
-        expect(drawn()[1]).toBe(line);
+        asked(question, past);
+        expect(drawn()[2]).toBe(line);
       } finally {
         (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
       }
     });
+
+    it.each([
+      ["name", "What should we call you?", "Always on your card"],
+      ["gender", "How do you describe yourself?", "Always on your card"],
+      ["seeks", "Who are you looking for?", "Never shown to anyone. Only used for matching."],
+      ["age", "What age range?", "Never shown to anyone. Only used for matching."],
+      ["intent", "What are you here for?", "Show on my card"],
+    ])(
+      "says over its button what a card shows of the answer: the %s step",
+      async (step, question, line) => {
+        const { server } = fakeApi();
+        answeredBefore(server, step);
+        await showStep(server);
+        await waitFor(() => expect(screen.getByText(question)).toBeTruthy());
+        expect(scrolls(screen.getByText(question))).toBe(true);
+        expect(scrolls(screen.getByText(line))).toBe(false);
+      },
+    );
 
     it("names the name's field over it, as The basics does, and says no more", async () => {
       const { server } = fakeApi();
@@ -1496,8 +1523,8 @@ describe("OnboardingScreen", () => {
           screen.getByText("Would you like to describe your gender in more detail?"),
         ).toBeTruthy(),
       );
-      asked("Would you like to describe your gender in more detail?");
-      expect(drawn()[1]).toBe("Shown on your card, never used for matching.");
+      asked("Would you like to describe your gender in more detail?", "Skip");
+      expect(drawn()[2]).toBe("Shown on your card, never used for matching.");
       const group = screen.getByLabelText("Would you like to describe your gender in more detail?");
       expect(group.props.accessibilityRole).toBe("radiogroup");
       expect(screen.getAllByRole("radio")).toHaveLength(7);
@@ -1552,8 +1579,11 @@ describe("OnboardingScreen", () => {
     await press(row("Woman"));
     await press(screen.getByRole("button", { name: "Continue" }));
     await flush();
-    await waitFor(() => expect(screen.getByText(/You changed this recently/)).toBeTruthy());
-    expect(screen.getByText("Next change possible: 8.11.2026.")).toBeTruthy();
+    await waitFor(() => expect(screen.getByText(/^You changed this recently/)).toBeTruthy());
+    // One refusal, said at once: why, and from when.
+    expect(
+      screen.getByText(/^You changed this recently.* Next change possible: 8\.11\.2026\.$/),
+    ).toBeTruthy();
   });
 
   it("skips the identity label on request and never offers it after another gender", async () => {
@@ -1645,11 +1675,15 @@ describe("OnboardingScreen", () => {
       TERMS_TITLE,
       "Be respectful. Use photos of yourself. Don't copy or collect other members' photos or profiles.",
       "We may remove accounts that break these rules.",
-      "By tapping Agree and continue, you accept our Terms of Use and our Privacy Notice.",
       "Read the Terms of Use",
       "Read the Privacy Notice",
+      ACCEPT_LINE,
       AGREE,
     ]);
+    // The button is never in reach with what it accepts out of sight: both stand under the list.
+    expect(scrolls(screen.getByText("Read the Privacy Notice"))).toBe(true);
+    expect(scrolls(screen.getByText(ACCEPT_LINE))).toBe(false);
+    expect(scrolls(screen.getByRole("button", { name: AGREE }))).toBe(false);
     expect(screen.getAllByRole("link")).toHaveLength(2);
     // Nothing of keeping answers: after the bank there is an account to keep them.
     expect(screen.queryByText(/To keep your answers/)).toBeNull();
@@ -1787,7 +1821,9 @@ describe("OnboardingScreen", () => {
     await show(<OnboardingScreen />);
     await waitFor(() => expect(screen.getByText(TERMS_TITLE)).toBeTruthy());
     expect(screen.getByText(/Update the app to continue/)).toBeTruthy();
+    // With no button there is nothing that accepts them.
     expect(screen.queryByRole("button", { name: AGREE })).toBeNull();
+    expect(screen.queryByText(ACCEPT_LINE)).toBeNull();
     expect(calls.filter((c) => c.method === "POST")).toEqual([]);
     expect(server.consents).toEqual([]);
     expect(store.has(AGREED)).toBe(false);
@@ -2591,10 +2627,10 @@ describe("OnboardingScreen", () => {
       expect(homeCalls(calls)).toHaveLength(1);
     });
 
-    it("keeps the rows above the keyboard: a tap on one counts with it up", async () => {
+    // The page itself makes room for the keyboard (step-frame.test.tsx).
+    it("counts a tap on a row with the keyboard up", async () => {
       await atHome();
       const scroll = screen.container.queryAll((node) => node.type === "RCTScrollView")[0];
-      expect(scroll?.props.automaticallyAdjustKeyboardInsets).toBe(true);
       expect(scroll?.props.keyboardShouldPersistTaps).toBe("handled");
     });
 

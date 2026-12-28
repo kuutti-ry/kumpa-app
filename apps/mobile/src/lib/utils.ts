@@ -5,12 +5,30 @@ import { extendTailwindMerge } from "tailwind-merge";
 // merge: otherwise `min-h-touch` and a caller's `min-h-32` both stay, and the
 // first wins in the stylesheet, so a multiline field draws one line tall (#511).
 // The type scale's sizes likewise (#408): unknown, `text-body` reads as a
-// colour and a caller's `text-foreground` would take it away.
+// colour and a caller's `text-foreground` would take it away. A weight is a
+// family here (src/theme/fonts.ts), so `font-bold` and `font-sans` are one
+// kind of class: as two, both would stay and the stylesheet's order decide.
 const twMerge = extendTailwindMerge({
+  override: { theme: { "font-weight": [] } },
   extend: {
     theme: {
       spacing: ["touch"],
-      text: ["display", "h1", "h2", "title", "body", "control", "label", "small", "caption"],
+      font: ["sans", "medium", "semibold", "bold", "heading"],
+      text: [
+        "display",
+        "h1",
+        "h2",
+        "value",
+        "title",
+        "body",
+        "control",
+        "field",
+        "option",
+        "label",
+        "small",
+        "caption",
+        "group",
+      ],
     },
   },
 });

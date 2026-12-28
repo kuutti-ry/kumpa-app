@@ -16,10 +16,11 @@ export function SeeksChips({
   const { t } = useT();
   const tap = useHapticTap();
   return (
-    <View className="gap-2">
+    <View className="gap-[10px]">
       {GENDERS.map((option) => (
         <Choice
           key={option}
+          row
           label={t(seeksKey(option))}
           chosen={chosen.includes(option)}
           several
@@ -32,6 +33,7 @@ export function SeeksChips({
         />
       ))}
       <Choice
+        row
         label={t("onboarding.seeks.anyone")}
         chosen={chosen.length === GENDERS.length}
         several

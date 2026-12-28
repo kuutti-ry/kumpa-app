@@ -1,4 +1,3 @@
-import type { PlainMessageKey } from "@kuutti/i18n";
 import type { DealBreakerField, HobbyGroup } from "@kuutti/schema";
 import type { LucideIcon } from "lucide-react-native";
 import Baby from "lucide-react-native/icons/baby";
@@ -36,13 +35,8 @@ import UsersRound from "lucide-react-native/icons/users-round";
 import Utensils from "lucide-react-native/icons/utensils";
 import Volleyball from "lucide-react-native/icons/volleyball";
 import Vote from "lucide-react-native/icons/vote";
-import { View } from "react-native";
 import { Ellipse, Path } from "react-native-svg";
-import { drawn, Icon } from "@/components/ui/icon";
-import { Text } from "@/components/ui/text";
-import { useT } from "@/lib/locale";
-import { cn } from "@/lib/utils";
-import { fieldLabelKey } from "./keys";
+import { drawn } from "@/components/ui/icon";
 
 /** A round tin of snus, lid and rim, seen from a little above. */
 const SnusCan = drawn(
@@ -54,24 +48,16 @@ const SnusCan = drawn(
   </>,
 );
 
-/** Two open hands held up side by side, palms up, praying: the generic sign of religion. */
-const PalmsUp = drawn(
-  "PalmsUp",
-  <>
-    <Path d="M11 21V6a2.5 2.5 0 0 0-5 0v7l-1.8-1.8a1.4 1.4 0 0 0-2 2L6 17.5c.7 2.1 1.8 3.5 3.5 3.5H11z" />
-    <Path d="M13 21V6a2.5 2.5 0 0 1 5 0v7l1.8-1.8a1.4 1.4 0 0 1 2 2L18 17.5c-.7 2.1-1.8 3.5-3.5 3.5H13z" />
-  </>,
-);
-
 /**
- * One icon for each field of the registry (#239), before its label in the
- * sections, the later screens, the deal-breakers and on the card: a beer for
- * drinking, a cigarette for smoking, a tin for snus. Placeholders until the
- * designer draws the set; decorative, so the label alone names the field.
- * The religion's options keep their own symbols (glyphs.tsx). The distance
- * among the deal-breakers has one too, being no field of the registry (ADR-061 §7).
+ * One icon for each field of the registry (#239), before its row among the
+ * deal-breakers and on the card's chips: a beer for drinking, a cigarette for
+ * smoking, a tin for snus. A question's own label has none, as the designers'
+ * wireframe draws it. Placeholders until the designer draws the set;
+ * decorative, so the words alone name the field. A religion has none, neither
+ * here nor on its options (the maintainer, 27/12/2026). The distance among the
+ * deal-breakers has one, being no field of the registry (ADR-061 §7).
  */
-export const FIELD_ICONS: Readonly<Record<DealBreakerField, LucideIcon>> = {
+export const FIELD_ICONS: Readonly<Record<DealBreakerField, LucideIcon | null>> = {
   intent: Compass,
   identityLabel: User,
   monogamy: HeartHandshake,
@@ -94,23 +80,10 @@ export const FIELD_ICONS: Readonly<Record<DealBreakerField, LucideIcon>> = {
   university: University,
   guild: UsersRound,
   politics: Vote,
-  religion: PalmsUp,
+  religion: null,
   zodiac: MoonStar,
   distance: MapPin,
 };
-
-/** A field's label with its icon before it. */
-export function FieldLabel({ field, className }: { field: DealBreakerField; className?: string }) {
-  const { t } = useT();
-  return (
-    <View className={cn("flex-row items-center gap-2", className)}>
-      <Icon as={FIELD_ICONS[field]} size={16} testID={`field-icon-${field}`} />
-      <Text variant="small" className="shrink">
-        {t(fieldLabelKey(field))}
-      </Text>
-    </View>
-  );
-}
 
 /** One icon for each group of hobbies (#239), before its heading in the picker; placeholders like the fields'. */
 export const HOBBY_GROUP_ICONS: Readonly<Record<HobbyGroup, LucideIcon>> = {
@@ -127,21 +100,3 @@ export const HOBBY_GROUP_ICONS: Readonly<Record<HobbyGroup, LucideIcon>> = {
   social: Users,
   wellbeing: Leaf,
 };
-
-/** A hobby group's heading with its icon before it. */
-export function HobbyGroupLabel({ group }: { group: HobbyGroup }) {
-  const { t } = useT();
-  return (
-    <View className="flex-row items-center gap-2">
-      <Icon
-        as={HOBBY_GROUP_ICONS[group]}
-        size={16}
-        className="text-muted-foreground"
-        testID={`hobby-group-icon-${group}`}
-      />
-      <Text variant="muted" className="shrink">
-        {t(`profile.hobbyGroup.${group}` as PlainMessageKey)}
-      </Text>
-    </View>
-  );
-}

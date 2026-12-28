@@ -464,10 +464,10 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       await screen.findByRole("heading", { name: "A more confident start to dating" }),
     ).toBeTruthy();
     expect(drawn()).toEqual([
-      "✓ English",
+      "A more confident start to dating",
+      "English",
       "Suomi",
       "Svenska",
-      "A more confident start to dating",
       "Everyone on Kumpa has verified their identity.",
       "Verify your identity with a Finnish bank ID.",
       "Free dating for adults in Finland. Run by a registered association.",

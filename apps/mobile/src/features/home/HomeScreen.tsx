@@ -52,7 +52,10 @@ export function HomeScreen() {
           <Icon as={Settings} />
         </Button>
       </View>
-      <ScrollView contentContainerClassName="flex-grow items-center justify-center gap-4 p-6">
+      <ScrollView
+        contentContainerClassName="flex-grow items-center justify-center gap-4 p-[20px]"
+        alwaysBounceVertical={false}
+      >
         <Ink source={MARK} className="h-24 w-24 text-foreground" />
         <Text variant="h1" accessibilityRole="header">
           {t("home.title")}

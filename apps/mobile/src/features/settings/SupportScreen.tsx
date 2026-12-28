@@ -68,8 +68,8 @@ function Tile({ line }: { line: SupportLine }) {
             accessibilityLabel={t("support.site.label", { name })}
             onPress={() => void openQuietly(siteOf(line, locale))}
           >
-            <Text className="shrink text-primary underline">{t("support.site")}</Text>
-            <Icon as={ExternalLink} className="text-primary" size={16} />
+            <Text className="shrink underline">{t("support.site")}</Text>
+            <Icon as={ExternalLink} size={16} />
           </Button>
         </View>
       </View>

@@ -1,11 +1,10 @@
 import type { InvitationReward } from "@kuutti/schema";
 import { useState } from "react";
-import { View } from "react-native";
-import { Button } from "@/components/ui/button";
+import { StepFoot, StepFrame } from "@/components/step-frame";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
 import { useHapticTap } from "@/theme/haptics";
-import { RedeemInvitation } from "./RedeemInvitation";
+import { useRedeemInvitation } from "./RedeemInvitation";
 import { rewardParams } from "./words";
 
 /**
@@ -29,25 +28,20 @@ export function InvitationStep({
     tap();
     onDone();
   };
+  const { field, onward } = useRedeemInvitation(() => setRedeemed(true));
   return (
-    <View className="gap-4">
-      <Text variant="h1" accessibilityRole="header">
-        {t("invite.step.title")}
-      </Text>
-      {reward.friendFish > 0 && <Text>{t("invite.redeem.earns", rewardParams(reward))}</Text>}
-      {redeemed ? (
-        <>
-          <Text accessibilityLiveRegion="polite">{t("invite.redeem.done")}</Text>
-          <Button onPress={leave}>{t("onboarding.continue")}</Button>
-        </>
-      ) : (
-        <>
-          <RedeemInvitation onRedeemed={() => setRedeemed(true)} />
-          <Button variant="outline" onPress={leave}>
-            {t("invite.step.skip")}
-          </Button>
-        </>
-      )}
-    </View>
+    <StepFrame
+      title={t("invite.step.title")}
+      explain={reward.friendFish > 0 ? t("invite.redeem.earns", rewardParams(reward)) : undefined}
+      foot={
+        redeemed ? (
+          <StepFoot wide onward={{ label: t("onboarding.continue"), onPress: leave }} />
+        ) : (
+          <StepFoot onward={onward} others={[{ label: t("invite.step.skip"), onPress: leave }]} />
+        )
+      }
+    >
+      {redeemed ? <Text accessibilityLiveRegion="polite">{t("invite.redeem.done")}</Text> : field}
+    </StepFrame>
   );
 }

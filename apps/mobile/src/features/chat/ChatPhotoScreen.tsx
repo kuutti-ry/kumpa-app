@@ -133,7 +133,7 @@ export function ChatPhotoScreen({
       <ScreenHeader title={t("chat.photo.photo")} backLabel={t("chat.photo.back")} />
       {view.status === "loading" && (
         <>
-          <Text accessibilityLiveRegion="polite" className="p-6">
+          <Text accessibilityLiveRegion="polite" className="p-[20px]">
             {t("load.loading")}
           </Text>
           <Image
@@ -146,12 +146,12 @@ export function ChatPhotoScreen({
         </>
       )}
       {view.status === "gone" && (
-        <Text accessibilityLiveRegion="polite" className="p-6">
+        <Text accessibilityLiveRegion="polite" className="p-[20px]">
           {t("chat.photo.gone")}
         </Text>
       )}
       {view.status === "failed" && (
-        <View className="p-6">
+        <View className="p-[20px]">
           <LoadFailed
             error={view.error}
             onRetry={() => {
@@ -184,7 +184,7 @@ export function ChatPhotoScreen({
             )}
           />
           {words && (
-            <View className="px-4 py-3">
+            <View className="px-[20px] py-3">
               <PhotoDescriptionText text={words} />
             </View>
           )}
@@ -194,7 +194,7 @@ export function ChatPhotoScreen({
           dialog open when a read again fails stays with its report. */}
       {door !== null && report && (
         // Padded only while the button is offered, so a hidden one leaves no empty strip.
-        <View className={ready !== null && !late ? "px-4 py-3" : undefined}>
+        <View className={ready !== null && !late ? "px-[20px] py-3" : undefined}>
           <ConversationPhotoReport
             conversationId={conversation}
             seq={door}

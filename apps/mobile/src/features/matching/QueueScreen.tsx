@@ -1,7 +1,6 @@
 import type { PlainMessageKey } from "@kuutti/i18n";
 import type { LikeAnchor, LikedPart, QueueChoice, QueueReason } from "@kuutti/schema";
 import { useFocusEffect, useRouter } from "expo-router";
-import ArrowRight from "lucide-react-native/icons/arrow-right";
 import Star from "lucide-react-native/icons/star";
 import Undo2 from "lucide-react-native/icons/undo-2";
 import { type ReactNode, type Ref, useCallback, useRef, useState } from "react";
@@ -22,7 +21,6 @@ import { cn } from "@/lib/utils";
 import { focusOnMount, MINIMUM_TARGET } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
 import { HARD_SHADOW, useHardShadow } from "@/theme/shadow";
-import { useTheme } from "@/theme/ThemeProvider";
 import { useReducedMotion } from "@/theme/useReducedMotion";
 import { Dandelion } from "./dandelion";
 import { DECISION_ICONS, type DecisionIcons } from "./faceButtons";
@@ -177,19 +175,12 @@ export function QueueScreen({ star }: { star?: string }) {
   // A match is a hello. Read here, long before a match, so the setting is
   // known when the hello mounts.
   const still = useReducedMotion();
-  const { highContrast } = useTheme();
   const hello = match !== null ? liked?.entry.card : undefined;
   const helloPhoto = hello?.photos[0];
-  // The hello's way on is a pill of the accent colour. High contrast makes the
-  // accent the background's colour, which would leave the way on as bare
-  // words, so there it is the plain button.
-  const lime = hello !== undefined && !highContrast;
 
   // Where the decision buttons sit (#82): for the right hand or the left,
   // and one-handed in a column on that side with Undo among them.
   const { settings: placement } = useDecisionButtons();
-  // What floats over the card stands off it on the ink's hard shadow (#681); a drawn button has its own.
-  const float = useHardShadow(HARD_SHADOW.control);
   // The floating bar's height, which the card's end scrolls clear of (#681).
   const [barHeight, setBarHeight] = useState(0);
   // A card's photos further down are asked for as they scroll into sight (ADR-008).
@@ -199,9 +190,8 @@ export function QueueScreen({ star }: { star?: string }) {
   const wordless = !placement.oneHanded && fontScale >= Math.fround(WORDLESS_UNDO_FONT_SCALE);
   const undo = queue.canUndo && (
     <Button
-      variant="ghost"
+      variant={placement.oneHanded ? "outline" : "ghost"}
       size={wordless ? "icon" : "default"}
-      className={cn(placement.oneHanded && "w-full rounded-full")}
       accessibilityLabel={t("queue.undo.label")}
       onPress={() => {
         tap();
@@ -238,7 +228,7 @@ export function QueueScreen({ star }: { star?: string }) {
         {!placement.oneHanded && undo}
       </ScreenHeader>
       {words !== null && (
-        <Text accessibilityLiveRegion="polite" className="px-6 pt-4">
+        <Text accessibilityLiveRegion="polite" className="px-[20px] pt-4">
           {words}
         </Text>
       )}
@@ -246,7 +236,8 @@ export function QueueScreen({ star }: { star?: string }) {
         {/* Keyed by the card, so each one starts at its top. */}
         <ScrollView
           key={match ?? entry?.position ?? "queue"}
-          contentContainerClassName="flex-grow gap-4 p-6"
+          contentContainerClassName="flex-grow gap-[14px] p-[20px]"
+          alwaysBounceVertical={false}
           onScroll={scroll.onScroll}
           scrollEventThrottle={scroll.scrollEventThrottle}
         >
@@ -294,22 +285,13 @@ export function QueueScreen({ star }: { star?: string }) {
                 )}
                 <Button
                   size={hello ? "lg" : "default"}
-                  className={
-                    lime ? "bg-accent active:bg-accent/85 web:hover:bg-accent/90" : undefined
-                  }
-                  accessibilityLabel={t(hello ? "queue.hello.open" : "queue.match.open")}
                   onPress={() => {
                     tap();
                     away.current = true;
                     router.push(`/chats/${match}`);
                   }}
                 >
-                  <Text className={lime ? "text-accent-foreground" : undefined}>
-                    {t(hello ? "queue.hello.open" : "queue.match.open")}
-                  </Text>
-                  {hello && (
-                    <Icon as={ArrowRight} className={lime ? "text-accent-foreground" : undefined} />
-                  )}
+                  {t(hello ? "queue.hello.open" : "queue.match.open")}
                 </Button>
                 {star ? (
                   backToStars()
@@ -372,7 +354,6 @@ export function QueueScreen({ star }: { star?: string }) {
                   <Text>{t(REVISIT[current.entry.decision])}</Text>
                 )}
                 <ProfileCardView
-                  bleed
                   card={current.entry.card}
                   distance={current.entry.distance}
                   // No block or report while a decision is on its way: one finishing
@@ -434,7 +415,7 @@ export function QueueScreen({ star }: { star?: string }) {
           <View
             testID="queue-float"
             pointerEvents="box-none"
-            className="absolute bottom-0 left-0 right-0 px-6 pb-3"
+            className="absolute bottom-0 left-0 right-0 px-[20px] pb-3"
             onLayout={(event) => setBarHeight(event.nativeEvent.layout.height)}
           >
             {match === null && current && view.status === "ready" ? (
@@ -447,7 +428,6 @@ export function QueueScreen({ star }: { star?: string }) {
                 oneHanded={placement.oneHanded}
                 icons={DECISION_ICONS[placement.style]}
                 undo={undo}
-                float={float}
                 anchor={picked}
                 onClear={() => pick(placeOf(current), null)}
                 onChoose={choose}
@@ -460,9 +440,7 @@ export function QueueScreen({ star }: { star?: string }) {
                 pointerEvents="box-none"
                 className={cn("w-2/3", placement.hand === "left" ? "self-start" : "self-end")}
               >
-                <Afloat className="rounded-full" style={float}>
-                  {undo}
-                </Afloat>
+                {undo}
               </View>
             )}
           </View>
@@ -473,26 +451,15 @@ export function QueueScreen({ star }: { star?: string }) {
 }
 
 /**
- * A piece of what floats over the card (#681): the ground's fill in the piece's
- * shape, so its words read over any photo, a busy button's too, which is drawn
- * with no fill of its own. A plain piece takes the hard shadow that stands it
- * off the card as its `style`; a drawn button under it has its own.
+ * Words that float over the card (#681), on a fill of their own so that they
+ * read over any photo. What says something is white in the ink's outline
+ * (`SAID`); only what is pressed stands on a hard shadow, and a button has its own.
  */
-function Afloat({
-  className,
-  style,
-  children,
-}: {
-  className: string;
-  style?: ViewStyle;
-  children: ReactNode;
-}) {
-  return (
-    <View className={cn("bg-background", className)} style={style}>
-      {children}
-    </View>
-  );
+function Afloat({ className, children }: { className: string; children: ReactNode }) {
+  return <View className={cn("bg-background", className)}>{children}</View>;
 }
+
+const SAID = "border-2 border-solid border-stroke bg-card";
 
 /**
  * The part of the reader's card that this person's like named (#463, ADR-077),
@@ -534,13 +501,11 @@ const LIKED_THUMB = { width: 48, height: 48, borderRadius: 8 } as const;
  * band behind the bar, so the card shows between them and scrolls under them
  * (the maintainer's of 18/11/2026). The flower is there while one can go today,
  * and on the card that holds it, read back selected and open to change (#475).
- * Later is there on every card, plainer than the two that decide, no outline: it
- * spends nothing and answers nobody (ADR-062 §3), and a wide word in the row of
- * two would take their room, so it sits with the flower and wraps with it, never
- * on a line of its own while there is room beside the flower. How many of the
- * day's likes are left is plain text beside those two, above them where they do
- * not fit on one row, the same at ten as at one: no colour, no motion, and
- * nothing announces it after a decision (#524). The part a like will name
+ * Later is there on every card, the third of the round buttons, and in the
+ * column a word with no icon: it spends nothing and answers nobody (ADR-062
+ * §3). How many of the day's likes are left is plain text beside the flower,
+ * above it where they do not fit on one row, the same at ten as at one: no
+ * colour, no motion, and nothing announces it after a decision (#524). The part a like will name
  * (#463) is a line of its own above them all, with Clear, and Like and the
  * flower say it as their hint.
  */
@@ -553,7 +518,6 @@ function DecisionBar({
   oneHanded,
   icons,
   undo,
-  float,
   anchor,
   onClear,
   onChoose,
@@ -570,8 +534,6 @@ function DecisionBar({
   icons: DecisionIcons;
   /** Undo, which comes down from the header in one-handed mode; nothing while there is nothing to undo. */
   undo: ReactNode;
-  /** How the plain pieces stand off the card: the ink's hard shadow. */
-  float: ViewStyle;
   /** The part of the card a like or the flower will name (#463), or none. */
   anchor: LikeAnchor | null;
   onClear: () => void;
@@ -581,7 +543,9 @@ function DecisionBar({
   const { entry } = card;
   const naming = anchor ? partWords(t, "queue.anchor", anchor) : undefined;
   const named = naming && (
-    <Afloat className="flex-row items-center gap-2 self-stretch rounded-lg pl-3" style={float}>
+    <Afloat
+      className={cn("flex-row items-center gap-2 self-stretch rounded-[16px] pl-[14px]", SAID)}
+    >
       <Text testID="queue-anchor" className="flex-1">
         {naming}
       </Text>
@@ -592,8 +556,11 @@ function DecisionBar({
   );
   const likes = (
     <Afloat
-      className={cn("rounded-lg px-3 py-1", oneHanded && (left ? "self-start" : "self-end"))}
-      style={float}
+      className={cn(
+        "rounded-full px-[12px] py-[3px]",
+        SAID,
+        oneHanded && (left ? "self-start" : "self-end"),
+      )}
     >
       <Text variant="muted" className={cn(!left && "text-right")}>
         {t("queue.likesLeft", { likes: likesLeft })}
@@ -604,70 +571,59 @@ function DecisionBar({
   // card whose like is paid for (#503, the maintainer's of 01/11/2026).
   const fishCanGo = fishToSend && (likesLeft > 0 || entry.decision === "like");
   const fish = !ANSWERS_A_LIKE.has(entry.reason) && (fishCanGo || entry.decision === "fish") && (
-    <Afloat className="rounded-lg">
-      <Button
-        variant="secondary"
-        className="rounded-lg"
-        disabled={busy}
-        accessibilityLabel={t("queue.fish")}
-        accessibilityHint={naming}
-        accessibilityState={{ selected: entry.decision === "fish" }}
-        onPress={() => onChoose(card, "fish")}
-      >
-        <Icon as={Dandelion} />
-        <Text>{t("queue.fish")}</Text>
-      </Button>
-    </Afloat>
+    <Button
+      variant="secondary"
+      disabled={busy}
+      accessibilityLabel={t("queue.fish")}
+      accessibilityHint={naming}
+      accessibilityState={{ selected: entry.decision === "fish" }}
+      onPress={() => onChoose(card, "fish")}
+    >
+      <Icon as={Dandelion} />
+      <Text>{t("queue.fish")}</Text>
+    </Button>
   );
   const later = (
-    <Afloat className="rounded-full" style={float}>
-      <Button
-        variant="ghost"
-        className="rounded-full"
-        disabled={busy}
-        accessibilityLabel={t("queue.skip")}
-        accessibilityState={{ selected: entry.decision === "skip" }}
-        onPress={() => onChoose(card, "skip")}
-      >
-        {t("queue.skip")}
-      </Button>
-    </Afloat>
+    <Button
+      variant="outline"
+      disabled={busy}
+      accessibilityLabel={t("queue.skip")}
+      accessibilityState={{ selected: entry.decision === "skip" }}
+      onPress={() => onChoose(card, "skip")}
+    >
+      {t("queue.skip")}
+    </Button>
   );
   const pass = (
-    <Afloat key="pass" className={cn("rounded-md", !oneHanded && "flex-1")}>
-      <Button
-        variant="outline"
-        size="lg"
-        className="rounded-md"
-        disabled={busy}
-        accessibilityLabel={t("queue.pass")}
-        accessibilityState={{ selected: entry.decision === "pass" }}
-        onPress={() => onChoose(card, "pass")}
-      >
-        <Icon as={icons.pass} />
-        <Text>{t("queue.pass")}</Text>
-      </Button>
-    </Afloat>
+    <Button
+      variant="outline"
+      size="lg"
+      disabled={busy}
+      accessibilityLabel={t("queue.pass")}
+      accessibilityState={{ selected: entry.decision === "pass" }}
+      onPress={() => onChoose(card, "pass")}
+    >
+      <Icon as={icons.pass} />
+      <Text>{t("queue.pass")}</Text>
+    </Button>
   );
   const like = (
-    <Afloat key="like" className={cn("rounded-full", !oneHanded && "flex-1")}>
-      <Button
-        size="lg"
-        className="rounded-full"
-        disabled={busy}
-        accessibilityLabel={t("queue.like")}
-        accessibilityHint={naming}
-        accessibilityState={{ selected: entry.decision === "like" }}
-        onPress={() => onChoose(card, "like")}
-      >
-        <Icon as={icons.like} />
-        <Text>{t("queue.like")}</Text>
-      </Button>
-    </Afloat>
+    <Button
+      size="lg"
+      // Round where Pass is not: the two differ in shape too.
+      className="rounded-full"
+      disabled={busy}
+      accessibilityLabel={t("queue.like")}
+      accessibilityHint={naming}
+      accessibilityState={{ selected: entry.decision === "like" }}
+      onPress={() => onChoose(card, "like")}
+    >
+      <Icon as={icons.like} />
+      <Text>{t("queue.like")}</Text>
+    </Button>
   );
-  // Pass, Like and Later as round buttons in a row of their own (Kumpa, the HS design); one-handed, the column.
-  const round = !oneHanded;
-  const rounds = round && [
+  // Pass, Like and Later as round buttons in a row of their own; one-handed, the column.
+  const rounds = [
     <RoundChoice
       key="pass"
       label={t("queue.pass")}
@@ -706,11 +662,7 @@ function DecisionBar({
           pointerEvents="box-none"
           className={cn("w-2/3 gap-3", left ? "self-start" : "self-end")}
         >
-          {undo && (
-            <Afloat className="rounded-full" style={float}>
-              {undo}
-            </Afloat>
-          )}
+          {undo}
           {likes}
           {fish}
           {later}
@@ -738,18 +690,11 @@ function DecisionBar({
               )}
             >
               {fish}
-              {!round && later}
             </View>
           </View>
-          {rounds ? (
-            <View pointerEvents="box-none" className="flex-row items-start justify-center gap-5">
-              {left ? [...rounds].reverse() : rounds}
-            </View>
-          ) : (
-            <View pointerEvents="box-none" className="flex-row gap-4">
-              {left ? [like, pass] : [pass, like]}
-            </View>
-          )}
+          <View pointerEvents="box-none" className="flex-row items-start justify-center gap-5">
+            {left ? rounds.reverse() : rounds}
+          </View>
         </>
       )}
     </View>
@@ -757,14 +702,13 @@ function DecisionBar({
 }
 
 /** Where a pressed round button sits: in its own hard shadow, which it covers. */
-const ROUND_SHADOW = 4;
 const ROUND_PRESSED: ViewStyle = {
-  transform: [{ translateX: ROUND_SHADOW }, { translateY: ROUND_SHADOW }],
+  transform: [{ translateX: HARD_SHADOW.control.x }, { translateY: HARD_SHADOW.control.y }],
 };
 
 /**
- * Kumpa's round buttons (the HS design): a disc in the ink's outline on its
- * hard shadow, Like filled in the blue, each with its word under it on the
+ * The round buttons: a disc in the ink's outline on its hard shadow, Like
+ * filled in the salmon, each with its word under it on the
  * ground's fill, so the meaning rests on neither the icon nor the colour. The
  * word is inside the press, so a tap on it decides as a tap on the disc does,
  * and a screen reader meets one button. Busy, the disc is drawn as every
@@ -805,7 +749,7 @@ function RoundChoice({
   disabled: boolean;
   onPress: () => void;
 }) {
-  const shadow = useHardShadow(ROUND_SHADOW);
+  const shadow = useHardShadow(HARD_SHADOW.control);
   const [pressed, setPressed] = useState(false);
   return (
     <Pressable
@@ -843,16 +787,13 @@ function RoundChoice({
         />
       </View>
       <View pointerEvents="box-none" className={cn("items-center self-stretch", outer && "-mx-5")}>
-        <Afloat
-          className="flex-row flex-wrap justify-center gap-x-1 rounded-full px-2"
-          style={undefined}
-        >
+        <Afloat className="flex-row flex-wrap justify-center gap-x-1 rounded-full px-2">
           {label.split(" ").map((word) => (
             <Text
               key={word}
               variant="small"
               className={cn(
-                "text-center font-sans text-label/[normal] tracking-[0.15px]",
+                "text-center font-semibold text-label/[normal] tracking-[0.15px]",
                 disabled && "text-muted-foreground",
               )}
               numberOfLines={1}

@@ -8,12 +8,18 @@ import { AppState, Linking, Platform } from "react-native";
 import { apiBaseUrl } from "@/lib/api";
 import { LocaleProvider } from "@/lib/locale";
 import { clearSession, currentSession, markLoginStarted, saveSession } from "@/lib/session";
-import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
+import { a11yProblems, type HostNode, nameOf, pressables, scrolls } from "@/test/a11y";
 import { deferred } from "@/test/deferred";
 import { renderWithTheme, underProviders } from "@/test/render";
+import { useTheme } from "@/theme/ThemeProvider";
 import { dropAgreements, heldAgreements, holdAgreements } from "./agreements";
 import { SignInScreen } from "./SignInScreen";
 import { SessionProvider, useSession } from "./session";
+
+jest.mock("@/theme/ThemeProvider", () => {
+  const actual = jest.requireActual("@/theme/ThemeProvider");
+  return { ...actual, useTheme: jest.fn(actual.useTheme) };
+});
 
 const { __router: router } = jest.requireMock("expo-router") as {
   __router: { push: jest.Mock; replace: jest.Mock; setParams: jest.Mock };
@@ -60,6 +66,8 @@ const UNDER_18 = "Kumpa is for adults. You are welcome once you are 18.";
 /** The heading of the terms' screen before the bank (#681). */
 const TERMS_TITLE = "Accept terms of use";
 const AGREE = "Agree and continue";
+const ACCEPT_LINE =
+  "By tapping Agree and continue, you accept our Terms of Use and our Privacy Notice.";
 const HAVE_ACCOUNT = "I already have an account";
 
 const CODE = "c".repeat(43);
@@ -158,11 +166,7 @@ describe("SignInScreen", () => {
     expect(await screen.findByRole("button", { name: "Sign in with your bank" })).toBeTruthy();
     expect(drawn()).toEqual(READY);
     const found = pressables(screen.toJSON() as HostNode);
-    expect(found.map((node) => node.props.accessibilityLabel)).toEqual([
-      LOCK,
-      "Back",
-      "Sign in with your bank",
-    ]);
+    expect(found.map(nameOf)).toEqual(["Back", LOCK, "Sign in with your bank"]);
     expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
   });
 
@@ -452,7 +456,7 @@ describe("SignInScreen", () => {
     expect(currentSession()?.sessionId).toBe(tokens.sessionId);
     expect(screen.queryByRole("button")).toBeNull();
     // What stands until home takes over, and a screen reader hears it: nothing says it is done (#581).
-    expect(drawn()).toEqual([...IDENTIFY, "Signing you in…"]);
+    expect(drawn()).toEqual(["Kumpa", "Signing you in…"]);
     expect(screen.getByText("Signing you in…").props.accessibilityLiveRegion).toBe("polite");
   });
 
@@ -580,11 +584,7 @@ describe("SignInScreen", () => {
       // Its label is the card's, for a screen reader to land on, and no code is ever said.
       expect(screen.getByLabelText(REFUSED)).toBeTruthy();
       const found = pressables(screen.toJSON() as HostNode);
-      expect(found.map((node) => node.props.accessibilityLabel)).toEqual([
-        LOCK,
-        "Back",
-        "Try again",
-      ]);
+      expect(found.map(nameOf)).toEqual(["Back", LOCK, "Try again"]);
       expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
     });
 
@@ -647,15 +647,11 @@ describe("SignInScreen", () => {
         await renderWithTheme(<SignInScreen error={error} />);
         const button = await screen.findByRole("button", { name: "Sign in with your bank" });
         // The label a screen reader says and the words on the button, each on its own.
-        expect(button.props.accessibilityLabel).toBe("Sign in with your bank");
+        expect(nameOf(button as unknown as HostNode)).toBe("Sign in with your bank");
         expect(screen.getByText("Sign in with your bank")).toBeTruthy();
         expect(screen.queryByText("Try again")).toBeNull();
         const found = pressables(screen.toJSON() as HostNode);
-        expect(found.map((node) => node.props.accessibilityLabel)).toEqual([
-          LOCK,
-          "Back",
-          "Sign in with your bank",
-        ]);
+        expect(found.map(nameOf)).toEqual(["Back", LOCK, "Sign in with your bank"]);
         expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
       },
     );
@@ -674,7 +670,7 @@ describe("SignInScreen", () => {
     ])("keeps Try again under %s, a refusal that may pass", async (error) => {
       await renderWithTheme(<SignInScreen error={error} />);
       const button = await screen.findByRole("button", { name: "Try again" });
-      expect(button.props.accessibilityLabel).toBe("Try again");
+      expect(nameOf(button as unknown as HostNode)).toBe("Try again");
       expect(screen.getByText("Try again")).toBeTruthy();
       expect(screen.queryByText("Sign in with your bank")).toBeNull();
     });
@@ -907,6 +903,9 @@ describe("SignInScreen", () => {
   it("on the web, says there is no bank sign-in instead of offering a button", async () => {
     // Without ThemeProvider: its web path sets the colour scheme on a DOM
     // that jest-expo's iOS preset does not have.
+    const theme = jest
+      .mocked(useTheme)
+      .mockReturnValue({ highContrast: false } as unknown as ReturnType<typeof useTheme>);
     const os = jest.replaceProperty(Platform, "OS", "web");
     try {
       await render(
@@ -921,13 +920,14 @@ describe("SignInScreen", () => {
       // are walked on the web target as on a phone (#681), and only the bank is
       // out of its reach.
       expect(screen.getAllByRole("button").map((node) => node.props.accessibilityLabel)).toEqual([
-        LOCK,
         "Back",
+        LOCK,
       ]);
       expect(screen.queryByText("Sign in with your bank")).toBeNull();
       expect(screen.queryByText("Try again")).toBeNull();
     } finally {
       os.restore();
+      theme.mockImplementation(jest.requireActual("@/theme/ThemeProvider").useTheme);
     }
   });
 
@@ -1136,11 +1136,15 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
       TERMS_TITLE,
       "Be respectful. Use photos of yourself. Don't copy or collect other members' photos or profiles.",
       "We may remove accounts that break these rules.",
-      "By tapping Agree and continue, you accept our Terms of Use and our Privacy Notice.",
       "Read the Terms of Use",
       "Read the Privacy Notice",
+      ACCEPT_LINE,
       AGREE,
     ]);
+    // The button is never in reach with what it accepts out of sight: both stand under the list.
+    expect(scrolls(screen.getByText("Read the Privacy Notice"))).toBe(true);
+    expect(scrolls(screen.getByText(ACCEPT_LINE))).toBe(false);
+    expect(scrolls(screen.getByRole("button", { name: AGREE }))).toBe(false);
     expect(screen.getAllByRole("link")).toHaveLength(2);
     expect(pressables(screen.toJSON() as HostNode).flatMap((node) => a11yProblems(node))).toEqual(
       [],
@@ -1150,11 +1154,7 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
     expect(await screen.findByRole("heading", { name: "Identification" })).toBeTruthy();
     expect(heldAgreements()).toEqual({ terms: TERMS, privacy: PRIVACY, locale: "en" });
     const found = pressables(screen.toJSON() as HostNode);
-    expect(found.map((node) => node.props.accessibilityLabel)).toEqual([
-      LOCK,
-      "Back",
-      "Sign in with your bank",
-    ]);
+    expect(found.map(nameOf)).toEqual(["Back", LOCK, "Sign in with your bank"]);
     expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
     await pressStart();
     expect(lastStart().url).toBe(`${apiBaseUrl()}/auth/start?platform=ios&locale=en`);

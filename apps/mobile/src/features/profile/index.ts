@@ -6,7 +6,7 @@ export { ConfirmLeaveDialog, holdLinkWhileUnsaved, useConfirmLeave } from "./Con
 export { saveGender, saveHome, savePreferences } from "./client";
 export { DealBreakerFieldScreen } from "./DealBreakerFieldScreen";
 export { profileErrorText } from "./errorText";
-export { FieldEditor } from "./FieldEditor";
+export { CardLine, FieldEditor } from "./FieldEditor";
 export { GenderChips, IdentityLabelChips } from "./gender/GenderChips";
 export { GenderScreen } from "./gender/GenderScreen";
 export { fieldLabelKey, partWords } from "./keys";
@@ -16,7 +16,8 @@ export { PlaceChoice, PlacePicker } from "./PlaceEditor";
 export { PlaceScreen } from "./PlaceScreen";
 export { ProfileCardView } from "./ProfileCardView";
 export { ProfileScreen } from "./ProfileScreen";
-export { PromptsEditor } from "./PromptsEditor";
+export { PromptChoices, PromptsEditor } from "./PromptsEditor";
+export { answeredPrompts } from "./progress";
 export { NameEditor, SectionScreen } from "./SectionScreen";
 export { AgeWindowPicker } from "./seek/AgeWindowPicker";
 export { SeekAgesScreen } from "./seek/SeekAgesScreen";

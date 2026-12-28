@@ -216,7 +216,7 @@ export function LockControls() {
       )}
       {lock.settings !== null && (
         <View className="gap-2">
-          <Text variant="small">{t("lock.settings.grace")}</Text>
+          <Text variant="question">{t("lock.settings.grace")}</Text>
           <View
             accessibilityRole="radiogroup"
             accessibilityLabel={t("lock.settings.grace")}

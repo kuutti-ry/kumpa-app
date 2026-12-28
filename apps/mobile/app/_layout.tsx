@@ -13,6 +13,7 @@ import { DecisionButtonsProvider } from "@/lib/decision-buttons";
 import { LocaleProvider } from "@/lib/locale";
 import { PhotoDescriptionsProvider } from "@/lib/photo-descriptions";
 import { sentryOptions } from "@/lib/sentry";
+import { useAppFonts } from "@/theme/fonts";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 
 // Error reporting (#11): on exactly when EXPO_PUBLIC_SENTRY_DSN is set for the
@@ -27,6 +28,8 @@ Sentry.init(
 
 // Routes stay thin and delegate to src/features/<slice>/ (rules/layout.md).
 function RootLayout() {
+  // Nothing before its letters: a screen drawn in another font would jump.
+  if (!useAppFonts()) return null;
   return (
     <LocaleProvider>
       <ThemeProvider>

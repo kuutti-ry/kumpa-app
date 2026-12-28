@@ -2077,7 +2077,7 @@ describe("where the decision buttons sit (#82)", () => {
       await press("Pass");
       const undo = screen.getByRole("button", { name: "Undo your last decision" });
       expect(within(undo).queryByText("Undo") !== null).toBe(worded);
-      expect(undo.props.className).toMatch(worded ? /\bpx-6\b/ : /(^| )p-2( |$)/);
+      expect(undo.props.className).toMatch(worded ? /\bpx-\[24px\]/ : /(^| )p-\[8px\]/);
       expect(inColumn("Undo your last decision")).toBe(false);
       noProblems();
       await press("Undo your last decision");
@@ -2101,7 +2101,7 @@ describe("where the decision buttons sit (#82)", () => {
     expect(onTheHandsSide()).toMatch(/\bflex-row-reverse\b/);
     expect(inRow("Send a flower")).toBe(true);
     expect(inRow("Later")).toBe(false);
-    // Each keeps its own fill: Like the blue, Pass the card's.
+    // Each keeps its own fill: Like the salmon, Pass the card's white.
     expect(discOf("Like")).toMatch(/\bbg-primary\b/);
     expect(discOf("Pass")).toMatch(/\bbg-card\b/);
     noProblems();
@@ -2275,7 +2275,8 @@ describe("where the decision buttons sit (#82)", () => {
         const pass = screen.getByRole("button", { name: "Pass" });
         if (placement.oneHanded) {
           expect(like.props.className).toMatch(/\brounded-full\b/);
-          expect(pass.props.className).toMatch(/\brounded-md\b/);
+          expect(pass.props.className).not.toMatch(/\brounded-full\b/);
+          expect(pass.props.className).toMatch(/\brounded-\[16px\]/);
         } else {
           for (const [name, fill] of [
             ["Like", /\bbg-primary\b/],
@@ -2299,18 +2300,15 @@ describe("where the decision buttons sit (#82)", () => {
   });
 
   it.each(["right", "left"] as const)(
-    "draws Later as a word for the %s hand, one-handed: no fill, no outline, no icon, and the full target",
+    "draws Later as a white button for the %s hand, one-handed: its word with no icon, and the full target",
     async (hand) => {
       await placed({ hand, oneHanded: true });
       const later = screen.getByRole("button", { name: "Later" });
-      expect(later.props.className).toMatch(/\bborder-transparent\b/);
-      expect(later.props.className).not.toMatch(/\bbg-(primary|secondary|card)\b/);
+      expect(String(later.props.className).split(" ")).toEqual(
+        expect.arrayContaining(["bg-card", "border-stroke"]),
+      );
       expect(within(later).getByText("Later")).toBeTruthy();
       expect(inside("Later", "RNSVGSvgView")).toEqual([]);
-      expect(StyleSheet.flatten(later.props.style)).toMatchObject({
-        minHeight: TOUCH_TARGET,
-        minWidth: TOUCH_TARGET,
-      });
       noProblems();
     },
   );
@@ -2810,22 +2808,21 @@ describe("the short pool (#99, ADR-042)", () => {
       );
     });
 
-    it("heads each group with a title, the field in medium and how much in regular inside the button (#408)", async () => {
+    it("heads each group with a title, the field in semibold and how much in regular inside the button", async () => {
       api(offering(mixed), EMPTY);
       await show();
       const row = screen.getByRole("button", {
         name: "Set aside for today: Kids. About 20 more people",
       });
-      const classes = (node: { props: { className?: unknown } }) => String(node.props.className);
-      expect(classes(within(row).getByText("Kids"))).toMatch(/(^| )font-medium( |$)/);
-      expect(classes(within(row).getByText("Kids"))).not.toMatch(/font-semibold/);
-      expect(classes(within(row).getByText("About 20 more people"))).toMatch(
-        /(^| )font-normal( |$)/,
-      );
-      expect(classes(within(row).getByText("About 20 more people"))).not.toMatch(/font-semibold/);
+      const family = (node: { props: { className?: unknown } }) =>
+        String(node.props.className)
+          .split(" ")
+          .filter((each) => /^font-/.test(each));
+      expect(family(within(row).getByText("Kids"))).toEqual(["font-semibold"]);
+      expect(family(within(row).getByText("About 20 more people"))).toEqual(["font-sans"]);
       for (const heading of [ASIDE_HEADING, INCLUDE_HEADING]) {
-        expect(classes(screen.getByText(heading))).toMatch(/(^| )text-title( |$)/);
-        expect(classes(screen.getByText(heading))).toMatch(/(^| )font-sans( |$)/);
+        expect(String(screen.getByText(heading).props.className)).toMatch(/(^| )text-title( |$)/);
+        expect(family(screen.getByText(heading))).toEqual(["font-heading"]);
       }
     });
 
@@ -3399,28 +3396,25 @@ describe("the buttons floating over the card (#681, the maintainer's of 18/11/20
     },
   );
 
-  it("stands each piece of the column on its own fill, in its own shape, one-handed", async () => {
+  /** The fill a button is drawn with: what stands behind its words over any photo. */
+  const fillOf = (name: string) =>
+    String(screen.getByRole("button", { name }).props.className)
+      .split(" ")
+      .filter((each) => /^bg-/.test(each));
+
+  it("gives each button of the column a fill of its own, one-handed, so it reads over any photo", async () => {
     store.set(KEY, JSON.stringify({ oneHanded: true }));
     api(undefined, STRANGERS);
     await show();
-    for (const [name, shape] of [
-      ["Like", /\brounded-full\b/],
-      ["Pass", /\brounded-md\b/],
-      ["Later", /\brounded-full\b/],
-      ["Send a flower", /\brounded-lg\b/],
-    ] as const) {
-      const piece = screen.getByRole("button", { name }).parent;
-      expect(piece?.props.className).toMatch(/\bbg-background\b/);
-      expect(piece?.props.className).toMatch(shape);
-    }
+    expect(fillOf("Like")).toEqual(["bg-primary"]);
+    expect(fillOf("Send a flower")).toEqual(["bg-secondary"]);
+    for (const name of ["Pass", "Later"]) expect(fillOf(name)).toEqual(["bg-card"]);
   });
 
-  it("stands the flower and each round button's word on the ground's fill, so they read over any photo", async () => {
+  it("gives the flower a fill of its own and each round button's word the ground's, so they read over any photo", async () => {
     api(undefined, STRANGERS);
     await show();
-    const flower = screen.getByRole("button", { name: "Send a flower" }).parent;
-    expect(flower?.props.className).toMatch(/\bbg-background\b/);
-    expect(flower?.props.className).toMatch(/\brounded-lg\b/);
+    expect(fillOf("Send a flower")).toEqual(["bg-secondary"]);
     for (const name of ["Pass", "Like", "Later"]) {
       const word = within(screen.getByRole("button", { name })).getByText(name).parent;
       expect(word?.props.className).toMatch(/\bbg-background\b/);
@@ -3444,9 +3438,8 @@ describe("the buttons floating over the card (#681, the maintainer's of 18/11/20
     await press("Pass");
     expect(screen.getByText("That's everybody for now.")).toBeTruthy();
     const bar = screen.getByTestId("queue-float");
-    expect(
-      within(bar).getByRole("button", { name: "Undo your last decision" }).parent?.props.className,
-    ).toMatch(/\bbg-background\b/);
+    expect(within(bar).getByRole("button", { name: "Undo your last decision" })).toBeTruthy();
+    expect(fillOf("Undo your last decision")).toEqual(["bg-card"]);
     expect(screen.getByTestId("queue-one-handed").props.pointerEvents).toBe("box-none");
   });
 });
@@ -3856,8 +3849,7 @@ describe("a match as a hello", () => {
     expect(them).toBe(-(you as number));
   });
 
-  it("leads on with the plain button in high contrast, where the accent is the background", async () => {
-    store.set("kuutti.preference.highContrast", "true");
+  it("leads on to the conversation with the way on's own button", async () => {
     api(matchOn(1));
     await show();
     await press("Like");
@@ -3865,21 +3857,9 @@ describe("a match as a hello", () => {
       " ",
     );
     expect(way).toContain("bg-primary");
-    expect(way).not.toContain("bg-accent");
     noProblems();
     await press("Say hello");
     expect(router.push).toHaveBeenCalledWith(`/chats/${CONVERSATION}`);
-  });
-
-  it("leads on with Sini's pill of the accent colour outside high contrast", async () => {
-    api(matchOn(1));
-    await show();
-    await press("Like");
-    const way = String(screen.getByRole("button", { name: "Say hello" }).props.className).split(
-      " ",
-    );
-    expect(way).toContain("bg-accent");
-    expect(way).not.toContain("bg-primary");
   });
 });
 

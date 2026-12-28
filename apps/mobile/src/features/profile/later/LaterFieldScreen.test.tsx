@@ -4,7 +4,7 @@ import type * as React from "react";
 import { StrictMode } from "react";
 import { AccessibilityInfo, Platform } from "react-native";
 import { saveSession } from "@/lib/session";
-import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
+import { a11yProblems, type HostNode, optionName, pressables } from "@/test/a11y";
 import { FAILED_TO_LOAD } from "@/test/failed";
 import { expectPinnedHeader } from "@/test/layout";
 import { renderWithTheme, underProviders } from "@/test/render";
@@ -227,6 +227,18 @@ describe("LaterFieldScreen", () => {
     expect(screen.getByText("1 of 16 answered")).toBeTruthy();
   });
 
+  // A long list's search comes after its first options, where the keyboard comes up.
+  it("keeps the field typed into in sight above the keyboard, and a tap beside it counts", async () => {
+    fakeApi(named({}));
+    await show(<LaterFieldScreen field="languages" />);
+    await waitFor(() => expect(screen.getByLabelText("Search")).toBeTruthy());
+    const scroll = screen.container.queryAll((node) => node.type === "RCTScrollView")[0];
+    expect(scroll?.props).toMatchObject({
+      automaticallyAdjustKeyboardInsets: true,
+      keyboardShouldPersistTaps: "handled",
+    });
+  });
+
   it("leaves the questions for the profile in one step from an arrow pinned above them, saving nothing", async () => {
     const { puts } = fakeApi(named({}));
     router.back.mockClear();
@@ -355,7 +367,7 @@ describe("LaterFieldScreen", () => {
   });
 
   describe("what it draws the answers as (#581)", () => {
-    it("one answer of a short list as whole-width radios, in a group the question names", async () => {
+    it("one answer as radios, in a group the question names", async () => {
       fakeApi(named({}));
       await show(<LaterFieldScreen field="exercise" />);
       await waitFor(() => expect(answer("Weekly")).toBeTruthy());
@@ -365,7 +377,7 @@ describe("LaterFieldScreen", () => {
       checkA11y();
     });
 
-    it("several answers of a short list as whole-width checkboxes", async () => {
+    it("several answers as checkboxes", async () => {
       fakeApi(named({}));
       await show(<LaterFieldScreen field="pets" />);
       await waitFor(() => expect(answer("Dog")).toBeTruthy());
@@ -374,7 +386,7 @@ describe("LaterFieldScreen", () => {
       checkA11y();
     });
 
-    it("a companion on the same screen as rows too, each by its own kind", async () => {
+    it("a companion on the same screen, each by its own kind", async () => {
       fakeApi(named({}));
       await show(<LaterFieldScreen field="smoking" />);
       await waitFor(() => expect(answer("Never")).toBeTruthy());
@@ -383,16 +395,16 @@ describe("LaterFieldScreen", () => {
     });
 
     it.each([
-      ["the parties", "politics", "Greens"],
-      ["the star signs", "zodiac", "Corgi"],
-      ["the languages", "languages", "Finnish"],
-      ["the hobbies", "hobbies", "Yoga"],
-    ])("a long list as chips, %s", async (_what, field, word) => {
+      ["the parties", "politics", "Greens", "checkbox"],
+      ["the star signs", "zodiac", "Corgi", "radio"],
+      ["the languages", "languages", "Finnish", "checkbox"],
+      ["the hobbies", "hobbies", "Yoga", "checkbox"],
+    ] as const)("a long list as what its marks show, %s", async (_what, field, word, role) => {
       fakeApi(named({}));
       await show(<LaterFieldScreen field={field} />);
-      await waitFor(() => expect(screen.getByRole("button", { name: word })).toBeTruthy());
-      expect(screen.queryByRole("radio")).toBeNull();
-      expect(answerBoxes()).toEqual([]);
+      await waitFor(() => expect(screen.getByRole(role, { name: word })).toBeTruthy());
+      expect(screen.queryByRole("button", { name: word })).toBeNull();
+      expect(role === "radio" ? answerBoxes() : screen.queryAllByRole("radio")).toEqual([]);
     });
   });
 
@@ -415,7 +427,7 @@ describe("LaterFieldScreen", () => {
     expect(screen.queryByText(/withdraw it in Settings/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
     checkA11y();
-    await press(screen.getByRole("button", { name: "Greens" }));
+    await press(answer("Greens"));
     await press(screen.getByRole("button", { name: "Save and continue" }));
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(puts[0]).toMatchObject({ fields: { politics: ["vihr"] } });
@@ -488,7 +500,7 @@ describe("LaterFieldScreen", () => {
   });
 
   describe("the school and the guild, beside the education (#677)", () => {
-    const school = (name: string) => screen.getByRole("button", { name });
+    const school = (name: string) => screen.getByRole("checkbox", { name: optionName(name) });
 
     it("asks the school on the education's screen, the guild only once a school is named, and saves all three with one press", async () => {
       const { puts } = fakeApi(named({}));
@@ -509,7 +521,7 @@ describe("LaterFieldScreen", () => {
       await press(school("Aalto University"));
       expect(screen.getByText("Guild or student association")).toBeTruthy();
       checkA11y();
-      await press(screen.getByRole("button", { name: "Fyysikkokilta (FK)" }));
+      await press(school("Fyysikkokilta (FK)"));
       await press(answer("Master's or YAMK"));
       await press(screen.getByRole("button", { name: "Save and continue" }));
       await waitFor(() => expect(puts).toHaveLength(1));

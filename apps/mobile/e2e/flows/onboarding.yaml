@@ -92,11 +92,6 @@ name: A newcomer answers everything before the bank, keeps it over a restart, an
 - assertVisible: "Step 2 of 8|Vaihe 2 / 8|Steg 2 av 8"
 - assertVisible: "You choose what appears on your card\\. This information doesn’t come from your bank\\.|Valitset itse, mitä kortillasi näkyy\\. Tieto ei tule pankilta\\.|Du väljer själv vad som ska stå på kortet\\. Uppgiften kommer inte från banken\\."
 - tapOn: "Non-binary|Muunsukupuolinen|Icke-binär"
-- scrollUntilVisible:
-    element: "Continue|Jatka|Fortsätt"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
 - tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
     visible: "Would you like to describe your gender in more detail\\?|Haluatko kuvailla sukupuoltasi tarkemmin\\?|Vill du beskriva din könsidentitet med ett ord\\?"
@@ -131,12 +126,6 @@ name: A newcomer answers everything before the bank, keeps it over a restart, an
       text: "Continue|Jatka|Fortsätt"
       enabled: true
     timeout: 15000
-# The button lies half under the screen's bottom edge, where a tap misses it.
-- scrollUntilVisible:
-    element: "Continue|Jatka|Fortsätt"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
 - assertVisible: "Never shown to anyone\\. Only used for matching\\.|Ei näytetä kenellekään\\. Käytetään vain yhdistämiseen\\.|Visas aldrig för någon\\. Används bara för matchning\\."
 - tapOn: "Continue|Jatka|Fortsätt"
 
@@ -170,11 +159,6 @@ name: A newcomer answers everything before the bank, keeps it over a restart, an
 - assertVisible: "You're shown only to people who want the same thing\\.|Sinut näkevät vain ne, jotka etsivät samaa kuin sinä\\.|Du visas bara för dem som vill samma sak\\."
 - tapOn: "Something long-term|Jotain pitkäaikaista|Något långvarigt"
 - assertVisible: "✓ Something long-term|✓ Jotain pitkäaikaista|✓ Något långvarigt"
-- scrollUntilVisible:
-    element: "Continue|Jatka|Fortsätt"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
 - tapOn: "Continue|Jatka|Fortsätt"
 
 # 6 and 7 of 8: the relationship structure and the height, which nobody has
@@ -270,15 +254,7 @@ name: A newcomer answers everything before the bank, keeps it over a restart, an
     centerElement: true
     timeout: 60000
 - tapOn: "Leo|Leijona|Lejonet"
-# Twelve answers are chips, and a chip says it is chosen by its state (README).
-- assertVisible:
-    text: "Leo|Leijona|Lejonet"
-    selected: true
-- scrollUntilVisible:
-    element: "Save and continue|Tallenna ja jatka|Spara och fortsätt"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
+- assertVisible: "✓ Leo|✓ Leijona|✓ Lejonet"
 - assertVisible: "Show on my card.*|Näytä kortillani.*|Visa på mitt kort.*"
 - tapOn: "Save and continue|Tallenna ja jatka|Spara och fortsätt"
 
@@ -328,11 +304,10 @@ name: A newcomer answers everything before the bank, keeps it over a restart, an
 - assertVisible: "Remove photo 1|Poista kuva 1|Ta bort foto 1"
 - assertVisible: "Remove photo 2|Poista kuva 2|Ta bort foto 2"
 - scrollUntilVisible:
-    element: "Continue|Jatka|Fortsätt"
+    element: "A new photo is checked before anyone else sees it\\.|Uusi kuva tarkistetaan, ennen kuin kukaan muu näkee sen\\.|Nya foton granskas innan andra får se dem\\."
     direction: DOWN
     centerElement: true
     timeout: 60000
-- assertVisible: "A new photo is checked before anyone else sees it\\.|Uusi kuva tarkistetaan, ennen kuin kukaan muu näkee sen\\.|Nya foton granskas innan andra får se dem\\."
 - tapOn:
     text: "Continue|Jatka|Fortsätt"
     enabled: true
@@ -358,14 +333,19 @@ name: A newcomer answers everything before the bank, keeps it over a restart, an
 - assertVisible: "To save your answers, accept the terms and verify your identity with your bank\\..*|Vastauksesi tallentuvat, kun luot tilin\\..*|Skapa ett konto för att spara dina svar\\..*"
 - assertVisible: "Be respectful\\..*|Kohtele muita kunnioittavasti\\..*|Visa hänsyn\\..*"
 - scrollUntilVisible:
-    element: "Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
+    element: "Kumpa didn’t keep your agreement while the app was closed, so it asks again here\\.|Kumpa ei säilyttänyt suostumustasi, kun sovellus oli suljettuna, joten se kysytään tässä uudelleen\\.|Kumpa sparade inte ditt samtycke medan appen var stängd, så frågan ställs här på nytt\\."
     direction: DOWN
     centerElement: true
     timeout: 60000
-- assertVisible: "Kumpa didn’t keep your agreement while the app was closed, so it asks again here\\.|Kumpa ei säilyttänyt suostumustasi, kun sovellus oli suljettuna, joten se kysytään tässä uudelleen\\.|Kumpa sparade inte ditt samtycke medan appen var stängd, så frågan ställs här på nytt\\."
 - assertVisible:
     text: "Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
     enabled: false
+# The switch is under the question's words, below the fold on most phones.
+- scrollUntilVisible:
+    element: "I agree to Kuutti ry processing these sensitive answers|Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja|Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
 - tapOn:
     text: "0|(I agree to Kuutti ry processing these sensitive answers|Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja|Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna), off"
     rightOf: "I agree to Kuutti ry processing these sensitive answers|Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja|Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna"
@@ -374,11 +354,6 @@ name: A newcomer answers everything before the bank, keeps it over a restart, an
       text: "Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
       enabled: true
     timeout: 15000
-- scrollUntilVisible:
-    element: "Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
 - tapOn: "Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
 - extendedWaitUntil:
     visible: "Identification|Tunnistautuminen|Identifiering"

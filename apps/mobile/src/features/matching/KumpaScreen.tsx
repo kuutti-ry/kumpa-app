@@ -66,12 +66,15 @@ function Pick({
       accessibilityRole="button"
       accessibilityLabel={who}
       accessibilityHint={t("stars.kumpa.pick.hint")}
-      className={cn("items-center gap-2 rounded-xl p-1", across && "flex-1", PRESS_FILL)}
+      className={cn("items-center gap-2 rounded-[16px] p-1", across && "flex-1", PRESS_FILL)}
       style={MINIMUM_TARGET}
       onPress={onPick}
     >
       {photo ? (
-        <View className="overflow-hidden rounded-lg" style={frame}>
+        <View
+          className="overflow-hidden rounded-[16px] border-2 border-solid border-stroke"
+          style={frame}
+        >
           <PhotoImage
             id={photo.id}
             variant="card"
@@ -83,7 +86,11 @@ function Pick({
       ) : (
         // The edge keeps the shape in the high-contrast sets, whose --muted is the
         // background itself (#467).
-        <View className="rounded-lg border border-border bg-muted" style={frame} {...DECORATIVE} />
+        <View
+          className="rounded-[16px] border-2 border-solid border-stroke bg-muted"
+          style={frame}
+          {...DECORATIVE}
+        />
       )}
       <Text className="text-center font-semibold">{who}</Text>
     </Pressable>
@@ -158,7 +165,7 @@ export function KumpaScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background">
       <ScreenHeader title={t("stars.kumpa.title")} backLabel={t("stars.card.back")} />
-      <ScrollView contentContainerClassName="flex-grow gap-4 p-6">
+      <ScrollView contentContainerClassName="flex-grow gap-4 p-[20px]" alwaysBounceVertical={false}>
         {(view.status === "loading" || (view.status === "ready" && saved === null)) && (
           <Text accessibilityLiveRegion="polite">{t("load.loading")}</Text>
         )}

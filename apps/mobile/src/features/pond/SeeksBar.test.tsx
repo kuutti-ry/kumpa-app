@@ -46,13 +46,21 @@ describe("SeeksBar", () => {
     expect(screen.getByLabelText(bar.props.accessibilityLabel)).toBe(bar);
   });
 
-  it("is one continuous bar: no gap between the bands and no edge of their own, its corners rounded as one shape", async () => {
+  // Round in one ink outline, with no line where the bands meet (the maintainer, 27/12/2026).
+  it("is one continuous bar in one outline: no gap between the bands and no edge of their own, its corners rounded as one shape", async () => {
     const { bar } = await parts();
-    const classes = bar.props.className as string;
-    expect(classes).toMatch(/(^| )flex-row( |$)/);
-    expect(classes).toMatch(/(^| )overflow-hidden( |$)/);
-    expect(classes).toMatch(/(^| )rounded-md( |$)/);
-    expect(classes).not.toMatch(/\bgap\b|\bgap-|\bborder\b|\bborder-/);
+    const classes = String(bar.props.className).split(" ");
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        "flex-row",
+        "overflow-hidden",
+        "rounded-full",
+        "border-2",
+        "border-solid",
+        "border-stroke",
+      ]),
+    );
+    expect(classes.filter((name) => name.startsWith("gap"))).toEqual([]);
     for (const band of childrenOf(bar)) {
       expect(band.props.className).not.toMatch(
         /\brounded\b|\brounded-|\bborder\b|\bborder-|\bm[xl]-/,

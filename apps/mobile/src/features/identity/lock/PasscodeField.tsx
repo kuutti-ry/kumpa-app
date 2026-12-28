@@ -25,7 +25,7 @@ export function PasscodeField({
 }) {
   return (
     <View className="gap-2">
-      <Text variant="small">{label}</Text>
+      <Text variant="muted">{label}</Text>
       <Input
         accessibilityLabel={label}
         value={value}

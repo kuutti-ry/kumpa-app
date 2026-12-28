@@ -26,6 +26,8 @@
     "eas-build-pre-install": "node ../../scripts/fonts.ts --soft"
   },
   "dependencies": {
+    "@expo-google-fonts/bricolage-grotesque": "0.4.2",
+    "@expo-google-fonts/dm-sans": "0.4.2",
     "@expo/app-integrity": "57.0.2",
     "@expo/metro-runtime": "~57.0.19",
     "@formatjs/intl-displaynames": "8.0.4",

@@ -5,9 +5,10 @@ import {
   INVITATION_CODE_PATTERN,
   normaliseInvitationCode,
 } from "@kuutti/schema";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { View } from "react-native";
 import { sayOnIos } from "@/components/Notice";
+import type { Way } from "@/components/step-frame";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
@@ -28,10 +29,10 @@ const REFUSALS = new Map<string | undefined, PlainMessageKey>([
 ]);
 
 /**
- * A code from a friend (#107, ADR-044 §6): its field, and Use the code, dimmed
- * until what is typed reads as a code the way the API reads it (case, spaces
- * and hyphens away, O as zero, I and L as one), so a slip costs none of the
- * day's tries. A refusal is said in words in a live region and, on iOS,
+ * A code from a friend (#107, ADR-044 §6): its field, and the way on that
+ * redeems it, disabled until what is typed reads as a code the way the API reads
+ * it (case, spaces and hyphens away, O as zero, I and L as one), so a slip costs
+ * none of the day's tries. A refusal is said in words in a live region and, on iOS,
  * aloud; one code that does not work reads like any other. A code that works
  * is said the same way, and the caller takes the form away.
  *
@@ -40,7 +41,7 @@ const REFUSALS = new Map<string | undefined, PlainMessageKey>([
  * person typed first. It is theirs to send, change or leave: nothing is
  * redeemed without the press.
  */
-export function RedeemInvitation({ onRedeemed }: { onRedeemed: () => void }) {
+export function useRedeemInvitation(onRedeemed: () => void): { field: ReactNode; onward: Way } {
   const { t } = useT();
   const tap = useHapticTap();
   const [typed, setTyped] = useState("");
@@ -77,10 +78,10 @@ export function RedeemInvitation({ onRedeemed }: { onRedeemed: () => void }) {
     onRedeemed();
   };
 
-  return (
-    <View className="gap-3">
-      <View className="gap-2">
-        <Text variant="small">{t("invite.redeem.label")}</Text>
+  return {
+    field: (
+      <View className="gap-[8px]">
+        <Text variant="muted">{t("invite.redeem.label")}</Text>
         <Input
           accessibilityLabel={t("invite.redeem.label")}
           placeholder={t("invite.step.placeholder")}
@@ -95,15 +96,30 @@ export function RedeemInvitation({ onRedeemed }: { onRedeemed: () => void }) {
             setTyped(text);
           }}
         />
+        {refusal !== null && (
+          <Text key={answers} accessibilityLiveRegion="assertive">
+            {t(refusal)}
+          </Text>
+        )}
       </View>
-      <Button disabled={busy || !readable} onPress={() => void send()}>
-        {t("invite.redeem.button")}
+    ),
+    onward: {
+      label: t("invite.redeem.button"),
+      disabled: busy || !readable,
+      onPress: () => void send(),
+    },
+  };
+}
+
+/** The code's field with its button under it, where the page is not onboarding's own. */
+export function RedeemInvitation({ onRedeemed }: { onRedeemed: () => void }) {
+  const { field, onward } = useRedeemInvitation(onRedeemed);
+  return (
+    <View className="gap-[12px]">
+      {field}
+      <Button disabled={onward.disabled} onPress={onward.onPress}>
+        {onward.label}
       </Button>
-      {refusal !== null && (
-        <Text key={answers} accessibilityLiveRegion="assertive">
-          {t(refusal)}
-        </Text>
-      )}
     </View>
   );
 }

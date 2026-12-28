@@ -85,8 +85,8 @@ export function FeedbackForm() {
         <>
           <Text>{t("feedback.explain")}</Text>
           {/* The question in sight above the four kinds; the group carries it as its name too. */}
-          {/* role, not accessibilityRole: the primitive sets role from its variant, and small has none. */}
-          <Text variant="small" role="heading" aria-level="3">
+          {/* role, not accessibilityRole: the primitive sets role from its variant, and question has none. */}
+          <Text variant="question" role="heading" aria-level="3">
             {t("feedback.kind.label")}
           </Text>
           <View
@@ -107,12 +107,11 @@ export function FeedbackForm() {
             ))}
           </View>
           {/* The field's name in sight too, not only for a screen reader. */}
-          <Text variant="small">{t("feedback.text.label")}</Text>
+          <Text variant="muted">{t("feedback.text.label")}</Text>
           <Input
             accessibilityLabel={t("feedback.text.label")}
             value={text}
             multiline
-            numberOfLines={6}
             textAlignVertical="top"
             maxLength={FEEDBACK_TEXT_MAX}
             editable={state !== "sending"}

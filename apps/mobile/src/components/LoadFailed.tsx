@@ -69,7 +69,7 @@ export function LoadingScreen() {
   const { t } = useT();
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <View className="flex-1 items-center justify-center p-6">
+      <View className="flex-1 items-center justify-center p-[20px]">
         <Text accessibilityLiveRegion="polite">{t("load.loading")}</Text>
       </View>
     </SafeAreaView>
@@ -80,7 +80,7 @@ export function LoadingScreen() {
 export function LoadFailedScreen({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <View className="flex-1 items-center justify-center gap-4 p-6">
+      <View className="flex-1 items-center justify-center gap-4 p-[20px]">
         <LoadFailed error={error} onRetry={onRetry} />
       </View>
     </SafeAreaView>

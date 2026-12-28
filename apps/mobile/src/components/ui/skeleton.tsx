@@ -16,7 +16,7 @@ function Skeleton({
       aria-hidden
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      className={cn("rounded-md bg-accent", !reduced && "animate-pulse", className)}
+      className={cn("rounded-[12px] bg-accent", !reduced && "animate-pulse", className)}
       {...props}
     />
   );

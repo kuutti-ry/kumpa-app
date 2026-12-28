@@ -18,6 +18,8 @@ export function KeyboardScrollView(
       <ScrollView
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
+        // React Native's own default lets a page that fits be pulled about.
+        alwaysBounceVertical={false}
         {...props}
       />
     </KeyboardAvoidingView>

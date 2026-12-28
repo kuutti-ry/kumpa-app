@@ -1,19 +1,16 @@
 import { useRouter } from "expo-router";
-import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import type { ReactNode } from "react";
 import { Platform, View } from "react-native";
-import { Button } from "@/components/ui/button";
-import { Icon } from "@/components/ui/icon";
+import { BackButton } from "@/components/step-frame";
 import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
-import { useHapticTap } from "@/theme/haptics";
 
 /**
  * The top of a screen that is not home: the way back and the screen's title,
  * pinned above its content so neither scrolls away. Headers are hidden
  * app-wide (`app/_layout.tsx`), so a screen draws this above its ScrollView,
- * never inside it. The bar has the background token and a hairline of the
- * border token, so what scrolls up stops under a clear edge.
+ * never inside it. The bar has the background token, so what scrolls up goes
+ * under it.
  *
  * The title is one line that shrinks as far as its width needs, on both
  * platforms (#467): wrapped, a word longer than the line broke in the middle
@@ -22,7 +19,7 @@ import { useHapticTap } from "@/theme/haptics";
  * on a 320 pt one), and a pinned title of two or three lines took the room the
  * content needs most at that size. It has no fixed line height
  * (`text-h1/[normal]`): iOS places a shrunk font at the foot of the line
- * height set for the font before it shrank, below the arrow's middle. The web
+ * height set for the font before it shrank, below the button's middle. The web
  * preview cannot shrink text, and one line there is an ellipsis that hides the
  * title, so it wraps as before.
  */
@@ -42,27 +39,15 @@ export function ScreenHeader({
   children?: ReactNode;
   className?: string;
 }) {
-  const tap = useHapticTap();
   const router = useRouter();
   return (
     <View
       className={cn(
-        "flex-row items-center gap-2 border-b border-border bg-background px-6 py-2",
+        "flex-row items-center gap-[14px] bg-background px-[20px] py-[10px]",
         className,
       )}
     >
-      <Button
-        variant="ghost"
-        size="icon"
-        accessibilityLabel={backLabel}
-        onPress={() => {
-          tap();
-          if (onBack) onBack();
-          else router.back();
-        }}
-      >
-        <Icon as={ArrowLeft} />
-      </Button>
+      <BackButton label={backLabel} onPress={() => (onBack ? onBack() : router.back())} />
       <Text
         variant="h1"
         accessibilityRole="header"

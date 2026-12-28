@@ -218,12 +218,12 @@ export function Invitations({
             <View
               ref={codeCard}
               collapsable={false}
-              className="gap-3 rounded-lg border border-border p-4"
+              className="gap-3 rounded-[16px] border-2 border-solid border-stroke bg-card p-[14px]"
             >
-              <Text variant="small">{t("settings.invite.code.label")}</Text>
+              <Text variant="muted">{t("settings.invite.code.label")}</Text>
               <Text
                 selectable
-                className="font-mono text-3xl font-semibold tracking-widest"
+                className="font-bold text-value tracking-widest"
                 accessibilityLabel={t("settings.invite.code.spoken", {
                   characters: spoken(made.code),
                 })}

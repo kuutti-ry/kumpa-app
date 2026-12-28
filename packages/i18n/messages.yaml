@@ -246,6 +246,12 @@ profile.bio.label:
   fi: "Sinusta"
   sv: "Om dig"
 
+profile.bio.count:
+  en: "{typed, number} / {max, number}"
+  description: "Under the bio's field: how many characters it holds, of how many at most. Seen, not read out."
+  fi: "{typed, number} / {max, number}"
+  sv: "{typed, number} / {max, number}"
+
 profile.bio.orPreset:
   en: "Or pick a line instead"
   description: "Heading of the three canned placeholder bios."
@@ -752,13 +758,13 @@ profile.place.row:
 
 profile.place.matches:
   en: "{areas, plural, one {# area matches.} other {# areas match.}}"
-  description: "Said to a screen reader as the postal code is typed (#514), never drawn (#581): how many areas are listed under the field, at most eight, all there are."
+  description: "Said to a screen reader as the postal code is typed (#514), never drawn (#581): how many areas are listed under the field, at most five, all there are."
   fi: "{areas, plural, one {Löytyi # alue.} other {Löytyi # aluetta.}}"
   sv: "{areas, plural, one {# område hittades.} other {# områden hittades.}}"
 
 profile.place.more:
   en: "Showing the first {areas, number} areas. Enter more digits to narrow the results."
-  description: "Said to a screen reader when more areas match than the list shows (#514), never drawn (#581): {areas} is how many it shows."
+  description: "Drawn under the list when more areas match than it shows (#514), and said to a screen reader as the postal code is typed: {areas} is how many it shows."
   fi: "Näytetään ensimmäiset {areas, number} aluetta. Tarkenna hakua kirjoittamalla lisää numeroita."
   sv: "Här visas de första {areas, number} områdena. Skriv fler siffror för att begränsa sökningen."
 
@@ -4156,6 +4162,12 @@ onboarding.age.range:
   description: "What a screen reader says for the range above the ages' slider (#861, #863)."
   fi: "{min, number}–{max, number} vuotta"
   sv: "{min, number} till {max, number} år"
+
+onboarding.optional:
+  en: "{total, plural, one {Optional} other {All optional}}"
+  description: "Under how many of a step's questions are answered, at its foot: none of them needs an answer. The number is how many the step asks."
+  fi: "{total, plural, one {Vapaaehtoinen} other {Kaikki vapaaehtoisia}}"
+  sv: "{total, plural, one {Frivilligt} other {Allt är frivilligt}}"
 
 onboarding.photos.title:
   en: "Two photos of you"

@@ -17,7 +17,7 @@ export function ConnectionLine() {
   useSpokenOnIos(lost ? words : null);
   if (!lost) return null;
   return (
-    <Text accessibilityLiveRegion="polite" className="border-b border-border px-6 py-2">
+    <Text accessibilityLiveRegion="polite" className="border-b border-border px-[20px] py-2">
       {words}
     </Text>
   );

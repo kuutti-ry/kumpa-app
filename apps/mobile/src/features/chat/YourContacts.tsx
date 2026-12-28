@@ -315,8 +315,10 @@ function ContactCard({
       {number ? (
         <View className="flex-row flex-wrap gap-2">
           <Button
-            variant="outline"
-            className="px-3"
+            // Drawn as the field beside it: the two are one number.
+            variant="option"
+            size="row"
+            className="px-[12px]"
             accessibilityLabel={t("settings.contacts.country")}
             accessibilityValue={{
               text: t("settings.contacts.countryValue", {
@@ -331,7 +333,7 @@ function ContactCard({
               setPicking(true);
             }}
           >
-            <Text>{codeOf(region)}</Text>
+            <Text className="text-control">{codeOf(region)}</Text>
             <Icon as={ChevronDown} className="text-muted-foreground" />
           </Button>
           {input}

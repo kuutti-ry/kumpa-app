@@ -1,16 +1,8 @@
-import { render, screen } from "@testing-library/react-native";
+import { screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import { renderWithTheme } from "@/test/render";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "./card";
 import { Text } from "./text";
-
-// The ink a phone reads from the root view's token set; the test runner has no
-// compiled stylesheet to read it from.
-jest.mock("nativewind", () => ({
-  ...jest.requireActual("nativewind"),
-  useUnstableNativeVariable: (name: string) =>
-    name === "--stroke" ? [222, "40%", "14%"] : undefined,
-}));
 
 // The card (#12, TD-9): a surface whose text takes the card's foreground, a
 // title a screen reader announces as a heading, and its sections in order.
@@ -34,12 +26,12 @@ describe("Card", () => {
     const title = screen.getByRole("heading", { name: "Your pond" });
     expect(title.props["aria-level"]).toBe(3);
     expect(screen.getByText("How it fills up").props.className).toMatch(/text-muted-foreground/);
-    // The title is a title in Saiga; the description is read, smaller (#408).
+    // The title is a heading's; the description is read, smaller.
     expect(title.props.className.split(" ")).toEqual(
-      expect.arrayContaining(["font-sans", "text-title"]),
+      expect.arrayContaining(["font-heading", "text-title"]),
     );
     expect(screen.getByText("How it fills up").props.className.split(" ")).toEqual(
-      expect.arrayContaining(["font-system", "text-small"]),
+      expect.arrayContaining(["font-sans", "text-small"]),
     );
     // Text inside the card takes the card's foreground token, never a colour of its own.
     expect(screen.getByText("Body").props.className).toMatch(/text-card-foreground/);
@@ -59,14 +51,12 @@ describe("Card", () => {
   });
 });
 
-// Kumpa's card (the HS design, 20/11/2026): round, outlined in the ink, on a
-// container's hard shadow, a caller's own style kept beside it.
+// The wireframe's card (the maintainer, 27/12/2026): white in the ink's outline
+// and flat, since only what is pressed stands on a shadow. A caller's own style
+// is kept beside it.
 describe("Card's look", () => {
-  it.each([
-    ["under the app's theme", renderWithTheme],
-    ["with no theme above it", render],
-  ] as const)("is a round card in the ink on its hard shadow, %s", async (_where, draw) => {
-    await draw(
+  it("is a round card in the ink that lies flat", async () => {
+    await renderWithTheme(
       <Card testID="card" style={{ marginTop: 4 }}>
         <Text>Body</Text>
       </Card>,
@@ -74,16 +64,13 @@ describe("Card's look", () => {
     const card = screen.getByTestId("card");
     expect(String(card.props.className).split(" ")).toEqual(
       expect.arrayContaining([
-        "rounded-3xl",
+        "rounded-[16px]",
         "border-2",
         "border-solid",
         "border-stroke",
         "bg-card",
       ]),
     );
-    expect(StyleSheet.flatten(card.props.style)).toEqual({
-      boxShadow: "3px 3px 0px 0px hsl(222, 40%, 14%)",
-      marginTop: 4,
-    });
+    expect(StyleSheet.flatten(card.props.style)).toEqual({ marginTop: 4 });
   });
 });

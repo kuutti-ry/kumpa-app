@@ -13,9 +13,10 @@ import { bubbleOf, MessageFrame } from "./Bubble";
 import type { ChatPhotoParams } from "./ChatPhotoScreen";
 import { timeOf } from "./time";
 
-/** The thumb's edge in points: the API's thumb is a square (rules/api.md Media). */
+/** The bubble's width in points. */
 const THUMB_EDGE = 200;
-const SQUARE = { width: THUMB_EDGE, height: THUMB_EDGE };
+/** The API's thumb is a square (rules/api.md Media), as wide as its bubble leaves it inside the outline. */
+const SQUARE = { width: "100%", aspectRatio: 1 } as const;
 
 /**
  * A photo in a conversation (#350): the thumb, square, the blurhash painting

@@ -12,7 +12,14 @@ import { useFocusEffect } from "expo-router";
 import ContactRound from "lucide-react-native/icons/contact-round";
 import ImagePlus from "lucide-react-native/icons/image-plus";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { AppState, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import {
+  AppState,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LoadFailed } from "@/components/LoadFailed";
 import { Notice, sayAloud } from "@/components/Notice";
@@ -33,7 +40,7 @@ import { partWords } from "@/features/profile";
 import { ConversationActions, type SafetyOutcome } from "@/features/safety";
 import { codeOf, statusOf } from "@/lib/api";
 import { useT } from "@/lib/locale";
-import { DECORATIVE } from "@/theme/a11y";
+import { DECORATIVE, MAX_FONT_SCALE } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
 import { TextBubble } from "./Bubble";
 import { ConnectionLine } from "./ConnectionLine";
@@ -610,7 +617,7 @@ export function ConversationScreen({ id }: { id: string }) {
       </ScreenHeader>
       <ConnectionLine />
       {detail && detail.state !== "closed" && live.status === "open" && here?.online && (
-        <View className="flex-row items-center gap-2 px-6 pt-2">
+        <View className="flex-row items-center gap-2 px-[20px] pt-2">
           <View className="h-2.5 w-2.5 rounded-full bg-primary" {...DECORATIVE} />
           <Text variant="muted">{t("chat.presence.online")}</Text>
         </View>
@@ -635,7 +642,7 @@ export function ConversationScreen({ id }: { id: string }) {
         />
       )}
       {shown.status === "loading" && (
-        <Text accessibilityLiveRegion="polite" className="p-6">
+        <Text accessibilityLiveRegion="polite" className="p-[20px]">
           {t("load.loading")}
         </Text>
       )}
@@ -644,12 +651,12 @@ export function ConversationScreen({ id }: { id: string }) {
         // sends this frame before its answer (#351), and these words between
         // Sending… and the list's thanks would sound like a failure. The
         // dialog, then the list, say what happened.
-        <Text accessibilityLiveRegion={acting ? "none" : "polite"} className="p-6">
+        <Text accessibilityLiveRegion={acting ? "none" : "polite"} className="p-[20px]">
           {t("chat.conversation.gone")}
         </Text>
       )}
       {shown.status === "failed" && (
-        <View className="p-6">
+        <View className="p-[20px]">
           <LoadFailed
             error={shown.error}
             onRetry={() => {
@@ -673,7 +680,7 @@ export function ConversationScreen({ id }: { id: string }) {
             onEarlier={(oldest) => void earlier(oldest)}
             onExpired={(message) => void readAgain(message, "expired")}
           />
-          <View className="gap-2 border-t border-border p-4">
+          <View className="gap-2 border-t border-border px-[20px] py-[14px]">
             {refusal && <Text accessibilityLiveRegion="assertive">{t(refusal)}</Text>}
             {detail.state === "closed" ? (
               <>
@@ -728,7 +735,10 @@ function LikedParts({ anchors }: { anchors: NonNullable<ConversationDetail["anch
   );
   if (lines.length === 0) return null;
   return (
-    <View testID="liked-parts" className="gap-2 rounded-xl border border-border bg-card p-3">
+    <View
+      testID="liked-parts"
+      className="gap-2 rounded-[16px] border-2 border-solid border-stroke bg-card p-[14px]"
+    >
       {lines.map(({ side, part, words }) => (
         <LikedLine key={side} side={side} part={part} words={words} />
       ))}
@@ -795,7 +805,8 @@ function Conversation({
       ref={scroll}
       testID="messages"
       className="flex-1"
-      contentContainerClassName="gap-3 p-4"
+      contentContainerClassName="gap-3 px-[20px] py-4"
+      alwaysBounceVertical={false}
       keyboardShouldPersistTaps="handled"
       onContentSizeChange={() => {
         const toEnd = () => scroll.current?.scrollToEnd({ animated: false });
@@ -902,6 +913,13 @@ function Composer({
   onSend: () => void;
 }) {
   const { t } = useT();
+  const { fontScale } = useWindowDimensions();
+  // Past six lines the field stops growing and its words scroll inside it, so
+  // that Send stays in sight over the keyboard. Until then nothing in it can
+  // scroll, since it is as tall as its words. It may always scroll, and is not
+  // told when: React Native reports a field's content only as the field changes
+  // size, and a full one does not, so the line being typed stayed out of sight.
+  const tallest = 30 + 6 * 21 * Math.min(fontScale, MAX_FONT_SCALE);
   const left = maxLength - messageLength(text.trim());
   // A photo goes without words; words go without a photo.
   const empty = text.trim().length === 0 && attached === null;
@@ -939,8 +957,9 @@ function Composer({
           placeholder={t("chat.composer.placeholder")}
           value={text}
           multiline
-          textAlignVertical="top"
-          className="min-h-touch w-auto flex-1"
+          className="w-auto flex-1"
+          style={{ maxHeight: tallest }}
+          scrollEnabled
           onChangeText={onChange}
         />
       </View>

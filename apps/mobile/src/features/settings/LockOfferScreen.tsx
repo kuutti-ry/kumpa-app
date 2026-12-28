@@ -26,7 +26,7 @@ export function LockOfferScreen() {
   }, []);
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <KeyboardScrollView contentContainerClassName="flex-grow gap-6 p-6">
+      <KeyboardScrollView contentContainerClassName="flex-grow gap-6 p-[20px]">
         <Text variant="h1" accessibilityRole="header">
           {t("profile.later.title")}
         </Text>

@@ -607,7 +607,7 @@ describe("ProfileCardView", () => {
         "Parties you could vote for: Centre Party",
         "Religion: Non-religious",
       ]);
-      // A hobby carries its group's icon, a party its own mark, a religion without one the field's.
+      // A hobby carries its group's icon, a party its own mark, a religion its word alone.
       expect(
         within(screen.getByTestId("chip-hobbies.hiking")).getByTestId("hobby-group-icon-outdoors", {
           includeHiddenElements: true,
@@ -624,11 +624,10 @@ describe("ProfileCardView", () => {
         }),
       ).toBeNull();
       expect(
-        within(screen.getByTestId("chip-religion.non_religious")).getByTestId(
-          "field-icon-religion",
-          { includeHiddenElements: true },
-        ),
-      ).toBeTruthy();
+        within(screen.getByTestId("chip-religion.non_religious")).queryByTestId(/icon/, {
+          includeHiddenElements: true,
+        }),
+      ).toBeNull();
       // Nothing folded away, nothing to tap open.
       expect(screen.queryByRole("button")).toBeNull();
       expect(pressables(screen.toJSON() as HostNode).flatMap((node) => a11yProblems(node))).toEqual(

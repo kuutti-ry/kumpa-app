@@ -52,7 +52,7 @@ export function SeekWhomScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background">
       <ScreenHeader title={t("onboarding.seeks.title")} backLabel={t("profile.seek.back")} />
-      <ScrollView contentContainerClassName="flex-grow gap-6 p-6">
+      <ScrollView contentContainerClassName="flex-grow gap-6 p-[20px]" alwaysBounceVertical={false}>
         <SeeksChips
           chosen={chosen}
           onChange={(next) => {
