@@ -595,7 +595,9 @@ describe("OnboardingScreen", () => {
       { method: "PUT", path: "/preferences", body: { seeks: ["man", "non_binary"] } },
       { method: "PUT", path: "/preferences", body: { ageWindow: { min: 30, max: 42 } } },
     ]);
-  });
+    // Every step in one walk: a CI runner needs more than a test's five seconds for it, and a walk cut
+    // short runs on into the tests after it.
+  }, 20_000);
 
   describe("right after the bank (#863, ADR-010 §23)", () => {
     const picked = (n: number) => ({
