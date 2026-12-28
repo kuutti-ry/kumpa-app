@@ -21,11 +21,11 @@ name: A party and a star sign saved on their screens show on the card, and clear
 - tapOn: "Pirate Party|Piraattipuolue|Piratpartiet"
 - assertVisible: "✓ Pirate Party|✓ Piraattipuolue|✓ Piratpartiet"
 - scrollUntilVisible:
-    element: "Save and continue|Tallenna ja jatka|Spara och fortsätt"
+    element: "Continue|Jatka|Fortsätt"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- tapOn: "Save and continue|Tallenna ja jatka|Spara och fortsätt"
+- tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
     visible: "Religion|Uskonto"
     timeout: 15000
@@ -38,11 +38,11 @@ name: A party and a star sign saved on their screens show on the card, and clear
 - waitForAnimationToEnd
 - tapOn: "Corgi"
 - scrollUntilVisible:
-    element: "Save and continue|Tallenna ja jatka|Spara och fortsätt"
+    element: "Continue|Jatka|Fortsätt"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- tapOn: "Save and continue|Tallenna ja jatka|Spara och fortsätt"
+- tapOn: "Continue|Jatka|Fortsätt"
 # The star sign is the last field; the e-mail's screen follows.
 - extendedWaitUntil:
     visible: "A way to stay in touch|Tapa pitää yhteyttä|Ett sätt att hålla kontakten"
@@ -80,11 +80,11 @@ name: A party and a star sign saved on their screens show on the card, and clear
 - tapOn: "✓ Centre Party|✓ Keskusta|✓ Centern"
 - tapOn: "✓ Pirate Party|✓ Piraattipuolue|✓ Piratpartiet"
 - scrollUntilVisible:
-    element: "Save and continue|Tallenna ja jatka|Spara och fortsätt"
+    element: "Continue|Jatka|Fortsätt"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- tapOn: "Save and continue|Tallenna ja jatka|Spara och fortsätt"
+- tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
     visible: "Religion|Uskonto"
     timeout: 15000
@@ -95,11 +95,11 @@ name: A party and a star sign saved on their screens show on the card, and clear
 - waitForAnimationToEnd
 - tapOn: "✓ Corgi"
 - scrollUntilVisible:
-    element: "Save and continue|Tallenna ja jatka|Spara och fortsätt"
+    element: "Continue|Jatka|Fortsätt"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- tapOn: "Save and continue|Tallenna ja jatka|Spara och fortsätt"
+- tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
     visible: "A way to stay in touch|Tapa pitää yhteyttä|Ett sätt att hålla kontakten"
     timeout: 15000

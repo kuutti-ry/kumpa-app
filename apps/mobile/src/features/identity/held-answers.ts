@@ -1,12 +1,10 @@
 import {
   AgeWindow,
   BIO_MAX,
-  BioPreset,
   DISPLAY_NAME_MAX,
   GENDERS,
   Gender,
   HiddenField,
-  PHOTOS_FOR_COMPLETENESS,
   PostalCode,
   PROFILE_FIELD_KEYS,
   PROFILE_FIELDS,
@@ -22,8 +20,8 @@ import { Platform } from "react-native";
 /**
  * Everything a newcomer answers before there is an account (#863, ADR-010
  * §23; the four answers of #681 before it): the name, the gender, whom one
- * seeks with the consent for sensitive answers, the ages, what one is here
- * for, the home's postal code, every optional answer of the profile with what
+ * seeks with the consent for sensitive answers, the ages, the home's postal
+ * code with what the card shows of it, every answer of the profile with what
  * of it the card leaves out, the photos, the questions and the words about
  * oneself. It all stays on this phone until the bank login saves it, and
  * nothing of it leaves the phone before: no route, no log line, no Sentry
@@ -62,6 +60,8 @@ export type HeldAnswers = {
   /** The ages one seeks: asked before the bank knows one's own, so it starts at the bounds. */
   ageWindow?: AgeWindow;
   postalCode?: string;
+  /** The card names the home's area, and not its town (ADR-061 §3). */
+  showArea?: true;
   /**
    * The profile's answers as its document names them: what one is here for,
    * the label after a non-binary gender (ADR-019 §1), and every optional one.
@@ -70,13 +70,12 @@ export type HeldAnswers = {
   /** The answers the card leaves out (#515): "Show on my card" unticked. */
   hiddenFields?: HiddenField[];
   bio?: string;
-  bioPreset?: BioPreset;
   prompts?: PromptAnswer[];
-  /** The photos, in the card's order, the first the main one: files in the app's own folder. */
+  /** The photos, in the card's order: files in the app's own folder. */
   photos?: HeldPhoto[];
   /** The screen the walk stands on, so that it goes on from there; the terms once it was walked to its end. */
   step?: string;
-  /** The offer to finish the profile was answered "Not now": what can wait is passed. */
+  /** The offer to tell more was answered "Not now": what can wait is passed. */
   passed?: true;
   /** When the last answer was given, in milliseconds. */
   at: number;
@@ -256,7 +255,10 @@ function parse(raw: string): HeldAnswers | null {
   const ageWindow = AgeWindow.safeParse(stored.ageWindow);
   if (ageWindow.success) answers.ageWindow = ageWindow.data;
   const postalCode = PostalCode.safeParse(stored.postalCode);
-  if (postalCode.success) answers.postalCode = postalCode.data;
+  if (postalCode.success) {
+    answers.postalCode = postalCode.data;
+    if (stored.showArea === true) answers.showArea = true;
+  }
   const fields = parseFields(stored.fields);
   if (fields !== undefined) answers.fields = fields;
   const hidden = list(stored.hiddenFields).filter(
@@ -265,10 +267,7 @@ function parse(raw: string): HeldAnswers | null {
   );
   if (hidden.length > 0) answers.hiddenFields = hidden;
   const bio = text(stored.bio, BIO_MAX);
-  const bioPreset = BioPreset.safeParse(stored.bioPreset);
-  // A bio or a ready line, never both (`ProfileUpdate`): the words one wrote win.
   if (bio !== undefined && bio.trim().length > 0) answers.bio = bio;
-  else if (bioPreset.success) answers.bioPreset = bioPreset.data;
   const prompts: PromptAnswer[] = [];
   for (const one of list(stored.prompts)) {
     const prompt = PromptAnswer.safeParse(one);
@@ -550,20 +549,3 @@ async function clearStore(): Promise<void> {
     // Unreadable is as good as gone: a read that fails asks the questions again.
   }
 }
-
-/**
- * Whether everything the app cannot be used without is answered, so the terms
- * come next: the name, the gender, whom one seeks, the ages, what one is here
- * for, the home and two photos. The consent is the terms' screen's to ask
- * where this run no longer has it.
- */
-export const answeredAll = (held: HeldAnswers | null): boolean =>
-  held !== null &&
-  held.name !== undefined &&
-  held.name.trim().length > 0 &&
-  held.gender !== undefined &&
-  held.seeks !== undefined &&
-  held.ageWindow !== undefined &&
-  held.fields?.intent !== undefined &&
-  held.postalCode !== undefined &&
-  (held.photos?.length ?? 0) >= PHOTOS_FOR_COMPLETENESS;

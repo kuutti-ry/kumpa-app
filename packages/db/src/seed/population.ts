@@ -1,9 +1,6 @@
 import {
   AGE_MAX,
   AGE_MIN,
-  BIO_PRESETS,
-  type BioPreset,
-  bioOrPromptsComplete,
   GENDERS,
   type Gender,
   type GuildSchool,
@@ -13,10 +10,9 @@ import {
   otherGuildOf,
   POLITICS_OPTIONS,
   PROFILE_FIELDS,
-  PROMPT_KEYS,
-  PROMPTS_MAX,
   type ProfileFields,
   type PromptAnswer,
+  type PromptKey,
   type SeeksBands,
   seeksBand,
   type University,
@@ -110,7 +106,6 @@ export type SyntheticHome = { place: string; showsArea: boolean };
 export type SyntheticProfile = {
   displayName: string;
   bio: string | null;
-  bioPreset: BioPreset | null;
   fields: ProfileFields;
   prompts: PromptAnswer[];
   /** When the special-category consent was given, with the other consents; null for most. A politics or religion answer needs it (ADR-019 §4). */
@@ -230,18 +225,16 @@ function drawFields(random: Random, language: Language, consented: boolean): Pro
       .split(",") as ProfileFields["nicotine"];
   }
   const others = PROFILE_FIELDS.languages.options.filter((l) => l !== language && l !== "other");
-  if (random.chance(0.85)) {
-    const more = random.sample(others, random.int(0, 2));
-    fields.languages = [language, ...more];
-  }
-  if (random.chance(0.65)) fields.education = random.pick(PROFILE_FIELDS.education.options);
+  // Languages, education and height are asked of everybody (28/12/2026).
+  fields.languages = [language, ...random.sample(others, random.int(0, 2))];
+  fields.education = random.pick(PROFILE_FIELDS.education.options);
   if (random.chance(0.65)) {
     fields.drinking = random.weighted({ never: 15, rarely: 30, socially: 45, often: 10 });
   }
   if (random.chance(0.4)) fields.drugsAttitude = random.pick(PROFILE_FIELDS.drugsAttitude.options);
   // One to five, as people tend to: the list takes any number (#239), the demo need not.
   if (random.chance(0.7)) fields.hobbies = random.sample(HOBBIES, random.int(1, 5));
-  if (random.chance(0.55)) fields.height = random.int(152, 198);
+  fields.height = random.int(152, 198);
   if (random.chance(0.55)) fields.exercise = random.pick(PROFILE_FIELDS.exercise.options);
   if (random.chance(0.5)) {
     fields.pets = random
@@ -290,15 +283,14 @@ function drawProfile(
   agreedAt: Date,
 ): SyntheticProfile {
   const consentedAt = random.chance(SPECIAL_CATEGORY_CONSENT_SHARE) ? agreedAt : null;
-  const kind = random.weighted({ bio: 65, preset: 12, none: 23 });
-  const answered = Number(random.weighted({ "0": 25, "1": 20, "2": 35, "3": 20 }));
+  // Three to six (#891), of the prompts the word lists have an answer to.
+  const answered = Number(random.weighted({ "3": 60, "4": 20, "5": 10, "6": 10 }));
   const prompts = random
-    .sample(PROMPT_KEYS, Math.min(answered, PROMPTS_MAX))
+    .sample(Object.keys(PROMPT_ANSWERS) as PromptKey[], answered)
     .map((key) => ({ key, answer: random.pick(PROMPT_ANSWERS[key]?.[language] ?? []) }));
   return {
     displayName: random.pick(NAMES[gender]),
-    bio: kind === "bio" ? random.pick(BIOS[language]) : null,
-    bioPreset: kind === "preset" ? random.pick(BIO_PRESETS) : null,
+    bio: random.chance(0.65) ? random.pick(BIOS[language]) : null,
     fields: drawFields(random, language, consentedAt !== null),
     prompts,
     specialCategoryConsentedAt: consentedAt,
@@ -371,11 +363,7 @@ function fillTheBar(people: readonly SyntheticPerson[]): void {
   const left = { ...BAR_PEOPLE };
   for (const person of people) {
     const band = seeksBand(person.preferences?.seeks ?? null);
-    const words = person.profile && {
-      ...person.profile,
-      answeredPrompts: person.profile.prompts.length,
-    };
-    if (band === null || left[band] === 0 || !words || !bioOrPromptsComplete(words)) continue;
+    if (band === null || left[band] === 0 || person.profile === null) continue;
     left[band] -= 1;
     person.fillsTheBar = true;
     for (const consent of person.consents) {

@@ -8,7 +8,6 @@ import {
   hasGuilds,
   otherGuildOf,
   UNIVERSITIES,
-  UNIVERSITIES_SHOWN_FIRST,
   UNIVERSITY_ABROAD,
   universityOfGuild,
 } from "./guilds.ts";
@@ -36,36 +35,11 @@ describe("the schools and their guilds (#677)", () => {
     ]);
   });
 
-  it("offers the ten first, then the rest of Finland's schools as the ministry lists them, a school abroad last (#863)", () => {
-    expect(UNIVERSITIES.slice(0, UNIVERSITIES_SHOWN_FIRST)).toEqual([...GUILD_SCHOOLS]);
-    expect(UNIVERSITIES.slice(UNIVERSITIES_SHOWN_FIRST)).toEqual([
-      "uef",
-      "jyu",
-      "ulapland",
-      "lut",
-      "oulu",
-      "tuni",
-      "utu",
-      "uwasa",
-      "abo",
-      "centria",
-      "hamk",
-      "jamk",
-      "xamk",
-      "kamk",
-      "karelia",
-      "lab",
-      "lapin_amk",
-      "oamk",
-      "samk",
-      "savonia",
-      "seamk",
-      "tamk",
-      "turku_amk",
-      "vamk",
-      "novia",
-      "abroad",
-    ]);
+  it("offers every school, the one with the most students first, a school abroad last (#863)", () => {
+    // Statistics Finland's count of 2025: Helsinki 32,704, Tampere 23,555, Aalto 21,618, Metropolia 19,224.
+    expect(UNIVERSITIES.slice(0, 4)).toEqual(["helsinki", "tuni", "aalto", "metropolia"]);
+    expect(UNIVERSITIES.slice(-4)).toEqual(["arcada", "humak", "uniarts", "abroad"]);
+    for (const school of GUILD_SCHOOLS) expect(UNIVERSITIES, school).toContain(school);
     // The ministry's branch: 13 universities and 22 universities of applied sciences, and abroad.
     expect(UNIVERSITIES).toHaveLength(13 + 22 + 1);
     expect(new Set(UNIVERSITIES).size).toBe(UNIVERSITIES.length);
@@ -73,7 +47,7 @@ describe("the schools and their guilds (#677)", () => {
   });
 
   it("knows which schools have guilds: the ten, and no other (#863)", () => {
-    expect(UNIVERSITIES.filter(hasGuilds)).toEqual([...GUILD_SCHOOLS]);
+    expect(UNIVERSITIES.filter(hasGuilds).sort()).toEqual([...GUILD_SCHOOLS].sort());
     expect(hasGuilds("tuni")).toBe(false);
     expect(hasGuilds(UNIVERSITY_ABROAD)).toBe(false);
     // No guild's id begins with a school that has none, so no option of the guilds can name one.

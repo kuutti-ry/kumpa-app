@@ -31,7 +31,7 @@ import { buildInfo } from "@/lib/build";
 import { useDecisionButtons } from "@/lib/decision-buttons";
 import { useLocaleSettings, useT } from "@/lib/locale";
 import { usePhotoDescriptionSettings } from "@/lib/photo-descriptions";
-import { RevealProvider } from "@/lib/reveal";
+import { RevealProvider, useReveal } from "@/lib/reveal";
 import { UnsavedRow } from "@/lib/unsaved";
 import { useHapticTap } from "@/theme/haptics";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -42,7 +42,7 @@ import { LockControls } from "./LockControls";
 import { useOpenRow } from "./open-rows";
 import { PhotoDescriptionChoices } from "./PhotoDescriptionChoices";
 import { ROW_ICONS } from "./row-icons";
-import { SettingsPage, useReveal } from "./SettingsPage";
+import { SettingsPage } from "./SettingsPage";
 import { SourcePanel } from "./SourcePanel";
 import { SCHEMES, ThemeChoices } from "./ThemeChoices";
 

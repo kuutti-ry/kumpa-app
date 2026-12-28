@@ -10,6 +10,8 @@
  * in the API runs every line through it.
  */
 
+import type { PromptKey } from "@kuutti/schema";
+
 export type Language = "fi" | "sv" | "en";
 
 /** Given names only: a display name is what a person chooses to be called. */
@@ -157,7 +159,7 @@ export const BIOS: Readonly<Record<Language, readonly string[]>> = {
 
 /** Answers to the prompts of the profile, by prompt key. */
 export const PROMPT_ANSWERS: Readonly<
-  Record<string, Readonly<Record<Language, readonly string[]>>>
+  Partial<Record<PromptKey, Readonly<Record<Language, readonly string[]>>>>
 > = {
   sunday: {
     fi: ["Sauna, sitten pitkä aamiainen.", "Kirpputori ja pannukahvit."],
@@ -221,6 +223,67 @@ export const PROMPT_ANSWERS: Readonly<
     fi: ["Kysy, miksi minulla on kolme kanoottia.", "Kysy parhaasta sienipaikastani. En kerro."],
     sv: ["Fråga varför jag har tre kanoter."],
     en: ["Ask me why I own three canoes.", "Ask about my best mushroom spot. I will not tell."],
+  },
+  // Some of the hundred (#891).
+  bad_day: {
+    fi: ["Naapurin koira.", "Korvapuusti ja puhelu siskolle."],
+    sv: ["Grannens hund."],
+    en: ["The neighbour's dog.", "A cinnamon bun and a call to my sister."],
+  },
+  rainy_day: {
+    fi: ["Kirjastosta, yläkerran nojatuolista."],
+    sv: ["På biblioteket, i fåtöljen på övervåningen."],
+    en: ["At the library, in the armchair upstairs."],
+  },
+  fridge: {
+    fi: ["Sinappia neljää sorttia.", "Eilistä keittoa."],
+    sv: ["Fyra sorters senap."],
+    en: ["Four kinds of mustard.", "Yesterday's soup."],
+  },
+  november: {
+    fi: ["Kynttilöillä, villasukilla ja kieltäytymällä kaikesta."],
+    sv: ["Med ljus, yllesockor och ett nej till allt."],
+    en: ["Candles, wool socks and saying no to everything."],
+  },
+  sauna_rules: {
+    fi: ["Kännykkä jää pukuhuoneeseen ja löylyä saa heittää kuka vain."],
+    sv: ["Telefonen stannar i omklädningsrummet och vem som helst får kasta bad."],
+    en: ["Phones stay in the changing room, and anybody may throw the water."],
+  },
+  karaoke: {
+    fi: ["Joku tango, jonka sanoja en osaa."],
+    sv: ["En tango jag inte kan texten till."],
+    en: ["A tango I do not know the words to."],
+  },
+  changed_mind: {
+    fi: ["Aamu-uinneista. Ne ovat hyviä."],
+    sv: ["Morgondopp. De är bra."],
+    en: ["Morning swims. They are good."],
+  },
+  good_sign: {
+    fi: ["Että unohdamme katsoa kelloa."],
+    sv: ["Att vi glömmer titta på klockan."],
+    en: ["When we both forget to look at the time."],
+  },
+  ordinary_tuesday: {
+    fi: ["Linssikeittoa, ristikko ja aikaisin nukkumaan."],
+    sv: ["Linssoppa, ett korsord och tidigt i säng."],
+    en: ["Lentil soup, a crossword and an early night."],
+  },
+  boat_name: {
+    fi: ["Melkein maalissa.", "Rouva Lokki."],
+    sv: ["Nästan framme."],
+    en: ["Nearly There.", "Mrs Gull."],
+  },
+  houseplants: {
+    fi: ["Hengissä, vastoin kaikkia ennusteita."],
+    sv: ["Vid liv, tvärtemot alla prognoser."],
+    en: ["Alive, against all forecasts."],
+  },
+  game: {
+    fi: ["Kimble."],
+    sv: ["Fia med knuff."],
+    en: ["Ludo."],
   },
 };
 

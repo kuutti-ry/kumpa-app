@@ -251,7 +251,7 @@ export const StarParams = z.object({ id: z.uuid() }).meta({ id: "StarParams" });
 
 /**
  * Somebody the person starred, as the list shows them (#575): the star's id, never
- * the account's, a name and an age, and the main one of the photos the person was
+ * the account's, a name and an age, and the first of the photos the person was
  * shown, whose thumb the phone asks for as any photo's (ADR-008 §3). No count, no
  * time and no word of whoever the list leaves out.
  */

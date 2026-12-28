@@ -36,7 +36,7 @@ name: A person who accepted an older wording of the terms is asked for the curre
       # The rules in one line and the two texts as links (#681), with no step
       # line and no line about keeping answers: nothing else is asked.
       - assertVisible: "Be respectful\\..*|Kohtele muita kunnioittavasti\\..*|Visa hänsyn\\..*"
-      - assertNotVisible: "Step \\d+ of \\d+|Vaihe \\d+ / \\d+|Steg \\d+ av \\d+"
+      - assertNotVisible: ".+ \\d+ of \\d+|.+ \\d+ / \\d+|.+ \\d+ av \\d+"
       - assertNotVisible: "To save your answers, accept the terms and verify your identity with your bank\\..*|Vastauksesi tallentuvat, kun luot tilin\\..*|Skapa ett konto för att spara dina svar\\..*"
       - scrollUntilVisible:
           element: "Agree and continue|Hyväksy ja jatka|Godkänn och fortsätt"
@@ -53,10 +53,10 @@ name: A person who accepted an older wording of the terms is asked for the curre
       - tapOn: "Continue|Jatka|Fortsätt"
 
 # Home either way, nothing else asked: the name, the gender, whom she seeks
-# and the rest stand, and the offer of a fuller profile does not come, since
-# she has words on her card.
+# and the rest stand, and the offer to tell more is a newcomer's alone, before
+# the bank.
 - extendedWaitUntil:
     visible: "Your profile|Profiilisi|Din profil"
     timeout: 15000
-- assertNotVisible: "Finish your profile|Viimeistele profiilisi|Gör klart din profil"
+- assertNotVisible: "Tell a little more\\?|Kerrotko vähän lisää\\?|Vill du berätta lite mer\\?"
 - assertNotVisible: "Complete your profile before you start matching\\.|Seuranhaku avautuu valmiille profiileille\\. Sinun profiilistasi puuttuu vielä jotakin\\.|Din profil behöver vara klar för att du ska kunna matcha med andra\\. Något saknas ännu\\."

@@ -1,0 +1,1 @@
+ALTER TABLE "profile" DROP COLUMN "bio_preset";

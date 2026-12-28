@@ -6,12 +6,14 @@ import {
   type PhotoState,
 } from "@kuutti/schema";
 import { useRouter } from "expo-router";
+import type { LucideIcon } from "lucide-react-native";
+import EyeOff from "lucide-react-native/icons/eye-off";
 import Hourglass from "lucide-react-native/icons/hourglass";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { sayAloud } from "@/components/Notice";
+import { Notice, sayAloud } from "@/components/Notice";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { StepFoot, StepFrame } from "@/components/step-frame";
 import { Button } from "@/components/ui/button";
@@ -31,6 +33,7 @@ import { RemoveCorner } from "./RemoveCorner";
 import { PhotoTip } from "./tips";
 import { UPLOAD_REFUSALS } from "./uploadRefusals";
 import { useDragOrder } from "./useDragOrder";
+import { useMoveActions } from "./useMoveActions";
 import { type PhotosNotice, usePhotos } from "./usePhotos";
 
 /** A rejected photo says why, in words from a list (#49): a moderator's choice, the check's (#206), or the night's (#376); never a label name. */
@@ -45,7 +48,7 @@ const REJECTED_TEXT: Record<PhotoRejectionReason, PlainMessageKey> = {
   not_reviewed: "photos.rejected.not_reviewed",
 };
 
-/** Waiting for the check or a person (#376): the tile is dimmed under an hourglass, and the same words say so for both (#581). */
+/** Waiting for the check or a person (#376): one sign on the photo says so for both (#581). */
 const inReview = (state: PhotoState) => state === "pending" || state === "queued";
 
 /** A refused photo says why where it can; one that is through says nothing, the silence being the word for it (#581). */
@@ -72,29 +75,41 @@ function noticeText(notice: PhotosNotice, t: ReturnType<typeof useT>["t"]): stri
   }
   if (notice.kind === "permission") return t("photos.error.permission");
   if (notice.kind === "caption_failed") return t("load.failed.press");
+  if (notice.kind === "not_hideable") return t("photos.error.photo_not_hideable");
   return t(ERROR_TEXT.get(notice.code ?? "") ?? "load.failed.press");
 }
 
 /**
- * The moves a tile offers a screen reader or a switch user (#179): the same
- * three the drag makes, as named actions on every tile, so a gesture is never
- * the only way (CLAUDE.md Accessibility). A move that cannot happen, earlier
- * from the first slot, main for the main one, changes nothing.
+ * What only the photo's owner sees, and why, on the photo itself: that it is
+ * in review, or that they hid it (the maintainer, 28/12/2026). The photo is
+ * dimmed under a mark and its words, never colour alone, and it stands beside
+ * the photo's press, so that a screen reader reads the words.
  */
-const TILE_ACTIONS: ReadonlyArray<{ name: string; key: PlainMessageKey }> = [
-  { name: "moveEarlier", key: "photos.moveEarlier" },
-  { name: "moveLater", key: "photos.moveLater" },
-  { name: "makeMain", key: "photos.makeMain" },
-];
+function PhotoSign({ icon, words, testID }: { icon: LucideIcon; words: string; testID: string }) {
+  return (
+    <View
+      testID={testID}
+      pointerEvents="none"
+      className="absolute inset-0 items-center justify-center rounded-[12px] bg-background/60 p-[8px]"
+    >
+      <View className="max-w-full flex-row items-center gap-[6px] rounded-full border-2 border-solid border-stroke bg-card px-[12px] py-[6px]">
+        <Icon as={icon} size={18} />
+        <Text className="shrink font-bold text-caption">{words}</Text>
+      </View>
+    </View>
+  );
+}
 
 /** From here half a phone's width breaks a caption's longest word in the middle ("kuvateksti", at 390 pt and less). */
 const ONE_COLUMN_FONT_SCALE = 1.3;
 
 /**
- * The person's photos (#48, rules/mobile.md Images): a grid of thumbs,
- * reordered by holding a tile and dragging it, the first slot the main photo
+ * The person's photos (#48, rules/mobile.md Images): a grid of thumbs in the
+ * order their card shows them, reordered by holding a tile and dragging it
  * (#179), the same moves as accessibility actions on every tile; each has a
- * button to remove it after a confirmation. Tapping a photo opens the zoom
+ * button to remove it after a confirmation, and an approved one a way out of
+ * others' sight and back, while two stay in it (the maintainer, 28/12/2026).
+ * Tapping a photo opens the zoom
  * screen, the one place the full variant is requested. A new photo goes
  * through the on-device check and the pre-resize before the upload, whose
  * progress is in words. The count is drawn only at the limit, where Add a photo
@@ -132,16 +147,15 @@ export function PhotosScreen({
   const captionText = (photo: Photo) =>
     photo.caption ? t(captionKey(photo.caption)) : t("photos.caption.none");
   const total = list?.photos.length ?? 0;
-  // The main photo is the first one others see: the first approved in the
-  // owner's order, as the card and the tips read it (ADR-009 §4). The first
-  // tile while it is still in review is not it (#239).
-  const mainId = list?.photos.find((photo) => photo.state === "approved")?.id;
+  // The first photo others see, in the owner's order, as the card and the tips
+  // read it (ADR-009 §4): one still in review is not it (#239), nor one hidden.
+  const firstId = list?.photos.find((photo) => photo.state === "approved" && !photo.hidden)?.id;
   const { fontScale } = useWindowDimensions();
   const busy = photos.busy.kind !== "idle";
   const atMax = list !== null && total >= list.maxPhotos;
-  // The API's rule for the step: a refused photo does not count, one in review does.
+  // The API's rule for the step: a refused photo does not count, nor a hidden one; one in review does.
   const enough =
-    (list?.photos.filter((photo) => photo.state !== "rejected").length ?? 0) >=
+    (list?.photos.filter((photo) => photo.state !== "rejected" && !photo.hidden).length ?? 0) >=
     PHOTOS_FOR_COMPLETENESS;
   const count = list && t("photos.count", { photos: total, max: list.maxPhotos });
   const countSaid = useRef<string | null>(null);
@@ -156,12 +170,11 @@ export function PhotosScreen({
     duration: useMotionDuration(150),
     onDrop: (from, to) => void photos.moveTo(from, to),
   });
-  const tileActions = TILE_ACTIONS.map(({ name, key }) => ({ name, label: t(key) }));
+  const moves = useMoveActions();
   const act = (photo: Photo, action: string) => {
     if (busy) return;
     if (action === "moveEarlier") void photos.move(photo.id, -1);
     if (action === "moveLater") void photos.move(photo.id, 1);
-    if (action === "makeMain") void photos.makeMain(photo.id);
   };
 
   const uploading = photos.busy.kind === "uploading" ? photos.busy : null;
@@ -179,7 +192,7 @@ export function PhotosScreen({
     <>
       {list && <Text variant="muted">{t("photos.explain")}</Text>}
 
-      {photos.notice && (
+      {photos.notice && photos.notice.kind !== "not_hideable" && (
         <Card>
           <CardHeader>
             {/* The words carry the state; nothing here is colour alone. */}
@@ -195,12 +208,12 @@ export function PhotosScreen({
         </Card>
       )}
 
-      {/* By the photos it is about (#287): one advisory tip, the main photo's first. */}
+      {/* By the photos it is about (#287): one advisory tip, the first photo's before the rest. */}
       {list && (
         <PhotoTip
           tips={list.tips}
           fishSpecies={list.fishSpecies}
-          mainId={mainId ?? null}
+          firstId={firstId ?? null}
           photoIds={list.photos.map((photo) => photo.id)}
         />
       )}
@@ -228,7 +241,7 @@ export function PhotosScreen({
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={t("photos.open", { position: index + 1 })}
-                      accessibilityActions={tileActions}
+                      accessibilityActions={moves}
                       onAccessibilityAction={(event) => act(photo, event.nativeEvent.actionName)}
                       className="overflow-hidden rounded-[12px] border-2 border-solid border-stroke bg-muted"
                       style={MINIMUM_TARGET}
@@ -274,33 +287,20 @@ export function PhotosScreen({
                           if (code === "photo_budget_exceeded") photos.reportRefusal(code);
                         }}
                       />
-                      {/* A sign on the photo itself, not only a line under it (#376):
-                          shape and dimming, never colour alone; the words below say it
-                          to everyone, so the sign is hidden from a screen reader. */}
-                      {inReview(photo.state) && (
-                        <View
-                          testID={`photo-in-review-${index + 1}`}
-                          pointerEvents="none"
-                          accessibilityElementsHidden
-                          importantForAccessibility="no-hide-descendants"
-                          className="absolute inset-0 items-center justify-center bg-background/60"
-                        >
-                          <View className="rounded-full border-2 border-solid border-stroke bg-card p-[10px]">
-                            <Icon as={Hourglass} size={32} />
-                          </View>
-                        </View>
-                      )}
                     </Pressable>
-                    {photo.id === mainId && (
-                      // On the photo and beside its press: a screen reader still reads it.
-                      <View
-                        pointerEvents="none"
-                        className="absolute bottom-[8px] left-[8px] rounded-full border-2 border-solid border-stroke bg-secondary px-[10px] py-[2px]"
-                      >
-                        <Text className="font-semibold text-caption text-secondary-foreground">
-                          {t("photos.main")}
-                        </Text>
-                      </View>
+                    {inReview(photo.state) && (
+                      <PhotoSign
+                        icon={Hourglass}
+                        words={t("photos.state.pending")}
+                        testID={`photo-in-review-${index + 1}`}
+                      />
+                    )}
+                    {photo.hidden && (
+                      <PhotoSign
+                        icon={EyeOff}
+                        words={t("photos.state.hidden")}
+                        testID={`photo-hidden-${index + 1}`}
+                      />
                     )}
                     <RemoveCorner
                       label={t("photos.remove")}
@@ -311,17 +311,8 @@ export function PhotosScreen({
                       }}
                     />
                   </View>
-                  {(photo.state !== "approved" || words !== null) && (
+                  {(photo.state === "rejected" || words !== null) && (
                     <View className="gap-[2px]">
-                      {inReview(photo.state) && (
-                        <View className="flex-row items-center gap-1">
-                          <Icon as={Hourglass} size={16} />
-                          {/* Wraps beside the icon at the largest text sizes, never clipped. */}
-                          <Text variant="small" className="shrink">
-                            {t("photos.state.pending")}
-                          </Text>
-                        </View>
-                      )}
                       {photo.state === "rejected" && (
                         <Text variant="muted">{refusalText(photo, t)}</Text>
                       )}
@@ -342,6 +333,27 @@ export function PhotosScreen({
                   >
                     {photo.caption ? t(captionKey(photo.caption)) : t("photos.caption.add")}
                   </Button>
+                  {photo.state === "approved" && (
+                    <Button
+                      variant="link"
+                      accessibilityLabel={t(
+                        photo.hidden ? "photos.showLabel" : "photos.hideLabel",
+                        {
+                          position: index + 1,
+                        },
+                      )}
+                      disabled={busy}
+                      onPress={() => {
+                        tap();
+                        void photos.hide(photo.id, !photo.hidden);
+                      }}
+                    >
+                      {t(photo.hidden ? "photos.show" : "photos.hide")}
+                    </Button>
+                  )}
+                  {photos.notice?.kind === "not_hideable" && photos.notice.id === photo.id && (
+                    <Notice refused words={noticeText(photos.notice, t)} />
+                  )}
                   {photo.state === "rejected" && photo.appealable && (
                     <Button
                       variant="outline"

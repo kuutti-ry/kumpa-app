@@ -1,4 +1,5 @@
 import Check from "lucide-react-native/icons/check";
+import type { Ref } from "react";
 import { View } from "react-native";
 import { ChoiceMark } from "@/components/ChoiceMark";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,8 @@ import { cn } from "@/lib/utils";
  * never wider than its row: a long name, a guild's (#677), wraps inside it.
  */
 export function Choice(props: {
+  /** For a screen reader's focus, moved to it as it comes into sight. */
+  ref?: Ref<View>;
   label: string;
   /** What a screen reader says in its place, where the label is marks rather than words. */
   spoken?: string;
@@ -42,6 +45,7 @@ export function Choice(props: {
   const words = props.flag ? `${props.flag} ${props.label}` : props.label;
   return (
     <Button
+      ref={props.ref}
       variant={props.chosen ? "chosen" : "option"}
       size={props.row ? "row" : "pill"}
       accessibilityRole={props.several ? "checkbox" : "radio"}

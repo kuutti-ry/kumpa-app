@@ -29,7 +29,6 @@ export type HeldDraft = { changes: ProfileChanges; notice: NonNullable<ProfileNo
 export const EMPTY_PROFILE: ProfileUpdate = {
   displayName: "",
   bio: null,
-  bioPreset: null,
   fields: {},
   prompts: [],
   hiddenFields: [],
@@ -51,11 +50,7 @@ const canonical = (value: unknown): string =>
 export function changesOf(from: ProfileUpdate, to: ProfileUpdate): ProfileChanges {
   const changes: ProfileChanges = {};
   if (from.displayName !== to.displayName) changes.displayName = to.displayName;
-  // A bio and a ready line go together: the API takes one or the other, never both.
-  if (from.bio !== to.bio || from.bioPreset !== to.bioPreset) {
-    changes.bio = to.bio;
-    changes.bioPreset = to.bioPreset;
-  }
+  if (from.bio !== to.bio) changes.bio = to.bio;
   if (canonical(from.prompts) !== canonical(to.prompts)) changes.prompts = to.prompts;
   const was = from.fields as Record<string, unknown>;
   const is = to.fields as Record<string, unknown>;
@@ -100,7 +95,6 @@ export function withChanges(document: ProfileUpdate, changes: ProfileChanges): P
 const toUpdate = (profile: ProfileDocument): ProfileUpdate => ({
   displayName: profile.displayName,
   bio: profile.bio,
-  bioPreset: profile.bioPreset,
   fields: profile.fields,
   prompts: profile.prompts,
   hiddenFields: profile.hiddenFields,
@@ -122,11 +116,7 @@ export function fillingOf(document: ProfileUpdate, changes: ProfileChanges): Pro
   if (changes.displayName !== undefined && document.displayName.trim() === "") {
     filling.displayName = changes.displayName;
   }
-  const words = changes.bio ?? changes.bioPreset;
-  if (words != null && document.bio == null && document.bioPreset == null) {
-    filling.bio = changes.bio ?? null;
-    filling.bioPreset = changes.bio == null ? (changes.bioPreset ?? null) : null;
-  }
+  if (changes.bio != null && document.bio == null) filling.bio = changes.bio;
   if (
     changes.prompts !== undefined &&
     changes.prompts.length > 0 &&

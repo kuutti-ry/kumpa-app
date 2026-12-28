@@ -62,7 +62,6 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
       displayName: "Sanna",
       // Room left for what profile-contact-details.yaml types into it.
       bio: "Arkkitehti, joka piirtää työkseen taloja ja vapaa-ajalla lintuja. Viikonloppuisin minut löytää Nuuksiosta termospullon kanssa, kiikari kaulassa ja reppu täynnä eväitä. Talvella uin avannossa, keväällä lasken kurkia Viikin pelloilla ja syksyllä haen kantarellit tutuista paikoista. Etsin jotakuta, joka jaksaa kävellä perille asti.",
-      bioPreset: null,
       fields: {
         languages: ["fi", "en", "sv"],
         intent: "long_term",
@@ -85,6 +84,7 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
       prompts: [
         { key: "sunday", answer: "Aamu-uinti, sitten pitkä aamiainen ja sanomalehti." },
         { key: "teach_me", answer: "Opeta minut tunnistamaan sienet. Tunnen vain kantarellin." },
+        { key: "forest", answer: "Kantarelleja. Löydän lähinnä muiden jälkiä." },
       ],
     },
     photos: 5,
@@ -107,7 +107,6 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
     profile: {
       displayName: "Onni",
       bio: "Sound engineer who plays disc golf badly and the guitar slightly better. Summers by a lake, winters in a rehearsal room. At work I mix bands in small clubs and record the odd audiobook, so I have heard every way a person can clear their throat. At home I collect old cassette players and fix them for friends. Calm, a bit nerdy about sound and always up for a concert. Looking for somebody who says yes to a swim after the sauna.",
-      bioPreset: null,
       fields: {
         languages: ["fi", "en"],
         intent: "open_to_either",
@@ -139,6 +138,9 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
           answer:
             "A recording of a frozen lake cracking at night. It is the best sound I own, and I will play it to anyone who asks.",
         },
+        { key: "first_snow", answer: "I stop the car and record the silence." },
+        { key: "headphones", answer: "Frogs. Recorded in May, and I am still not bored." },
+        { key: "train_ride", answer: "I listen to the rails and pretend it is work." },
       ],
     },
     // Four of the eight: the onboarding's flow uploads others of the roll as Otto.
@@ -157,7 +159,6 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
     profile: {
       displayName: "Noa",
       bio: "Doctoral student by day, bouldering by night. I cook one dish very well and I am working on a second. Tell me what you are reading.",
-      bioPreset: null,
       fields: {
         languages: ["en", "fi"],
         intent: "open_to_either",
@@ -169,8 +170,16 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
         occupationTitle: "Doctoral researcher",
         university: ["aalto"],
         hobbies: ["climbing", "cooking", "reading"],
+        height: 174,
       },
-      prompts: [{ key: "hidden_talent", answer: "I can name a tree by its bark." }],
+      prompts: [
+        { key: "hidden_talent", answer: "I can name a tree by its bark." },
+        { key: "rabbit_hole", answer: "How mushrooms talk to each other, for an entire Sunday." },
+        {
+          key: "ordinary_tuesday",
+          answer: "The lab, the climbing wall and the one dish I cook well.",
+        },
+      ],
     },
     photos: 2,
     // The second face waits for a moderator: one approved photo is short of
@@ -196,17 +205,19 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
     profile: {
       displayName: "Kerttu",
       bio: null,
-      bioPreset: "ask_me_instead",
       fields: {
         languages: ["sv", "fi"],
         intent: "long_term",
         hasKids: "yes_not_with_me",
         wantsKids: "dont_want",
         hobbies: ["reading", "coffee", "forest_walks"],
+        education: "toinen_aste",
+        height: 166,
       },
       prompts: [
         { key: "three_things", answer: "Havet, en bra bok och nybryggt kaffe." },
         { key: "first_date", answer: "En promenad längs stranden, oavsett väder." },
+        { key: "rainy_day", answer: "I fåtöljen vid fönstret, med stickningen." },
       ],
     },
     photos: 4,
@@ -227,7 +238,6 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
     profile: {
       displayName: "Tapio",
       bio: "Koneistaja Tampereelta. Kesät kuluvat mökillä ja talvet pilkillä, ja halkopino on aina suorassa. Työssä mitataan millin tuhannesosia, joten vapaalla en kanna kelloa. Lapset ovat jo omillaan, ja viikonloppuisin korjaan mökkiä tai koen naapurin kanssa verkkoja Näsijärvellä. Keitän hyvän kalakeiton ja kahvit pannulla. Sauna lämpiää, kun sanot milloin.",
-      bioPreset: null,
       fields: {
         languages: ["fi"],
         intent: "long_term",
@@ -275,7 +285,6 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
     profile: {
       displayName: "Ilona",
       bio: "Översättare som odlar för många tomater på kolonilotten och cyklar längs havet så fort isen har gått. Jag söker någon som tål torr humor och hjälper till med skörden.",
-      bioPreset: null,
       fields: {
         languages: ["sv", "fi", "en", "de"],
         intent: "long_term",
@@ -297,6 +306,7 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
           answer: "Tomater ska ätas varma från plantan, aldrig ur kylskåpet.",
         },
         { key: "ask_me", answer: "Fråga mig om boken jag översätter just nu." },
+        { key: "odd_habit", answer: "Jag läser alltid sista sidan först." },
       ],
     },
     photos: 3,
@@ -319,9 +329,17 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
     profile: {
       displayName: "Helmi",
       bio: null,
-      bioPreset: "ask_me_instead",
-      fields: { intent: "long_term" },
-      prompts: [],
+      fields: {
+        intent: "long_term",
+        languages: ["fi"],
+        education: "peruskoulu",
+        height: 160,
+      },
+      prompts: [
+        { key: "midsummer", answer: "Juhannussauna ja uudet perunat, aina samalla mökillä." },
+        { key: "advice", answer: "Älä mene nukkumaan vihaisena. Keitä ensin kahvit." },
+        { key: "made_by_hand", answer: "Villasukat. Niitä on nyt yli kolmesataa paria." },
+      ],
     },
     photos: 0,
     afterwards: "nothing",
@@ -357,7 +375,6 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
     profile: {
       displayName: "Marjatta",
       bio: "Kokeilin, katsoin ja lähdin. Ehkä palaan.",
-      bioPreset: null,
       fields: {},
       prompts: [],
     },
@@ -376,9 +393,17 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
     profile: {
       displayName: "Aune",
       bio: null,
-      bioPreset: "ask_me_instead",
-      fields: { intent: "long_term" },
-      prompts: [],
+      fields: {
+        intent: "long_term",
+        languages: ["fi", "sv"],
+        education: "toinen_aste",
+        height: 163,
+      },
+      prompts: [
+        { key: "houseplants", answer: "Kukkivat, kun puhun niille aamuisin." },
+        { key: "train_ride", answer: "Ratkon ristikkoa ja vahdin eväitä." },
+        { key: "write_if", answer: "Sinäkin tanssit mieluummin kuin istut." },
+      ],
     },
     photos: 0,
     afterwards: "nothing",
@@ -398,13 +423,18 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
     profile: {
       displayName: "Antti",
       bio: "Kirjastonhoitaja, joka leipoo sunnuntaisin liikaa pullaa ja vie ylimääräiset naapureille. Metsässä kävelen hitaasti ja pysähdyn joka sienen kohdalla.",
-      bioPreset: null,
       fields: {
         languages: ["fi", "en"],
         intent: "long_term",
         hobbies: ["baking", "forest_walks", "board_games"],
+        education: "maisteri",
+        height: 183,
       },
-      prompts: [],
+      prompts: [
+        { key: "signature_dish", answer: "Korvapuustit. Naapurit ovat samaa mieltä." },
+        { key: "book", answer: "Muumipappa ja meri. Luen sen joka marraskuu." },
+        { key: "good_sign", answer: "Että pysähdyt saman kantarellin kohdalla." },
+      ],
     },
     photos: 0,
     afterwards: "nothing",
@@ -421,13 +451,18 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
     profile: {
       displayName: "Ville",
       bio: "Purjehdin kesät saaristossa ja talvet uin avannossa. Arkisin suunnittelen siltoja. Etsin jotakuta, jonka kanssa hiljaisuuskin on hyvää seuraa.",
-      bioPreset: null,
       fields: {
         languages: ["fi", "sv", "en"],
         intent: "long_term",
         hobbies: ["sailing", "winter_swimming", "sauna"],
+        education: "maisteri",
+        height: 186,
       },
-      prompts: [],
+      prompts: [
+        { key: "boat_name", answer: "Melkein maalissa." },
+        { key: "bravest", answer: "Purjehdin yksin Ahvenanmaalle. Kerran riitti." },
+        { key: "sauna_rules", answer: "Avantoon ensin, juttelu vasta sen jälkeen." },
+      ],
     },
     photos: 0,
     afterwards: "nothing",
@@ -448,13 +483,18 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
     profile: {
       displayName: "Elina",
       bio: "Fysioterapeutti, joka korjaa työkseen muiden selkiä ja omansa kuntosalilla. Luen dekkareita bussissa ja kasvatan parvekkeella liikaa tomaatteja.",
-      bioPreset: null,
       fields: {
         languages: ["fi", "en"],
         intent: "long_term",
         hobbies: ["reading", "gardening", "gym"],
+        education: "kandi",
+        height: 168,
       },
-      prompts: [],
+      prompts: [
+        { key: "houseplants", answer: "Tomaatteja kaikki. Muille ei jäänyt tilaa." },
+        { key: "bus_seat", answer: "Takana ikkunan vieressä, dekkari kädessä." },
+        { key: "overrated", answer: "Aamujumppa. Sanon tämän fysioterapeuttina." },
+      ],
     },
     photos: 0,
     afterwards: "nothing",
@@ -471,13 +511,18 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
     profile: {
       displayName: "Jussi",
       bio: "Opettaja, joka viettää kesät mökillä ja talvet lukupiirissä. Teen hyvää kalakeittoa ja huonoja sanaleikkejä. Etsin jotakuta, joka nauraa niille silti.",
-      bioPreset: null,
       fields: {
         languages: ["fi", "sv"],
         intent: "long_term",
         hobbies: ["cottage", "reading", "fishing"],
+        education: "maisteri",
+        height: 179,
       },
-      prompts: [],
+      prompts: [
+        { key: "joke", answer: "Mikä on opettajan lempivuodenaika? Kesäloma." },
+        { key: "cook_for_you", answer: "Kalakeittoa ja sanaleikkejä, joista vain toinen on hyvä." },
+        { key: "cabin", answer: "Halot, rannan haravointi ja tuomarointi mölkyssä." },
+      ],
     },
     photos: 0,
     afterwards: "nothing",
@@ -498,13 +543,18 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
     profile: {
       displayName: "Laura",
       bio: "Graafikko, joka piirtää työkseen ja kiipeilee vapaa-ajallaan. Kotona odottaa kissa ja liian monta kasvia. Etsin jotakuta, jonka kanssa käydä museoissa ja syödä liikaa jäätelöä.",
-      bioPreset: null,
       fields: {
         languages: ["fi", "en"],
         intent: "long_term",
         hobbies: ["drawing", "climbing", "museums"],
+        education: "kandi",
+        height: 170,
       },
-      prompts: [],
+      prompts: [
+        { key: "animal_in_my_life", answer: "Kissa, joka maksaa vuokransa kehräämällä." },
+        { key: "free_date", answer: "Museon ilmaisilta ja kiista parhaasta taulusta." },
+        { key: "style_mistake", answer: "Itse leikattu otsatukka. Siitä on kuvia." },
+      ],
     },
     photos: 0,
     afterwards: "nothing",
@@ -521,13 +571,18 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
     profile: {
       displayName: "Emmi",
       bio: "Sairaanhoitaja, joka viettää vapaapäivänsä metsässä tai lautapelien ääressä. Leivon sunnuntaisin ja kutsun ystävät syömään. Etsin jotakuta, joka nauttii hitaista aamuista.",
-      bioPreset: null,
       fields: {
         languages: ["fi", "sv"],
         intent: "long_term",
         hobbies: ["forest_walks", "board_games", "baking"],
+        education: "kandi",
+        height: 165,
       },
-      prompts: [],
+      prompts: [
+        { key: "game", answer: "Carcassonne. Pahoittelen jo etukäteen." },
+        { key: "bad_day", answer: "Korvapuusti ja hiljainen metsäpolku." },
+        { key: "feel_at_home", answer: "Ystävät riitelevät keittiössäni lautapelin säännöistä." },
+      ],
     },
     photos: 0,
     afterwards: "nothing",
@@ -552,13 +607,18 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
     profile: {
       displayName: "Iida",
       bio: "Farmaseutti, joka pyöräilee töihin ympäri vuoden ja leipoo viikonloppuisin ruisleipää. Laulan kuorossa ja kaipaan jotakuta, jonka kanssa jakaa hitaat aamut.",
-      bioPreset: null,
       fields: {
         languages: ["fi", "en"],
         intent: "long_term",
         hobbies: ["cycling", "baking", "making_music"],
+        education: "maisteri",
+        height: 167,
       },
-      prompts: [],
+      prompts: [
+        { key: "november", answer: "Kuoroharjoituksilla ja liialla määrällä kynttilöitä." },
+        { key: "headphones", answer: "Kuoron altostemma, kolmatta kertaa tänään." },
+        { key: "learned_late", answer: "Että hyvät pyöräilyhanskat eivät ole turhamaisuutta." },
+      ],
     },
     photos: 3,
     afterwards: "nothing",
@@ -575,13 +635,18 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
     profile: {
       displayName: "Henna",
       bio: "Meribiologi, joka viettää kesät kajakissa saariston reunalla. Talvella kirjoitan raportteja ja haaveilen kesästä. Etsin jotakuta, joka tulee mukaan aamuvarhain.",
-      bioPreset: null,
       fields: {
         languages: ["fi", "sv", "en"],
         intent: "long_term",
         hobbies: ["sailing", "swimming", "baking"],
+        education: "tohtori",
+        height: 172,
       },
-      prompts: [],
+      prompts: [
+        { key: "fact", answer: "Itämeressä uivat samassa lahdessa hauki ja silakka." },
+        { key: "leave_tomorrow", answer: "Ulkosaaristoon, kunhan kajakki mahtuu mukaan." },
+        { key: "collect", answer: "Merilasia. Eniten vihreää, haaveissa sininen." },
+      ],
     },
     photos: 2,
     afterwards: "nothing",
@@ -598,13 +663,18 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
     profile: {
       displayName: "Katja",
       bio: "Musiikinopettaja ja sellisti, jonka koira vie lenkille säällä kuin säällä. Metsässä hiljenen, konsertissa en. Etsin jotakuta, joka nauttii molemmista.",
-      bioPreset: null,
       fields: {
         languages: ["fi", "en"],
         intent: "long_term",
         hobbies: ["making_music", "dogs", "forest_walks"],
+        education: "maisteri",
+        height: 169,
       },
-      prompts: [],
+      prompts: [
+        { key: "headphones", answer: "Bachin sellosarjat ja koiran läähätys." },
+        { key: "rainy_day", answer: "Metsästä, märän koiran kanssa." },
+        { key: "moved_me", answer: "Oppilaan ensimmäinen konsertti. Hänkin selvisi." },
+      ],
     },
     photos: 2,
     afterwards: "nothing",
@@ -621,13 +691,18 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
     profile: {
       displayName: "Minna",
       bio: "Game designer by day, winter runner by choice. I make a very good chai and a passable pulla. Looking for someone to explore new cafés with.",
-      bioPreset: null,
       fields: {
         languages: ["en", "fi"],
         intent: "open_to_either",
         hobbies: ["running", "video_games", "coffee"],
+        education: "kandi",
+        height: 163,
       },
-      prompts: [],
+      prompts: [
+        { key: "game", answer: "Anything with dice. I will not say sorry." },
+        { key: "best_lunch", answer: "A tiny dumpling place in Kallio. I will take you." },
+        { key: "collect", answer: "Café loyalty cards. I finish very few." },
+      ],
     },
     photos: 2,
     afterwards: "nothing",
@@ -644,13 +719,18 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
     profile: {
       displayName: "Riikka",
       bio: "Puuseppä, joka korjaa vanhoja huonekaluja ja keittää parhaan lohikeiton, jonka tiedän. Viikonloppuisin kirpputoreilla. Etsin jotakuta, jolla on aikaa jutella.",
-      bioPreset: null,
       fields: {
         languages: ["fi"],
         intent: "long_term",
         hobbies: ["diy", "cooking", "sauna"],
+        education: "toinen_aste",
+        height: 174,
       },
-      prompts: [],
+      prompts: [
+        { key: "can_fix", answer: "Melkein minkä tahansa tuolin." },
+        { key: "signature_dish", answer: "Lohikeitto. Resepti on äidin, kehut otan minä." },
+        { key: "made_by_hand", answer: "Jakkara, joka seisoo suorassa vinollakin lattialla." },
+      ],
     },
     photos: 2,
     afterwards: "nothing",
@@ -670,13 +750,21 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
     profile: {
       displayName: "Ritva",
       bio: "Eläkkeellä oleva kirjastonhoitaja, joka lukee kaiken minkä ehtii ja hoitaa palstaa Jyväskylässä. Etsin seuraa kävelyille ja konsertteihin.",
-      bioPreset: null,
       fields: {
         languages: ["fi", "en"],
         intent: "long_term",
         hobbies: ["reading", "gardening"],
+        education: "maisteri",
+        height: 161,
       },
-      prompts: [],
+      prompts: [
+        { key: "changed_mind", answer: "Äänikirjoista. Ne sopivat perunannostoon." },
+        {
+          key: "look_up_to",
+          answer: "Palstanaapurini, joka kaivaa perunansa itse yli yhdeksänkymppisenä.",
+        },
+        { key: "question_for_you", answer: "Minkä kirjan luit viimeksi kahdesti?" },
+      ],
     },
     photos: 0,
     afterwards: "nothing",

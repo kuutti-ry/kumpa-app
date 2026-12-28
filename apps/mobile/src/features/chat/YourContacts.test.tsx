@@ -366,14 +366,9 @@ describe("Ways to reach you", () => {
       fireEvent.press(screen.getAllByRole("button", { name: "Country code" })[0] as never);
     });
     expect(screen.getByText("Near Finland")).toBeTruthy();
-    await act(async () => {
-      fireEvent.changeText(screen.getByLabelText("Search by country or code"), "swe");
-    });
-    const sweden = screen.getByRole("radio", { name: "Sweden, +46" });
-    expect(screen.queryByRole("radio", { name: "Norway, +47" })).toBeNull();
     noProblems();
     await act(async () => {
-      fireEvent.press(sweden);
+      fireEvent.press(screen.getByRole("radio", { name: "Sweden, +46" }));
     });
     expect(screen.queryByText("Near Finland")).toBeNull();
     expect(writes()).toEqual([]);
@@ -381,7 +376,7 @@ describe("Ways to reach you", () => {
     expect(writes().map((call) => call.body)).toEqual([{ value: "+46701234567" }]);
   });
 
-  it("lists Finland and its neighbours first, the chosen one ticked, and says when a search finds none", async () => {
+  it("lists Finland and its neighbours first, then every country by its name, the chosen one ticked, with nothing to type in", async () => {
     contactsApi();
     await show();
     await act(async () => {
@@ -389,7 +384,8 @@ describe("Ways to reach you", () => {
     });
     const near = ["Finland, +358", "Sweden, +46", "Estonia, +372", "Norway, +47"];
     const radios = screen.getAllByRole("radio").map((node) => node.props.accessibilityLabel);
-    expect(radios.slice(0, 4)).toEqual(near);
+    expect(radios.slice(0, 5)).toEqual([...near, "Afghanistan, +93"]);
+    expect(screen.getByText("All countries")).toBeTruthy();
     expect(
       screen.getAllByRole("radio", { name: "Finland, +358" })[0]?.props.accessibilityState,
     ).toMatchObject({
@@ -404,14 +400,15 @@ describe("Ways to reach you", () => {
       return mark.queryAll((node) => node.type === "RNSVGCircle").length;
     };
     expect([circles("Finland, +358"), circles("Sweden, +46")]).toEqual([2, 1]);
-    await act(async () => {
-      fireEvent.changeText(screen.getByLabelText("Search by country or code"), "zzz");
-    });
-    expect(screen.getByText("No country matches.")).toBeTruthy();
+    // No list has a search (the maintainer, 28/12/2026).
+    expect(screen.queryByLabelText(/search/i)).toBeNull();
     await act(async () => {
       fireEvent.press(button("Close"));
     });
-    expect(screen.queryByLabelText("Search by country or code")).toBeNull();
+    expect(screen.queryByText("Near Finland")).toBeNull();
+    expect(
+      screen.getAllByRole("button", { name: "Country code" })[0]?.props.accessibilityValue,
+    ).toEqual({ text: "Finland, +358" });
   });
 
   it("takes nothing away when a kept one is emptied and left: it comes back, and Remove is the way", async () => {

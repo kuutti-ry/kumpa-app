@@ -5,12 +5,13 @@ import { Platform } from "react-native";
 /**
  * Small, non-secret settings that survive a restart: the language override
  * (#13), the theme and the high-contrast choice (#143), the photo tips said
- * for the current main photo (#297), the photo descriptions setting and
+ * for the current first photo (#297), the photo descriptions setting and
  * whether its one-time hint was seen (#296; both stay on the device, never
  * sent anywhere, since whether a person uses a screen reader is theirs
  * alone), the versions of the terms and the privacy summary this phone
  * recorded after a bank login and whether the app's lock was offered here
- * (#418), whether the offer to finish the profile was shown here (#681),
+ * (#418), the order this phone shows the questions of the profile in and how
+ * far the person has gone through it (#891),
  * whether the home screen's offer of notifications was answered here (#102,
  * ADR-055 §9), which of Settings' rows were left open (#511),
  * a friend's invitation code that came by a link or with the install, until
@@ -30,7 +31,7 @@ export type PreferenceKey =
   | "photoDescriptionsHintSeen"
   | "decisionButtons"
   | "agreedVersions"
-  | "profileOffered"
+  | "promptDeck"
   | "lockOffered"
   | "pushAsked"
   | "settingsOpen"

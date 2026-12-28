@@ -10,7 +10,6 @@ import {
   saveWaitingAnswers,
   takeArrival,
   takeHeldPhotos,
-  takeSavedHome,
 } from "./save-held";
 
 const TERMS = String(CONSENT_VERSIONS.terms);
@@ -58,7 +57,6 @@ const refused = (code = "internal_error", status = 500) =>
 type Document = {
   displayName: string;
   bio: string | null;
-  bioPreset: string | null;
   fields: Record<string, unknown>;
   prompts: { key: string; answer: string }[];
   hiddenFields: string[];
@@ -66,7 +64,6 @@ type Document = {
 const EMPTY: Document = {
   displayName: "",
   bio: null,
-  bioPreset: null,
   fields: {},
   prompts: [],
   hiddenFields: [],
@@ -206,7 +203,6 @@ beforeEach(async () => {
   // What the module keeps between the save and onboarding: each test starts with none.
   globalThis.fetch = jest.fn() as unknown as typeof fetch;
   await saveHeldAnswers(null);
-  takeSavedHome();
   takeArrival();
   files.clear();
 });
@@ -242,7 +238,6 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
     expect(sent(calls, "PUT /profile")).toEqual({
       displayName: "Aino",
       bio: "I bake.",
-      bioPreset: null,
       fields: { ...CHOICES, ...SENSITIVE },
       prompts: [{ key: "sunday", answer: "Rye bread" }],
       hiddenFields: ["height"],
@@ -250,9 +245,13 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
     // The digits go in the home's body alone.
     expect(sent(calls, "PUT /account/home")).toEqual({ postalCode: "00530" });
     expect(calls.filter((call) => JSON.stringify(call).includes("00530"))).toHaveLength(1);
-    // What the card shows of the home, for onboarding to show once.
-    expect(takeSavedHome()).toEqual(KALLIO);
-    expect(takeSavedHome()).toBeNull();
+  });
+
+  // Asked where the code is, before the bank (the maintainer, 28/12/2026).
+  it("saves with the home that the card is to name its area, chosen before the bank", async () => {
+    const calls = serve();
+    await saveHeldAnswers({ ...ALL, showArea: true });
+    expect(sent(calls, "PUT /account/home")).toEqual({ postalCode: "00530", showArea: true });
   });
 
   it("keeps the photos for onboarding to upload, and says the answers came from the phone, each once", async () => {
@@ -294,12 +293,6 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
     await saveWaitingAnswers();
     expect(answersWaiting()).toBe(false);
     expect(takeHeldPhotos()).toEqual(PHOTOS);
-  });
-
-  it("saves a ready line in the place of one's own words", async () => {
-    const calls = serve();
-    await saveHeldAnswers({ ...ALL, bio: undefined, bioPreset: "photos_speak" });
-    expect(sent(calls, "PUT /profile")).toMatchObject({ bio: null, bioPreset: "photos_speak" });
   });
 
   it("saves the word after a non-binary gender with the gender, and left off the card as it was", async () => {
@@ -362,7 +355,6 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
         fields: { ...THEIRS.fields, occupationTitle: "Baker" },
         hiddenFields: ["occupationTitle"],
       });
-      expect(takeSavedHome()).toBeNull();
     });
 
     // Each one alone: the account has this one and nothing else.
@@ -409,15 +401,6 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
           }),
       ],
       [
-        "a ready line",
-        { profile: { bioPreset: "photos_speak" } },
-        (calls) =>
-          expect(sent(calls, "PUT /profile")).toMatchObject({
-            bio: null,
-            bioPreset: "photos_speak",
-          }),
-      ],
-      [
         "an answered question",
         { profile: { prompts: [{ key: "ask_me", answer: "Boats" }] } },
         (calls) =>
@@ -459,7 +442,6 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
     it.each([
       ["a name", { name: "Aino" }, { displayName: "Aino" }],
       ["words", { bio: "I bake." }, { bio: "I bake." }],
-      ["a ready line", { bioPreset: "photos_speak" }, { bioPreset: "photos_speak" }],
       ["questions", { prompts: ALL.prompts }, { prompts: ALL.prompts }],
       ["an answer", { fields: { height: 172 } }, { fields: { height: 172 } }],
     ])("writes the profile for %s alone", async (_, held, saved) => {
@@ -560,7 +542,7 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       );
       await expect(saveHeldAnswers(ALL)).resolves.toBeUndefined();
       expect(lines(calls).filter((line) => line === "PUT /profile")).toHaveLength(2);
-      expect(takeSavedHome()).toEqual(KALLIO);
+      expect(lines(calls)).toContain("PUT /account/home");
     });
 
     it("does not try again without the words for any other refusal", async () => {
@@ -570,30 +552,27 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
     });
   });
 
-  it.each(["PUT /account/gender", "PUT /preferences", "GET /profile", "PUT /profile"])(
-    "goes on past %s when it fails, leaving it to onboarding",
-    async (failing) => {
-      const calls = serve({}, (line) => line === failing);
-      await saveHeldAnswers(ALL);
-      const all = [
-        "GET /onboarding",
-        "PUT /account/gender",
-        "POST /consents special_category",
-        "PUT /preferences",
-        "GET /profile",
-        "PUT /profile",
-        "PUT /account/home",
-      ];
-      expect(lines(calls)).toEqual(
-        failing === "GET /profile" ? all.filter((line) => line !== "PUT /profile") : all,
-      );
-    },
-  );
-
-  it("keeps no home to show when the home's save fails", async () => {
-    serve({}, (line) => line === "PUT /account/home");
-    await saveHeldAnswers(ALL);
-    expect(takeSavedHome()).toBeNull();
+  it.each([
+    "PUT /account/gender",
+    "PUT /preferences",
+    "GET /profile",
+    "PUT /profile",
+    "PUT /account/home",
+  ])("goes on past %s when it fails, leaving it to onboarding", async (failing) => {
+    const calls = serve({}, (line) => line === failing);
+    await expect(saveHeldAnswers(ALL)).resolves.toBeUndefined();
+    const all = [
+      "GET /onboarding",
+      "PUT /account/gender",
+      "POST /consents special_category",
+      "PUT /preferences",
+      "GET /profile",
+      "PUT /profile",
+      "PUT /account/home",
+    ];
+    expect(lines(calls)).toEqual(
+      failing === "GET /profile" ? all.filter((line) => line !== "PUT /profile") : all,
+    );
   });
 
   describe("before the terms are the account's", () => {
@@ -609,15 +588,13 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
         const calls = serve(account);
         await saveHeldAnswers(ALL);
         expect(lines(calls)).toEqual(["GET /onboarding"]);
-        expect(takeSavedHome()).toBeNull();
 
         const after = serve();
-        // The home it set comes with it, for the step of what the card shows.
-        expect(await saveWaitingAnswers()).toEqual(KALLIO);
+        await saveWaitingAnswers();
         expect(lines(after)).toContain("PUT /profile");
-        expect(takeSavedHome()).toBeNull();
+        expect(lines(after)).toContain("PUT /account/home");
         const count = after.length;
-        expect(await saveWaitingAnswers()).toBeNull();
+        await saveWaitingAnswers();
         expect(after).toHaveLength(count);
       },
     );
@@ -640,16 +617,9 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
     expect(takeArrival()).toBe(false);
   });
 
-  // Onboarding can open before the next sign-in has saved anything of its own (#880).
-  it("keeps the home saved for the person who signed in, never for whoever does after them", async () => {
-    serve();
-    await saveHeldAnswers(ALL);
-    await saveSession(sessionOf("b"));
-    expect(takeSavedHome()).toBeNull();
-  });
-
-  // The same for what waits in memory for onboarding: the photos to upload, the
-  // answers the terms held back, and that the sign-in brought any (#880, #863).
+  // What waits in memory for onboarding, which can open before the next sign-in
+  // has saved anything of its own: the photos to upload, the answers the terms
+  // held back, and that the sign-in brought any (#880, #863).
   describe.each<[string, () => Promise<void>]>([
     ["somebody else has signed in", () => saveSession(sessionOf("b"))],
     ["the person has signed out", () => clearSession()],
@@ -691,7 +661,6 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       globalThis.fetch = fetchMock as unknown as typeof fetch;
       await expect(saveHeldAnswers(ALL)).resolves.toBeUndefined();
       expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(takeSavedHome()).toBeNull();
       const calls = serve();
       await saveWaitingAnswers();
       expect(lines(calls)).toContain("PUT /profile");
@@ -726,8 +695,6 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
           go();
           await expect(saving).resolves.toBeUndefined();
           expect(lines(calls)).toEqual(sent);
-          // Nor is one person's home shown to the next.
-          expect(takeSavedHome()).toBeNull();
         },
       );
 
@@ -760,7 +727,7 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       });
     });
 
-    it("leaves the home the next person saved meanwhile, for onboarding to show", async () => {
+    it("leaves the home the next person saved meanwhile as they saved it", async () => {
       const calls = serve();
       const go = holdTheAnswerTo("POST /consents special_category");
       const first = saveHeldAnswers(ALL);
@@ -771,10 +738,9 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       await first;
       // Asked for once only: a second save would have put the first person's home over it.
       expect(lines(calls).filter((line) => line === "PUT /account/home")).toHaveLength(1);
-      expect(takeSavedHome()).toEqual(KALLIO);
     });
 
-    it("takes nothing of the home the next person saved, when its own wait ends after their sign-in", async () => {
+    it("sends nothing of the first person's when their own wait ends after the next sign-in", async () => {
       serve({ terms: null });
       await saveHeldAnswers(ALL);
       // Onboarding's welcome step, the terms in by now, waits for the account's status.
@@ -783,12 +749,11 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       const late = saveWaitingAnswers();
       await waitFor(() => expect(lines(calls)).toEqual(["GET /onboarding"]));
       await saveSession(sessionOf("b"));
-      serve();
+      const theirs = serve();
       await saveHeldAnswers({ at: NOW, postalCode: "00530" });
       go();
-      expect(await late).toBeNull();
-      // Theirs still waits for their own onboarding.
-      expect(takeSavedHome()).toEqual(KALLIO);
+      await late;
+      expect(lines(theirs)).toEqual(["GET /onboarding", "PUT /account/home"]);
     });
 
     it("leaves what the next person brought from the phone, for their onboarding", async () => {

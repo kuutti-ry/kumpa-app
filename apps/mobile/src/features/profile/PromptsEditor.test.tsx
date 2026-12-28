@@ -1,87 +1,228 @@
-import { PROMPT_KEYS, PROMPTS_MAX, type PromptAnswer } from "@kuutti/schema";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { PROMPT_KEYS, type PromptAnswer, type PromptKey } from "@kuutti/schema";
+import { act, fireEvent, screen } from "@testing-library/react-native";
 import { useState } from "react";
-import { noProblems } from "@/test/a11y";
+import { AccessibilityInfo, Text } from "react-native";
+import { readPreference, writePreference } from "@/lib/preferences";
+import { type HostNode, nameOf, noProblems } from "@/test/a11y";
 import { renderWithTheme } from "@/test/render";
-import { PromptChoices, PromptsEditor } from "./PromptsEditor";
+import { usePrompts } from "./PromptsEditor";
 
-// The prompts (#47, ADR-009 §4): the picked ones with their text and a way to
-// remove each, the way to the rest while fewer than three are taken, and the
-// rest, a page of their own.
+// The questions a person answers (#891; #47, ADR-009 §4): the list, ten of the
+// hundred at a time with a button for ten others, and a card for each picked:
+// three stay, and six are the most.
+
+jest.mock("@/lib/preferences", () => ({
+  ...jest.requireActual("@/lib/preferences"),
+  readPreference: jest.fn(),
+  writePreference: jest.fn(async () => undefined),
+}));
+
+/** The questions in the list's own order: what a screen shows can be named. */
+const DECK = { order: PROMPT_KEYS.map((_, place) => place), at: 0 };
+const kept = (deck: { order: readonly number[]; at: number } | null) =>
+  jest.mocked(readPreference).mockResolvedValue(deck && JSON.stringify(deck));
 
 let prompts: PromptAnswer[] = [];
-const onAdd = jest.fn();
-beforeEach(() => onAdd.mockReset());
-function Harness({ initial }: { initial: PromptAnswer[] }) {
-  const [draft, setDraft] = useState({ prompts: initial });
-  prompts = draft.prompts;
-  return <PromptsEditor draft={draft} update={(patch) => setDraft(patch)} onAdd={onAdd} />;
+/** A page as the walk, onboarding and the profile draw it: the list with its corner, or the cards. */
+function Page({ initial }: { initial: PromptAnswer[] }) {
+  const [draft, setDraft] = useState(initial);
+  prompts = draft;
+  const { open, over, title, close, at, corner, choices, cards } = usePrompts(draft, setDraft);
+  return (
+    <>
+      <Text testID="page">{JSON.stringify({ open, over, title, at })}</Text>
+      <Text onPress={close}>Back</Text>
+      {open && corner}
+      {open ? choices : cards}
+    </>
+  );
 }
-const show = (initial: PromptAnswer[] = []) => renderWithTheme(<Harness initial={initial} />);
+const show = async (initial: PromptAnswer[] = []) => {
+  const page = await renderWithTheme(<Page initial={initial} />);
+  // The kept order is read in a moment.
+  await act(async () => undefined);
+  return page;
+};
+const page = () => JSON.parse(String(screen.getByTestId("page").props.children));
+const answered = (...keys: PromptKey[]): PromptAnswer[] =>
+  keys.map((key) => ({ key, answer: `About ${key}` }));
 
-describe("PromptsEditor", () => {
-  it("has the way to the questions alone while none is taken, and picks none by itself", async () => {
+/** The first questions of the list, in its words. */
+const FIRST = [
+  "sunday",
+  "proud_of",
+  "argue_about",
+  "unpopular_opinion",
+  "teach_me",
+  "first_date",
+  "never_again",
+  "overrated",
+  "hidden_talent",
+  "last_laugh",
+] as const satisfies readonly PromptKey[];
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const questions = () =>
+  screen
+    .getAllByRole("button")
+    .map((node) => nameOf(node as unknown as HostNode))
+    .filter((name) => name !== "Show other questions");
+
+beforeEach(() => {
+  kept(DECK);
+  jest.mocked(writePreference).mockClear();
+});
+
+describe("the list of questions", () => {
+  it("is the page itself while none is picked, with nothing to go back to", async () => {
     await show();
-    // No heading of its own: the screen's names the prompts (#239).
-    expect(screen.queryByText("Questions")).toBeNull();
-    expect(screen.getAllByRole("button")).toHaveLength(1);
-    noProblems();
-    await fireEvent.press(screen.getByRole("button", { name: "Add a question" }));
-    expect(onAdd).toHaveBeenCalledTimes(1);
+    expect(page()).toMatchObject({ open: true, over: false, title: "Add a question", at: 0 });
+    expect(questions()).toHaveLength(10);
     expect(prompts).toEqual([]);
-  });
-
-  it("writes the answer to its own prompt only", async () => {
-    await show([
-      { key: "sunday", answer: "" },
-      { key: "hidden_talent", answer: "Whistling." },
-    ]);
-    const answer = screen.getByLabelText("Your answer to: My ideal Sunday");
-    expect(answer.props.placeholder).toBe("Your answer");
-    await fireEvent.changeText(answer, "A long breakfast.");
-    expect(prompts).toEqual([
-      { key: "sunday", answer: "A long breakfast." },
-      { key: "hidden_talent", answer: "Whistling." },
-    ]);
     noProblems();
   });
 
-  it("removes a prompt with its answer", async () => {
-    await show([
-      { key: "sunday", answer: "A long breakfast." },
-      { key: "hidden_talent", answer: "Whistling." },
-    ]);
-    await fireEvent.press(
-      screen.getByRole("button", { name: "Remove the question: My hidden talent" }),
-    );
-    expect(prompts).toEqual([{ key: "sunday", answer: "A long breakfast." }]);
-    expect(screen.queryByLabelText("Your answer to: My hidden talent")).toBeNull();
+  it("shows ten others at a press of its corner, says so, and remembers how far it went", async () => {
+    const said = jest.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions").mockClear();
+    await show();
+    const first = questions();
+    await fireEvent.press(button("Show other questions"));
+    const second = questions();
+    expect(second).toHaveLength(10);
+    expect(second.filter((one) => first.includes(one))).toEqual([]);
+    expect(page().at).toBe(10);
+    expect(said.mock.calls).toEqual([["Other questions", { queue: true }]]);
+    expect(writePreference).toHaveBeenCalledTimes(1);
+    expect(writePreference).toHaveBeenCalledWith("promptDeck", JSON.stringify({ ...DECK, at: 10 }));
   });
 
-  it("offers nothing more to pick once three are taken", async () => {
-    const three = PROMPT_KEYS.slice(0, PROMPTS_MAX).map((key) => ({ key, answer: "x" }));
-    await show(three);
-    expect(screen.queryByText("Add a question")).toBeNull();
-    expect(screen.getAllByRole("button", { name: /^Remove the question/ })).toHaveLength(
-      PROMPTS_MAX,
-    );
+  it("goes on where this phone left it, in its order", async () => {
+    kept({ ...DECK, at: 90 });
+    await show();
+    expect(page().at).toBe(90);
+    const last = questions();
+    await fireEvent.press(button("Show other questions"));
+    // After the hundredth it begins again.
+    expect(page().at).toBe(0);
+    expect(questions().filter((one) => last.includes(one))).toEqual([]);
+  });
+
+  it("shuffles once on a phone that kept no order, and keeps it", async () => {
+    kept(null);
+    await show();
+    expect(questions()).toHaveLength(10);
+    expect(writePreference).toHaveBeenCalledTimes(1);
+    const [name, raw] = jest.mocked(writePreference).mock.calls[0] ?? [];
+    expect(name).toBe("promptDeck");
+    const { order, at } = JSON.parse(String(raw));
+    expect(at).toBe(0);
+    expect([...order].sort((a: number, b: number) => a - b)).toEqual(DECK.order);
+  });
+
+  it("offers nothing to press until the kept order is read", async () => {
+    jest.mocked(readPreference).mockReturnValue(new Promise(() => undefined));
+    await show();
+    expect(questions()).toEqual([]);
+    expect(button("Show other questions").props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
+    await fireEvent.press(button("Show other questions"));
+    expect(writePreference).not.toHaveBeenCalled();
+  });
+
+  it("does nothing with an order that comes after the page has gone", async () => {
+    let arrive: (raw: string | null) => void = () => undefined;
+    jest.mocked(readPreference).mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+    const { unmount } = await show();
+    await unmount();
+    await act(async () => arrive(null));
+    expect(writePreference).not.toHaveBeenCalled();
   });
 });
 
-describe("PromptChoices", () => {
-  it("lists every question not taken yet, and picks the one pressed", async () => {
-    const onPick = jest.fn();
-    await renderWithTheme(
-      <PromptChoices
-        draft={{ prompts: [{ key: "hidden_talent", answer: "Whistling." }] }}
-        onPick={onPick}
-      />,
-    );
-    expect(screen.getAllByRole("button")).toHaveLength(PROMPT_KEYS.length - 1);
-    expect(screen.queryByRole("button", { name: "My hidden talent" })).toBeNull();
+describe("picking a question", () => {
+  it("opens its card with the keyboard in its field, once", async () => {
+    await show();
+    const [first = ""] = questions();
+    await fireEvent.press(button(first));
+    expect(prompts).toEqual([{ key: "sunday", answer: "" }]);
+    expect(page()).toMatchObject({ open: false, over: false });
+    const field = screen.getByLabelText("Your answer to: My ideal Sunday");
+    expect(field.props.placeholder).toBe("Your answer");
+    expect(field.props.autoFocus).toBe(true);
+    await fireEvent(field, "focus");
+    expect(screen.getByLabelText("Your answer to: My ideal Sunday").props.autoFocus).toBe(false);
     noProblems();
-    await fireEvent.press(screen.getByRole("button", { name: "My ideal Sunday" }));
-    expect(onPick).toHaveBeenCalledTimes(1);
-    expect(onPick).toHaveBeenCalledWith("sunday");
+  });
+
+  it("leaves the keyboard down for a question already there", async () => {
+    await show(answered("sunday"));
+    expect(screen.getByLabelText("Your answer to: My ideal Sunday").props.autoFocus).toBe(false);
+  });
+
+  it("adds a second from the list over the cards, without those picked, and goes back without one", async () => {
+    await show(answered("sunday"));
+    await fireEvent.press(button("Add a question"));
+    expect(page()).toMatchObject({ open: true, over: true, title: "Add a question" });
+    expect(questions()).not.toContain("My ideal Sunday");
+    expect(questions()).toHaveLength(10);
+    await fireEvent.press(screen.getByText("Back"));
+    expect(page()).toMatchObject({ open: false, over: false });
+    expect(prompts).toEqual(answered("sunday"));
+    await fireEvent.press(button("Add a question"));
+    await fireEvent.press(button("My hidden talent"));
+    expect(prompts).toEqual([...answered("sunday"), { key: "hidden_talent", answer: "" }]);
+  });
+
+  it("writes an answer to its own question only", async () => {
+    await show(answered("sunday", "hidden_talent"));
+    await fireEvent.changeText(
+      screen.getByLabelText("Your answer to: My ideal Sunday"),
+      "A long breakfast.",
+    );
+    expect(prompts).toEqual([
+      { key: "sunday", answer: "A long breakfast." },
+      ...answered("hidden_talent"),
+    ]);
+  });
+});
+
+describe("three to six answers (the maintainer, 28/12/2026)", () => {
+  it.each([1, 2, 3])(
+    "changes a question and takes none away while %i are picked",
+    async (count) => {
+      await show(answered(...FIRST.slice(0, count)));
+      expect(screen.queryByRole("button", { name: /^Remove the question/ })).toBeNull();
+      expect(screen.getAllByRole("button", { name: /^Change the question/ })).toHaveLength(count);
+      expect(button("Add a question")).toBeTruthy();
+    },
+  );
+
+  it("puts another question in the place of one, with the answer already written", async () => {
+    await show(answered("sunday", "teach_me", "first_date"));
+    await fireEvent.press(button("Change the question: My ideal Sunday"));
+    expect(page()).toMatchObject({ open: true, over: true, title: "Change question" });
+    await fireEvent.press(button("My hidden talent"));
+    expect(prompts).toEqual([
+      { key: "hidden_talent", answer: "About sunday" },
+      ...answered("teach_me", "first_date"),
+    ]);
+    expect(screen.getByLabelText("Your answer to: My hidden talent").props.autoFocus).toBe(true);
+  });
+
+  it("lets a fourth go, and then none", async () => {
+    await show(answered("sunday", "teach_me", "first_date", "hidden_talent"));
+    expect(screen.queryByRole("button", { name: /^Change the question/ })).toBeNull();
+    await fireEvent.press(button("Remove the question: My ideal Sunday"));
+    expect(prompts).toEqual(answered("teach_me", "first_date", "hidden_talent"));
+    expect(screen.queryByRole("button", { name: /^Remove the question/ })).toBeNull();
+  });
+
+  it("offers no seventh", async () => {
+    await show(answered(...FIRST.slice(0, 5)));
+    expect(button("Add a question")).toBeTruthy();
+    await show(answered(...FIRST.slice(0, 6)));
+    expect(screen.queryByRole("button", { name: "Add a question" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: /^Remove the question/ })).toHaveLength(6);
+    noProblems();
   });
 });

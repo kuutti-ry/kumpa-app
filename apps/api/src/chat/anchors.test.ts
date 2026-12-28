@@ -28,7 +28,14 @@ async function aAndB(db: Queryable): Promise<[ChatPerson, ChatPerson]> {
   if (!a || !b) throw new Error("cast not written");
   await db.query(
     "UPDATE profile SET display_name = 'Bertta', prompts = $2::jsonb WHERE account_id = $1",
-    [b.accountId, JSON.stringify([{ key: "sunday", answer: "Long walks by the sea." }])],
+    [
+      b.accountId,
+      JSON.stringify([
+        { key: "sunday", answer: "Long walks by the sea." },
+        { key: "forest", answer: "Chanterelles." },
+        { key: "boat_name", answer: "Almost There." },
+      ]),
+    ],
   );
   return [a, b];
 }

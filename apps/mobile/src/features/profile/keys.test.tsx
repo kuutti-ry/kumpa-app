@@ -19,7 +19,6 @@ import {
   guildWords,
   optionKey,
   placeName,
-  presetKey,
   promptKey,
   seeksKey,
   shownPlaceName,
@@ -40,7 +39,6 @@ describe("the profile's message keys", () => {
     expect(fieldLabelKey("height")).toBe("profile.field.height");
     expect(optionKey("intent", "long_term")).toBe("profile.option.intent.long_term");
     expect(promptKey("sunday")).toBe("profile.prompt.sunday");
-    expect(presetKey("photos_speak")).toBe("profile.bioPreset.photos_speak");
   });
 
   it("name the distance, which is no field of the registry, the same way (ADR-061 §7)", () => {
@@ -200,10 +198,19 @@ describe("completenessText", () => {
     const t = await english();
     expect(completenessText(t, "display_name")).toBe("A name on the card");
     expect(completenessText(t, "photos")).toBe("At least 2 approved photos");
+    expect(completenessText(t, "prompts")).toBe("At least 3 answered questions");
     expect(completenessText(t, "seeks")).toBe("Who you’re looking for");
     expect(completenessText(t, "age_window")).toBe("Your preferred age range");
     const texts = CompletenessItem.options.map((item) => completenessText(t, item));
     expect(new Set(texts).size).toBe(CompletenessItem.options.length);
+  });
+
+  it("says of photos enough for the card that they are in review, and of nothing else", async () => {
+    const t = await english();
+    expect(completenessText(t, "photos", true)).toBe("Your photos are in review");
+    for (const item of CompletenessItem.options.filter((each) => each !== "photos")) {
+      expect(completenessText(t, item, true)).toBe(completenessText(t, item));
+    }
   });
 
   // Nobody without these two reaches the list, so it points nowhere (#581).

@@ -42,7 +42,7 @@ name: Withdrawing the sensitive-answers consent asks whom one seeks again with t
     visible: "Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?"
     timeout: 15000
 # No step number after the bank (#681).
-- assertNotVisible: "Step \\d+ of \\d+|Vaihe \\d+ / \\d+|Steg \\d+ av \\d+"
+- assertNotVisible: ".+ \\d+ of \\d+|.+ \\d+ / \\d+|.+ \\d+ av \\d+"
 # A row chosen carries its tick in its name, so the words alone find one not chosen (README).
 - assertVisible: "Anyone|Ketä tahansa|Vem som helst"
 - tapOn: "Anyone|Ketä tahansa|Vem som helst"
@@ -79,14 +79,14 @@ name: Withdrawing the sensitive-answers consent asks whom one seeks again with t
 
 # Not the ages: the window stayed. The walk asked something, so in Kumpa's
 # look, which every phone starts in (#738), it ends on the celebration, and
-# home waits for its button. Then home: the gate's sentence, which the
-# profile's screen of the same title does not have.
+# home waits for its button. Then home: the gate's sentence, with Noa's photos
+# still in review, which the profile's screen of the same title does not have.
 - extendedWaitUntil:
     visible: "Profile ready!|Profiili valmis!|Profilen klar!"
     timeout: 15000
 - tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
-    visible: "Complete your profile before you start matching\\.|Seuranhaku avautuu valmiille profiileille\\. Sinun profiilistasi puuttuu vielä jotakin\\.|Din profil behöver vara klar för att du ska kunna matcha med andra\\. Något saknas ännu\\."
+    visible: "Your profile is finished\\. Your photos are in review\\.|Profiilisi on valmis\\. Kuvasi ovat tarkistuksessa\\.|Din profil är färdig\\. Dina foton granskas\\."
     timeout: 15000
 - assertNotVisible: "What age range\\?|Minkä ikäisiä\\?|Vilka åldrar\\?"
 - openLink: fi.kumpa://settings

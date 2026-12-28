@@ -688,6 +688,26 @@ describe("the list", () => {
     expect(await listOf(app, a)).toEqual([{ id, name: "Aino", age: 36, photo: null }]);
   });
 
+  test("The list shows no photo its owner hides, but the next one the person was shown (the maintainer, 28/12/2026)", async ({
+    ctx,
+  }) => {
+    const { app, who } = await scene(ctx, 2);
+    const [a, b] = [person(who, 0), person(who, 1)];
+    await starredYesterday(ctx.client, a, b);
+    const first = await cardShown(ctx.client, a.accountId, b.accountId, NOON);
+    // Behind the one between them, which the person was never shown.
+    const { rows } = await ctx.client.query<{ photo_id: string }>(
+      `WITH last AS (INSERT INTO photo (account_id, key, blurhash, width, height, state, position)
+                     VALUES ($1, 'k-last', 'LKO2?U%2Tw=w', 800, 1067, 'approved', 9) RETURNING id)
+       INSERT INTO card_shown (account_id, photo_id, at) SELECT $2, id, $3 FROM last RETURNING photo_id`,
+      [b.accountId, a.accountId, NOON],
+    );
+    const photos = async () => (await listOf(app, a)).map((one) => one.photo?.id);
+    expect(await photos()).toEqual([first]);
+    await ctx.client.query("UPDATE photo SET hidden = true WHERE id = $1", [first]);
+    expect(await photos()).toEqual([rows[0]?.photo_id]);
+  });
+
   test("An empty list is a list, and it holds nobody else's stars", async ({ ctx }) => {
     const { app, who } = await scene(ctx, 3);
     const [a, b, c] = [person(who, 0), person(who, 1), person(who, 2)];

@@ -23,7 +23,7 @@ import {
 /**
  * What of a card a like may name, as the card the queue builds for this viewer
  * would show it now (`cardParts` in the profile slice): the approved photos, the
- * answered prompts, whether it has a bio or a ready line, and its "you too" items.
+ * answered prompts, whether it has a bio, and its "you too" items.
  */
 export type CardParts = {
   photos: readonly CardPhoto[];
@@ -92,8 +92,8 @@ export function sameAnchor(a: LikeAnchor | null, b: LikeAnchor | null): boolean 
 
 /**
  * The part an anchor names on these parts of a card, as it stands, or null where
- * the card has no such part: a photo gone, a prompt no longer answered, a bio and
- * a ready line both cleared, or a "you too" item no longer both people's.
+ * the card has no such part: a photo gone or hidden, a prompt no longer answered,
+ * a bio cleared, or a "you too" item no longer both people's.
  */
 export function partOn(parts: CardParts | null, anchor: LikeAnchor | null): LikedPart | null {
   if (!parts || !anchor) return null;

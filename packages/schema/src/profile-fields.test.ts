@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GUILD_OPTIONS, UNIVERSITIES, UNIVERSITIES_SHOWN_FIRST } from "./guilds.ts";
+import { GUILD_OPTIONS, UNIVERSITIES } from "./guilds.ts";
 import {
   CARD_FIELD_KEYS,
   cardFields,
@@ -8,7 +8,9 @@ import {
   HOBBIES,
   HOBBY_GROUP_KEYS,
   HOBBY_GROUPS,
-  LANGUAGES_SHOWN_FIRST,
+  HOBBY_PART_KEYS,
+  HOBBY_PARTS,
+  hobbiesOf,
   LATER_COMPANIONS,
   LATER_FIELD_ORDER,
   PARTY_OPTIONS,
@@ -174,10 +176,9 @@ describe("the profile field registry (ADR-019)", () => {
     expect(LATER_FIELD_ORDER).not.toContain("nicotine");
   });
 
-  it("leads the languages with the national two and English, ten before the search, other last (#239)", () => {
-    const { options, shownFirst } = PROFILE_FIELDS.languages;
-    expect(shownFirst).toBe(LANGUAGES_SHOWN_FIRST);
-    expect(options.slice(0, LANGUAGES_SHOWN_FIRST)).toEqual([
+  it("leads the languages with the national two and English, then by speakers, other last (#239)", () => {
+    const { options } = PROFILE_FIELDS.languages;
+    expect(options.slice(0, 10)).toEqual([
       "fi",
       "sv",
       "en",
@@ -194,12 +195,14 @@ describe("the profile field registry (ADR-019)", () => {
     // Finland's own languages, which the count leaves out, after the counted ones (#616).
     expect(options.slice(-7, -1)).toEqual(["fse", "fss", "smn", "sms", "krl", "rmf"]);
     expect(options).toHaveLength(41);
-    for (const key of PROFILE_FIELD_KEYS) {
-      const spec = PROFILE_FIELDS[key];
-      // The schools lead with the capital area's ten (#863); every other list is shown whole.
-      if (spec.kind === "multi" && key !== "languages" && key !== "university")
-        expect(spec.shownFirst, key).toBeUndefined();
-    }
+  });
+
+  it("leads the lines of work with the ones most people are in, something else last (the maintainer, 28/12/2026)", () => {
+    const { options } = PROFILE_FIELDS.field;
+    expect(options.slice(0, 4)).toEqual(["health", "service", "trades", "business"]);
+    expect(options.at(-1)).toBe("other");
+    expect(options).toHaveLength(17);
+    expect(new Set(options).size).toBe(options.length);
   });
 
   it("gives a later screen's companions to one question of the walk each, and never a question of their own", () => {
@@ -228,7 +231,6 @@ describe("the profile field registry (ADR-019)", () => {
       expect(DEAL_BREAKER_FIELDS, key).not.toContain(key);
     }
     expect(PROFILE_FIELDS.university.options).toBe(UNIVERSITIES);
-    expect(PROFILE_FIELDS.university.shownFirst).toBe(UNIVERSITIES_SHOWN_FIRST);
     expect(PROFILE_FIELDS.guild.options).toBe(GUILD_OPTIONS);
   });
 
@@ -307,22 +309,22 @@ describe("the profile field registry (ADR-019)", () => {
 
   it("asks the fields of study and the lines of work as one list, and knows the work list no more (#863)", () => {
     expect(PROFILE_FIELDS.field.options).toEqual([
-      "tech",
-      "engineering",
-      "business",
-      "arts",
-      "science",
       "health",
-      "education",
-      "law",
-      "social",
-      "trades",
       "service",
-      "public_sector",
+      "trades",
+      "business",
+      "education",
+      "engineering",
       "transport",
+      "public_sector",
+      "tech",
+      "law",
       "agriculture",
       "media",
+      "arts",
       "sports",
+      "science",
+      "social",
       "other",
     ]);
     expect(PROFILE_FIELD_KEYS).not.toContain("occupation");
@@ -375,5 +377,11 @@ describe("the profile field registry (ADR-019)", () => {
     expect([...grouped, "other"].sort()).toEqual([...HOBBIES].sort());
     expect(Object.keys(HOBBY_GROUPS)).toEqual([...HOBBY_GROUP_KEYS]);
     expect(HOBBY_GROUP_KEYS).toHaveLength(12);
+    // Seven parts open one at a time (the maintainer, 28/12/2026): every group in one of them, once.
+    expect(HOBBY_PART_KEYS).toHaveLength(7);
+    expect(Object.values(HOBBY_PARTS).flat().sort()).toEqual([...HOBBY_GROUP_KEYS].sort());
+    expect(HOBBY_PART_KEYS.flatMap(hobbiesOf).sort()).toEqual([...grouped].sort());
+    expect(hobbiesOf("animals")).toEqual(HOBBY_GROUPS.animals);
+    expect(hobbiesOf("sports")).toEqual([...HOBBY_GROUPS.sports, ...HOBBY_GROUPS.wellbeing]);
   });
 });

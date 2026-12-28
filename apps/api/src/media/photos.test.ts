@@ -3,10 +3,12 @@ import { Photo, PhotoList } from "@kuutti/schema";
 import type { LimitFunction } from "p-limit";
 import { describe, expect } from "vitest";
 import { createApp } from "../app.ts";
-import { signedInAccount, withMatchingConfig } from "../test/account.ts";
+import { signedInAccount, signInAs, withMatchingConfig } from "../test/account.ts";
 import { errorCode } from "../test/answers.ts";
 import { captureLogger, type TestContext, test, testConfig } from "../test/harness.ts";
 import { fixtureJpeg, fixturePng, testMediaDeps } from "../test/media.ts";
+import { people } from "../test/people.ts";
+import { pidOf, waitsFor, watched, withTwoConnections } from "../test/races.ts";
 import { type MediaStore, memoryMediaStore } from "./store.ts";
 
 // The upload's failure paths (#48, TD-7): whatever fails between storing the
@@ -238,6 +240,47 @@ describe("the order of the photos", () => {
       [mine[1], 1],
     ]);
     expect(await list(b.headers)).toEqual([[theirs, 0]]);
+  });
+});
+
+describe("two photos hidden at once", () => {
+  test("the second waits for the first, and two stay in sight", async () => {
+    await withTwoConnections("kuutti-hide-two", async (pool, first, second) => {
+      const [id] = await people(pool, 1, { complete: true, photos: 3 });
+      if (!id) throw new Error("nobody written");
+      // From two phones: one session's own row, which every request writes, would
+      // make the second wait by itself and hide that nothing else does.
+      const [here, there] = [await signInAs(pool, id), await signInAs(pool, id)];
+      const { rows } = await pool.query<{ id: string }>(
+        "SELECT id FROM photo WHERE account_id = $1 ORDER BY position",
+        [id],
+      );
+      const appOn = async (db: Queryable) => {
+        const { logger } = await captureLogger();
+        return createApp({ config: testConfig(), logger, db, media: testMediaDeps().deps });
+      };
+      const hide = (app: App, { headers }: typeof here, photoId: string | undefined) =>
+        app.request(`/photos/${photoId}/hidden`, {
+          method: "PUT",
+          headers: { ...headers, "content-type": "application/json" },
+          body: JSON.stringify({ hidden: true }),
+        });
+      const [firstPid, secondPid] = [await pidOf(first), await pidOf(second)];
+      await first.query("BEGIN");
+      await second.query("BEGIN");
+      expect((await hide(await appOn(first), here, rows[0]?.id)).status).toBe(200);
+      const racing = watched(Promise.resolve(hide(await appOn(second), there, rows[1]?.id)));
+      expect(await waitsFor(pool, secondPid, firstPid, racing.settled)).toBe(true);
+      await first.query("COMMIT");
+      const answer = await racing.outcome;
+      await second.query("COMMIT");
+      expect((answer as Response).status).toBe(409);
+      expect(await errorCode(answer as Response)).toBe("photo_not_hideable");
+      const inSight = await pool.query("SELECT 1 FROM photo WHERE account_id = $1 AND NOT hidden", [
+        id,
+      ]);
+      expect(inSight.rows).toHaveLength(2);
+    });
   });
 });
 

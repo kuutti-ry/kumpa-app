@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Kuutti API",
-    "version": "0.157.1",
+    "version": "0.158.0",
     "description": "Free, non-commercial dating app for Finland. Every account is verified through a Finnish bank. Source: AGPL-3.0 with App Store exception."
   },
   "components": {
@@ -578,9 +578,6 @@
             "nullable": true,
             "maxLength": 500
           },
-          "bioPreset": {
-            "$ref": "#/components/schemas/BioPreset"
-          },
           "fields": {
             "$ref": "#/components/schemas/ProfileFields"
           },
@@ -589,7 +586,7 @@
             "items": {
               "$ref": "#/components/schemas/PromptAnswer"
             },
-            "maxItems": 3
+            "maxItems": 6
           },
           "hiddenFields": {
             "type": "array",
@@ -625,21 +622,10 @@
         "required": [
           "displayName",
           "bio",
-          "bioPreset",
           "fields",
           "prompts",
           "specialCategoryConsent",
           "updatedAt"
-        ]
-      },
-      "BioPreset": {
-        "type": "string",
-        "nullable": true,
-        "enum": [
-          "lazy_nice_fellow",
-          "ask_me_instead",
-          "photos_speak",
-          null
         ]
       },
       "ProfileFields": {
@@ -909,22 +895,22 @@
             "items": {
               "type": "string",
               "enum": [
-                "tech",
-                "engineering",
-                "business",
-                "arts",
-                "science",
                 "health",
-                "education",
-                "law",
-                "social",
-                "trades",
                 "service",
-                "public_sector",
+                "trades",
+                "business",
+                "education",
+                "engineering",
                 "transport",
+                "public_sector",
+                "tech",
+                "law",
                 "agriculture",
                 "media",
+                "arts",
                 "sports",
+                "science",
+                "social",
                 "other"
               ]
             },
@@ -945,40 +931,40 @@
               "type": "string",
               "enum": [
                 "helsinki",
+                "tuni",
                 "aalto",
-                "hanken",
-                "uniarts",
                 "metropolia",
-                "haaga_helia",
-                "laurea",
-                "arcada",
-                "diak",
-                "humak",
+                "utu",
                 "uef",
                 "jyu",
-                "ulapland",
-                "lut",
                 "oulu",
-                "tuni",
-                "utu",
-                "uwasa",
-                "abo",
-                "centria",
-                "hamk",
-                "jamk",
-                "xamk",
-                "kamk",
-                "karelia",
-                "lab",
-                "lapin_amk",
-                "oamk",
-                "samk",
-                "savonia",
-                "seamk",
-                "tamk",
                 "turku_amk",
-                "vamk",
+                "xamk",
+                "tamk",
+                "laurea",
+                "lab",
+                "haaga_helia",
+                "hamk",
+                "oamk",
+                "savonia",
+                "jamk",
+                "lut",
+                "samk",
+                "uwasa",
+                "lapin_amk",
+                "seamk",
+                "abo",
                 "novia",
+                "karelia",
+                "ulapland",
+                "centria",
+                "vamk",
+                "kamk",
+                "diak",
+                "hanken",
+                "arcada",
+                "humak",
+                "uniarts",
                 "abroad"
               ]
             },
@@ -1282,7 +1268,95 @@
           "hidden_talent",
           "last_laugh",
           "three_things",
-          "ask_me"
+          "ask_me",
+          "mornings",
+          "bad_day",
+          "cancelled_plans",
+          "rainy_day",
+          "no_shame",
+          "odd_habit",
+          "fridge",
+          "late_snack",
+          "signature_dish",
+          "pizza",
+          "cook_for_you",
+          "best_lunch",
+          "ice_cream",
+          "midsummer",
+          "sauna_rules",
+          "november",
+          "first_snow",
+          "summer_day",
+          "forest",
+          "cabin",
+          "home_town",
+          "show_you",
+          "home_word",
+          "as_a_child",
+          "smell",
+          "at_school",
+          "summer_job",
+          "learned_late",
+          "family_story",
+          "childrens_show",
+          "style_mistake",
+          "karaoke",
+          "film_again",
+          "book",
+          "headphones",
+          "game",
+          "learning_now",
+          "year_off",
+          "rabbit_hole",
+          "fact",
+          "can_fix",
+          "friends_ask",
+          "collect",
+          "made_by_hand",
+          "leave_tomorrow",
+          "trip_went_wrong",
+          "never_travel_without",
+          "train_ride",
+          "look_up_to",
+          "friends_say",
+          "matters_most",
+          "advice",
+          "changed_mind",
+          "bravest",
+          "get_along",
+          "kindest",
+          "feel_at_home",
+          "moved_me",
+          "when_wrong",
+          "together",
+          "looking_for",
+          "good_sign",
+          "show_i_care",
+          "write_if",
+          "free_date",
+          "meet_again",
+          "fall_for",
+          "ordinary_tuesday",
+          "question_for_you",
+          "two_truths",
+          "convince_me",
+          "too_seriously",
+          "time_machine",
+          "dinner_with",
+          "boat_name",
+          "memoirs",
+          "laugh_now",
+          "favourite_word",
+          "joke",
+          "underrated",
+          "annoys_me",
+          "phone_away",
+          "houseplants",
+          "animal_in_my_life",
+          "shout_at_tv",
+          "ten_years",
+          "never_but",
+          "bus_seat"
         ]
       },
       "HiddenField": {
@@ -1360,7 +1434,12 @@
           "position": {
             "type": "integer",
             "minimum": 0,
-            "description": "0 is first in the owner's order; the main photo is the first approved one (ADR-009 §4)."
+            "description": "0 is first in the owner's order, which is the order others see them in."
+          },
+          "hidden": {
+            "type": "boolean",
+            "default": false,
+            "description": "The owner keeps an approved photo back: nobody else sees it, and it counts for nothing (PUT /photos/{id}/hidden). False when absent, so an app that is newer than its API still reads the answer."
           },
           "createdAt": {
             "type": "string",
@@ -3638,7 +3717,12 @@
           "position": {
             "type": "integer",
             "minimum": 0,
-            "description": "0 is first in the owner's order; the main photo is the first approved one (ADR-009 §4)."
+            "description": "0 is first in the owner's order, which is the order others see them in."
+          },
+          "hidden": {
+            "type": "boolean",
+            "default": false,
+            "description": "The owner keeps an approved photo back: nobody else sees it, and it counts for nothing (PUT /photos/{id}/hidden). False when absent, so an app that is newer than its API still reads the answer."
           },
           "createdAt": {
             "type": "string",
@@ -3824,6 +3908,18 @@
           "ask_me",
           null
         ]
+      },
+      "PhotoHiddenRequest": {
+        "type": "object",
+        "properties": {
+          "hidden": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hidden"
+        ],
+        "additionalProperties": false
       },
       "PhotoOrderRequest": {
         "type": "object",
@@ -4116,9 +4212,13 @@
         "type": "string",
         "enum": [
           "display_name",
-          "photos",
+          "height",
+          "education",
+          "languages",
           "seeks",
-          "age_window"
+          "age_window",
+          "photos",
+          "prompts"
         ]
       },
       "HomeSummary": {
@@ -4181,9 +4281,6 @@
             "minLength": 1,
             "maxLength": 500
           },
-          "bioPreset": {
-            "$ref": "#/components/schemas/BioPreset"
-          },
           "fields": {
             "$ref": "#/components/schemas/ProfileFields"
           },
@@ -4192,7 +4289,7 @@
             "items": {
               "$ref": "#/components/schemas/PromptAnswer"
             },
-            "maxItems": 3
+            "maxItems": 6
           },
           "hiddenFields": {
             "type": "array",
@@ -4205,7 +4302,6 @@
         "required": [
           "displayName",
           "bio",
-          "bioPreset",
           "fields",
           "prompts"
         ],
@@ -4286,15 +4382,12 @@
             "nullable": true,
             "maxLength": 500
           },
-          "bioPreset": {
-            "$ref": "#/components/schemas/BioPreset"
-          },
           "prompts": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PromptAnswer"
             },
-            "maxItems": 3
+            "maxItems": 6
           },
           "shared": {
             "type": "object",
@@ -4349,7 +4442,6 @@
           "photos",
           "fields",
           "bio",
-          "bioPreset",
           "prompts",
           "shared"
         ]
@@ -4464,7 +4556,7 @@
             "items": {
               "$ref": "#/components/schemas/OnboardingStep"
             },
-            "maxItems": 9
+            "maxItems": 13
           },
           "complete": {
             "type": "boolean"
@@ -4511,11 +4603,15 @@
         "enum": [
           "name",
           "gender",
+          "height",
+          "home",
+          "education",
+          "languages",
           "seeks",
           "age_window",
           "intent",
-          "home",
           "photos",
+          "prompts",
           "terms",
           "privacy"
         ]
@@ -6896,9 +6992,6 @@
                 "type": "string",
                 "nullable": true
               },
-              "bioPreset": {
-                "$ref": "#/components/schemas/BioPreset"
-              },
               "prompts": {
                 "type": "array",
                 "items": {
@@ -6913,7 +7006,6 @@
             "required": [
               "displayName",
               "bio",
-              "bioPreset",
               "prompts",
               "fields"
             ]
@@ -6996,6 +7088,9 @@
               "rejected"
             ]
           },
+          "hidden": {
+            "type": "boolean"
+          },
           "rejectionReason": {
             "type": "string",
             "nullable": true,
@@ -7012,6 +7107,7 @@
         "required": [
           "id",
           "state",
+          "hidden",
           "rejectionReason",
           "appealable",
           "uploadedAt"
@@ -9414,10 +9510,93 @@
         }
       }
     },
+    "/photos/{id}/hidden": {
+      "put": {
+        "summary": "Hide a photo, or show it again",
+        "description": "An approved photo its owner is unsure of: hidden, nobody else sees it, on a card, in a conversation or by a URL, and it counts for nothing. Two approved photos stay in sight, so hiding one below that is refused; showing one again always works.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/PhotoId"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoHiddenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The photos, with the advisory tips that apply to them now that the first photo others see may have changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated, session_expired or session_revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a photo of this account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "photo_not_hideable: not approved, or fewer than two others would stay in sight.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/photos/order": {
       "put": {
         "summary": "Set the order of the photos",
-        "description": "Every photo of the account exactly once, first to last. The main photo is the first approved one in this order (ADR-009 §4).",
+        "description": "Every photo of the account exactly once, first to last: the order others see them in (ADR-009 §4).",
         "security": [
           {
             "session": []
@@ -9435,7 +9614,7 @@
         },
         "responses": {
           "200": {
-            "description": "The photos in the new order, with the advisory tips that apply to them now that the main photo may have changed, highest priority first (the app shows one at a time), and the fish the fish tip names, or null.",
+            "description": "The photos in the new order, with the advisory tips that apply to them now that the first photo may have changed, highest priority first (the app shows one at a time), and the fish the fish tip names, or null.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11256,7 +11435,7 @@
     "/conversations": {
       "get": {
         "summary": "The caller's conversations",
-        "description": "Open conversations, then the archived and the closed ones, each newest first by the last message the caller may read, else by the opening. Each with the counterpart (name, age and the main photo's thumb, signed for fifteen minutes and logged as a fetch; or deleted), the last message's first characters and the unread count. With thumbs=false, no thumb is signed.",
+        "description": "Open conversations, then the archived and the closed ones, each newest first by the last message the caller may read, else by the opening. Each with the counterpart (name, age and the first photo's thumb, signed for fifteen minutes and logged as a fetch; or deleted), the last message's first characters and the unread count. With thumbs=false, no thumb is signed.",
         "security": [
           {
             "session": []
@@ -14383,7 +14562,7 @@
     "/queue/{day}/entries/{position}/decision": {
       "put": {
         "summary": "Like, pass or skip a card",
-        "description": "Recorded, or replacing the day's earlier decision on the card; the same decision again writes nothing. A day that has ended answers day_ended. A skip moves on, spends nothing and answers no like; the card returns another day. A like counts against the day's matching_config like_budget_balanced, a like back on a liked_you or fish card too; a pass or a skip never does. A new like or fish answers your_turn_limit with matching_config your_turn_limit conversations waiting on the caller, and not_found where either side's filters no longer let the two meet. A like of somebody whose like of the caller stands is a match: the answer names its conversation, and that like is final. A fish is a like with a mark, matching_config fish_budget of them in each fish_window_days counted from a Monday, the calendar week; on a liked_you or fish card it is a like. Past the fish's budget, a fish invitations earned the caller is used by itself, left out of the count after, and given back when the decision changes the same day. The answer's fishToSend, likesLeft and yourTurn are the queue's after this decision. A body with later: true asks the answer for later as well, where a skip left the person on the caller's Later list, null for any other decision; without it the answer has no such key, which is the answer an app built before the Later list reads. A like or a fish may name one part of the card (anchor): a photo on it, a prompt its person answered, the bio or its ready line, or one of its shared items, checked against the card built for that place as it stands; the same part again is the same decision, another part or none a revision, and a like that made a match keeps its part. The person liked reads it on the liker's card, and a match carries both parts to the conversation. A pass or a skip names none.",
+        "description": "Recorded, or replacing the day's earlier decision on the card; the same decision again writes nothing. A day that has ended answers day_ended. A skip moves on, spends nothing and answers no like; the card returns another day. A like counts against the day's matching_config like_budget_balanced, a like back on a liked_you or fish card too; a pass or a skip never does. A new like or fish answers your_turn_limit with matching_config your_turn_limit conversations waiting on the caller, and not_found where either side's filters no longer let the two meet. A like of somebody whose like of the caller stands is a match: the answer names its conversation, and that like is final. A fish is a like with a mark, matching_config fish_budget of them in each fish_window_days counted from a Monday, the calendar week; on a liked_you or fish card it is a like. Past the fish's budget, a fish invitations earned the caller is used by itself, left out of the count after, and given back when the decision changes the same day. The answer's fishToSend, likesLeft and yourTurn are the queue's after this decision. A body with later: true asks the answer for later as well, where a skip left the person on the caller's Later list, null for any other decision; without it the answer has no such key, which is the answer an app built before the Later list reads. A like or a fish may name one part of the card (anchor): a photo on it, a prompt its person answered, the bio, or one of its shared items, checked against the card built for that place as it stands; the same part again is the same decision, another part or none a revision, and a like that made a match keeps its part. The person liked reads it on the liker's card, and a match carries both parts to the conversation. A pass or a skip names none.",
         "security": [
           {
             "session": []
@@ -14735,7 +14914,7 @@
     "/stars": {
       "get": {
         "summary": "The people the caller saved for later",
-        "description": "Those who may be shown now, the latest star first and in no other order: both people's filters, the accounts' state and the inbox stop are asked on every read, and whoever does not pass is left out with no word why. Each with a name, an age and the main one of the photos the caller was shown, whose thumb is asked for as any photo's. It serves no card and signs no photo.",
+        "description": "Those who may be shown now, the latest star first and in no other order: both people's filters, the accounts' state and the inbox stop are asked on every read, and whoever does not pass is left out with no word why. Each with a name, an age and the first of the photos the caller was shown, whose thumb is asked for as any photo's. It serves no card and signs no photo.",
         "security": [
           {
             "session": []

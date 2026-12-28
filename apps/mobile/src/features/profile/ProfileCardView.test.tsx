@@ -42,7 +42,6 @@ const bare: ProfileCard = {
   photos: [],
   fields: {},
   bio: null,
-  bioPreset: null,
   prompts: [],
   shared: { hobbies: [], languages: [], university: [], guild: [] },
 };
@@ -198,16 +197,6 @@ describe("ProfileCardView", () => {
         screen.getByText("Kallio").props.className,
       );
     });
-  });
-
-  it("shows the bio the person wrote rather than a placeholder", async () => {
-    await renderWithTheme(
-      <ProfileCardView card={{ ...bare, bio: "Long walks.", bioPreset: "photos_speak" }} />,
-    );
-    expect(screen.getByText("Long walks.")).toBeTruthy();
-    expect(
-      screen.queryByText("My photos tell half the story. How about coffee for the rest?"),
-    ).toBeNull();
   });
 
   it("says a number in its unit, a choice in words, and each of several answers as a chip of its own", async () => {
@@ -418,7 +407,7 @@ describe("ProfileCardView", () => {
     await layOut();
     await settle();
     const signed = () => asked.filter((path) => path.startsWith("/photos/"));
-    // The main photo's card variant, and the other's once it came into sight.
+    // The first photo's card variant, and the other's once it came into sight.
     expect(signed()).toEqual([`/photos/${photoAt(1).id}/card`]);
     await scrollTo(2);
     expect(signed()).toEqual([`/photos/${photoAt(1).id}/card`, `/photos/${photoAt(2).id}/card`]);
@@ -675,25 +664,49 @@ describe("ProfileCardView", () => {
       ]);
     });
 
-    it("gives the bio when there is no prompt, or the ready line when there is no bio", async () => {
+    it("gives the bio when there is no prompt", async () => {
       await renderWithTheme(<ProfileCardView card={{ ...bare, bio: "Long walks." }} />);
       expect(texts(screen.toJSON())).toEqual(["Aino, 36", "Long walks."]);
-      await renderWithTheme(<ProfileCardView card={{ ...bare, bioPreset: "photos_speak" }} />);
-      expect(texts(screen.toJSON())).toEqual([
-        "Aino, 36",
-        "My photos tell half the story. How about coffee for the rest?",
-      ]);
     });
 
-    it("puts the ready line after the first prompt", async () => {
-      await renderWithTheme(
-        <ProfileCardView card={{ ...bare, bioPreset: "photos_speak", prompts: [sunday] }} />,
-      );
-      expect(texts(screen.toJSON())).toEqual([
+    // The most answers beside the fewest photos (#891; the maintainer, 28/12/2026).
+    it("keeps the two photos apart from six answers in the person's order, the bio after the first", async () => {
+      const six = [
+        sunday,
+        { key: "teach_me", answer: "To knit." },
+        { key: "first_date", answer: "You laugh at yourself." },
+        { key: "never_again", answer: "Ice swimming." },
+        { key: "ask_me", answer: "My bees." },
+        { key: "hidden_talent", answer: "Whistling." },
+      ] as const satisfies ProfileCard["prompts"];
+      const card = {
+        ...bare,
+        photos: [photoAt(1), photoAt(2)],
+        fields: { intent: "long_term" as const, hobbies: ["yoga" as const] },
+        bio: "Long walks.",
+        prompts: [...six],
+      };
+      await renderWithTheme(<ProfileCardView card={card} />);
+      expect(reading(card)).toEqual([
         "Aino, 36",
+        "[photo 1]",
+        "Something long-term",
+        "[photo 2]",
         "My ideal Sunday",
         "A long breakfast.",
-        "My photos tell half the story. How about coffee for the rest?",
+        "Long walks.",
+        "Teach me",
+        "To knit.",
+        "A good first date is",
+        "You laugh at yourself.",
+        "Never again",
+        "Ice swimming.",
+        "Ask me about",
+        "My bees.",
+        "My hidden talent",
+        "Whistling.",
+        "Hobbies",
+        "Yoga",
       ]);
     });
 
@@ -1050,12 +1063,6 @@ describe("ProfileCardView", () => {
       expect(texts(chip)).toEqual(["Yoga"]);
       // The check is drawn, and hidden: the chip is heard as selected.
       expect(within(chip).getByTestId("part-picked", { includeHiddenElements: true })).toBeTruthy();
-    });
-
-    it("names a ready line as the bio", async () => {
-      await renderWithTheme(<Picking card={{ ...full, bio: null, bioPreset: "photos_speak" }} />);
-      await tap("My photos tell half the story. How about coffee for the rest?");
-      expect(picks).toEqual([{ kind: "bio" }]);
     });
 
     it("has no bio to pick on a card without one", async () => {

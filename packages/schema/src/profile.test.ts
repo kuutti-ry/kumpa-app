@@ -3,12 +3,12 @@ import type { z } from "zod";
 import { GUILD_OPTIONS, UNIVERSITIES } from "./guilds.ts";
 import {
   BIO_MAX,
-  BIO_PRESETS,
-  bioOrPromptsComplete,
   CardPreviewResponse,
   Completeness,
   DISPLAY_NAME_MAX,
-  PROMPT_KEYS,
+  FIELDS_FOR_COMPLETENESS,
+  fieldAnswered,
+  PROMPTS_FOR_COMPLETENESS,
   PROMPTS_MAX,
   ProfileCard,
   ProfileDocument,
@@ -16,7 +16,8 @@ import {
   ProfileUpdate,
   PromptAnswer,
 } from "./profile.ts";
-import { CARD_FIELD_KEYS, PROFILE_FIELDS } from "./profile-fields.ts";
+import { CARD_FIELD_KEYS, PROFILE_FIELDS, type ProfileFields } from "./profile-fields.ts";
+import { PROMPT_KEYS } from "./prompts.ts";
 
 // The profile as written and the card as seen (#47, ADR-009): trimmed text at
 // its bounds, a bio or a placeholder, each prompt once, and a card that says
@@ -33,6 +34,17 @@ const codes = (schema: z.ZodType, input: unknown) =>
 
 const at = "2026-10-01T12:00:00.000Z";
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+describe("the questions", () => {
+  it("are a hundred, each once, today's twelve among them (#891)", () => {
+    expect(PROMPT_KEYS).toHaveLength(100);
+    expect(new Set(PROMPT_KEYS).size).toBe(100);
+    // What was answered before the hundred is still a question: the keys stay.
+    for (const key of ["sunday", "proud_of", "ask_me", "forest"] as const) {
+      expect(PROMPT_KEYS).toContain(key);
+    }
+  });
+});
 
 describe("a prompt answer", () => {
   it.each(PROMPT_KEYS)("answers the prompt %s", (key) => {
@@ -58,7 +70,6 @@ describe("a prompt answer", () => {
 const profile = {
   displayName: "Aino",
   bio: null,
-  bioPreset: null,
   fields: {},
   prompts: [],
 };
@@ -68,16 +79,10 @@ describe("the profile update", () => {
     expect(ProfileUpdate.parse(profile)).toEqual(profile);
   });
 
-  it("takes a bio, or a placeholder, each alone", () => {
+  it("takes a bio in the person's own words, trimmed, and no ready line in its place", () => {
     expect(ProfileUpdate.parse({ ...profile, bio: " hello " }).bio).toBe("hello");
-    for (const bioPreset of BIO_PRESETS) {
-      expect(ProfileUpdate.parse({ ...profile, bioPreset }).bioPreset).toBe(bioPreset);
-    }
-  });
-
-  it("refuses a bio and a placeholder together, said at the placeholder", () => {
-    expect(issues(ProfileUpdate, { ...profile, bio: "hello", bioPreset: "photos_speak" })).toEqual([
-      { code: "custom", path: "bioPreset", message: "a bio or a placeholder, not both" },
+    expect(codes(ProfileUpdate, { ...profile, bioPreset: "photos_speak" })).toEqual([
+      "unrecognized_keys",
     ]);
   });
 
@@ -91,27 +96,19 @@ describe("the profile update", () => {
     ]);
   });
 
-  it("says both refinements when both are broken", () => {
-    const both = {
-      ...profile,
-      bio: "hello",
-      bioPreset: "ask_me_instead",
-      prompts: [
-        { key: "overrated", answer: "a" },
-        { key: "overrated", answer: "b" },
-      ],
-    };
-    expect(issues(ProfileUpdate, both).map((issue) => issue.path)).toEqual([
-      "bioPreset",
-      "prompts",
+  it("takes six different prompts and refuses a seventh (#891)", () => {
+    const answers = (many: number) =>
+      PROMPT_KEYS.slice(0, many).map((key) => ({ key, answer: "x" }));
+    expect(PROMPTS_FOR_COMPLETENESS).toBe(3);
+    expect(PROMPTS_MAX).toBe(6);
+    for (const many of [1, 2, PROMPTS_FOR_COMPLETENESS, PROMPTS_MAX]) {
+      expect(ProfileUpdate.parse({ ...profile, prompts: answers(many) }).prompts).toHaveLength(
+        many,
+      );
+    }
+    expect(codes(ProfileUpdate, { ...profile, prompts: answers(PROMPTS_MAX + 1) })).toEqual([
+      "too_big",
     ]);
-  });
-
-  it("takes three different prompts and refuses a fourth", () => {
-    const three = PROMPT_KEYS.slice(0, PROMPTS_MAX).map((key) => ({ key, answer: "x" }));
-    expect(ProfileUpdate.parse({ ...profile, prompts: three }).prompts).toHaveLength(3);
-    const four = PROMPT_KEYS.slice(0, 4).map((key) => ({ key, answer: "x" }));
-    expect(codes(ProfileUpdate, { ...profile, prompts: four })).toEqual(["too_big"]);
   });
 
   it.each([
@@ -128,7 +125,6 @@ describe("the profile update", () => {
     ["an empty name", { displayName: "" }, "too_small"],
     ["a name of spaces", { displayName: "   " }, "too_small"],
     ["an empty bio instead of null", { bio: "  " }, "too_small"],
-    ["a placeholder outside the list", { bioPreset: "mysterious" }, "invalid_value"],
     ["a field outside the registry", { fields: { starSign: "leo" } }, "unrecognized_keys"],
     [
       "an option outside the field's list",
@@ -195,7 +191,6 @@ describe("the profile as its owner reads it back", () => {
   const document = {
     displayName: "Aino",
     bio: "hello",
-    bioPreset: null,
     fields: { smoking: "never" },
     prompts: [{ key: "sunday", answer: "sauna" }],
     hiddenFields: ["smoking"],
@@ -238,7 +233,7 @@ describe("the profile as its owner reads it back", () => {
   });
 
   it("refuses an unknown missing item", () => {
-    expect(codes(Completeness, { complete: false, missing: ["height"] })).toEqual([
+    expect(codes(Completeness, { complete: false, missing: ["shoe_size"] })).toEqual([
       "invalid_value",
     ]);
     expect(codes(Completeness, { complete: false, missing: Array(9).fill("photos") })).toEqual([
@@ -266,7 +261,6 @@ describe("the card another person sees", () => {
     ],
     fields: {},
     bio: null,
-    bioPreset: "photos_speak",
     prompts: [],
     shared: { hobbies: ["sauna"], languages: [], university: [], guild: [] },
   };
@@ -403,27 +397,20 @@ describe("the card another person sees", () => {
   });
 });
 
-describe("the words that count for completeness", () => {
-  const words = (bio: string | null, bioPreset: string | null = null, answeredPrompts = 0) =>
-    bioOrPromptsComplete({ bio, bioPreset, answeredPrompts });
+describe("the answers a card needs", () => {
+  const all: ProfileFields = { height: 170, education: "kandi", languages: ["fi"] };
 
-  it("takes a bio of the minimum length, measured after trimming", () => {
-    expect(words("x".repeat(50))).toBe(true);
-    expect(words("x".repeat(49))).toBe(false);
-    expect(words(`  ${"x".repeat(49)}  `)).toBe(false);
-    expect(words(`  ${"x".repeat(50)}  `)).toBe(true);
+  it("are the height, the education and a language (the maintainer, 28/12/2026)", () => {
+    expect(FIELDS_FOR_COMPLETENESS).toEqual(["height", "education", "languages"]);
+    for (const key of FIELDS_FOR_COMPLETENESS) {
+      expect(fieldAnswered(all, key), key).toBe(true);
+      expect(fieldAnswered({ ...all, [key]: undefined }, key), key).toBe(false);
+      expect(fieldAnswered({}, key), key).toBe(false);
+    }
   });
 
-  it("takes a ready line alone, or two answered prompts alone", () => {
-    expect(words(null, "lazy_nice_fellow")).toBe(true);
-    expect(words(null, null, 2)).toBe(true);
-    expect(words(null, null, 3)).toBe(true);
-  });
-
-  it("refuses nothing, an empty bio, and a short bio with one prompt", () => {
-    expect(words(null)).toBe(false);
-    expect(words("")).toBe(false);
-    expect(words("x".repeat(49), null, 1)).toBe(false);
+  it("an empty list of languages is no answer", () => {
+    expect(fieldAnswered({ ...all, languages: [] }, "languages")).toBe(false);
   });
 });
 
@@ -431,13 +418,12 @@ describe("the hidden fields of a profile (#515)", () => {
   const document = {
     displayName: "Aino",
     bio: null,
-    bioPreset: null,
     fields: {},
     prompts: [],
     specialCategoryConsent: null,
     updatedAt: "2026-10-31T10:00:00.000Z",
   };
-  const update = { displayName: "Aino", bio: null, bioPreset: null, fields: {}, prompts: [] };
+  const update = { displayName: "Aino", bio: null, fields: {}, prompts: [] };
 
   it("reads an answer without them as none hidden", () => {
     expect(ProfileDocument.parse(document).hiddenFields).toEqual([]);

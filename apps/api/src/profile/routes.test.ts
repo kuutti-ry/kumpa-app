@@ -2,10 +2,12 @@ import type { Queryable } from "@kuutti/db";
 import {
   CARD_FIELD_KEYS,
   CardPreviewResponse,
+  CompletenessItem,
   HOBBIES,
   PhotoList,
   PROFILE_FIELD_KEYS,
   PROFILE_FIELDS,
+  PROMPT_KEYS,
   ProfileResponse,
   type ProfileUpdate,
 } from "@kuutti/schema";
@@ -34,9 +36,10 @@ type App = Awaited<ReturnType<typeof appWith>>["app"];
 const update: ProfileUpdate = {
   displayName: "Aino",
   bio: null,
-  bioPreset: "lazy_nice_fellow",
   fields: {
     languages: ["fi", "en"],
+    height: 168,
+    education: "maisteri",
     intent: "long_term",
     smoking: "never",
     occupationTitle: "Architect",
@@ -44,8 +47,12 @@ const update: ProfileUpdate = {
   prompts: [
     { key: "sunday", answer: "A long breakfast and a longer walk." },
     { key: "hidden_talent", answer: "I can whistle with my mouth full." },
+    { key: "boat_name", answer: "Almost There." },
   ],
 };
+
+/** What the card carries of them: the education is a soft value and stays off it (ADR-019 §2). */
+const { education: _, ...onTheCard } = update.fields;
 
 const put = (app: App, headers: Record<string, string>, body: unknown) =>
   app.request("/profile", {
@@ -84,7 +91,7 @@ describe("profile routes", () => {
     expect(body.profile).toBeNull();
     expect(body.completeness).toEqual({
       complete: false,
-      missing: ["display_name", "photos", "seeks", "age_window"],
+      missing: [...CompletenessItem.options],
     });
   });
 
@@ -99,23 +106,23 @@ describe("profile routes", () => {
     expect(body.profile).toMatchObject({
       displayName: "Aino",
       bio: null,
-      bioPreset: "lazy_nice_fellow",
       fields: update.fields,
       prompts: update.prompts,
       specialCategoryConsent: null,
     });
     // Photos and onboarding are still missing.
-    expect(body.completeness.missing).toEqual(["photos", "seeks", "age_window"]);
-    const again = await put(app, a.headers, { ...update, displayName: "Aino V.", prompts: [] });
+    expect(body.completeness.missing).toEqual(["seeks", "age_window", "photos"]);
+    const again = await put(app, a.headers, { ...update, displayName: "Aino V.", fields: {} });
     const answered = ProfileResponse.parse(await again.json());
     expect(answered.profile?.displayName).toBe("Aino V.");
-    expect(answered.completeness.missing).toEqual(["photos", "seeks", "age_window"]);
-    // No words at all are missing nothing since #681 (option b): a card is shown without them.
-    const bare = await put(app, a.headers, { ...update, bioPreset: null, prompts: [] });
-    expect(ProfileResponse.parse(await bare.json()).completeness.missing).toEqual([
-      "photos",
+    // What a card needs of the profile, each missing once it is taken back (the maintainer, 28/12/2026).
+    expect(answered.completeness.missing).toEqual([
+      "height",
+      "education",
+      "languages",
       "seeks",
       "age_window",
+      "photos",
     ]);
     const { rows } = await ctx.client.query<{ n: string }>(
       "SELECT count(*) AS n FROM profile WHERE account_id = $1",
@@ -161,7 +168,8 @@ describe("profile routes", () => {
       { ...update, fields: { ...update.fields, politics: ["none_of_them", "kok"] } },
       { ...update, fields: { ...update.fields, nicotine: ["none", "snus"] } },
       { ...update, prompts: [update.prompts[0], update.prompts[0]] },
-      { ...update, bio: "Hello there", bioPreset: "photos_speak" },
+      // The ready lines left in December 2026: a bio is one's own words or none.
+      { ...update, bioPreset: "photos_speak" },
       { ...update, displayName: "" },
       { ...update, extra: true },
     ];
@@ -191,7 +199,7 @@ describe("profile routes", () => {
     // On the card as given; the education beside them is a soft value and stays off it.
     const preview = await app.request("/profile/card", { headers: a.headers });
     expect(CardPreviewResponse.parse(await preview.json()).card?.fields).toEqual({
-      ...update.fields,
+      ...onTheCard,
       university: fields.university,
       guild: fields.guild,
     });
@@ -259,13 +267,17 @@ describe("profile routes", () => {
       const preview = await app.request("/profile/card", { headers: a.headers });
       return CardPreviewResponse.parse(await preview.json()).card?.fields;
     };
-    expect(await cardWith(["university"])).toEqual({ ...update.fields, guild: fields.guild });
+    expect(await cardWith(["university"])).toEqual({ ...onTheCard, guild: fields.guild });
     expect(await cardWith(["guild"])).toEqual({
-      ...update.fields,
+      ...onTheCard,
       university: fields.university,
     });
-    expect(await cardWith(["university", "guild"])).toEqual(update.fields);
-    expect(await cardWith([])).toEqual({ ...fields });
+    expect(await cardWith(["university", "guild"])).toEqual(onTheCard);
+    expect(await cardWith([])).toEqual({
+      ...onTheCard,
+      university: fields.university,
+      guild: fields.guild,
+    });
   });
 
   test("PUT /profile takes a height from 90 to 260 cm, both ends included (#287)", async ({
@@ -280,12 +292,54 @@ describe("profile routes", () => {
     }
   });
 
+  const answers = (many: number) =>
+    PROMPT_KEYS.slice(0, many).map((key) => ({ key, answer: `Answer to ${key}.` }));
+
+  test("PUT /profile keeps three answered questions once they are there, and takes six at most (#891)", async ({
+    ctx,
+  }) => {
+    const { app } = await appWith(ctx);
+    const a = await signedInAccount(ctx.client);
+    const stored = async () =>
+      ProfileResponse.parse(
+        await (await app.request("/profile", { headers: a.headers })).json(),
+      ).profile?.prompts.map((prompt) => prompt.key);
+    // Up to three, in any order and back: a profile without them is only not shown.
+    for (const many of [0, 2, 1, 0]) {
+      const saved = await put(app, a.headers, { ...update, prompts: answers(many) });
+      expect(saved.status, String(many)).toBe(200);
+      expect(ProfileResponse.parse(await saved.json()).completeness.missing).toContain("prompts");
+    }
+    const three = await put(app, a.headers, { ...update, prompts: answers(3) });
+    expect(ProfileResponse.parse(await three.json()).completeness.missing).not.toContain("prompts");
+    for (const many of [2, 1, 0]) {
+      const refused = await put(app, a.headers, {
+        ...update,
+        displayName: "Another name",
+        prompts: answers(many),
+      });
+      expect(refused.status, String(many)).toBe(409);
+      expect(await errorCode(refused)).toBe("prompts_too_few");
+    }
+    // Nothing of a refused save stays, the name beside the questions neither.
+    expect(await stored()).toEqual(PROMPT_KEYS.slice(0, 3));
+    // Another question in one's place is no fewer, and there is room for six.
+    const swapped = await put(app, a.headers, { ...update, prompts: answers(4).slice(1) });
+    expect(swapped.status).toBe(200);
+    expect((await put(app, a.headers, { ...update, prompts: answers(6) })).status).toBe(200);
+    const seven = await put(app, a.headers, { ...update, prompts: answers(7) });
+    expect(seven.status).toBe(400);
+    expect(await errorCode(seven)).toBe("validation_failed");
+    expect(await stored()).toEqual(PROMPT_KEYS.slice(0, 6));
+    expect((await put(app, a.headers, { ...update, prompts: answers(3) })).status).toBe(200);
+  });
+
   test("PUT /profile refuses text that carries contact details", async ({ ctx }) => {
     const { app, logs } = await appWith(ctx);
     const a = await signedInAccount(ctx.client);
     for (const body of [
       { ...update, displayName: "@aino" },
-      { ...update, bio: "Write to aino@example.com please", bioPreset: null },
+      { ...update, bio: "Write to aino@example.com please" },
       { ...update, fields: { ...update.fields, occupationTitle: "Nokia, 040 1234567" } },
       { ...update, prompts: [{ key: "ask_me", answer: "Ask me on instagram" }] },
     ]) {
@@ -396,7 +450,7 @@ describe("profile routes", () => {
     });
     const preview = await app.request("/profile/card", { headers: a.headers });
     const card = CardPreviewResponse.parse(await preview.json()).card;
-    expect(card?.fields).toEqual(update.fields);
+    expect(card?.fields).toEqual(onTheCard);
     // The owner previews without what both answered: there is nobody on the other side.
     expect(card?.shared).toEqual({ hobbies: [], languages: [], university: [], guild: [] });
   });
@@ -428,7 +482,8 @@ describe("profile routes", () => {
     const preview = CardPreviewResponse.parse(
       await (await app.request("/profile/card", { headers: a.headers })).json(),
     );
-    expect(preview.card?.fields).toEqual(update.fields);
+    const { height: __, ...without } = onTheCard;
+    expect(preview.card?.fields).toEqual(without);
     expect(preview.completeness).toEqual(
       CardPreviewResponse.parse(await before.json()).completeness,
     );
@@ -543,7 +598,6 @@ describe("profile routes", () => {
       "accountId",
       "age",
       "bio",
-      "bioPreset",
       "displayName",
       "fields",
       "gender",
@@ -624,12 +678,11 @@ describe("profile routes", () => {
       accountId: a.accountId,
       displayName: "Aino",
       age: { years, verifiedByBank: true },
-      bioPreset: "lazy_nice_fellow",
-      fields: update.fields,
+      fields: onTheCard,
     });
     expect(body.card?.photos.map((p) => p.id)).toEqual([approved]);
     expect(body.card?.place).toBeNull();
-    expect(body.completeness.missing).toEqual(["photos", "seeks", "age_window"]);
+    expect(body.completeness.missing).toEqual(["seeks", "age_window", "photos"]);
     // The pending upload becomes the second approved photo: enough for
     // completeness on photos; the tip for one more is on GET /photos (#287).
     await ctx.client.query("UPDATE photo SET state = 'approved' WHERE account_id = $1", [
@@ -657,6 +710,55 @@ describe("profile routes", () => {
     expect(rows).toHaveLength(0);
   });
 
+  test("a photo its owner hides is on nobody's card until it is shown again (the maintainer, 28/12/2026)", async ({
+    ctx,
+  }) => {
+    const { app, logger } = await appWith(ctx);
+    const viewer = await signedInAccount(ctx.client, "a");
+    const owner = await signedInAccount(ctx.client, "b");
+    const [first, second, third] = await approvedPhotos(ctx, app, owner.headers, 3);
+    await put(app, owner.headers, update);
+    const keepBack = async (hidden: boolean) => {
+      const answer = await app.request(`/photos/${first}/hidden`, {
+        method: "PUT",
+        headers: { ...owner.headers, "content-type": "application/json" },
+        body: JSON.stringify({ hidden }),
+      });
+      expect(answer.status).toBe(200);
+    };
+    // Onboarding (#46) is not here; a reader that says it is done stands in.
+    const deps = {
+      db: ctx.client,
+      logger,
+      now: () => new Date(),
+      readPreferences: async () => ({ seeks: "everyone", ageWindow: [20, 40] }),
+    };
+    const cards = async () => {
+      const others = await buildCard(deps, {
+        viewerAccountId: viewer.accountId,
+        subjectAccountId: owner.accountId,
+      });
+      const own = CardPreviewResponse.parse(
+        await (await app.request("/profile/card", { headers: owner.headers })).json(),
+      );
+      return [others.card, own.card].map((card) => card?.photos.map((photo) => photo.id));
+    };
+    expect(await cards()).toEqual([
+      [first, second, third],
+      [first, second, third],
+    ]);
+    await keepBack(true);
+    expect(await cards()).toEqual([
+      [second, third],
+      [second, third],
+    ]);
+    await keepBack(false);
+    expect(await cards()).toEqual([
+      [first, second, third],
+      [first, second, third],
+    ]);
+  });
+
   test("the card for another viewer: a complete subject is served and recorded, an incomplete or deleted one is not, and the day has a budget", async ({
     ctx,
   }) => {
@@ -674,7 +776,6 @@ describe("profile routes", () => {
         ...update,
         fields: { ...update.fields, ...fields },
         bio: "x".repeat(60),
-        bioPreset: null,
       });
       return who;
     };
@@ -756,7 +857,6 @@ describe("profile routes", () => {
       ...update,
       fields,
       bio: "x".repeat(60),
-      bioPreset: null,
       hiddenFields: ["hobbies"],
     });
     const { card } = await buildCard(
@@ -768,7 +868,7 @@ describe("profile routes", () => {
       },
       { viewerAccountId: viewer.accountId, subjectAccountId: subject.accountId },
     );
-    expect(card?.fields).toEqual(update.fields);
+    expect(card?.fields).toEqual(onTheCard);
     // The languages are on the card, so what both answered is marked as ever.
     expect(card?.shared).toEqual({
       hobbies: [],
@@ -803,7 +903,6 @@ describe("profile routes", () => {
         ...update,
         fields,
         bio: "x".repeat(60),
-        bioPreset: null,
         hiddenFields,
       });
       expect(saved.status).toBe(200);
@@ -819,7 +918,8 @@ describe("profile routes", () => {
       return card;
     };
     const shown = await cardWith([]);
-    expect(shown?.fields).toEqual(fields);
+    const { education: __, ...seen } = fields;
+    expect(shown?.fields).toEqual(seen);
     // In the subject's order, and "another guild" of the same school is no shared guild.
     expect(shown?.shared).toEqual({
       hobbies: [],
@@ -828,7 +928,7 @@ describe("profile routes", () => {
       guild: ["aalto_fyysikkokilta"],
     });
     const hidden = await cardWith(["university"]);
-    expect(hidden?.fields).toEqual({ ...update.fields, guild: fields.guild });
+    expect(hidden?.fields).toEqual({ ...onTheCard, guild: fields.guild });
     expect(hidden?.shared).toEqual({
       hobbies: [],
       languages: ["fi", "en"],
@@ -836,7 +936,7 @@ describe("profile routes", () => {
       guild: ["aalto_fyysikkokilta"],
     });
     const neither = await cardWith(["university", "guild"]);
-    expect(neither?.fields).toEqual(update.fields);
+    expect(neither?.fields).toEqual(onTheCard);
     expect(neither?.shared).toEqual({
       hobbies: [],
       languages: ["fi", "en"],
@@ -948,7 +1048,7 @@ describe("the profile routes' remaining branches", () => {
       card: null,
       completeness: {
         complete: false,
-        missing: ["display_name", "photos", "seeks", "age_window"],
+        missing: [...CompletenessItem.options],
       },
     });
   });

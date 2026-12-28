@@ -36,12 +36,13 @@ const photoFrom = (r: Row): PhotoRow => ({
   createdAt: (r.created_at as Date).toISOString(),
   caption: (r.caption as PhotoCaption | null) ?? null,
   description: (r.description as PhotoDescription | null) ?? null,
+  hidden: r.hidden === true,
 });
 
 // The description (#296) lives on the review row, which goes with the photo;
 // one lookup by the primary key per photo, in RETURNING too, so every answer
 // that carries a photo carries what the check saw of it.
-const COLUMNS = `id, key, blurhash, width, height, state, rejection_reason, appealable, position, created_at, caption,
+const COLUMNS = `id, key, blurhash, width, height, state, rejection_reason, appealable, position, created_at, caption, hidden,
   (SELECT r.description FROM photo_review r WHERE r.photo_id = photo.id) AS description`;
 
 export async function listPhotos(db: Queryable, accountId: string): Promise<PhotoRow[]> {
@@ -53,10 +54,11 @@ export async function listPhotos(db: Queryable, accountId: string): Promise<Phot
   return rows.map(photoFrom);
 }
 
-/** The photos a card may carry (#47): approved only, in the owner's order. */
+/** The photos a card may carry (#47): approved and not kept back by their owner, in the owner's order. */
 export async function listApprovedPhotos(db: Queryable, accountId: string): Promise<PhotoRow[]> {
   const { rows } = await db.query<Row>(
-    `SELECT ${COLUMNS} FROM photo WHERE account_id = $1 AND purpose = 'profile' AND state = 'approved'
+    `SELECT ${COLUMNS} FROM photo
+     WHERE account_id = $1 AND purpose = 'profile' AND state = 'approved' AND NOT hidden
      ORDER BY position, created_at`,
     [accountId],
   );
@@ -65,12 +67,13 @@ export async function listApprovedPhotos(db: Queryable, accountId: string): Prom
 
 /**
  * The photos the tips of #56 count, approved or still in review, with the
- * signals photo_review keeps. Scoped by account_id. A missing review row reads
- * as no labels and zero faces, so a photo approved where no check ran does not
- * invent tips.
+ * signals photo_review keeps, and whether the owner hides it. Scoped by
+ * account_id. A missing review row reads as no labels and zero faces, so a
+ * photo approved where no check ran does not invent tips.
  */
 export type PhotoTipInput = {
   state: Exclude<PhotoState, "rejected">;
+  hidden: boolean;
   labels: ModerationLabel[];
   faces: number;
 };
@@ -80,7 +83,7 @@ export async function listPhotoTipInputs(
   accountId: string,
 ): Promise<PhotoTipInput[]> {
   const { rows } = await db.query<Row>(
-    `SELECT p.state, coalesce(r.labels, '[]'::jsonb) AS labels, coalesce(r.faces, 0) AS faces
+    `SELECT p.state, p.hidden, coalesce(r.labels, '[]'::jsonb) AS labels, coalesce(r.faces, 0) AS faces
      FROM photo p
      LEFT JOIN photo_review r ON r.photo_id = p.id
      WHERE p.account_id = $1 AND p.purpose = 'profile' AND p.state <> 'rejected'
@@ -89,6 +92,7 @@ export async function listPhotoTipInputs(
   );
   return rows.map((r: Row) => ({
     state: r.state as PhotoTipInput["state"],
+    hidden: r.hidden === true,
     labels: r.labels as ModerationLabel[],
     faces: Number(r.faces),
   }));
@@ -150,7 +154,8 @@ export async function isAccountLive(db: Queryable, accountId: string): Promise<b
 /**
  * The photo the caller may be issued a URL for (#52, TD-6): their own in any
  * state, or another account's approved photo on a card they were shown (the
- * card_shown row the card route of #47 writes), while its owner is active: a
+ * card_shown row the card route of #47 writes), while its owner keeps it in
+ * sight (hiding one stops it for everyone at once) and is active: a
  * shadow-banned, suspended, banned or paused owner's photos stop for everyone
  * at once and come back with a lift (ADR-024 §6, the card's rule of ADR-009
  * §6). A block between the two, set by either, stops them for good (#84,
@@ -170,7 +175,7 @@ export async function findVisiblePhoto(
      WHERE id = $2 AND purpose = 'profile'
        AND (account_id = $1
          OR ($3::photo_variant <> 'full'
-           AND state = 'approved'
+           AND state = 'approved' AND NOT hidden
            AND EXISTS (SELECT 1 FROM card_shown WHERE account_id = $1 AND photo_id = photo.id)
            AND EXISTS (SELECT 1 FROM account owner WHERE owner.id = photo.account_id AND owner.state = 'active')
            AND NOT blocked_between($1, photo.account_id)))`,
@@ -180,20 +185,20 @@ export async function findVisiblePhoto(
 }
 
 /**
- * The main photo of the counterpart in a conversation of the viewer's (#348,
- * ADR-031 §4): their first approved photo by position, while the owner is
+ * The first photo of the counterpart in a conversation of the viewer's (#348,
+ * ADR-031 §4): approved and in sight, the first by position, while the owner is
  * active and no block stands between the two, the card's rule (ADR-009 §6,
  * ADR-024 §6, ADR-030 §2). The proof of contact is the conversation, asked in
  * this statement through the viewer's own participant row (rule 6), the
  * owner on its other side, as a card shown is asked for a photo.
  */
-export async function findMainPhotoOf(
+export async function findFirstPhotoOf(
   db: Queryable,
   input: { viewerAccountId: string; ownerAccountId: string; conversationId: string },
 ): Promise<PhotoRow | null> {
   const { rows } = await db.query<Row>(
     `SELECT ${COLUMNS} FROM photo
-     WHERE account_id = $2 AND purpose = 'profile' AND state = 'approved'
+     WHERE account_id = $2 AND purpose = 'profile' AND state = 'approved' AND NOT hidden
        AND EXISTS (SELECT 1 FROM conversation_participant me
                    JOIN conversation_participant them
                      ON them.conversation_id = me.conversation_id AND them.side <> me.side
@@ -349,6 +354,33 @@ export async function deletePhoto(
     [photoId, accountId],
   );
   return rows[0] ? photoFrom(rows[0]) : null;
+}
+
+/**
+ * Keeps an approved photo back, or shows it again (the maintainer,
+ * 28/12/2026). Hiding asks in the statement itself for `atLeast` other
+ * approved photos in sight, under the lock the uploads take, so two requests
+ * at once cannot leave fewer; showing one again is always possible. Null when
+ * the photo is not the caller's, or the statement refused.
+ */
+export async function setHidden(
+  db: Queryable,
+  input: { accountId: string; photoId: string; hidden: boolean; atLeast: number },
+): Promise<PhotoRow | null> {
+  return transaction(db, async (tx) => {
+    await advisoryLock(tx, `profile_photos:${input.accountId}`);
+    const { rows } = await tx.query<Row>(
+      `UPDATE photo SET hidden = $3
+       WHERE id = $2 AND account_id = $1 AND purpose = 'profile'
+         AND (NOT $3 OR hidden OR (state = 'approved' AND (
+           SELECT count(*) FROM photo other
+           WHERE other.account_id = $1 AND other.purpose = 'profile' AND other.id <> $2
+             AND other.state = 'approved' AND NOT other.hidden) >= $4))
+       RETURNING ${COLUMNS}`,
+      [input.accountId, input.photoId, input.hidden, input.atLeast],
+    );
+    return rows[0] ? photoFrom(rows[0]) : null;
+  });
 }
 
 /** Rows of any account under this content key: the objects go only when this reaches zero. */

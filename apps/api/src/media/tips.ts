@@ -18,8 +18,8 @@ import { listPhotoTipInputs } from "./repo.ts";
  * `completeness.missing`, and only a profile with enough of them, and none
  * waiting in review, is told that more would help. Label tips fire only when
  * every approved photo fails that check (collection-wide), so one good photo
- * clears the kind; the two of #253 read the main photo alone, the first one
- * others see (the first approved one by position): a lot of skin there, or a
+ * clears the kind; the two of #253 read the first photo alone, the first one
+ * others see (approved and not hidden, by position): a lot of skin there, or a
  * fish.
  */
 
@@ -49,9 +49,9 @@ export type TipThresholds = {
   groupPhotoMinFaces: number;
   /** Photos, approved or in review, below which a complete profile hears that more would help. */
   photosSuggested: number;
-  /** A swimwear, underwear or partial-nudity label at or above this on the main photo (#253). */
+  /** A swimwear, underwear or partial-nudity label at or above this on the first photo (#253). */
   revealingConfidenceMin: number;
-  /** A Fish or Fishing scene label at or above this on the main photo (#253). */
+  /** A Fish or Fishing scene label at or above this on the first photo (#253). */
   fishConfidenceMin: number;
   /** A species label at or above this lets the fish tip name the fish (#253). */
   fishSpeciesMin: number;
@@ -63,15 +63,17 @@ export type TipPhoto = {
 };
 
 export type TipSnapshot = {
-  /** The approved photos, main first; only these carry signals a tip reads. */
+  /** The approved photos others see, in order; only these carry signals a tip reads. */
   photos: readonly TipPhoto[];
   /** Photos uploaded and not decided yet (pending or queued). */
   inReview: number;
+  /** Approved photos their owner hides: nobody sees them, so no tip reads one. */
+  hidden: number;
   thresholds: TipThresholds;
 };
 
 /**
- * Fixed priority: main-sensitive kinds first, then lighting / blur, then the
+ * Fixed priority: the first photo's kinds first, then lighting / blur, then the
  * count tip. Change here only.
  */
 const TIP_KIND_ORDER = [
@@ -96,10 +98,10 @@ const labelBelow = (photo: TipPhoto, name: string, max: number): boolean =>
 const everyPhoto = (photos: readonly TipPhoto[], fails: (photo: TipPhoto) => boolean): boolean =>
   photos.length > 0 && photos.every(fails);
 
-/** The main photo, the first one others see, fails the check. */
-const mainPhoto = (photos: readonly TipPhoto[], fails: (photo: TipPhoto) => boolean): boolean => {
-  const main = photos[0];
-  return main !== undefined && fails(main);
+/** The first photo others see fails the check. */
+const firstPhoto = (photos: readonly TipPhoto[], fails: (photo: TipPhoto) => boolean): boolean => {
+  const first = photos[0];
+  return first !== undefined && fails(first);
 };
 
 const FISH = new Set(["Fish", "Fishing"]);
@@ -125,16 +127,18 @@ const kindApplies: Record<TipKind, (snapshot: TipSnapshot) => boolean> = {
   blurry: ({ photos, thresholds: t }) =>
     everyPhoto(photos, (p) => labelBelow(p, "Sharpness", t.sharpnessBelow)),
   revealing: ({ photos, thresholds: t }) =>
-    mainPhoto(photos, (p) =>
+    firstPhoto(photos, (p) =>
       p.labels.some((l) => isRevealing(l.name) && l.confidence >= t.revealingConfidenceMin),
     ),
   fish: ({ photos, thresholds: t }) =>
-    mainPhoto(photos, (p) =>
+    firstPhoto(photos, (p) =>
       p.labels.some((l) => FISH.has(l.name) && l.confidence >= t.fishConfidenceMin),
     ),
-  // A photo still in review already answers this one.
-  few_photos: ({ photos, inReview, thresholds: t }) =>
-    photos.length >= PHOTOS_FOR_COMPLETENESS && photos.length + inReview < t.photosSuggested,
+  // A photo still in review already answers this one, and so does one its owner
+  // hides: they have it, and have just decided otherwise (the maintainer, 28/12/2026).
+  few_photos: ({ photos, inReview, hidden, thresholds: t }) =>
+    photos.length >= PHOTOS_FOR_COMPLETENESS &&
+    photos.length + inReview + hidden < t.photosSuggested,
 };
 
 /** Every tip that applies, highest priority first. */
@@ -143,16 +147,16 @@ export function tips(snapshot: TipSnapshot): TipKind[] {
 }
 
 /**
- * The fish the fish tip names (#253): on the main photo, the species the check
+ * The fish the fish tip names (#253): on the first photo, the species the check
  * is surest of, at or above `fishSpeciesMin`, among those of Finland and
  * nearby waters (FishSpecies); null when the fish tip does not apply, or no
  * species is sure enough.
  */
 export function fishSpecies(snapshot: TipSnapshot): FishSpecies | null {
-  const main = snapshot.photos[0];
-  if (!main || !kindApplies.fish(snapshot)) return null;
+  const first = snapshot.photos[0];
+  if (!first || !kindApplies.fish(snapshot)) return null;
   let best: { species: FishSpecies; confidence: number } | null = null;
-  for (const label of main.labels) {
+  for (const label of first.labels) {
     const species = fishSpeciesOf(label.name);
     if (!species || label.confidence < snapshot.thresholds.fishSpeciesMin) continue;
     if (!best || label.confidence > best.confidence)
@@ -173,14 +177,20 @@ async function readTipThresholds(db: Queryable): Promise<TipThresholds> {
   ) as TipThresholds;
 }
 
-/** The approved photos carry the signals; the ones in review only count. */
+/** The approved photos in sight carry the signals; the ones in review and the hidden only count. */
 async function tipSnapshotOf(db: Queryable, accountId: string): Promise<TipSnapshot> {
   const [uploaded, thresholds] = await Promise.all([
     listPhotoTipInputs(db, accountId),
     readTipThresholds(db),
   ]);
-  const photos = uploaded.filter((photo) => photo.state === "approved");
-  return { photos, inReview: uploaded.length - photos.length, thresholds };
+  const approved = uploaded.filter((photo) => photo.state === "approved");
+  const photos = approved.filter((photo) => !photo.hidden);
+  return {
+    photos,
+    inReview: uploaded.length - approved.length,
+    hidden: approved.length - photos.length,
+    thresholds,
+  };
 }
 
 /**

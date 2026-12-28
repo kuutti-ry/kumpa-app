@@ -6,7 +6,7 @@ import type { Logger } from "../lib/logger.ts";
 import { preferencesFrom } from "../matching/index.ts";
 import { readPondCounterK, readStandingFigures } from "../pond/index.ts";
 import type { NightlyJob } from "./nightly.ts";
-import { PROFILE_FACTS, profileComplete } from "./pool.ts";
+import { PROFILE_FACTS, type ProfileFactsRow, profileComplete } from "./pool.ts";
 
 /**
  * The pond counter's figures (#54, #581, ADR-013). It counts the people
@@ -39,13 +39,7 @@ export type PondCounterDeps = {
  */
 export const POND_COUNTER_LOCK_KEY = 725_121_154;
 
-type FactsRow = {
-  display_name: string | null;
-  approved_photos: string;
-  seeks: unknown;
-  age_window: unknown;
-  seeks_consented: boolean;
-};
+type FactsRow = ProfileFactsRow & { seeks_consented: boolean };
 
 /**
  * The exact counts. One read over every account that may have a finished
@@ -62,8 +56,7 @@ type FactsRow = {
  */
 export async function countPond(db: Queryable): Promise<PondCounterCounts> {
   const { rows } = await db.query<FactsRow>(
-    `SELECT p.display_name,
-            ${PROFILE_FACTS},
+    `SELECT ${PROFILE_FACTS},
             EXISTS (SELECT 1 FROM consent c
               WHERE c.account_id = a.id AND c.kind = 'special_category'
                 AND c.withdrawn_at IS NULL AND c.version = $1) AS seeks_consented

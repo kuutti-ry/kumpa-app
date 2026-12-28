@@ -69,44 +69,6 @@ export const GUILD_SCHOOLS = [
 export type GuildSchool = (typeof GUILD_SCHOOLS)[number];
 
 /**
- * The rest of Finland's schools (#863, the maintainer, 26/12/2026): the
- * universities and then the universities of applied sciences of the Ministry
- * of Education and Culture's branch, each list in the ministry's order
- * (okm.fi/yliopistot, okm.fi/ammattikorkeakoulut, read on 26/12/2026: 13 and
- * 22 with the ten above). Outside that branch and left out: the National
- * Defence University (the maintainer, 15/11/2026), the Police University
- * College and Högskolan på Åland. None has a guild list here: the guilds stay
- * with the ten.
- */
-const SCHOOLS_ELSEWHERE = [
-  "uef",
-  "jyu",
-  "ulapland",
-  "lut",
-  "oulu",
-  "tuni",
-  "utu",
-  "uwasa",
-  "abo",
-  "centria",
-  "hamk",
-  "jamk",
-  "xamk",
-  "kamk",
-  "karelia",
-  "lab",
-  "lapin_amk",
-  "oamk",
-  "samk",
-  "savonia",
-  "seamk",
-  "tamk",
-  "turku_amk",
-  "vamk",
-  "novia",
-] as const;
-
-/**
  * A school outside Finland, which one is never said: an answer of its own
  * beside the listed schools. Two of them need not be one school, so a card
  * never marks it as shared, as "another guild" is not. How such an answer is
@@ -115,13 +77,56 @@ const SCHOOLS_ELSEWHERE = [
 export const UNIVERSITY_ABROAD = "abroad";
 
 /**
- * The schools a person may name: the ten, the rest of Finland's, and a school
- * abroad. The first ten lead the picker, the rest is found by search
- * (`UNIVERSITIES_SHOWN_FIRST`).
+ * The schools a person may name (#863, the maintainer, 26/12/2026): Finland's
+ * universities and universities of applied sciences of the Ministry of
+ * Education and Culture's branch (okm.fi/yliopistot,
+ * okm.fi/ammattikorkeakoulut, read on 26/12/2026: 13 and 22), and a school
+ * abroad. The one with the most students first (the maintainer, 28/12/2026),
+ * by Statistics Finland's count of 2025 (StatFin 136d and 13k5, read on
+ * 28/12/2026: Helsinki 32,704, Uniarts 1,918), since the picker shows them a
+ * batch at a time. Outside that branch and left out: the National Defence
+ * University (the maintainer, 15/11/2026), the Police University College and
+ * Högskolan på Åland. Only the ten above have a guild list here.
  */
-export const UNIVERSITIES = [...GUILD_SCHOOLS, ...SCHOOLS_ELSEWHERE, UNIVERSITY_ABROAD] as const;
+export const UNIVERSITIES = [
+  "helsinki",
+  "tuni",
+  "aalto",
+  "metropolia",
+  "utu",
+  "uef",
+  "jyu",
+  "oulu",
+  "turku_amk",
+  "xamk",
+  "tamk",
+  "laurea",
+  "lab",
+  "haaga_helia",
+  "hamk",
+  "oamk",
+  "savonia",
+  "jamk",
+  "lut",
+  "samk",
+  "uwasa",
+  "lapin_amk",
+  "seamk",
+  "abo",
+  "novia",
+  "karelia",
+  "ulapland",
+  "centria",
+  "vamk",
+  "kamk",
+  "diak",
+  "hanken",
+  "arcada",
+  "humak",
+  "uniarts",
+  UNIVERSITY_ABROAD,
+] as const;
 export type University = (typeof UNIVERSITIES)[number];
-export const UNIVERSITIES_SHOWN_FIRST = GUILD_SCHOOLS.length;
 
 /** Whether a school is one of the ten that have guilds here. */
 export const hasGuilds = (university: University): university is GuildSchool =>

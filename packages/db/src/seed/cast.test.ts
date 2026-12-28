@@ -1,5 +1,9 @@
 import { resolve } from "node:path";
-import { PROFILE_FIELD_KEYS, PROMPTS_MAX, SPECIAL_CATEGORY_FIELDS } from "@kuutti/schema";
+import {
+  PROFILE_FIELD_KEYS,
+  PROMPTS_FOR_COMPLETENESS,
+  SPECIAL_CATEGORY_FIELDS,
+} from "@kuutti/schema";
 import { describe, expect, it } from "vitest";
 import { migrate } from "../migrate.ts";
 import { createPool, type Queryable } from "../pool.ts";
@@ -66,7 +70,7 @@ describe("the cast", () => {
         PROFILE_FIELD_KEYS.filter((key) => !LEFT_TO_SOME.has(key) && fields[key] === undefined),
         label,
       ).toEqual([]);
-      expect(profile.prompts, label).toHaveLength(PROMPTS_MAX);
+      expect(profile.prompts.length, label).toBeGreaterThanOrEqual(PROMPTS_FOR_COMPLETENESS);
       expect(profile.bio?.length ?? 0, label).toBeGreaterThanOrEqual(LONG_BIO);
       expect(profile.fields.hobbies?.length ?? 0, label).toBeGreaterThanOrEqual(MANY_HOBBIES);
     }

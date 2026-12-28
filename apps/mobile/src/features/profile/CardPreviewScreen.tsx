@@ -11,11 +11,12 @@ import { useT } from "@/lib/locale";
 import { fetchCardPreview } from "./client";
 import { completenessText } from "./keys";
 import { ProfileCardView } from "./ProfileCardView";
+import { photosWaiting } from "./photos-waiting";
 
 type State =
   | { status: "loading" }
   | { status: "error"; error: unknown }
-  | { status: "ready"; preview: CardPreviewResponse };
+  | { status: "ready"; preview: CardPreviewResponse; inReview: boolean };
 
 /**
  * The owner looking at their own card (#47): built the way a queue builds it,
@@ -36,7 +37,10 @@ export function CardPreviewScreen() {
     let live = true;
     setState({ status: "loading" });
     fetchCardPreview()
-      .then((preview) => live && setState({ status: "ready", preview }))
+      .then(async (preview) => {
+        const inReview = await photosWaiting(preview.completeness.missing);
+        if (live) setState({ status: "ready", preview, inReview });
+      })
       .catch((error: unknown) => live && setState({ status: "error", error }));
     return () => {
       live = false;
@@ -65,7 +69,7 @@ export function CardPreviewScreen() {
               <Text variant="small">{t("profile.completeness.title")}</Text>
               {preview.completeness.missing.map((item) => (
                 <Text key={item} variant="muted">
-                  {completenessText(t, item)}
+                  {completenessText(t, item, state.status === "ready" && state.inReview)}
                 </Text>
               ))}
             </View>

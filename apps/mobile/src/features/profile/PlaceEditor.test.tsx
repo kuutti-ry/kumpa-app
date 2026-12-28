@@ -3,12 +3,20 @@ import { postalMatches } from "@kuutti/schema/postal-areas";
 import { act, fireEvent, screen } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
 import type * as React from "react";
+import { useState } from "react";
 import { AccessibilityInfo, Keyboard, PixelRatio, Platform, StyleSheet } from "react-native";
 import { type HostNode, noProblems } from "@/test/a11y";
 import { hasCutText } from "@/test/layout";
 import { renderWithTheme, underProviders } from "@/test/render";
 import { MAX_FONT_SCALE, TOUCH_TARGET } from "@/theme/a11y";
-import { PLACE_ROWS, PlaceChoice, PlacePicker, placeOffer } from "./PlaceEditor";
+import {
+  type HomeAnswer,
+  HomeEditor,
+  PLACE_ROWS,
+  PlaceChoice,
+  PlacePicker,
+  placeOffer,
+} from "./PlaceEditor";
 
 // The home's two pieces (ADR-061), shared by onboarding and the home screen:
 // the postal code with the list of areas, read from the real list on the
@@ -20,6 +28,7 @@ const show = (ui: React.ReactElement) =>
     renderWithTheme(ui);
     await settle();
   });
+type EditorProps = React.ComponentProps<typeof HomeEditor>;
 const typeDigits = (text: string, label = "Postal code") =>
   act(async () => {
     fireEvent.changeText(screen.getByLabelText(label), text);
@@ -186,13 +195,15 @@ describe("PlacePicker", () => {
 
   it("offers the nearest areas instead of the row the API refused, and leaves saying so to the screen", async () => {
     const onPick = jest.fn();
-    const ui = (refused: boolean) => <PlacePicker busy={false} refused={refused} onPick={onPick} />;
-    await show(ui(false));
+    const ui = (refused: string | null) => (
+      <PlacePicker busy={false} refused={refused} onPick={onPick} />
+    );
+    await show(ui(null));
     await typeDigits("99990");
     await press(screen.getByRole("button", { name: "9 9 9 9 0, Nuorgam" }));
     expect(onPick).toHaveBeenCalledWith("99990");
 
-    await screen.rerender(underProviders(ui(true)));
+    await screen.rerender(underProviders(ui("99990")));
 
     expect(screen.queryByRole("button", { name: "9 9 9 9 0, Nuorgam" })).toBeNull();
     expect(screen.getAllByRole("button").length).toBeGreaterThan(0);
@@ -489,27 +500,14 @@ describe("PlaceChoice", () => {
     expect(screen.getAllByRole("radio", { name: "Savonlinna" })).toHaveLength(1);
   });
 
-  describe("its heading's level, which the screen that holds it says", () => {
-    const joensuu = { fi: "Joensuu", sv: "Joensuu" };
-    const alone = home({ town: joensuu, area: null });
-
-    it.each([
-      ["a level under the screen's title by default, as Home has it", undefined, "3"],
-      ["the step's own where onboarding says so", "h1", "1"],
-    ] as const)("over a choice, %s", async (_what, heading, level) => {
-      await show(<PlaceChoice home={home()} busy={false} onChoose={jest.fn()} heading={heading} />);
-      expect(screen.getByRole("heading", { name: QUESTION }).props["aria-level"]).toBe(level);
-    });
-
-    it.each([
-      ["a level under the screen's title by default, as Home has it", undefined, "3"],
-      ["the step's own where onboarding says so", "h1", "1"],
-    ] as const)("in its place, %s", async (_what, heading, level) => {
-      await show(<PlaceChoice home={alone} busy={false} onChoose={jest.fn()} heading={heading} />);
-      expect(
-        screen.getByRole("heading", { name: "On your card: Joensuu" }).props["aria-level"],
-      ).toBe(level);
-    });
+  it("stands a level under the title of the screen that holds it, over a choice and in its place", async () => {
+    await show(<PlaceChoice home={home()} busy={false} onChoose={jest.fn()} />);
+    expect(screen.getByRole("heading", { name: QUESTION }).props["aria-level"]).toBe("3");
+    const alone = home({ town: { fi: "Joensuu", sv: "Joensuu" }, area: null });
+    await show(<PlaceChoice home={alone} busy={false} onChoose={jest.fn()} />);
+    expect(screen.getByRole("heading", { name: "On your card: Joensuu" }).props["aria-level"]).toBe(
+      "3",
+    );
   });
 
   it.each([
@@ -536,5 +534,73 @@ describe("PlaceChoice", () => {
     expect(option("Toukola - Kumpula - Vanhakaupunki")).toBeTruthy();
     expect(hasCutText(screen.toJSON() as HostNode)).toBe(false);
     noProblems();
+  });
+});
+
+// The page that asks the home and nothing else: before the bank, and in onboarding (the maintainer, 28/12/2026).
+describe("HomeEditor", () => {
+  const QUESTION = "What should your card show?";
+  let held: HomeAnswer | null = null;
+  function Page({ initial, ...rest }: { initial: HomeAnswer | null } & Partial<EditorProps>) {
+    const [answer, setAnswer] = useState(initial);
+    held = answer;
+    return <HomeEditor home={answer} busy={false} {...rest} onChange={setAnswer} />;
+  }
+  const option = (name: string) =>
+    screen.getByRole("radio", { name: new RegExp(`^(✓ )?${name}$`) });
+
+  it("holds a code typed whole and asks on the same page what a card shows of it, the town first", async () => {
+    await show(<Page initial={null} />);
+    await typeDigits("0053");
+    expect(held).toBeNull();
+    expect(screen.queryByText(QUESTION)).toBeNull();
+    await typeDigits("00530");
+    expect(held).toEqual({ postalCode: "00530", showArea: false });
+    expect(screen.getByRole("heading", { name: QUESTION })).toBeTruthy();
+    expect(option("Helsinki").props.accessibilityState).toMatchObject({ checked: true });
+    await press(option("Kallio"));
+    expect(held).toEqual({ postalCode: "00530", showArea: true });
+    expect(option("Kallio").props.accessibilityState).toMatchObject({ checked: true });
+    noProblems();
+  });
+
+  it("starts from the town again with another code, and holds nothing while the digits name none", async () => {
+    await show(<Page initial={{ postalCode: "00530", showArea: true }} />);
+    expect(option("Kallio").props.accessibilityState).toMatchObject({ checked: true });
+    await typeDigits("0053");
+    expect(held).toBeNull();
+    expect(screen.queryByText(QUESTION)).toBeNull();
+    await typeDigits("85100");
+    expect(held).toEqual({ postalCode: "85100", showArea: false });
+    expect(option("Raahe").props.accessibilityState).toMatchObject({ checked: true });
+    expect(option("Kalajoki Keskus").props.accessibilityState).toMatchObject({ checked: false });
+  });
+
+  it("says what a card shows where there is nothing to choose", async () => {
+    await show(<Page initial={null} />);
+    await typeDigits("83960");
+    expect(held).toEqual({ postalCode: "83960", showArea: false });
+    expect(screen.getByRole("heading", { name: "On your card: Joensuu" })).toBeTruthy();
+    expect(screen.queryByText(QUESTION)).toBeNull();
+  });
+
+  it("takes neither a row nor a choice while the page is busy", async () => {
+    await show(<Page initial={{ postalCode: "00530", showArea: false }} busy />);
+    await press(option("Kallio"));
+    expect(held).toEqual({ postalCode: "00530", showArea: false });
+  });
+
+  it("offers the nearest areas instead of the code the API refused", async () => {
+    await show(<Page initial={null} refused="00530" />);
+    await typeDigits("00530");
+    expect(held).toBeNull();
+    // The page leaves it to the field to say so, of these digits and of no others.
+    const words = "We can't find that code. Choose the nearest area from the list.";
+    expect(screen.getAllByText(words)).toHaveLength(1);
+    await typeDigits("0052");
+    expect(screen.queryByText(words)).toBeNull();
+    await typeDigits("00530");
+    expect(screen.queryByRole("radio", { name: "0 0 5 3 0, Kallio" })).toBeNull();
+    expect(screen.getAllByRole("radio").length).toBeGreaterThan(0);
   });
 });

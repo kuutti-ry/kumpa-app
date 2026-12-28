@@ -212,7 +212,7 @@ export async function openReport(
             r.line_seq, r.photo_pointed, p.id AS photo_id, p.state AS photo_state,
             (SELECT count(*)::int FROM photo q
               WHERE q.account_id = r.reported_account_id AND q.purpose = 'profile'
-                AND q.state = 'approved') AS approved_photos
+                AND q.state = 'approved' AND (NOT q.hidden OR q.id = r.photo_id)) AS approved_photos
        FROM report r LEFT JOIN photo p ON p.id = r.photo_id
       WHERE r.id = $2 AND ${visible("r")}`,
     [staffIdentityId, id],

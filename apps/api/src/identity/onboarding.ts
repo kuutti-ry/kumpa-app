@@ -3,6 +3,7 @@ import { CONSENT_TEXT_LOCALES, CONSENT_VERSIONS } from "@kuutti/i18n";
 import {
   ACTIVATION_STEPS,
   CONSENT_KINDS,
+  type CompletenessItem,
   type ConsentKind,
   type ConsentRecord,
   type ConsentRequest,
@@ -39,7 +40,7 @@ import { visibleState } from "./standing.ts";
 // Onboarding and consents (#46, #146, ADR-010). The binding texts live under
 // legal.<kind>.* in messages.yaml with a consent_version; the build emits the
 // current version per kind, and a consent counts only for that version. The
-// status lists the steps of the field sheet in the order the app asks them;
+// status lists the steps in the order the app asks them;
 // the account becomes active when the four answers matching cannot start
 // without and the two consents are there: a rule computed from the rows on
 // every status read, never a flag a route sets.
@@ -69,22 +70,23 @@ export type OnboardingAnswers = {
   privacy: string | null;
   /** The special-category consent's version when it is the current one: the seek answer counts only with it (ADR-019 §4). */
   specialCategory: string | null;
-  /** What the profile already has of the steps the sheet asks here (#146). */
-  profile: { name: boolean; intent: boolean; photos: boolean };
+  /** What the profile already has of the steps asked here (#146). */
+  profile: Record<
+    "name" | "height" | "education" | "languages" | "intent" | "photos" | "prompts",
+    boolean
+  >;
 };
 
 /** Pure: the steps still open, in the order the app asks them. */
 export function missingSteps(input: OnboardingAnswers): OnboardingStep[] {
   const done: Record<OnboardingStep, boolean> = {
+    ...input.profile,
     terms: input.terms !== null,
     privacy: input.privacy !== null,
-    name: input.profile.name,
     gender: input.gender !== null,
     seeks: input.preferences.seeks !== null && input.specialCategory !== null,
-    intent: input.profile.intent,
     age_window: input.preferences.ageWindow !== null,
     home: input.home !== null,
-    photos: input.profile.photos,
   };
   return ONBOARDING_STEPS.filter((step) => !done[step]);
 }
@@ -149,6 +151,7 @@ export async function onboardingStatus(
   ]);
   const now = deps.now();
   const { home } = profile;
+  const has = (item: CompletenessItem) => !profile.completeness.missing.includes(item);
   const terms = acceptedCurrent(consents, "terms")?.version ?? null;
   const privacy = acceptedCurrent(consents, "privacy")?.version ?? null;
   const specialCategory = acceptedCurrent(consents, "special_category")?.version ?? null;
@@ -160,10 +163,15 @@ export async function onboardingStatus(
     privacy,
     specialCategory,
     profile: {
-      name: !profile.completeness.missing.includes("display_name"),
+      name: has("display_name"),
+      height: has("height"),
+      education: has("education"),
+      languages: has("languages"),
+      prompts: has("prompts"),
       intent: profile.profile?.fields.intent !== undefined,
-      // Uploaded and not refused by a person: a photo still with the moderator counts here, on the card only once approved (ADR-006).
-      photos: photos.filter((p) => p.state !== "rejected").length >= PHOTOS_FOR_COMPLETENESS,
+      // Uploaded, not refused and not kept back: a photo still with the moderator counts here, on the card only once approved (ADR-006).
+      photos:
+        photos.filter((p) => p.state !== "rejected" && !p.hidden).length >= PHOTOS_FOR_COMPLETENESS,
     },
   });
   let state = account.state;

@@ -1,7 +1,9 @@
+import { PROMPT_KEYS, type PromptKey } from "@kuutti/schema";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
 import type * as React from "react";
-import { AccessibilityInfo } from "react-native";
+import { BackHandler, Platform, ScrollView } from "react-native";
+import { writePreference } from "@/lib/preferences";
 import { clearSession, saveSession } from "@/lib/session";
 import { a11yProblems, type HostNode, optionName, pressables } from "@/test/a11y";
 import { FAILED_TO_LOAD } from "@/test/failed";
@@ -43,9 +45,8 @@ const missing = ["display_name", "photos", "seeks", "age_window"];
 const stored = (fields: Record<string, unknown>) => ({
   displayName: "Aino",
   bio: null as string | null,
-  bioPreset: null as string | null,
   fields,
-  prompts: [],
+  prompts: [] as { key: string; answer: string }[],
   specialCategoryConsent: null,
   updatedAt: "2026-09-26T10:00:00.000Z",
 });
@@ -89,9 +90,6 @@ function fakeApi(
   }) as unknown as typeof fetch;
   return { puts };
 }
-
-/** A ready line of the basics, a whole-width row (#581): its name says the mark when it is the one chosen. */
-const preset = (name: string) => screen.getByRole("radio", { name });
 
 const { __navigation: navigation, __router: router } = jest.requireMock("expo-router") as {
   __navigation: {
@@ -140,20 +138,18 @@ beforeEach(async () => {
 /** An option by its word: a radio where one answer stands, a checkbox where several do. */
 const option = (words: string) =>
   screen.getByRole(/^(radio|checkbox)$/, { name: optionName(words) });
-/** A screen reader running: a number is a minus and a plus, not a slider (`usePlainButtons`, #861). */
-const reader = (on: boolean) =>
-  (AccessibilityInfo.isScreenReaderEnabled as jest.Mock).mockResolvedValue(on);
+/** Every list's "Show more" until none is left. */
+const more = async () => {
+  const button = () => screen.queryAllByRole("button", { name: "Show more" })[0];
+  for (let next = button(); next; next = button()) await press(next);
+};
 const cardBox = (field: string) =>
   screen.getByRole("checkbox", { name: `Show on my card: ${field}` });
-
-beforeEach(() => reader(false));
 
 describe("SectionScreen", () => {
   it.each(PROFILE_SECTIONS.map(({ id }) => id))(
     "renders the %s section's fields and options with a text, every control labelled, and no Save",
     async (id) => {
-      // The height with its buttons; the slider's own knob is checked in its tests.
-      reader(true);
       fakeApi();
       await show(<SectionScreen section={id} />);
       await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
@@ -193,6 +189,7 @@ describe("SectionScreen", () => {
       await waitFor(() => expect(screen.getByLabelText("Job title")).toBeTruthy());
       expect(screen.getByText("University")).toBeTruthy();
       expect(screen.queryByText("Guild or student association")).toBeNull();
+      await more();
       await press(option("Hanken School of Economics"));
       expect(screen.getByText("Guild or student association")).toBeTruthy();
       expect(
@@ -207,6 +204,7 @@ describe("SectionScreen", () => {
       const view = await show(<SectionScreen section="work" />);
       await waitFor(() => expect(screen.getByText("University")).toBeTruthy());
       await press(option("Aalto University"));
+      await more();
       await press(option("Teknologföreningen (TF)"));
       await press(option("Another guild"));
       await leaveAndGo(view);
@@ -238,20 +236,25 @@ describe("SectionScreen", () => {
     });
   });
 
-  it("stars the name in the basics and says what the star means, and nothing of the bio, which a card no longer needs (#616, #681)", async () => {
+  it("stars the name, the height and the languages in the basics and says what the star means, and nothing of the bio, which a card does not need (#616, #681)", async () => {
     fakeApi();
     await show(<SectionScreen section="basics" />);
     await waitFor(() => expect(screen.getByLabelText("Name on your card")).toBeTruthy());
     expect(screen.getByText("Name on your card *")).toBeTruthy();
     expect(screen.getByLabelText("Name on your card").props.accessibilityHint).toBe(NEEDED);
+    expect(
+      screen.getAllByText(/ \*$/).map((title) => [title.props.children].flat().join("")),
+    ).toEqual(["Name on your card *", "Height *", "Languages *"]);
     expect(screen.queryByText(/^Your card needs/)).toBeNull();
     expect(screen.getByText(`* ${NEEDED}`).props.accessibilityLabel).toBe(NEEDED);
   });
 
-  it("says nothing of what the card needs under the questions: neither star nor note (#681)", async () => {
+  it("says under the questions how many to answer and how far one is, with no star over them (#891)", async () => {
     fakeApi();
     await show(<SectionScreen section="prompts" />);
     await waitFor(() => expect(screen.getByText("Questions")).toBeTruthy());
+    expect(screen.getByText("Answer at least three and at most six.")).toBeTruthy();
+    expect(screen.getByText("0 of 3 answered")).toBeTruthy();
     expect(screen.queryByText(/^Your card needs/)).toBeNull();
     expect(screen.queryByText(`* ${NEEDED}`)).toBeNull();
     expect(screen.queryByText(/ \*$/)).toBeNull();
@@ -289,7 +292,7 @@ describe("SectionScreen", () => {
   it("does not offer the identity label to everyone: only once it was given, to change it", async () => {
     fakeApi();
     await show(<SectionScreen section="basics" />);
-    await waitFor(() => expect(screen.getByText("Languages")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Languages *")).toBeTruthy());
     expect(screen.queryByText("Agender")).toBeNull();
   });
 
@@ -351,14 +354,124 @@ describe("SectionScreen", () => {
     expect(puts).toEqual([]);
   });
 
-  it("saves an answered prompt on leaving the prompts", async () => {
-    const { puts } = fakeApi();
-    const view = await show(<SectionScreen section="prompts" />);
-    await press(await screen.findByRole("button", { name: "Add a question" }));
-    await press(screen.getByRole("button", { name: "My ideal Sunday" }));
-    await type(screen.getByLabelText("Your answer to: My ideal Sunday"), "A long breakfast.");
-    await leaveAndGo(view);
-    expect(puts[0]).toMatchObject({ prompts: [{ key: "sunday", answer: "A long breakfast." }] });
+  describe("the questions (#891)", () => {
+    const answered = (...keys: PromptKey[]) => keys.map((key) => ({ key, answer: `On ${key}` }));
+    const three = answered("sunday", "proud_of", "teach_me");
+    // The list in its own order, so that its first ten can be named.
+    beforeEach(() =>
+      writePreference(
+        "promptDeck",
+        JSON.stringify({ order: PROMPT_KEYS.map((_, place) => place), at: 0 }),
+      ),
+    );
+
+    it("starts with the list of questions, and saves the ones answered on leaving, one picked and left empty not among them", async () => {
+      const { puts } = fakeApi();
+      const view = await show(<SectionScreen section="prompts" />);
+      await press(await screen.findByRole("button", { name: "My ideal Sunday" }));
+      await type(screen.getByLabelText("Your answer to: My ideal Sunday"), "A long breakfast.");
+      expect(screen.getByText("1 of 3 answered")).toBeTruthy();
+      await press(screen.getByRole("button", { name: "Add a question" }));
+      await press(screen.getByRole("button", { name: "My unpopular opinion" }));
+      await leaveAndGo(view);
+      expect(puts).toHaveLength(1);
+      expect((puts[0] as { prompts: unknown }).prompts).toEqual([
+        { key: "sunday", answer: "A long breakfast." },
+      ]);
+    });
+
+    it("counts past three up to the six that can stand", async () => {
+      fakeApi({ profile: { ...stored({}), prompts: [...three, ...answered("overrated")] } });
+      await show(<SectionScreen section="prompts" />);
+      await waitFor(() => expect(screen.getByText("4 of 6 answered")).toBeTruthy());
+    });
+
+    it("lays the list over the cards as a page of its own, which its arrow closes and which leaves the section open", async () => {
+      fakeApi({ profile: { ...stored({}), prompts: three } });
+      await show(<SectionScreen section="prompts" />);
+      await waitFor(() => expect(screen.getByDisplayValue("On sunday")).toBeTruthy());
+      expect(screen.queryByRole("button", { name: "Show other questions" })).toBeNull();
+      await press(screen.getByRole("button", { name: "Add a question" }));
+      expectPinnedHeader("Add a question", "Back");
+      expect(screen.getByRole("button", { name: "Show other questions" })).toBeTruthy();
+      expect(screen.queryByDisplayValue("On sunday")).toBeNull();
+      router.back.mockClear();
+      await press(screen.getByRole("button", { name: "Back" }));
+      expect(screen.getByDisplayValue("On sunday")).toBeTruthy();
+      expect(router.back).not.toHaveBeenCalled();
+      expectPinnedHeader("Questions", "Back to your profile");
+    });
+
+    it("closes that list on Android's back key too, which is the section's own again after it", async () => {
+      jest.replaceProperty(Platform, "OS", "android");
+      const removed = jest.fn();
+      const listen = jest
+        .spyOn(BackHandler, "addEventListener")
+        .mockReturnValue({ remove: removed });
+      try {
+        fakeApi({ profile: { ...stored({}), prompts: three } });
+        await show(<SectionScreen section="prompts" />);
+        await waitFor(() => expect(screen.getByDisplayValue("On sunday")).toBeTruthy());
+        expect(listen).not.toHaveBeenCalled();
+        await press(screen.getByRole("button", { name: "Add a question" }));
+        expect(listen).toHaveBeenCalledTimes(1);
+        const [event, onBack] = listen.mock.calls[0] ?? [];
+        expect(event).toBe("hardwareBackPress");
+        let taken: boolean | null | undefined;
+        await act(async () => {
+          taken = (onBack as () => boolean)();
+          await settle();
+        });
+        // Taken here: the stack does not leave the section as well.
+        expect(taken).toBe(true);
+        expect(screen.getByDisplayValue("On sunday")).toBeTruthy();
+        expect(removed).toHaveBeenCalledTimes(1);
+      } finally {
+        listen.mockRestore();
+        jest.replaceProperty(Platform, "OS", "ios");
+      }
+    });
+
+    it("listens for no back key on an iPhone, which has none", async () => {
+      const listen = jest.spyOn(BackHandler, "addEventListener").mockClear();
+      fakeApi({ profile: { ...stored({}), prompts: three } });
+      await show(<SectionScreen section="prompts" />);
+      await waitFor(() => expect(screen.getByDisplayValue("On sunday")).toBeTruthy());
+      await press(screen.getByRole("button", { name: "Add a question" }));
+      expect(screen.queryByDisplayValue("On sunday")).toBeNull();
+      expect(listen).not.toHaveBeenCalled();
+    });
+
+    it("shows the next ten questions from their first, wherever the last ones were left", async () => {
+      const scrolled = (ScrollView as unknown as { prototype: { scrollTo: jest.Mock } }).prototype
+        .scrollTo;
+      fakeApi({ profile: { ...stored({}), prompts: three } });
+      await show(<SectionScreen section="prompts" />);
+      await waitFor(() => expect(screen.getByDisplayValue("On sunday")).toBeTruthy());
+      await press(screen.getByRole("button", { name: "Add a question" }));
+      scrolled.mockClear();
+      await press(screen.getByRole("button", { name: "Show other questions" }));
+      expect(scrolled.mock.calls).toEqual([[{ y: 0, animated: false }]]);
+    });
+
+    it("comes back with the words of a refusal to go below three", async () => {
+      fakeApi({
+        profile: { ...stored({}), prompts: three },
+        saveStatus: 409,
+        saveCode: "prompts_too_few",
+      });
+      const view = await show(<SectionScreen section="prompts" />);
+      await waitFor(() => expect(screen.getByDisplayValue("On sunday")).toBeTruthy());
+      await type(screen.getByDisplayValue("On sunday"), "");
+      await leaveAndGo(view);
+      await show(<SectionScreen section="prompts" />);
+      await waitFor(() => expect(screen.getByText("Leave without saving?")).toBeTruthy());
+      expect(
+        screen.getAllByText(
+          "Your profile needs at least three answers. Change a question instead of removing it.",
+        ).length,
+      ).toBeGreaterThan(0);
+    });
   });
 
   it("saves once however often the stack reports the leaving", async () => {
@@ -485,12 +598,6 @@ describe("SectionScreen", () => {
   });
 
   describe("the basics, with what they explained gone (#581)", () => {
-    const LINES = [
-      "I was too lazy to write anything here, so this placeholder says I am a nice fellow.",
-      "Ask me. I’m better in conversation.",
-      "My photos tell half the story. How about coffee for the rest?",
-    ];
-
     it("has the name's label and no hint: the field stops at its length by itself", async () => {
       fakeApi();
       await show(<SectionScreen section="basics" />);
@@ -506,59 +613,31 @@ describe("SectionScreen", () => {
       expect(screen.queryByText(/How you want to be called/)).toBeNull();
     });
 
-    it("has the bio's heading of ready lines and no hint: its length is on the list when it matters", async () => {
+    it("asks for a few words about oneself in a field alone: no ready line to take instead, and no hint (the maintainer, 28/12/2026)", async () => {
       fakeApi();
       await show(<SectionScreen section="basics" />);
       await waitFor(() => expect(screen.getByLabelText("About you")).toBeTruthy());
       expect(screen.queryByText(/count as a bio/)).toBeNull();
-      expect(screen.getByText("Or pick a line instead")).toBeTruthy();
-    });
-
-    it("offers the ready lines as whole-width rows, radios in a group the heading names, with the line chosen said", async () => {
-      // The height above them with its buttons; the slider's own knob is checked in its tests.
-      reader(true);
-      fakeApi({ profile: { ...stored({}), bioPreset: "ask_me_instead" } });
-      await show(<SectionScreen section="basics" />);
-      await waitFor(() => expect(screen.getByLabelText("About you")).toBeTruthy());
-      const group = screen.getByLabelText("Or pick a line instead");
-      expect(group.props.accessibilityRole).toBe("radiogroup");
-      expect(group.props.className).not.toMatch(/\bflex-row\b/);
-      expect(screen.getAllByRole("radio").map((row) => row.props.accessibilityLabel)).toEqual([
-        LINES[0],
-        `✓ ${LINES[1]}`,
-        LINES[2],
-      ]);
-      // The tick is in the name alone: what is drawn is the filled circle and the line (#863).
-      expect(screen.getByText(String(LINES[1]))).toBeTruthy();
-      const found = pressables(screen.toJSON() as HostNode);
-      expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
-    });
-
-    it("gives the ready lines no line count or fixed height to cut them", async () => {
-      fakeApi();
-      await show(<SectionScreen section="basics" />);
-      await waitFor(() => expect(screen.getByLabelText("About you")).toBeTruthy());
+      expect(screen.queryByRole("radio")).toBeNull();
       expect(hasCutText(screen.toJSON() as HostNode)).toBe(false);
     });
 
-    it.each([
-      ["fi-FI", "Tai valitse valmis teksti", "Kuvat kertovat. Loput kahvilla."],
-      [
-        "sv-FI",
-        "Eller välj en färdig rad",
-        "Bilderna får tala för sig själva. Resten tar vi över en kopp kaffe.",
-      ],
-    ])("names the group and its lines in %s", async (tag, heading, line) => {
-      (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
-      try {
-        fakeApi();
-        await show(<SectionScreen section="basics" />);
-        await waitFor(() => expect(screen.getByLabelText(heading)).toBeTruthy());
-        expect(screen.getByLabelText(heading).props.accessibilityRole).toBe("radiogroup");
-        expect(preset(line)).toBeTruthy();
-      } finally {
-        (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
-      }
+    it("keeps the height behind its row, where a finger on its way down the page would turn it", async () => {
+      const { puts } = fakeApi({ profile: stored({ height: 171 }) });
+      const view = await show(<SectionScreen section="basics" />);
+      const row = await screen.findByRole("button", { name: "Height" });
+      expect(screen.queryByRole("adjustable")).toBeNull();
+      expect(row.props.accessibilityHint).toBe(`${NEEDED}, 171\u00a0cm`);
+      await press(row);
+      await act(async () => {
+        fireEvent(screen.getByRole("adjustable", { name: "Height" }), "accessibilityAction", {
+          nativeEvent: { actionName: "increment" },
+        });
+        await settle();
+      });
+      await leaveAndGo(view);
+      expect(puts).toHaveLength(1);
+      expect((puts[0] as { fields: unknown }).fields).toEqual({ height: 172 });
     });
 
     it("says of the job title only what to leave out: the field stops at its length by itself", async () => {
@@ -589,11 +668,17 @@ describe("SectionScreen", () => {
       expect(screen.getAllByRole("radio")).toHaveLength(4);
     });
 
-    it("the hobbies, of which any number stand, as checkboxes", async () => {
+    it("the hobbies, of which any number stand, as checkboxes in groups that open one at a time", async () => {
       fakeApi();
       await show(<SectionScreen section="hobbies" />);
-      await waitFor(() => expect(option("Yoga").props.accessibilityRole).toBe("checkbox"));
+      await press(await screen.findByRole("button", { name: "Sports and wellbeing" }));
+      // The title names them, and nothing under it does so again.
+      expect(screen.getAllByText("Hobbies")).toHaveLength(1);
+      expect(option("Yoga").props.accessibilityRole).toBe("checkbox");
       expect(screen.queryByRole("radio")).toBeNull();
+      await press(screen.getByRole("button", { name: "Outdoors" }));
+      expect(screen.queryByText("Yoga")).toBeNull();
+      expect(option("Hiking").props.accessibilityRole).toBe("checkbox");
     });
   });
 
@@ -612,39 +697,13 @@ describe("SectionScreen", () => {
     expect(count("0 / 500")).toBeTruthy();
   });
 
-  it("takes a written bio over a placeholder", async () => {
-    const { puts } = fakeApi({ profile: { ...stored({}), bioPreset: "photos_speak" } });
-    await show(<SectionScreen section="basics" />);
-    await waitFor(() => expect(screen.getByLabelText("About you")).toBeTruthy());
-    expect(preset("✓ My photos tell half the story. How about coffee for the rest?")).toBeTruthy();
-    await type(screen.getByLabelText("About you"), "Long walks.");
-    expect(preset("My photos tell half the story. How about coffee for the rest?")).toBeTruthy();
-    await leave();
-    expect(puts[0]).toMatchObject({ bio: "Long walks.", bioPreset: null });
-  });
-
-  it("takes a placeholder over a written bio, and lets it go again", async () => {
-    const { puts } = fakeApi({ profile: { ...stored({}), bio: "Long walks." } });
-    await show(<SectionScreen section="basics" />);
-    await waitFor(() => expect(screen.getByLabelText("About you")).toBeTruthy());
-    await press(preset("My photos tell half the story. How about coffee for the rest?"));
-    expect(screen.getByLabelText("About you").props.value).toBe("");
-    const chosen = preset("✓ My photos tell half the story. How about coffee for the rest?");
-    expect(chosen.props.accessibilityState?.checked).toBe(true);
-    await press(chosen);
-    const taken = preset("My photos tell half the story. How about coffee for the rest?");
-    expect(taken.props.accessibilityState?.checked).toBe(false);
-    await leave();
-    expect(puts[0]).toMatchObject({ bio: null, bioPreset: null });
-  });
-
   it("saves an emptied bio as none", async () => {
     const { puts } = fakeApi({ profile: { ...stored({}), bio: "Long walks." } });
     await show(<SectionScreen section="basics" />);
     await waitFor(() => expect(screen.getByLabelText("About you")).toBeTruthy());
     await type(screen.getByLabelText("About you"), "");
     await leave();
-    expect(puts[0]).toMatchObject({ bio: null, bioPreset: null });
+    expect(puts[0]).toMatchObject({ bio: null });
   });
 
   it("says when the profile could not be loaded and tries again on request", async () => {

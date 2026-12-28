@@ -1,4 +1,4 @@
-import { type HomeSummary, type PreferencesUpdate, SPECIAL_CATEGORY_FIELDS } from "@kuutti/schema";
+import { type PreferencesUpdate, SPECIAL_CATEGORY_FIELDS } from "@kuutti/schema";
 import {
   type ProfileChanges,
   saveGender,
@@ -10,9 +10,6 @@ import { codeOf } from "@/lib/api";
 import { isCurrentSession, sessionGeneration } from "@/lib/session";
 import { forgetPhotos, type HeldAnswers, type HeldPhoto } from "../held-answers";
 import { fetchOnboarding, giveConsent } from "./client";
-
-/** The home saved from the phone, for onboarding to show once what the card says of it, and whose session saved it. */
-let saved: { home: HomeSummary; owner: number } | null = null;
 
 /**
  * What a sign-in brought from the phone, in memory for onboarding, and whose
@@ -43,13 +40,6 @@ export function takeArrival(): boolean {
   return was;
 }
 
-/** The home the save from the phone set in this session, once: onboarding's step of what the card shows. */
-export function takeSavedHome(): HomeSummary | null {
-  const taken = saved;
-  saved = null;
-  return taken && isCurrentSession(taken.owner) ? taken.home : null;
-}
-
 /**
  * The photos the person picked before the bank, once: onboarding uploads them
  * through the API (rule 4). They are in memory from the exchange on, so an
@@ -64,7 +54,7 @@ export function takeHeldPhotos(): HeldPhoto[] {
 }
 
 /** The changes without the words a person typed, the name apart: what the plain-text rule reads. */
-const withoutWords = ({ bio: _b, bioPreset: _p, prompts: _q, ...rest }: ProfileChanges) => ({
+const withoutWords = ({ bio: _b, prompts: _q, ...rest }: ProfileChanges) => ({
   ...rest,
   fields: Object.fromEntries(
     Object.entries(rest.fields ?? {}).filter(([key]) => key !== "occupationTitle"),
@@ -97,7 +87,7 @@ export async function saveHeldAnswers(held: HeldAnswers | null): Promise<void> {
     photos: held?.photos ?? [],
     arrived: held !== null,
   };
-  await saveWaiting();
+  await saveWaitingAnswers();
 }
 
 /** Whether answers from the phone still wait for a save: the terms were not in, or the status could not be read. */
@@ -105,20 +95,8 @@ export function answersWaiting(): boolean {
   return (own()?.waiting ?? null) !== null;
 }
 
-/**
- * Saves what `saveHeldAnswers` had to leave waiting, once the terms are the
- * account's, and gives the home that set, for onboarding's step of what the
- * card shows. Only to the session that asked: once that is over, the home
- * waiting here is the next person's, saved at their own sign-in, and a late
- * answer takes nothing of it (#880).
- */
-export async function saveWaitingAnswers(): Promise<HomeSummary | null> {
-  const owner = sessionGeneration();
-  await saveWaiting();
-  return isCurrentSession(owner) ? takeSavedHome() : null;
-}
-
-async function saveWaiting(): Promise<void> {
+/** Saves what `saveHeldAnswers` had to leave waiting, once the terms are the account's. */
+export async function saveWaitingAnswers(): Promise<void> {
   const mine = own();
   const held = mine?.waiting ?? null;
   if (mine === null || held === null) return;
@@ -198,18 +176,15 @@ async function saveWaiting(): Promise<void> {
   const changes: ProfileChanges = {
     ...(name !== undefined ? { displayName: name } : {}),
     ...(held.bio !== undefined ? { bio: held.bio } : {}),
-    ...(held.bioPreset !== undefined ? { bioPreset: held.bioPreset } : {}),
     ...(held.prompts !== undefined ? { prompts: held.prompts } : {}),
     fields,
     hidden: Object.fromEntries((held.hiddenFields ?? []).map((key) => [key, true])),
   };
-  const words =
-    held.bio !== undefined || held.bioPreset !== undefined || held.prompts !== undefined;
+  const words = held.bio !== undefined || held.prompts !== undefined;
   if (name !== undefined || words || Object.keys(fields).length > 0) await saveProfilePart(changes);
 
   if (status.home === null && held.postalCode) {
-    const postalCode = held.postalCode;
-    const home = await tried(() => saveHome({ postalCode }));
-    if (home) saved = { home, owner };
+    const { postalCode, showArea } = held;
+    await tried(() => saveHome({ postalCode, ...(showArea ? { showArea } : {}) }));
   }
 }

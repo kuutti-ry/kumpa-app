@@ -72,10 +72,10 @@ afterEach(() => jest.restoreAllMocks());
 
 describe("Where the walk stands", () => {
   it.each([
-    [undefined, "Step 3 of 8"],
-    ["step", "Step 3 of 8"],
     ["about", "About you 3 of 8"],
-    ["words", "Your words 3 of 8"],
+    ["seek", "Looking for 3 of 8"],
+    ["more", "More about you 3 of 8"],
+    ["words", "Photos and words 3 of 8"],
   ] as const)("says it where it changes, counted as %s", async (kind, words) => {
     await renderWithTheme(<StepProgress step={3} total={8} kind={kind} />);
     expect(screen.getByText(words).props.accessibilityLiveRegion).toBe("polite");
@@ -88,7 +88,7 @@ describe("Where the walk stands", () => {
   ])(
     "fills a dot for each step so far and draws this one long, unread, at %s",
     async (_which, step, filled) => {
-      await renderWithTheme(<StepProgress step={step} total={4} />);
+      await renderWithTheme(<StepProgress step={step} total={4} kind="about" />);
       expect(dots()).toEqual({ filled, long: [step], spoken: 0 });
     },
   );
@@ -108,7 +108,7 @@ describe("A step's page", () => {
   });
 
   it("draws no heading where the step draws its own", async () => {
-    await renderWithTheme(<StepFrame progress={{ step: 2, total: 8 }} />);
+    await renderWithTheme(<StepFrame progress={{ step: 2, total: 8, kind: "about" }} />);
     expect(screen.queryByRole("heading")).toBeNull();
   });
 
@@ -118,14 +118,14 @@ describe("A step's page", () => {
     await renderWithTheme(
       <StepFrame
         back={{ label: "Back", onPress: back }}
-        progress={{ step: 6, total: 8 }}
+        progress={{ step: 6, total: 8, kind: "more" }}
         skip={{ label: "Ask me later", spoken: "Ask me about height later", onPress: past }}
         title="Height"
       />,
     );
     const row = screen.getByRole("button", { name: "Back" }).parent;
     if (!row) throw new Error("the way back stands in no line");
-    expect(within(row).getByText("Step 6 of 8")).toBeTruthy();
+    expect(within(row).getByText("More about you 6 of 8")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Back" }));
     await fireEvent.press(within(row).getByRole("button", { name: "Ask me about height later" }));
     expect(back).toHaveBeenCalledTimes(1);
@@ -138,15 +138,15 @@ describe("A step's page", () => {
     await renderWithTheme(
       <StepFrame
         back={{ label: "Back", onPress: press() }}
-        progress={{ step: 6, total: 8 }}
+        progress={{ step: 6, total: 8, kind: "more" }}
         skip={{ label: "Ask me later", onPress: press() }}
       />,
     );
     const row = screen.getByRole("button", { name: "Back" }).parent;
     if (!row) throw new Error("the way back stands in no line");
-    expect(within(row).queryByText("Step 6 of 8")).toBeNull();
+    expect(within(row).queryByText("More about you 6 of 8")).toBeNull();
     expect(within(row).getByRole("button", { name: "Ask me later" })).toBeTruthy();
-    expect(screen.getAllByText("Step 6 of 8")).toHaveLength(1);
+    expect(screen.getAllByText("More about you 6 of 8")).toHaveLength(1);
   });
 
   it("lets nobody past while the step is busy", async () => {
@@ -198,7 +198,12 @@ describe("A step's page", () => {
 
   it("does not bounce under a finger, and holds still while something on it is dragged", async () => {
     const { rerender } = await renderWithTheme(<StepFrame title={QUESTION} />);
-    expect(pageOf().props).toMatchObject({ alwaysBounceVertical: false, scrollEnabled: true });
+    expect(pageOf().props).toMatchObject({
+      alwaysBounceVertical: false,
+      scrollEnabled: true,
+      // A field of several lines has no key of its own that puts the keyboard down.
+      keyboardDismissMode: "on-drag",
+    });
     await rerender(<StepFrame title={QUESTION} scrollEnabled={false} />);
     expect(pageOf().props.scrollEnabled).toBe(false);
   });
@@ -251,24 +256,37 @@ describe("A step's page", () => {
 describe("A step's foot", () => {
   const onward = { label: "Continue", onPress: press() };
 
-  it("has the way on at the right, with what is answered beside it", async () => {
-    await renderWithTheme(<StepFoot onward={onward} answered={{ answered: 2, total: 3 }} />);
-    const row = screen.getByRole("button", { name: "Continue" }).parent;
-    if (!row) throw new Error("the way on stands in no line");
-    expect(classesOf(row)).toEqual(expect.arrayContaining(["flex-row", "justify-end"]));
-    expect(within(row).getByText("2 of 3 answered").props.accessibilityLiveRegion).toBe("polite");
+  // The maintainer, 28/12/2026: "always screen width button".
+  it.each([
+    ["alone", 1, undefined],
+    ["under what is answered so far", 1, { answered: 2, total: 3 }],
+    ["with large text", 1.4, { answered: 2, total: 3 }],
+  ])("has the way on over the whole width: %s", async (_how, size, answered) => {
+    textSize(size);
+    await renderWithTheme(<StepFoot onward={onward} answered={answered} />);
+    const around = screen.getByRole("button", { name: "Continue" }).parent;
+    expect(classesOf(around)).not.toContain("flex-row");
+    expect(classesOf(around).filter((each) => /^(items|self|justify)-/.test(each))).toEqual([]);
+    const count = screen.queryByText("2 of 3 answered");
+    expect(count?.props.accessibilityLiveRegion).toBe(answered && "polite");
+    if (answered) {
+      const drawn = JSON.stringify(screen.toJSON());
+      expect(drawn.indexOf("answered")).toBeLessThan(drawn.indexOf('"Continue"'));
+    }
     noProblems();
   });
 
-  it.each([
-    [1, "Optional"],
-    [3, "All optional"],
-  ])("says that %s question is asked of nobody who minds", async (total, words) => {
-    await renderWithTheme(<StepFoot onward={onward} answered={{ answered: 0, total }} />);
-    expect(screen.getByText(words)).toBeTruthy();
+  it("says that several questions are asked of nobody who minds, and nothing of the kind where they are needed", async () => {
+    await renderWithTheme(<StepFoot onward={onward} answered={{ answered: 0, total: 3 }} />);
+    expect(screen.getByText("All optional")).toBeTruthy();
+    await renderWithTheme(
+      <StepFoot onward={onward} answered={{ answered: 0, total: 3, needed: true }} />,
+    );
+    expect(screen.getByText("0 of 3 answered")).toBeTruthy();
+    expect(screen.queryByText("All optional")).toBeNull();
   });
 
-  it("gives the way on the whole width, with the other ways as links under it", async () => {
+  it("has the other ways as links under the way on", async () => {
     const other = press();
     await renderWithTheme(
       <StepFoot
@@ -282,20 +300,6 @@ describe("A step's foot", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Finish it later" }));
     expect(other).toHaveBeenCalledTimes(1);
     noProblems();
-  });
-
-  it.each([
-    ["it is asked to be wide", 1, true],
-    ["the text is large", 1.4, undefined],
-  ])("takes the whole width where %s", async (_why, size, wide) => {
-    textSize(size);
-    await renderWithTheme(
-      <StepFoot onward={onward} answered={{ answered: 2, total: 3 }} wide={wide} />,
-    );
-    expect(classesOf(screen.getByRole("button", { name: "Continue" }).parent)).not.toContain(
-      "flex-row",
-    );
-    expect(screen.getByText("2 of 3 answered")).toBeTruthy();
   });
 
   it("is not pressed before its answer is there, and says where it leads", async () => {

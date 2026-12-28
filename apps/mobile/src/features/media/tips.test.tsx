@@ -9,7 +9,7 @@ import { PhotoTip, tipText } from "./tips";
 
 // The words for what the API names by kind (#56, #287): every tip has its own
 // text, and the fish tip names the fish. A tip is said once, remembered
-// on the device: those about the main photo for it (#297), the
+// on the device: those about the first photo for it (#297), the
 // others for the photos there are (#681).
 
 const store = (SecureStore as unknown as { __store: Map<string, string> }).__store;
@@ -50,7 +50,7 @@ describe("tipText", () => {
     );
     expect(tipText(t, "fish", "eel")).toContain("Is that an eel?");
     expect(tipText(t, "fish")).toBe(tipText(t, "fish", null));
-    expect(tipText(t, "fish")).toContain("A fish in the main photo is a classic.");
+    expect(tipText(t, "fish")).toContain("A fish in the first photo is a classic.");
     // A species is named only on the fish tip.
     expect(tipText(t, "sunglasses", "pike")).toBe(tipText(t, "sunglasses"));
     const fi = typedT(createI18n({ locale: "fi" }), "fi");
@@ -72,38 +72,38 @@ describe("PhotoTip", () => {
   const KEY = "photo-a,photo-b,photo-c";
   const tipFor = (
     tips: TipKind[],
-    mainId: string | null,
+    firstId: string | null,
     photoIds = PHOTOS,
     species: FishSpecies | null = null,
-  ) => <PhotoTip tips={tips} fishSpecies={species} mainId={mainId} photoIds={photoIds} />;
+  ) => <PhotoTip tips={tips} fishSpecies={species} firstId={firstId} photoIds={photoIds} />;
 
-  it("says a tip about the main photo once for it (#297): not again once the screen was left, again when another photo was main meanwhile; a dismissal counts too", async () => {
+  it("says a tip about the first photo once for it (#297): not again once the screen was left, again when another photo was first meanwhile; a dismissal counts too", async () => {
     const fish = tipFor(["fish"], "photo-a");
     const view = await renderWithTheme(fish);
     await settle();
-    expect(screen.getByText(/A fish in the main photo is a classic/)).toBeTruthy();
+    expect(screen.getByText(/A fish in the first photo is a classic/)).toBeTruthy();
     // Leaving the screen with the tip on counts as having heard it.
     await view.rerender(underProviders(nothing));
     await settle();
-    expect(seen()).toEqual({ mainId: "photo-a", kinds: ["fish"], photos: KEY, photoKinds: [] });
+    expect(seen()).toEqual({ firstId: "photo-a", kinds: ["fish"], photos: KEY, photoKinds: [] });
 
     await view.rerender(underProviders(fish));
     await settle();
     expect(screen.queryByText("A tip for your photos")).toBeNull();
     await view.rerender(underProviders(nothing));
 
-    // Another photo made the main one starts afresh even with no tip of its own,
+    // Another photo put first starts afresh even with no tip of its own,
     // so the fish photo chosen again earns its tip again (the maintainer, 15/10/2026).
     await view.rerender(underProviders(tipFor([], "photo-c")));
     await settle();
     expect(screen.queryByText("A tip for your photos")).toBeNull();
-    expect(seen()).toEqual({ mainId: "photo-c", kinds: [], photos: KEY, photoKinds: [] });
+    expect(seen()).toEqual({ firstId: "photo-c", kinds: [], photos: KEY, photoKinds: [] });
     await view.rerender(underProviders(fish));
     await settle();
-    expect(screen.getByText(/A fish in the main photo is a classic/)).toBeTruthy();
+    expect(screen.getByText(/A fish in the first photo is a classic/)).toBeTruthy();
     await view.rerender(underProviders(nothing));
     await settle();
-    expect(seen()).toEqual({ mainId: "photo-a", kinds: ["fish"], photos: KEY, photoKinds: [] });
+    expect(seen()).toEqual({ firstId: "photo-a", kinds: ["fish"], photos: KEY, photoKinds: [] });
 
     // Tips about every photo: the first is said, and a dismissal brings the next.
     await view.rerender(underProviders(tipFor(["blurry", "few_photos"], "photo-b")));
@@ -112,11 +112,11 @@ describe("PhotoTip", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Got it" }));
     await settle();
     expect(screen.getByText(/fuller picture/)).toBeTruthy();
-    expect(seen()).toEqual({ mainId: "photo-b", kinds: [], photos: KEY, photoKinds: ["blurry"] });
+    expect(seen()).toEqual({ firstId: "photo-b", kinds: [], photos: KEY, photoKinds: ["blurry"] });
     await view.rerender(underProviders(nothing));
     await settle();
     expect(seen()).toEqual({
-      mainId: "photo-b",
+      firstId: "photo-b",
       kinds: [],
       photos: KEY,
       photoKinds: ["blurry", "few_photos"],
@@ -129,7 +129,7 @@ describe("PhotoTip", () => {
     await view.rerender(underProviders(nothing));
     await settle();
     expect(seen()).toEqual({
-      mainId: "photo-a",
+      firstId: "photo-a",
       kinds: ["fish"],
       photos: KEY,
       photoKinds: ["blurry", "few_photos"],
@@ -145,14 +145,14 @@ describe("PhotoTip", () => {
     await settle();
     expect(screen.queryByText("A tip for your photos")).toBeNull();
 
-    // The photos reordered: another main photo, the same photos, and no tip back.
+    // The photos reordered: another first photo, the same photos, and no tip back.
     for (const order of [["photo-b", "photo-a"], two, ["photo-b", "photo-a"]]) {
       await view.rerender(underProviders(tipFor(["tight_crop"], order[0] ?? null, order)));
       await settle();
       expect(screen.queryByText("A tip for your photos")).toBeNull();
     }
     expect(seen()).toEqual({
-      mainId: "photo-b",
+      firstId: "photo-b",
       kinds: [],
       photos: "photo-a,photo-b",
       photoKinds: ["tight_crop"],
@@ -176,12 +176,12 @@ describe("PhotoTip", () => {
     expect(screen.getByText("Try a sharper photo.")).toBeTruthy();
     await view.rerender(underProviders(nothing));
     await settle();
-    expect(seen()).toEqual({ mainId: "photo-a", kinds: [], photos: KEY, photoKinds: ["blurry"] });
+    expect(seen()).toEqual({ firstId: "photo-a", kinds: [], photos: KEY, photoKinds: ["blurry"] });
     // Only kinds this build knows survive a read.
     store.set(
       SEEN,
       JSON.stringify({
-        mainId: "photo-a",
+        firstId: "photo-a",
         kinds: ["nonsense"],
         photos: KEY,
         photoKinds: ["blurry", "nonsense", 7],
@@ -189,17 +189,17 @@ describe("PhotoTip", () => {
     );
     await view.rerender(underProviders(tipFor(["blurry", "fish"], "photo-a")));
     await settle();
-    expect(screen.getByText(/A fish in the main photo is a classic/)).toBeTruthy();
+    expect(screen.getByText(/A fish in the first photo is a classic/)).toBeTruthy();
     await view.rerender(underProviders(nothing));
     await settle();
     expect(seen()).toEqual({
-      mainId: "photo-a",
+      firstId: "photo-a",
       kinds: ["fish"],
       photos: KEY,
       photoKinds: ["blurry"],
     });
-    // A record from before #681 keeps its main photo's part, and has no photos' part.
-    store.set(SEEN, JSON.stringify({ mainId: "photo-a", kinds: ["fish", "blurry"] }));
+    // A record from before #681 keeps its first photo's part, and has no photos' part.
+    store.set(SEEN, JSON.stringify({ firstId: "photo-a", kinds: ["fish", "blurry"] }));
     await view.rerender(underProviders(tipFor(["fish", "blurry"], "photo-a")));
     await settle();
     expect(screen.getByText("Try a sharper photo.")).toBeTruthy();
@@ -208,12 +208,12 @@ describe("PhotoTip", () => {
     for (const odd of [
       "[]",
       JSON.stringify({ fish: "photo-a" }),
-      JSON.stringify({ mainId: 1, kinds: [] }),
+      JSON.stringify({ firstId: 1, kinds: [] }),
     ]) {
       store.set(SEEN, odd);
       await view.rerender(underProviders(tipFor(["fish"], "photo-a")));
       await settle();
-      expect(screen.getByText(/A fish in the main photo is a classic/)).toBeTruthy();
+      expect(screen.getByText(/A fish in the first photo is a classic/)).toBeTruthy();
       await view.rerender(underProviders(nothing));
       await settle();
     }

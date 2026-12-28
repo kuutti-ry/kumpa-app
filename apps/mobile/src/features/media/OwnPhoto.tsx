@@ -19,7 +19,7 @@ export function OwnPhoto({ label, inReview = false }: { label: string; inReview?
     listPhotos().then(
       ({ photos }) => {
         const shown =
-          photos.find((each) => each.state === "approved") ??
+          photos.find((each) => each.state === "approved" && !each.hidden) ??
           (inReview
             ? photos.find((each) => each.state === "pending" || each.state === "queued")
             : undefined);

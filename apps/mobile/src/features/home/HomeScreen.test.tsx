@@ -181,6 +181,42 @@ describe("HomeScreen", () => {
     );
   });
 
+  it("says that a finished profile's photos are in review, with nothing left to complete", async () => {
+    const photo = (n: number, state: string) => ({
+      id: `0b1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a0${n}`,
+      blurhash: "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
+      width: 1600,
+      height: 1200,
+      state,
+      rejectionReason: null,
+      appealable: false,
+      position: n,
+      createdAt: "2026-09-25T12:00:00.000Z",
+    });
+    (globalThis.fetch as jest.Mock).mockImplementation(async (input: Request | string) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      if (url.pathname === "/ponds/counter") return json(counter);
+      if (url.pathname === "/gate") return json({ state: "incomplete" });
+      if (url.pathname === "/profile") return json(lackingPhotos);
+      if (url.pathname === "/photos") {
+        return json({
+          photos: [photo(0, "approved"), photo(1, "queued")],
+          maxPhotos: 6,
+          tips: [],
+        });
+      }
+      return json({ error: { code: "not_found" } }, 404);
+    });
+    await renderWithTheme(<HomeScreen />);
+    expect(
+      await screen.findByText("Your profile is finished. Your photos are in review."),
+    ).toBeTruthy();
+    expect(screen.queryByText("Complete your profile before you start matching.")).toBeNull();
+    expect(screen.queryByText("At least 2 approved photos")).toBeNull();
+    expect(screen.queryByRole("button", { name: "See people" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Your profile" })).toHaveLength(1);
+  });
+
   it.each([
     ["closed", "Your profile is finished. Matching has not opened yet.", 0],
     ["open", "Matching is open for you.", 0],

@@ -730,6 +730,28 @@ describe("GET /admin/reports/{id}/photo", () => {
       state: "approved",
       approvedPhotos: 2,
     });
+    // One its owner hides is not in sight, so it does not count, unless it is the
+    // pointed one, which is counted to be taken away (the maintainer, 28/12/2026).
+    const hides = async (hidden: string, shown: string) => {
+      await ctx.client.query("UPDATE photo SET hidden = (key = $2) WHERE account_id = $1", [
+        b.accountId,
+        hidden,
+      ]);
+      const { rows } = await ctx.client.query<{ key: string }>(
+        "SELECT key FROM photo WHERE account_id = $1 AND state = 'approved' AND NOT hidden",
+        [b.accountId],
+      );
+      expect(rows).toEqual([{ key: shown }]);
+      return (await opened(app, moderator.headers, id)).pointedPhoto;
+    };
+    const { rows: pointed } = await ctx.client.query<{ key: string }>(
+      "SELECT key FROM photo WHERE id = $1",
+      [photoId],
+    );
+    const key = pointed[0]?.key ?? "";
+    expect(await hides("k-second", key)).toMatchObject({ approvedPhotos: 1 });
+    expect(await hides(key, "k-second")).toMatchObject({ approvedPhotos: 2 });
+    await ctx.client.query("UPDATE photo SET hidden = false WHERE account_id = $1", [b.accountId]);
     await ctx.client.query("UPDATE photo SET state = 'rejected' WHERE id = $1", [photoId]);
     expect((await opened(app, moderator.headers, id)).pointedPhoto).toEqual({
       removed: false,

@@ -6,9 +6,9 @@ import {
   OnboardingStatus,
   QueueResponse,
 } from "@kuutti/schema";
+import { pointOf } from "@kuutti/schema/places";
 import { createApp } from "../app.ts";
 import { matchingOpen } from "../lib/matching-config.ts";
-import { pointOf } from "../pond/index.ts";
 import { openMatchingHere, signInAs, staffSession, withMatchingConfig } from "../test/account.ts";
 import { conversationBetween } from "../test/chat.ts";
 import {
@@ -272,13 +272,34 @@ describe("who is complete", () => {
     expect(await statusOf(ctx, messagesOnly)).toBe("incomplete");
   });
 
-  test("a profile with no words, no bio, ready line or answered question, is finished (#681, option b)", async ({
+  test("a profile without a bio is finished, and one short of a photo or of an answer a card needs is not (#891)", async ({
     ctx,
   }) => {
-    const [wordless] = await people(ctx.client, 1, { ...ALIKE, bio: "none" });
-    const [short] = await people(ctx.client, 1, { ...ALIKE, bio: "none", photos: 1 });
-    expect((await subjectsOfPond(ctx.client, NOON)).map((s) => s.id)).toEqual([wordless]);
-    expect(await statusOf(ctx, short)).toBe("incomplete");
+    const [bioless] = await people(ctx.client, 1, { ...ALIKE, bio: "none" });
+    for (const short of [
+      { photos: 1 },
+      { prompts: 2 },
+      { prompts: 0 },
+      { fields: { height: undefined } },
+      { fields: { education: undefined } },
+      { fields: { languages: undefined } },
+    ]) {
+      const [one] = await people(ctx.client, 1, { ...ALIKE, bio: "none", ...short });
+      expect(await statusOf(ctx, one), JSON.stringify(short)).toBe("incomplete");
+    }
+    expect((await subjectsOfPond(ctx.client, NOON)).map((s) => s.id)).toEqual([bioless]);
+  });
+
+  test("a photo its owner keeps back finishes no profile (the maintainer, 28/12/2026)", async ({
+    ctx,
+  }) => {
+    const [whole, kept] = await people(ctx.client, 2, { ...ALIKE, photos: 2 });
+    await ctx.client.query(
+      "UPDATE photo SET hidden = true WHERE account_id = $1 AND position = 1",
+      [kept],
+    );
+    expect((await subjectsOfPond(ctx.client, NOON)).map((s) => s.id)).toEqual([whole]);
+    expect(await statusOf(ctx, kept)).toBe("incomplete");
   });
 
   test("a reader of the person alone says the same", async ({ ctx }) => {

@@ -904,12 +904,12 @@ describe("the thumb", () => {
       const [row] = [...list.open, ...list.archived];
       return row?.counterpart?.deleted === false ? row.counterpart.thumb : null;
     };
-    const main = await ctx.client.query<{ id: string }>(
-      "SELECT id FROM photo WHERE account_id = $1 AND position = 0",
+    const { rows: photos } = await ctx.client.query<{ id: string }>(
+      "SELECT id FROM photo WHERE account_id = $1 ORDER BY position",
       [b.accountId],
     );
     const thumb = await thumbOf();
-    expect(thumb).toMatchObject({ photoId: main.rows[0]?.id });
+    expect(thumb).toMatchObject({ photoId: photos[0]?.id });
     expect(thumb?.url).toMatch(/^https:\/\//);
     expect(await fetches()).toBe(1);
     expect(
@@ -922,6 +922,10 @@ describe("the thumb", () => {
     expect((await app.request("/conversations?thumbs=no", { headers: a.headers })).status).toBe(
       400,
     );
+
+    // B keeps the first back: the next one in sight stands for them.
+    await ctx.client.query("UPDATE photo SET hidden = true WHERE id = $1", [photos[0]?.id]);
+    expect(await thumbOf()).toMatchObject({ photoId: photos[1]?.id });
 
     // B on a break: no thumb; back: the thumb again.
     await ctx.client.query("UPDATE account SET state = 'paused' WHERE id = $1", [b.accountId]);

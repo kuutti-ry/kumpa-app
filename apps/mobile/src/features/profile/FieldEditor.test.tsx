@@ -2,6 +2,7 @@ import {
   GUILD_OPTIONS,
   type HiddenField,
   PARTY_OPTIONS,
+  PROFILE_FIELDS,
   type ProfileFieldKey,
   type ProfileFields,
   ProfileUpdate,
@@ -17,10 +18,10 @@ import { a11yProblems, type HostNode, optionName, pressables } from "@/test/a11y
 import { renderWithTheme } from "@/test/render";
 import {
   FieldEditor,
-  OptionSearch,
+  HEIGHT_START,
   optionTextKey,
   toggled,
-  visibleOptions,
+  withHeight,
   withoutStrayGuilds,
 } from "./FieldEditor";
 import { optionGlyph } from "./glyphs";
@@ -34,8 +35,8 @@ jest.mock("@/components/ui/ink", () => {
 
 // One field of the registry as the person answers it (#47, #148, ADR-019):
 // a setting as a switch, choices as radios or checkboxes, a pill each or a row
-// over the whole width, a short text, a number on a slider or between two
-// buttons, and a search over a long list.
+// over the whole width, a short text, a number on a wheel or between two
+// buttons, and a long list its most common first, or in groups that open.
 
 /** The names of the radio groups on the screen, each a plain view that a role query would leave out. */
 const radioGroups = () =>
@@ -53,10 +54,13 @@ function Harness({
   field,
   initial,
   hidden,
+  ...how
 }: {
   field: ProfileFieldKey;
   initial: ProfileFields;
   hidden?: HiddenField[];
+  folded?: boolean;
+  needed?: boolean;
 }) {
   const [draft, setDraft] = useState<{ fields: ProfileFields; hiddenFields?: HiddenField[] }>({
     fields: initial,
@@ -72,6 +76,7 @@ function Harness({
         patches.push(patch);
         setDraft((previous) => ({ ...previous, ...patch }));
       }}
+      {...how}
     />
   );
 }
@@ -86,16 +91,27 @@ const noOption = (words: string) =>
 const options = () =>
   screen
     .queryAllByRole(OPTION)
-    .filter((node) => !String(node.props.accessibilityLabel).startsWith("Show on my card:"));
+    .filter(
+      (node) =>
+        !/^(Show on my card|Näytä kortillani|Visa på mitt kort):/.test(
+          String(node.props.accessibilityLabel),
+        ),
+    );
 /** The shapes drawn on an option before its glyph and words: its mark. */
 const marks = (name: string) =>
   option(name)
     .queryAll((node) => /^RNSVG(Circle|Rect|Path)$/.test(String(node.type)))
     .map((node) => [node.type, node.props.d ?? node.props.r ?? node.props.width]);
-/** A screen reader running: a number is a minus and a plus, not a slider (`usePlainButtons`, #861). */
+/** A screen reader running: a number is a minus and a plus, not a wheel (`usePlainButtons`, #861). */
 const reader = (on: boolean) =>
   (AccessibilityInfo.isScreenReaderEnabled as jest.Mock).mockResolvedValue(on);
 const chosen = (name: string) => option(name).props.accessibilityState?.checked;
+/** The options' words in reading order, without the ticks. */
+const words = () =>
+  options().map((node) => String(node.props.accessibilityLabel).replace(/^✓ /, ""));
+const more = () => fireEvent.press(screen.getByRole("button", { name: "Show more" }));
+/** Opens one of the rows that hold a part of the options, or closes it. */
+const open = (row: string) => fireEvent.press(screen.getByRole("button", { name: row }));
 
 beforeEach(() => {
   reader(false);
@@ -313,16 +329,6 @@ describe("FieldEditor: on a screen that says over its button what a card shows (
     renderWithTheme(
       <FieldEditor field={field} draft={{ fields: {} }} update={jest.fn()} lineApart />,
     );
-  /** The white cards drawn round the options. */
-  const cards = () =>
-    screen.container.queryAll(
-      (node) =>
-        typeof node.type === "string" &&
-        String(node.props.className ?? "")
-          .split(" ")
-          .includes("bg-card"),
-    ).length;
-
   it.each(["intent", "politics", "height", "hobbies"] as const)(
     "leaves the box to it: %s",
     async (field) => {
@@ -330,18 +336,6 @@ describe("FieldEditor: on a screen that says over its button what a card shows (
       expect(screen.queryByText("Show on my card")).toBeNull();
     },
   );
-
-  it("draws no empty card after the hobbies when the search leaves out the last of them", async () => {
-    await alone("hobbies");
-    await fireEvent.changeText(screen.getByLabelText("Search"), "yoga");
-    expect(screen.getByRole("checkbox", { name: "Yoga" })).toBeTruthy();
-    const found = cards();
-    await screen.unmount();
-    await show("hobbies");
-    await fireEvent.changeText(screen.getByLabelText("Search"), "yoga");
-    // The box's own card is the one more.
-    expect(cards()).toBe(found + 1);
-  });
 });
 
 describe("FieldEditor: one choice", () => {
@@ -423,11 +417,12 @@ describe("FieldEditor: the shape of its options", () => {
     ["the parties", "politics", "Greens", "checkbox"],
     ["the stances", "religion", "Agnostic", "radio"],
     ["the star signs", "zodiac", "Corgi", "radio"],
-    ["the fields", "field", "Something else", "checkbox"],
+    ["the fields", "field", "Health care", "checkbox"],
     ["the languages", "languages", "Finnish", "checkbox"],
     ["the hobbies", "hobbies", "Yoga", "checkbox"],
   ] as const)("draws %s as pills, each what its mark shows", async (_what, field, word, role) => {
     await show(field);
+    if (field === "hobbies") await open("Sports and wellbeing");
     expect(option(word).props.accessibilityRole).toBe(role);
     expect(least(word)).toBe(44);
     expect(screen.queryByRole("button", { name: word })).toBeNull();
@@ -523,7 +518,8 @@ describe("FieldEditor: several choices", () => {
   it("takes as many as one likes: a sixth language and a fourth line of work join (#239)", async () => {
     const five = ["fi", "sv", "en", "es", "de"];
     await show("languages", { languages: five } as ProfileFields);
-    await fireEvent.changeText(screen.getByLabelText("Search"), "fren");
+    await more();
+    await more();
     await fireEvent.press(option("French"));
     expect(fields).toEqual({ languages: [...five, "fr"] });
     expect(chosen("French")).toBe(true);
@@ -532,6 +528,7 @@ describe("FieldEditor: several choices", () => {
   it("takes every hobby across the groups, with no cap (#239)", async () => {
     const many = ["hiking", "gym", "cooking", "reading", "board_games", "sauna"];
     await show("hobbies", { hobbies: many } as ProfileFields);
+    await open("Sports and wellbeing");
     await fireEvent.press(option("Yoga"));
     expect(fields).toEqual({ hobbies: [...many, "yoga"] });
   });
@@ -609,150 +606,142 @@ describe("FieldEditor: several choices", () => {
 });
 
 describe("FieldEditor: a long list", () => {
-  it("offers a search that narrows the options to the matching ones", async () => {
-    await show("languages");
-    expect(option("Finnish")).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText("Search"), "  GERM ");
-    expect(option("German")).toBeTruthy();
-    expect(noOption("Finnish")).toBe(true);
-  });
-
-  it("shows the hobbies in their groups, hides a group with no match, and keeps something else apart", async () => {
-    await show("hobbies");
-    expect(screen.getByText("Outdoors")).toBeTruthy();
-    expect(option("Something else")).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText("Search"), "yoga");
-    expect(option("Yoga")).toBeTruthy();
-    expect(screen.queryByText("Outdoors")).toBeNull();
-    expect(noOption("Something else")).toBe(true);
-    await fireEvent.changeText(screen.getByLabelText("Search"), "something");
-    expect(option("Something else")).toBeTruthy();
-    expect(noOption("Yoga")).toBe(true);
-  });
-
-  it("puts the search over a list shown whole, and under the first options of a longer one", async () => {
-    const order = () => {
-      const tree = JSON.stringify(screen.toJSON());
-      return (
-        tree.indexOf('"accessibilityLabel":"Search"') -
-        tree.indexOf('"accessibilityRole":"checkbox"')
-      );
-    };
-    await show("field");
-    expect(order()).toBeLessThan(0);
-    await show("languages");
-    expect(order()).toBeGreaterThan(0);
-  });
-
-  it("offers no search over a short list", async () => {
-    await show("smoking");
-    expect(screen.queryByLabelText("Search")).toBeNull();
-  });
-
-  it.each([
-    ["zodiac", "Corgi"],
-    ["politics", "None of them"],
-  ] as const)(
-    "offers no search over the %s, whose every option fits a screen (#239)",
-    async (field, last) => {
+  // The maintainer, 28/12/2026: "no search bars anywhere".
+  it.each(["languages", "field", "university", "hobbies", "politics", "zodiac"] as const)(
+    "offers no search over the %s",
+    async (field) => {
       await show(field);
-      expect(screen.queryByLabelText("Search")).toBeNull();
-      expect(option(last)).toBeTruthy();
+      expect(screen.container.queryAll((node) => /TextInput/.test(String(node.type)))).toEqual([]);
     },
   );
 
-  it("offers a search over the fields of study or work, seventeen since they are one list (#863)", async () => {
-    await show("field");
-    expect(options()).toHaveLength(17);
-    await fireEvent.changeText(screen.getByLabelText("Search"), "logist");
-    expect(options()).toHaveLength(1);
-    expect(option("Transport and logistics")).toBeTruthy();
+  it.each([
+    ["zodiac", 13],
+    ["politics", 11],
+    ["religion", 12],
+  ] as const)("shows the %s whole, which a screen holds (#239)", async (field, count) => {
+    await show(field);
+    expect(options()).toHaveLength(count);
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
   });
 
-  it("leads the languages with ten and the chosen, and finds the rest by search (#239)", async () => {
-    await show("languages", { languages: ["de"] } as ProfileFields);
-    for (const name of ["Finnish", "Swedish", "English", "Russian", "Somali", "German"]) {
-      expect(option(name)).toBeTruthy();
-    }
-    // Vietnamese is eleventh: found by search only.
-    expect(noOption("Vietnamese")).toBe(true);
-    expect(noOption("French")).toBe(true);
-    await fireEvent.changeText(screen.getByLabelText("Search"), "viet");
-    await fireEvent.press(option("Vietnamese"));
-    expect(fields).toEqual({ languages: ["de", "vi"] });
-    // Chosen, it stays in view once the search is emptied.
-    await fireEvent.changeText(screen.getByLabelText("Search"), "");
-    expect(chosen("Vietnamese")).toBe(true);
-    expect(noOption("French")).toBe(true);
-  });
-
-  it("offers Another language only once a search finds no language of the list, and keeps it in view once chosen (#616)", async () => {
+  it("begins the languages with the most spoken ten, and ends with another one after all of them", async () => {
     await show("languages");
-    expect(noOption("Another language")).toBe(true);
-    // A search that finds a language of the list offers that one alone.
-    await fireEvent.changeText(screen.getByLabelText("Search"), "another");
-    expect(option("Another language")).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText("Search"), "germ");
-    expect(option("German")).toBeTruthy();
-    expect(noOption("Another language")).toBe(true);
-    await fireEvent.changeText(screen.getByLabelText("Search"), "Icelandic");
+    expect(words()).toEqual([
+      "Finnish",
+      "Swedish",
+      "English",
+      "Russian",
+      "Estonian",
+      "Ukrainian",
+      "Arabic",
+      "Persian",
+      "Chinese",
+      "Somali",
+    ]);
+    await more();
+    expect(words()).toHaveLength(20);
+    expect(words()[10]).toBe("Vietnamese");
+    await more();
+    await more();
+    await more();
+    expect(words()).toHaveLength(41);
+    // Finland's own languages are all in the list (#616).
+    expect(words()).toEqual(
+      expect.arrayContaining([
+        "Northern Sami",
+        "Inari Sami",
+        "Skolt Sami",
+        "Karelian",
+        "Finnish Romani",
+        "Finnish Sign Language",
+        "Finland-Swedish Sign Language",
+      ]),
+    );
+    expect(words().at(-1)).toBe("Another language");
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
     await fireEvent.press(option("Another language"));
     expect(fields).toEqual({ languages: ["other"] });
-    await fireEvent.changeText(screen.getByLabelText("Search"), "");
-    expect(chosen("Another language")).toBe(true);
   });
 
-  it.each([
-    ["sign language", ["Finnish Sign Language", "Finland-Swedish Sign Language"]],
-    ["sami", ["Northern Sami", "Inari Sami", "Skolt Sami"]],
-    ["karel", ["Karelian"]],
-    ["romani", ["Finnish Romani", "Romanian"]],
-  ] as const)("finds Finland's own languages by a search for %s (#616)", async (search, found) => {
-    await show("languages");
-    await fireEvent.changeText(screen.getByLabelText("Search"), search);
-    for (const name of found) expect(option(name)).toBeTruthy();
-    expect(noOption("Finnish")).toBe(true);
-    expect(noOption("Another language")).toBe(true);
+  it("begins the fields of study or work with those most people work in, and ends with another one", async () => {
+    await show("field");
+    expect(words()).toHaveLength(10);
+    expect(words()[0]).toBe("Health care");
+    await more();
+    expect(words()).toHaveLength(17);
+    expect(words().at(-1)).toBe("Something else");
   });
 
-  it("keeps a language beyond the first ten in view once taken back, so it can be chosen again (#239)", async () => {
+  it("keeps a chosen language in sight wherever it stands in the list, also once taken back (#239)", async () => {
     await show("languages", { languages: ["fi", "de"] } as ProfileFields);
+    expect(words()).toHaveLength(11);
     await fireEvent.press(option("German"));
     expect(fields).toEqual({ languages: ["fi"] });
+    // Taken back, it can be chosen again.
     expect(chosen("German")).toBe(false);
     await fireEvent.press(option("German"));
     expect(fields).toEqual({ languages: ["fi", "de"] });
   });
 });
 
+describe("FieldEditor: the hobbies (the maintainer, 28/12/2026)", () => {
+  const PARTS = [
+    "Outdoors",
+    "Sports and wellbeing",
+    "Arts and culture",
+    "Food and company",
+    "Games and tech",
+    "Home and travel",
+    "Animals",
+  ];
+
+  it("has seven groups, all closed at first, and something else under them", async () => {
+    await show("hobbies");
+    for (const part of PARTS) {
+      expect(screen.getByRole("button", { name: part }).props.accessibilityValue.text).toBe(
+        "closed",
+      );
+    }
+    expect(words()).toEqual(["Something else"]);
+    const found = pressables(screen.toJSON() as HostNode);
+    expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
+  });
+
+  it("opens one group at a time, whole, and says on a closed one what is chosen in it", async () => {
+    await show("hobbies", { hobbies: ["hiking"] });
+    expect(screen.getByRole("button", { name: "Outdoors" }).props.accessibilityHint).toBe("Hiking");
+    await open("Outdoors");
+    expect(words()).toHaveLength(9 + 1);
+    await fireEvent.press(option("Climbing"));
+    await open("Animals");
+    expect(words()).toEqual(["Dogs", "Cats", "Horses", "Birdwatching", "Something else"]);
+    expect(screen.getByText("Hiking, Climbing")).toBeTruthy();
+    await fireEvent.press(option("Something else"));
+    expect(fields).toEqual({ hobbies: ["hiking", "climbing", "other"] });
+  });
+
+  it("asks every hobby in one group alone", async () => {
+    await show("hobbies");
+    const all: string[] = [];
+    for (const part of PARTS) {
+      await open(part);
+      all.push(...words().slice(0, -1));
+    }
+    expect(new Set(all).size).toBe(all.length);
+    expect(all).toHaveLength(PROFILE_FIELDS.hobbies.options.length - 1);
+  });
+});
+
 describe("FieldEditor: the school and the guild (#677)", () => {
   const ANOTHER = "Another guild";
-  /** An option's name or a button's: its label, or the words it holds. */
-  type Node = ReturnType<typeof screen.getByRole>;
-  const named = (node: Node): string =>
-    typeof node.props.accessibilityLabel === "string"
-      ? node.props.accessibilityLabel
-      : node.children
-          .map((child) => (typeof child === "string" ? child : named(child as Node)))
-          .join("");
-  /** What the picker offers by its words, its options and Other's button, in reading order, without the card's own box. */
-  const offered = () =>
-    screen
-      .queryAllByRole(/^(checkbox|button)$/)
-      .map((node) => named(node).replace(/^✓ /, ""))
-      .filter((name) => !/^(Show on my card|Näytä kortillani|Visa på mitt kort): /.test(name));
-  const SCHOOLS = [
-    "University of Helsinki",
-    "Aalto University",
-    "Hanken School of Economics",
-    "University of the Arts Helsinki",
-    "Metropolia University of Applied Sciences",
-    "Haaga-Helia University of Applied Sciences",
-    "Laurea University of Applied Sciences",
-    "Arcada University of Applied Sciences",
-    "Diaconia University of Applied Sciences",
-    "Humak University of Applied Sciences",
-  ];
+  /** Shows a long list to its end. */
+  const whole = async (words = "Show more") => {
+    for (let button = screen.queryByRole("button", { name: words }); button; ) {
+      await fireEvent.press(button);
+      button = screen.queryByRole("button", { name: words });
+    }
+  };
   const FACULTIES = [
     "Faculty of Theology",
     "Faculty of Law",
@@ -775,68 +764,48 @@ describe("FieldEditor: the school and the guild (#677)", () => {
   ];
   const SHS = "Svenska Handelshögskolans Studentkår";
 
-  const OTHER = "Other";
-  const expanded = () =>
-    screen.getByRole("button", { name: OTHER }).props.accessibilityState?.expanded;
-
-  it("offers the ten schools, then Other, with the search, and takes as many as apply", async () => {
+  it("begins the schools with those most people study in, of both kinds, and ends with one abroad", async () => {
     await show("university");
-    expect(offered()).toEqual([...SCHOOLS, OTHER]);
-    expect(screen.getByLabelText("Search")).toBeTruthy();
-    expect(expanded()).toBe(false);
-    await fireEvent.press(option("Aalto University"));
-    await fireEvent.press(option("Hanken School of Economics"));
-    expect(fields).toEqual({ university: ["aalto", "hanken"] });
-    expect(chosen("Aalto University")).toBe(true);
-    expect(chosen("University of Helsinki")).toBe(false);
-  });
-
-  it("opens the rest of Finland's schools and a school abroad under Other, heard as expanded, and closes them again (#863)", async () => {
-    await show("university");
-    expect(noOption("Tampere University")).toBe(true);
-    await fireEvent.press(screen.getByRole("button", { name: OTHER }));
-    expect(expanded()).toBe(true);
-    // The ten, Other where it stood, then what it opens: the ministry's thirteen universities less their
-    // four and twenty-two UAS less their six, and a school abroad last.
-    expect(offered()).toHaveLength(10 + 1 + 25 + 1);
-    expect(offered().slice(0, 11)).toEqual([...SCHOOLS, OTHER]);
-    expect(offered()[11]).toBe("University of Eastern Finland");
-    expect(offered().at(-1)).toBe("University abroad");
-    await fireEvent.press(option("Tampere University"));
-    await fireEvent.press(option("University abroad"));
-    expect(fields).toEqual({ university: ["tuni", "abroad"] });
-    // Closed again, what was chosen stays in view, and the rest goes.
-    await fireEvent.press(screen.getByRole("button", { name: OTHER }));
-    expect(expanded()).toBe(false);
-    expect(offered()).toEqual([...SCHOOLS, OTHER, "Tampere University", "University abroad"]);
-    expect(chosen("Tampere University")).toBe(true);
+    expect(words()).toEqual([
+      "University of Helsinki",
+      "Tampere University",
+      "Aalto University",
+      "Metropolia University of Applied Sciences",
+      "University of Turku",
+      "University of Eastern Finland",
+      "University of Jyväskylä",
+      "University of Oulu",
+      "Turku University of Applied Sciences",
+      "South-Eastern Finland University of Applied Sciences (Xamk)",
+    ]);
+    await whole();
+    // The ministry's thirteen universities and twenty-two UAS, and a school abroad.
+    expect(words()).toHaveLength(35 + 1);
+    expect(new Set(words()).size).toBe(36);
+    expect(words().at(-1)).toBe("University abroad");
     const found = pressables(screen.toJSON() as HostNode);
     expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
   });
 
-  it("shows a school elsewhere that is already the answer with Other closed (#863)", async () => {
-    await show("university", { university: ["abroad"] });
-    expect(offered()).toEqual([...SCHOOLS, OTHER, "University abroad"]);
-    expect(chosen("University abroad")).toBe(true);
-  });
-
-  it("finds a school elsewhere by the search, where Other steps aside (#863)", async () => {
-    await show("university");
-    await fireEvent.changeText(screen.getByLabelText("Search"), "oulu");
-    expect(offered()).toEqual(["University of Oulu", "Oulu University of Applied Sciences (Oamk)"]);
-    await fireEvent.changeText(screen.getByLabelText("Search"), "");
-    expect(offered()).toEqual([...SCHOOLS, OTHER]);
+  it("takes as many schools as apply", async () => {
+    await show("university", { university: ["hanken"] });
+    // Thirty-second in the list, and in sight as an answer.
+    expect(chosen("Hanken School of Economics")).toBe(true);
+    await fireEvent.press(option("Aalto University"));
+    expect(fields).toEqual({ university: ["hanken", "aalto"] });
+    expect(chosen("University of Helsinki")).toBe(false);
   });
 
   it.each([
-    ["en-US", "Other", "University abroad"],
-    ["fi-FI", "Muu", "Yliopisto ulkomailla"],
-    ["sv-FI", "Annan", "Universitet utomlands"],
-  ])("says Other and a school abroad for a %s reader (#863)", async (tag, other, abroad) => {
+    ["en-US", "Show more", "University abroad"],
+    ["fi-FI", "Näytä lisää", "Yliopisto ulkomailla"],
+    ["sv-FI", "Visa fler", "Universitet utomlands"],
+  ])("leads a %s reader on to a school abroad (#863)", async (tag, button, abroad) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
     try {
       await show("university");
-      await fireEvent.press(screen.getByRole("button", { name: other }));
+      expect(noOption(abroad)).toBe(true);
+      await whole(button);
       expect(option(abroad)).toBeTruthy();
     } finally {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
@@ -852,17 +821,15 @@ describe("FieldEditor: the school and the guild (#677)", () => {
     async (_what, initial) => {
       await show("guild", initial);
       expect(screen.queryByText("Guild or student association")).toBeNull();
-      expect(offered()).toEqual([]);
-      expect(screen.queryByLabelText("Search")).toBeNull();
+      expect(options()).toEqual([]);
     },
   );
 
-  it("asks a school's guilds under its name, by their own names in its list's order, another guild last, with no search over a short list", async () => {
+  it("asks a school's guilds under its name, by their own names in its list's order, another guild last", async () => {
     await show("guild", { university: ["laurea"] });
     expect(screen.getByText("Guild or student association")).toBeTruthy();
     expect(screen.getByText("Laurea University of Applied Sciences")).toBeTruthy();
-    expect(offered()).toEqual([...LAUREA, ANOTHER]);
-    expect(screen.queryByLabelText("Search")).toBeNull();
+    expect(words()).toEqual([...LAUREA, ANOTHER]);
     // A school with no faculties in its list draws none.
     for (const faculty of FACULTIES) expect(screen.queryByText(faculty)).toBeNull();
     const found = pressables(screen.toJSON() as HostNode);
@@ -871,11 +838,13 @@ describe("FieldEditor: the school and the guild (#677)", () => {
 
   it("asks the union as the one guild of a school whose union lists none", async () => {
     await show("guild", { university: ["hanken"] });
-    expect(offered()).toEqual([SHS, ANOTHER]);
+    expect(words()).toEqual([SHS, ANOTHER]);
   });
 
   it("takes as many guilds as apply and another guild beside them, and drops the field with the last", async () => {
     await show("guild", { university: ["aalto"] });
+    await whole();
+    expect(words()).toHaveLength(35 + 1);
     await fireEvent.press(option("Fyysikkokilta (FK)"));
     await fireEvent.press(option(ANOTHER));
     expect(fields).toEqual({
@@ -891,58 +860,50 @@ describe("FieldEditor: the school and the guild (#677)", () => {
     expect(fields).toEqual({ university: ["aalto"] });
   });
 
-  it("orders Helsinki's guilds under their faculties, and Mythos under both of its own as one answer", async () => {
+  it("holds Helsinki's guilds in its faculties, one open at a time, another guild under them", async () => {
     await show("guild", { university: ["helsinki"] });
     expect(screen.getByText("University of Helsinki")).toBeTruthy();
-    for (const faculty of FACULTIES) expect(screen.getByText(faculty)).toBeTruthy();
-    expect(option("Pykälä ry")).toBeTruthy();
-    // 115 guilds, two of them under two faculties, and another guild.
-    expect(offered()).toHaveLength(115 + 2 + 1);
-    expect(offered().at(-1)).toBe(ANOTHER);
-    const twice = screen.getAllByRole("checkbox", { name: optionName("Mythos ry") });
-    expect(twice).toHaveLength(2);
-    await fireEvent.press(twice[0] as (typeof twice)[number]);
-    expect(fields).toEqual({ university: ["helsinki"], guild: ["helsinki_mythos"] });
-    for (const chip of screen.getAllByRole("checkbox", { name: optionName("Mythos ry") })) {
-      expect(chip.props.accessibilityState?.checked).toBe(true);
+    expect(words()).toEqual([ANOTHER]);
+    const all: string[] = [];
+    for (const faculty of FACULTIES) {
+      await open(faculty);
+      await whole();
+      expect(words().at(-1)).toBe(ANOTHER);
+      all.push(...words().slice(0, -1));
     }
+    // 115 guilds, two of them under two faculties.
+    expect(all).toHaveLength(115 + 2);
+    expect(new Set(all).size).toBe(115);
+    await fireEvent.press(option(ANOTHER));
+    expect(fields).toEqual({ university: ["helsinki"], guild: ["helsinki_other"] });
     const found = pressables(screen.toJSON() as HostNode);
     expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
   });
 
-  it("searches a long list by the guilds' names, hides a faculty with no match, and keeps another guild whatever is searched for", async () => {
+  it("asks a guild of two faculties under both as one answer", async () => {
     await show("guild", { university: ["helsinki"] });
-    await fireEvent.changeText(screen.getByLabelText("Search"), "  TKO-ä ");
-    expect(offered()).toEqual(["TKO-äly ry", ANOTHER]);
-    expect(screen.getByText("Faculty of Science")).toBeTruthy();
-    expect(screen.queryByText("Faculty of Law")).toBeNull();
-    // A search that finds nothing is how one learns the list lacks a guild.
-    await fireEvent.changeText(screen.getByLabelText("Search"), "no such guild");
-    expect(offered()).toEqual([ANOTHER]);
-    expect(screen.getByText("University of Helsinki")).toBeTruthy();
-    for (const faculty of FACULTIES) expect(screen.queryByText(faculty)).toBeNull();
-    // The words of another guild are no name to search by: it is there anyway.
-    await fireEvent.changeText(screen.getByLabelText("Search"), "another");
-    expect(offered()).toEqual([ANOTHER]);
-    await fireEvent.press(option(ANOTHER));
-    expect(fields).toEqual({ university: ["helsinki"], guild: ["helsinki_other"] });
+    await open("Faculty of Theology");
+    await fireEvent.press(option("Mythos ry"));
+    expect(fields).toEqual({ university: ["helsinki"], guild: ["helsinki_mythos"] });
+    await open("Faculty of Arts");
+    expect(chosen("Mythos ry")).toBe(true);
+    // Closed, the other says it too.
+    expect(
+      screen.getByRole("button", { name: "Faculty of Theology" }).props.accessibilityHint,
+    ).toBe("Mythos ry");
   });
 
-  it.each([
-    ["the name its members say", " nude", "Nuoret Designerit Ry (NuDe)"],
-    ["its own name", "nuoret des", "Nuoret Designerit Ry (NuDe)"],
-    ["the name its members say, whatever the case", "pjk", "Puunjalostajakilta ry (PJK)"],
-  ])("finds a guild by %s, and writes both on its chip", async (_what, search, chip) => {
+  it("writes the name a guild's members say beside its own", async () => {
     await show("guild", { university: ["aalto"] });
-    await fireEvent.changeText(screen.getByLabelText("Search"), search);
-    expect(offered()).toEqual([chip, ANOTHER]);
-    await fireEvent.press(option(chip));
-    expect(chosen(chip)).toBe(true);
+    await whole();
+    expect(words()).toEqual(
+      expect.arrayContaining(["Nuoret Designerit Ry (NuDe)", "Puunjalostajakilta ry (PJK)"]),
+    );
   });
 
   it("asks each named school's guilds under its own name, in the list's order whichever was named first, another guild of each", async () => {
     await show("guild", { university: ["laurea", "hanken"] });
-    expect(offered()).toEqual([SHS, ANOTHER, ...LAUREA, ANOTHER]);
+    expect(words()).toEqual([SHS, ANOTHER, ...LAUREA, ANOTHER]);
     const tree = JSON.stringify(screen.toJSON());
     expect(tree.indexOf("Hanken School of Economics")).toBeLessThan(
       tree.indexOf("Laurea University of Applied Sciences"),
@@ -958,31 +919,20 @@ describe("FieldEditor: the school and the guild (#677)", () => {
   });
 
   it.each([
-    ["no search over thirteen", ["uniarts"], false],
-    ["a search over fifteen", ["uniarts", "hanken"], true],
-    ["a search over Aalto's thirty-six", ["aalto"], true],
-  ] satisfies [string, ProfileFields["university"], boolean][])(
-    "counts what the named schools offer, not the whole list: %s",
-    async (_what, university, searchable) => {
-      await show("guild", { university });
-      expect(screen.queryByLabelText("Search") !== null).toBe(searchable);
-    },
-  );
-
-  it.each([
-    ["fi-FI", "Aalto-yliopisto", "Muu kilta", "Kilta tai ainejärjestö"],
-    ["sv-FI", "Aalto-universitetet", "Annat gille", "Gille eller ämnesförening"],
+    ["fi-FI", "Aalto-yliopisto", "Muu kilta", "Kilta tai ainejärjestö", "Näytä lisää"],
+    ["sv-FI", "Aalto-universitetet", "Annat gille", "Gille eller ämnesförening", "Visa fler"],
   ])(
     "names a guild the same in %s, with the school, another guild and the question in the reader's language",
-    async (tag, school, another, question) => {
+    async (tag, school, another, question, button) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
       try {
         await show("guild", { university: ["aalto"] });
         expect(screen.getByText(question)).toBeTruthy();
         expect(screen.getByText(school)).toBeTruthy();
+        await whole(button);
         expect(option("Fyysikkokilta (FK)")).toBeTruthy();
         expect(option("Teknologföreningen (TF)")).toBeTruthy();
-        expect(offered().at(-1)).toBe(another);
+        expect(words().at(-1)).toBe(another);
       } finally {
         (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
       }
@@ -1072,7 +1022,6 @@ describe("withoutStrayGuilds (#677)", () => {
             ProfileUpdate.safeParse({
               displayName: "Aino",
               bio: null,
-              bioPreset: null,
               prompts: [],
               fields: after,
             }).success,
@@ -1081,42 +1030,6 @@ describe("withoutStrayGuilds (#677)", () => {
       ),
       { seed: 677, numRuns: 300 },
     );
-  });
-});
-
-describe("visibleOptions", () => {
-  const text = (option: string) => `Text of ${option}`;
-
-  it("shows every option of a list that names no first ones, and filters any list by its texts", () => {
-    expect(visibleOptions(["a", "b", "c"], undefined, [], "", text)).toEqual(["a", "b", "c"]);
-    expect(visibleOptions(["a", "b", "c"], undefined, [], "  OF B ", text)).toEqual(["b"]);
-    expect(visibleOptions(["a", "b", "other"], 1, ["b"], "of a", text)).toEqual(["a"]);
-    expect(visibleOptions(["a", "b"], undefined, [], "nothing", text)).toEqual([]);
-  });
-
-  it("shows the first ones and the chosen of a list that names first ones", () => {
-    expect(visibleOptions(["a", "b", "c", "d", "other"], 2, ["d"], "", text)).toEqual([
-      "a",
-      "b",
-      "d",
-    ]);
-    expect(visibleOptions(["a", "b", "c", "other"], 2, ["other"], "", text)).toEqual([
-      "a",
-      "b",
-      "other",
-    ]);
-    expect(visibleOptions(["a", "b", "c"], 0, [], " ", text)).toEqual([]);
-  });
-
-  it("keeps 'other' of a list that names first ones for a search that finds nothing else (#616)", () => {
-    const options = ["a", "b", "c", "other"];
-    expect(visibleOptions(options, 2, [], "of c", text)).toEqual(["c"]);
-    // Its own text found is no language of the list found.
-    expect(visibleOptions(options, 2, [], "of other", text)).toEqual(["other"]);
-    expect(visibleOptions(options, 2, [], "nothing", text)).toEqual(["other"]);
-    expect(visibleOptions(options, 2, ["other"], "of a", text)).toEqual(["a"]);
-    // A list without one finds nothing.
-    expect(visibleOptions(["a", "b", "c"], 2, [], "nothing", text)).toEqual([]);
   });
 });
 
@@ -1186,20 +1099,21 @@ describe("FieldEditor: a number, with plain buttons (#861)", () => {
     expect(screen.getByText("No answer yet")).toBeTruthy();
     // No line under the stepper about the range (#287): its ends say where it stops.
     expect(screen.queryByText(/whole number/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Clear the answer" })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "One less" }));
-    expect(fields).toEqual({ height: 175 });
+    expect(fields).toEqual({ height: HEIGHT_START });
     await fireEvent.press(screen.getByRole("button", { name: "One more" }));
-    expect(fields).toEqual({ height: 176 });
+    expect(fields).toEqual({ height: HEIGHT_START + 1 });
     expect(screen.getByText("176\u00a0cm")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Clear the answer" }));
-    expect(fields).toEqual({});
   });
 
-  it("has every button labelled and a full target, Clear the answer a link", async () => {
+  // The maintainer, 28/12/2026: "but can't pass/skip height".
+  it("has every button labelled and a full target, and none that takes the answer away", async () => {
     await showSteps({ height: 170 });
-    expect(String(screen.getByText("Clear the answer").props.className)).toMatch(/\bunderline\b/);
     expect(pressables(screen.toJSON() as HostNode).flatMap((n) => a11yProblems(n))).toEqual([]);
+    expect(screen.getAllByRole("button").map((button) => button.props.accessibilityLabel)).toEqual([
+      "One less",
+      "One more",
+    ]);
   });
 
   it("names the field once: its own label, not the stepper's again (#238)", async () => {
@@ -1223,62 +1137,86 @@ describe("FieldEditor: a number, with plain buttons (#861)", () => {
   });
 });
 
-describe("FieldEditor: a number, on a slider (#861)", () => {
-  const knob = () => screen.getByRole("adjustable", { name: "Height" });
+describe("FieldEditor: the height on a wheel (the maintainer, 28/12/2026)", () => {
+  const wheel = () => screen.getByRole("adjustable", { name: "Height" });
   const step = (actionName: "increment" | "decrement") =>
-    fireEvent(knob(), "accessibilityAction", { nativeEvent: { actionName } });
+    fireEvent(wheel(), "accessibilityAction", { nativeEvent: { actionName } });
 
-  it("waits unanswered with its knob in the middle, and says there is no answer", async () => {
+  it("waits unanswered at 175 cm, and says there is no answer", async () => {
     await show("height");
-    const words = screen.getByText("No answer yet");
-    // A value and no heading: the field's name is the heading of it.
-    expect(words.props.role).toBe("none");
-    // Heard too: the knob in the middle is no answer of 175.
-    expect(knob().props.accessibilityValue).toMatchObject({
+    expect(wheel().props.accessibilityValue).toEqual({
       min: 90,
       max: 260,
       now: 175,
       text: "No answer yet",
     });
-    expect(screen.queryByRole("button", { name: "One more" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Clear the answer" })).toBeNull();
-    expect(fields).toEqual({});
+    expect(screen.getAllByText("Height")).toHaveLength(1);
+    expect(screen.queryByRole("button")).toBeNull();
     expect(patches).toEqual([]);
   });
 
-  it("answers by a step from the middle, writes the answer large, and clears it", async () => {
+  it("answers in whole centimetres", async () => {
     await show("height");
     await step("increment");
     expect(fields).toEqual({ height: 176 });
-    expect(screen.getByText("176\u00a0cm")).toBeTruthy();
-    expect(screen.queryByText("No answer yet")).toBeNull();
-    expect(knob().props.accessibilityValue).toMatchObject({ now: 176, text: "176\u00a0cm" });
+    expect(wheel().props.accessibilityValue).toMatchObject({ now: 176, text: "176\u00a0cm" });
     await step("decrement");
     expect(fields).toEqual({ height: 175 });
-    const clear = screen.getByRole("button", { name: "Clear the answer" });
-    expect(a11yProblems(clear as unknown as HostNode)).toEqual([]);
-    await fireEvent.press(clear);
-    expect(fields).toEqual({});
-    expect(screen.getByText("No answer yet")).toBeTruthy();
-    expect(knob().props.accessibilityValue).toMatchObject({ now: 175 });
   });
 
   it.each([
-    ["the upper", 260, "increment", "decrement", 259],
-    ["the lower", 90, "decrement", "increment", 91],
-  ] as const)("stops at %s end of the range", async (_what, height, out, back, next) => {
-    await show("height", { height });
-    await step(out);
-    expect(patches).toEqual([]);
-    await step(back);
-    expect(fields).toEqual({ height: next });
+    ["fi-FI", "Pituus", "175\u00a0cm"],
+    ["sv-FI", "Längd", "175\u00a0cm"],
+  ])("says it in %s, in centimetres alone", async (tag, name, shown) => {
+    (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+    try {
+      await show("height", { height: 175 });
+      expect(screen.getByRole("adjustable", { name }).props.accessibilityValue.text).toBe(shown);
+    } finally {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+    }
   });
 
-  it("writes the range's ends under the track, and the field's name once", async () => {
-    await show("height", { height: 170 });
-    expect(screen.getByText("90\u00a0cm")).toBeTruthy();
-    expect(screen.getByText("260\u00a0cm")).toBeTruthy();
-    expect(screen.getAllByText("Height")).toHaveLength(1);
+  describe("on a page of other questions", () => {
+    const row = () => screen.getByRole("button", { name: "Height" });
+    const showFolded = (initial: ProfileFields, needed = false) =>
+      renderWithTheme(<Harness field="height" initial={initial} folded needed={needed} />);
+
+    // A finger on its way down the page would turn it.
+    it("waits behind a row that says the answer, with nothing to turn until it is opened", async () => {
+      await showFolded({ height: 173 });
+      expect(screen.queryByRole("adjustable")).toBeNull();
+      expect(screen.queryByTestId("wheel", { includeHiddenElements: true })).toBeNull();
+      expect(screen.getByText("173\u00a0cm")).toBeTruthy();
+      expect(row().props.accessibilityHint).toBe("173\u00a0cm");
+      expect(row().props.accessibilityValue.text).toBe("closed");
+      await fireEvent.press(row());
+      await step("increment");
+      expect(fields).toEqual({ height: 174 });
+      expect(screen.getByRole("checkbox", { name: "Show on my card: Height" })).toBeTruthy();
+      expect(pressables(screen.toJSON() as HostNode).flatMap((n) => a11yProblems(n))).toEqual([]);
+      await fireEvent.press(row());
+      expect(screen.queryByRole("adjustable")).toBeNull();
+      expect(screen.getByText("174\u00a0cm")).toBeTruthy();
+    });
+
+    it("says that it has no answer, and that a card needs it", async () => {
+      await showFolded({}, true);
+      expect(screen.getByText("Height *")).toBeTruthy();
+      expect(screen.getByText("No answer yet")).toBeTruthy();
+      expect(row().props.accessibilityHint).toBe(
+        "Needed before your card can be shown, No answer yet",
+      );
+    });
+  });
+});
+
+describe("withHeight", () => {
+  it("answers with where the wheel stands, and leaves a height already given", () => {
+    expect(withHeight({})).toEqual({ height: 175 });
+    expect(withHeight({ education: "kandi" })).toEqual({ education: "kandi", height: 175 });
+    const given: ProfileFields = { height: 160 };
+    expect(withHeight(given)).toBe(given);
   });
 });
 
@@ -1294,16 +1232,5 @@ describe("optionTextKey", () => {
     expect(optionTextKey("smoking", "never", { hasKids: "yes_with_me" } as ProfileFields)).toBe(
       "profile.option.smoking.never",
     );
-  });
-});
-
-describe("OptionSearch", () => {
-  it("is a labelled field that hands on what is typed", async () => {
-    const onChange = jest.fn();
-    await renderWithTheme(<OptionSearch value="" onChange={onChange} />);
-    const field = screen.getByLabelText("Search");
-    expect(field.props.placeholder).toBe("Search");
-    fireEvent.changeText(field, "fin");
-    expect(onChange).toHaveBeenCalledWith("fin");
   });
 });

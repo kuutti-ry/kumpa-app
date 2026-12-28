@@ -29,7 +29,6 @@ import {
 } from "./agreements";
 import { closeBrowser, openBrowser } from "./browser";
 import {
-  answeredAll,
   bindHeldAnswers,
   consentHeld,
   dropHeldAnswers,
@@ -53,7 +52,7 @@ import { SensitiveConsent } from "./SensitiveConsent";
 import { useSession } from "./session";
 import { AcceptLine, TermsOfUse } from "./TermsOfUse";
 import { challengeOf, newVerifier } from "./verifier";
-import { walkDone } from "./walk/steps";
+import { answeredAll, walkDone } from "./walk/steps";
 import { Walk } from "./walk/Walk";
 
 /**
@@ -495,7 +494,6 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
         note={<AcceptLine />}
         foot={
           <StepFoot
-            wide
             onward={{
               label: t("signIn.agree.button"),
               disabled: unconsented && !consentAgain,
@@ -549,7 +547,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
         ) : (
           // Never past the terms: a refusal shown on a phone that has not
           // accepted them goes back to them first (`open`).
-          <StepFoot wide onward={{ label: buttonText, onPress: () => void open() }} />
+          <StepFoot onward={{ label: buttonText, onPress: () => void open() }} />
         )
       }
     >

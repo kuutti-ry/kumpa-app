@@ -1,7 +1,7 @@
 import { CONSENT_VERSIONS, createI18n } from "@kuutti/i18n";
 import {
   GUILD_GROUP_KEYS,
-  HOBBY_GROUP_KEYS,
+  HOBBY_PART_KEYS,
   PARTY_OPTIONS,
   PROFILE_FIELD_KEYS,
   PROFILE_FIELDS,
@@ -21,7 +21,7 @@ describe("the texts of the profile registry", () => {
   const has = (locale: string, key: string) =>
     i18n.getResource(locale, "translation", key) !== undefined;
 
-  it("exist in English, Finnish and Swedish for every field, option, hobby group and faculty", () => {
+  it("exist in English, Finnish and Swedish for every field, option, part of the hobbies and faculty", () => {
     const keys = [
       ...PROFILE_FIELD_KEYS.map((field) => `profile.field.${field}`),
       ...PROFILE_FIELD_KEYS.flatMap((field) => {
@@ -30,7 +30,7 @@ describe("the texts of the profile registry", () => {
           ? spec.options.map((option) => `profile.option.${field}.${option}`)
           : [];
       }),
-      ...HOBBY_GROUP_KEYS.map((group) => `profile.hobbyGroup.${group}`),
+      ...HOBBY_PART_KEYS.map((part) => `profile.hobbyPart.${part}`),
       ...GUILD_GROUP_KEYS.map((group) => `profile.guildGroup.${group}`),
       "profile.guild.other",
     ];

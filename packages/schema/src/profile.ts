@@ -2,7 +2,14 @@ import { z } from "zod";
 import { GUILD_OPTIONS, UNIVERSITIES, universityOfGuild } from "./guilds.ts";
 import { PhotoCaption, PhotoDescription, PhotoId } from "./media.ts";
 import { Gender, HomeSummary, PlaceName } from "./onboarding.ts";
-import { CARD_FIELD_KEYS, HiddenField, PROFILE_FIELDS, ProfileFields } from "./profile-fields.ts";
+import {
+  CARD_FIELD_KEYS,
+  HiddenField,
+  PROFILE_FIELDS,
+  type ProfileFieldKey,
+  ProfileFields,
+} from "./profile-fields.ts";
+import { PromptKey } from "./prompts.ts";
 
 /**
  * The profile as the person writes it and the card as others see it (#47,
@@ -15,60 +22,36 @@ import { CARD_FIELD_KEYS, HiddenField, PROFILE_FIELDS, ProfileFields } from "./p
 
 export const DISPLAY_NAME_MAX = 20;
 export const BIO_MAX = 500;
-/**
- * A bio this long counts as the profile's words; a shorter one needs a ready
- * line (#239) or two answered prompts instead. No part of completeness since
- * #681 (`bioOrPromptsComplete`).
- */
-export const BIO_MIN_FOR_COMPLETENESS = 50;
 export const PROMPT_ANSWER_MAX = 160;
-export const PROMPTS_MAX = 3;
-export const PROMPTS_FOR_COMPLETENESS = 2;
-/** Approved photos a profile needs before it is complete (#47; two since #56). */
-export const PHOTOS_FOR_COMPLETENESS = 2;
-
+/** The most prompts a person answers: six (#891; three until 28/12/2026). */
+export const PROMPTS_MAX = 6;
 /**
- * Whether a profile has its words (#239): a bio of BIO_MIN_FOR_COMPLETENESS
- * characters, a ready line, or PROMPTS_FOR_COMPLETENESS answered prompts.
- * Since #681 (the maintainer, 18/11/2026, option b) a card is shown
- * without them: neither completeness nor onboarding asks for them, and the
- * offer at the end of onboarding reads this rule to ask once when they are
- * missing; the synthetic population gives everybody them.
+ * Answered prompts a profile needs before it is complete: three (the
+ * maintainer, 28/12/2026, #891), where #681 had asked for no words at all
+ * since 18/11/2026. Whoever has three keeps three: a save that would leave
+ * fewer is refused. The bio stays the person's to write or to leave.
  */
-export function bioOrPromptsComplete(words: {
-  bio: string | null;
-  bioPreset: string | null;
-  answeredPrompts: number;
-}): boolean {
-  return (
-    (words.bio?.trim().length ?? 0) >= BIO_MIN_FOR_COMPLETENESS ||
-    words.bioPreset !== null ||
-    words.answeredPrompts >= PROMPTS_FOR_COMPLETENESS
-  );
+export const PROMPTS_FOR_COMPLETENESS = 3;
+/** Approved photos in sight a profile needs before it is complete (#47; two since #56): a hidden one does not count. */
+export const PHOTOS_FOR_COMPLETENESS = 2;
+/**
+ * The answers of the registry a profile needs before it is complete, in the
+ * order they are asked (the maintainer, 28/12/2026). What one is here for is
+ * asked for as well, by the queue's builder and by onboarding: a hard filter,
+ * which no screen lets go of.
+ */
+export const FIELDS_FOR_COMPLETENESS = [
+  "height",
+  "education",
+  "languages",
+] as const satisfies readonly ProfileFieldKey[];
+export type FieldForCompleteness = (typeof FIELDS_FOR_COMPLETENESS)[number];
+
+/** Whether one of those is answered: a list with nothing in it is no answer. */
+export function fieldAnswered(fields: ProfileFields, key: FieldForCompleteness): boolean {
+  const answer = fields[key];
+  return Array.isArray(answer) ? answer.length > 0 : answer !== undefined;
 }
-
-/** The prompts a person may answer; texts are i18n keys profile.prompt.<key>. */
-export const PROMPT_KEYS = [
-  "sunday",
-  "proud_of",
-  "argue_about",
-  "unpopular_opinion",
-  "teach_me",
-  "first_date",
-  "never_again",
-  "overrated",
-  "hidden_talent",
-  "last_laugh",
-  "three_things",
-  "ask_me",
-] as const;
-export const PromptKey = z.enum(PROMPT_KEYS).meta({ id: "PromptKey" });
-export type PromptKey = z.infer<typeof PromptKey>;
-
-/** For the person who will not write a bio: a canned line, shown translated; texts are profile.bioPreset.<key>. */
-export const BIO_PRESETS = ["lazy_nice_fellow", "ask_me_instead", "photos_speak"] as const;
-export const BioPreset = z.enum(BIO_PRESETS).meta({ id: "BioPreset" });
-export type BioPreset = z.infer<typeof BioPreset>;
 
 export const PromptAnswer = z
   .object({
@@ -96,7 +79,6 @@ export const ProfileUpdate = z
   .object({
     displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX),
     bio: z.string().trim().min(1).max(BIO_MAX).nullable(),
-    bioPreset: BioPreset.nullable(),
     fields: ProfileFields,
     prompts: z.array(PromptAnswer).max(PROMPTS_MAX),
     /** The fields kept off the card (#515). Left out, what is stored stays: an app from before them must not put a hidden answer back on a card. */
@@ -106,10 +88,6 @@ export const ProfileUpdate = z
     // and the API reads it from the consent rows (ADR-019 §4, #204).
   })
   .strict()
-  .refine((p) => !(p.bio !== null && p.bioPreset !== null), {
-    message: "a bio or a placeholder, not both",
-    path: ["bioPreset"],
-  })
   .refine((p) => distinctPrompts(p.prompts), {
     message: "each prompt at most once",
     path: ["prompts"],
@@ -121,16 +99,16 @@ export const ProfileUpdate = z
   .meta({ id: "ProfileUpdate" });
 export type ProfileUpdate = z.infer<typeof ProfileUpdate>;
 
-/** What is still missing before the profile can enter a queue (#47; the tips of #56 read it). */
+/** What is still missing before the profile can enter a queue, in the order it is asked (#47; the tips of #56 read it). */
 export const CompletenessItem = z
-  .enum(["display_name", "photos", "seeks", "age_window"])
+  .enum(["display_name", ...FIELDS_FOR_COMPLETENESS, "seeks", "age_window", "photos", "prompts"])
   .meta({ id: "CompletenessItem" });
 export type CompletenessItem = z.infer<typeof CompletenessItem>;
 
 export const Completeness = z
   .object({
     complete: z.boolean(),
-    missing: z.array(CompletenessItem).max(8),
+    missing: z.array(CompletenessItem).max(CompletenessItem.options.length),
   })
   .meta({ id: "Completeness" });
 export type Completeness = z.infer<typeof Completeness>;
@@ -140,7 +118,6 @@ export const ProfileDocument = z
   .object({
     displayName: z.string().max(DISPLAY_NAME_MAX),
     bio: z.string().max(BIO_MAX).nullable(),
-    bioPreset: BioPreset.nullable(),
     fields: ProfileFields,
     prompts: z.array(PromptAnswer).max(PROMPTS_MAX),
     /** The fields kept off the card (#515); the owner's alone, never on anybody's card. */
@@ -202,7 +179,6 @@ export const ProfileCard = z
     /** The info and hard fields of the registry (ADR-019 §2), less what the person hides (#150, #515). */
     fields: ProfileFields,
     bio: z.string().max(BIO_MAX).nullable(),
-    bioPreset: BioPreset.nullable(),
     prompts: z.array(PromptAnswer).max(PROMPTS_MAX),
     /**
      * What both the viewer and the subject answered (#150), from what the card shows, so never a hidden answer (#515): marked in words on the card, never a count. Empty on the owner's preview.
