@@ -349,7 +349,7 @@ The API's `traefik` setting uses the last hop in `X-Forwarded-For`, including wh
 
 **Production cutover (#25, maintainer only).** The maintainer [compared the two copies by digest and redeployed on 2026-12-24](https://github.com/kuutti-ry/kumpa-app/issues/25#issuecomment-8039064076). Until the distribution exists, expect `trustedProxy` to be `traefik` and `originProof` to be `missing`. A value of `unset` means the API lacks the secret. Stop if that happens.
 
-1. Generate the signing key offline. Commit only its public half. Keep the private key offline until the approved cutover window. [The API refuses to boot](../apps/api/src/media/wiring.ts) if only some of the signing key, key ID and URL base are present. This also applies to an automatic replacement.
+1. Generate the signing key offline. Commit only its public half. Keep the private key offline until the approved cutover window. [The API refuses to boot](../apps/api/src/media/wiring.ts) if only some of the signing key, key ID and URL base are present. This also applies to an automatic replacement. Production's pair was made on 2026-12-28 without an offline copy, on the maintainer's word: the private half waits in `/kuutti-ops/prod/cloudfront-signing-key`, which the server's role cannot read, until step 4. A lost one is replaced by a new pair ([rotation §7](../docs/runbooks/rotation.md)). With an offline medium the commands are:
 
    ```sh
    key='/Volumes/<offline-medium>/kuutti-prod-cloudfront-signing.pem'
@@ -375,7 +375,18 @@ The API's `traefik` setting uses the last hop in `X-Forwarded-For`, including wh
    ```sh
    openssl pkey -in "${key:?Set key to the private key path}" -pubout | cmp - infra/envs/prod/cloudfront-signing-key.pub.pem && echo same   # same, or stop
    AWS_PROFILE=kuutti-admin aws ssm put-parameter --name /kuutti/prod/cloudfront-signing-key \
-     --type SecureString --value "file://${key:?Set key to the private key path on the offline medium}"
+     --type SecureString --value "file://${key:?Set key to the private key path}"
+   ```
+
+   A key that waits in `/kuutti-ops` goes from one parameter to the other without a file, is compared in its new place, and leaves the old one:
+
+   ```sh
+   export AWS_PROFILE=kuutti-admin
+   aws ssm get-parameter --name /kuutti-ops/prod/cloudfront-signing-key --with-decryption --query Parameter.Value --output text |
+     aws ssm put-parameter --name /kuutti/prod/cloudfront-signing-key --type SecureString --value file:///dev/stdin
+   aws ssm get-parameter --name /kuutti/prod/cloudfront-signing-key --with-decryption --query Parameter.Value --output text |
+     openssl pkey -pubout | cmp - infra/envs/prod/cloudfront-signing-key.pub.pem && echo same   # same, or stop
+   aws ssm delete-parameter --name /kuutti-ops/prod/cloudfront-signing-key
    ```
 
 5. Check Caddy's origin certificate and both API names. Before approving the application deploy, `https://api.kumpa.fi/health` and `https://api.kuutti.app/health` must both report `"trustedProxy":"traefik"` and `"originProof":"valid"` from the existing API. A server replaced after the apply starts straight in `cloudfront`, which with `valid` is as good. `missing` means no proof arrived. `wrong` means the copies disagree. Verify that a direct connection from outside CloudFront to the box on 443 gets no answer. Then the path Caddy renews its certificates by: `curl -sI http://<name>/.well-known/acme-challenge/probe` for both API names answers 308 with `server: Caddy` and an `x-cache` header of CloudFront's. An answer without `server: Caddy` never reached Caddy, and the names' certificates would run out.
