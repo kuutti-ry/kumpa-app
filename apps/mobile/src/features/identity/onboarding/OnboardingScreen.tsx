@@ -11,7 +11,7 @@ import {
 } from "@kuutti/schema";
 import { useRouter } from "expo-router";
 import Check from "lucide-react-native/icons/check";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { type ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CardNote } from "@/components/CardNote";
@@ -52,13 +52,23 @@ import { useHapticTap } from "@/theme/haptics";
 import { HARD_SHADOW, useHardShadow } from "@/theme/shadow";
 import { useReducedMotion } from "@/theme/useReducedMotion";
 import { agreementsOf, giveAgreements } from "../agreements";
-import { forgetPhotos, type HeldPhoto } from "../held-answers";
+import type { HeldPhoto } from "../held-answers";
 import { SensitiveConsent } from "../SensitiveConsent";
 import { AcceptLine, TermsOfUse } from "../TermsOfUse";
 import { STEP_FIELDS } from "../walk/steps";
 import { bundledVersion, consentLocale, giveConsent } from "./client";
 import { ProfileReady } from "./ProfileReady";
-import { answersWaiting, saveWaitingAnswers, takeArrival, takeHeldPhotos } from "./save-held";
+import {
+  answersWaiting,
+  forgetHeldPhotos,
+  forgetStrayPhotos,
+  heldPhotosWait,
+  onBrought,
+  returnHeldPhotos,
+  saveWaitingAnswers,
+  takeArrival,
+  takeHeldPhotos,
+} from "./save-held";
 import { useOnboarding } from "./useOnboarding";
 
 type Step =
@@ -196,22 +206,23 @@ export function OnboardingScreen() {
   const [labelPending, setLabelPending] = useState(false);
   const [home, setHome] = useState<HomeAnswer | null>(null);
   const [arrived, setArrived] = useState(false);
-  const [carried, setCarried] = useState<HeldPhoto[]>([]);
-  const tookPhotos = useRef(false);
-  // What the bank login just brought from the phone (#863): that it brought
-  // answers at all, and the photos, which wait in memory to go up. Taken in an
-  // effect, each kept past a second run of it. A phone that brought no photos
-  // has none to keep: files left by an app the system ended on its way here go.
+  // What the bank login brought from the phone (#863): that it brought answers
+  // at all, and the photos, which wait in memory to go up. A sign-in still under
+  // way hands them over to a screen already open, and has it read the status
+  // again (#898). With no photos on their way there are none to keep: files left
+  // by an app the system ended on its way here go.
+  const photosWait = useSyncExternalStore(onBrought, heldPhotosWait);
   useEffect(() => {
-    if (takeArrival()) setArrived(true);
-    const photos = takeHeldPhotos();
-    if (photos.length > 0) {
-      tookPhotos.current = true;
-      setCarried(photos);
-    } else if (!tookPhotos.current) {
-      forgetPhotos();
-    }
-  }, []);
+    const look = () => {
+      if (takeArrival()) setArrived(true);
+      forgetStrayPhotos();
+    };
+    look();
+    return onBrought(() => {
+      look();
+      void reload();
+    });
+  }, [reload]);
   const [gender, setGender] = useState<Gender | null>(null);
   const [ages, setAges] = useState<{ min: number; max: number } | null>(null);
   const [verified, setVerified] = useState(false);
@@ -270,9 +281,22 @@ export function OnboardingScreen() {
    * over no more of them goes up, and the files are left alone, since the phone
    * may hold the next person's by then (#880).
    */
+  // Photos the API did not take can be sent again from this screen while it is
+  // open; one that closes hands them back, for the next to send (#898), with
+  // the session they were sent in.
+  const unsent = useRef<{ owner: number; photos: HeldPhoto[] } | null>(null);
+  const up = useRef(true);
+  useEffect(() => {
+    up.current = true;
+    return () => {
+      up.current = false;
+      if (unsent.current) returnHeldPhotos(unsent.current.owner, unsent.current.photos);
+    };
+  }, []);
   const sendPhotos = useCallback(
     async (photos: HeldPhoto[]) => {
       const owner = sessionGeneration();
+      unsent.current = null;
       const failed: HeldPhoto[] = [];
       for (const [at, photo] of photos.entries()) {
         if (!isCurrentSession(owner)) return;
@@ -289,7 +313,9 @@ export function OnboardingScreen() {
         }
       }
       if (!isCurrentSession(owner)) return;
-      if (failed.length === 0) forgetPhotos();
+      if (failed.length === 0) forgetHeldPhotos();
+      else if (up.current) unsent.current = { owner, photos: failed };
+      else returnHeldPhotos(owner, failed);
       // What is up may have ended the photos step, and the status says so
       // before this step goes: cleared first, it would leave a status that
       // still lists the photos, and the photos screen would open and stand
@@ -304,15 +330,16 @@ export function OnboardingScreen() {
     [reload],
   );
   // The photos start as soon as the terms are the account's, behind whatever
-  // the person is reading: until they are up they are in memory alone. Only
-  // an account that lacks photos takes them, as with every other answer.
-  const sent = useRef(false);
+  // the person is reading: until they are up they are in memory alone, and a
+  // screen that closes before that leaves them to the next. Only an account
+  // that lacks photos takes them, as with every other answer.
   useEffect(() => {
-    if (!termsIn || carried.length === 0 || sent.current) return;
-    sent.current = true;
-    if (photosMissing) void sendPhotos(carried);
-    else forgetPhotos();
-  }, [termsIn, carried, photosMissing, sendPhotos]);
+    if (!termsIn || !photosWait) return;
+    const photos = takeHeldPhotos();
+    if (photos.length === 0) return;
+    if (photosMissing) void sendPhotos(photos);
+    else forgetHeldPhotos();
+  }, [termsIn, photosWait, photosMissing, sendPhotos]);
   // Whether a code may still be typed, asked once the step is reached, which
   // the API's answer needs the consents for (ADR-044 §6): offered if so, and
   // otherwise, or when the read fails, the walk goes on without it.
@@ -622,7 +649,8 @@ export function OnboardingScreen() {
                   label: t("onboarding.continue"),
                   onPress: () => {
                     tap();
-                    forgetPhotos();
+                    unsent.current = null;
+                    forgetHeldPhotos();
                     setUpload(null);
                   },
                 },

@@ -1,10 +1,11 @@
 # The return link of the bank login (#36, #45): a link this phone did not ask
 # for is refused without touching the session (the login-CSRF guard), a link
-# to no screen goes home rather than to Expo's unmatched route, a refusal with
+# to no screen goes home rather than to Expo's unmatched route, and a refusal's
+# link is this phone's only while a bank login is under way (#899): then one with
 # a fact of its own says it, and one that only did not work, a crafted code too,
-# has the card's title alone (#581). Most codes no persona produces (no cancel
-# at the mock bank, no suspended persona), so they are opened as links. Sanna;
-# read only.
+# has the card's title alone (#581). No persona produces these codes (no cancel
+# at the mock bank, no suspended persona), so each is opened as a link while the
+# bank's page is open. Sanna; read only.
 appId: fi.kumpa
 name: A sign-in link not asked for is refused without touching the session, and a refusal has words only for a fact of its own
 ---
@@ -32,64 +33,45 @@ name: A sign-in link not asked for is refused without touching the session, and 
     timeout: 15000
 - assertNotVisible: "Unmatched Route"
 
-# Signed out, each refusal by its code. Under one that lasts the button is the
-# sign-in, under any other Try again (#466); it comes a moment after the words,
-# so the button that should be there is asked for first. A link gone stale or a
-# failure on the way only did not work: the card's title alone says so (#581).
-# Each of those follows a refusal with words, whose going says the link was
-# answered, since nothing else on the screen need change.
+# Signed out, with no bank login under way: a refusal somebody wrote says it was
+# not asked for, and nothing of what it names (#899).
 - runFlow: ../common/sign-out.yaml
 - openLink: fi.kumpa://auth?error=auth_suspended
 - extendedWaitUntil:
-    visible: "This account is suspended for now\\.|Tämä tili on toistaiseksi jäädytetty\\.|Kontot är avstängt tills vidare\\."
-    timeout: 15000
-- assertVisible: "Couldn’t sign in|Kirjautuminen ei onnistunut|Inloggningen slutfördes inte"
-- assertVisible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med bankkoder"
-- assertNotVisible: "Try again|Yritä uudelleen|Försök igen"
-- openLink: fi.kumpa://auth?error=auth_state_mismatch
-- extendedWaitUntil:
-    notVisible: "This account is suspended for now\\.|Tämä tili on toistaiseksi jäädytetty\\.|Kontot är avstängt tills vidare\\."
+    visible: "This sign-in link was not requested from this phone\\.|Tätä kirjautumislinkkiä ei pyydetty tältä puhelimelta\\.|Den här inloggningslänken begärdes inte från den här telefonen\\."
     timeout: 15000
 - assertVisible: "Couldn’t sign in|Kirjautuminen ei onnistunut|Inloggningen slutfördes inte"
 - assertVisible: "Try again|Yritä uudelleen|Försök igen"
-- assertNotVisible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med bankkoder"
+- assertNotVisible: "This account is suspended for now\\.|Tämä tili on toistaiseksi jäädytetty\\.|Kontot är avstängt tills vidare\\."
+
+# From here each link answers a login of this phone's: the bank's page is opened
+# first, and the link takes its place. Under a refusal that lasts the button is
+# the sign-in, under any other Try again (#466); it comes a moment after the
+# words, so the button that should be there is asked for first.
 # A suspension with its day (#307, ADR-024 §5): the start of 9.11.2026 in
 # Finland, winter time, still the 8th in UTC, so the day is Finland's in every
 # zone the phone could be in.
+- runFlow: ../common/open-bank-page.yaml
 - openLink: fi.kumpa://auth?error=auth_suspended&until=2026-11-08T22:00:00.000Z
 - extendedWaitUntil:
     visible: "This account is suspended\\. You can sign in again from: 9\\.11\\.2026|Tilisi on jäädytetty\\. Voit kirjautua uudelleen 9\\.11\\.2026 alkaen\\.|Det här kontot är avstängt\\. Du kan logga in igen från och med 9\\.11\\.2026\\."
     timeout: 15000
-- openLink: fi.kumpa://auth?error=auth_code_used
-- extendedWaitUntil:
-    notVisible: "This account is suspended\\. You can sign in again from: 9\\.11\\.2026|Tilisi on jäädytetty\\. Voit kirjautua uudelleen 9\\.11\\.2026 alkaen\\.|Det här kontot är avstängt\\. Du kan logga in igen från och med 9\\.11\\.2026\\."
-    timeout: 15000
-- assertVisible: "Couldn’t sign in|Kirjautuminen ei onnistunut|Inloggningen slutfördes inte"
-- assertVisible: "Try again|Yritä uudelleen|Försök igen"
+- assertVisible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med bankkoder"
+- assertNotVisible: "Try again|Yritä uudelleen|Försök igen"
 # Backed out at the bank: what the eye cannot see, that nothing stayed (#581).
+- runFlow: ../common/open-bank-page.yaml
 - openLink: fi.kumpa://auth?error=auth_cancelled
 - extendedWaitUntil:
     visible: "Nothing was saved\\.|Mitään ei tallennettu\\.|Inget sparades\\."
     timeout: 15000
 - assertVisible: "Try again|Yritä uudelleen|Försök igen"
 - assertNotVisible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med bankkoder"
-- openLink: fi.kumpa://auth?error=auth_provider_error
-- extendedWaitUntil:
-    notVisible: "Nothing was saved\\.|Mitään ei tallennettu\\.|Inget sparades\\."
-    timeout: 15000
-- assertVisible: "Couldn’t sign in|Kirjautuminen ei onnistunut|Inloggningen slutfördes inte"
-- assertVisible: "Try again|Yritä uudelleen|Försök igen"
-# Midday UTC, so the same day in every zone the phone could be in.
-- openLink: fi.kumpa://auth?error=auth_cooldown&until=2026-11-09T12:00:00.000Z
-- extendedWaitUntil:
-    visible: "You deleted your account recently\\. The earliest day for a new one: 9\\.11\\.2026|Poistit tilisi äskettäin\\. Voit luoda uuden tilin aikaisintaan 9\\.11\\.2026\\.|Du tog nyligen bort ditt konto\\. Du kan skapa ett nytt tidigast 9\\.11\\.2026\\."
-    timeout: 15000
-- assertVisible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med bankkoder"
-- assertNotVisible: "Try again|Yritä uudelleen|Försök igen"
-# A code the app does not know, named like a property every object has.
+# A code the app does not know, named like a property every object has: only did
+# not work, so the card's title alone (#581).
+- runFlow: ../common/open-bank-page.yaml
 - openLink: fi.kumpa://auth?error=toString
 - extendedWaitUntil:
-    notVisible: "You deleted your account recently\\. The earliest day for a new one: 9\\.11\\.2026|Poistit tilisi äskettäin\\. Voit luoda uuden tilin aikaisintaan 9\\.11\\.2026\\.|Du tog nyligen bort ditt konto\\. Du kan skapa ett nytt tidigast 9\\.11\\.2026\\."
+    visible: "Couldn’t sign in|Kirjautuminen ei onnistunut|Inloggningen slutfördes inte"
     timeout: 15000
-- assertVisible: "Couldn’t sign in|Kirjautuminen ei onnistunut|Inloggningen slutfördes inte"
 - assertVisible: "Try again|Yritä uudelleen|Försök igen"
+- assertNotVisible: "This sign-in link was not requested from this phone\\.|Tätä kirjautumislinkkiä ei pyydetty tältä puhelimelta\\.|Den här inloggningslänken begärdes inte från den här telefonen\\."

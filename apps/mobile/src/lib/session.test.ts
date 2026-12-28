@@ -8,6 +8,7 @@ import {
   clearSession,
   currentSession,
   loadSession,
+  loginMark,
   markLoginStarted,
   onSessionChange,
   refreshSession,
@@ -24,6 +25,9 @@ const BASE = Date.now();
 // Any well-formed sign-in verifier (ADR-027): 64 lowercase hex characters.
 const VERIFIER = "5a1e".repeat(16);
 const OTHER_VERIFIER = "beef".repeat(16);
+let logins = 0;
+/** A verifier no login of this file had, so each test's login is its own. */
+const anotherVerifier = () => String(++logins).padStart(64, "0");
 const TEN_MINUTES = 10 * 60 * 1000;
 const tokens = (n: number, accessExpiresInMs = 15 * 60 * 1000): SessionTokens => ({
   sessionId: "6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b",
@@ -178,6 +182,82 @@ describe("the pending login mark", () => {
     store.set("kuutti.session.pending", JSON.stringify({ at: BASE, verifier: VERIFIER }));
     (SecureStore.getItemAsync as jest.Mock).mockRejectedValueOnce(new Error("keychain locked"));
     expect(await takeLoginStarted(BASE + 1000)).toBeNull();
+  });
+
+  // Whether a refusal that comes in can be this phone's own: anybody can write
+  // the link of one (#899).
+  describe("a refusal", () => {
+    it("finds no login on a phone that started none", () => {
+      expect(loginMark(BASE)).toBe("none");
+    });
+
+    it("finds the login under way as often as it is asked, and leaves it its code", async () => {
+      // The refusal may have been a link somebody wrote while the bank was open.
+      const verifier = anotherVerifier();
+      await markLoginStarted(verifier, BASE);
+      expect(loginMark(BASE + 1000)).toBe("under-way");
+      expect(loginMark(BASE + 1000)).toBe("under-way");
+      expect(await takeLoginStarted(BASE + 2000)).toBe(verifier);
+    });
+
+    it("finds none once a code has taken the login", async () => {
+      await markLoginStarted(anotherVerifier(), BASE);
+      await takeLoginStarted(BASE + 1000);
+      expect(loginMark(BASE + 2000)).toBe("none");
+    });
+
+    it("finds none either when the code took it past a store that could not be read", async () => {
+      const verifier = anotherVerifier();
+      await markLoginStarted(verifier, BASE);
+      (SecureStore.getItemAsync as jest.Mock).mockRejectedValueOnce(new Error("keychain locked"));
+      expect(await takeLoginStarted(BASE + 1000)).toBe(verifier);
+      expect(loginMark(BASE + 2000)).toBe("none");
+      expect(await takeLoginStarted(BASE + 2000)).toBeNull();
+    });
+
+    it("takes the login's code also where the store does not let go of the mark", async () => {
+      const verifier = anotherVerifier();
+      await markLoginStarted(verifier, BASE);
+      (SecureStore.deleteItemAsync as jest.Mock).mockRejectedValueOnce(new Error("locked"));
+      expect(await takeLoginStarted(BASE + 1000)).toBe(verifier);
+    });
+
+    it("finds the login in the secure store after the app was ended while the browser was open", () => {
+      const verifier = anotherVerifier();
+      store.set("kuutti.session.pending", JSON.stringify({ at: BASE, verifier }));
+      expect(loginMark(BASE + 1000)).toBe("under-way");
+    });
+
+    it.each([
+      ["at its tenth minute", BASE, BASE + TEN_MINUTES, "under-way"],
+      ["just past its ten minutes", BASE, BASE + TEN_MINUTES + 1, "late"],
+      ["started later than now by a clock set back", BASE + 1000, BASE, "none"],
+    ])("holds the login to its ten minutes, %s", async (_when, at, now, expected) => {
+      await markLoginStarted(anotherVerifier(), at);
+      expect(loginMark(now)).toBe(expected);
+    });
+
+    it.each([
+      ["does not parse", "{x"],
+      ["holds the time alone", JSON.stringify({ at: BASE })],
+      ["holds no time", JSON.stringify({ verifier: "a".repeat(64) })],
+    ])("finds none in a stored mark that %s", (_what, value) => {
+      store.set("kuutti.session.pending", value);
+      expect(loginMark(BASE)).toBe("none");
+    });
+
+    it("goes by what this run remembers when the secure store cannot be read", async () => {
+      const locked = () => {
+        throw new Error("keychain locked");
+      };
+      const get = SecureStore.getItem as jest.Mock;
+      await markLoginStarted(anotherVerifier(), BASE);
+      get.mockImplementationOnce(locked);
+      expect(loginMark(BASE + 1000)).toBe("under-way");
+      await takeLoginStarted(BASE + 1000);
+      get.mockImplementationOnce(locked);
+      expect(loginMark(BASE + 1000)).toBe("none");
+    });
   });
 });
 
@@ -411,5 +491,14 @@ describe("on the web preview", () => {
     expect(await takeLoginStarted(BASE + 2000)).toBeNull();
     expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
     expect(SecureStore.getItemAsync).not.toHaveBeenCalled();
+  });
+
+  it("finds the login under way in memory, for a refusal that comes in", async () => {
+    (SecureStore.getItem as jest.Mock).mockClear();
+    await markLoginStarted(anotherVerifier(), BASE);
+    expect(loginMark(BASE + 1000)).toBe("under-way");
+    await takeLoginStarted(BASE + 1000);
+    expect(loginMark(BASE + 2000)).toBe("none");
+    expect(SecureStore.getItem).not.toHaveBeenCalled();
   });
 });

@@ -48,8 +48,9 @@ export const isCurrentSession = (expected: number): boolean => generation === ex
  * an iOS keychain item with the default accessibility is restored onto a new
  * iPhone from an encrypted backup or a device transfer, and the new phone would
  * resume the session without the bank. THIS_DEVICE_ONLY keeps the item out of
- * backups and transfers; Android's Keystore never backs its keys up, so this
- * changes nothing there. The security review of 10/10/2026.
+ * backups and transfers. On Android it changes nothing: the Keystore never backs
+ * its keys up, and expo-secure-store's plugin in app.json leaves the file out
+ * of a backup and a move to another phone (#900). The security review of 10/10/2026.
  *
  * The item is deleted before every write: the keychain keeps an existing
  * item's accessibility on an update (SecItemUpdate rewrites the value only),
@@ -287,24 +288,53 @@ export async function takeLoginStarted(now = Date.now()): Promise<string | null>
   if (Platform.OS !== "web") {
     try {
       value = (await SecureStore.getItemAsync(PENDING_KEY)) ?? value;
-      await SecureStore.deleteItemAsync(PENDING_KEY);
     } catch {
       // Unreadable is the same as absent: the link is refused, the person taps the button again.
     }
+    try {
+      await SecureStore.deleteItemAsync(PENDING_KEY);
+    } catch {
+      // The next start replaces it, and its ten minutes end it before that.
+    }
   }
   pendingInMemory = null;
-  return freshVerifier(value, now);
+  const mark = markIn(value, now);
+  return mark?.fresh ? mark.verifier : null;
+}
+
+/**
+ * What a refusal that comes in now can be to this phone (#899). Its link names
+ * no attempt and anybody can write one, so it is this phone's own only while a
+ * login it started is within its ten minutes, "under-way". One whose ten
+ * minutes ran out with no code taken is "late", and with no login started it is
+ * "none". Spends nothing: a link somebody wrote while the bank is open must
+ * not have the login's own code refused. Read without waiting for the
+ * keychain, as the held answers are (`heldAnswersNow`): the screen would
+ * otherwise draw one thing and then the other.
+ */
+export function loginMark(now = Date.now()): "under-way" | "late" | "none" {
+  let value = pendingInMemory;
+  if (Platform.OS !== "web") {
+    try {
+      value = SecureStore.getItem(PENDING_KEY) ?? value;
+    } catch {
+      // As in `takeLoginStarted`: what this run remembers stands.
+    }
+  }
+  const mark = markIn(value, now);
+  if (mark === null) return "none";
+  return mark.fresh ? "under-way" : "late";
 }
 
 /** The verifier in the shape the exchange takes it. */
 const Verifier = AuthExchangeRequest.shape.verifier;
 
 /**
- * The mark's verifier while the mark is within its ten minutes. A mark that
- * does not parse, or holds the time alone as one from before ADR-027 did,
- * counts as none, like a missing one.
+ * The mark's verifier, and whether the mark is within its ten minutes. A mark
+ * that does not parse, holds the time alone as one from before ADR-027 did, or
+ * is from the future counts as none, like a missing one.
  */
-function freshVerifier(value: string | null, now: number): string | null {
+function markIn(value: string | null, now: number): { verifier: string; fresh: boolean } | null {
   let mark: { at?: unknown; verifier?: unknown } | null;
   try {
     mark = JSON.parse(value ?? "null");
@@ -314,5 +344,7 @@ function freshVerifier(value: string | null, now: number): string | null {
   const at = mark?.at;
   const age = typeof at === "number" ? now - at : Number.NaN;
   const verifier = Verifier.safeParse(mark?.verifier);
-  return age >= 0 && age <= PENDING_TTL_MS && verifier.success ? verifier.data : null;
+  return age >= 0 && verifier.success
+    ? { verifier: verifier.data, fresh: age <= PENDING_TTL_MS }
+    : null;
 }

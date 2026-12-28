@@ -24,7 +24,7 @@ import { FakeXhr, partsOf } from "@/test/xhr";
 import { MAX_FONT_SCALE } from "@/theme/a11y";
 import { type HeldAnswers, keepPhoto } from "../held-answers";
 import { defaultAgeWindow, OnboardingScreen } from "./OnboardingScreen";
-import { saveHeldAnswers, takeArrival, takeHeldPhotos } from "./save-held";
+import { expectHeldAnswers, saveHeldAnswers } from "./save-held";
 
 /** The names of the radio groups on the screen, each a plain view that a role query would leave out. */
 const radioGroups = () =>
@@ -466,8 +466,7 @@ beforeEach(async () => {
   );
   // Nothing of the last test's sign-in.
   files.clear();
-  takeArrival();
-  takeHeldPhotos();
+  await saveHeldAnswers(null);
   await saveSession({
     sessionId: "6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b",
     accessToken: token("access"),
@@ -945,6 +944,182 @@ describe("OnboardingScreen", () => {
       await show(<OnboardingScreen />);
       expect(files.size).toBe(0);
       expect(FakeXhr.sent).toEqual([]);
+    });
+
+    // A swipe back from "Signing you in…" opens this screen before the sign-in
+    // has handed over what the phone held (#898).
+    describe("opened while the sign-in is still under way", () => {
+      it("keeps the photos, and sends them once they are handed over", async () => {
+        const { server } = fakeApi();
+        server.consents.push(consented("terms"), consented("privacy"));
+        const kept = await Promise.all([1, 2].map((n) => keepPhoto(picked(n))));
+        expectHeldAnswers();
+        FakeXhr.answers = [taken];
+        counting(server);
+        await show(<OnboardingScreen />);
+        await waitFor(() => expect(screen.getByText("Identity verified")).toBeTruthy());
+        expect(screen.queryByText("Your answers are saved.")).toBeNull();
+        expect(files.size).toBe(2);
+        expect(FakeXhr.sent).toEqual([]);
+
+        await act(async () => {
+          await saveHeldAnswers({ ...all, photos: kept, at: Date.now() });
+        });
+        await flush();
+        expect(sentUris()).toEqual(kept.map((photo) => photo.uri));
+        expect(files.size).toBe(0);
+        // The answers count as those of any first sign-in: said to be saved, and not asked again.
+        expect(screen.getByText("Your answers are saved.")).toBeTruthy();
+        await press(onward());
+        await waitFor(() => expect(screen.getByText("Profile ready!")).toBeTruthy());
+        expect(FakeXhr.sent).toHaveLength(2);
+      });
+
+      it("removes the files once the sign-in has brought nothing", async () => {
+        const { server } = fakeApi();
+        server.consents.push(consented("terms"), consented("privacy"));
+        await keepPhoto(picked(1));
+        expectHeldAnswers();
+        await show(<OnboardingScreen />);
+        await waitFor(() => expect(screen.getByText("Identity verified")).toBeTruthy());
+        expect(files.size).toBe(1);
+        await act(async () => {
+          await saveHeldAnswers(null);
+        });
+        expect(files.size).toBe(0);
+        expect(FakeXhr.sent).toEqual([]);
+      });
+    });
+
+    it("leaves the photos to the next screen when it closes before the terms are in", async () => {
+      const api = fakeApi();
+      const kept = await Promise.all([1, 2].map((n) => keepPhoto(picked(n))));
+      await saveHeldAnswers({ ...all, photos: kept, at: Date.now() });
+      const first = await renderedBy(<OnboardingScreen />);
+      await waitFor(() => expect(screen.getByText(TERMS_TITLE)).toBeTruthy());
+      await first.unmount();
+      expect(files.size).toBe(2);
+      api.server.consents.push(consented("terms"), consented("privacy"));
+      FakeXhr.answers = [taken];
+      counting(api.server);
+      await show(<OnboardingScreen />);
+      await flush();
+      expect(sentUris()).toEqual(kept.map((photo) => photo.uri));
+      expect(files.size).toBe(0);
+    });
+
+    it("leaves photos on their way alone when another screen of it opens, which sends none twice", async () => {
+      const { kept } = await signedIn(2);
+      const waiting: (() => void)[] = [];
+      const send = FakeXhr.prototype.send;
+      jest.spyOn(FakeXhr.prototype, "send").mockImplementation(function (this: FakeXhr, body) {
+        waiting.push(() => send.call(this, body));
+      });
+      FakeXhr.answers = [taken];
+      const first = await renderedBy(<OnboardingScreen />);
+      await waitFor(() => expect(waiting).toHaveLength(1));
+      await first.unmount();
+      await show(<OnboardingScreen />);
+      await flush();
+      expect(files.size).toBe(2);
+      for (const at of [0, 1]) {
+        await act(async () => {
+          waiting[at]?.();
+          await settle();
+        });
+      }
+      expect(waiting).toHaveLength(2);
+      expect(sentUris()).toEqual(kept.map((photo) => photo.uri));
+      expect(files.size).toBe(0);
+    });
+
+    describe("a photo the API did not take, once the screen that sent it has closed", () => {
+      it("goes up from the next screen, when the first closed while it was still sending", async () => {
+        const { kept } = await signedIn(2);
+        const waiting: (() => void)[] = [];
+        const send = FakeXhr.prototype.send;
+        jest.spyOn(FakeXhr.prototype, "send").mockImplementation(function (this: FakeXhr, body) {
+          waiting.push(() => send.call(this, body));
+        });
+        const answer = async (at: number) => {
+          await act(async () => {
+            waiting[at]?.();
+            await settle();
+          });
+        };
+        FakeXhr.answers = [taken, refusal, taken];
+        const first = await renderedBy(<OnboardingScreen />);
+        await waitFor(() => expect(waiting).toHaveLength(1));
+        await first.unmount();
+        // The next one is open already when the second photo is refused, and sends that one alone.
+        await show(<OnboardingScreen />);
+        await answer(0);
+        await answer(1);
+        await waitFor(() => expect(waiting).toHaveLength(3));
+        expect(files.size).toBe(2);
+        await answer(2);
+        expect(sentUris()).toEqual([kept[0], kept[1], kept[1]].map((photo) => photo?.uri));
+        expect(files.size).toBe(0);
+      });
+
+      it("goes up from the next screen, when the first closed over what could not be saved", async () => {
+        const { kept } = await signedIn(2);
+        FakeXhr.answers = [taken, refusal];
+        const first = await renderedBy(<OnboardingScreen />);
+        await flush();
+        await press(onward());
+        await waitFor(() => expect(screen.getByText("One photo couldn’t be saved.")).toBeTruthy());
+        await first.unmount();
+        FakeXhr.sent = [];
+        FakeXhr.answers = [taken];
+        await show(<OnboardingScreen />);
+        await flush();
+        expect(sentUris()).toEqual([kept[1]?.uri]);
+        expect(files.size).toBe(0);
+      });
+
+      it("is never sent as the next person's, when the first closes only after they signed in", async () => {
+        const { kept } = await signedIn(2);
+        FakeXhr.answers = [taken, refusal];
+        const first = await renderedBy(<OnboardingScreen />);
+        await flush();
+        await press(onward());
+        await waitFor(() => expect(screen.getByText("One photo couldn’t be saved.")).toBeTruthy());
+        await act(async () => {
+          await saveSession({
+            sessionId: "6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4c",
+            accessToken: token("other"),
+            accessExpiresAt: "2030-01-01T00:15:00.000Z",
+            refreshToken: `${token("family")}.${token("refresh")}`,
+            refreshExpiresAt: "2030-04-01T00:00:00.000Z",
+          });
+          await saveHeldAnswers(null);
+          await settle();
+        });
+        await first.unmount();
+        FakeXhr.sent = [];
+        await show(<OnboardingScreen />);
+        await flush();
+        expect(sentUris()).not.toContain(kept[1]?.uri);
+        expect(FakeXhr.sent).toEqual([]);
+      });
+
+      it("is not sent again when the person went on without it", async () => {
+        await signedIn(2);
+        FakeXhr.answers = [taken, refusal];
+        const first = await renderedBy(<OnboardingScreen />);
+        await flush();
+        await press(onward());
+        await waitFor(() => expect(screen.getByText("One photo couldn’t be saved.")).toBeTruthy());
+        await press(onward());
+        await waitFor(() => expect(screen.getByText("Two photos of you")).toBeTruthy());
+        await first.unmount();
+        FakeXhr.sent = [];
+        await show(<OnboardingScreen />);
+        await flush();
+        expect(FakeXhr.sent).toEqual([]);
+        expect(files.size).toBe(0);
+      });
     });
 
     // Each upload takes the session of the moment it starts, and has no time

@@ -7,7 +7,13 @@ import * as React from "react";
 import { AppState, Linking, Platform } from "react-native";
 import { apiBaseUrl } from "@/lib/api";
 import { LocaleProvider } from "@/lib/locale";
-import { clearSession, currentSession, markLoginStarted, saveSession } from "@/lib/session";
+import {
+  clearSession,
+  currentSession,
+  markLoginStarted,
+  saveSession,
+  takeLoginStarted,
+} from "@/lib/session";
 import { a11yProblems, type HostNode, nameOf, pressables, scrolls } from "@/test/a11y";
 import { deferred } from "@/test/deferred";
 import { renderWithTheme, underProviders } from "@/test/render";
@@ -74,6 +80,9 @@ const CODE = "c".repeat(43);
 // Any well-formed verifier of the attempt (ADR-027): 64 lowercase hex characters.
 const VERIFIER = "5a1e".repeat(16);
 const HEX_64 = /^[0-9a-f]{64}$/;
+let logins = 0;
+/** A login this phone started, whose answer is still out: without one a refusal is a link somebody wrote (#899). */
+const aLogin = () => markLoginStarted(String(++logins).padStart(64, "0"));
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 const token = (seed: string) => (seed + "x".repeat(43)).slice(0, 43);
 const tokens = {
@@ -118,6 +127,7 @@ beforeEach(async () => {
   router.replace.mockReset();
   router.setParams.mockReset();
   await clearSession();
+  await takeLoginStarted();
   // A phone that never answered the screens before the bank, with nothing held from this run.
   store.delete(AGREED);
   dropAgreements();
@@ -352,9 +362,6 @@ describe("SignInScreen", () => {
     // Everything a start does has had its turn by the next turn of the loop.
     await act(async () => new Promise<void>((done) => setImmediate(done)));
     expect(sheet).toHaveBeenCalledTimes(1);
-    const { takeLoginStarted } = jest.requireActual(
-      "@/lib/session",
-    ) as typeof import("@/lib/session");
     expect(sha256(String(await takeLoginStarted()))).toBe(first);
     await act(async () => up.resolve({ type: "cancel" }));
   });
@@ -390,6 +397,7 @@ describe("SignInScreen", () => {
 
   it("closes nothing when the return arrives on Android, where the return itself takes the tab away", async () => {
     jest.replaceProperty(Platform, "OS", "android");
+    await aLogin();
     await renderWithTheme(<SignInScreen error="auth_under_18" />);
     expect(await screen.findByText(UNDER_18)).toBeTruthy();
     expect(closeSheet).not.toHaveBeenCalled();
@@ -398,6 +406,7 @@ describe("SignInScreen", () => {
   it("goes on with the return when there was no sheet to close", async () => {
     // A return that ended outside the sheet, or a link somebody wrote: the module refuses the close.
     closeSheet.mockRejectedValue(new Error("no sheet"));
+    await aLogin();
     await renderWithTheme(<SignInScreen error="auth_under_18" />);
     expect(await screen.findByText(UNDER_18)).toBeTruthy();
     expect(closeSheet).toHaveBeenCalledTimes(1);
@@ -503,6 +512,7 @@ describe("SignInScreen", () => {
     async (languageTag, text) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
       try {
+        await aLogin();
         await renderWithTheme(<SignInScreen error="auth_rate_limited" />);
         expect(await screen.findByText(text)).toBeTruthy();
         // The way back, the reviewers' lock and the one button.
@@ -533,12 +543,14 @@ describe("SignInScreen", () => {
   });
 
   it("shows the refusal the deep link carried", async () => {
+    await aLogin();
     await renderWithTheme(<SignInScreen error="auth_under_18" />);
     expect(await screen.findByText(UNDER_18)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign in with your bank" })).toBeTruthy();
   });
 
   it("shows a refusal that arrives while the screen is shown, after another try", async () => {
+    await aLogin();
     const view = await renderWithTheme(<SignInScreen error="auth_under_18" />);
     expect(await screen.findByText(UNDER_18)).toBeTruthy();
 
@@ -578,6 +590,7 @@ describe("SignInScreen", () => {
       ["constructor"],
       ["__proto__"],
     ])("draws the card's title alone over Try again for %s", async (error) => {
+      await aLogin();
       await renderWithTheme(<SignInScreen error={error} />);
       expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
       expect(drawn()).toEqual(BARE_REFUSAL);
@@ -594,6 +607,7 @@ describe("SignInScreen", () => {
     ])("says it in the language of a %s phone", async (languageTag, lines, title, retry) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
       try {
+        await aLogin();
         await renderWithTheme(<SignInScreen error="auth_code_used" />);
         expect(await screen.findByRole("button", { name: retry })).toBeTruthy();
         expect(drawn()).toEqual([...lines, title, retry]);
@@ -622,6 +636,7 @@ describe("SignInScreen", () => {
     ])("says %s on a %s phone in the one line, under the title", async (error, tag, line) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
       try {
+        await aLogin();
         await renderWithTheme(<SignInScreen error={error} />);
         expect(await screen.findByText(line)).toBeTruthy();
         // The screen's lines, the card's title, that line, and Try again: the second sentence was the button's.
@@ -634,6 +649,7 @@ describe("SignInScreen", () => {
   });
 
   it("shows the cooldown with its date in the app's locale", async () => {
+    await aLogin();
     await renderWithTheme(<SignInScreen error="auth_cooldown" until="2026-10-22T10:00:00.000Z" />);
     expect(await screen.findByText(/The earliest day for a new one: 22.10.2026/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign in with your bank" })).toBeTruthy();
@@ -644,6 +660,7 @@ describe("SignInScreen", () => {
     it.each([["auth_under_18"], ["auth_banned"], ["auth_suspended"], ["auth_cooldown"]])(
       "offers the sign-in, not another try, under %s, a refusal that lasts",
       async (error) => {
+        await aLogin();
         await renderWithTheme(<SignInScreen error={error} />);
         const button = await screen.findByRole("button", { name: "Sign in with your bank" });
         // The label a screen reader says and the words on the button, each on its own.
@@ -668,6 +685,7 @@ describe("SignInScreen", () => {
       ["something_else"],
       ["toString"],
     ])("keeps Try again under %s, a refusal that may pass", async (error) => {
+      await aLogin();
       await renderWithTheme(<SignInScreen error={error} />);
       const button = await screen.findByRole("button", { name: "Try again" });
       expect(nameOf(button as unknown as HostNode)).toBe("Try again");
@@ -676,17 +694,21 @@ describe("SignInScreen", () => {
     });
 
     it("follows the refusal on the screen when the next one is of the other kind", async () => {
+      await aLogin();
       const view = await renderWithTheme(<SignInScreen error="auth_cooldown" />);
       expect(await screen.findByRole("button", { name: "Sign in with your bank" })).toBeTruthy();
+      await aLogin();
       await view.rerender(underProviders(<SignInScreen error="auth_cancelled" />));
       expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Sign in with your bank" })).toBeNull();
+      await aLogin();
       await view.rerender(underProviders(<SignInScreen error="auth_suspended" />));
       expect(await screen.findByRole("button", { name: "Sign in with your bank" })).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     });
 
     it("keeps the bank one press away after a cooldown: the phone may be somebody else's", async () => {
+      await aLogin();
       await renderWithTheme(
         <SignInScreen error="auth_cooldown" until="2026-10-22T10:00:00.000Z" />,
       );
@@ -702,8 +724,10 @@ describe("SignInScreen", () => {
     ])("says each button in the language of a %s phone", async (languageTag, signIn, tryAgain) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
       try {
+        await aLogin();
         const view = await renderWithTheme(<SignInScreen error="auth_banned" />);
         expect(await screen.findByRole("button", { name: signIn })).toBeTruthy();
+        await aLogin();
         await view.rerender(underProviders(<SignInScreen error="auth_cancelled" />));
         expect(await screen.findByRole("button", { name: tryAgain })).toBeTruthy();
       } finally {
@@ -714,6 +738,7 @@ describe("SignInScreen", () => {
 
   it("names the day a suspension ends, the start of that day in Finland", async () => {
     // Midnight in Finland in summer time (ADR-024 §5), as the API sends it.
+    await aLogin();
     await renderWithTheme(<SignInScreen error="auth_suspended" until="2026-10-21T21:00:00.000Z" />);
     expect(
       await screen.findByText("This account is suspended. You can sign in again from: 22.10.2026"),
@@ -726,15 +751,18 @@ describe("SignInScreen", () => {
     // The test process keeps the machine's zone (UTC on CI). Just after
     // midnight in Finland is still the day before in UTC and anywhere west;
     // just before midnight is already the next day anywhere east.
+    await aLogin();
     const view = await renderWithTheme(
       <SignInScreen error="auth_suspended" until="2026-10-21T21:30:00.000Z" />,
     );
     expect(await screen.findByText(/You can sign in again from: 22\.10\.2026$/)).toBeTruthy();
     // Winter time: midnight is 22:00 UTC.
+    await aLogin();
     await view.rerender(
       underProviders(<SignInScreen error="auth_suspended" until="2026-11-08T22:00:00.000Z" />),
     );
     expect(await screen.findByText(/You can sign in again from: 9\.11\.2026$/)).toBeTruthy();
+    await aLogin();
     await view.rerender(
       underProviders(<SignInScreen error="auth_suspended" until="2026-11-08T21:59:59.999Z" />),
     );
@@ -747,6 +775,7 @@ describe("SignInScreen", () => {
   ])("names the suspension's day on a %s phone in its language", async (languageTag, text) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
     try {
+      await aLogin();
       await renderWithTheme(
         <SignInScreen error="auth_suspended" until="2026-11-08T22:00:00.000Z" />,
       );
@@ -757,20 +786,25 @@ describe("SignInScreen", () => {
   });
 
   it("says the plain sentence for a suspension whose link carries no day, or one that is not a date", async () => {
+    await aLogin();
     const view = await renderWithTheme(<SignInScreen error="auth_suspended" />);
     expect(await screen.findByText("This account is suspended for now.")).toBeTruthy();
+    await aLogin();
     await view.rerender(
       underProviders(<SignInScreen error="auth_suspended" until="2026-10-21T21:00:00.000Z" />),
     );
     expect(await screen.findByText(/You can sign in again from: 22\.10\.2026$/)).toBeTruthy();
+    await aLogin();
     await view.rerender(underProviders(<SignInScreen error="auth_suspended" until="not a date" />));
     expect(await screen.findByText("This account is suspended for now.")).toBeTruthy();
+    await aLogin();
     await view.rerender(underProviders(<SignInScreen error="auth_suspended" until="" />));
     expect(await screen.findByText("This account is suspended for now.")).toBeTruthy();
     expect(screen.queryByText(/You can sign in again from/)).toBeNull();
   });
 
   it("names no day for a ban, whatever day its link carries", async () => {
+    await aLogin();
     await renderWithTheme(<SignInScreen error="auth_banned" until="2026-10-21T21:00:00.000Z" />);
     expect(await screen.findByText("This person may not use Kumpa.")).toBeTruthy();
     expect(screen.queryByText(/22\.10\.2026/)).toBeNull();
@@ -807,6 +841,7 @@ describe("SignInScreen", () => {
     ])(
       "says why under %s, the terms' rule, that a moderator decided, and how to contest it",
       async (error, until, fact) => {
+        await aLogin();
         await renderWithTheme(<SignInScreen error={error} until={until} reason="harassment" />);
         expect(await screen.findByText("Why: Harassment.")).toBeTruthy();
         expect(drawn()).toEqual(lines(fact, HARASSMENT));
@@ -843,6 +878,7 @@ describe("SignInScreen", () => {
     ])("says a suspension's reason on a %s phone in its language", async (languageTag, words) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
       try {
+        await aLogin();
         await renderWithTheme(
           <SignInScreen
             error="auth_suspended"
@@ -868,6 +904,7 @@ describe("SignInScreen", () => {
       ["the prototype", "__proto__"],
       ["a reason with more after it", `harassment${"x".repeat(500)}`],
     ])("says nothing more than the ban for a reason off the list: %s", async (_, reason) => {
+      await aLogin();
       await renderWithTheme(<SignInScreen error="auth_banned" reason={reason} />);
       expect(await screen.findByText(BANNED)).toBeTruthy();
       expect(drawn()).toEqual(lines(BANNED));
@@ -877,12 +914,14 @@ describe("SignInScreen", () => {
       ["auth_under_18", UNDER_18, "Sign in with your bank"],
       ["auth_code_used", null, "Try again"],
     ])("says no reason under %s, which no sanction explains", async (error, fact, button) => {
+      await aLogin();
       await renderWithTheme(<SignInScreen error={error} reason="harassment" />);
       expect(await screen.findByRole("button", { name: button })).toBeTruthy();
       expect(drawn()).toEqual([...IDENTIFY, REFUSED, ...(fact ? [fact] : []), button]);
     });
 
     it("says no reason under a cooldown, which no sanction explains", async () => {
+      await aLogin();
       await renderWithTheme(
         <SignInScreen error="auth_cooldown" until="2026-10-22T10:00:00.000Z" reason="harassment" />,
       );
@@ -891,10 +930,13 @@ describe("SignInScreen", () => {
     });
 
     it("follows a new link's reason, and the plain ban once a link carries none", async () => {
+      await aLogin();
       const view = await renderWithTheme(<SignInScreen error="auth_banned" reason="harassment" />);
       expect(await screen.findByText("Why: Harassment.")).toBeTruthy();
+      await aLogin();
       await view.rerender(underProviders(<SignInScreen error="auth_banned" reason="scraping" />));
       await waitFor(() => expect(drawn()).toEqual(lines(BANNED, SCRAPING)));
+      await aLogin();
       await view.rerender(underProviders(<SignInScreen error="auth_banned" />));
       await waitFor(() => expect(drawn()).toEqual(lines(BANNED)));
     });
@@ -936,9 +978,6 @@ describe("SignInScreen", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Sign in with your bank" }));
     // The mark is written before the browser opens.
     await waitFor(() => expect(sheet).toHaveBeenCalled());
-    const { takeLoginStarted } = jest.requireActual(
-      "@/lib/session",
-    ) as typeof import("@/lib/session");
     const verifier = await takeLoginStarted();
     expect(verifier).toMatch(HEX_64);
     expect(sha256(String(verifier))).toBe(lastStart().challenge);
@@ -1036,12 +1075,14 @@ describe("SignInScreen", () => {
   });
 
   it("names no day for a cooldown whose link carries none, or one that is not a date", async () => {
+    await aLogin();
     const view = await renderWithTheme(<SignInScreen error="auth_cooldown" />);
     expect(
       await screen.findByText(
         "You deleted your account recently. The earliest day for a new one: ",
       ),
     ).toBeTruthy();
+    await aLogin();
     await view.rerender(underProviders(<SignInScreen error="auth_cooldown" until="not a date" />));
     expect(
       await screen.findByText(
@@ -1369,14 +1410,15 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
     await throughTheBank(view);
     await waitFor(() => expect(order).toEqual(["exchange"]));
     await view.rerender(underProviders(<SignInScreen error="auth_under_18" />));
-    await screen.findByText(UNDER_18);
+    // The login has its answer already, so this one is nobody's here (#899).
+    await screen.findByText(NOT_REQUESTED);
 
     await act(async () =>
       answer.resolve(
         json({ error: { code: "auth_code_used", message: "x", requestId: "r" } }, 401),
       ),
     );
-    expect(screen.getByText(UNDER_18)).toBeTruthy();
+    expect(screen.getByText(NOT_REQUESTED)).toBeTruthy();
   });
 
   it("leaves a newer attempt's screen and answers alone when an older one, left through another link, fails after it (#870)", async () => {
@@ -1474,8 +1516,9 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
   it("drops the answers when a refusal comes back through the link", async () => {
     const view = await atTheBank(<SignInScreen />);
     await agree();
+    await pressStart();
     await view.rerender(underProviders(<SignInScreen error="auth_cancelled" />));
-    expect(await screen.findByText("Couldn’t sign in")).toBeTruthy();
+    expect(await screen.findByText("Nothing was saved.")).toBeTruthy();
     await fireEvent.press(await screen.findByRole("button", { name: "Try again" }));
     expect(await screen.findByText(TERMS_TITLE)).toBeTruthy();
   });
@@ -1486,6 +1529,7 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
   ])(
     "leads a refusal's %s back to the screens before the bank on a phone that never answered them",
     async (name, error) => {
+      await aLogin();
       await renderWithTheme(<SignInScreen error={error} />);
       expect(await screen.findByText("Couldn’t sign in")).toBeTruthy();
       const button = await screen.findByRole("button", { name });

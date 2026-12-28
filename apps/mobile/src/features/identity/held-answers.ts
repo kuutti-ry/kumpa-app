@@ -29,10 +29,9 @@ import { Platform } from "react-native";
  * no Sentry report. The answers are kept as the lock is, in this phone's
  * keychain or keystore only, readable while it is unlocked, never on another
  * phone, since whom one seeks, a religion and the parties are sensitive answers
- * (the maintainer, 18/11/2026). An iPhone's backup leaves the entry out; on
- * Android nothing of the build excludes the store's file from Auto Backup
- * yet, and what one would carry is ciphertext whose key stays in this phone's
- * keystore (`docs/security-checklist.md`). The photos are files in a
+ * (the maintainer, 18/11/2026). Neither phone's backup takes the entry: an
+ * iPhone's by its accessibility, Android's by the rules expo-secure-store's
+ * plugin puts in the manifest (app.json, #900). The photos are files in a
  * folder of the app's own cache, which no backup takes and no other app
  * reads, already resized and without their EXIF (rules/mobile.md Images);
  * the phone may clear its cache when it runs out of room, and a photo that is

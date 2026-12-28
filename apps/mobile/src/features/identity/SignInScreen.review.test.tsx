@@ -3,7 +3,13 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 import { BackHandler, Platform, Text, View } from "react-native";
 import { inReview } from "@/lib/api-url";
 import { turnToReview } from "@/lib/review";
-import { clearSession, currentSession, markLoginStarted, saveSession } from "@/lib/session";
+import {
+  clearSession,
+  currentSession,
+  markLoginStarted,
+  saveSession,
+  takeLoginStarted,
+} from "@/lib/session";
 import { noProblems } from "@/test/a11y";
 import { deferred } from "@/test/deferred";
 import { renderWithTheme, underProviders } from "@/test/render";
@@ -58,6 +64,9 @@ const HAVE_ACCOUNT = "I already have an account";
 const PASSWORD = "a-review-password-of-forty-characters-0001";
 const CODE = "c".repeat(43);
 const VERIFIER = "5a1e".repeat(16);
+let logins = 0;
+/** A login this phone started, whose answer is still out: without one a refusal is a link somebody wrote (#899). */
+const aLogin = () => markLoginStarted(String(++logins).padStart(64, "0"));
 const token = (seed: string) => (seed + "x".repeat(43)).slice(0, 43);
 /** A session as the phone keeps one. */
 const SESSION = {
@@ -98,6 +107,7 @@ beforeEach(async () => {
   turn.mockReset().mockResolvedValue(true);
   sheet.mockReset().mockResolvedValue({ type: "cancel" });
   await clearSession();
+  await takeLoginStarted();
   store.delete(AGREED);
   dropAgreements();
   await dropHeldAnswers();
@@ -170,6 +180,7 @@ describe("SignInScreen: the reviewers' lock (#560, ADR-081)", () => {
   });
 
   it("leaves a refusal standing on the bank's screen after a look at the reviewers' screen", async () => {
+    await aLogin();
     await renderWithTheme(<SignInScreen error="auth_under_18" />);
     const refusal = "Kumpa is for adults. You are welcome once you are 18.";
     expect(await screen.findByText(refusal)).toBeTruthy();
@@ -238,9 +249,10 @@ describe("SignInScreen: the reviewers' lock (#560, ADR-081)", () => {
     const view = await renderWithTheme(<SignInScreen />);
     await press(LOCK);
     await heading(LOCK);
+    await aLogin();
     await view.rerender(underProviders(<SignInScreen error="auth_cancelled" />));
     expect(await heading(BANK)).toBeTruthy();
-    expect(screen.getByText("Couldn’t sign in")).toBeTruthy();
+    expect(screen.getByText("Nothing was saved.")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: LOCK })).toBeNull();
   });
 
@@ -463,8 +475,9 @@ describe("SignInScreen on a phone turned to the test environment (#560, ADR-081)
   });
 
   it("says so beside a refusal too", async () => {
+    await aLogin();
     await renderWithTheme(<SignInScreen error="auth_cancelled" />);
-    expect(await screen.findByText("Couldn’t sign in")).toBeTruthy();
+    expect(await screen.findByText("Nothing was saved.")).toBeTruthy();
     expect(screen.getByRole("heading", { name: NOTICE })).toBeTruthy();
     expect(screen.queryByRole("button", { name: LOCK })).toBeNull();
   });

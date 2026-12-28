@@ -61,10 +61,10 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 176,
           "resizeMode": "contain",
-          "backgroundColor": "#FFFFFF",
+          "backgroundColor": "#FBF7F4",
           "dark": {
             "image": "./assets/splash-icon-dark.png",
-            "backgroundColor": "#0A111E"
+            "backgroundColor": "#1B1317"
           }
         }
       ],
@@ -72,6 +72,7 @@
       "./plugins/withAdvanceWidths.js",
       "./plugins/withSaiga.js",
       "expo-local-authentication",
+      "expo-secure-store",
       [
         "expo-notifications",
         {

@@ -190,6 +190,11 @@ Feature: Onboarding and consents
       | auth_suspended |
       | auth_cooldown  |
 
+  Scenario: A refusal's link nobody here asked for changes nothing
+    Given a newcomer whose answers, photos and accepted terms are held and who has not opened the bank
+    When a link with a refusal that lasts opens the app
+    Then it says the link was not requested from this phone, and all that was held is still there
+
   Scenario: A cancelled bank login keeps the held answers
     Given a newcomer whose answers are bound to the bank attempt they opened
     When the bank login comes back cancelled
