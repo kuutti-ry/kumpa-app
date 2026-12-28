@@ -4908,10 +4908,10 @@ onboarding.verified.title:
   sv: "Identiteten är bekräftad"
 
 onboarding.verified.body:
-  en: "You’re confirmed as an adult."
-  description: "Under Identity verified (#863): what the bank login showed, and all it showed."
-  fi: "Olet vahvistetusti täysi-ikäinen."
-  sv: "Det är bekräftat att du är myndig."
+  en: "You’re confirmed as an adult. At least age-wise."
+  description: "Under Identity verified (#863): what the bank login showed, and all it showed. The second sentence is a joke: the bank knows the person's age and nothing about how grown-up they are."
+  fi: "Olet vahvistetusti aikuinen. Ainakin iän puolesta."
+  sv: "Det är bekräftat att du är vuxen. Åtminstone åldersmässigt."
 
 onboarding.verified.saved:
   en: "Your answers are saved."

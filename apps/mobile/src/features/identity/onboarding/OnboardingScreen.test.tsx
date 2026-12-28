@@ -650,7 +650,7 @@ describe("OnboardingScreen", () => {
       asked("Identity verified");
       expect(drawn()).toEqual([
         "Identity verified",
-        "You’re confirmed as an adult.",
+        "You’re confirmed as an adult. At least age-wise.",
         "Your answers are saved.",
         "Bank ID checked",
         "Age 18 or older",
@@ -1383,7 +1383,12 @@ describe("OnboardingScreen", () => {
       expect(readOnly()).toBe(true);
       await type(field, "   ");
       expect(readOnly()).toBe(true);
+      // A way to reach the person is said under the field as it is typed, and holds the step.
+      await type(screen.getByLabelText("Name on your card"), "Aino @aino_example");
+      expect(screen.getByText(CONTACT_REFUSED)).toBeTruthy();
+      expect(readOnly()).toBe(true);
       await type(screen.getByLabelText("Name on your card"), " Aino ");
+      expect(screen.queryByText(CONTACT_REFUSED)).toBeNull();
       expect(readOnly()).toBe(false);
       checkA11y();
       await press(onward());
@@ -2440,14 +2445,31 @@ describe("OnboardingScreen", () => {
       expect(screen.getByDisplayValue("To whistle.")).toBeTruthy();
     });
 
-    it("says a refused answer in the profile's words, and stays", async () => {
-      await atQuestions(THREE.slice(0, 2));
+    it("says contact details under the answer as they are typed, and sends nothing while they stand", async () => {
+      const { server } = await atQuestions(THREE.slice(0, 2));
       await answer("Overrated", "Write to me at 040 123 4567");
+      expect(screen.getByText("3 of 3 answered")).toBeTruthy();
+      expect(screen.getByText(CONTACT_REFUSED)).toBeTruthy();
+      expect(readOnly()).toBe(true);
+      checkA11y();
+      await goOn();
+      asked("Questions");
+      expect(server.profile?.prompts).toEqual(THREE.slice(0, 2));
+      await type(screen.getByLabelText("Your answer to: Overrated"), "Brunch.");
+      expect(screen.queryByText(CONTACT_REFUSED)).toBeNull();
+      await goOn();
+      await page("Profile ready!");
+      expect(server.profile?.prompts).toEqual(THREE);
+    });
+
+    it("says the API's refusal of an answer the phone let through, in the profile's words, and stays", async () => {
+      await atQuestions(THREE.slice(0, 2));
+      await answer("Overrated", "Brunch.");
       failingUntilOk("/profile", 400, "text_contact_details");
       await goOn();
       expect(screen.getByText(CONTACT_REFUSED)).toBeTruthy();
       asked("Questions");
-      expect(screen.getByDisplayValue("Write to me at 040 123 4567")).toBeTruthy();
+      expect(screen.getByDisplayValue("Brunch.")).toBeTruthy();
     });
   });
 

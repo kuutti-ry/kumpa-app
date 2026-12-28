@@ -767,18 +767,18 @@ describe("a text with a way to reach the person", () => {
       await title(heading);
       const before = store.get(HELD);
       await type(label, contact);
-      expect(screen.queryByText(REFUSED)).toBeNull();
+      // Said while it is typed, and the way on waits: nothing of it is held.
+      expect(screen.getByText(REFUSED).props.accessibilityLiveRegion).toBe("assertive");
+      expect(disabled("Continue")).toBe(true);
       await press("Continue");
-      // Said, aloud too, and the screen stays with the text as typed; nothing of it is held.
-      expect((await screen.findByText(REFUSED)).props.accessibilityLiveRegion).toBe("assertive");
       expect(screen.getByRole("heading", { name: heading })).toBeTruthy();
       expect(screen.getByLabelText(label).props.value).toBe(contact);
       expect(store.get(HELD)).toBe(before);
-      // Without it the walk goes on, and the refusal is gone.
+      // Without it the refusal is gone at once, and the walk goes on.
       await type(label, plain);
+      expect(screen.queryByText(REFUSED)).toBeNull();
       await press("Continue");
       await waitFor(() => expect(JSON.stringify(held())).toContain(`"${plain}"`));
-      expect(screen.queryByText(REFUSED)).toBeNull();
       await view.unmount();
       await dropHeldAnswers();
     }
@@ -787,8 +787,7 @@ describe("a text with a way to reach the person", () => {
   it("no longer says so on the screen before", async () => {
     await openAt("bio");
     await fireEvent.changeText(screen.getByLabelText("About you"), "a@example.org");
-    await press("Continue");
-    await screen.findByText(REFUSED);
+    expect(screen.getByText(REFUSED)).toBeTruthy();
     await press("Back");
     await title("Questions");
     expect(screen.queryByText(REFUSED)).toBeNull();
@@ -797,8 +796,7 @@ describe("a text with a way to reach the person", () => {
   it("is held by no other screen after Back, and stops none of them", async () => {
     await openAt("work");
     await fireEvent.changeText(screen.getByLabelText("Job title"), "Baker @aino_example");
-    await press("Continue");
-    await screen.findByText(REFUSED);
+    expect(screen.getByText(REFUSED)).toBeTruthy();
     await press("Back");
     await title("Kids");
     await press("Continue");

@@ -1,9 +1,9 @@
 import { BIO_MAX, type ProfileUpdate } from "@kuutti/schema";
 import { View } from "react-native";
-import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
 import { UNSPOKEN } from "@/theme/a11y";
+import { OwnWords } from "./OwnWords";
 
 /** A few words about oneself (#47), nobody's to need: the basics' and onboarding's page for them (#146) share it. */
 export function BioEditor({
@@ -20,7 +20,7 @@ export function BioEditor({
   return (
     <View className="gap-[10px]">
       {!untitled && <Text variant="question">{t("profile.bio.label")}</Text>}
-      <Input
+      <OwnWords
         accessibilityLabel={t("profile.bio.label")}
         placeholder={t("profile.bio.placeholder")}
         value={draft.bio ?? ""}

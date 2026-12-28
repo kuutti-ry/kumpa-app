@@ -7,7 +7,6 @@ import { KeyboardScrollView } from "@/components/KeyboardScrollView";
 import { LoadFailedScreen, LoadingScreen } from "@/components/LoadFailed";
 import { NEEDED_MARK } from "@/components/RowGroup";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
 import { RevealProvider, useReveal } from "@/lib/reveal";
@@ -16,6 +15,7 @@ import { ConfirmLeaveDialog } from "./ConfirmLeave";
 import { profileErrorText } from "./errorText";
 import { FieldEditor } from "./FieldEditor";
 import { NeededNote } from "./NeededNote";
+import { carriesContact, OwnWords } from "./OwnWords";
 import { usePrompts } from "./PromptsEditor";
 import { promptsProgress } from "./progress";
 import {
@@ -55,7 +55,7 @@ export function NameEditor({
           ? `${t("profile.displayName.label")}${NEEDED_MARK}`
           : t("profile.displayName.label")}
       </Text>
-      <Input
+      <OwnWords
         accessibilityLabel={t("profile.displayName.label")}
         accessibilityHint={needed ? t("profile.needed.hint") : undefined}
         placeholder={t("profile.displayName.placeholder")}
@@ -67,6 +67,18 @@ export function NameEditor({
     </View>
   );
 }
+
+/** The person's own words that an item of a section shows in a field. */
+const wordsOf = (item: SectionItem, draft: ProfileUpdate): (string | null | undefined)[] =>
+  item === "displayName"
+    ? [draft.displayName]
+    : item === "bio"
+      ? [draft.bio]
+      : item === "prompts"
+        ? draft.prompts.map((prompt) => prompt.answer)
+        : item === "occupationTitle"
+          ? [draft.fields.occupationTitle]
+          : [];
 
 function ItemEditor({
   item,
@@ -174,6 +186,13 @@ export function SectionScreen({ section: id, once = false }: { section: string; 
     return <LoadFailedScreen error={profile.error} onRetry={() => void profile.reload()} />;
   }
 
+  // Contact details are said under the field that carries them, and once is
+  // enough; without such a field here the refusal has no other place.
+  const saidAtField =
+    profile.notice?.kind === "error" &&
+    profile.notice.code === "text_contact_details" &&
+    section.items.some((item) => carriesContact(...wordsOf(item, draft)));
+
   if (choosing) {
     return (
       <SafeAreaView className="flex-1 bg-background">
@@ -209,7 +228,7 @@ export function SectionScreen({ section: id, once = false }: { section: string; 
           {...scrollProps}
           contentContainerClassName="gap-[14px] px-[20px] pb-[24px] pt-[14px]"
         >
-          {profile.notice?.kind === "error" && (
+          {profile.notice?.kind === "error" && !saidAtField && (
             <Text accessibilityLiveRegion="assertive">{profileErrorText(profile.notice, t)}</Text>
           )}
 

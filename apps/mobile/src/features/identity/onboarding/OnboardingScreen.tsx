@@ -25,6 +25,7 @@ import { OwnPhoto, PhotosScreen, uploadPhoto } from "@/features/media";
 import {
   AgeWindowPicker,
   CardLine,
+  carriesContact,
   FieldEditor,
   GenderChips,
   type HomeAnswer,
@@ -640,7 +641,9 @@ export function OnboardingScreen() {
             <StepFoot
               onward={onward(
                 () => void saveProfileStep(),
-                !profile.saving && draft.displayName.trim().length > 0,
+                !profile.saving &&
+                  draft.displayName.trim().length > 0 &&
+                  !carriesContact(draft.displayName),
               )}
             />
           }
@@ -824,7 +827,9 @@ export function OnboardingScreen() {
             <StepFoot
               onward={onward(
                 () => void saveProfileStep(),
-                !profile.saving && answered >= PROMPTS_FOR_COMPLETENESS,
+                !profile.saving &&
+                  answered >= PROMPTS_FOR_COMPLETENESS &&
+                  !carriesContact(...draft.prompts.map((prompt) => prompt.answer)),
               )}
               answered={{ answered, total, needed: true }}
             />

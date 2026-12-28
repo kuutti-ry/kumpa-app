@@ -20,13 +20,14 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 
 # The questions: called that in every language, and on its screen Sanna's three
 # answers, which a card needs, so each is changed for another question and none
-# removed (#891), with what is left to add under them (#581). The list of other
+# removed (#891), under the button that adds one more. The list of other
 # questions, ten in sight, turns to ten more and closes with nothing changed.
 - tapOn: "(Questions|Kysymykset|Frågor)(, .*)?"
 - extendedWaitUntil:
     visible: "Change the question: .*|Vaihda kysymys: .*|Byt fråga: .*"
     timeout: 15000
 - waitForAnimationToEnd
+- assertVisible: "Add a question|Lisää kysymys|Lägg till en fråga"
 - assertNotVisible: "Remove the question: .*|Poista kysymys: .*|Ta bort frågan: .*"
 - tapOn: "Change the question: .*|Vaihda kysymys: .*|Byt fråga: .*"
 - extendedWaitUntil:
@@ -39,11 +40,6 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     visible: "Your answer to: .*|Vastauksesi kysymykseen: .*|Ditt svar på: .*"
     timeout: 15000
 - waitForAnimationToEnd
-- scrollUntilVisible:
-    element: "Add a question|Lisää kysymys|Lägg till en fråga"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:
     visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"

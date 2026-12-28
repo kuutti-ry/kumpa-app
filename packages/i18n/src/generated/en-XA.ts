@@ -809,7 +809,7 @@ export const enXA: Readonly<Record<string, string>> = {
   "onboarding.upload.title": "［Šáávííñg ýýóóúúr phóótóóš］",
   "onboarding.verified.adult": "［ÁÁgéé 18 óór óóldéér］",
   "onboarding.verified.bank": "［Bááñk ÍÍD çhééçkééd］",
-  "onboarding.verified.body": "［ÝÝóóúú’réé çóóñfíírmééd ááš ááñ áádúúlt.］",
+  "onboarding.verified.body": "［ÝÝóóúú’réé çóóñfíírmééd ááš ááñ áádúúlt. ÁÁt lééáášt áágéé-wííšéé.］",
   "onboarding.verified.saved": "［ÝÝóóúúr ááñšwéérš ááréé šáávééd.］",
   "onboarding.verified.title": "［ÍÍdééñtíítýý vééríífííééd］",
   "onboarding.wordsProgress": "［Phóótóóš ááñd wóórdš {step, number} óóf {total, number}］",
