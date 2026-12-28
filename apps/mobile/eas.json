@@ -10,24 +10,28 @@
       "distribution": "internal",
       "channel": "staging",
       "environment": "preview",
+      "ios": { "image": "macos-tahoe-26.6-xcode-27.2" },
       "android": { "buildType": "apk" }
     },
     "preview": {
       "distribution": "internal",
       "channel": "staging",
       "environment": "preview",
+      "ios": { "image": "macos-tahoe-26.6-xcode-27.2" },
       "android": { "buildType": "apk" }
     },
     "staging": {
       "distribution": "store",
       "channel": "staging",
       "environment": "preview",
+      "ios": { "image": "macos-tahoe-26.6-xcode-27.2" },
       "autoIncrement": true
     },
     "production": {
       "distribution": "store",
       "channel": "production",
       "environment": "production",
+      "ios": { "image": "macos-tahoe-26.6-xcode-27.2" },
       "autoIncrement": true
     }
   },
