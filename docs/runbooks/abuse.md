@@ -59,7 +59,7 @@ The edge is for volume from one address. A flood from many addresses passes it, 
 Proof that the edge refuses and that both alarms mail (#41, as #29's probe test did for its alarm). From a laptop, once the team knows: for about five minutes the laptop's address, and everybody's behind it, is refused on staging, its API window included.
 
 ```sh
-url=https://api.staging.kuutti.app/media/../edge-check-404
+url=https://api.staging.kumpa.fi/media/../edge-check-404
 for i in $(seq 1 60); do
   seq 1 100 | xargs -P 20 -I{} curl --path-as-is -s -o /dev/null "$url"
   if curl --path-as-is -s "$url" | grep -q '"requestId":"edge"'; then echo "the edge refuses after about $((i * 100)) requests"; break; fi

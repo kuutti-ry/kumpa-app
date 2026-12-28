@@ -7,7 +7,7 @@
  *   pnpm load:smoke -- --target <api> --sessions <file> --rates 0.5,1,2 [--stage 60]
  *                      [--sockets 28] [--concurrency 16] [--stop-p95 1000] [--confirm-staging]
  *   pnpm load:smoke -- --target <local API> --sessions <file of synthetic people> --decide --rates 1,2,4
- *   node scripts/load-smoke.ts --target https://api.staging.kuutti.app --confirm-staging \
+ *   node scripts/load-smoke.ts --target https://api.staging.kumpa.fi --confirm-staging \
  *                      --decide --staging-drivers 300 --rates 0.5,1,2,3,4,6
  *   node scripts/load-smoke.ts --self-test     the command line, the refusals and the sums, and
  *                                              runs against a stand-in on this computer
@@ -129,7 +129,7 @@ import {
 import { PhotoList } from "../packages/schema/src/media.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
-const STAGING = "https://api.staging.kuutti.app";
+const STAGING = "https://api.staging.kumpa.fi";
 /** Production's API, by the app's name and by the one before it (ADR-072). */
 const PRODUCTION = new Set(["api.kumpa.fi", "api.kuutti.app"]);
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -1671,10 +1671,15 @@ async function selfTest(): Promise<never> {
       "api.kumpa.fi is production: the load smoke never runs there",
     ],
     [
-      ["--target", "http://api.staging.kuutti.app", "--confirm-staging"],
+      ["--target", "http://api.staging.kumpa.fi", "--confirm-staging"],
+      neither("api.staging.kumpa.fi"),
+    ],
+    [["--target", "https://other.api.staging.kumpa.fi"], neither("other.api.staging.kumpa.fi")],
+    // staging by the name it had first (ADR-072): one name, so a run's numbers are of one address
+    [
+      ["--target", "https://api.staging.kuutti.app", "--confirm-staging"],
       neither("api.staging.kuutti.app"),
     ],
-    [["--target", "https://other.api.staging.kuutti.app"], neither("other.api.staging.kuutti.app")],
     [["--target", "http://localhost.example.com:3000"], neither("localhost.example.com:3000")],
     [
       ["--target", `${STAGING}/health`, "--confirm-staging"],
@@ -1808,18 +1813,18 @@ async function selfTest(): Promise<never> {
     [["--target", "http://localhost:8443"], "local http://localhost:8443 0.5 60 16 1000 - 0"],
     // attack: another port of staging's host, which is not the API, is taken for staging
     [
-      ["--target", "https://api.staging.kuutti.app:8443", "--confirm-staging"],
-      neither("api.staging.kuutti.app:8443"),
+      ["--target", "https://api.staging.kumpa.fi:8443", "--confirm-staging"],
+      neither("api.staging.kumpa.fi:8443"),
     ],
     // control, of the row above and of the row below: staging with the port that is its own
     [
-      ["--target", "https://api.staging.kuutti.app:443", "--confirm-staging"],
+      ["--target", "https://api.staging.kumpa.fi:443", "--confirm-staging"],
       `staging ${STAGING} 0.5 60 16 1000 - 0`,
     ],
     // attack: a host whose name only begins with staging's is taken for staging
     [
-      ["--target", "https://api.staging.kuutti.app.example.org", "--confirm-staging"],
-      neither("api.staging.kuutti.app.example.org"),
+      ["--target", "https://api.staging.kumpa.fi.example.org", "--confirm-staging"],
+      neither("api.staging.kumpa.fi.example.org"),
     ],
     // attack: staging is driven on a confirmation that is mistyped
     [["--target", STAGING, "--confirm_staging"], "unknown option --confirm_staging"],

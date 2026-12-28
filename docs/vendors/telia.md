@@ -7,8 +7,8 @@ What Telia's identification broker is to us, what we owe them and what they owe 
 Telia Tunnistus is a contracted service, not a self-service API. The association's agreement with Telia Finland Oyj (business ID 1475607-9) covers production; its Appendix 4 names the **technical contact**, the one person allowed to exchange keys with Telia, who is the maintainer. The pre-production environment (`tunnistus-pp.telia.fi`) is free and needs no agreement. A client that passes there is moved to production (`tunnistus.telia.fi`) on request, and billing starts with production.
 
 - Contacts: provisioning, metadata and technical questions, **id-maintenance@teliacompany.com**; faults 24/7, 0200 20 300.
-- The production client exists since 2026-11-24: `client_id` `8c3bff8e-e313-4b51-a550-6970176a8fbc`, display name Kumpa, redirect URIs `https://api.kumpa.fi/auth/callback` and `https://api.kuutti.app/auth/callback`; the id is the default of `telia_client_id` in `infra/envs/prod/variables.tf`. Telia enables it once the technical contact has signed the public keys, done the same day.
-- The pre-production client exists since 2026-10-08: `client_id` `b9b08a7a-ebb4-4a8c-a3e7-52824d3231e5`, redirect URI `https://api.staging.kuutti.app/auth/callback`; the id is the default of `telia_client_id` in `infra/envs/staging/variables.tf`.
+- The production client exists since 2026-11-24: `client_id` `8c3bff8e-e313-4b51-a550-6970176a8fbc`, display name Kumpa, redirect URIs `https://api.kumpa.fi/auth/callback` and `https://api.kuutti.app/auth/callback`; the id is the default of `telia_client_id` in `infra/envs/prod/variables.tf`. The technical contact signed the public keys the same day, and it is active since 2026-11-25.
+- The pre-production client exists since 2026-10-08: `client_id` `b9b08a7a-ebb4-4a8c-a3e7-52824d3231e5`, display name Kumpa and redirect URIs `https://api.staging.kumpa.fi/auth/callback` and `https://api.staging.kuutti.app/auth/callback` since 2026-12-28 (#703); the id is the default of `telia_client_id` in `infra/envs/staging/variables.tf`.
 
 Sales entry, for the record: https://www.telia.fi/yrityksille/palvelut/tietoturva/tunnistautuminen (*Telia Tunnistus*, "ota yhteyttä").
 
@@ -25,8 +25,8 @@ Months counted: none yet; billing starts with production traffic, planned from 2
 | item | ours |
 |---|---|
 | public keys, RSA 2048 or longer, **two separate JWKs**: `"use": "sig"` (signs our request objects and client assertions) and `"use": "enc"` (Telia encrypts the ID token to it) | generated per `infra/README.md` Secrets; the private halves live in SSM `/kuutti/<env>/telia-signing-key` and `/kuutti/<env>/telia-encryption-key`; the public JWKs go to Telia by e-mail (an OpenID Federation entity statement is the alternative; not used yet) |
-| redirect URIs, HTTPS, **no wildcards** | staging `https://api.staging.kuutti.app/auth/callback`; production `https://api.kumpa.fi/auth/callback` and `https://api.kuutti.app/auth/callback` (#25, ADR-072 §6) |
-| display name `ftn_spname`, at most 40 characters, shown to the user during login | staging `Kuutti`; production `Kumpa` (the maintainer, 24/11/2026) |
+| redirect URIs, HTTPS, **no wildcards** | staging `https://api.staging.kumpa.fi/auth/callback` and `https://api.staging.kuutti.app/auth/callback`; production `https://api.kumpa.fi/auth/callback` and `https://api.kuutti.app/auth/callback` (#25, ADR-072 §6) |
+| display name `ftn_spname`, at most 40 characters, shown to the user during login | `Kumpa`, production since 2026-11-24 and staging since 2026-12-28 (the maintainer, 24/11/2026) |
 | technical contact (Appendix 4) | the maintainer, with the project mailbox in copy |
 
 Production keys are confirmed through Telia's e-signature service: the technical contact signs the offered keys (or the entity statement) with strong identification.
@@ -36,7 +36,7 @@ Production keys are confirmed through Telia's e-signature service: the technical
 A client is registered by one mail from the project mailbox to id-maintenance@teliacompany.com (guide 2.1), carrying:
 
 1. Protocol: **OIDC**, with `private_key_jwt`, signed request objects and the encrypted ID token (guide 2.4–2.6). Pre-production first.
-2. `ftn_spname`, shown to the person as "Tunnistuspyyntö 12345, lähettäjä Kuutti".
+2. `ftn_spname`, shown to the person as "Tunnistuspyyntö 12345, lähettäjä Kumpa".
 3. The client metadata, `kuutti-<env>-telia-client.json`, written by `infra/scripts/telia-keys.sh <env> <offline-medium>` in the shape of the Python sample's `client.json` (`KUUTTI_TELIA_CONTACT` supplies the contact address, so none is in the repository): the redirect URI (Telia's whitelist; each environment's client has its own, and its own keys), `client_name#fi/sv/en` and `ftn_spname`, the organisation and contact, the algorithms (`private_key_jwt`, RS256 request objects and ID tokens, `RSA-OAEP` with `A128CBC-HS256`), and the two public keys as JWKs: `use: sig` (signs request objects and client assertions) and `use: enc` (the ID token is encrypted to it). The mail says which key is which.
 
 Registered kids, staging, generated 2026-10-07 (public values; the API logs the same two at boot): `sig` `h3459Y74bDyIP_F8RPGkACWjOouvJzgdw0vGtZ9bi7I`, `enc` `faflNFy64dbC2qZ25QUUPN1bfBePnOpcJAaUfV3l-QQ`. The three staging secrets exist in SSM since the same day (`telia-signing-key`, `telia-encryption-key`, `hetu-hmac-key`).
@@ -49,9 +49,9 @@ The first login on the test bed (2026-10-08) showed what was left to watch: `acr
 
 ### The second name, `kumpa.fi` (#703, ADR-072)
 
-Telia matches the redirect URI exactly. Production's client has carried both callbacks and the name Kumpa since registration. The production API has used `https://api.kumpa.fi/auth/callback` since 2026-12-24 (ADR-072 §7).
+Telia matches the redirect URI exactly. Both clients carry both of their environment's callbacks and the name Kumpa, production's since registration and the pre-production one since 2026-12-28. The production API has used `https://api.kumpa.fi/auth/callback` since 2026-12-24, and staging `https://api.staging.kumpa.fi/auth/callback` since its own switch (#703, ADR-072 §7).
 
-Staging still uses `https://api.staging.kuutti.app/auth/callback`. Before changing `oidc-redirect-uri` and the staging metadata in `telia-keys.sh`, the maintainer must confirm that the pre-production client is named Kumpa and accepts `https://api.staging.kumpa.fi/auth/callback` alongside the existing callback (§6). Keep both callbacks until retirement (§8). Correspondence stays off GitHub.
+Keep both callbacks registered until retirement (§8). The older one is also the way back: `oidc-redirect-uri` may name either. Correspondence stays off GitHub.
 
 ## What Telia gives us
 

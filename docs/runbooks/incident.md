@@ -55,7 +55,7 @@ If the maintainer cannot be reached, nobody can take the API down or rotate a ke
 
 ### One person
 
-From the person's page in the panel (`/accounts/<id>`, reached by account id only; `https://admin.staging.kuutti.app` on staging, `https://admin.kumpa.fi` in production from #25): Sanctions. A suspension or a ban ends every app session of the identity's accounts and every panel session of the identity in the same transaction, and their photos stop being served to anybody at once; URLs already signed still work for up to fifteen minutes (ADR-024 §4 and §6). A suspension ends at the start of a day you pick, at most 366 days ahead; the night job `end-suspensions` lifts it. A ban, its lift and its review are an admin's; a review is by somebody other than who applied it. A member of staff cannot be sanctioned in the panel: the maintainer revokes the role first (Sessions, below).
+From the person's page in the panel (`/accounts/<id>`, reached by account id only; `https://admin.staging.kumpa.fi` on staging, `https://admin.kumpa.fi` in production from #25): Sanctions. A suspension or a ban ends every app session of the identity's accounts and every panel session of the identity in the same transaction, and their photos stop being served to anybody at once; URLs already signed still work for up to fifteen minutes (ADR-024 §4 and §6). A suspension ends at the start of a day you pick, at most 366 days ahead; the night job `end-suspensions` lifts it. A ban, its lift and its review are an admin's; a review is by somebody other than who applied it. A member of staff cannot be sanctioned in the panel: the maintainer revokes the role first (Sessions, below).
 
 ### Sessions
 
@@ -314,7 +314,7 @@ Only while the original standalone instance is in use, follow “Backups and reb
 
 3. Stop if the plan touches production, the subscriptions, the testers or anything beyond the staging instance and its references. The maintainer applies only the reviewed plan with `tofu apply rebuild.tfplan`. That replaces step 1's apply in the README. Keep the plan private and discard it afterwards. Wait for cloud-init and follow steps 2–4 there.
 4. The new box has its swap and the free-memory metric from first boot (#77, ADR-046). Once `cloud-init status --wait` reports done, `free -m` shows 2 GB of swap, and `kuutti-staging-memory-low` returns to OK within minutes; until then it says ALARM, since no data counts as breaching.
-5. Check: `curl -sS https://api.staging.kuutti.app/health` answers `"status":"ok"`; Dokploy's UI signs in at `https://dokploy.staging.kumpa.fi` with its two-factor login; re-run `main`'s latest `build.yml` run and see `deploy.yml` deploy; `/etc/cron.d/dokploy-backup` exists and the next night's object appears; the probe and the status-check alarm return to OK. The alarm state says nothing about delivery, so also check both subscriptions, still in `infra/envs/staging`:
+5. Check: `curl -sS https://api.staging.kumpa.fi/health` answers `"status":"ok"`; Dokploy's UI signs in at `https://dokploy.staging.kumpa.fi` with its two-factor login; re-run `main`'s latest `build.yml` run and see `deploy.yml` deploy; `/etc/cron.d/dokploy-backup` exists and the next night's object appears; the probe and the status-check alarm return to OK. The alarm state says nothing about delivery, so also check both subscriptions, still in `infra/envs/staging`:
 
    ```sh
    aws sns list-subscriptions-by-topic --topic-arn "$(tofu output -raw alerts_topic_arn)"
