@@ -346,5 +346,6 @@ flowchart TB
 
 ## Open
 
+- Production's media cutover (#25). Part 5 draws it as `infra/envs/prod` has it since 0.160.0: steps 49, 50, 53, 54, 55, 69 and 70 hold once the tag's apply and the deploy after it have run. Until then both API names point at the Elastic IP, 443 is open to anyone, photos are off, and `/health` says `traefik` and `missing`. Still to be seen there: the origin's certificate, Caddy's challenge path through CloudFront, which staging proved with Traefik, and a replacement server with the new names (`infra/README.md`, Media, steps 4 to 6).
 - Production has bank identification configured. A completed bank sign-in through the new callback and a staff return to `admin.kumpa.fi` still need verification (#25, #703).
 - Staging's configuration names `kumpa.fi` for the API, the panel and the bank's callback since its switch (#703, ADR-072 §7), while `domain`, the distributions' first aliases and the API's origin stay under `kuutti.app` until the retirement (§8). Only staging uses Dokploy, at `dokploy.staging.kumpa.fi`. Its distribution and certificate retain the old Dokploy name without a DNS record until the old API name retires. The old API and panel names stay until no installed build calls them.

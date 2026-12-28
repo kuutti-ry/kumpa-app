@@ -68,7 +68,7 @@ variable "telia_client_id" {
 }
 
 variable "media_enabled" {
-  description = "Photos (#48, ADR-005): the media bucket, the CloudFront distribution in front of the API and the bucket, and the signed-URL key group. On since the cutover of #25. The public half of the signing key is cloudfront-signing-key.pub.pem next to this file; the private half goes into /kuutti/prod/cloudfront-signing-key in the cutover window, right before the apply, and Caddy takes the origin's names right after it (infra/README.md, Media)."
+  description = "Photos (#48, ADR-005): the media bucket, the CloudFront distribution in front of the API and the bucket, and the signed-URL key group. On from the cutover of #25. The public half of the signing key is cloudfront-signing-key.pub.pem next to this file; the private half goes into /kuutti/prod/cloudfront-signing-key in the cutover window, right before the apply, and Caddy takes the origin's names right after it (infra/README.md, Media)."
   type        = bool
   default     = true
 }

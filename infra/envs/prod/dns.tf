@@ -1,5 +1,5 @@
 # Production DNS (TD-4, ADR-072 §8). The bootstrap owns both zones. Both
-# API names are the distribution's since the media cutover (ADR-005, #25),
+# API names are the distribution's from the media cutover on (ADR-005, #25),
 # and CloudFront connects to Caddy at origin.api.kumpa.fi. The panel
 # records belong to modules/admin (ADR-025).
 data "aws_route53_zone" "main" {

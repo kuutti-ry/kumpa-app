@@ -57,7 +57,7 @@ module "compute" {
 
 # Photos (#48, ADR-005): the media bucket and the CloudFront distribution that
 # fronts the bucket (/media/*, signed URLs), the API and the rest of what the
-# box serves on 443 (#198). On since the cutover of #25 (variable media_enabled);
+# box serves on 443 (#198). On from the cutover of #25 (variable media_enabled);
 # the public half of the signing key pair is committed next to this file, the
 # private half is in SSM only.
 module "media" {
