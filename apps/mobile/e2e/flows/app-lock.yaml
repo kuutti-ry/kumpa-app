@@ -54,11 +54,27 @@ name: A passcode set in Settings locks the app at a cold start and back from the
 # time in the background shows once the lock is on, after one minute at first.
 - tapOn: "The lock only applies to this phone\\. Signing out turns it off\\.|Lukitus koskee vain tätä puhelinta, ja uloskirjautuminen poistaa sen\\.|Låset gäller bara den här telefonen, och när du loggar ut stängs det av\\."
 - assertVisible: "Remove the passcode|Poista pääsykoodi|Ta bort lösenkoden"
-- scrollUntilVisible:
-    element: "Straight away|Heti|Direkt"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
+# On an iPhone the row is in sight already, and the scroll that would centre it carries it
+# under the header, so it is scrolled to there only where the fold hides it.
+- runFlow:
+    when:
+      platform: iOS
+      notVisible: "Straight away|Heti|Direkt"
+    commands:
+      - scrollUntilVisible:
+          element: "Straight away|Heti|Direkt"
+          direction: DOWN
+          centerElement: true
+          timeout: 60000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - scrollUntilVisible:
+          element: "Straight away|Heti|Direkt"
+          direction: DOWN
+          centerElement: true
+          timeout: 60000
 - tapOn: "Straight away|Heti|Direkt"
 # The chosen one is marked in its words, never by colour alone.
 - extendedWaitUntil:

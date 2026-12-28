@@ -25,7 +25,6 @@ import { Notice } from "@/components/Notice";
 import { NEEDED_MARK } from "@/components/RowGroup";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Stepper } from "@/components/ui/stepper";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
@@ -36,6 +35,7 @@ import { cn } from "@/lib/utils";
 import { useHapticTap } from "@/theme/haptics";
 import { OptionGlyph, optionGlyph } from "./glyphs";
 import { fieldLabelKey, guildWords, optionKey } from "./keys";
+import { OwnWords } from "./OwnWords";
 import { Folds, OptionPills, Pills } from "./options";
 import { withField } from "./useProfile";
 
@@ -404,7 +404,7 @@ export function FieldEditor({
       {!untitled && name}
       {spec.kind === "text" && (
         <>
-          <Input
+          <OwnWords
             accessibilityLabel={label}
             placeholder={
               field === "occupationTitle" ? t("profile.occupationTitle.placeholder") : undefined

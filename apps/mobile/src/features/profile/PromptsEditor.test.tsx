@@ -3,7 +3,7 @@ import { act, fireEvent, screen } from "@testing-library/react-native";
 import { useState } from "react";
 import { AccessibilityInfo, Text } from "react-native";
 import { readPreference, writePreference } from "@/lib/preferences";
-import { type HostNode, nameOf, noProblems } from "@/test/a11y";
+import { type HostNode, nameOf, noProblems, pressables } from "@/test/a11y";
 import { renderWithTheme } from "@/test/render";
 import { usePrompts } from "./PromptsEditor";
 
@@ -183,6 +183,52 @@ describe("picking a question", () => {
       { key: "sunday", answer: "A long breakfast." },
       ...answered("hidden_talent"),
     ]);
+  });
+});
+
+describe("one more on top (the maintainer, 28/12/2026)", () => {
+  /** The button and the answers' fields, from the page's top down. */
+  const down = () =>
+    pressables(screen.toJSON() as HostNode | HostNode[])
+      .map(nameOf)
+      .filter((name) => /^(Add a question|Your answer to: )/.test(name));
+
+  it("stands over the answers, the newest of them first, and the card keeps the order they were picked in", async () => {
+    await show(answered("sunday", "teach_me"));
+    expect(down()).toEqual([
+      "Add a question",
+      "Your answer to: Teach me",
+      "Your answer to: My ideal Sunday",
+    ]);
+    await fireEvent.press(button("Add a question"));
+    await fireEvent.press(button("My hidden talent"));
+    expect(down()).toEqual([
+      "Add a question",
+      "Your answer to: My hidden talent",
+      "Your answer to: Teach me",
+      "Your answer to: My ideal Sunday",
+    ]);
+    expect(prompts.map(({ key }) => key)).toEqual(["sunday", "teach_me", "hidden_talent"]);
+  });
+
+  it("goes with the sixth, and the answers stay where they were", async () => {
+    await show(answered(...FIRST.slice(0, 6)));
+    expect(down()).toHaveLength(6);
+    expect(down()[0]).toBe("Your answer to: A good first date is");
+    expect(down().at(-1)).toBe("Your answer to: My ideal Sunday");
+  });
+
+  it("says contact details under the answer that carries them, and under no other", async () => {
+    await show(answered("sunday", "teach_me"));
+    await fireEvent.changeText(
+      screen.getByLabelText("Your answer to: My ideal Sunday"),
+      "Call 040 123 4567",
+    );
+    const said = screen.getByText(/^Remove any e-mail addresses, links/).props.children;
+    const hint = (question: string) =>
+      screen.getByLabelText(`Your answer to: ${question}`).props.accessibilityHint;
+    expect(hint("My ideal Sunday")).toBe(said);
+    expect(hint("Teach me")).toBeUndefined();
   });
 });
 

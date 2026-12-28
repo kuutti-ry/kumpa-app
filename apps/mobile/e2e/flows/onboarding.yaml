@@ -69,22 +69,26 @@ name: A newcomer answers everything before the bank, keeps it over a restart, an
 # The field, below its name drawn over it (#581); an empty field's example is no text to match.
 - tapOn:
     below: "Name on your card|Nimi kortillasi|Namn på ditt kort"
-# A way to reach the person is refused at the screen, by the rule the API
-# holds too (#47): the words say why, and the walk stays on its step.
+# A way to reach the person is refused as it is typed, by the rule the API
+# holds too (#47): the words under the field say why, and the way on waits.
 - inputText: "a@example.org"
-- tapOn: "What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?"
-- tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
     visible: "Remove any e-mail addresses.*|Poista tekstistä sähköpostiosoite.*|Ta bort e-postadresser.*"
     timeout: 15000
-- assertVisible: "About you 1 of 6|Sinusta 1 / 6|Om dig 1 av 6"
+- tapOn: "What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?"
+- assertVisible:
+    text: "Continue|Jatka|Fortsätt"
+    enabled: false
 - tapOn:
     below: "Name on your card|Nimi kortillasi|Namn på ditt kort"
 - eraseText: 20
 - inputText: "Otto"
 # A tap on the question, which is no button, closes the keyboard (README, the keyboard).
 - tapOn: "What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?"
-- tapOn: "Continue|Jatka|Fortsätt"
+- assertNotVisible: "Remove any e-mail addresses.*|Poista tekstistä sähköpostiosoite.*|Ta bort e-postadresser.*"
+- tapOn:
+    text: "Continue|Jatka|Fortsätt"
+    enabled: true
 
 # 2 of 6: the gender; non-binary opens the label, still step 2, and it can be skipped.
 - extendedWaitUntil:
@@ -401,8 +405,8 @@ name: A newcomer answers everything before the bank, keeps it over a restart, an
           timeout: 15000
       - waitForAnimationToEnd
       - inputText: "Another answer"
-      # On Android the keyboard leaves the lower cards alone in sight, with no text to tap that is
-      # the same on every phone: a finger along the page puts it down, as a person's does.
+      # On Android the title may have gone up out of sight over the keyboard: a finger down the page
+      # puts the keyboard away and brings back the page's top, where the next question is added.
       - runFlow:
           when:
             platform: iOS
@@ -413,8 +417,8 @@ name: A newcomer answers everything before the bank, keeps it over a restart, an
             platform: Android
           commands:
             - swipe:
-                start: "50%, 40%"
-                end: "50%, 20%"
+                start: "50%, 25%"
+                end: "50%, 50%"
             - waitForAnimationToEnd
 - extendedWaitUntil:
     visible: "3 of 3 answered|3 / 3 vastattu|3 av 3 besvarade"
@@ -480,7 +484,7 @@ name: A newcomer answers everything before the bank, keeps it over a restart, an
     visible: "Identity verified|Henkilöllisyys vahvistettu|Identiteten är bekräftad"
     timeout: 30000
 - assertNotVisible: "Accept terms of use|Hyväksy käyttöehdot|Godkänn användarvillkoren"
-- assertVisible: "You’re confirmed as an adult\\.|Olet vahvistetusti täysi-ikäinen\\.|Det är bekräftat att du är myndig\\."
+- assertVisible: "You’re confirmed as an adult\\. At least age-wise\\.|Olet vahvistetusti aikuinen\\. Ainakin iän puolesta\\.|Det är bekräftat att du är vuxen\\. Åtminstone åldersmässigt\\."
 - assertVisible: "Your answers are saved\\.|Vastauksesi on tallennettu\\.|Dina svar är sparade\\."
 - assertVisible: "Your age is always on your card|Ikäsi on aina kortillasi|Din ålder står alltid på ditt kort"
 - tapOn: "Continue|Jatka|Fortsätt"

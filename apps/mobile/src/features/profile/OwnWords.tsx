@@ -1,0 +1,41 @@
+import { contactDetailsIn } from "@kuutti/schema";
+import type { ComponentProps } from "react";
+import { View } from "react-native";
+import { Notice } from "@/components/Notice";
+import { Input } from "@/components/ui/input";
+import { useT } from "@/lib/locale";
+import { cn } from "@/lib/utils";
+
+/** Whether any of the texts carries a way to reach the person, which the API refuses by the same rule (ADR-009 §3). */
+export const carriesContact = (...texts: readonly (string | null | undefined)[]): boolean =>
+  texts.some((text) => text != null && contactDetailsIn(text) !== null);
+
+/**
+ * A field of the person's own words for their card. What the plain-text rule
+ * refuses is said under the field while it is typed, not once the page is left
+ * (the maintainer, 28/12/2026), so a page of several fields shows which one it
+ * is; the page's way on waits until the words are right.
+ */
+export function OwnWords({
+  value,
+  className,
+  accessibilityHint,
+  ...props
+}: ComponentProps<typeof Input> & { value: string }) {
+  const { t } = useT();
+  const words = carriesContact(value) ? t("profile.error.text_contact_details") : null;
+  return (
+    <View className="gap-[8px]">
+      <Input
+        {...props}
+        value={value}
+        className={cn(className, words !== null && "border-destructive focus:border-destructive")}
+        // Heard again by whoever comes back to the field, the line under it having been said once.
+        accessibilityHint={words ?? accessibilityHint}
+      />
+      {words !== null && (
+        <Notice refused words={words} className="font-semibold text-destructive" />
+      )}
+    </View>
+  );
+}

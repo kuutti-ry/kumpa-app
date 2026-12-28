@@ -809,7 +809,7 @@ export const en: Readonly<Record<string, string>> = {
   "onboarding.upload.title": "Saving your photos",
   "onboarding.verified.adult": "Age 18 or older",
   "onboarding.verified.bank": "Bank ID checked",
-  "onboarding.verified.body": "You’re confirmed as an adult.",
+  "onboarding.verified.body": "You’re confirmed as an adult. At least age-wise.",
   "onboarding.verified.saved": "Your answers are saved.",
   "onboarding.verified.title": "Identity verified",
   "onboarding.wordsProgress": "Photos and words {step, number} of {total, number}",

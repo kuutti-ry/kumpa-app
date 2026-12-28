@@ -13,7 +13,6 @@ import { sayAloud } from "@/components/Notice";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
-import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
 import { readPreference, writePreference } from "@/lib/preferences";
@@ -22,6 +21,7 @@ import { TOUCH_TARGET } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
 import { PRESS_FILL } from "@/theme/looks";
 import { promptKey } from "./keys";
+import { OwnWords } from "./OwnWords";
 import { type Deck, deckOf, newDeck, pageOf } from "./prompt-deck";
 
 type Prompts = readonly PromptAnswer[];
@@ -134,7 +134,27 @@ export function usePrompts(prompts: Prompts, onPrompts: (next: PromptAnswer[]) =
     ),
     cards: (
       <View className="gap-[14px]">
-        {prompts.map((prompt) => {
+        {/* Over the answers, so that one more is always the next thing to do (the maintainer, 28/12/2026). */}
+        {prompts.length < PROMPTS_MAX && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("profile.prompts.pick")}
+            className={cn(
+              "flex-row items-center justify-center gap-[8px] rounded-[14px] border-2 border-dashed border-stroke p-[14px]",
+              PRESS_FILL,
+            )}
+            style={{ minHeight: 84, minWidth: TOUCH_TARGET }}
+            onPress={() => {
+              tap();
+              setPicking("more");
+            }}
+          >
+            <Icon as={Plus} size={18} strokeWidth={3} />
+            <Text className="shrink font-bold text-control">{t("profile.prompts.pick")}</Text>
+          </Pressable>
+        )}
+        {/* The question just picked stands first and those answered go down; the card keeps the order they were picked in. */}
+        {[...prompts].reverse().map((prompt) => {
           const question = t(promptKey(prompt.key));
           // Three stay (#891): the third changes for another question, and only a fourth goes.
           const goes = prompts.length > PROMPTS_FOR_COMPLETENESS;
@@ -142,7 +162,7 @@ export function usePrompts(prompts: Prompts, onPrompts: (next: PromptAnswer[]) =
             <Card key={prompt.key}>
               <CardContent className="gap-[10px]">
                 <Text variant="question">{question}</Text>
-                <Input
+                <OwnWords
                   accessibilityLabel={t("profile.prompts.answer", { prompt: question })}
                   placeholder={t("profile.prompts.placeholder")}
                   value={prompt.answer}
@@ -173,24 +193,6 @@ export function usePrompts(prompts: Prompts, onPrompts: (next: PromptAnswer[]) =
             </Card>
           );
         })}
-        {prompts.length < PROMPTS_MAX && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("profile.prompts.pick")}
-            className={cn(
-              "flex-row items-center justify-center gap-[8px] rounded-[14px] border-2 border-dashed border-stroke p-[14px]",
-              PRESS_FILL,
-            )}
-            style={{ minHeight: 84, minWidth: TOUCH_TARGET }}
-            onPress={() => {
-              tap();
-              setPicking("more");
-            }}
-          >
-            <Icon as={Plus} size={18} strokeWidth={3} />
-            <Text className="shrink font-bold text-control">{t("profile.prompts.pick")}</Text>
-          </Pressable>
-        )}
       </View>
     ),
   };

@@ -677,11 +677,28 @@ describe("LaterFieldScreen", () => {
     return { answer: (response: Response) => answer?.(response) };
   }
 
-  it("stays on a refused save and says a contact detail is not allowed yet", async () => {
-    refusingSaves("text_contact_details");
+  it("says a contact detail is not allowed yet as it is typed, and Continue waits until it is gone", async () => {
+    const { puts } = fakeApi(named({}));
     await show(<LaterFieldScreen field="field" />);
     await waitFor(() => expect(screen.getByLabelText("Job title")).toBeTruthy());
     await type(screen.getByLabelText("Job title"), "aino@example.test");
+    expect(screen.getByText(/Remove any e-mail addresses, links/)).toBeTruthy();
+    const onward = () => screen.getByRole("button", { name: "Continue" });
+    expect(onward().props.accessibilityState?.disabled).toBe(true);
+    await press(onward());
+    expect(puts).toEqual([]);
+    checkA11y();
+    await type(screen.getByLabelText("Job title"), "Nurse");
+    expect(screen.queryByText(/Remove any e-mail addresses, links/)).toBeNull();
+    await press(onward());
+    expect(puts).toMatchObject([{ fields: { occupationTitle: "Nurse" } }]);
+  });
+
+  it("stays on a save the API refuses for a text the phone let through, and says why", async () => {
+    refusingSaves("text_contact_details");
+    await show(<LaterFieldScreen field="field" />);
+    await waitFor(() => expect(screen.getByLabelText("Job title")).toBeTruthy());
+    await type(screen.getByLabelText("Job title"), "Nurse");
     await press(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByText(/Remove any e-mail addresses, links/)).toBeTruthy();
     expect(router.push).not.toHaveBeenCalled();

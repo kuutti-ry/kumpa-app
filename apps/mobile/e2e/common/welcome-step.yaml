@@ -38,7 +38,7 @@ appId: fi.kumpa
 - extendedWaitUntil:
     visible: "Identity verified|Henkilöllisyys vahvistettu|Identiteten är bekräftad"
     timeout: 15000
-- assertVisible: "You’re confirmed as an adult\\.|Olet vahvistetusti täysi-ikäinen\\.|Det är bekräftat att du är myndig\\."
+- assertVisible: "You’re confirmed as an adult\\. At least age-wise\\.|Olet vahvistetusti aikuinen\\. Ainakin iän puolesta\\.|Det är bekräftat att du är vuxen\\. Åtminstone åldersmässigt\\."
 - assertVisible: "Your age is always on your card|Ikäsi on aina kortillasi|Din ålder står alltid på ditt kort"
 - assertNotVisible: "Your answers are saved\\.|Vastauksesi on tallennettu\\.|Dina svar är sparade\\."
 - tapOn: "Continue|Jatka|Fortsätt"
