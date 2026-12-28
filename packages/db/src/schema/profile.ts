@@ -17,8 +17,6 @@ export const profile = pgTable("profile", {
     .references(() => account.id),
   displayName: text("display_name").notNull(),
   bio: text("bio"),
-  // One of the canned placeholder lines (BIO_PRESETS), when there is no bio.
-  bioPreset: text("bio_preset"),
   fields: jsonb("fields").notNull().default(sql`'{}'::jsonb`),
   prompts: jsonb("prompts").notNull().default(sql`'[]'::jsonb`),
   // The fields the person keeps off their card (#515): keys of the registry,

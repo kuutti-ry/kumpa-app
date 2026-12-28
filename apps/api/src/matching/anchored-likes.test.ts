@@ -29,23 +29,28 @@ const B_ANSWER = "Long walks by the sea, then a sauna.";
 
 /**
  * A and B, who fit each other, both with yoga among their hobbies and each with
- * an answered prompt, B named Bertta; signed in. Three approved photos and a
+ * a prompt the other has not answered, B named Bertta; signed in. Three approved photos and a
  * written bio each, as `people` makes a complete profile.
  */
 async function aAndB(db: Queryable): Promise<[Person, Person]> {
   const ids = await peopleWhoFit(db, 2, { fields: { hobbies: ["yoga"] } });
   const [a, b] = await Promise.all(ids.map((id) => signInAs(db, id)));
   if (!a || !b) throw new Error("cast not written");
-  await answers(db, a, [{ key: "proud_of", answer: "Finishing a marathon." }]);
-  await answers(db, b, [{ key: "sunday", answer: B_ANSWER }]);
+  await answers(db, a, { key: "proud_of", answer: "Finishing a marathon." });
+  await answers(db, b, { key: "sunday", answer: B_ANSWER });
   await db.query("UPDATE profile SET display_name = 'Bertta' WHERE account_id = $1", [b.accountId]);
   return [a, b];
 }
 
-const answers = (db: Queryable, who: Person, prompts: { key: string; answer: string }[]) =>
+/** The person's own answered prompt, first, and two more: a card has three (#891). */
+const answers = (db: Queryable, who: Person, own: { key: string; answer: string }) =>
   db.query("UPDATE profile SET prompts = $2::jsonb WHERE account_id = $1", [
     who.accountId,
-    JSON.stringify(prompts),
+    JSON.stringify([
+      own,
+      { key: "forest", answer: "Chanterelles." },
+      { key: "boat_name", answer: "Almost There." },
+    ]),
   ]);
 
 /** The person's approved photos' ids, in the order of their card. */
@@ -165,10 +170,9 @@ describe("the like names a part", () => {
       } else if (part === 'a prompt "B" has not answered') {
         anchor = { kind: "prompt", prompt: "proud_of" };
       } else if (part === "the bio of a card without one") {
-        await ctx.client.query(
-          "UPDATE profile SET bio = NULL, bio_preset = NULL WHERE account_id = $1",
-          [b.accountId],
-        );
+        await ctx.client.query("UPDATE profile SET bio = NULL WHERE account_id = $1", [
+          b.accountId,
+        ]);
         anchor = { kind: "bio" };
       } else {
         await ctx.client.query(
@@ -304,23 +308,15 @@ describe("what the person liked reads", () => {
       { part: "the second photo", says: '"liked your photo", with that photo' },
       { part: "the first prompt", says: '"liked your answer to" the prompt' },
       { part: "the bio", says: '"liked your bio"' },
-      { part: "the ready line", says: '"liked your bio"' },
       { part: "the shared hobby", says: '"liked that you both" have the hobby' },
     ])("$part: $says", async ({ part }, { ctx }) => {
       const [a, b] = await aAndB(ctx.client);
       const photos = await photosOf(ctx.client, a);
       const second = photos[1];
-      if (part === "the ready line") {
-        await ctx.client.query(
-          "UPDATE profile SET bio = NULL, bio_preset = 'photos_speak' WHERE account_id = $1",
-          [a.accountId],
-        );
-      }
       const anchor: LikeAnchor = {
         "the second photo": { kind: "photo", photoId: second as never },
         "the first prompt": { kind: "prompt", prompt: "proud_of" },
         "the bio": { kind: "bio" },
-        "the ready line": { kind: "bio" },
         "the shared hobby": { kind: "shared", field: "hobbies", option: "yoga" },
       }[part] as LikeAnchor;
       await likedYesterday(ctx.client, b, a, anchor);
@@ -337,7 +333,6 @@ describe("what the person liked reads", () => {
           {
             "the first prompt": { kind: "prompt", prompt: "proud_of" },
             "the bio": { kind: "bio" },
-            "the ready line": { kind: "bio" },
             "the shared hobby": { kind: "shared", field: "hobbies", option: "yoga" },
           }[part],
         );
@@ -348,7 +343,7 @@ describe("what the person liked reads", () => {
   describe("A part that has gone since reads as a plain liked you", () => {
     test.for([
       { part: "the second photo", change: '"A" removed that photo' },
-      { part: "the first prompt", change: '"A" cleared that prompt\'s answer' },
+      { part: "the first prompt", change: '"A" changed that prompt for another' },
       { part: "the bio", change: '"A" removed the bio' },
       { part: "the shared hobby", change: '"B" no longer has the hobby' },
     ])("$part, then $change", async ({ part }, { ctx }) => {
@@ -362,12 +357,12 @@ describe("what the person liked reads", () => {
         ],
         "the first prompt": [
           { kind: "prompt", prompt: "proud_of" },
-          "UPDATE profile SET prompts = '[]'::jsonb WHERE account_id = $1",
+          `UPDATE profile SET prompts = jsonb_set(prompts, '{0,key}', '"overrated"') WHERE account_id = $1`,
           a.accountId,
         ],
         "the bio": [
           { kind: "bio" },
-          "UPDATE profile SET bio = NULL, bio_preset = NULL WHERE account_id = $1",
+          "UPDATE profile SET bio = NULL WHERE account_id = $1",
           a.accountId,
         ],
         "the shared hobby": [

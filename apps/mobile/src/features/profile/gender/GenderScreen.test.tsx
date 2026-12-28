@@ -100,7 +100,6 @@ function fakeApi(start: Partial<Server> = {}) {
     profile: {
       displayName: "Aino",
       bio: null,
-      bioPreset: null,
       fields: { intent: "casual", ...(server.label ? { identityLabel: server.label } : {}) },
       prompts: [],
       hiddenFields: server.hidden,

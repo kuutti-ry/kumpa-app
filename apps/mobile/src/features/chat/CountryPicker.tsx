@@ -1,25 +1,23 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Modal, Platform, SectionList, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ChoiceMark } from "@/components/ChoiceMark";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
 import { useReducedMotion } from "@/theme/useReducedMotion";
-import { type Country, countries, NEAR_REGIONS, type Region, search } from "./phone";
+import { type Country, countries, NEAR_REGIONS, type Region } from "./phone";
 
 /**
  * The list of countries a number's code is chosen from (#511): Finland and
  * its neighbours first, then every country in the app's language and order,
  * each with its flag (silent), its name and its code, the chosen one ticked
- * and heard as selected. A search finds a country by its name in the app's
- * language or in English, accents and case aside, or by the code's digits.
+ * and heard as selected. No list has a search (the maintainer, 28/12/2026).
  * React Native's own Modal, not the app's dialog: it is a window of its own
  * on Android, so TalkBack does not wander into the list behind it, the
- * number's field stays where it was, and two hundred countries and a search
- * have the whole screen above the keyboard. Android's back key closes it;
- * it slides in, or not under reduce motion.
+ * number's field stays where it was, and two hundred countries have the whole
+ * screen. Android's back key closes it; it slides in, or not under reduce
+ * motion.
  */
 export function CountryPicker({
   open,
@@ -34,20 +32,15 @@ export function CountryPicker({
 }) {
   const { t, locale } = useT();
   const reduced = useReducedMotion();
-  const [query, setQuery] = useState("");
   const all = useMemo(() => countries(locale), [locale]);
   const near = useMemo(
     () => NEAR_REGIONS.flatMap((code) => all.filter((country) => country.region === code)),
     [all],
   );
-  const found = search(all, query);
-  const sections =
-    query.trim() === ""
-      ? [
-          { key: "near", title: t("settings.country.near"), data: near },
-          { key: "all", title: t("settings.country.all"), data: all },
-        ]
-      : [{ key: "found", title: t("settings.country.all"), data: found }];
+  const sections = [
+    { key: "near", title: t("settings.country.near"), data: near },
+    { key: "all", title: t("settings.country.all"), data: all },
+  ];
 
   return (
     <Modal
@@ -65,45 +58,23 @@ export function CountryPicker({
             {t("settings.country.close")}
           </Button>
         </View>
-        <View className="gap-[8px] px-[20px] py-3">
-          <Text variant="muted">{t("settings.country.search")}</Text>
-          <Input
-            accessibilityLabel={t("settings.country.searchLabel")}
-            value={query}
-            onChangeText={setQuery}
-            autoCorrect={false}
-            autoCapitalize="none"
-            returnKeyType="search"
-          />
-        </View>
-        {found.length === 0 ? (
-          <Text className="px-[20px]" accessibilityLiveRegion="polite">
-            {t("settings.country.none")}
-          </Text>
-        ) : (
-          <SectionList
-            sections={sections}
-            keyExtractor={(country, index) => `${country.region}-${index}`}
-            alwaysBounceVertical={false}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            renderSectionHeader={({ section }) => (
-              <Text variant="title" className="bg-background px-[20px] pb-1 pt-4">
-                {section.title}
-              </Text>
-            )}
-            renderItem={({ item }) => (
-              <CountryRow
-                country={item}
-                chosen={item.region === region}
-                onPress={() => {
-                  setQuery("");
-                  onChoose(item.region);
-                }}
-              />
-            )}
-          />
-        )}
+        <SectionList
+          sections={sections}
+          keyExtractor={(country, index) => `${country.region}-${index}`}
+          alwaysBounceVertical={false}
+          renderSectionHeader={({ section }) => (
+            <Text variant="title" className="bg-background px-[20px] pb-1 pt-4">
+              {section.title}
+            </Text>
+          )}
+          renderItem={({ item }) => (
+            <CountryRow
+              country={item}
+              chosen={item.region === region}
+              onPress={() => onChoose(item.region)}
+            />
+          )}
+        />
       </SafeAreaView>
     </Modal>
   );

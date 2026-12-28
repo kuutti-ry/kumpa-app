@@ -60,7 +60,6 @@ function card(n: number, name: string): ProfileCard {
     photos: [],
     fields: {},
     bio: null,
-    bioPreset: null,
     prompts: [],
     shared: { hobbies: [], languages: [], university: [], guild: [] },
   };

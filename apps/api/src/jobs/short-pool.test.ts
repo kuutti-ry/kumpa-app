@@ -929,27 +929,32 @@ describe("a person's own hidden answer", () => {
 });
 
 describe("a deal-breaker on height through the night (#508)", () => {
-  /** "A", a woman of 170 cm who asks for somebody taller and lets through who did not answer, and the men of the pond. */
+  /**
+   * "A", a woman of 170 cm who asks for somebody taller and lets through who did
+   * not answer, and the men of the pond: one taller, one as tall, and one who
+   * never told his height, whom nobody meets, since a card needs one (the
+   * maintainer, 28/12/2026).
+   */
   async function taller(ctx: TestContext) {
     const [a] = await people(ctx.client, 1, { ...HER, fields: { height: 170 } });
     if (!a) throw new Error("A not written");
     await dealBreaker(ctx.client, a, "height", ["taller"], true);
     const [tall] = await people(ctx.client, 1, men({ height: 171 }));
     const [same] = await people(ctx.client, 1, men({ height: 170 }));
-    const [open] = await people(ctx.client, 1, men({}));
-    if (!tall || !same || !open) throw new Error("people not written");
+    const [untold] = await people(ctx.client, 1, men({ height: undefined }));
+    if (!tall || !same || !untold) throw new Error("people not written");
     await openMatchingHere(ctx.client);
-    return { a, tall, same, open };
+    return { a, tall, same };
   }
 
-  test("holds in the queue both ways, and a card says a person did not answer height", async ({
+  test("holds in the queue both ways, and somebody without a height is on no card", async ({
     ctx,
   }) => {
-    const { a, tall, same, open } = await taller(ctx);
+    const { a, tall, same } = await taller(ctx);
     for (const id of [a, same, tall]) await opens(ctx.client, id);
 
     const hers = (await queueDayOf(ctx.client, a)).map((e) => e.candidate_id);
-    expect(new Set(hers)).toEqual(new Set([tall, open]));
+    expect(hers).toEqual([tall]);
     // Both ways: she is the one woman of the pond, and her filter keeps her off his queue.
     expect((await queueDayOf(ctx.client, same)).map((e) => e.candidate_id)).toEqual([]);
     expect((await queueDayOf(ctx.client, tall)).map((e) => e.candidate_id)).toEqual([a]);
@@ -957,25 +962,22 @@ describe("a deal-breaker on height through the night (#508)", () => {
     const app = await appAt(ctx.client);
     const { headers } = await signInAs(ctx.client, a);
     const { entries } = await readToday(app, headers);
-    const byPerson = new Map(entries?.map((entry) => [entry.card.accountId, entry]));
-    expect(byPerson.get(open)?.notAnswered).toEqual(["height"]);
-    expect(byPerson.get(tall)?.notAnswered).toEqual([]);
+    expect(entries?.map((entry) => entry.notAnswered)).toEqual([[]]);
   });
 
   test("a height hidden from the card is compared all the same (#515)", async ({ ctx }) => {
-    const { a, tall, same, open } = await taller(ctx);
+    const { a, tall, same } = await taller(ctx);
     await hidden(ctx.client, [tall, same], "height");
     await opens(ctx.client, a);
 
     const hers = (await queueDayOf(ctx.client, a)).map((e) => e.candidate_id);
-    expect(new Set(hers)).toEqual(new Set([tall, open]));
+    expect(hers).toEqual([tall]);
 
     const app = await appAt(ctx.client);
     const { headers } = await signInAs(ctx.client, a);
     const { entries } = await readToday(app, headers);
-    const byPerson = new Map(entries?.map((entry) => [entry.card.accountId, entry]));
     // The card says nothing of it, as of one not given (ADR-042 §8).
-    expect(byPerson.get(tall)?.notAnswered).toEqual(["height"]);
+    expect(entries?.map((entry) => entry.notAnswered)).toEqual([["height"]]);
   });
 
   test("a short queue offers to set it aside for the day", async ({ ctx }) => {

@@ -9,6 +9,7 @@ import {
   type ProfileFields,
   UNIVERSITY_ABROAD,
 } from "@kuutti/schema";
+import { homeSummary, shownPlace } from "@kuutti/schema/places";
 import { AppError } from "../lib/errors.ts";
 import type { Logger } from "../lib/logger.ts";
 import { matchingConfigNumber } from "../lib/matching-config.ts";
@@ -20,7 +21,7 @@ import {
   recordCardServed,
   secondsUntil,
 } from "../media/index.ts";
-import { homeRules, homeSummary, shownPlace } from "../pond/index.ts";
+import { homeRules } from "../pond/index.ts";
 import { completeness } from "./completeness.ts";
 import * as repo from "./repo.ts";
 
@@ -113,6 +114,8 @@ export async function completenessOf(
   const preferences = await (deps.readPreferences ?? noPreferencesYet)(deps.db, accountId);
   return completeness({
     displayName: profile?.displayName ?? null,
+    fields: profile?.fields ?? {},
+    answeredPrompts: profile?.prompts.length ?? 0,
     approvedPhotos,
     seeks: preferences.seeks,
     ageWindow: preferences.ageWindow,
@@ -212,7 +215,6 @@ export async function buildCard(
       // What is there to be seen and what both sides matched on; a soft value or a setting stays on the profile (ADR-019 §2).
       fields: onCard,
       bio: subject.profile.bio,
-      bioPreset: subject.profile.bioPreset,
       prompts: subject.profile.prompts,
       shared: sharedAnswers(viewer?.fields ?? null, onCard),
     },
@@ -234,9 +236,8 @@ function cardPhotoOf(p: Awaited<ReturnType<typeof listApprovedPhotos>>[number]):
 
 /**
  * The parts of `subject`'s card a like may name (#463, ADR-077), as the card
- * `buildCard` gives `viewer` would show them now: the approved photos, the
- * answered prompts, a bio or its ready line (one, the maintainer's of
- * 26/11/2026), and the "you too" items. Nothing is recorded or counted, since no
+ * `buildCard` gives `viewer` would show them now: the approved photos in sight,
+ * the answered prompts, a bio, and the "you too" items. Nothing is recorded or counted, since no
  * card is served: a like checks its part against this, and the person liked and
  * the conversation draw the part from it. Null where there is no card: no
  * profile, an erased account, or a block either way (rule 7).
@@ -255,7 +256,7 @@ export async function cardParts(
   return {
     photos: photos.map(cardPhotoOf),
     prompts: profile.prompts.map((prompt) => prompt.key),
-    bio: profile.bio !== null || profile.bioPreset !== null,
+    bio: profile.bio !== null,
     shared: sharedAnswers(viewer?.fields ?? null, fieldsOnCard(profile)),
   };
 }

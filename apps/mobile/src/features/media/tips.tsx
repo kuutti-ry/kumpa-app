@@ -42,29 +42,29 @@ export function tipText(
 
 /**
  * The tips said already (#297, #681): on the device, beside the theme and the
- * language, never sent anywhere. Two tips are about the main photo alone
- * (`MAIN_PHOTO_TIPS`): said once for it, whether dismissed or left on the
- * screen, and not again while that photo stays the main one; another photo
- * made the main one starts them afresh, so a fish photo chosen again earns its
+ * language, never sent anywhere. Two tips are about the first photo alone
+ * (`FIRST_PHOTO_TIPS`): said once for it, whether dismissed or left on the
+ * screen, and not again while that photo stays the first; another photo
+ * put first starts them afresh, so a fish photo chosen again earns its
  * tip again, as the maintainer asked (15/10/2026). The other seven are about
  * every photo or their number: said once for the photos there are, so a new
  * order never brings one back, and a photo added or removed starts them
- * afresh (#681, the bug he found on 18/11/2026). Without a main photo its id
+ * afresh (#681, the bug he found on 18/11/2026). Without a first photo its id
  * is empty.
  */
 export type SeenTips = {
-  mainId: string;
+  firstId: string;
   kinds: TipKind[];
   /** The photos' ids, sorted and joined: which photos the other tips were said for. */
   photos: string;
   photoKinds: TipKind[];
 };
 const SEEN_KEY = "photoTipsSeen";
-const NOTHING_SEEN: SeenTips = { mainId: "", kinds: [], photos: "", photoKinds: [] };
+const NOTHING_SEEN: SeenTips = { firstId: "", kinds: [], photos: "", photoKinds: [] };
 
-/** The API's tips about the main photo alone (`mainPhoto` in apps/api/src/media/tips.ts). */
-const MAIN_PHOTO_TIPS: readonly TipKind[] = ["revealing", "fish"];
-const aboutMain = (kind: TipKind) => MAIN_PHOTO_TIPS.includes(kind);
+/** The API's tips about the first photo alone (`firstPhoto` in apps/api/src/media/tips.ts). */
+const FIRST_PHOTO_TIPS: readonly TipKind[] = ["revealing", "fish"];
+const aboutFirst = (kind: TipKind) => FIRST_PHOTO_TIPS.includes(kind);
 
 /** Which photos there are, whatever their order. */
 function photosKey(ids: readonly string[]): string {
@@ -91,29 +91,29 @@ async function readSeenTips(): Promise<SeenTips> {
   const raw = await readPreference(SEEN_KEY);
   const stored = storedObject(raw);
   if (!stored) return NOTHING_SEEN;
-  const { mainId, kinds, photos, photoKinds } = stored;
-  if (typeof mainId !== "string" || !Array.isArray(kinds)) return NOTHING_SEEN;
+  const { firstId, kinds, photos, photoKinds } = stored;
+  if (typeof firstId !== "string" || !Array.isArray(kinds)) return NOTHING_SEEN;
   // Only kinds this build knows: anything else stored is dropped. A record
   // from before #681 has no photos' part, which reads as none said yet.
   return {
-    mainId,
+    firstId,
     kinds: known(kinds),
     photos: typeof photos === "string" ? photos : "",
     photoKinds: typeof photos === "string" ? known(photoKinds) : [],
   };
 }
 
-/** The record with one tip more, for the main photo or for the photos as its kind is about. */
-function withSaid(seen: SeenTips, kind: TipKind, mainId: string, photos: string): SeenTips {
+/** The record with one tip more, for the first photo or for the photos as its kind is about. */
+function withSaid(seen: SeenTips, kind: TipKind, firstId: string, photos: string): SeenTips {
   const add = (kinds: TipKind[]) => (kinds.includes(kind) ? kinds : [...kinds, kind]);
-  if (aboutMain(kind)) {
-    return { ...seen, mainId, kinds: add(seen.mainId === mainId ? seen.kinds : []) };
+  if (aboutFirst(kind)) {
+    return { ...seen, firstId, kinds: add(seen.firstId === firstId ? seen.kinds : []) };
   }
   return { ...seen, photos, photoKinds: add(seen.photos === photos ? seen.photoKinds : []) };
 }
 
-async function markTipSeen(kind: TipKind, mainId: string, photos: string): Promise<void> {
-  await writeSeenTips(withSaid(await readSeenTips(), kind, mainId, photos));
+async function markTipSeen(kind: TipKind, firstId: string, photos: string): Promise<void> {
+  await writeSeenTips(withSaid(await readSeenTips(), kind, firstId, photos));
 }
 
 /**
@@ -125,22 +125,22 @@ async function markTipSeen(kind: TipKind, mainId: string, photos: string): Promi
 export function PhotoTip({
   tips,
   fishSpecies,
-  mainId,
+  firstId,
   photoIds,
 }: {
   tips: readonly TipKind[];
   fishSpecies: FishSpecies | null;
-  /** The main photo (ADR-009 §4), the one two of the tips are about; null while there is none. */
-  mainId: string | null;
+  /** The first photo others see (ADR-009 §4), the one two of the tips are about; null while there is none. */
+  firstId: string | null;
   /** Every photo there is, in any order: the one the other tips are about. */
   photoIds: readonly string[];
 }) {
   const { t } = useT();
   const tap = useHapticTap();
-  const main = mainId ?? "";
+  const first = firstId ?? "";
   const photos = photosKey(photoIds);
   // Null until the device has answered what was said already: nothing is said
-  // before that. A record of another main photo, or of other photos, is over
+  // before that. A record of another first photo, or of other photos, is over
   // for its part, whether or not a tip applies now.
   const [seen, setSeen] = useState<SeenTips | null>(null);
   useEffect(() => {
@@ -148,30 +148,30 @@ export function PhotoTip({
     void readSeenTips().then((read) => {
       if (!live) return;
       const fresh: SeenTips = {
-        mainId: main,
-        kinds: read.mainId === main ? read.kinds : [],
+        firstId: first,
+        kinds: read.firstId === first ? read.kinds : [],
         photos,
         photoKinds: read.photos === photos ? read.photoKinds : [],
       };
       setSeen(fresh);
-      if (read.mainId !== main || read.photos !== photos) void writeSeenTips(fresh);
+      if (read.firstId !== first || read.photos !== photos) void writeSeenTips(fresh);
     });
     return () => {
       live = false;
     };
-  }, [main, photos]);
+  }, [first, photos]);
   const said = (kind: TipKind) =>
     seen !== null &&
-    (aboutMain(kind)
-      ? seen.mainId === main && seen.kinds.includes(kind)
+    (aboutFirst(kind)
+      ? seen.firstId === first && seen.kinds.includes(kind)
       : seen.photos === photos && seen.photoKinds.includes(kind));
   const tip = seen ? (tips.find((kind) => !said(kind)) ?? null) : null;
   // Whatever was on the screen is remembered as said when it gives way: to a
-  // dismissal, to another main photo or other photos, or to the screen closing.
+  // dismissal, to another first photo or other photos, or to the screen closing.
   useEffect(() => {
     if (!tip) return;
-    return () => void markTipSeen(tip, main, photos);
-  }, [tip, main, photos]);
+    return () => void markTipSeen(tip, first, photos);
+  }, [tip, first, photos]);
   if (!tip) return null;
   return (
     <Card>
@@ -184,7 +184,7 @@ export function PhotoTip({
           variant="outline"
           onPress={() => {
             tap();
-            setSeen((previous) => withSaid(previous ?? NOTHING_SEEN, tip, main, photos));
+            setSeen((previous) => withSaid(previous ?? NOTHING_SEEN, tip, first, photos));
           }}
         >
           {t("profile.tip.dismiss")}

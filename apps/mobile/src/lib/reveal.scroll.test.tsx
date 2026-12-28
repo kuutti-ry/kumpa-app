@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react-native";
 import { Keyboard, Platform, type ScrollView, type View } from "react-native";
-import { useReveal } from "./SettingsPage";
+import { useReveal } from "./reveal";
 
 // Bringing a part of Settings into sight as its row opens (#511).
 

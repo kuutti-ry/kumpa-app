@@ -1,9 +1,12 @@
 import { resolve } from "node:path";
 import {
-  bioOrPromptsComplete,
+  FIELDS_FOR_COMPLETENESS,
+  fieldAnswered,
   Gender,
   hasGuilds,
   PROFILE_FIELDS,
+  PROMPTS_FOR_COMPLETENESS,
+  PROMPTS_MAX,
   PreferencesUpdate,
   ProfileUpdate,
   universityOfGuild,
@@ -226,11 +229,7 @@ describe("the synthetic population", () => {
     expect(filling).toHaveLength(50);
     for (const person of filling) {
       expect(person.state, person.label).toBe("active");
-      const profile = person.profile;
-      expect(profile, person.label).not.toBeNull();
-      if (!profile) continue;
-      const words = { ...profile, answeredPrompts: profile.prompts.length };
-      expect(bioOrPromptsComplete(words), person.label).toBe(true);
+      expect(person.profile, person.label).not.toBeNull();
       const older = person.consents.filter((c) => c.olderWording).map((c) => c.kind);
       expect(older, person.label).toEqual(["terms"]);
     }
@@ -246,10 +245,18 @@ describe("the synthetic population", () => {
     const shown = new Set(people.flatMap((p) => p.consents.map((c) => c.localeShown)));
     expect([...shown].sort()).toEqual(["en", "fi", "sv"]);
     expect(profiles.some((p) => p.bio !== null)).toBe(true);
-    expect(profiles.some((p) => p.bioPreset !== null)).toBe(true);
-    expect(profiles.some((p) => p.bio === null && p.bioPreset === null)).toBe(true);
-    expect(profiles.some((p) => p.prompts.length === 0)).toBe(true);
-    expect(profiles.some((p) => p.prompts.length === 3)).toBe(true);
+    expect(profiles.some((p) => p.bio === null)).toBe(true);
+    // What a card needs is there for everybody: the height, the education, a language, three to six answers.
+    for (const p of profiles) {
+      for (const key of FIELDS_FOR_COMPLETENESS) {
+        expect(fieldAnswered(p.fields, key), `${p.displayName}: ${key}`).toBe(true);
+      }
+      expect(p.prompts.length).toBeGreaterThanOrEqual(PROMPTS_FOR_COMPLETENESS);
+      expect(p.prompts.length).toBeLessThanOrEqual(PROMPTS_MAX);
+      expect(new Set(p.prompts.map((prompt) => prompt.key)).size).toBe(p.prompts.length);
+    }
+    expect(profiles.some((p) => p.prompts.length === PROMPTS_FOR_COMPLETENESS)).toBe(true);
+    expect(profiles.some((p) => p.prompts.length === PROMPTS_MAX)).toBe(true);
     expect(people.some((p) => p.gender !== null && p.profile === null)).toBe(true);
     expect(profiles.some((p) => /[åäöÅÄÖ]/.test(p.displayName))).toBe(true);
     // The fields of ADR-019, each answered by some and left by others.
@@ -258,7 +265,6 @@ describe("the synthetic population", () => {
     expect(profiles.some((p) => p.fields.religion !== undefined)).toBe(true);
     expect(profiles.some((p) => p.specialCategoryConsentedAt === null)).toBe(true);
     expect(profiles.some((p) => p.fields.hideFromField === true)).toBe(true);
-    expect(profiles.some((p) => p.fields.height !== undefined)).toBe(true);
     expect(profiles.some((p) => p.fields.occupationTitle !== undefined)).toBe(true);
     // What one does now (#863): every answer drawn by somebody, two together by some, none by others.
     for (const status of PROFILE_FIELDS.status.options) {

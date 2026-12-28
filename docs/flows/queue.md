@@ -274,7 +274,7 @@ flowchart TB
 46. The app shows the next card. When the person is the only one the list shows, it says "Saved to your Later list. Only you can see it.", the one place that says so.
 47. From the next read the person on the list comes no more as an ordinary card, new or seen before, nor through a relaxation: they come through the Later list. Somebody whose like or flower waits keeps coming as "Liked you" or "Sent you a flower" until the like expires. A like or a pass takes them off the list (part 2, step 24), and Later again leaves them on it.
 48. Later, the person chooses "Later list" on the home screen, under "See people", or at the queue's end (part 5, step 57). The line is there only while the list shows somebody, by its word and no count.
-49. The API lists the people the person may meet now: matching open, both people's filters as a read of the queue asks them, the other seen by others, and not held back by the inbox stop, asked so that the list never tells that somebody's pile is at it. Anybody else is left out with no word why, and comes back by themselves. The latest first, each row a name, an age and the main photo the person was shown, under the title "Later". The app shows them in that order until the person gives the list one of their own with Kumpa? (part 6), which the API never learns. A place on the list has no clock. With nobody on it, the app says "Nobody here right now."
+49. The API lists the people the person may meet now: matching open, both people's filters as a read of the queue asks them, the other seen by others, and not held back by the inbox stop, asked so that the list never tells that somebody's pile is at it. Anybody else is left out with no word why, and comes back by themselves. The latest first, each row a name, an age and the first photo the person was shown, under the title "Later". The app shows them in that order until the person gives the list one of their own with Kumpa? (part 6), which the API never learns. A place on the list has no clock. With nobody on it, the app says "Nobody here right now."
 50. The person opens a row: 52. Or takes them off with the button beside it ("Take off the list: {name}"), without opening the card: 51. Or, while the list shows two people or more, chooses "Kumpa?" in its header: 73.
 51. The API takes them off; the row goes, and the person comes back where the queue would have them. If it fails, the app says "That didn’t work. Try again."
 52. Does the list still show them? No: 53. Yes: 54.
@@ -360,7 +360,7 @@ flowchart TB
 ```mermaid
 flowchart TB
   accTitle: Kumpa? puts the Later list in the person's own order
-  accDescr: From the Later list's header, Kumpa? shows two people of the list, one under the other on a phone held upright and side by side on a wider window, which of them comes first drawn for each pair, each with the main photo the person was shown, and a tap on one puts them before the other, until everybody has a place. The order stays on the phone and the API is never told of a tap. Leaving keeps what was tapped. The list then shows the person's order, whoever came since at the top and marked Not compared yet, and a sign-out forgets it.
+  accDescr: From the Later list's header, Kumpa? shows two people of the list, one under the other on a phone held upright and side by side on a wider window, which of them comes first drawn for each pair, each with the first photo the person was shown, and a tap on one puts them before the other, until everybody has a place. The order stays on the phone and the API is never told of a tap. Leaving keeps what was tapped. The list then shows the person's order, whoever came since at the top and marked Not compared yet, and a sign-out forgets it.
   subgraph person["The person"]
     s74["Chooses Kumpa? in the Later list's header"]
     s78{"Taps one of the two, or leaves?"}
@@ -368,7 +368,7 @@ flowchart TB
   end
   subgraph app["The app"]
     s75{"Anybody on the list without a place in the order?"}
-    s76["Shows two, one under the other or side by side on a wide window, which first drawn for each pair, each with the main photo they were shown, a name and an age: one with a place, one without"]
+    s76["Shows two, one under the other or side by side on a wide window, which first drawn for each pair, each with the first photo they were shown, a name and an age: one with a place, one without"]
     s79["Puts the one tapped before the other, halving the places left, and keeps the order on the phone"]
     s80(["Says: Your Later list is in order., with Back to Later list and Start again"])
     s82["Forgets the order"]
@@ -397,7 +397,7 @@ flowchart TB
 
 74. On the Later list, while it shows two people or more, the person chooses "Kumpa?" in its header. A screen reader hears "Kumpa? Put your Later list in order, two at a time."
 75. Does anybody on the list still lack a place in the order this phone keeps? With no order yet, the first of the list takes the first place without a tap. Anybody who has left the list leaves the order, and whoever was being placed starts again among those left. Yes: 76. No: 80.
-76. The app shows two people, one under the other on a phone held upright and side by side on a window wider than it is high: one with a place in the order and the one being placed, which of them comes first drawn again for each pair, each with the main photo the person was shown, in a card's shape, their name and their age. Each is a button a screen reader hears by the name and the age, with "Puts them before the other one.", and after a tap it is taken to the next pair. Nothing counts how far the person is.
+76. The app shows two people, one under the other on a phone held upright and side by side on a window wider than it is high: one with a place in the order and the one being placed, which of them comes first drawn again for each pair, each with the first photo the person was shown, in a card's shape, their name and their age. Each is a button a screen reader hears by the name and the age, with "Puts them before the other one.", and after a tap it is taken to the next pair. Nothing counts how far the person is.
 77. The API gives the two photos at the card's size, as it gives them for a card opened from the list, and nothing ahead of the two on the screen. It is never told of a tap.
 78. The person taps the one they would rather come back to first: 79. Or leaves by the back arrow, "Back to Later list": 83. What was tapped stays, and Kumpa? goes on where it stopped.
 79. The app puts the one tapped before the other and halves the places left for the one being placed; once one place is left, they take it. The order is kept on this phone alone, never sent and never logged. Then: 75.
@@ -454,3 +454,4 @@ flowchart TB
 - 2026-11-26 (#764): Kumpa? puts the Later list in the person's own order, two at a time, one under the other on a phone held upright and side by side on a wide window, the first of each pair drawn at random, a tap putting one before the other; the order stays on the phone, whoever came since is marked Not compared yet, and a sign-out forgets it.
 - 2026-12-25 (#55): the queue explains when a choice expired at midnight and when relaxing a deal-breaker added nobody.
 - 2026-12-26 (#861): a match always says "Well, hello!"; the older "It's a match" went with the look it belonged to.
+- 2026-12-28 (the designers' notes): the Later list and Kumpa? show the first photo in the person's own order, since nobody has a main photo any more, and never one its owner hides.

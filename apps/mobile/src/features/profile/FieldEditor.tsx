@@ -6,8 +6,8 @@ import {
   type GuildOption,
   type GuildSchool,
   guildsOf,
-  HOBBY_GROUP_KEYS,
-  HOBBY_GROUPS,
+  HOBBY_PART_KEYS,
+  hobbiesOf,
   otherGuildOf,
   PROFILE_FIELDS,
   type ProfileFieldKey,
@@ -16,59 +16,28 @@ import {
   universityOfGuild,
 } from "@kuutti/schema";
 import type React from "react";
-import { useState } from "react";
+import { type Ref, useCallback, useState } from "react";
 import { AccessibilityInfo, View } from "react-native";
 import { CardNote } from "@/components/CardNote";
 import { Choice } from "@/components/Choice";
 import { ChoiceMark } from "@/components/ChoiceMark";
+import { Notice } from "@/components/Notice";
+import { NEEDED_MARK } from "@/components/RowGroup";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Slider } from "@/components/ui/slider";
 import { Stepper } from "@/components/ui/stepper";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
+import { Wheel } from "@/components/ui/wheel";
 import { useT } from "@/lib/locale";
 import { usePlainButtons } from "@/lib/plain-buttons";
 import { cn } from "@/lib/utils";
 import { useHapticTap } from "@/theme/haptics";
 import { OptionGlyph, optionGlyph } from "./glyphs";
 import { fieldLabelKey, guildWords, optionKey } from "./keys";
+import { Folds, OptionPills, Pills } from "./options";
 import { withField } from "./useProfile";
-
-/**
- * Lists of this many options or more get a search box (#148): the languages,
- * the hobbies, the lines of work. Not the thirteen star signs, the eleven
- * answers of politics or the twelve fields: they fit on a screen, and a box
- * over them was overkill (the maintainer, #239).
- */
-export const SEARCHABLE_FROM = 14;
-
-/**
- * The options a picker shows (#239): with something typed, every option whose
- * text matches; with nothing typed, all of them, or, on a list that names how
- * many lead it (the languages), those first ones and anything chosen already,
- * the rest left to the search. There "other" waits for a search that finds
- * nothing else, so that nobody takes Another language for a language the
- * search holds (the maintainer, 07/11/2026, #616), and stays once chosen.
- */
-export function visibleOptions(
-  options: readonly string[],
-  shownFirst: number | undefined,
-  chosen: readonly string[],
-  search: string,
-  textOf: (option: string) => string,
-): readonly string[] {
-  const needle = search.trim().toLowerCase();
-  if (shownFirst === undefined) {
-    return needle === ""
-      ? options
-      : options.filter((o) => textOf(o).toLowerCase().includes(needle));
-  }
-  if (needle === "") return options.filter((o, i) => i < shownFirst || chosen.includes(o));
-  const found = options.filter((o) => o !== "other" && textOf(o).toLowerCase().includes(needle));
-  return found.length > 0 || !options.includes("other") ? found : ["other"];
-}
 
 /**
  * A multi-choice answer after a tap on one option (#239): a chosen option
@@ -114,26 +83,6 @@ export function optionTextKey(
     return `profile.optionWithKids.wantsKids.${option}` as PlainMessageKey;
   }
   return optionKey(field, option);
-}
-
-/** The search over a long list of options: the field editor's and a deal-breaker's. */
-export function OptionSearch({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (text: string) => void;
-}) {
-  const { t } = useT();
-  return (
-    <Input
-      accessibilityLabel={t("profile.later.search")}
-      placeholder={t("profile.later.search")}
-      value={value}
-      autoCapitalize="none"
-      onChangeText={onChange}
-    />
-  );
 }
 
 /**
@@ -207,33 +156,28 @@ function Question({ className, children }: { className?: string; children: React
   );
 }
 
-function Pills({
-  oneOf,
-  children,
-}: {
-  /** The question's name, where one answer stands: its radios are heard as a group. */
-  oneOf?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <View
-      accessibilityRole={oneOf === undefined ? undefined : "radiogroup"}
-      accessibilityLabel={oneOf}
-      className="flex-row flex-wrap gap-[8px]"
-    >
-      {children}
-    </View>
-  );
-}
+const HEIGHT = PROFILE_FIELDS.height;
+
+/** Where the wheel stands before anybody turns it: the middle of what the app takes, 175 cm. */
+export const HEIGHT_START = Math.round((HEIGHT.min + HEIGHT.max) / 2);
+
+/**
+ * The answers with the height the wheel stands at, for a page that asks it
+ * alone: what stands in the band is the answer its way on takes, turned or not.
+ */
+export const withHeight = (fields: ProfileFields): ProfileFields =>
+  fields.height === undefined ? withField(fields, "height", HEIGHT_START) : fields;
 
 /**
  * One field of the registry as the person answers it (#47, #148, ADR-019):
- * a card with its name, its choices as pills and a search box over a long
- * list, the hobbies a card for each of their groups; what one is here for and
- * the word for one's gender as whole-width rows instead; a number
- * on a slider, or between a minus and a plus (`usePlainButtons`, #861); a short
- * text; a setting as a switch; with each option's mark (`ChoiceMark`) and,
- * under them, what the card does with the answer (CardLine).
+ * a card with its name, its choices as pills, a long list a batch at a time
+ * (`OptionPills`), the hobbies in groups that open one at a time
+ * (`Folds`); what one is here for and the word for one's gender as
+ * whole-width rows instead; the height on a wheel, or between a minus and a
+ * plus (`usePlainButtons`, #861); a short text; a setting as a switch; with
+ * each option's mark (`ChoiceMark`) and, under them, what the card does with
+ * the answer (CardLine). What a card needs (`needed`, #616) is starred, and its
+ * last answer changes but never goes: without it nobody would see the person.
  * Nothing here is particular to a field beyond the widget its kind asks for
  * and the one adaptive text of the sheet, but for the guilds (#677): they are
  * asked only of the schools named, under each school's name and by faculty
@@ -247,6 +191,8 @@ export function FieldEditor({
   update,
   untitled = false,
   lineApart = false,
+  folded = false,
+  needed = false,
 }: {
   field: ProfileFieldKey;
   draft: Draft;
@@ -255,19 +201,24 @@ export function FieldEditor({
   untitled?: boolean;
   /** Its screen asks this alone and draws the CardLine over its way on, where a long list cannot hide it. */
   lineApart?: boolean;
+  /**
+   * On a page of many questions the height's wheel waits behind a row that says
+   * the answer: a finger on its way down the page would turn it.
+   */
+  folded?: boolean;
+  /** A card is shown only with it, on a screen that says so: in onboarding every page's way on waits for its own. */
+  needed?: boolean;
 }) {
   const { t, locale } = useT();
   const tap = useHapticTap();
-  const [search, setSearch] = useState("");
-  // The schools outside the capital area wait behind Other (#863): the ten lead the picker.
-  const [elsewhere, setElsewhere] = useState(false);
   const buttons = usePlainButtons();
+  // How many times the last answer of a needed field was pressed: each is said.
+  const [keptOne, setKeptOne] = useState(0);
+  const height = useCallback((cm: number) => formatHeight(locale, cm), [locale]);
   const spec = PROFILE_FIELDS[field];
   const value = (draft.fields as Record<string, unknown>)[field];
   const chosen = Array.isArray(value) ? (value as string[]) : [];
-  // An option once pressed stays in view while the editor is open, chosen or
-  // not: taken back, a language beyond the first ten would vanish from under
-  // the finger and the screen reader's focus, with no way to undo (#239).
+  // An option once pressed stays in view while the editor is open, chosen or not (`inSight`).
   const [seen, setSeen] = useState<readonly string[]>([]);
   const label = t(fieldLabelKey(field));
   const setField = (next: unknown) => {
@@ -283,11 +234,6 @@ export function FieldEditor({
     field === "guild" ? GUILD_SCHOOLS.filter((u) => draft.fields.university?.includes(u)) : [];
   // With no such school named there is no guild to ask about.
   if (field === "guild" && schools.length === 0) return null;
-  /** How many options the picker holds: for the guilds, those of the schools named. */
-  const offered = (options: readonly string[]) =>
-    field === "guild"
-      ? schools.reduce((count, school) => count + guildsOf(school).length + 1, 0)
-      : options.length;
 
   if (spec.kind === "flag") {
     return (
@@ -309,7 +255,7 @@ export function FieldEditor({
 
   // The two questions the wireframe asks on a page of their own in few, whole answers.
   const rows = spec.kind === "single" && (spec.role === "hard" || field === "identityLabel");
-  const choice = (option: string) => {
+  const choice = (option: string, ref?: Ref<View>) => {
     const selected =
       spec.kind === "multi" ? Array.isArray(value) && value.includes(option) : value === option;
     const words = wordsOf(option);
@@ -317,17 +263,20 @@ export function FieldEditor({
       tap();
       if (spec.kind === "multi") {
         const next = toggled(chosen, option, spec);
+        if (needed && next.length === 0) return setKeptOne(keptOne + 1);
+        setKeptOne(0);
         if (!seen.includes(option)) setSeen([...seen, option]);
         setField(next.length > 0 ? next : undefined);
-      } else if (!selected || spec.role !== "hard") {
-        // A hard answer changes and never clears: without what one is here
-        // for, the person is back in onboarding (#542).
+      } else if (!selected || (spec.role !== "hard" && !needed)) {
+        // A hard answer and a needed one change and never clear: without what
+        // one is here for, the person is back in onboarding (#542).
         setField(selected ? undefined : option);
       }
     };
     return (
       <Choice
         key={option}
+        ref={ref}
         label={words}
         row={rows}
         chosen={selected}
@@ -346,39 +295,34 @@ export function FieldEditor({
       />
     );
   };
-  const matches = (option: string) =>
-    search.trim() === "" || wordsOf(option).toLowerCase().includes(search.trim().toLowerCase());
+  const kept = [...chosen, ...seen];
+  /** Options under a heading of their own, which says while it is closed what is chosen of them. */
+  const foldOf = (key: string, title: string, options: readonly string[]) => ({
+    key,
+    title,
+    summary:
+      options
+        .filter((option) => chosen.includes(option))
+        .map(wordsOf)
+        .join(", ") || undefined,
+    panel: <OptionPills options={options} kept={kept} draw={choice} />,
+  });
 
-  const shownFirst = spec.kind === "multi" ? spec.shownFirst : undefined;
-  // The list of a field with no shape of its own: all of it, or its first ones with the rest behind the search.
-  const plain =
-    spec.kind === "text" || spec.kind === "number"
-      ? []
-      : visibleOptions(
-          spec.options,
-          field === "university" && elsewhere ? undefined : shownFirst,
-          [...chosen, ...seen],
-          search,
-          wordsOf,
-        );
-  // Where the schools' Other button stands: after the ten, while nothing is searched for.
-  const lead =
-    field === "university" && shownFirst !== undefined && search.trim() === ""
-      ? shownFirst
-      : Number.POSITIVE_INFINITY;
-
-  // The search box stands over a list shown whole, and under one that shows its first options.
-  const searchBox = <OptionSearch value={search} onChange={setSearch} />;
-  const searched =
-    spec.kind !== "text" && spec.kind !== "number" && offered(spec.options) >= SEARCHABLE_FROM;
-  const name = <Text variant="question">{label}</Text>;
+  const name = needed ? (
+    <Text variant="question" accessibilityLabel={`${label}, ${t("profile.needed.hint")}`}>
+      {label}
+      {NEEDED_MARK}
+    </Text>
+  ) : (
+    <Text variant="question">{label}</Text>
+  );
   const cardLine = !lineApart && <CardLine field={field} draft={draft} update={update} />;
   if (rows) {
     return (
       <View className="gap-[10px]">
         {!untitled && name}
         <View accessibilityRole="radiogroup" accessibilityLabel={label} className="gap-[10px]">
-          {(spec.options as readonly string[]).map(choice)}
+          {(spec.options as readonly string[]).map((option) => choice(option))}
         </View>
         {cardLine}
       </View>
@@ -388,24 +332,71 @@ export function FieldEditor({
     return (
       <View className="gap-[14px]">
         {!untitled && name}
-        {searchBox}
-        {HOBBY_GROUP_KEYS.map((group) => {
-          const options = HOBBY_GROUPS[group].filter(matches);
-          if (options.length === 0) return null;
-          return (
-            <Question key={group}>
-              <Text variant="question">{t(`profile.hobbyGroup.${group}` as PlainMessageKey)}</Text>
-              <Pills>{options.map(choice)}</Pills>
-            </Question>
-          );
-        })}
-        {(matches("other") || cardLine) && (
-          <Question>
-            {matches("other") && <Pills>{choice("other")}</Pills>}
-            {cardLine}
-          </Question>
-        )}
+        <Folds
+          folds={HOBBY_PART_KEYS.map((part) =>
+            foldOf(part, t(`profile.hobbyPart.${part}`), hobbiesOf(part)),
+          )}
+        />
+        <Pills>{choice("other")}</Pills>
+        {cardLine}
       </View>
+    );
+  }
+  if (spec.kind === "number") {
+    const number = typeof value === "number" ? value : undefined;
+    const shown = number === undefined ? t("profile.number.unset") : height(number);
+    const control = buttons ? (
+      <Stepper
+        value={number ?? HEIGHT_START}
+        shown={shown}
+        downLabel={t("profile.number.down")}
+        upLabel={t("profile.number.up")}
+        canDown={number === undefined || number > spec.min}
+        canUp={number === undefined || number < spec.max}
+        // The first press sets the middle of the range; every later one moves by one.
+        onChange={(next) =>
+          setField(
+            number === undefined ? HEIGHT_START : Math.min(spec.max, Math.max(spec.min, next)),
+          )
+        }
+      />
+    ) : (
+      <Wheel
+        min={spec.min}
+        max={spec.max}
+        value={number ?? HEIGHT_START}
+        label={label}
+        shown={height}
+        unanswered={number === undefined ? shown : undefined}
+        onChange={setField}
+      />
+    );
+    if (folded) {
+      return (
+        <Folds
+          folds={[
+            {
+              key: field,
+              title: label,
+              summary: shown,
+              needed: needed ? t("profile.needed.hint") : undefined,
+              panel: (
+                <>
+                  {control}
+                  {cardLine}
+                </>
+              ),
+            },
+          ]}
+        />
+      );
+    }
+    return (
+      <Question>
+        {!untitled && name}
+        {control}
+        {cardLine}
+      </Question>
     );
   }
   return (
@@ -425,123 +416,56 @@ export function FieldEditor({
           <Text variant="muted">{t("profile.text.hint")}</Text>
         </>
       )}
-      {spec.kind === "number" && (
-        <>
-          {/* No label of its own: the name above it says what it is (#238). */}
-          {buttons ? (
-            <Stepper
-              value={typeof value === "number" ? value : Math.round((spec.min + spec.max) / 2)}
-              shown={
-                typeof value === "number" ? formatHeight(locale, value) : t("profile.number.unset")
-              }
-              downLabel={t("profile.number.down")}
-              upLabel={t("profile.number.up")}
-              canDown={typeof value !== "number" || value > spec.min}
-              canUp={typeof value !== "number" || value < spec.max}
-              onChange={(next) =>
-                // The first press sets the middle of the range; every later one moves by one.
-                setField(
-                  typeof value === "number"
-                    ? Math.min(spec.max, Math.max(spec.min, next))
-                    : Math.round((spec.min + spec.max) / 2),
-                )
-              }
-            />
-          ) : (
-            <>
-              {/* A value, not a heading. Unanswered, the knob waits in the middle and says so. */}
-              <Text variant="value" role="none">
-                {typeof value === "number"
-                  ? formatHeight(locale, value)
-                  : t("profile.number.unset")}
-              </Text>
-              <Slider
-                min={spec.min}
-                max={spec.max}
-                values={[typeof value === "number" ? value : Math.round((spec.min + spec.max) / 2)]}
-                labels={[label]}
-                shown={(height) => formatHeight(locale, height)}
-                ends={[formatHeight(locale, spec.min), formatHeight(locale, spec.max)]}
-                unanswered={typeof value === "number" ? undefined : t("profile.number.unset")}
-                onChange={([next]) => setField(next)}
-              />
-            </>
-          )}
-          {typeof value === "number" && (
-            <Button
-              variant="link"
-              className="self-center"
-              onPress={() => {
-                tap();
-                setField(undefined);
-              }}
-            >
-              {t("profile.clear")}
-            </Button>
-          )}
-        </>
+      {field === "guild" && (
+        <View className="gap-[20px]">
+          {schools.map((school) => {
+            const guilds = guildsOf(school);
+            const faculties = GUILD_GROUP_KEYS.filter((group) =>
+              guilds.some((guild) => guild.groups?.includes(group)),
+            );
+            // Last, where the list ends: whoever has read it all learns there that it lacks theirs.
+            const other = otherGuildOf(school);
+            return (
+              <View key={school} className="gap-[10px]">
+                <Text className="font-semibold text-label">
+                  {t(optionKey("university", school))}
+                </Text>
+                {faculties.length > 0 ? (
+                  <>
+                    <Folds
+                      folds={faculties.map((group) =>
+                        foldOf(
+                          group,
+                          t(`profile.guildGroup.${group}` as PlainMessageKey),
+                          guilds
+                            .filter((guild) => guild.groups?.includes(group))
+                            .map((guild) => guild.id),
+                        ),
+                      )}
+                    />
+                    <Pills>{choice(other)}</Pills>
+                  </>
+                ) : (
+                  <OptionPills
+                    options={[...guilds.map((guild) => guild.id), other]}
+                    kept={kept}
+                    draw={choice}
+                  />
+                )}
+              </View>
+            );
+          })}
+        </View>
       )}
-      {(spec.kind === "single" || spec.kind === "multi") && (
-        <>
-          {searched && shownFirst === undefined && searchBox}
-          {field === "guild" ? (
-            <View className="gap-[20px]">
-              {schools.map((school) => {
-                const found = guildsOf(school).filter((guild) => matches(guild.id));
-                // "Another guild" stays whatever is searched for: a search that
-                // finds nothing is how one learns the list lacks a guild.
-                const other = otherGuildOf(school);
-                const byFaculty = guildsOf(school).some((guild) => guild.groups !== undefined);
-                return (
-                  <View key={school} className="gap-[10px]">
-                    <Text className="font-semibold text-label">
-                      {t(optionKey("university", school))}
-                    </Text>
-                    {byFaculty &&
-                      GUILD_GROUP_KEYS.map((group) => {
-                        const guilds = found.filter((guild) => guild.groups?.includes(group));
-                        if (guilds.length === 0) return null;
-                        return (
-                          <View key={group} className="gap-[6px]">
-                            <Text variant="muted">
-                              {t(`profile.guildGroup.${group}` as PlainMessageKey)}
-                            </Text>
-                            <Pills>{guilds.map((guild) => choice(guild.id))}</Pills>
-                          </View>
-                        );
-                      })}
-                    <Pills>
-                      {[...(byFaculty ? [] : found.map((guild) => guild.id)), other].map(choice)}
-                    </Pills>
-                  </View>
-                );
-              })}
-            </View>
-          ) : (
-            <Pills oneOf={spec.kind === "single" ? label : undefined}>
-              {plain.slice(0, lead).map(choice)}
-              {lead < Number.POSITIVE_INFINITY && (
-                // Other opens the rest of Finland's schools and a school abroad, which the search finds
-                // too. It keeps its place after the ten, and what it opens follows it, so that a screen
-                // reader's next step from it is the first of them.
-                <Button
-                  variant={elsewhere ? "chosen" : "option"}
-                  size="pill"
-                  accessibilityState={{ expanded: elsewhere }}
-                  onPress={() => {
-                    tap();
-                    setElsewhere(!elsewhere);
-                  }}
-                >
-                  {t("profile.university.other")}
-                </Button>
-              )}
-              {plain.slice(lead).map(choice)}
-            </Pills>
-          )}
-          {searched && shownFirst !== undefined && searchBox}
-        </>
+      {(spec.kind === "single" || spec.kind === "multi") && field !== "guild" && (
+        <OptionPills
+          options={spec.options}
+          kept={kept}
+          oneOf={spec.kind === "single" ? label : undefined}
+          draw={choice}
+        />
       )}
+      {keptOne > 0 && <Notice words={t("profile.seek.whom.keepOne")} answer={keptOne} refused />}
       {cardLine}
     </Question>
   );

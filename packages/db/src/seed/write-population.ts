@@ -329,13 +329,12 @@ async function insertPeople(
       // the others), not a profile column (ADR-019 §4, #204).
       await tx.query(
         `INSERT INTO profile
-             (account_id, display_name, bio, bio_preset, fields, prompts, created_at, updated_at)
-           VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $7)`,
+             (account_id, display_name, bio, fields, prompts, created_at, updated_at)
+           VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $6)`,
         [
           accountId,
           person.profile.displayName,
           person.profile.bio,
-          person.profile.bioPreset,
           JSON.stringify(person.profile.fields),
           JSON.stringify(person.profile.prompts),
           person.registeredAt,

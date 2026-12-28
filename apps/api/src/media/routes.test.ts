@@ -3,6 +3,7 @@ import { describe, expect } from "vitest";
 import { createApp } from "../app.ts";
 import { signedInAccount, withMatchingConfig } from "../test/account.ts";
 import { errorCode } from "../test/answers.ts";
+import { exportOf } from "../test/export.ts";
 import { captureLogger, type TestContext, test, testConfig } from "../test/harness.ts";
 import {
   fixtureGif,
@@ -376,6 +377,116 @@ describe("photo routes", () => {
     expect(JSON.stringify(captioned)).not.toContain("old_favourite");
   });
 
+  test("an approved photo is kept back and shown again, two others always in sight (the maintainer, 28/12/2026)", async ({
+    ctx,
+  }) => {
+    const { app, logs } = await appWith(ctx);
+    const me = await signedInAccount(ctx.client, "a");
+    const other = await signedInAccount(ctx.client, "b");
+    const [first, second, third] = await approvedPhotos(ctx, app, me.headers, MAX_PHOTOS);
+    const hide = (headers: Record<string, string>, id: string | undefined, body: unknown) =>
+      app.request(`/photos/${id}/hidden`, {
+        method: "PUT",
+        headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const hiddenNow = async () =>
+      PhotoList.parse(await (await app.request("/photos", { headers: me.headers })).json())
+        .photos.filter((photo) => photo.hidden)
+        .map((photo) => photo.id);
+
+    expect(await hiddenNow()).toEqual([]);
+    const kept = await hide(me.headers, first, { hidden: true });
+    expect(kept.status).toBe(200);
+    // It stays on its owner's list, at its place.
+    const list = PhotoList.parse(await kept.json());
+    expect(list.photos.map((photo) => [photo.id, photo.hidden, photo.position])).toEqual([
+      [first, true, 0],
+      [second, false, 1],
+      [third, false, 2],
+    ]);
+    // The person's copy of their data says it too.
+    expect((await exportOf(app, me.headers)).photos.map((photo) => photo.hidden)).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    // Two stay in sight: the second and the third.
+    const tooMany = await hide(me.headers, second, { hidden: true });
+    expect(tooMany.status).toBe(409);
+    expect(await errorCode(tooMany)).toBe("photo_not_hideable");
+    expect(await hiddenNow()).toEqual([first]);
+
+    expect((await hide(me.headers, first, { hidden: false })).status).toBe(200);
+    expect(await hiddenNow()).toEqual([]);
+
+    // One in review, or refused, is nobody's to see yet: there is nothing to keep back.
+    for (const state of ["pending", "rejected"]) {
+      await ctx.client.query("UPDATE photo SET state = $2::photo_state WHERE id = $1", [
+        third,
+        state,
+      ]);
+      const early = await hide(me.headers, third, { hidden: true });
+      expect(early.status, state).toBe(409);
+      expect(await errorCode(early), state).toBe("photo_not_hideable");
+      // Nor does it count as one of the two in sight.
+      expect((await hide(me.headers, first, { hidden: true })).status, state).toBe(409);
+    }
+    // One hidden while there were enough: a tap sent again finds it done, though
+    // one alone is in sight by now, and showing it asks for nothing.
+    await ctx.client.query("UPDATE photo SET hidden = true WHERE id = $1", [first]);
+    expect((await hide(me.headers, first, { hidden: true })).status).toBe(200);
+    expect(await hiddenNow()).toEqual([first]);
+    expect((await hide(me.headers, first, { hidden: false })).status).toBe(200);
+    expect(await hiddenNow()).toEqual([]);
+
+    for (const body of [{}, { hidden: "yes" }, { hidden: null }, { hidden: true, extra: 1 }]) {
+      const refused = await hide(me.headers, first, body);
+      expect(refused.status, JSON.stringify(body)).toBe(400);
+      expect(await errorCode(refused)).toBe("validation_failed");
+    }
+    expect((await hide(me.headers, "not-a-uuid", { hidden: true })).status).toBe(400);
+    const unknown = await hide(me.headers, "00000000-0000-4000-8000-000000000001", {
+      hidden: true,
+    });
+    expect(unknown.status).toBe(404);
+    for (const hidden of [true, false]) {
+      const theirs = await hide(other.headers, first, { hidden });
+      expect(theirs.status).toBe(404);
+      expect(await errorCode(theirs)).toBe("not_found");
+    }
+    expect((await hide({}, first, { hidden: true })).status).toBe(401);
+    expect(await hiddenNow()).toEqual([]);
+    expect(logs().filter((l) => l.msg === "photo hidden or shown")).toHaveLength(4);
+  });
+
+  test("a photo kept back is served to its owner alone, also where a card showed it before", async ({
+    ctx,
+  }) => {
+    const { app } = await appWith(ctx);
+    const me = await signedInAccount(ctx.client, "a");
+    const viewer = await signedInAccount(ctx.client, "b");
+    const [first] = await approvedPhotos(ctx, app, me.headers, MAX_PHOTOS);
+    await ctx.client.query(
+      "INSERT INTO card_shown (account_id, photo_id, at) VALUES ($1, $2, now())",
+      [viewer.accountId, first],
+    );
+    const seenBy = async (headers: Record<string, string>) =>
+      (await app.request(`/photos/${first}/card`, { headers })).status;
+    expect(await seenBy(viewer.headers)).toBe(200);
+    const hide = (hidden: boolean) =>
+      app.request(`/photos/${first}/hidden`, {
+        method: "PUT",
+        headers: { ...me.headers, "content-type": "application/json" },
+        body: JSON.stringify({ hidden }),
+      });
+    expect((await hide(true)).status).toBe(200);
+    expect(await seenBy(viewer.headers)).toBe(404);
+    expect(await seenBy(me.headers)).toBe(200);
+    expect((await hide(false)).status).toBe(200);
+    expect(await seenBy(viewer.headers)).toBe(200);
+  });
+
   test("deleting removes the row and closes the gap; the objects go only when no other row shares them", async ({
     ctx,
   }) => {
@@ -471,6 +582,11 @@ describe("photo routes", () => {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ order: [id] }),
       }),
+      app.request(`/photos/${id}/hidden`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ hidden: true }),
+      }),
       app.request(`/photos/${id}/thumb`),
     ];
     for (const res of await Promise.all(attempts)) {
@@ -531,6 +647,11 @@ describe("photo routes, every branch of the guard and the parameters", () => {
           method: "PUT",
           headers: { ...headers, "content-type": "application/json" },
           body: JSON.stringify({ order: [photo.id] }),
+        }),
+        app.request(`/photos/${photo.id}/hidden`, {
+          method: "PUT",
+          headers: { ...headers, "content-type": "application/json" },
+          body: JSON.stringify({ hidden: true }),
         }),
         app.request(`/photos/${photo.id}/thumb`, { headers }),
       ];
@@ -601,6 +722,11 @@ describe("photo routes, every branch of the guard and the parameters", () => {
         method: "PUT",
         headers: { ...me.headers, "content-type": "application/json" },
         body: JSON.stringify({ order: [id] }),
+      }),
+      await app.request(`/photos/${id}/hidden`, {
+        method: "PUT",
+        headers: { ...me.headers, "content-type": "application/json" },
+        body: JSON.stringify({ hidden: true }),
       }),
       await app.request(`/photos/${id}/thumb`, { headers: me.headers }),
     ]) {
@@ -682,10 +808,12 @@ describe("photo routes, every branch of the guard and the parameters", () => {
     expect(body.fishSpecies).toBe("pike");
   });
 
-  test("PUT /photos/order answers the tips of the new main photo (#287)", async ({ ctx }) => {
+  test("PUT /photos/order answers the tips of the photo others now see first, and so does hiding it (#287)", async ({
+    ctx,
+  }) => {
     const { app } = await appWith(ctx);
     const a = await signedInAccount(ctx.client);
-    const [main, second] = await approvedPhotos(ctx, app, a.headers, 2);
+    const [main, second, third] = await approvedPhotos(ctx, app, a.headers, 3);
     const review = (id: string | undefined, labels: unknown[]) =>
       ctx.client.query(
         `INSERT INTO photo_review (photo_id, labels, faces, flagged, decision)
@@ -693,6 +821,7 @@ describe("photo routes, every branch of the guard and the parameters", () => {
         [id, JSON.stringify(labels)],
       );
     await review(main, []);
+    await review(third, []);
     // The fish is on the second photo only, which others do not see first.
     await review(second, [
       { name: "Fish", parentName: "Animal", confidence: 94 },
@@ -712,14 +841,24 @@ describe("photo routes, every branch of the guard and the parameters", () => {
       expect(res.status).toBe(200);
       return PhotoList.parse(await res.json());
     };
-    // The answer is read after the move, so the card speaks of the new main photo at once.
-    const fishFirst = await reorder([second, main]);
-    expect(fishFirst.photos.map((p) => p.id)).toEqual([second, main]);
+    // The answer is read after the move, so the card speaks of the new first photo at once.
+    const fishFirst = await reorder([second, main, third]);
+    expect(fishFirst.photos.map((p) => p.id)).toEqual([second, main, third]);
     expect(fishFirst.tips).toContain("fish");
     expect(fishFirst.fishSpecies).toBe("pike");
-    const back = await reorder([main, second]);
-    expect(back.photos.map((p) => p.id)).toEqual([main, second]);
+    const back = await reorder([main, second, third]);
+    expect(back.photos.map((p) => p.id)).toEqual([main, second, third]);
     expect(back.tips).not.toContain("fish");
     expect(back.fishSpecies).toBeNull();
+    // With the first kept back, the second is the one others see first.
+    const kept = await app.request(`/photos/${main}/hidden`, {
+      method: "PUT",
+      headers: { ...a.headers, "content-type": "application/json" },
+      body: JSON.stringify({ hidden: true }),
+    });
+    const without = PhotoList.parse(await kept.json());
+    // Two are in sight, and no tip asks for a third of somebody who has it and hides it.
+    expect(without.tips).toEqual(["fish"]);
+    expect(without.fishSpecies).toBe("pike");
   });
 });

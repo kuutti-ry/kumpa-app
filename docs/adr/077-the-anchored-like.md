@@ -1,6 +1,6 @@
 # ADR-077: The anchored like: a like may name one part of the card
 
-- Status: proposed (#463, built as written here on the maintainer's decisions of 2026-11-26 in chat: a part picked by a tap, then Like or the flower; the ready line as the bio; a photo shown with a small copy of the person's own; stacked on #754's one-scroll card; accepting it is the maintainer's)
+- Status: proposed (#463, built as written here on the maintainer's decisions of 2026-11-26 in chat: a part picked by a tap, then Like or the flower; the ready line as the bio, until the ready lines went on 2026-12-28, see History; a photo shown with a small copy of the person's own; stacked on #754's one-scroll card; accepting it is the maintainer's)
 - Date: 2026-11-26
 - Follows: TD-12 (what a decision on a card is), TD-6 (what a verified stranger learns before a match), TD-7 (what erasure removes), ADR-062 (one queue: a decision and its revisions until the day ends, §13 a day's entries kept a year), ADR-037 (the liked-you card), ADR-039 (the fish, a like with a mark), ADR-038 (the match, and its like final), ADR-031 (the conversation as the match's record), ADR-033 (the opener rules), ADR-064 (the Later list), ADR-007 (erasure and the export), ADR-008 (who is signed a photo), CLAUDE.md's Product constraints, issues #463 and #754
 
@@ -12,7 +12,7 @@ What this must not become: a comment, which row 464 refuses (a like carries no t
 
 ## Decision
 
-1. **What a like may name.** One part of the card it is given on, as the card the queue built for that place shows it: an approved photo, by its id; an answered prompt, by its key; the bio, the ready line counting as the bio (the maintainer, 2026-11-26); or one "you too" item, by its field (hobbies, languages, university, guild) and option. A fish may name one as a like does, since a fish is a like with a mark (ADR-039). A pass or a skip names none, and the contract refuses one that tries. Nothing of the sender travels with it: no words, no copy of anything on the card.
+1. **What a like may name.** One part of the card it is given on, as the card the queue built for that place shows it: an approved photo, by its id; an answered prompt, by its key; the bio, the ready line counting as the bio (the maintainer, 2026-11-26; there are no ready lines since 2026-12-28); or one "you too" item, by its field (hobbies, languages, university, guild) and option. A fish may name one as a like does, since a fish is a like with a mark (ADR-039). A pass or a skip names none, and the contract refuses one that tries. Nothing of the sender travels with it: no words, no copy of anything on the card.
 2. **A reference, in three columns.** `queue_entry` keeps it as `anchor_kind`, `anchor_ref` and `anchor_field` (migration 0017). Constraints hold the shape: a part only on a like, a reference for every kind but the bio, a field for a shared item alone. What a reference points at is always read from the profile as it stands, so a photo removed, a prompt cleared or an item no longer shared is no part at all.
 3. **Checked before anything is written.** The decision's transaction reads the card's parts for that place (`cardParts`, the profile slice's, which records nothing) and refuses a part that is not on it with 400 `anchor_not_on_card`, the card left undecided. The phone keeps the card, clears the pick and says why.
 4. **The decision's rules carry it.** The same like with the same part writes nothing. Another part, or none, is a revision at a time of its own, as a changed decision is (ADR-062). A like that made a match keeps its part, as the like itself is final (ADR-038).
@@ -50,3 +50,4 @@ What this must not become: a comment, which row 464 refuses (a like carries no t
 
 - 2026-12-25 (#55). The same catalogue workflow applies to anchored likes as to other app text.
 - 2026-11-26 (#463): written and built as above, stacked on #754.
+- 2026-12-28 (ADR-009 §5 as amended that day): §1's bio is the person's own words alone, since the ready lines are gone. A like that named a ready line reads as a plain liked-you, as one does whose part has gone from the card (§2).

@@ -1,12 +1,20 @@
 import { CONSENT_VERSIONS } from "@kuutti/i18n";
-import { DISPLAY_NAME_MAX, type HomeSummary, PHOTOS_FOR_COMPLETENESS } from "@kuutti/schema";
+import {
+  DISPLAY_NAME_MAX,
+  type HomeSummary,
+  PHOTOS_FOR_COMPLETENESS,
+  PROMPT_KEYS,
+  PROMPTS_FOR_COMPLETENESS,
+  type PromptAnswer,
+} from "@kuutti/schema";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useLocales } from "expo-localization";
 import type * as React from "react";
-import { AccessibilityInfo, PixelRatio, Platform } from "react-native";
+import { AccessibilityInfo, BackHandler, PixelRatio, Platform } from "react-native";
+import { writePreference } from "@/lib/preferences";
 import { clearSession, saveSession } from "@/lib/session";
-import { a11yProblems, type HostNode, pressables, scrolls, visit } from "@/test/a11y";
+import { a11yProblems, type HostNode, nameOf, pressables, scrolls, visit } from "@/test/a11y";
 import { deferred } from "@/test/deferred";
 import { FAILED_TO_LOAD } from "@/test/failed";
 import { hasCutText } from "@/test/layout";
@@ -15,7 +23,7 @@ import { FakeXhr, partsOf } from "@/test/xhr";
 import { MAX_FONT_SCALE } from "@/theme/a11y";
 import { type HeldAnswers, keepPhoto } from "../held-answers";
 import { defaultAgeWindow, OnboardingScreen } from "./OnboardingScreen";
-import { saveHeldAnswers, takeArrival, takeHeldPhotos, takeSavedHome } from "./save-held";
+import { saveHeldAnswers, takeArrival, takeHeldPhotos } from "./save-held";
 
 /** The names of the radio groups on the screen, each a plain view that a role query would leave out. */
 const radioGroups = () =>
@@ -107,16 +115,32 @@ const aPhoto = (position: number, state: "pending" | "rejected") => ({
   position,
   createdAt: "2026-09-25T12:00:00.000Z",
   caption: null,
+  hidden: false,
 });
 
 type Profile = {
   displayName: string;
   bio: string | null;
-  bioPreset: string | null;
   fields: Record<string, unknown>;
   hiddenFields?: string[];
-  prompts: { key: string; answer: string }[];
+  prompts: PromptAnswer[];
 };
+/** What a card needs of the fields beside the intent (the maintainer, 28/12/2026). */
+const NEEDED = { height: 172, education: "maisteri", languages: ["fi"] } as const;
+/** As many answered questions as a card needs (#891). */
+const THREE: PromptAnswer[] = [
+  { key: "sunday", answer: "Sauna, then nothing." },
+  { key: "teach_me", answer: "To whistle." },
+  { key: "overrated", answer: "Brunch." },
+];
+/** A profile whose words and needed fields are in: `more` says what is not, or what else is. */
+const profileOf = (more: Partial<Profile> = {}): Profile => ({
+  displayName: "Noa",
+  bio: null,
+  fields: NEEDED,
+  prompts: THREE,
+  ...more,
+});
 
 /**
  * A tiny server: the status is computed from what the steps wrote, as the API
@@ -168,7 +192,7 @@ function fakeApi(
   const has = (kind: string, version: string) =>
     server.consents.some((c) => c.kind === kind && c.version === version && !c.withdrawnAt);
   const status = () => {
-    // A set to the screen, which has an order of its own (#863). The words are no step.
+    // A set to the screen, which has an order of its own (#863). The few words about oneself are no step.
     const missing = [
       ...(server.profile?.displayName ? [] : ["name"]),
       ...(server.gender ? [] : ["gender"]),
@@ -177,7 +201,10 @@ function fakeApi(
       ...(has("terms", TERMS) ? [] : ["terms"]),
       ...(has("privacy", PRIVACY) ? [] : ["privacy"]),
       ...(server.ageWindow ? [] : ["age_window"]),
-      ...(server.profile?.fields.intent ? [] : ["intent"]),
+      ...["intent", "languages", "education", "height"].filter(
+        (field) => server.profile?.fields[field] === undefined,
+      ),
+      ...((server.profile?.prompts.length ?? 0) >= PROMPTS_FOR_COMPLETENESS ? [] : ["prompts"]),
       ...(server.photos >= PHOTOS_FOR_COMPLETENESS ? [] : ["photos"]),
     ];
     return {
@@ -253,7 +280,6 @@ function fakeApi(
       server.profile = {
         displayName: b.displayName,
         bio: b.bio,
-        bioPreset: b.bioPreset,
         fields: b.fields,
         hiddenFields: b.hiddenFields ?? [],
         prompts: b.prompts,
@@ -314,6 +340,8 @@ function fakeApi(
 /** Role, label and target of everything pressable; a slider's track is its knobs to a screen reader. */
 const checkA11y = () => {
   const found = pressables(screen.toJSON() as HostNode).filter((node) => {
+    // The wheel is as wide as its page, which a test does not lay out (wheel.test.tsx holds its height).
+    if (node.props.testID === "wheel") return false;
     let knobs = 0;
     visit(node, (inner) => {
       if (inner !== node && inner.props.accessibilityRole === "adjustable") knobs += 1;
@@ -325,6 +353,8 @@ const checkA11y = () => {
 };
 /** Every text on the screen, in order. */
 const drawn = () => screen.queryAllByText(/./).map((node) => node.props.children as unknown);
+/** One of them as it reads, a star beside its words with them. */
+const line = (at: number) => [drawn()[at]].flat(2).join("");
 /**
  * The question as the screen's one heading, heard as one, over everything else
  * (#581) but the way past it, where it has one, in the line at the top.
@@ -337,7 +367,7 @@ const asked = (question: string, past?: string) => {
   const titles = screen.getAllByRole("heading").filter((h) => h.props["aria-level"] === "1");
   expect(titles).toHaveLength(1);
 };
-/** One knob of the ages' slider a year up or down, as a screen reader's own gesture moves it. */
+/** One knob of the ages' slider, or the height's wheel, one step up or down, as a screen reader's own gesture moves it. */
 const moveKnob = (name: string, actionName: "increment" | "decrement") =>
   act(async () => {
     fireEvent(screen.getByRole("adjustable", { name }), "accessibilityAction", {
@@ -367,6 +397,28 @@ const addPhoto = async (server: ReturnType<typeof fakeApi>["server"]) => {
 const row = (name: string) =>
   screen.getByRole(/^(radio|checkbox)$/, { name: new RegExp(`^(✓ )?${name}$`) });
 const checked = (name: string) => row(name).props.accessibilityState?.checked;
+const QUESTIONS: Partial<Record<string, string>> = {
+  sunday: "My ideal Sunday",
+  teach_me: "Teach me",
+  overrated: "Overrated",
+};
+/** A question of the list picked and answered, the list opened first where it stands behind the cards. */
+const answer = async (question: string, words: string) => {
+  const more = screen.queryByRole("button", { name: "Add a question" });
+  if (more) await press(more);
+  await press(screen.getByRole("button", { name: question }));
+  await type(screen.getByLabelText(`Your answer to: ${question}`), words);
+};
+/** The step's own Continue, and what follows it: the status read again. */
+const goOn = async () => {
+  await press(onward());
+  await flush();
+};
+/** Waits for the page with this heading, the screen's one. */
+const page = async (title: string) => {
+  await screen.findByRole("heading", { name: title });
+  asked(title);
+};
 const consented = (kind: string) => ({
   kind,
   version: { terms: TERMS, privacy: PRIVACY, special_category: SPECIAL }[
@@ -380,11 +432,10 @@ const { __store: store } = jest.requireMock("expo-secure-store") as {
 };
 const { __files: files } = jest.requireMock("expo-file-system") as { __files: Map<string, string> };
 const AGREED = "kuutti.preference.agreedVersions";
-const OFFERED = "kuutti.preference.profileOffered";
-const OFFER = "Finish your profile";
-const OFFER_BODY =
-  "A fuller profile helps Kumpa suggest people to meet. You can add a few words about yourself, answer some questions or continue as you are.";
 const TERMS_TITLE = "Accept terms of use";
+const NOT_SAVED = "We couldn’t save your changes. Check your answers and try again.";
+const CONTACT_REFUSED =
+  "Remove any e-mail addresses, links, phone numbers or social media handles from your profile. You can share contact details after you match.";
 const AGREE = "Agree and continue";
 const ACCEPT_LINE =
   "By tapping Agree and continue, you accept our Terms of Use and our Privacy Notice.";
@@ -397,12 +448,15 @@ beforeEach(async () => {
   launch.mockReset();
   FakeXhr.install();
   store.delete(AGREED);
-  store.delete(OFFERED);
+  // The questions in the order of their list, and not shuffled: a test names those it picks.
+  await writePreference(
+    "promptDeck",
+    JSON.stringify({ order: PROMPT_KEYS.map((_, place) => place), at: 0 }),
+  );
   // Nothing of the last test's sign-in.
   files.clear();
   takeArrival();
   takeHeldPhotos();
-  takeSavedHome();
   await saveSession({
     sessionId: "6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b",
     accessToken: token("access"),
@@ -413,31 +467,60 @@ beforeEach(async () => {
 });
 
 describe("OnboardingScreen", () => {
-  it("walks an account whose answers did not land through every step, numbering none, to Profile ready and the offer (#681, #863)", async () => {
+  it("walks an account whose answers did not land through every step, numbering none, to Profile ready and home (#681, #863)", async () => {
     // What a bank login finds when nothing held before it was saved: the terms
     // and the privacy notice are rows (#418), and the rest is asked here in the
     // order of the questions before the bank, with no step numbered after it.
     const { server, calls } = fakeApi();
     server.consents.push(consented("terms"), consented("privacy"));
     await show(<OnboardingScreen />);
-    await waitFor(() => expect(screen.getByText("Identity verified")).toBeTruthy());
+    await page("Identity verified");
     expect(screen.queryByText(TERMS_TITLE)).toBeNull();
     checkA11y();
     await pastVerified();
-    await waitFor(() => expect(screen.getByText("What should we call you?")).toBeTruthy());
-    asked("What should we call you?");
+
+    await page("What should we call you?");
     checkA11y();
     await type(screen.getByLabelText("Name on your card"), "Aino");
-    await press(onward());
-    await flush();
-    await waitFor(() => expect(screen.getByText("How do you describe yourself?")).toBeTruthy());
+    await goOn();
+
+    await page("How do you describe yourself?");
     expect(server.profile?.displayName).toBe("Aino");
-    asked("How do you describe yourself?");
     checkA11y();
     await press(row("Woman"));
-    await press(onward());
-    await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
+    await goOn();
+
+    await page("How tall are you?");
     expect(server.gender).toBe("woman");
+    checkA11y();
+    await moveKnob("Height", "decrement");
+    await goOn();
+
+    await page("Where do you live?");
+    expect(server.profile?.fields).toEqual({ height: 174 });
+    await type(screen.getByLabelText("Postal code"), "00530");
+    checkA11y();
+    await press(row("Kallio"));
+    await goOn();
+
+    await page("Education");
+    expect(server.home?.showArea).toBe(true);
+    checkA11y();
+    await press(row("Master's or YAMK"));
+    await goOn();
+
+    await page("Which languages do you speak?");
+    checkA11y();
+    await press(row("Finnish"));
+    await press(row("Swedish"));
+    await goOn();
+
+    await page("Who are you looking for?");
+    expect(server.profile?.fields).toEqual({
+      height: 174,
+      education: "maisteri",
+      languages: ["fi", "sv"],
+    });
     checkA11y();
     await press(row("Men"));
     await press(row("Non-binary people"));
@@ -450,8 +533,9 @@ describe("OnboardingScreen", () => {
     await press(screen.getByLabelText("I agree to Kuutti ry processing these sensitive answers"));
     await flush();
     expect(server.consents.at(-1)).toEqual(consented("special_category"));
-    await press(onward());
-    await waitFor(() => expect(screen.getByText("What age range?")).toBeTruthy());
+    await goOn();
+
+    await page("What age range?");
     // Whom one seeks is saved on leaving its screen, before the ages (ADR-010 §13).
     expect(server.seeks).toEqual(["man", "non_binary"]);
     expect(server.ageWindow).toBeNull();
@@ -460,60 +544,52 @@ describe("OnboardingScreen", () => {
     checkA11y();
     await moveKnob("Youngest", "decrement");
     await moveKnob("Oldest", "increment");
-    await press(onward());
-    await flush();
-    await waitFor(() => expect(screen.getByText("What are you here for?")).toBeTruthy());
+    await goOn();
+
+    await page("What are you here for?");
     expect(server.ageWindow).toEqual({ min: 30, max: 42 });
     checkA11y();
     await press(row("Something casual"));
-    await press(onward());
-    await flush();
-    await waitFor(() => expect(screen.getByText("Where do you live?")).toBeTruthy());
-    expect(server.profile?.fields).toEqual({ intent: "casual" });
-    asked("Where do you live?");
-    await type(screen.getByLabelText("Postal code"), "00530");
-    checkA11y();
-    await press(screen.getByRole("button", { name: "0 0 5 3 0, Kallio" }));
-    await flush();
-    await waitFor(() => expect(screen.getByText("What should your card show?")).toBeTruthy());
-    checkA11y();
-    await press(row("Kallio"));
-    await flush();
-    await press(onward());
-    await flush();
-    await waitFor(() => expect(screen.getByText("Two photos of you")).toBeTruthy());
-    expect(server.home?.showArea).toBe(true);
-    await flush();
+    await goOn();
+
+    await page("Two photos of you");
+    expect(server.profile?.fields).toMatchObject({ intent: "casual" });
     checkA11y();
     // The step is the grid itself: two photos added on it, and on with its Continue (#581).
     await addPhoto(server);
     expect(readOnly()).toBe(true);
     await addPhoto(server);
     checkA11y();
-    await press(onward());
-    await flush();
-    // Nothing is missing: the celebration, then, the profile without words, the offer once (#681).
-    await waitFor(() => expect(screen.getByText("Profile ready!")).toBeTruthy());
-    expect(screen.queryByText(OFFER)).toBeNull();
+    await goOn();
+
+    await page("Questions");
     checkA11y();
-    await press(onward());
-    await waitFor(() => expect(screen.getByText(OFFER)).toBeTruthy());
-    expect(router.push).not.toHaveBeenCalled();
+    for (const { key, answer: words } of THREE) await answer(QUESTIONS[key] as string, words);
+    checkA11y();
+    await goOn();
+
+    // Nothing is missing: the celebration, and home from its button.
+    await page("Profile ready!");
+    expect(server.profile?.prompts).toEqual(THREE);
+    checkA11y();
     expect(router.replace).not.toHaveBeenCalled();
     expect(screen.queryByText(/^Step \d+ of \d+$/)).toBeNull();
-    checkA11y();
-    await press(screen.getByRole("button", { name: "Not now" }));
+    await press(onward());
     expect(router.replace).toHaveBeenCalledWith("/");
+    expect(router.push).not.toHaveBeenCalled();
     expect(server.consents.map((c) => c.kind)).toEqual(["terms", "privacy", "special_category"]);
     expect(calls.filter((c) => c.method !== "GET").map((c) => c.path)).toEqual([
       "/profile",
       "/account/gender",
+      "/profile",
+      "/account/home",
+      "/profile",
+      "/profile",
       "/consents",
       "/preferences",
       "/preferences",
       "/profile",
-      "/account/home",
-      "/account/home",
+      "/profile",
     ]);
     expect(calls.filter((c) => c.path === "/preferences" && c.method === "PUT")).toEqual([
       { method: "PUT", path: "/preferences", body: { seeks: ["man", "non_binary"] } },
@@ -533,10 +609,11 @@ describe("OnboardingScreen", () => {
       gender: "woman" as const,
       seeks: ["man" as const],
       ageWindow: { min: 28, max: 40 },
-      fields: { intent: "casual" as const },
+      fields: { height: 172, education: "maisteri", languages: ["fi"], intent: "casual" } as const,
+      prompts: THREE,
       specialCategory: { version: SPECIAL, locale: "en" as const },
       postalCode: "00530",
-    };
+    } satisfies Omit<HeldAnswers, "at">;
     /** What the exchange does with the answers of the phone, `photos` files among them; the account has the terms. */
     const signedIn = async (photos: number, more: Partial<HeldAnswers> = {}) => {
       const api = fakeApi();
@@ -563,11 +640,6 @@ describe("OnboardingScreen", () => {
         (request) =>
           (partsOf(request).find((part) => typeof part.uri === "string") ?? { uri: null }).uri,
       );
-    const pastHome = async () => {
-      await waitFor(() => expect(screen.getByText("What should your card show?")).toBeTruthy());
-      await press(onward());
-      await flush();
-    };
 
     it("Identity verified is said once on a first walk", async () => {
       const { server } = await signedIn(0);
@@ -585,7 +657,6 @@ describe("OnboardingScreen", () => {
       ]);
       checkA11y();
       await press(onward());
-      await pastHome();
       await waitFor(() => expect(screen.getByText("Two photos of you")).toBeTruthy());
       // The status read again on the way back does not bring it back.
       await act(async () => {
@@ -595,7 +666,7 @@ describe("OnboardingScreen", () => {
       expect(screen.queryByText("Identity verified")).toBeNull();
       await view.unmount();
       // The account comes back later to the step it left open: straight to it.
-      server.profile = { ...(server.profile as Profile), fields: {} };
+      server.profile = { ...(server.profile as Profile), fields: NEEDED };
       await show(<OnboardingScreen />);
       await waitFor(() => expect(screen.getByText("What are you here for?")).toBeTruthy());
       expect(screen.queryByText("Identity verified")).toBeNull();
@@ -635,11 +706,16 @@ describe("OnboardingScreen", () => {
     it("The photos picked before the bank go up through the API after it", async () => {
       const { server, calls, kept } = await signedIn(2);
       FakeXhr.answers = [taken];
+      const send = FakeXhr.prototype.send;
+      jest.spyOn(FakeXhr.prototype, "send").mockImplementation(function (this: FakeXhr, body) {
+        server.photos += 1;
+        send.call(this, body);
+      });
       expect(FakeXhr.sent).toEqual([]);
       expect(files.size).toBe(2);
       await show(<OnboardingScreen />);
       await flush();
-      // Behind what the person reads, the first picked first: it is the main photo.
+      // Behind what the person reads, the first picked first: a card shows them in that order.
       expect(screen.getByText("Identity verified")).toBeTruthy();
       expect(sentUris()).toEqual(kept.map((photo) => photo.uri));
       expect(
@@ -653,9 +729,7 @@ describe("OnboardingScreen", () => {
       }
       // All up: the files go, and nothing of them is asked or said.
       expect(files.size).toBe(0);
-      server.photos = 2;
       await press(onward());
-      await pastHome();
       await waitFor(() => expect(screen.getByText("Profile ready!")).toBeTruthy());
       expect(FakeXhr.sent).toHaveLength(2);
       expect(calls.filter((c) => c.path === "/account/home")).toHaveLength(1);
@@ -671,7 +745,6 @@ describe("OnboardingScreen", () => {
       });
       FakeXhr.answers = [taken];
       await begin();
-      await pastHome();
       await waitFor(() => expect(screen.getByText("Saving your photos")).toBeTruthy());
       asked("Saving your photos");
       expect(drawn()).toEqual(["Saving your photos", "Photo 1 of 2"]);
@@ -701,22 +774,6 @@ describe("OnboardingScreen", () => {
       await waitFor(() => expect(screen.getByText("Profile ready!")).toBeTruthy());
     });
 
-    it("does not ask for photos that went up on an account that had its home already", async () => {
-      const { server } = await signedIn(2, { postalCode: undefined });
-      server.home = IN_KALLIO;
-      FakeXhr.answers = [taken];
-      const send = FakeXhr.prototype.send;
-      jest.spyOn(FakeXhr.prototype, "send").mockImplementation(function (this: FakeXhr, body) {
-        server.photos += 1;
-        send.call(this, body);
-      });
-      await show(<OnboardingScreen />);
-      await flush();
-      expect(FakeXhr.sent).toHaveLength(2);
-      await press(onward());
-      await waitFor(() => expect(screen.getByText("Profile ready!")).toBeTruthy());
-    });
-
     it("A photo that did not go up is offered again", async () => {
       const { server, kept } = await signedIn(3);
       FakeXhr.answers = [taken, refusal, refusal];
@@ -724,7 +781,6 @@ describe("OnboardingScreen", () => {
       await flush();
       server.photos = 1;
       await press(onward());
-      await pastHome();
       await waitFor(() => expect(screen.getByText("2 photos couldn’t be saved.")).toBeTruthy());
       asked("Saving your photos");
       expect(drawn()).toEqual([
@@ -770,7 +826,8 @@ describe("OnboardingScreen", () => {
       expect(api.server.seeks).toEqual(["man"]);
       expect(sentUris()).toEqual(kept.map((photo) => photo.uri));
       await press(onward());
-      await waitFor(() => expect(screen.getByText("What should your card show?")).toBeTruthy());
+      // This API counted neither, so they are asked for, and nothing else is.
+      await waitFor(() => expect(screen.getByText("Two photos of you")).toBeTruthy());
     });
 
     it("sends no photo to an account that has its own, and removes the files", async () => {
@@ -1018,18 +1075,18 @@ describe("OnboardingScreen", () => {
   });
 
   it("resumes at the ages with whom one seeks and the home kept, then asks what one is here for and the photos", async () => {
-    // What a relaunch finds after the home: the answers and the consent stored, the
+    // What a relaunch finds after whom one seeks: the answers and the consent stored, the
     // window and the intent not yet (ADR-010 §13). The screen's own memory is empty.
     const { server, calls } = fakeApi();
     server.consents.push(consented("terms"), consented("privacy"), consented("special_category"));
-    server.profile = { displayName: "Onni", bio: null, bioPreset: null, fields: {}, prompts: [] };
+    server.profile = profileOf();
     server.gender = "non_binary";
     server.seeks = ["woman", "man", "non_binary"];
     server.home = IN_KALLIO;
     await begin();
     await waitFor(() => expect(screen.getByText("What age range?")).toBeTruthy());
     expect(screen.queryByText("Who are you looking for?")).toBeNull();
-    expect(screen.queryByText("What should your card show?")).toBeNull();
+    expect(screen.queryByText("Where do you live?")).toBeNull();
     await press(screen.getByRole("button", { name: "Continue" }));
     await flush();
     await waitFor(() => expect(screen.getByText("What are you here for?")).toBeTruthy());
@@ -1039,7 +1096,7 @@ describe("OnboardingScreen", () => {
     await waitFor(() => expect(screen.getByText("Two photos of you")).toBeTruthy());
     expect(server.seeks).toEqual(["woman", "man", "non_binary"]);
     expect(server.ageWindow).toEqual({ min: 31, max: 41 });
-    expect(server.profile?.fields).toEqual({ intent: "long_term" });
+    expect(server.profile?.fields).toEqual({ ...NEEDED, intent: "long_term" });
     expect(calls.filter((c) => c.path === "/preferences" && c.method === "PUT")).toEqual([
       { method: "PUT", path: "/preferences", body: { ageWindow: { min: 31, max: 41 } } },
     ]);
@@ -1048,7 +1105,7 @@ describe("OnboardingScreen", () => {
   it("offers a dance partner beside the other three intents, and saves it (#175)", async () => {
     const { server } = fakeApi();
     server.consents.push(consented("terms"), consented("privacy"), consented("special_category"));
-    server.profile = { displayName: "Onni", bio: null, bioPreset: null, fields: {}, prompts: [] };
+    server.profile = profileOf();
     server.gender = "man";
     server.seeks = ["woman"];
     server.home = IN_KALLIO;
@@ -1069,22 +1126,32 @@ describe("OnboardingScreen", () => {
     await press(screen.getByRole("button", { name: "Continue" }));
     await flush();
     await waitFor(() => expect(screen.getByText("Two photos of you")).toBeTruthy());
-    expect(server.profile?.fields).toEqual({ intent: "dance_partner" });
+    expect(server.profile?.fields).toEqual({ ...NEEDED, intent: "dance_partner" });
   });
 
   /** What comes before a step answered, so that the step is next, in the order the app asks them (#863). */
   const answeredBefore = (server: ReturnType<typeof fakeApi>["server"], step: string) => {
-    const order = ["name", "gender", "seeks", "age", "intent", "home", "photos"];
+    const order = [
+      "name",
+      "gender",
+      "height",
+      "home",
+      "education",
+      "languages",
+      "seeks",
+      "age",
+      "intent",
+      "photos",
+      "prompts",
+    ];
     const past = (answer: string) => order.indexOf(answer) < order.indexOf(step);
     server.consents.push(consented("terms"), consented("privacy"));
     if (past("name")) {
-      server.profile = {
-        displayName: "Onni",
-        bio: null,
-        bioPreset: null,
-        fields: past("intent") ? { intent: "long_term" } : {},
+      const fields = Object.entries({ ...NEEDED, intent: "long_term" });
+      server.profile = profileOf({
+        fields: Object.fromEntries(fields.filter(([field]) => past(field))),
         prompts: [],
-      };
+      });
     }
     if (past("gender")) server.gender = "man";
     if (past("seeks")) {
@@ -1135,6 +1202,15 @@ describe("OnboardingScreen", () => {
         "Ketä etsit?",
         "Näet vain niitä, joiden sukupuolen olet valinnut. Sinut näkevät vain ne, jotka ovat valinneet sinun sukupuolesi.",
       ],
+      ["en-US", "education", "Education", "Education level *"],
+      ["fi-FI", "education", "Koulutus", "Koulutustaso *"],
+      ["sv-FI", "education", "Utbildning", "Utbildningsnivå *"],
+      ["en-US", "languages", "Which languages do you speak?", "Finnish"],
+      ["fi-FI", "languages", "Mitä kieliä puhut?", "Suomi"],
+      ["sv-FI", "languages", "Vilka språk talar du?", "Finska"],
+      ["en-US", "prompts", "Questions", "Answer at least three and at most six."],
+      ["fi-FI", "prompts", "Kysymykset", "Vastaa vähintään kolmeen ja enintään kuuteen."],
+      ["sv-FI", "prompts", "Frågor", "Svara på minst tre och högst sex."],
       [
         "sv-FI",
         "seeks",
@@ -1189,7 +1265,7 @@ describe("OnboardingScreen", () => {
         "Två bilder på dig",
         "När ditt ansikte syns på bilden är det lättare att lägga märke till din profil.",
       ],
-    ])("on a %s phone, the %s step", async (tag, step, question, line) => {
+    ])("on a %s phone, the %s step", async (tag, step, question, under) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
       try {
         const { server } = fakeApi();
@@ -1197,7 +1273,26 @@ describe("OnboardingScreen", () => {
         await showStep(server);
         await waitFor(() => expect(screen.getByText(question)).toBeTruthy());
         asked(question);
-        expect(drawn()[1]).toBe(line);
+        expect(line(1)).toBe(under);
+      } finally {
+        (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+      }
+    });
+
+    it.each([
+      ["en-US", "How tall are you?", "Height"],
+      ["fi-FI", "Kuinka pitkä olet?", "Pituus"],
+      ["sv-FI", "Hur lång är du?", "Längd"],
+    ])("on a %s phone, the height over its wheel alone", async (tag, question, name) => {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+      try {
+        const { server } = fakeApi();
+        answeredBefore(server, "height");
+        await showStep(server);
+        await waitFor(() => expect(screen.getByText(question)).toBeTruthy());
+        asked(question);
+        expect(screen.getByRole("adjustable", { name })).toBeTruthy();
+        expect(screen.queryByText(name)).toBeNull();
       } finally {
         (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
       }
@@ -1228,7 +1323,7 @@ describe("OnboardingScreen", () => {
         "Vill du beskriva din könsidentitet med ett ord?",
         "Ditt svar syns på kortet men används aldrig för matchning.",
       ],
-    ])("on a %s phone, the word after %s", async (tag, gender, go, past, question, line) => {
+    ])("on a %s phone, the word after %s", async (tag, gender, go, past, question, under) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
       try {
         const { server } = fakeApi();
@@ -1239,7 +1334,7 @@ describe("OnboardingScreen", () => {
         await flush();
         await waitFor(() => expect(screen.getByText(question)).toBeTruthy());
         asked(question, past);
-        expect(drawn()[2]).toBe(line);
+        expect(line(2)).toBe(under);
       } finally {
         (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
       }
@@ -1248,18 +1343,22 @@ describe("OnboardingScreen", () => {
     it.each([
       ["name", "What should we call you?", "Always on your card"],
       ["gender", "How do you describe yourself?", "Always on your card"],
+      ["height", "How tall are you?", "Show on my card"],
+      ["education", "Education", "* Needed before your card can be shown"],
+      ["languages", "Which languages do you speak?", "Show on my card"],
       ["seeks", "Who are you looking for?", "Never shown to anyone. Only used for matching."],
       ["age", "What age range?", "Never shown to anyone. Only used for matching."],
       ["intent", "What are you here for?", "Show on my card"],
+      ["prompts", "Questions", "On your card"],
     ])(
       "says over its button what a card shows of the answer: the %s step",
-      async (step, question, line) => {
+      async (step, question, words) => {
         const { server } = fakeApi();
         answeredBefore(server, step);
         await showStep(server);
         await waitFor(() => expect(screen.getByText(question)).toBeTruthy());
         expect(scrolls(screen.getByText(question))).toBe(true);
-        expect(scrolls(screen.getByText(line))).toBe(false);
+        expect(scrolls(screen.getByText(words))).toBe(false);
       },
     );
 
@@ -1295,7 +1394,7 @@ describe("OnboardingScreen", () => {
   describe("the photos step, the grid itself (#581)", () => {
     const LEAD =
       "Hold a photo and drag it to change the order. A new photo is checked before anyone else sees it.";
-    /** Everything but the photos answered, the profile with no words: the step is next, and the offer after it. */
+    /** Everything before the photos answered: the step is next, and the questions after it. */
     const atPhotos = async () => {
       const api = fakeApi();
       answeredBefore(api.server, "photos");
@@ -1335,13 +1434,10 @@ describe("OnboardingScreen", () => {
       await flush();
       // Two photos answer the step to the API, and nothing has moved.
       expect(screen.getByText("Two photos of you")).toBeTruthy();
-      await press(onward());
-      await flush();
-      await pastReady();
-      await waitFor(() => expect(screen.getByText(OFFER)).toBeTruthy());
-      asked(OFFER);
+      await goOn();
+      await page("Questions");
       await backFromAPhoto();
-      expect(screen.getByText(OFFER)).toBeTruthy();
+      expect(screen.getByText("Questions")).toBeTruthy();
       expect(screen.queryByText("Two photos of you")).toBeNull();
     });
 
@@ -1356,10 +1452,8 @@ describe("OnboardingScreen", () => {
       await backFromAPhoto();
       expect(screen.getByText("Two photos of you")).toBeTruthy();
       expect(screen.getAllByRole("button", { name: /^Open photo/ })).toHaveLength(2);
-      await press(onward());
-      await flush();
-      await pastReady();
-      await waitFor(() => expect(screen.getByText(OFFER)).toBeTruthy());
+      await goOn();
+      await page("Questions");
     });
 
     it("reads both the list and the status again at its press", async () => {
@@ -1370,9 +1464,8 @@ describe("OnboardingScreen", () => {
       const status = reads(calls, "/onboarding");
       await press(onward());
       await flush();
-      // The celebration's own photo reads the list once more.
-      expect(screen.getByText("Profile ready!")).toBeTruthy();
-      expect(reads(calls, "/photos")).toBe(list + 2);
+      await page("Questions");
+      expect(reads(calls, "/photos")).toBe(list + 1);
       expect(reads(calls, "/onboarding")).toBe(status + 1);
     });
 
@@ -1391,10 +1484,8 @@ describe("OnboardingScreen", () => {
       expect(readOnly()).toBe(true);
       await addPhoto(server);
       expect(readOnly()).toBe(false);
-      await press(onward());
-      await flush();
-      await pastReady();
-      await waitFor(() => expect(screen.getByText(OFFER)).toBeTruthy());
+      await goOn();
+      await page("Questions");
     });
 
     it("shows the upload's words for a list that could not be read, reads it again at Continue, and stays while the API says so", async () => {
@@ -1429,10 +1520,8 @@ describe("OnboardingScreen", () => {
       await flush();
       // A read is no Continue: the step is still the person's to end.
       await waitFor(() => expect(screen.getByText("Two photos of you")).toBeTruthy());
-      await press(onward());
-      await flush();
-      await pastReady();
-      await waitFor(() => expect(screen.getByText(OFFER)).toBeTruthy());
+      await goOn();
+      await page("Questions");
     });
 
     it("leaves for home after the celebration, drawing nothing on the way, when the photos were all that was missing", async () => {
@@ -1468,10 +1557,9 @@ describe("OnboardingScreen", () => {
     const atGender = async () => {
       const { server } = fakeApi();
       server.consents.push(consented("terms"), consented("privacy"));
-      server.profile = { displayName: "Noa", bio: null, bioPreset: null, fields: {}, prompts: [] };
+      server.profile = { displayName: "Noa", bio: null, fields: {}, prompts: [] };
       await begin();
       await waitFor(() => expect(screen.getByText("How do you describe yourself?")).toBeTruthy());
-      return server;
     };
 
     it("the gender as radios in a group, with nothing chosen until a press", async () => {
@@ -1532,10 +1620,9 @@ describe("OnboardingScreen", () => {
     });
 
     it("whom one seeks as checkboxes, in no group that says one goes", async () => {
-      const server = await atGender();
-      server.gender = "woman";
-      await press(row("Woman"));
-      await press(screen.getByRole("button", { name: "Continue" }));
+      const { server } = fakeApi();
+      answeredBefore(server, "seeks");
+      await begin();
       await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
       expect(screen.getAllByRole("checkbox").map((r) => r.props.accessibilityLabel)).toEqual([
         "Women",
@@ -1550,7 +1637,7 @@ describe("OnboardingScreen", () => {
   it("offers the identity label after a non-binary gender only, and saves the one chosen", async () => {
     const { server } = fakeApi();
     server.consents.push(consented("terms"), consented("privacy"));
-    server.profile = { displayName: "Noa", bio: null, bioPreset: null, fields: {}, prompts: [] };
+    server.profile = { displayName: "Noa", bio: null, fields: {}, prompts: [] };
     await begin();
     await waitFor(() => expect(screen.getByText("How do you describe yourself?")).toBeTruthy());
     await press(row("Non-binary"));
@@ -1565,14 +1652,14 @@ describe("OnboardingScreen", () => {
     await press(row("Genderfluid"));
     await press(screen.getByRole("button", { name: "Continue" }));
     await flush();
-    await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("How tall are you?")).toBeTruthy());
     expect(server.profile?.fields).toEqual({ identityLabel: "genderfluid" });
   });
 
   it("says from when a gender change is possible when one is refused for its cadence", async () => {
     const { server } = fakeApi();
     server.consents.push(consented("terms"), consented("privacy"));
-    server.profile = { displayName: "Noa", bio: null, bioPreset: null, fields: {}, prompts: [] };
+    server.profile = { displayName: "Noa", bio: null, fields: {}, prompts: [] };
     server.genderFrom = "2026-11-08T10:00:00.000Z";
     await begin();
     await waitFor(() => expect(screen.getByText("How do you describe yourself?")).toBeTruthy());
@@ -1589,7 +1676,7 @@ describe("OnboardingScreen", () => {
   it("skips the identity label on request and never offers it after another gender", async () => {
     const { server } = fakeApi();
     server.consents.push(consented("terms"), consented("privacy"));
-    server.profile = { displayName: "Noa", bio: null, bioPreset: null, fields: {}, prompts: [] };
+    server.profile = { displayName: "Noa", bio: null, fields: {}, prompts: [] };
     await begin();
     await waitFor(() => expect(screen.getByText("How do you describe yourself?")).toBeTruthy());
     await press(row("Non-binary"));
@@ -1601,7 +1688,7 @@ describe("OnboardingScreen", () => {
       ).toBeTruthy(),
     );
     await press(screen.getByRole("button", { name: "Skip" }));
-    await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("How tall are you?")).toBeTruthy());
     expect(server.profile?.fields).toEqual({});
   });
 
@@ -1611,13 +1698,7 @@ describe("OnboardingScreen", () => {
     expect(defaultAgeWindow(99)).toEqual({ min: 94, max: 99 });
     const { server } = fakeApi({ age: 18 });
     server.consents.push(consented("terms"), consented("privacy"), consented("special_category"));
-    server.profile = {
-      displayName: "Onni",
-      bio: null,
-      bioPreset: null,
-      fields: { intent: "long_term" },
-      prompts: [],
-    };
+    server.profile = profileOf({ fields: { ...NEEDED, intent: "long_term" } });
     server.gender = "man";
     server.home = IN_KALLIO;
     await begin();
@@ -1640,13 +1721,7 @@ describe("OnboardingScreen", () => {
     // is no sensitive answer and stays, so the ages are not asked again (ADR-010 §13).
     const { server, calls } = fakeApi({ age: 43 });
     server.consents.push(consented("terms"), consented("privacy"));
-    server.profile = {
-      displayName: "Noa",
-      bio: null,
-      bioPreset: null,
-      fields: { intent: "open_to_either" },
-      prompts: [],
-    };
+    server.profile = profileOf({ fields: { ...NEEDED, intent: "open_to_either" } });
     server.gender = "woman";
     server.ageWindow = { min: 35, max: 50 };
     server.home = IN_KALLIO;
@@ -1734,8 +1809,9 @@ describe("OnboardingScreen", () => {
     try {
       const { server } = fakeApi();
       server.consents.push(consented("terms"), consented("privacy"));
-      server.profile = { displayName: "Onni", bio: null, bioPreset: null, fields: {}, prompts: [] };
+      server.profile = profileOf();
       server.gender = "non_binary";
+      server.home = IN_KALLIO;
       await begin();
       await waitFor(() => expect(screen.getByText("Ketä etsit?")).toBeTruthy());
       expect(screen.getByText("Arkaluonteiset tiedot")).toBeTruthy();
@@ -1770,14 +1846,9 @@ describe("OnboardingScreen", () => {
       try {
         const { server } = fakeApi();
         server.consents.push(consented("terms"), consented("privacy"));
-        server.profile = {
-          displayName: "Onni",
-          bio: null,
-          bioPreset: null,
-          fields: {},
-          prompts: [],
-        };
+        server.profile = profileOf();
         server.gender = "non_binary";
+        server.home = IN_KALLIO;
         await begin();
         await waitFor(() => expect(screen.getByText(question)).toBeTruthy());
         expect(screen.getByText("Sensitive answers")).toBeTruthy();
@@ -1832,7 +1903,7 @@ describe("OnboardingScreen", () => {
   /** What the bank login saved of the answers held before it (#681): the walk begins at the ages. */
   function heldLanded(server: ReturnType<typeof fakeApi>["server"]) {
     server.consents.push(consented("special_category"));
-    server.profile = { displayName: "Aino", bio: null, bioPreset: null, fields: {}, prompts: [] };
+    server.profile = profileOf({ displayName: "Aino" });
     server.gender = "woman";
     server.seeks = ["man"];
     server.home = IN_KALLIO;
@@ -1844,13 +1915,7 @@ describe("OnboardingScreen", () => {
     server.gender = "woman";
     server.seeks = ["man"];
     server.ageWindow = { min: 30, max: 40 };
-    server.profile = {
-      displayName: "Aino",
-      bio: "x".repeat(50),
-      bioPreset: null,
-      fields: { intent: "casual" },
-      prompts: [],
-    };
+    server.profile = profileOf({ displayName: "Aino", fields: { ...NEEDED, intent: "casual" } });
     server.home = IN_KALLIO;
     server.photos = 3;
   }
@@ -1920,161 +1985,10 @@ describe("OnboardingScreen", () => {
     expect(server.seeks).toEqual(["man"]);
   });
 
-  describe("the offer to finish the profile (#681)", () => {
-    /** Everything answered but the intent, the profile with `words`: the intent ends the walk. */
-    const atLastStep = async (words: Partial<Profile> = {}) => {
-      const api = fakeApi();
-      allAnswered(api.server);
-      api.server.profile = {
-        displayName: "Aino",
-        bio: null,
-        bioPreset: null,
-        fields: {},
-        prompts: [],
-        ...words,
-      };
-      await show(<OnboardingScreen />);
-      await waitFor(() => expect(screen.getByText("What are you here for?")).toBeTruthy());
-      await press(row("Something casual"));
-      await press(screen.getByRole("button", { name: "Continue" }));
-      await flush();
-      await pastReady();
-      return api;
-    };
-
-    it("The offer to finish the profile is shown once after the walk", async () => {
-      await atLastStep();
-      await waitFor(() => expect(screen.getByText(OFFER)).toBeTruthy());
-      // The one heading, its reason, and the two ways on: nothing else (#681).
-      asked(OFFER);
-      expect(drawn()).toEqual([OFFER, OFFER_BODY, "Finish my profile", "Not now"]);
-      checkA11y();
-      expect(store.get(OFFERED)).toBe("shown");
-      await press(screen.getByRole("button", { name: "Not now" }));
-      expect(router.replace).toHaveBeenCalledWith("/");
-      expect(router.push).not.toHaveBeenCalled();
-    });
-
-    it("is not offered again on a phone that showed it, the words still missing", async () => {
-      store.set(OFFERED, "shown");
-      await atLastStep();
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
-      expect(screen.queryByText(OFFER)).toBeNull();
-    });
-
-    it("opens the profile from home when the person chooses to finish it", async () => {
-      await atLastStep();
-      await press(await screen.findByRole("button", { name: "Finish my profile" }));
-      // Home first, so that Back from the profile lands there and not on onboarding.
-      expect(router.replace).toHaveBeenCalledWith("/");
-      expect(router.push).toHaveBeenCalledWith("/profile");
-      expect((router.replace as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(
-        (router.push as jest.Mock).mock.invocationCallOrder[0] as number,
-      );
-    });
-
-    it.each([
-      ["a bio of fifty characters", { bio: "x".repeat(50) }],
-      ["a ready line", { bioPreset: "photos_speak" }],
-      [
-        "two answered questions",
-        {
-          prompts: [
-            { key: "sunday", answer: "Long walks" },
-            { key: "teach_me", answer: "Bread" },
-          ],
-        },
-      ],
-    ])("is not offered to a profile with its words: %s", async (_, words) => {
-      await atLastStep(words);
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
-      expect(screen.queryByText(OFFER)).toBeNull();
-      expect(store.has(OFFERED)).toBe(false);
-    });
-
-    it.each([
-      ["a bio of forty-nine characters", { bio: "x".repeat(49) }],
-      ["a bio of fifty spaces", { bio: " ".repeat(50) }],
-      ["one answered question", { prompts: [{ key: "sunday", answer: "Long walks" }] }],
-    ])("is offered to a profile short of its words: %s", async (_, words) => {
-      await atLastStep(words);
-      await waitFor(() => expect(screen.getByText(OFFER)).toBeTruthy());
-    });
-
-    it("is not offered when the walk asked nothing, and home comes at once", async () => {
-      const { server } = fakeApi();
-      allAnswered(server);
-      server.profile = {
-        displayName: "Aino",
-        bio: null,
-        bioPreset: null,
-        fields: { intent: "casual" },
-        prompts: [],
-      };
-      await show(<OnboardingScreen />);
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
-      expect(screen.queryByText(OFFER)).toBeNull();
-      expect(store.has(OFFERED)).toBe(false);
-    });
-
-    it("is offered in Finnish on a Finnish phone", async () => {
-      (useLocales as jest.Mock).mockReturnValue([{ languageTag: "fi-FI" }]);
-      try {
-        const { server } = fakeApi();
-        allAnswered(server);
-        server.profile = {
-          displayName: "Aino",
-          bio: null,
-          bioPreset: null,
-          fields: {},
-          prompts: [],
-        };
-        await show(<OnboardingScreen />);
-        await press(await screen.findByRole("radio", { name: "Jotain rentoa" }));
-        await press(screen.getByRole("button", { name: "Jatka" }));
-        await flush();
-        await pastReady();
-        await waitFor(() => expect(screen.getByText("Viimeistele profiilisi")).toBeTruthy());
-        await press(screen.getByRole("button", { name: "Ei nyt" }));
-        expect(router.replace).toHaveBeenCalledWith("/");
-      } finally {
-        (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
-      }
-    });
-  });
-
-  it("shows once what the card says of the home the bank login saved from the phone", async () => {
-    // The bank login saved the answers held before it (save-held.ts); the walk
-    // begins with the home's second question, what the card shows of it.
-    const { server } = fakeApi();
-    server.consents.push(consented("terms"), consented("privacy"));
-    takeSavedHome();
-    await saveHeldAnswers({
-      name: "Aino",
-      gender: "woman",
-      seeks: ["man"],
-      specialCategory: { version: SPECIAL, locale: "en" },
-      postalCode: "00530",
-      at: Date.now(),
-    });
-    expect(server.home).toEqual(IN_KALLIO);
-    await begin();
-    await waitFor(() => expect(screen.getByText("What should your card show?")).toBeTruthy());
-    expect(checked("Helsinki")).toBe(true);
-    await press(row("Kallio"));
-    await flush();
-    await press(screen.getByRole("button", { name: "Continue" }));
-    await flush();
-    await waitFor(() => expect(screen.getByText("What age range?")).toBeTruthy());
-    expect(server.home?.showArea).toBe(true);
-    // Once: the screen took it, and another run goes on from what the account has.
-    expect(takeSavedHome()).toBeNull();
-  });
-
   it.each([
-    ["the home it saved", "00530", "What should your card show?"],
-    // Nothing shown of a home: only a status read again after the save knows the name is in.
-    ["the one question left", undefined, "Where do you live?"],
+    // Only a status read again after the save knows what is in.
+    ["the first of the answers it lacked", "00530", "Education"],
+    ["the home it lacked", undefined, "Where do you live?"],
   ])(
     "saves the answers from the phone before it asks anything, when the bank login could not read the status to save them, and goes on from %s",
     async (_, postalCode, next) => {
@@ -2118,10 +2032,9 @@ describe("OnboardingScreen", () => {
 
   describe("the end of the walk", () => {
     /** Everything answered but whom one seeks, whose Continue ends the walk. */
-    const toTheEnd = async (words: Partial<Profile> = {}) => {
+    const toTheEnd = async () => {
       const { server } = fakeApi();
       allAnswered(server);
-      server.profile = { ...(server.profile as Profile), ...words };
       server.seeks = null;
       await show(<OnboardingScreen />);
       await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
@@ -2166,14 +2079,6 @@ describe("OnboardingScreen", () => {
       await show(<OnboardingScreen />);
       await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
       expect(screen.queryByRole("heading", { name: "Profile ready!" })).toBeNull();
-    });
-
-    it("makes the offer after the celebration, never beside it (#681)", async () => {
-      await toTheEnd({ bio: null });
-      expect(screen.queryByText(OFFER)).toBeNull();
-      await press(onward());
-      await waitFor(() => expect(screen.getByText(OFFER)).toBeTruthy());
-      expect(router.replace).not.toHaveBeenCalled();
     });
   });
 
@@ -2357,7 +2262,7 @@ describe("OnboardingScreen", () => {
   it("says a step did not go through when the API refuses it for another reason than its cadence", async () => {
     const { server } = fakeApi();
     server.consents.push(consented("terms"), consented("privacy"));
-    server.profile = { displayName: "Noa", bio: null, bioPreset: null, fields: {}, prompts: [] };
+    server.profile = { displayName: "Noa", bio: null, fields: {}, prompts: [] };
     failingUntilOk("/account/gender");
     await begin();
     await waitFor(() => expect(screen.getByText("How do you describe yourself?")).toBeTruthy());
@@ -2371,34 +2276,204 @@ describe("OnboardingScreen", () => {
     expect(screen.getByText("How do you describe yourself?")).toBeTruthy();
   });
 
+  describe("what a card needs of the person themselves (the maintainer, 28/12/2026)", () => {
+    /** Everything answered but one field: its step is the one the walk opens. */
+    const lacking = async (field: keyof typeof NEEDED) => {
+      const api = fakeApi();
+      allAnswered(api.server);
+      const { [field]: _lacked, ...fields } = { ...NEEDED, intent: "casual" };
+      api.server.profile = profileOf({ fields });
+      await show(<OnboardingScreen />);
+      return api;
+    };
+
+    it("saves the height the wheel stands at, turned or not", async () => {
+      const { server } = await lacking("height");
+      await page("How tall are you?");
+      expect(
+        screen.getByRole("adjustable", { name: "Height" }).props.accessibilityValue,
+      ).toMatchObject({
+        now: 175,
+        text: "175\u00a0cm",
+      });
+      expect(readOnly()).toBe(false);
+      await goOn();
+      await page("Profile ready!");
+      expect(server.profile?.fields).toMatchObject({ height: 175 });
+    });
+
+    it("waits for the level of education alone, and says which that is", async () => {
+      const { server } = await lacking("education");
+      await page("Education");
+      expect(
+        screen.getByLabelText("Education level, Needed before your card can be shown"),
+      ).toBeTruthy();
+      expect(readOnly()).toBe(true);
+      await press(row("Aalto University"));
+      expect(readOnly()).toBe(true);
+      await press(row("Doctorate"));
+      expect(readOnly()).toBe(false);
+      await goOn();
+      await page("Profile ready!");
+      expect(server.profile?.fields).toMatchObject({
+        education: "tohtori",
+        university: ["aalto"],
+      });
+    });
+
+    it("waits for one language", async () => {
+      const { server } = await lacking("languages");
+      await page("Which languages do you speak?");
+      expect(readOnly()).toBe(true);
+      await press(row("Finnish"));
+      await press(row("Finnish"));
+      expect(readOnly()).toBe(true);
+      await press(row("Swedish"));
+      await goOn();
+      await page("Profile ready!");
+      expect(server.profile?.fields).toMatchObject({ languages: ["sv"] });
+    });
+
+    it.each([
+      ["height", "How tall are you?"],
+      ["education", "Education"],
+      ["languages", "Which languages do you speak?"],
+    ] as const)("offers no way past the %s", async (field, title) => {
+      await lacking(field);
+      await page(title);
+      expect(screen.queryByRole("button", { name: /^(Skip|Not now|Ask me later)$/ })).toBeNull();
+    });
+
+    it("stays at the step, its answer kept, when the save is refused", async () => {
+      const { server } = await lacking("languages");
+      await page("Which languages do you speak?");
+      await press(row("Finnish"));
+      const api = failingUntilOk("/profile");
+      await goOn();
+      expect(screen.getByText(NOT_SAVED)).toBeTruthy();
+      asked("Which languages do you speak?");
+      expect(checked("Finnish")).toBe(true);
+      api.ok();
+      await goOn();
+      await page("Profile ready!");
+      expect(server.profile?.fields).toMatchObject({ languages: ["fi"] });
+    });
+  });
+
+  describe("three questions answered, the walk's last step (#891)", () => {
+    const atQuestions = async (prompts: PromptAnswer[] = []) => {
+      const api = fakeApi();
+      allAnswered(api.server);
+      api.server.profile = { ...(api.server.profile as Profile), prompts };
+      await show(<OnboardingScreen />);
+      await page("Questions");
+      return api;
+    };
+
+    it("opens on ten of them, which another ten take the place of", async () => {
+      await atQuestions();
+      const shown = () =>
+        screen
+          .getAllByRole("button")
+          .map((b) => nameOf(b as unknown as HostNode))
+          .filter((name) => !["Show other questions", "Continue"].includes(name));
+      const first = shown();
+      expect(first).toHaveLength(10);
+      expect(first).toContain("My ideal Sunday");
+      expect(readOnly()).toBe(true);
+      checkA11y();
+      await press(screen.getByRole("button", { name: "Show other questions" }));
+      const next = shown();
+      expect(next).toHaveLength(10);
+      expect(next.filter((name) => first.includes(name))).toEqual([]);
+      asked("Questions");
+    });
+
+    it("waits for three answers, says how many are in, and saves them", async () => {
+      const { server } = await atQuestions();
+      await answer("My ideal Sunday", "Sauna, then nothing.");
+      expect(screen.getByText("1 of 3 answered")).toBeTruthy();
+      await answer("Teach me", "To whistle.");
+      expect(readOnly()).toBe(true);
+      // A third picked and left empty, or in spaces, is no answer.
+      await answer("Overrated", "   ");
+      expect(screen.getByText("2 of 3 answered")).toBeTruthy();
+      expect(readOnly()).toBe(true);
+      await type(screen.getByLabelText("Your answer to: Overrated"), "Brunch.");
+      expect(screen.getByText("3 of 3 answered")).toBeTruthy();
+      expect(readOnly()).toBe(false);
+      await goOn();
+      await page("Profile ready!");
+      expect(server.profile?.prompts).toEqual(THREE);
+    });
+
+    it("goes on with those of the account's that are in already", async () => {
+      const { server } = await atQuestions(THREE.slice(0, 2));
+      expect(screen.getByDisplayValue("To whistle.")).toBeTruthy();
+      expect(screen.getByText("2 of 3 answered")).toBeTruthy();
+      await answer("Overrated", "Brunch.");
+      await goOn();
+      await page("Profile ready!");
+      expect(server.profile?.prompts).toEqual(THREE);
+    });
+
+    it("puts the list on a page of its own over the answers, which its arrow and Android's back key close", async () => {
+      jest.replaceProperty(Platform, "OS", "android");
+      const listen = jest.spyOn(BackHandler, "addEventListener").mockReturnValue({
+        remove: jest.fn(),
+      });
+      await atQuestions(THREE.slice(0, 2));
+      expect(listen).not.toHaveBeenCalled();
+      await press(screen.getByRole("button", { name: "Add a question" }));
+      await page("Add a question");
+      expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+      checkA11y();
+      await press(screen.getByRole("button", { name: "Back" }));
+      await page("Questions");
+      await press(screen.getByRole("button", { name: "Add a question" }));
+      const [event, onBack] = listen.mock.calls.at(-1) ?? [];
+      expect(event).toBe("hardwareBackPress");
+      await act(async () => expect(onBack?.({} as never)).toBe(true));
+      await page("Questions");
+      expect(screen.getByDisplayValue("To whistle.")).toBeTruthy();
+    });
+
+    it("says a refused answer in the profile's words, and stays", async () => {
+      await atQuestions(THREE.slice(0, 2));
+      await answer("Overrated", "Write to me at 040 123 4567");
+      failingUntilOk("/profile", 400, "text_contact_details");
+      await goOn();
+      expect(screen.getByText(CONTACT_REFUSED)).toBeTruthy();
+      asked("Questions");
+      expect(screen.getByDisplayValue("Write to me at 040 123 4567")).toBeTruthy();
+    });
+  });
+
   describe("the home (#514, ADR-061)", () => {
     const EXPLAIN =
       "Kumpa uses your postal code to work out how far away people live. Others see your town or area by name. Your postal code stays private.";
     const NOT_FOUND = "We can't find that code. Choose the nearest area from the list.";
+    const CHOICE = "What should your card show?";
     const homeCalls = (calls: ReturnType<typeof fakeApi>["calls"]) =>
       calls.filter((c) => c.path === "/account/home");
-    /** Everything but the home answered: the step is next, and in reach of what follows it. */
+    /** Everything but the home answered, and the photos after it. */
     const atHome = async () => {
       const api = fakeApi();
       allAnswered(api.server);
       api.server.home = null;
       api.server.photos = 0;
       await show(<OnboardingScreen />);
-      await waitFor(() => expect(screen.getByText("Where do you live?")).toBeTruthy());
+      await page("Where do you live?");
       return api;
     };
-    const pick = async (digits: string, name: string) => {
-      await type(screen.getByLabelText("Postal code"), digits);
-      await press(screen.getByRole("button", { name }));
-      await flush();
-    };
+    const code = (digits: string) => type(screen.getByLabelText("Postal code"), digits);
 
-    it("is asked with the field its own and nothing focused", async () => {
+    it("is asked with the field its own and nothing focused, and waits for a code", async () => {
       const { calls } = await atHome();
-      asked("Where do you live?");
       expect(screen.getByText(EXPLAIN)).toBeTruthy();
       expect(screen.getByLabelText("Postal code").props.autoFocus).toBeUndefined();
-      expect(screen.queryAllByRole("button")).toEqual([]);
+      expect(screen.getAllByRole("button")).toEqual([onward()]);
+      expect(readOnly()).toBe(true);
       // No list of ponds to read: the areas are on the phone.
       expect(calls.filter((c) => c.path.includes("pond"))).toEqual([]);
       checkA11y();
@@ -2407,15 +2482,16 @@ describe("OnboardingScreen", () => {
     it("A half-typed postal code stays on the phone", async () => {
       const { calls } = await atHome();
       const sentBefore = calls.length;
-      await type(screen.getByLabelText("Postal code"), "005");
-      expect(screen.getAllByRole("button").length).toBeGreaterThan(1);
-      await type(screen.getByLabelText("Postal code"), "00530");
-      // Nothing at all, on any path, while the digits are being typed.
+      await code("005");
+      expect(screen.getAllByRole("radio").length).toBeGreaterThan(1);
+      expect(readOnly()).toBe(true);
+      await code("00530");
+      await press(row("Kallio"));
+      // Nothing at all, on any path, until the step is left.
       expect(calls).toHaveLength(sentBefore);
-      await press(screen.getByRole("button", { name: "0 0 5 3 0, Kallio" }));
-      await flush();
+      await goOn();
       expect(homeCalls(calls)).toEqual([
-        { method: "PUT", path: "/account/home", body: { postalCode: "00530" } },
+        { method: "PUT", path: "/account/home", body: { postalCode: "00530", showArea: true } },
       ]);
     });
 
@@ -2423,103 +2499,67 @@ describe("OnboardingScreen", () => {
       jest.replaceProperty(Platform, "OS", "android");
       const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockClear();
       await atHome();
-      await type(screen.getByLabelText("Postal code"), "00530");
+      await code("0053");
       expect(announce.mock.calls).toEqual([["1 area matches."]]);
       expect(screen.queryByText("1 area matches.")).toBeNull();
     });
 
     it("says a code that cannot become one at once, and leaves the nearest areas to choose from", async () => {
       await atHome();
-      await type(screen.getByLabelText("Postal code"), "99999");
+      await code("99999");
       expect(screen.getByText(NOT_FOUND)).toBeTruthy();
-      expect(screen.getByRole("button", { name: "9 9 9 9 0, Nuorgam" })).toBeTruthy();
+      expect(row("9 9 9 9 0, Nuorgam")).toBeTruthy();
+      expect(readOnly()).toBe(true);
       checkA11y();
     });
 
-    it("then shows the choice, the one the card will show filled", async () => {
-      await atHome();
-      await pick("00530", "0 0 5 3 0, Kallio");
-      await waitFor(() => expect(screen.getByText("What should your card show?")).toBeTruthy());
-      // The step's own heading, the screen's one, a level above the home screen's, once.
-      asked("What should your card show?");
-      expect(screen.getAllByText("What should your card show?")).toHaveLength(1);
-      expect(screen.getByLabelText("What should your card show?").props.accessibilityRole).toBe(
-        "radiogroup",
-      );
+    it("asks on the same page what the card is to show, the town until another is chosen", async () => {
+      const { server, calls } = await atHome();
+      expect(screen.queryByText(CHOICE)).toBeNull();
+      await code("00530");
+      // One page, one question at its head: the choice stands under the code it is about.
+      asked("Where do you live?");
+      expect(screen.getByLabelText(CHOICE).props.accessibilityRole).toBe("radiogroup");
       expect(checked("Helsinki")).toBe(true);
       expect(checked("Kallio")).toBe(false);
-      // The filled one says it: no line repeats it (#581).
-      expect(screen.queryByText(/On your card/)).toBeNull();
-      expect(screen.queryByLabelText("Postal code")).toBeNull();
       checkA11y();
-    });
-
-    it("saves the choice alone, reads it back, and Continue goes on with it kept", async () => {
-      const { server, calls } = await atHome();
-      await pick("00530", "0 0 5 3 0, Kallio");
-      await waitFor(() => expect(screen.getByText("What should your card show?")).toBeTruthy());
-      await press(row("Kallio"));
-      await flush();
-      expect(checked("Kallio")).toBe(true);
-      expect(checked("Helsinki")).toBe(false);
-      expect(homeCalls(calls).at(-1)?.body).toEqual({ showArea: true });
-      await press(screen.getByRole("button", { name: "Continue" }));
-      await waitFor(() => expect(screen.getByText("Two photos of you")).toBeTruthy());
-      expect(server.home?.showArea).toBe(true);
-    });
-
-    it("leaves the town standing when Continue is pressed without a choice", async () => {
-      const { server, calls } = await atHome();
-      await pick("00530", "0 0 5 3 0, Kallio");
-      await waitFor(() => expect(screen.getByText("What should your card show?")).toBeTruthy());
-      await press(screen.getByRole("button", { name: "Continue" }));
-      await waitFor(() => expect(screen.getByText("Two photos of you")).toBeTruthy());
+      await goOn();
+      await page("Two photos of you");
       expect(server.home?.showArea).toBe(false);
       expect(homeCalls(calls)).toHaveLength(1);
     });
 
     it("says the town alone where no area is kept, with nothing to choose", async () => {
       await atHome();
-      await pick("83960", "8 3 9 6 0, Koli");
-      // What the card says, in the question's place and role: the step still leads with a heading (#581).
-      await screen.findByRole("heading", { name: "On your card: Joensuu" });
-      asked("On your card: Joensuu");
-      expect(screen.queryByText("What should your card show?")).toBeNull();
-      expect(screen.queryByText("Your card shows the nearest town.")).toBeNull();
-      expect(screen.queryAllByRole("radio")).toEqual([]);
-      expect(screen.getAllByRole("button").map((b) => b.props.children)).toHaveLength(1);
+      await code("83960");
+      expect(screen.getByText("On your card: Joensuu")).toBeTruthy();
+      expect(screen.queryByText(CHOICE)).toBeNull();
+      // The code's own row is the one option left.
+      expect(screen.getAllByRole("radio")).toEqual([row("8 3 9 6 0, Koli")]);
       checkA11y();
-      await press(screen.getByRole("button", { name: "Continue" }));
-      await waitFor(() => expect(screen.getByText("Two photos of you")).toBeTruthy());
+      await goOn();
+      await page("Two photos of you");
     });
 
-    it("asks the choice once: neither a read on focus nor a walk resumed brings it back", async () => {
+    it("keeps the code and the choice when the status is read again on the way back", async () => {
       const { calls } = await atHome();
-      await pick("00530", "0 0 5 3 0, Kallio");
-      await waitFor(() => expect(screen.getByText("What should your card show?")).toBeTruthy());
-      // The status read again on focus changes nothing: the step is the screen's own.
+      await code("00530");
+      await press(row("Kallio"));
       await act(async () => {
         focus();
         await settle(120);
       });
-      expect(screen.getByText("What should your card show?")).toBeTruthy();
-      await press(screen.getByRole("button", { name: "Continue" }));
-      await waitFor(() => expect(screen.getByText("Two photos of you")).toBeTruthy());
-      await act(async () => {
-        focus();
-        await settle(120);
-      });
-      expect(screen.getByText("Two photos of you")).toBeTruthy();
-      expect(homeCalls(calls)).toHaveLength(1);
+      asked("Where do you live?");
+      expect(checked("Kallio")).toBe(true);
+      expect(homeCalls(calls)).toEqual([]);
     });
 
-    it("goes straight to the photos on a walk resumed with a home, the town standing", async () => {
+    it("is not asked on a walk resumed with a home", async () => {
       const { server } = fakeApi();
       allAnswered(server);
       server.photos = 0;
       await show(<OnboardingScreen />);
-      await waitFor(() => expect(screen.getByText("Two photos of you")).toBeTruthy());
-      expect(screen.queryByText("What should your card show?")).toBeNull();
+      await page("Two photos of you");
       expect(screen.queryByText("Where do you live?")).toBeNull();
     });
 
@@ -2529,11 +2569,9 @@ describe("OnboardingScreen", () => {
       allAnswered(server);
       server.home = null;
       await show(<OnboardingScreen />);
-      await waitFor(() => expect(screen.getByText("Where do you live?")).toBeTruthy());
-      await pick("00530", "0 0 5 3 0, Kallio");
-      await waitFor(() => expect(screen.getByText("What should your card show?")).toBeTruthy());
-      await press(screen.getByRole("button", { name: "Continue" }));
-      await flush();
+      await page("Where do you live?");
+      await code("00530");
+      await goOn();
       await pastReady();
       await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
     });
@@ -2541,15 +2579,25 @@ describe("OnboardingScreen", () => {
     it("says a code the API lacks in the same words, stays at the step, and takes another", async () => {
       const { server, calls } = await atHome();
       // On the phone's list and not on the fake API's: a build older than the API's list.
-      await pick("00100", "0 0 1 0 0, Helsinki keskusta - Etu-Töölö");
-      await waitFor(() => expect(screen.getByText(NOT_FOUND)).toBeTruthy());
+      await code("00100");
+      await goOn();
+      expect(screen.getByText(NOT_FOUND)).toBeTruthy();
       expect(screen.queryByText("Something did not load. Try again.")).toBeNull();
-      expect(screen.getByText("Where do you live?")).toBeTruthy();
+      asked("Where do you live?");
       expect(screen.getByLabelText("Postal code").props.value).toBe("00100");
+      // The same code would be refused again: the way on waits for another.
+      expect(readOnly()).toBe(true);
       expect(server.home).toBeNull();
-      await pick("00530", "0 0 5 3 0, Kallio");
-      await waitFor(() => expect(screen.getByText("What should your card show?")).toBeTruthy());
+      // It is said of the digits in the field and of no others: not of a code half
+      // typed, and of the next one nobody knows once again.
+      await code("0053");
       expect(screen.queryByText(NOT_FOUND)).toBeNull();
+      await code("99999");
+      expect(screen.getAllByText(NOT_FOUND)).toHaveLength(1);
+      await code("00530");
+      expect(screen.queryByText(NOT_FOUND)).toBeNull();
+      await goOn();
+      await page("Two photos of you");
       expect(homeCalls(calls)).toHaveLength(2);
     });
 
@@ -2557,73 +2605,49 @@ describe("OnboardingScreen", () => {
       jest.replaceProperty(Platform, "OS", "ios");
       const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockClear();
       await atHome();
-      await pick("00100", "0 0 1 0 0, Helsinki keskusta - Etu-Töölö");
-      await waitFor(() => expect(announce).toHaveBeenCalledWith(NOT_FOUND));
+      await code("00100");
+      await goOn();
+      expect(announce.mock.calls).toEqual([[NOT_FOUND]]);
       expect(screen.getAllByText(NOT_FOUND)).toHaveLength(1);
-      expect(
-        screen.queryByRole("button", { name: "0 0 1 0 0, Helsinki keskusta - Etu-Töölö" }),
-      ).toBeNull();
-      expect(screen.getAllByRole("button").length).toBeGreaterThan(0);
+      expect(screen.queryByRole("radio", { name: /^(✓ )?0 0 1 0 0, / })).toBeNull();
+      expect(screen.getAllByRole("radio").length).toBeGreaterThan(0);
     });
 
     it("says a save that failed for another reason as a step that did not go through", async () => {
       const { server } = await atHome();
       const api = failingUntilOk("/account/home");
-      await pick("00530", "0 0 5 3 0, Kallio");
-      await waitFor(() =>
-        expect(screen.getByText("Something did not load. Try again.")).toBeTruthy(),
-      );
-      expect(screen.getByText("Where do you live?")).toBeTruthy();
-      expect(server.home).toBeNull();
-      // Pressed again once the API takes it, from the digits still there.
-      api.ok();
-      await press(screen.getByRole("button", { name: "0 0 5 3 0, Kallio" }));
-      await flush();
-      await waitFor(() => expect(screen.getByText("What should your card show?")).toBeTruthy());
-    });
-
-    it("says a choice that failed, and keeps what the card says and the way on", async () => {
-      const { server } = await atHome();
-      await pick("00530", "0 0 5 3 0, Kallio");
-      await waitFor(() => expect(screen.getByText("What should your card show?")).toBeTruthy());
-      failingUntilOk("/account/home");
+      await code("00530");
       await press(row("Kallio"));
-      await flush();
-      await waitFor(() =>
-        expect(screen.getByText("Something did not load. Try again.")).toBeTruthy(),
-      );
-      expect(checked("Helsinki")).toBe(true);
-      expect(checked("Kallio")).toBe(false);
-      expect(server.home?.showArea).toBe(false);
-      await press(screen.getByRole("button", { name: "Continue" }));
-      await waitFor(() => expect(screen.getByText("Two photos of you")).toBeTruthy());
-      // The town stands, and what failed is not said on a step that did not fail.
-      expect(screen.queryByText("Something did not load. Try again.")).toBeNull();
+      await goOn();
+      expect(screen.getByText("Something did not load. Try again.")).toBeTruthy();
+      asked("Where do you live?");
+      expect(server.home).toBeNull();
+      // Pressed again once the API takes it, the code and the choice still there.
+      expect(checked("Kallio")).toBe(true);
+      api.ok();
+      await goOn();
+      await page("Two photos of you");
+      expect(server.home?.showArea).toBe(true);
     });
 
-    it("holds the rows and the way on while a save is on its way", async () => {
+    it("sends one save however often its button is pressed", async () => {
       const { calls } = await atHome();
+      await code("00530");
       const answers = globalThis.fetch;
-      let release: (() => void) | undefined;
+      const saving = deferred<void>();
       globalThis.fetch = jest.fn(async (input: Request | string, init?: RequestInit) => {
         const request = input instanceof Request ? input : new Request(input, init);
-        if (new URL(request.url).pathname === "/account/home") {
-          await new Promise<void>((resolve) => {
-            release = resolve;
-          });
-        }
+        if (new URL(request.url).pathname === "/account/home") await saving.promise;
         return answers(input, init);
       }) as unknown as typeof fetch;
-      await type(screen.getByLabelText("Postal code"), "00530");
-      const row = screen.getByRole("button", { name: "0 0 5 3 0, Kallio" });
-      await press(row);
-      await press(row);
-      expect(row.props.accessibilityState?.disabled).toBe(true);
+      await press(onward());
+      expect(readOnly()).toBe(true);
+      await press(onward());
       await act(async () => {
-        release?.();
+        saving.resolve();
         await settle(120);
       });
-      await waitFor(() => expect(screen.getByText("What should your card show?")).toBeTruthy());
+      await page("Two photos of you");
       expect(homeCalls(calls)).toHaveLength(1);
     });
 
@@ -2634,39 +2658,30 @@ describe("OnboardingScreen", () => {
       expect(scroll?.props.keyboardShouldPersistTaps).toBe("handled");
     });
 
-    it("holds both steps at the largest text", async () => {
+    it("holds the page at the largest text, before the code and after it", async () => {
       jest.spyOn(PixelRatio, "getFontScale").mockReturnValue(MAX_FONT_SCALE);
       await atHome();
-      await type(screen.getByLabelText("Postal code"), "0");
-      expect(hasCutText(screen.toJSON() as HostNode)).toBe(false);
-      checkA11y();
-      await pick("00530", "0 0 5 3 0, Kallio");
-      await waitFor(() => expect(screen.getByText("What should your card show?")).toBeTruthy());
-      expect(hasCutText(screen.toJSON() as HostNode)).toBe(false);
-      checkA11y();
+      for (const digits of ["0", "00530"]) {
+        await code(digits);
+        expect(hasCutText(screen.toJSON() as HostNode)).toBe(false);
+        checkA11y();
+      }
     });
 
     it.each([
-      [
-        "fi-FI",
-        "Missä asut?",
-        "Postinumero",
-        "0 0 5 3 0, Kallio",
-        "Mitä haluat näyttää kortillasi?",
-      ],
-      ["sv-FI", "Var bor du?", "Postnummer", "0 0 5 3 0, Berghäll", "Vad ska ditt kort visa?"],
-    ])("speaks %s", async (tag, title, label, area, choice) => {
+      ["fi-FI", "Missä asut?", "Postinumero", "Mitä haluat näyttää kortillasi?", "Kallio"],
+      ["sv-FI", "Var bor du?", "Postnummer", "Vad ska ditt kort visa?", "Berghäll"],
+    ])("speaks %s", async (tag, title, label, choice, area) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
       try {
         const { server } = fakeApi();
         allAnswered(server);
         server.home = null;
         await show(<OnboardingScreen />);
-        await waitFor(() => expect(screen.getByText(title)).toBeTruthy());
+        await page(title);
         await type(screen.getByLabelText(label), "00530");
-        await press(screen.getByRole("button", { name: area }));
-        await flush();
-        await waitFor(() => expect(screen.getByText(choice)).toBeTruthy());
+        expect(screen.getByText(choice)).toBeTruthy();
+        expect(row(area)).toBeTruthy();
       } finally {
         (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
       }
@@ -2676,7 +2691,8 @@ describe("OnboardingScreen", () => {
   it("takes back a label, and a gender sought, pressed a second time", async () => {
     const { server } = fakeApi();
     server.consents.push(consented("terms"), consented("privacy"));
-    server.profile = { displayName: "Noa", bio: null, bioPreset: null, fields: {}, prompts: [] };
+    server.profile = profileOf();
+    server.home = IN_KALLIO;
     await begin();
     await waitFor(() => expect(screen.getByText("How do you describe yourself?")).toBeTruthy());
     await press(row("Non-binary"));
@@ -2704,7 +2720,8 @@ describe("OnboardingScreen", () => {
   it("asks for an app update instead of recording the sensitive-answers consent for a newer wording", async () => {
     const { server, calls } = fakeApi();
     server.consents.push(consented("terms"), consented("privacy"));
-    server.profile = { displayName: "Noa", bio: null, bioPreset: null, fields: {}, prompts: [] };
+    server.profile = profileOf();
+    server.home = IN_KALLIO;
     server.gender = "woman";
     const answers = globalThis.fetch;
     globalThis.fetch = jest.fn(async (input: Request | string, init?: RequestInit) => {

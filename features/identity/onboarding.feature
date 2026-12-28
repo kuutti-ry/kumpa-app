@@ -5,18 +5,21 @@ Feature: Onboarding and consents
   wording and version the person read (the English text binds, ADR-010 §20).
   The special-category consent that the seek answer needs can be withdrawn
   (ADR-019 §4). The account becomes active when everything required is
-  there; the name, the intent and the photos are asked in the same flow and
-  keep it incomplete until done (#46, #146, ADR-010). The words of one's own
-  (a bio, a ready line or two answered prompts) are no step: one offer at the
-  end of the walk, once on a phone (#681). The home is
+  there; the name, the height, the education, a language, the intent, two
+  photos and three answered questions are asked in the same flow and keep it
+  incomplete until done (#46, #146, #891, ADR-010; the maintainer,
+  28/12/2026). The few words about oneself are no step. The home is
   features/pond/home.feature's (ADR-061).
 
-  The app opens on what Kumpa is, then asks a newcomer the name, the gender,
-  whom they seek with its consent, and the home before the bank login, then
-  the terms and the privacy notice as links, then the bank (#681, ADR-010
-  §22; the maintainer, 18/11/2026 and 19/11/2026). With no account yet the
-  answers are held on the phone alone, in its keychain for this device, bound
-  to one bank attempt and gone an hour after the last answer; the consent for
+  The app opens on what Kumpa is, then asks a newcomer about themselves (the
+  name, the gender, the height, the home with what the card says of it, the
+  education, the languages), then whom they seek with its consent, the ages
+  and what for, offers the questions that can wait, and asks for the photos
+  and three answered questions last, all before the bank login; then the
+  terms and the privacy notice as links, then the bank (#681, #863, ADR-010
+  §22, §23; the maintainer, 28/12/2026). With no account yet the answers are
+  held on the phone alone, in its keychain for this device, bound to one bank
+  attempt and gone thirty days after the last answer; the consent for
   sensitive answers is held in memory for this run alone, and is asked of
   whoever is at the phone when the app comes back to it; that attempt's
   exchange saves them through the account's own routes before the app goes
@@ -51,8 +54,8 @@ Feature: Onboarding and consents
 
   Scenario: The onboarding lists the profile steps, in the order the app asks them
     Given an active account whose profile is empty
-    When it saves a name and an intent, then uploads three photos
-    Then the missing steps shrink from name, intent and photos to photos alone, and then to none, with no words asked
+    When it saves a name, the height, the education, a language and an intent, then uploads three photos, then answers three questions
+    Then the missing steps shrink to the photos and the questions, then to the questions alone, and then to none
 
   Scenario: A change away from non-binary clears the identity label
     Given a non-binary person whose profile has an identity label and a hide on it
@@ -82,7 +85,7 @@ Feature: Onboarding and consents
 
   Scenario: The questions before the bank are held on the phone and sent nowhere
     Given a newcomer who chose Get started
-    When they give a name, a gender, whom they seek with its consent, the ages, what they are here for, a postal code and two photos
+    When they give a name, a gender, a height, a postal code, an education, a language, whom they seek with its consent, the ages, what they are here for, two photos and three answered questions
     Then each answer is in this phone's keychain alone, the photos as files of the app's own, with the time of the last, and nothing has been sent
     And the terms come next, saying that the bank keeps the answers
 
@@ -91,11 +94,11 @@ Feature: Onboarding and consents
     When they choose Ask me later
     Then the walk goes on and nothing they chose on that screen is held
 
-  Scenario: The offer to finish the profile is made once, before the photos
-    Given a newcomer who has answered what the app cannot do without
+  Scenario: The offer to tell more stands before the questions that can wait
+    Given a newcomer who has said who they are and whom they seek
     When the walk reaches the offer
-    Then Finish your profile leads through the questions that can wait and Not now to the photos
-    And the phone remembers the offer, so that the walk after the bank does not make it again
+    Then Tell more leads through the questions that can wait and Not now past them
+    And the photos and three answered questions are asked either way
 
   Scenario: A text with a way to reach the person is refused on the phone
     Given a newcomer writing a name, a job title, an answer to a question or the words about themselves
@@ -189,7 +192,7 @@ Feature: Onboarding and consents
   Scenario: A walk the phone closed goes on from the screen it stood on
     Given a newcomer who took the offer and had picked two photos when the app was closed
     When they continue from the first screen
-    Then the photos stand again with both, and their own words follow before the terms
+    Then the photos stand again with both, and the questions and the few words about themselves follow before the terms
 
   Scenario: Held answers go thirty days after the last answer
     Given answers and photos held on the phone
@@ -212,9 +215,3 @@ Feature: Onboarding and consents
     When onboarding opens
     Then the welcome step shows the terms screen, the rules and both texts as links, with no step number
     And accepting them records both and the phone remembers the versions
-
-  Scenario: The offer to finish the profile is shown once after the walk
-    Given a walk after the bank that asked something, on a phone that has not made the offer and a profile with no words of its own
-    When the last step is answered
-    Then the offer to finish the profile shows, with a way to go on without it
-    And the phone remembers it was shown, so that no later walk on it shows it again

@@ -1,5 +1,5 @@
 import type { PlainMessageKey } from "@kuutti/i18n";
-import type { ProfileFieldKey } from "@kuutti/schema";
+import { FIELDS_FOR_COMPLETENESS, type ProfileFieldKey } from "@kuutti/schema";
 
 /** What a section edits: a field of the registry, or one of the document's own parts. */
 export type SectionItem = ProfileFieldKey | "displayName" | "bio" | "prompts";
@@ -38,6 +38,10 @@ export const PROFILE_SECTIONS = [
 
 export type SectionId = (typeof PROFILE_SECTIONS)[number]["id"];
 export type ProfileSection = { id: SectionId; items: readonly SectionItem[] };
+
+/** What a card is not shown without, starred where it is edited: the name, and the fields that count (#863). */
+export const isNeeded = (item: SectionItem): boolean =>
+  item === "displayName" || (FIELDS_FOR_COMPLETENESS as readonly SectionItem[]).includes(item);
 
 /** The section What you seek opens, and the only one the profile's list has no row for. */
 export const INTENT_SECTION = "intent" satisfies SectionId;

@@ -89,6 +89,16 @@ export async function setPhotoCaption(id: string, caption: PhotoCaption | null):
   return readPhoto(data);
 }
 
+/** An approved photo out of others' sight, or back in it; the answer is the list as it stands. */
+export async function hidePhoto(id: string, hidden: boolean): Promise<PhotoList> {
+  const { data, error, response } = await api.PUT("/photos/{id}/hidden", {
+    params: { path: { id } },
+    body: { hidden },
+  });
+  if (!data) throw failed(response, error, "photo hiding");
+  return readPhotoList(data);
+}
+
 export async function reorderPhotos(order: string[]): Promise<PhotoList> {
   const { data, error, response } = await api.PUT("/photos/order", { body: { order } });
   if (!data) throw failed(response, error, "photo order");

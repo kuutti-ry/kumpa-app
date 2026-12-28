@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { PhotoId } from "./media.ts";
-import { CardPhoto, ProfileCard, PromptKey } from "./profile.ts";
+import { CardPhoto, ProfileCard } from "./profile.ts";
+import { PromptKey } from "./prompts.ts";
 
 // The anchored like (#463, ADR-077): a like, a fish too, may name the one part
 // of the card it is for. It is a reference to the card the queue built for

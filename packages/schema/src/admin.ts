@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AccountState } from "./account-state.ts";
 import { ModeratorRejectionReason, PhotoId, PhotoRejectionReason, PhotoState } from "./media.ts";
-import { BioPreset, PromptAnswer } from "./profile.ts";
+import { PromptAnswer } from "./profile.ts";
 import { ProfileFields } from "./profile-fields.ts";
 
 /**
@@ -160,6 +160,8 @@ export const AdminAccountPhoto = z
   .object({
     id: z.uuid(),
     state: z.enum(["pending", "queued", "approved", "rejected"]),
+    /** Approved, and kept back by its owner: nobody else sees it. */
+    hidden: z.boolean(),
     rejectionReason: z.string().max(40).nullable(),
     appealable: z.boolean(),
     uploadedAt: z.iso.datetime(),
@@ -224,8 +226,6 @@ export const AdminAccount = z
       .object({
         displayName: z.string(),
         bio: z.string().nullable(),
-        /** The canned bio line the person chose instead of their own words, as the card shows it. */
-        bioPreset: BioPreset.nullable(),
         prompts: z.array(PromptAnswer).max(10),
         /** The fields as the card shows them (cardFields): what other people see. */
         fields: ProfileFields,

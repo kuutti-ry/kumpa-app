@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { getCountries, getExampleNumber } from "libphonenumber-js/min";
 import examples from "libphonenumber-js/mobile/examples";
-import { codeOf, countries, readPhone, search, showPhone } from "./phone";
+import { codeOf, countries, readPhone, showPhone } from "./phone";
 
 // A number as a person types it, read under the code chosen (#511).
 
@@ -70,7 +70,7 @@ describe("the countries", () => {
   it("are named in the app's language, in its order, with their code and flag", () => {
     const fi = countries("fi");
     const sweden = fi.find((country) => country.region === "SE");
-    expect(sweden).toMatchObject({ name: "Ruotsi", english: "Sweden", code: "+46", flag: "🇸🇪" });
+    expect(sweden).toEqual({ region: "SE", name: "Ruotsi", code: "+46", flag: "🇸🇪" });
     const names = fi.map((country) => country.name);
     expect([...names].sort(new Intl.Collator("fi").compare)).toEqual(names);
   });
@@ -83,20 +83,9 @@ describe("the countries", () => {
     try {
       const sweden = countries("fi-x-stadi").find((country) => country.region === "SE");
       expect(sweden?.name).toBe("Ruotsi");
-      expect(names.mock.calls.map(([locales]) => locales)).toEqual([["fi"], ["en"]]);
+      expect(names.mock.calls.map(([locales]) => locales)).toEqual([["fi"]]);
     } finally {
       names.mockRestore();
     }
-  });
-
-  it("are found by name in either language, folding case and accents, or by code", () => {
-    const sv = countries("sv");
-    expect(search(sv, "aland").map((c) => c.region)).toContain("AX");
-    expect(search(sv, "SWEDEN").map((c) => c.region)).toEqual(["SE"]);
-    for (const code of ["46", "+46", "0046"]) {
-      expect(search(sv, code).map((c) => c.region)).toContain("SE");
-    }
-    expect(search(sv, "  ")).toHaveLength(sv.length);
-    expect(search(sv, "xyzzy")).toEqual([]);
   });
 });

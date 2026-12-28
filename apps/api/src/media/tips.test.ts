@@ -23,7 +23,12 @@ const photo = (labels: TipPhoto["labels"] = [], faces = 1): TipPhoto => ({
   faces,
 });
 
-const snapshot = (photos: TipPhoto[], inReview = 0) => ({ photos, inReview, thresholds });
+const snapshot = (photos: TipPhoto[], inReview = 0, hidden = 0) => ({
+  photos,
+  inReview,
+  hidden,
+  thresholds,
+});
 
 describe("the tips rule", () => {
   it.each([
@@ -38,6 +43,10 @@ describe("the tips rule", () => {
 
   it("does not ask for more photos while one is in review", () => {
     expect(tips(snapshot([photo(), photo()], 1))).toEqual([]);
+  });
+
+  it("does not ask for more photos of somebody who has just hidden one (the maintainer, 28/12/2026)", () => {
+    expect(tips(snapshot([photo(), photo()], 0, 1))).toEqual([]);
   });
 
   it("fires a label tip only when every approved photo fails that check", () => {
@@ -126,7 +135,7 @@ describe("the tips rule", () => {
     expect(tips(snapshot([photo(), photo(), photo()]))).toEqual([]);
   });
 
-  describe("the main photo's tips (#253)", () => {
+  describe("the first photo's tips (#253)", () => {
     const three = (main: TipPhoto) => [main, photo(), photo()];
 
     it.each([
@@ -135,7 +144,7 @@ describe("the tips rule", () => {
       ["Exposed Male Nipple", 90],
       ["Bare Back", 81],
       ["Partially Exposed Female Breast", 88],
-    ] as const)("tips on a main photo with %s at %d", (name, confidence) => {
+    ] as const)("tips on a first photo with %s at %d", (name, confidence) => {
       expect(tips(snapshot(three(photo([label(name, confidence)]))))).toEqual(["revealing"]);
     });
 
@@ -150,7 +159,7 @@ describe("the tips rule", () => {
       expect(tips(snapshot(three(kiss)))).toEqual([]);
     });
 
-    it("tips on a fish or fishing in the main photo, and not on a later one", () => {
+    it("tips on a fish or fishing in the first photo, and not on a later one", () => {
       expect(tips(snapshot(three(photo([label("Fish", 92)]))))).toEqual(["fish"]);
       expect(tips(snapshot(three(photo([label("Fishing", 85)]))))).toEqual(["fish"]);
       expect(tips(snapshot([photo(), photo([label("Fish", 99)]), photo()]))).toEqual([]);
@@ -179,7 +188,7 @@ describe("the tips rule", () => {
   describe("the fish the fish tip names (#253)", () => {
     const three = (main: TipPhoto) => [main, photo(), photo()];
 
-    it("names the species the check is surest of on the main photo, from the line up", () => {
+    it("names the species the check is surest of on the first photo, from the line up", () => {
       // What Rekognition said of the probe picture of a pike (12/10/2026).
       const pike = photo([
         label("Fish", 94),

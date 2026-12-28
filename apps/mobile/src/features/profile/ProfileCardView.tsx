@@ -28,15 +28,7 @@ import { cn } from "@/lib/utils";
 import { DECORATIVE, hitSlopFor, MINIMUM_TARGET, TOUCH_TARGET } from "@/theme/a11y";
 import { FIELD_ICONS, HOBBY_GROUP_ICONS } from "./fieldIcons";
 import { OptionGlyph, optionGlyph } from "./glyphs";
-import {
-  fieldLabelKey,
-  genderKey,
-  guildWords,
-  optionKey,
-  placeName,
-  presetKey,
-  promptKey,
-} from "./keys";
+import { fieldLabelKey, genderKey, guildWords, optionKey, placeName, promptKey } from "./keys";
 import { PROFILE_SECTIONS, type SectionItem, sectionTitleKey } from "./sections";
 
 /** The card's own accessibility action, by name; its label is the heard one. */
@@ -277,8 +269,7 @@ export function ProfileCardView({
     id: section.id,
     chips: heardAll(section.fields.flatMap(chipsOf)),
   })).filter((section) => section.chips.length > 0);
-  // What the person wrote wins over a ready line, an empty bio being none.
-  const bio = card.bio || (card.bioPreset ? t(presetKey(card.bioPreset)) : null);
+  const { bio } = card;
   const panel = "gap-2 rounded-[16px] border-2 border-solid border-stroke bg-card p-[14px]";
   /** The person's own words in the card's order: the first prompt, the bio, the other prompts. */
   const prompt = (answer: ProfileCard["prompts"][number]) => (

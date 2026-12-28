@@ -3,14 +3,11 @@ import {
   AGE_MAX,
   AGE_MIN,
   type AgeWindow,
-  type BioPreset,
   contactDetailsIn,
   type Gender,
-  GUILD_SCHOOLS,
   type HiddenField,
   PHOTOS_FOR_COMPLETENESS,
-  PROMPTS_MAX,
-  type ProfileFieldKey,
+  PROMPTS_FOR_COMPLETENESS,
   type ProfileFields,
   type PromptAnswer,
 } from "@kuutti/schema";
@@ -18,24 +15,24 @@ import { useEffect, useRef, useState } from "react";
 import { AppState, BackHandler, Platform, type ScrollView } from "react-native";
 import { CardNote } from "@/components/CardNote";
 import { StepFoot, StepFrame } from "@/components/step-frame";
-import { Text } from "@/components/ui/text";
 import { PickedPhotos } from "@/features/media";
 import {
   AgeWindowPicker,
-  answeredPrompts,
   BioEditor,
   CardLine,
   FieldEditor,
   fieldLabelKey,
   GenderChips,
+  type HomeAnswer,
+  HomeEditor,
   NameEditor,
-  PlacePicker,
-  PromptChoices,
-  PromptsEditor,
+  NeededNote,
+  promptsProgress,
   SeeksChips,
+  usePrompts,
+  withHeight,
 } from "@/features/profile";
 import { useT } from "@/lib/locale";
-import { writePreference } from "@/lib/preferences";
 import { useHapticTap } from "@/theme/haptics";
 import {
   forgetPhoto,
@@ -64,7 +61,6 @@ type Words = {
   fields: ProfileFields;
   hiddenFields: HiddenField[];
   bio: string | null;
-  bioPreset: BioPreset | null;
   prompts: PromptAnswer[];
 };
 
@@ -72,23 +68,29 @@ const wordsOf = (held: HeldAnswers | null): Words => ({
   fields: held?.fields ?? {},
   hiddenFields: held?.hiddenFields ?? [],
   bio: held?.bio ?? null,
-  bioPreset: held?.bioPreset ?? null,
   prompts: held?.prompts ?? [],
 });
+
+const homeOf = (held: HeldAnswers | null): HomeAnswer | null =>
+  held?.postalCode === undefined
+    ? null
+    : { postalCode: held.postalCode, showArea: held.showArea === true };
 
 /** Each screen's question, where it is not a field's own name. */
 const TITLES: Partial<Record<WalkStep, PlainMessageKey>> = {
   name: "onboarding.name.title",
   gender: "onboarding.gender.title",
   identityLabel: "onboarding.identityLabel.title",
+  height: "onboarding.height.title",
+  home: "onboarding.home.title",
+  education: "onboarding.about.education",
+  languages: "onboarding.languages.title",
   seeks: "onboarding.seeks.title",
   ages: "onboarding.age.title",
   intent: "onboarding.intent.title",
-  home: "onboarding.home.title",
   offer: "onboarding.offer.title",
   lifestyle: "onboarding.about.lifestyle",
   kids: "onboarding.about.kids",
-  education: "onboarding.about.education",
   work: "onboarding.about.work",
   photos: "onboarding.photos.title",
   prompts: "profile.section.prompts.title",
@@ -109,6 +111,7 @@ const EXPLAINS: Partial<Record<WalkStep, PlainMessageKey>> = {
   offer: "onboarding.offer.body",
   hobbies: "profile.section.hobbies.summary",
   photos: "onboarding.photos.explain",
+  prompts: "profile.prompts.explain",
 };
 
 /** What a card shows of an answer that is no field of the registry: those have a box to tick (`CardLine`). */
@@ -123,13 +126,13 @@ const NOTES: Partial<Record<WalkStep, "always" | "nobody" | "words">> = {
 };
 
 /**
- * Everything a newcomer answers before the bank, one screen at a time, in the
- * designers' order (#863, ADR-010 §23; the four questions of #681 before it):
- * the eight steps the app cannot be used without, two of which may be passed
- * (the relationship structure and the height); the offer to finish the
- * profile and, behind it, nine screens nobody has to answer; two photos; and
- * one's own words. None needs the server: the postal list is on the phone,
- * and the photos are checked and resized there. Each screen's answers are
+ * Everything a newcomer answers before the bank, one screen at a time (#863,
+ * ADR-010 §23; in the order of the maintainer's word of 28/12/2026): about
+ * oneself; whom one looks for; the offer to tell more and, behind it, seven
+ * screens nobody has to answer; then two photos, three of the hundred
+ * questions and, for whoever wants, a few words more. None needs the server:
+ * the postal list and what a card shows of a home are on the phone, and the
+ * photos are checked and resized there. Each screen's answers are
  * held on the phone as its button leaves it (`holdAnswers`), with the screen
  * to go on from, so an app the system ends loses nothing but the consent for
  * sensitive answers, which the terms ask again; nothing is sent, and the bank
@@ -162,17 +165,23 @@ export function Walk({
   const [seeks, setSeeks] = useState<Gender[]>(held?.seeks ?? []);
   const [consented, setConsented] = useState(held?.specialCategory !== undefined);
   const [ages, setAges] = useState<AgeWindow>(held?.ageWindow ?? { min: AGE_MIN, max: AGE_MAX });
-  const [draft, setDraft] = useState<Words>(() => wordsOf(held));
+  const [home, setHome] = useState(() => homeOf(held));
+  const [written, setDraft] = useState<Words>(() => wordsOf(held));
+  // What stands in the wheel's band is the answer, turned or not.
+  const draft = step === "height" ? { ...written, fields: withHeight(written.fields) } : written;
+  const update = (patch: Partial<Words>) => setDraft((now) => ({ ...now, ...patch }));
+  const prompts = usePrompts(draft.prompts, (next) => update({ prompts: next }));
   const [busy, setBusy] = useState(false);
-  /** The list of questions to add, a page of its own over the questions' step. */
-  const [choosing, setChoosing] = useState(false);
+  /** A photo is dragged to its place: the page under it stands still. */
+  const [dragging, setDragging] = useState(false);
   /** A text of this screen carries a way to reach the person: said, and the screen stays. */
   const [refused, setRefused] = useState(false);
   const way = { gender, skipped };
   const photos: HeldPhoto[] = held?.photos ?? [];
+  /** The list of questions stands over the cards of those picked: a page of its own. */
+  const picking = step === "prompts" && prompts.over;
 
   const back = () => {
-    if (choosing) return setChoosing(false);
     const before = stepBefore(step, way);
     setRefused(false);
     // What this screen changed and did not hold stays here: another screen's
@@ -215,7 +224,7 @@ export function Walk({
   const scroll = useRef<ScrollView>(null);
   useEffect(() => {
     scroll.current?.scrollTo({ y: 0, animated: false });
-  }, [step, choosing]);
+  }, [step, prompts.open, prompts.at]);
 
   /** Holds the answers with the screen to go on from, then goes there, unless they were started over from meanwhile. */
   const hold = async (
@@ -262,21 +271,16 @@ export function Walk({
 
   const fields = STEP_FIELDS[step] ?? [];
   const has = draft.fields as Record<string, unknown>;
-  // What a screen of several questions counts: its questions, not a switch, and a guild only once it is asked.
-  const counted = fields.filter(
-    (field: ProfileFieldKey) =>
-      field !== "hideFromField" &&
-      (field !== "guild" || GUILD_SCHOOLS.some((u) => draft.fields.university?.includes(u))),
-  );
+  // What a screen of several questions counts: its questions, not a switch.
+  const counted = fields.filter((field) => field !== "hideFromField");
   const answered = counted.filter((field) => has[field] !== undefined).length;
-  const counter = counterOf(step);
+  const counter = counterOf(step, skipped);
   const optional = OPTIONAL_STEPS.has(step);
   const title = TITLES[step];
   const explain = EXPLAINS[step];
   const [only] = fields;
   const alone = fields.length === 1 ? only : undefined;
   const noted = NOTES[step];
-  const update = (patch: Partial<typeof draft>) => setDraft((now) => ({ ...now, ...patch }));
   const specialVersion = bundledVersion("special_category");
 
   const setPhotos = async (next: HeldPhoto[]) => {
@@ -284,7 +288,7 @@ export function Walk({
     if (kept !== null) onHeld(kept);
   };
 
-  /** What the way on does on each screen, and what it waits for. A place goes on by being picked. */
+  /** What the way on does on each screen, and what it waits for. */
   const ways: Partial<Record<WalkStep, { ready?: boolean; go: () => void }>> = {
     name: {
       ready: name.trim().length > 0,
@@ -312,31 +316,39 @@ export function Walk({
         ),
     },
     ages: { go: () => void hold({ ageWindow: ages }, after) },
+    height: {
+      go: () => {
+        setDraft(draft);
+        void hold(answers(draft.fields), after);
+      },
+    },
+    home: {
+      ready: home !== null,
+      go: () =>
+        void hold(
+          { postalCode: home?.postalCode, showArea: home?.showArea ? true : undefined },
+          after,
+        ),
+    },
     photos: {
       ready: photos.length >= PHOTOS_FOR_COMPLETENESS,
       go: () => void hold({}, after),
     },
     prompts: {
+      ready: promptsProgress(draft.prompts).answered >= PROMPTS_FOR_COMPLETENESS,
       go: () => {
         // A question without an answer is no answer: it stays on the screen and is not held.
-        const prompts = draft.prompts
+        const written = draft.prompts
           .map((prompt) => ({ ...prompt, answer: prompt.answer.trim() }))
           .filter((prompt) => prompt.answer.length > 0);
-        if (refusedText(...prompts.map((prompt) => prompt.answer))) return;
-        void hold({ prompts: prompts.length > 0 ? prompts : undefined }, after);
+        if (refusedText(...written.map((prompt) => prompt.answer))) return;
+        void hold({ prompts: written }, after);
       },
     },
     bio: {
       go: () => {
         const bio = draft.bio?.trim() ?? "";
-        if (refusedText(bio)) return;
-        void hold(
-          {
-            bio: bio.length > 0 ? bio : undefined,
-            bioPreset: bio.length > 0 ? undefined : (draft.bioPreset ?? undefined),
-          },
-          after,
-        );
+        if (!refusedText(bio)) void hold({ bio: bio.length > 0 ? bio : undefined }, after);
       },
     },
   };
@@ -344,18 +356,15 @@ export function Walk({
     ways[step] ??
     (fields.length > 0
       ? {
-          // What one is here for is a hard filter: the one of these the walk does not go on without.
-          ready: step !== "intent" || draft.fields.intent !== undefined,
+          // A card waits for these three (#863), so their screens do; the rest may be left empty.
+          ready: optional || only === undefined || has[only] !== undefined,
           go: () => {
             if (!refusedText(draft.fields.occupationTitle)) void hold(answers(), after);
           },
         }
       : undefined);
-  const offered = (passed: boolean) => () => {
-    // The offer is made once a phone (#681): whoever met it here is not asked again after the bank.
-    void writePreference("profileOffered", "true");
+  const offered = (passed: boolean) => () =>
     void hold({}, stepAfter(step, { gender, skipped: passed }), passed);
-  };
   const foot =
     step === "offer" ? (
       <StepFoot
@@ -366,17 +375,15 @@ export function Walk({
       wayOn && (
         <StepFoot
           onward={{
-            // "Save and continue" where a question can be passed, but for the eight first steps, which read alike.
-            label: t(
-              optional && counter?.kind !== "step" ? "profile.later.next" : "onboarding.continue",
-            ),
+            label: t("onboarding.continue"),
             disabled: busy || wayOn.ready === false,
             onPress: wayOn.go,
           }}
           answered={
             step === "prompts"
-              ? { answered: answeredPrompts(draft.prompts), total: PROMPTS_MAX }
-              : optional && counted.length > 0
+              ? { ...promptsProgress(draft.prompts), needed: true }
+              : // One question's answer is in sight: a count of it says nothing (the maintainer, 28/12/2026).
+                optional && counted.length > 1
                 ? { answered, total: counted.length }
                 : undefined
           }
@@ -384,20 +391,15 @@ export function Walk({
       )
     );
 
-  if (choosing) {
+  if (picking) {
     return (
       <StepFrame
         scroll={scroll}
-        back={{ label: t("signIn.stage.back"), onPress: back }}
-        title={t("profile.prompts.pick")}
+        back={{ label: t("signIn.stage.back"), onPress: prompts.close }}
+        corner={prompts.corner}
+        title={prompts.title}
       >
-        <PromptChoices
-          draft={draft}
-          onPick={(key) => {
-            setDraft({ ...draft, prompts: [...draft.prompts, { key, answer: "" }] });
-            setChoosing(false);
-          }}
-        />
+        {prompts.choices}
       </StepFrame>
     );
   }
@@ -422,17 +424,21 @@ export function Walk({
             ? { label: t("profile.later.skip"), disabled: busy, onPress: later }
             : undefined
       }
+      corner={step === "prompts" && prompts.open ? prompts.corner : undefined}
       title={t(title ?? fieldLabelKey(only ?? "intent"))}
       explain={explain && t(explain)}
       refusal={refused ? t("profile.error.text_contact_details") : null}
       note={
         alone ? (
           <CardLine field={alone} draft={draft} update={update} />
+        ) : step === "education" ? (
+          <NeededNote />
         ) : (
           noted && <CardNote kind={noted} />
         )
       }
       foot={foot}
+      scrollEnabled={!dragging}
     >
       {step === "name" && <NameEditor value={name} onChange={setName} />}
 
@@ -458,9 +464,7 @@ export function Walk({
 
       {step === "ages" && <AgeWindowPicker ages={ages} onChange={setAges} />}
 
-      {step === "home" && (
-        <PlacePicker busy={busy} onPick={(postalCode) => void hold({ postalCode }, after)} />
-      )}
+      {step === "home" && <HomeEditor home={home} busy={busy} onChange={setHome} />}
 
       {fields.map((field) => (
         <FieldEditor
@@ -468,48 +472,42 @@ export function Walk({
           field={field}
           draft={draft}
           update={update}
-          // The languages' card is named, as the wireframe has it: the step's title asks more than its name says.
-          untitled={field === alone && field !== "languages"}
+          untitled={field === alone}
           lineApart={field === alone}
+          // Starred where the others on its page are not: the way on waits for it alone.
+          needed={step === "education" && field === only}
         />
       ))}
 
       {step === "photos" && (
-        <>
-          <PickedPhotos
-            photos={photos}
-            max={HELD_PHOTOS_MAX}
-            busy={busy}
-            onAdd={async (picked) => {
-              const kept: HeldPhoto[] = [];
-              for (const photo of picked) {
-                try {
-                  kept.push(await keepPhoto(photo));
-                } catch {
-                  // A picture the phone could not keep is not on the list: the count
-                  // under it says so, and Add a photo takes another.
-                }
+        <PickedPhotos
+          photos={photos}
+          max={HELD_PHOTOS_MAX}
+          busy={busy}
+          onDragging={setDragging}
+          onAdd={async (picked) => {
+            const kept: HeldPhoto[] = [];
+            for (const photo of picked) {
+              try {
+                kept.push(await keepPhoto(photo));
+              } catch {
+                // A picture the phone could not keep is not on the list: the count
+                // under it says so, and Add a photo takes another.
               }
-              if (live.current) await setPhotos([...photos, ...kept]);
-              else for (const photo of kept) forgetPhoto(photo);
-            }}
-            onRemove={(index) => {
-              const gone = photos[index];
-              if (gone) forgetPhoto(gone);
-              void setPhotos(photos.filter((_, at) => at !== index));
-            }}
-            onMakeMain={(index) => {
-              const first = photos[index];
-              if (first) void setPhotos([first, ...photos.filter((_, at) => at !== index)]);
-            }}
-          />
-          <Text variant="muted">{t("onboarding.photos.checked")}</Text>
-        </>
+            }
+            if (live.current) await setPhotos([...photos, ...kept]);
+            else for (const photo of kept) forgetPhoto(photo);
+          }}
+          onRemove={(index) => {
+            const gone = photos[index];
+            if (gone) forgetPhoto(gone);
+            void setPhotos(photos.filter((_, at) => at !== index));
+          }}
+          onOrder={(ordered) => void setPhotos(ordered)}
+        />
       )}
 
-      {step === "prompts" && (
-        <PromptsEditor onAdd={() => setChoosing(true)} draft={draft} update={update} />
-      )}
+      {step === "prompts" && (prompts.open ? prompts.choices : prompts.cards)}
 
       {step === "bio" && <BioEditor untitled draft={draft} update={update} />}
     </StepFrame>

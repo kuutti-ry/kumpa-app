@@ -11,7 +11,7 @@ name: Links to the card, photos and conversations cannot restore data after logo
     timeout: 15000
 - openLink: fi.kumpa://photos
 - extendedWaitUntil:
-    visible: "Main photo|Pääkuva|Huvudfoto"
+    visible: "Open photo 1|Avaa kuva 1|Öppna foto 1"
     timeout: 15000
 - openLink: fi.kumpa://chats
 - extendedWaitUntil:
@@ -38,7 +38,6 @@ name: Links to the card, photos and conversations cannot restore data after logo
 - extendedWaitUntil:
     visible: "That didn’t work\\. Try again\\.|Se ei onnistunut\\. Yritä uudelleen\\.|Det gick inte\\. Försök igen\\."
     timeout: 15000
-- assertNotVisible: "Main photo|Pääkuva|Huvudfoto"
 - assertNotVisible: "Open photo \\d+|Avaa kuva \\d+|Öppna foto \\d+"
 
 # attack: signed-out-conversations.

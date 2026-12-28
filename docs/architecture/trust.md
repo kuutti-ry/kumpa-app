@@ -16,7 +16,7 @@ infra/bootstrap/mail-feedback.tf
 apps/api/src/notifications/push.ts
 apps/api/src/notifications/tokens.ts
 apps/api/src/pond/home.ts
-apps/api/src/pond/places.ts
+packages/schema/src/places.ts
 apps/api/src/lib/ssm.ts
 apps/api/src/lib/cors.ts
 apps/api/src/lib/sentry.ts
@@ -208,7 +208,7 @@ flowchart TB
 - Photos: [apps/api/src/media](../../apps/api/src/media/README.md), [infra/modules/media/main.tf](../../infra/modules/media/main.tf)
 - Logs and errors: [lib/logger.ts](../../apps/api/src/lib/logger.ts), [lib/sentry.ts](../../apps/api/src/lib/sentry.ts), [src/test/pii-in-logs.test.ts](../../apps/api/src/test/pii-in-logs.test.ts)
 - The schema's words: [scripts/check-schema-words.ts](../../scripts/check-schema-words.ts); the tables in [packages/db/src/schema/identity.ts](../../packages/db/src/schema/identity.ts)
-- The home: [apps/api/src/pond/home.ts](../../apps/api/src/pond/home.ts), [apps/api/src/pond/places.ts](../../apps/api/src/pond/places.ts)
+- The home: [apps/api/src/pond/home.ts](../../apps/api/src/pond/home.ts), [packages/schema/src/places.ts](../../packages/schema/src/places.ts)
 - The checklist: [docs/security-checklist.md](../security-checklist.md); the Telia side: [docs/vendors/telia.md](../vendors/telia.md)
 - ADRs: [ADR-001](../adr/001-infrastructure-as-code.md), [ADR-005](../adr/005-media-pipeline-and-delivery.md), [ADR-006](../adr/006-photo-moderation.md), [ADR-008](../adr/008-exposure-budget-and-client-address.md), [ADR-014](../adr/014-demo-mode.md) §1, [ADR-017](../adr/017-tunnistus-oidc-package.md), [ADR-025](../adr/025-admin-host.md), [ADR-027](../adr/027-sign-in-code-bound-to-the-device.md), [ADR-056](../adr/056-attestation-later-no-screenshot-notice.md), [ADR-059](../adr/059-refresh-token-carries-its-session.md), [ADR-061](../adr/061-one-home-no-ponds.md), [ADR-070](../adr/070-no-pull-request-previews.md) (no pull-request previews), [ADR-072](../adr/072-two-names-then-kumpa-alone.md) (two names, then `kumpa.fi` alone), [ADR-084](../adr/084-mail-suppression-and-inactivity.md) (mail suppression and the opt-in reminder)
 - Mail in [lib/mail.ts](../../apps/api/src/lib/mail.ts), [notifications](../../apps/api/src/notifications/) and [lib/mail-feedback.ts](../../apps/api/src/lib/mail-feedback.ts), with [bootstrap routing](../../infra/bootstrap/mail-feedback.tf) and [feedback alarms](../../infra/modules/observability/mail.tf)

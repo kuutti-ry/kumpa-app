@@ -9,6 +9,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
+import { RevealProvider, useReveal } from "@/lib/reveal";
 import { useHapticTap } from "@/theme/haptics";
 import { ConfirmLeaveDialog, useConfirmLeave } from "../ConfirmLeave";
 import { profileErrorText } from "../errorText";
@@ -81,7 +82,7 @@ export function laterProgress(fields: Record<string, unknown>): {
 /**
  * The optional fields, one per screen, in the field sheet's order (#148,
  * TD-16): asked after onboarding, each with "Ask me
- * later", which writes nothing, and "Save and continue", which saves the
+ * later", which writes nothing, and "Continue", which saves the
  * whole document and moves on. The article 9 fields carry no note on their
  * consent: Settings is the one place for it (#239). The last screen leads to
  * the optional e-mail, which is the account's. Opened for one answer (`once`,
@@ -122,6 +123,7 @@ export function LaterFieldScreen({ field, once = false }: { field: string; once?
       here.current = false;
     };
   }, []);
+  const { scrollProps, reveal } = useReveal();
   if (index < 0 || !key) return null;
 
   if (profile.status === "loading") {
@@ -154,50 +156,55 @@ export function LaterFieldScreen({ field, once = false }: { field: string; once?
         backLabel={t(once ? "profile.later.backOnce" : "profile.later.back")}
         onBack={() => (once ? router.back() : router.dismissTo("/profile"))}
       />
-      <KeyboardScrollView contentContainerClassName="gap-[14px] px-[20px] pb-[24px] pt-[14px]">
-        <Text variant="muted" accessibilityLiveRegion="polite">
-          {t("profile.later.progress", progress)}
-        </Text>
-        {/* Decided from the stored document, not the draft: from the draft the
+      <RevealProvider value={reveal}>
+        <KeyboardScrollView
+          {...scrollProps}
+          contentContainerClassName="gap-[14px] px-[20px] pb-[24px] pt-[14px]"
+        >
+          <Text variant="muted" accessibilityLiveRegion="polite">
+            {t("profile.later.progress", progress)}
+          </Text>
+          {/* Decided from the stored document, not the draft: from the draft the
             line left on the first choice and the buttons jumped (10/10/2026). */}
-        {(index === 0 || key === nextUnanswered(saved.fields, -1)) && (
-          <Text>{t("profile.later.explain")}</Text>
-        )}
+          {(index === 0 || key === nextUnanswered(saved.fields, -1)) && (
+            <Text>{t("profile.later.explain")}</Text>
+          )}
 
-        {laterFieldsShown(saved.fields, key, once).map((shown) => (
-          <FieldEditor key={shown} field={shown} draft={draft} update={update} />
-        ))}
+          {laterFieldsShown(saved.fields, key, once).map((shown) => (
+            <FieldEditor key={shown} field={shown} draft={draft} update={update} />
+          ))}
 
-        {profile.notice?.kind === "error" && (
-          <Text accessibilityLiveRegion="assertive">{profileErrorText(profile.notice, t)}</Text>
-        )}
-        <Button
-          disabled={profile.saving}
-          onPress={() => {
-            tap();
-            // The buttons go read-only for that breath: heard, not drawn (#581).
-            sayAloud(t("profile.saving"));
-            void profile.save().then((refusal) => {
-              if (!refusal && here.current) moveOn();
-            });
-          }}
-        >
-          {t("profile.later.next")}
-        </Button>
-        <Button
-          variant="outline"
-          disabled={profile.saving}
-          onPress={() => {
-            tap();
-            // Writes nothing and keeps nothing: the answer goes back to what is
-            // saved, so a question passed over has nothing for a later pop to ask about.
-            update(saved);
-            moveOn();
-          }}
-        >
-          {t("profile.later.skip")}
-        </Button>
-      </KeyboardScrollView>
+          {profile.notice?.kind === "error" && (
+            <Text accessibilityLiveRegion="assertive">{profileErrorText(profile.notice, t)}</Text>
+          )}
+          <Button
+            disabled={profile.saving}
+            onPress={() => {
+              tap();
+              // The buttons go read-only for that breath: heard, not drawn (#581).
+              sayAloud(t("profile.saving"));
+              void profile.save().then((refusal) => {
+                if (!refusal && here.current) moveOn();
+              });
+            }}
+          >
+            {t("onboarding.continue")}
+          </Button>
+          <Button
+            variant="outline"
+            disabled={profile.saving}
+            onPress={() => {
+              tap();
+              // Writes nothing and keeps nothing: the answer goes back to what is
+              // saved, so a question passed over has nothing for a later pop to ask about.
+              update(saved);
+              moveOn();
+            }}
+          >
+            {t("profile.later.skip")}
+          </Button>
+        </KeyboardScrollView>
+      </RevealProvider>
       <ConfirmLeaveDialog {...leaving} />
     </SafeAreaView>
   );

@@ -45,7 +45,6 @@ const page = (extra: Record<string, unknown> = {}) => ({
   profile: {
     displayName: "Aino",
     bio: "Likes long walks.",
-    bioPreset: null,
     prompts: [{ key: "sunday", answer: "A sauna and a book." }],
     fields: { languages: ["fi", "en"], height: 172, smoking: "never" },
   },
@@ -56,6 +55,7 @@ const page = (extra: Record<string, unknown> = {}) => ({
       rejectionReason: null,
       appealable: false,
       uploadedAt: UPLOADED,
+      hidden: false,
     },
     {
       id: photoId(2),
@@ -63,6 +63,7 @@ const page = (extra: Record<string, unknown> = {}) => ({
       rejectionReason: "no_person",
       appealable: true,
       uploadedAt: UPLOADED,
+      hidden: false,
     },
   ],
   feedback: [
@@ -451,7 +452,7 @@ describe("a person's page", () => {
         page({
           age: null,
           gender: null,
-          profile: { displayName: "Aino", bio: null, bioPreset: null, prompts: [], fields: {} },
+          profile: { displayName: "Aino", bio: null, prompts: [], fields: {} },
         }),
       ),
       sanctionsOf([]),
@@ -460,26 +461,6 @@ describe("a person's page", () => {
     expect(await screen.findByText("Aino")).toBeInTheDocument();
     for (const term of ["Age", "Gender", "Bio"]) expect(termValue(term)).toBe("–");
     expect(screen.queryByText("sunday")).toBeNull();
-  });
-
-  it("says a ready bio line where the person chose one instead of their words", async () => {
-    fetchMock([
-      pageOf(
-        page({
-          profile: {
-            displayName: "Aino",
-            bio: null,
-            bioPreset: "photos_speak",
-            prompts: [],
-            fields: {},
-          },
-        }),
-      ),
-      sanctionsOf([]),
-    ]);
-    show();
-    expect(await screen.findByText("Aino")).toBeInTheDocument();
-    expect(termValue("Bio")).toBe("A ready line: photos_speak");
   });
 
   it("says the sanctions could not be loaded and keeps the rest of the page, whether their route fails or cannot be reached", async () => {
@@ -703,6 +684,7 @@ describe("taking a photo down on a person's page", () => {
     rejectionReason,
     appealable: false,
     uploadedAt: UPLOADED,
+    hidden: false,
   });
   const decisions = (calls: Request[]) => asked(calls).filter((call) => call.startsWith("POST "));
 
@@ -744,9 +726,26 @@ describe("taking a photo down on a person's page", () => {
     show();
     const step = await openStep();
     const words =
-      "This leaves them fewer than 2 approved photos: until another is approved, nobody is shown their card and they read no queue.";
+      "This leaves them fewer than 2 approved photos others can see: until there is another, nobody is shown their card and they read no queue.";
     if (says) expect(step).toHaveTextContent(words);
     else expect(step).not.toHaveTextContent("fewer than");
+  });
+
+  it("says which photo its owner keeps back, and counts it for nothing", async () => {
+    const kept = { ...photo(1, "approved"), hidden: true };
+    fetchMock([
+      pageOf(page({ photos: [kept, photo(2, "approved"), photo(3, "approved")] })),
+      sanctionsOf([]),
+    ]);
+    show();
+    const [first, second] = await screen.findAllByRole("button", { name: "Take down…" });
+    expect(first).toHaveAccessibleDescription(`approved · hidden by its owner · ${when(UPLOADED)}`);
+    expect(second).toHaveAccessibleDescription(`approved · ${when(UPLOADED)}`);
+    // Three approved and two in sight: the hidden one's going changes nothing for others,
+    // either of the two leaves one.
+    expect(await openStep(0)).not.toHaveTextContent("fewer than");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await openStep(1)).toHaveTextContent("fewer than 2 approved photos others can see");
   });
 
   it.each(["pending", "queued", "rejected"])("is not offered beside a %s photo", async (state) => {

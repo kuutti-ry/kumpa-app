@@ -83,7 +83,7 @@ describe("the profile client", () => {
   });
 
   it("saves what the screen makes of the document stored when the save goes, and answers what the API stored (#238)", async () => {
-    const update = { displayName: "Aino", bio: null, bioPreset: null, fields: {}, prompts: [] };
+    const update = { displayName: "Aino", bio: null, fields: {}, prompts: [] };
     const stored = {
       profile: {
         ...update,
@@ -349,7 +349,6 @@ describe("the profile client", () => {
       ],
       fields: {},
       bio: null,
-      bioPreset: null,
       prompts: [],
       shared: { hobbies: [], languages: [], university: [], guild: [] },
     };
@@ -461,7 +460,7 @@ describe("the profile client", () => {
 });
 
 describe("the profile client: a save on its way (#238)", () => {
-  const update = { displayName: "Aino", bio: null, bioPreset: null, fields: {}, prompts: [] };
+  const update = { displayName: "Aino", bio: null, fields: {}, prompts: [] };
   /** A fetch that answers only when the test says, so the order of the requests shows. */
   function holding() {
     const waiting: Array<{ request: Request; answer: (response: Response) => void }> = [];

@@ -14,11 +14,14 @@ import {
   writePopulation,
 } from "@kuutti/db/demo";
 import {
-  BIO_MIN_FOR_COMPLETENESS,
   contactDetailsIn,
+  FIELDS_FOR_COMPLETENESS,
+  fieldAnswered,
+  PROMPTS_FOR_COMPLETENESS,
   PreferencesUpdate,
   ProfileUpdate,
 } from "@kuutti/schema";
+import { keptPlace, pointOf } from "@kuutti/schema/places";
 import { it } from "vitest";
 import { CURRENT_CONSENT_VERSIONS, hmacKeyFromHex } from "../../src/identity/index.ts";
 import { subjectsAmong } from "../../src/jobs/pool.ts";
@@ -26,7 +29,6 @@ import { fillQueue } from "../../src/jobs/queue-builder.ts";
 import { starredPeople } from "../../src/jobs/stars.ts";
 import { finnishDay } from "../../src/lib/finnish-day.ts";
 import { inEachOthersPool, type PoolPerson } from "../../src/matching/index.ts";
-import { keptPlace, pointOf } from "../../src/pond/index.ts";
 import { ageInYears, SPECIAL_CATEGORY_CONSENT_VERSION } from "../../src/profile/index.ts";
 import { captureLogger, describe, expect, test } from "../../src/test/harness.ts";
 import { giveCastStories } from "./histories.ts";
@@ -152,8 +154,14 @@ describe("the cast", () => {
       expect(() => PreferencesUpdate.parse(person.preferences), person.label).not.toThrow();
       const { specialCategoryConsentedAt: _, ...update } = person.profile ?? {};
       expect(() => ProfileUpdate.parse(update), person.label).not.toThrow();
-      expect(person.profile?.bio?.length ?? 0, person.label).toBeGreaterThanOrEqual(
-        BIO_MIN_FOR_COMPLETENESS,
+      expect(person.profile?.bio, person.label).toBeTruthy();
+      for (const key of FIELDS_FOR_COMPLETENESS) {
+        expect(fieldAnswered(person.profile?.fields ?? {}, key), `${person.label}: ${key}`).toBe(
+          true,
+        );
+      }
+      expect(person.profile?.prompts.length, person.label).toBeGreaterThanOrEqual(
+        PROMPTS_FOR_COMPLETENESS,
       );
       // The texts the profile's route holds to the plain-text rule: the cast is
       // written past the route, so the rule is asked here.

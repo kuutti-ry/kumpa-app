@@ -8,8 +8,8 @@
 # Siiri (99) is a newcomer who says she has an account, so the phone brings no
 # answers; the flow stops at the photos, so one run per `pnpm demo:reset`.
 # After the bank she reads Identity verified, and her questions come in the
-# phone's order (#863, ADR-010 §23): the name, the gender, whom she seeks, the
-# ages, what she is here for, then the home.
+# phone's order (#863, ADR-010 §23): the name, the gender, the height, the home,
+# the education, the languages, whom she seeks, the ages, what she is here for.
 appId: fi.kumpa
 name: At 99 the age window starts at 94 to 99 and neither end can leave the bounds
 ---
@@ -35,16 +35,47 @@ name: At 99 the age window starts at 94 to 99 and neither end can leave the boun
 - tapOn: "What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?"
 - tapOn: "Continue|Jatka|Fortsätt"
 
-# A woman goes straight on to whom she seeks: no label step.
+# A woman goes straight on to her height: no label step.
 - extendedWaitUntil:
     visible: "How do you describe yourself\\?|Miten kuvailet itseäsi\\?|Hur beskriver du dig själv\\?"
     timeout: 15000
 - tapOn: "Woman|Nainen|Kvinna"
 - tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
-    visible: "Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?"
+    visible: "How tall are you\\?|Kuinka pitkä olet\\?|Hur lång är du\\?"
     timeout: 15000
 - assertNotVisible: "Would you like to describe your gender in more detail\\?|Haluatko kuvailla sukupuoltasi tarkemmin\\?|Vill du beskriva din könsidentitet med ett ord\\?"
+- tapOn: "Continue|Jatka|Fortsätt"
+# The home. Koli has 271 people, under what is kept, so the card can only say
+# the town: with nothing to choose, the screen says what it will, and no line
+# says why (#581).
+- extendedWaitUntil:
+    visible: "Where do you live\\?|Missä asut\\?|Var bor du\\?"
+    timeout: 15000
+- tapOn:
+    below: "Postal code|Postinumero|Postnummer"
+- inputText: "83960"
+- tapOn: "Where do you live\\?|Missä asut\\?|Var bor du\\?"
+- extendedWaitUntil:
+    visible: "On your card: Joensuu|Kortillasi: Joensuu|På ditt kort: Joensuu"
+    timeout: 15000
+- assertNotVisible: "What should your card show\\?|Mitä haluat näyttää kortillasi\\?|Vad ska ditt kort visa\\?"
+- assertNotVisible: "Your card shows the nearest town\\.|Korttisi näyttää lähimmän kaupungin\\.|Ditt kort visar närmaste stad\\."
+- tapOn: "Continue|Jatka|Fortsätt"
+# The education and the languages, which a card needs.
+- extendedWaitUntil:
+    visible: "Education|Koulutus|Utbildning"
+    timeout: 15000
+- tapOn: "Comprehensive school|Peruskoulu|Grundskola"
+- tapOn: "Continue|Jatka|Fortsätt"
+- extendedWaitUntil:
+    visible: "Which languages do you speak\\?|Mitä kieliä puhut\\?|Vilka språk talar du\\?"
+    timeout: 15000
+- tapOn: "Finnish|Suomi|Finska"
+- tapOn: "Continue|Jatka|Fortsätt"
+- extendedWaitUntil:
+    visible: "Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?"
+    timeout: 15000
 - tapOn: "Men|Miehiä|Män"
 - scrollUntilVisible:
     element: "I agree to Kuutti ry processing these sensitive answers|Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja|Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna"
@@ -116,25 +147,8 @@ name: At 99 the age window starts at 94 to 99 and neither end can leave the boun
     centerElement: true
     timeout: 60000
 - tapOn: "Continue|Jatka|Fortsätt"
-# The home last. Koli has 271 people, under what is kept, so the card can only
-# say the town: with no question to ask, what it says takes the question's
-# place as the step's heading, and no line says why (#581).
-- extendedWaitUntil:
-    visible: "Where do you live\\?|Missä asut\\?|Var bor du\\?"
-    timeout: 15000
-- tapOn:
-    below: "Postal code|Postinumero|Postnummer"
-- inputText: "83960"
-- tapOn: "Where do you live\\?|Missä asut\\?|Var bor du\\?"
-- tapOn: ".*Koli.*"
-- extendedWaitUntil:
-    visible: "On your card: Joensuu|Kortillasi: Joensuu|På ditt kort: Joensuu"
-    timeout: 15000
-- assertNotVisible: "What should your card show\\?|Mitä haluat näyttää kortillasi\\?|Vad ska ditt kort visa\\?"
-- assertNotVisible: "Your card shows the nearest town\\.|Korttisi näyttää lähimmän kaupungin\\.|Ditt kort visar närmaste stad\\."
-- tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
     visible: "Two photos of you|Kaksi kuvaa sinusta|Två bilder på dig"
     timeout: 15000
 # No step number after the bank (#681).
-- assertNotVisible: "Step \\d+ of \\d+|Vaihe \\d+ / \\d+|Steg \\d+ av \\d+"
+- assertNotVisible: "Photos and words \\d of \\d|Kuvat ja sanat \\d / \\d|Foton och ord \\d av \\d"

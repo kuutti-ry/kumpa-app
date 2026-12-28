@@ -7,6 +7,7 @@ const ERROR_TEXT: ReadonlyMap<string, PlainMessageKey> = new Map([
   ["text_contact_details", "profile.error.text_contact_details"],
   ["consent_required", "errors.special_category_locked"],
   ["filter_unanswered", "profile.dealBreakers.gated"],
+  ["prompts_too_few", "errors.prompts_too_few"],
 ]);
 
 /**

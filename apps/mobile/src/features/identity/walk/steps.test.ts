@@ -1,5 +1,6 @@
 import type { HeldAnswers } from "../held-answers";
 import {
+  answeredAll,
   counterOf,
   OPTIONAL_STEPS,
   STEP_FIELDS,
@@ -11,45 +12,34 @@ import {
   walkDone,
 } from "./steps";
 
-const NINE = [
-  "religion",
-  "politics",
-  "lifestyle",
-  "kids",
-  "education",
-  "work",
-  "languages",
-  "hobbies",
-  "zodiac",
-] as const;
-/** The designers' order (#863, ADR-010 §23), written out: the screens' own list is not read here. */
-const FIRST = [
-  "name",
-  "gender",
-  "seeks",
-  "ages",
-  "intent",
-  "monogamy",
-  "height",
-  "home",
-  "offer",
-] as const;
-const WHOLE: WalkStep[] = [...FIRST, ...NINE, "photos", "prompts", "bio"];
-const SKIPPED: WalkStep[] = [...FIRST, "photos"];
+// The order of the walk before the bank (the maintainer, 28/12/2026), written
+// out: the screens' own list is not read here.
+const ABOUT = ["name", "gender", "height", "home", "education", "languages"] as const;
+const SEEK = ["seeks", "ages", "intent", "monogamy"] as const;
+const MORE = ["religion", "politics", "lifestyle", "kids", "work", "hobbies", "zodiac"] as const;
+const WHOLE: WalkStep[] = [...ABOUT, ...SEEK, "offer", ...MORE, "photos", "prompts", "bio"];
+const SKIPPED: WalkStep[] = [...ABOUT, ...SEEK, "offer", "photos", "prompts"];
 const withLabel = (steps: WalkStep[]): WalkStep[] =>
   steps.flatMap((step) => (step === "gender" ? [step, "identityLabel" as const] : [step]));
 
 const NOW = 0;
 const photo = { uri: "file:///x.jpg", width: 1, height: 1, mimeType: "image/jpeg" };
+const words = (["sunday", "teach_me", "forest"] as const).map((key) => ({ key, answer: "x" }));
 const HELD: HeldAnswers = {
   name: "Aino",
   gender: "woman",
+  postalCode: "00530",
   seeks: ["man"],
   ageWindow: { min: 18, max: 99 },
-  fields: { intent: "casual" },
-  postalCode: "00530",
+  fields: { height: 170, education: "kandi", languages: ["fi"], intent: "casual" },
   photos: [photo, photo],
+  prompts: words,
   at: NOW,
+};
+/** Everything held but one of the profile's answers. */
+const lacking = (key: "height" | "education" | "languages" | "intent"): Partial<HeldAnswers> => {
+  const { [key]: _gone, ...fields } = HELD.fields ?? {};
+  return { fields };
 };
 
 describe("the walk's order (#863)", () => {
@@ -62,7 +52,7 @@ describe("the walk's order (#863)", () => {
       { gender: "non_binary", skipped: false },
     ],
     [
-      "the photos right after Not now, and nothing after them",
+      "the photos and the questions right after Not now, and nothing after them",
       SKIPPED,
       { gender: "man", skipped: true },
     ],
@@ -86,17 +76,21 @@ describe("the walk's order (#863)", () => {
     expect(stepAfter("politics", { gender: "man", skipped: true })).toBe("photos");
   });
 
-  it("lets a person pass every screen but those the app cannot be used without", () => {
+  it("lets a person pass every screen but those a card is not shown without", () => {
     expect(withLabel(WHOLE).filter((step) => !OPTIONAL_STEPS.has(step))).toEqual([
       "name",
       "gender",
       "identityLabel",
+      "height",
+      "home",
+      "education",
+      "languages",
       "seeks",
       "ages",
       "intent",
-      "home",
       "offer",
       "photos",
+      "prompts",
     ]);
   });
 
@@ -106,21 +100,49 @@ describe("the walk's order (#863)", () => {
   });
 });
 
-describe("where a walk picks up again", () => {
-  it.each<[string, Partial<HeldAnswers>, WalkStep]>([
-    ["the name with a blank one", { name: "  " }, "name"],
-    ["the name", { name: undefined }, "name"],
-    ["the gender", { gender: undefined }, "gender"],
-    ["whom one seeks", { seeks: undefined }, "seeks"],
-    ["the ages", { ageWindow: undefined }, "ages"],
-    ["what one is here for", { fields: { height: 170 } }, "intent"],
-    ["what one is here for with none of the profile's answers", { fields: undefined }, "intent"],
-    ["the home", { postalCode: undefined }, "home"],
-  ])("is at %s when that is the first missing, wherever it stood after", (_, missing, step) => {
-    expect(startOf({ ...HELD, ...missing })).toBe(step);
-    expect(startOf({ ...HELD, ...missing, step: "bio" })).toBe(step);
-    expect(startOf({ ...HELD, ...missing, step: "no-such-screen" })).toBe(step);
+/** Each thing a card is not shown without, in the order it is asked, and an answer that is none. */
+const MISSING: [string, Partial<HeldAnswers>, WalkStep][] = [
+  ["the name with a blank one", { name: "  " }, "name"],
+  ["the name", { name: undefined }, "name"],
+  ["the gender", { gender: undefined }, "gender"],
+  ["the height", lacking("height"), "height"],
+  ["the height with none of the profile's answers", { fields: undefined }, "height"],
+  ["the home", { postalCode: undefined }, "home"],
+  ["the education", lacking("education"), "education"],
+  ["the languages", lacking("languages"), "languages"],
+  ["whom one seeks", { seeks: undefined }, "seeks"],
+  ["the ages", { ageWindow: undefined }, "ages"],
+  ["what one is here for", lacking("intent"), "intent"],
+  ["the photos with one of two", { photos: [photo] }, "photos"],
+  ["the photos", { photos: undefined }, "photos"],
+  ["the questions with two of three", { prompts: words.slice(1) }, "prompts"],
+  ["the questions", { prompts: undefined }, "prompts"],
+];
+
+describe("everything a card needs", () => {
+  it("is answered with all of it held, and with what one is asked for nowhere left out", () => {
+    expect(answeredAll(HELD)).toBe(true);
+    expect(answeredAll(null)).toBe(false);
+    expect(answeredAll({ at: NOW })).toBe(false);
   });
+
+  it.each(MISSING)("is not without %s", (_, missing) => {
+    expect(answeredAll({ ...HELD, ...missing })).toBe(false);
+  });
+});
+
+describe("where a walk picks up again", () => {
+  it.each(MISSING)(
+    "is at %s when that is the first missing, wherever it stood after",
+    (_, missing, step) => {
+      expect(startOf({ ...HELD, ...missing, step: "bio" })).toBe(step);
+      expect(startOf({ ...HELD, ...missing, step: WALK_DONE })).toBe(step);
+      // One that names no screen of the walk goes on from the offer, once the parts before it are answered.
+      const known = WHOLE.indexOf(step) < WHOLE.indexOf("offer") ? step : "offer";
+      expect(startOf({ ...HELD, ...missing })).toBe(known);
+      expect(startOf({ ...HELD, ...missing, step: "no-such-screen" })).toBe(known);
+    },
+  );
 
   it("is at the first question with nothing held", () => {
     expect(startOf(null)).toBe("name");
@@ -132,8 +154,8 @@ describe("where a walk picks up again", () => {
   });
 
   it("is at the screen it stood on when that comes before the first without an answer", () => {
-    expect(startOf({ ...HELD, postalCode: undefined, step: "monogamy" })).toBe("monogamy");
-    expect(startOf({ ...HELD, postalCode: undefined, step: "home" })).toBe("home");
+    expect(startOf({ ...HELD, ...lacking("education"), step: "gender" })).toBe("gender");
+    expect(startOf({ ...HELD, ...lacking("education"), step: "education" })).toBe("education");
   });
 
   it("is at the offer with everything held and no screen this build knows", () => {
@@ -145,22 +167,14 @@ describe("where a walk picks up again", () => {
     expect(startOf({ ...HELD, step: "photos" })).toBe("photos");
   });
 
-  it.each<[string, Partial<HeldAnswers>, WalkStep]>([
-    ["one's own words, the walk's last screen", {}, "bio"],
-    ['the photos after "Not now" at the offer, which passes the words', { passed: true }, "photos"],
-    ["the photos with one photo left", { photos: [photo] }, "photos"],
-    ["the photos with none left", { photos: undefined }, "photos"],
-    ["the first question without an answer", { postalCode: undefined }, "home"],
-  ])("is, for a walk walked to its end, at %s", (_, more, step) => {
-    expect(startOf({ ...HELD, ...more, step: WALK_DONE })).toBe(step);
-  });
-
   it.each([
-    ["with the offer taken", false],
-    ['after "Not now"', true],
-  ])("is, for a walk walked to its end %s, at the screen the terms come after", (_, skipped) => {
-    const last = startOf({ ...HELD, passed: skipped || undefined, step: WALK_DONE });
-    expect(stepAfter(last, { gender: "woman", skipped })).toBe("done");
+    ["the few words about oneself, the walk's last screen", undefined, "bio"],
+    ['the questions after "Not now" at the offer, which passes the words', true, "prompts"],
+  ] as const)("is, for a walk walked to its end, at %s", (_, passed, step) => {
+    const last = startOf({ ...HELD, passed, step: WALK_DONE });
+    expect(last).toBe(step);
+    // The terms come after it.
+    expect(stepAfter(last, { gender: "woman", skipped: passed === true })).toBe("done");
   });
 
   it.each<[WalkStep, number, WalkStep]>([
@@ -182,7 +196,7 @@ describe("a walk walked to its end", () => {
   it("is known by the screen it holds to go on from, the terms, and by nothing else", () => {
     expect(walkDone({ ...HELD, step: WALK_DONE })).toBe(true);
     expect(WALK_DONE).toBe("terms");
-    // Two photos and every answer say nothing of it: the walk may stand on any screen.
+    // Every answer held says nothing of it: the walk may stand on any screen.
     for (const step of [undefined, "photos", "prompts", "bio", "no-such-screen"]) {
       expect(walkDone({ ...HELD, step })).toBe(false);
     }
@@ -191,29 +205,30 @@ describe("a walk walked to its end", () => {
 });
 
 describe("the counter over a screen", () => {
-  it.each<[WalkStep, ReturnType<typeof counterOf>]>([
-    ["name", { kind: "step", step: 1, total: 8 }],
-    ["gender", { kind: "step", step: 2, total: 8 }],
+  type Counter = ReturnType<typeof counterOf>;
+  const counted = (kind: "about" | "seek" | "more" | "words", steps: readonly WalkStep[]) =>
+    steps.map((step, at): [WalkStep, Counter] => [
+      step,
+      { kind, step: at + 1, total: steps.length },
+    ]);
+
+  it.each<[WalkStep, Counter]>([
+    ...counted("about", ABOUT),
     // The label is part of the gender's question.
-    ["identityLabel", { kind: "step", step: 2, total: 8 }],
-    ["seeks", { kind: "step", step: 3, total: 8 }],
-    ["ages", { kind: "step", step: 4, total: 8 }],
-    ["intent", { kind: "step", step: 5, total: 8 }],
-    ["monogamy", { kind: "step", step: 6, total: 8 }],
-    ["height", { kind: "step", step: 7, total: 8 }],
-    ["home", { kind: "step", step: 8, total: 8 }],
+    ["identityLabel", { kind: "about", step: 2, total: 6 }],
+    ...counted("seek", SEEK),
     ["offer", null],
-    ...NINE.map(
-      (step, at) =>
-        [step, { kind: "about", step: at + 1, total: 9 }] as [
-          WalkStep,
-          ReturnType<typeof counterOf>,
-        ],
-    ),
-    ["photos", null],
-    ["prompts", { kind: "words", step: 1, total: 2 }],
-    ["bio", { kind: "words", step: 2, total: 2 }],
-  ])("of %s", (step, counter) => {
-    expect(counterOf(step)).toEqual(counter);
+    ...counted("more", MORE),
+    ...counted("words", ["photos", "prompts", "bio"]),
+  ])("of %s counts it among the screens of its part", (step, counter) => {
+    expect(counterOf(step, false)).toEqual(counter);
+  });
+
+  it('leaves out the few words about oneself after "Not now", which passes them', () => {
+    expect(counterOf("photos", true)).toEqual({ kind: "words", step: 1, total: 2 });
+    expect(counterOf("prompts", true)).toEqual({ kind: "words", step: 2, total: 2 });
+    // The parts before the offer count the same.
+    expect(counterOf("languages", true)).toEqual({ kind: "about", step: 6, total: 6 });
+    expect(counterOf("monogamy", true)).toEqual({ kind: "seek", step: 4, total: 4 });
   });
 });

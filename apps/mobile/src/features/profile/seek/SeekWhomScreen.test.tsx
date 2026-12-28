@@ -82,7 +82,6 @@ function fakeApi(start: Partial<Server> = {}) {
         profile: {
           displayName: "Aino",
           bio: null,
-          bioPreset: null,
           fields: {},
           prompts: [],
           specialCategoryConsent: server.consent,

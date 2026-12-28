@@ -3,6 +3,7 @@ import { ImageManipulator } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { useLocales } from "expo-localization";
 import { useState } from "react";
+import { AccessibilityInfo } from "react-native";
 import { noProblems } from "@/test/a11y";
 import { renderWithTheme } from "@/test/render";
 import { setLocalCheck } from "./localCheck";
@@ -11,7 +12,8 @@ import type { PickedPhoto } from "./pick";
 
 // The photos picked before there is an account (#863): the library's picker,
 // the on-device check and the resize, as before an upload, and then nothing is
-// sent. The first is the main one; each other has a way there and all a way off.
+// sent. Their order is the card's: a photo held is dragged to another place,
+// and its actions do the same (the maintainer, 28/12/2026).
 
 const launch = ImagePicker.launchImageLibraryAsync as jest.Mock;
 const asset = (name: string) => ({ uri: `file:///${name}.jpg`, width: 1200, height: 900 });
@@ -39,9 +41,26 @@ const press = (name: string) =>
     await new Promise<void>((resolve) => setTimeout(resolve, 10));
   });
 
+type HostElement = ReturnType<typeof screen.getByRole>;
+const image = (position: number) => screen.getByLabelText(new RegExp(`^Photo ${position} of `));
+const slot = (position: number) => screen.getByTestId(`photo-tile-${position}`);
+/** The places still empty, which a screen reader does not meet. */
+const places = () =>
+  screen
+    .queryAllByTestId("photo-place", { includeHiddenElements: true })
+    .map((place) => place as HostElement);
+const disabled = (node: HostElement) => node.props.accessibilityState?.disabled === true;
+/** A screen reader's choice of one of a photo's actions. */
+const move = (position: number, actionName: string) =>
+  fireEvent(image(position), "accessibilityAction", { nativeEvent: { actionName } });
+/** Whether the place would take the touch from the photo now: true only while the photo is lifted. */
+const lifted = (position: number): boolean =>
+  slot(position).props.onMoveShouldSetResponderCapture() === true;
+
 const onAdd = jest.fn();
 const onRemove = jest.fn();
-const onMakeMain = jest.fn();
+const onOrder = jest.fn();
+const onDragging = jest.fn();
 /** The photos in a caller's hands, which keeps what it is handed. */
 function Held({ initial, max }: { initial: PickedPhoto[]; max: number }) {
   const [photos, setPhotos] = useState(initial);
@@ -55,7 +74,11 @@ function Held({ initial, max }: { initial: PickedPhoto[]; max: number }) {
         setPhotos([...photos, ...more]);
       }}
       onRemove={onRemove}
-      onMakeMain={onMakeMain}
+      onOrder={(next) => {
+        onOrder(next.map((one) => one.uri));
+        setPhotos(next);
+      }}
+      onDragging={onDragging}
     />
   );
 }
@@ -66,7 +89,8 @@ beforeEach(() => {
   launch.mockReset();
   onAdd.mockReset();
   onRemove.mockReset();
-  onMakeMain.mockReset();
+  onOrder.mockReset();
+  onDragging.mockReset();
   globalThis.fetch = jest.fn(async () => {
     throw new Error("nothing is sent");
   }) as unknown as typeof fetch;
@@ -77,41 +101,54 @@ afterEach(() => {
 });
 
 describe("PickedPhotos: what is drawn", () => {
-  it("starts with nothing but the way to add one and the count", async () => {
+  it("starts with a place for each photo there is room for, the way to add one and the count", async () => {
     await show();
     expect(images()).toEqual([]);
+    expect(places()).toHaveLength(6);
     expect(screen.getAllByRole("button")).toHaveLength(1);
     expect(off(ADD)).toBe(false);
     expect(screen.getByText("0 photos, at most 6").props.accessibilityLiveRegion).toBe("polite");
     noProblems();
   });
 
-  it("draws the photos in order, the first the main one, each other with its way to the first place", async () => {
+  it("draws the photos in their order, each as every other, and a place for each still to come", async () => {
     await show([photo("a"), photo("b"), photo("c")]);
     expect(images()).toEqual(["image: Photo 1 of 3", "image: Photo 2 of 3", "image: Photo 3 of 3"]);
-    expect(screen.getAllByText("Main photo")).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: "Make photo 1 the main photo" })).toBeNull();
+    expect(places()).toHaveLength(3);
+    expect(screen.queryByText(/main photo/i)).toBeNull();
     expect(screen.getByText("3 photos, at most 6")).toBeTruthy();
     noProblems();
-    await press("Make photo 3 the main photo");
-    expect(onMakeMain.mock.calls).toEqual([[2]]);
   });
 
-  it("takes one off by its button, the main one too, asking nothing", async () => {
+  it("opens the library from an empty place too, which a screen reader leaves to the button", async () => {
+    launch.mockResolvedValueOnce(picked("b"));
+    await show([photo("a")], 3);
+    expect(screen.getAllByRole("button", { name: ADD })).toHaveLength(1);
+    await act(async () => {
+      fireEvent.press(places()[1] as HostElement);
+      await new Promise<void>((resolve) => setTimeout(resolve, 10));
+    });
+    expect(launch).toHaveBeenCalledWith(expect.objectContaining({ selectionLimit: 2 }));
+    expect(images()).toHaveLength(2);
+    expect(places()).toHaveLength(1);
+  });
+
+  it("takes one off by its button, the first too, asking nothing", async () => {
     await show([photo("a"), photo("b")]);
     await press("Remove photo 2");
     await press("Remove photo 1");
     expect(onRemove.mock.calls).toEqual([[1], [0]]);
-    expect(onMakeMain).not.toHaveBeenCalled();
+    expect(onOrder).not.toHaveBeenCalled();
   });
 
   it("offers no more once there is no room, and says one photo as one", async () => {
     await show([photo("a")], 1);
     expect(screen.queryByRole("button", { name: ADD })).toBeNull();
+    expect(places()).toEqual([]);
     expect(screen.getByText("1 photo, at most 1")).toBeTruthy();
   });
 
-  it("holds every button while the caller is busy", async () => {
+  it("holds every button and every move while the caller is busy", async () => {
     await renderWithTheme(
       <PickedPhotos
         photos={[photo("a"), photo("b")]}
@@ -119,23 +156,29 @@ describe("PickedPhotos: what is drawn", () => {
         busy
         onAdd={onAdd}
         onRemove={onRemove}
-        onMakeMain={onMakeMain}
+        onOrder={onOrder}
+        onDragging={onDragging}
       />,
     );
-    for (const name of ["Remove photo 1", "Remove photo 2", "Make photo 2 the main photo", ADD]) {
-      expect(off(name)).toBe(true);
-    }
+    for (const name of ["Remove photo 1", "Remove photo 2", ADD]) expect(off(name)).toBe(true);
+    for (const place of places()) expect(disabled(place)).toBe(true);
+    await move(2, "moveEarlier");
+    await fireEvent(image(2), "longPress");
+    expect(lifted(2)).toBe(false);
+    expect(onOrder).not.toHaveBeenCalled();
   });
 
   it.each([
-    ["fi-FI", "Kuva 2 / 2", "Aseta kuva 2 pääkuvaksi", "Poista kuva 1", "2 kuvaa, enintään 6"],
-    ["sv-FI", "Foto 2 av 2", "Gör foto 2 till huvudfoto", "Ta bort foto 1", "2 foton, högst 6"],
-  ])("names them for a %s reader", async (tag, image, main, remove, count) => {
+    ["fi-FI", "Kuva 2 / 2", "Siirrä aiemmaksi", "Poista kuva 1", "2 kuvaa, enintään 6"],
+    ["sv-FI", "Foto 2 av 2", "Flytta framåt", "Ta bort foto 1", "2 foton, högst 6"],
+  ])("names them for a %s reader", async (tag, name, earlier, remove, count) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
     try {
       await show([photo("a"), photo("b")]);
-      expect(screen.getByLabelText(image)).toBeTruthy();
-      expect(button(main)).toBeTruthy();
+      expect(screen.getByLabelText(name).props.accessibilityActions[0]).toEqual({
+        name: "moveEarlier",
+        label: earlier,
+      });
       expect(button(remove)).toBeTruthy();
       expect(screen.getByText(count)).toBeTruthy();
     } finally {
@@ -165,6 +208,7 @@ describe("PickedPhotos: a pick", () => {
     await press(ADD);
     expect(onAdd).not.toHaveBeenCalled();
     expect(screen.getAllByText(/./).map((node) => node.props.children)).toEqual([
+      "Hold a photo and drag it to change the order. A new photo is checked before anyone else sees it.",
       ADD,
       "0 photos, at most 6",
     ]);
@@ -211,7 +255,7 @@ describe("PickedPhotos: a pick", () => {
     );
     await show([photo("a"), photo("b")]);
     await press(ADD);
-    const names = ["Remove photo 1", "Make photo 2 the main photo", ADD];
+    const names = ["Remove photo 1", ADD];
     for (const name of names) expect(off(name)).toBe(true);
     await act(async () => finish({ canceled: true, assets: null }));
     await waitFor(() => expect(off(ADD)).toBe(false));
@@ -301,4 +345,82 @@ describe("PickedPhotos: a pick", () => {
       expect(off(ADD)).toBe(false);
     },
   );
+});
+
+describe("PickedPhotos: the order", () => {
+  const uris = (...names: string[]) => names.map((name) => `file:///${name}.jpg`);
+
+  it("moves a photo by its actions, one place at a time, and nowhere past either end", async () => {
+    await show([photo("a"), photo("b"), photo("c")]);
+    await move(3, "moveEarlier");
+    expect(onOrder.mock.calls).toEqual([[uris("a", "c", "b")]]);
+    await move(1, "moveLater");
+    expect(onOrder).toHaveBeenLastCalledWith(uris("c", "a", "b"));
+    await move(1, "moveEarlier");
+    await move(3, "moveLater");
+    expect(onOrder).toHaveBeenCalledTimes(2);
+    // The places keep their names; the photos in them have changed.
+    expect(images()).toEqual(["image: Photo 1 of 3", "image: Photo 2 of 3", "image: Photo 3 of 3"]);
+  });
+
+  describe("by dragging", () => {
+    const touch = (x: number, y: number) => ({ nativeEvent: { pageX: x, pageY: y } });
+    /** Three to a row: places of 100 by 133 points, 12 apart. */
+    const layOut = async (count: number) => {
+      for (let index = 0; index < count; index += 1) {
+        await fireEvent(slot(index + 1), "layout", {
+          nativeEvent: {
+            layout: {
+              x: (index % 3) * 112,
+              y: Math.floor(index / 3) * 145,
+              width: 100,
+              height: 133,
+            },
+          },
+        });
+      }
+    };
+    let motion: jest.SpyInstance;
+    let ownAnswer: ReturnType<jest.SpyInstance["getMockImplementation"]>;
+    // A phone with motion off: a drop settles at once.
+    beforeEach(() => {
+      motion = jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled");
+      ownAnswer = motion.getMockImplementation();
+      motion.mockResolvedValue(true);
+    });
+    afterEach(() => motion.mockImplementation(ownAnswer));
+
+    it("puts the photo where it is dropped, and has the page hold still meanwhile", async () => {
+      await show([photo("a"), photo("b"), photo("c"), photo("d")]);
+      await act(async () => undefined);
+      await layOut(4);
+      expect(onDragging.mock.calls).toEqual([[false]]);
+      await fireEvent(image(4), "longPress");
+      expect(lifted(4)).toBe(true);
+      expect(onDragging).toHaveBeenLastCalledWith(true);
+      // Up a row, over the first place.
+      expect(await fireEvent(slot(4), "responderGrant", touch(50, 200))).toBe(true);
+      await fireEvent(slot(4), "responderMove", touch(50, 60));
+      await fireEvent(slot(4), "responderRelease", touch(50, 60));
+      await waitFor(() => expect(onOrder.mock.calls).toEqual([[uris("d", "a", "b", "c")]]));
+      expect(onDragging).toHaveBeenLastCalledWith(false);
+      expect(lifted(1)).toBe(false);
+    });
+
+    it("changes nothing when it is dropped where it was, or put down at once", async () => {
+      await show([photo("a"), photo("b")]);
+      await act(async () => undefined);
+      await layOut(2);
+      await fireEvent(image(1), "longPress");
+      await fireEvent(slot(1), "responderGrant", touch(50, 60));
+      await fireEvent(slot(1), "responderMove", touch(60, 70));
+      await fireEvent(slot(1), "responderRelease", touch(60, 70));
+      await waitFor(() => expect(lifted(1)).toBe(false));
+      await fireEvent(image(1), "longPress");
+      await fireEvent(image(1), "pressOut");
+      await waitFor(() => expect(lifted(1)).toBe(false));
+      expect(onOrder).not.toHaveBeenCalled();
+      expect(onDragging).toHaveBeenLastCalledWith(false);
+    });
+  });
 });

@@ -2,6 +2,7 @@ import { type Queryable, transaction } from "@kuutti/db";
 import {
   type ConversationThumb,
   PHOTO_VARIANTS,
+  PHOTOS_FOR_COMPLETENESS,
   type Photo,
   type PhotoCaption,
   type PhotoList,
@@ -428,6 +429,38 @@ export async function captionPhoto(
   return toPhoto(row);
 }
 
+/**
+ * An approved photo kept back from everybody but its owner, or shown again
+ * (the maintainer, 28/12/2026). PHOTOS_FOR_COMPLETENESS approved photos stay
+ * in sight, so hiding never takes a person out of the queue. The answer is
+ * the list, since the first photo others see, and so the tips, may have
+ * changed.
+ */
+export async function hidePhoto(
+  deps: PhotoServiceDeps,
+  accountId: string,
+  photoId: string,
+  hidden: boolean,
+): Promise<PhotoList> {
+  const row = await repo.setHidden(deps.db, {
+    accountId,
+    photoId,
+    hidden,
+    atLeast: PHOTOS_FOR_COMPLETENESS,
+  });
+  if (row) {
+    deps.logger.info({ accountId, photoId, hidden }, "photo hidden or shown");
+    return listPhotos(deps, accountId);
+  }
+  const mine = await repo.listPhotos(deps.db, accountId);
+  if (!mine.some((photo) => photo.id === photoId)) throw noPhotoOfAccount();
+  throw new AppError(
+    409,
+    "photo_not_hideable",
+    "Only an approved photo is hidden, and two others stay in sight",
+  );
+}
+
 /** The order must name every photo of the account exactly once. */
 export async function reorderPhotos(
   deps: PhotoServiceDeps,
@@ -530,7 +563,7 @@ export async function issuePhotoUrl(
 
 /**
  * The thumb of a conversation's counterpart, for the list (#348, ADR-031 §4):
- * their main photo's thumb variant, signed for fifteen minutes and written to
+ * their first photo's thumb variant, signed for fifteen minutes and written to
  * the fetch log under the day's thumb budget, as any fetch is (ADR-008). It
  * never touches the card budget: the conversation is the proof of contact,
  * as a card shown is for a report (ADR-030 §5). Null when there is nothing
@@ -543,7 +576,7 @@ export async function issueConversationThumb(
   deps: PhotoServiceDeps,
   input: { viewerAccountId: string; ownerAccountId: string; conversationId: string },
 ): Promise<ConversationThumb | null> {
-  const row = await repo.findMainPhotoOf(deps.db, input);
+  const row = await repo.findFirstPhotoOf(deps.db, input);
   if (!row) return null;
   const at = deps.now();
   const { url, expiresAt } = await signedPhotoUrl(deps.signer, row.key, "thumb", at);

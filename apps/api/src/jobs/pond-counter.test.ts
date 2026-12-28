@@ -71,11 +71,18 @@ describe("the figures", () => {
     expect(await countPond(ctx.client)).toMatchObject({ finished: 1 });
   });
 
-  test("a profile with no words is counted, and one a photo short is not (#681, option b)", async ({
+  test("a profile without a bio is counted, and one a photo or an answer short is not (#891)", async ({
     ctx,
   }) => {
     await people(ctx.client, 1, { complete: true, bio: "none" });
     await people(ctx.client, 1, { complete: true, bio: "none", photos: 1 });
+    await people(ctx.client, 1, { complete: true, prompts: 2 });
+    await people(ctx.client, 1, { complete: true, fields: { height: undefined } });
+    const [kept] = await people(ctx.client, 1, { complete: true, photos: 2 });
+    await ctx.client.query(
+      "UPDATE photo SET hidden = true WHERE account_id = $1 AND position = 0",
+      [kept],
+    );
     expect(await countPond(ctx.client)).toMatchObject({ finished: 1 });
   });
 

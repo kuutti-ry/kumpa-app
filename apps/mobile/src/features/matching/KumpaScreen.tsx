@@ -100,7 +100,7 @@ function Pick({
 /**
  * Kumpa (the maintainer, 26/11/2026; ADR-064 §6): two people of the Later list,
  * one under the other on a phone held upright and side by side on a window
- * wider than it is high, each with the main photo they were shown in the card's
+ * wider than it is high, each with the first photo they were shown in the card's
  * shape, and a tap on one puts them before the other, until everybody has a
  * place (`later-order`). Which of the two comes first is drawn again for each
  * pair. The order is the person's own and stays on this phone; nothing here is sent

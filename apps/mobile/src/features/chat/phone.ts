@@ -72,37 +72,19 @@ export const codeOf = (region: Region): string => `+${getCountryCallingCode(regi
 const flagOf = (region: Region): string =>
   String.fromCodePoint(...[...region].map((letter) => 0x1f1a5 + letter.charCodeAt(0)));
 
-export type Country = { region: Region; code: string; name: string; english: string; flag: string };
+export type Country = { region: Region; code: string; name: string; flag: string };
 
-/** Every country a number can have, named in the app's language and in English, in the language's order. */
+/** Every country a number can have, named in the app's language and in that language's order. */
 export function countries(locale: string): Country[] {
   const language = realLocale(locale);
   const names = new Intl.DisplayNames([language], { type: "region" });
-  const english = new Intl.DisplayNames(["en"], { type: "region" });
   const order = new Intl.Collator(language);
   return getCountries()
     .map((region) => ({
       region,
       code: codeOf(region),
       name: names.of(region) ?? region,
-      english: english.of(region) ?? region,
       flag: flagOf(region),
     }))
     .sort((a, b) => order.compare(a.name, b.name));
-}
-
-/** Folds case and accents, so that "aland" finds Åland and "ita" Itävalta. */
-const fold = (text: string): string =>
-  text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
-
-/** The countries a search finds: by name in either language, or by code (46, +46, 0046). */
-export function search(list: readonly Country[], query: string): Country[] {
-  const words = fold(query.trim());
-  if (words === "") return [...list];
-  const digits = words.replace(/^(\+|00)/, "");
-  if (/^\d+$/.test(digits))
-    return list.filter((country) => country.code.slice(1).startsWith(digits));
-  return list.filter(
-    (country) => fold(country.name).includes(words) || fold(country.english).includes(words),
-  );
 }

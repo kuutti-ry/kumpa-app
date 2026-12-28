@@ -26,7 +26,7 @@ appId: fi.kumpa
     when:
       true: ${output.welcomeStep}
     commands:
-      - assertNotVisible: "Step \\d+ of \\d+|Vaihe \\d+ / \\d+|Steg \\d+ av \\d+"
+      - assertNotVisible: ".+ \\d+ of \\d+|.+ \\d+ / \\d+|.+ \\d+ av \\d+"
       # The line about keeping the answers is the newcomer's before the bank alone.
       - assertNotVisible: "To save your answers, accept the terms and verify your identity with your bank\\..*|Vastauksesi tallentuvat, kun luot tilin\\..*|Skapa ett konto för att spara dina svar\\..*"
       - scrollUntilVisible:

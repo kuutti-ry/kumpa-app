@@ -5,6 +5,7 @@ import { isCurrentSession, sessionGeneration } from "@/lib/session";
 import {
   appealPhoto,
   deletePhoto,
+  hidePhoto,
   listPhotos,
   reorderPhotos,
   setPhotoCaption,
@@ -24,6 +25,7 @@ type PhotosBusy =
   | { kind: "removing"; id: string }
   | { kind: "appealing"; id: string }
   | { kind: "captioning"; id: string }
+  | { kind: "hiding"; id: string }
   | { kind: "reordering" };
 
 /** What the screen tells the person after something did not go as asked; one at a time. */
@@ -33,6 +35,8 @@ export type PhotosNotice =
   | { kind: "permission" }
   // The caption did not save (#296): its own words, since the generic ones speak of an upload.
   | { kind: "caption_failed" }
+  // It stays in sight, since two have to: said under the photo it is about.
+  | { kind: "not_hideable"; id: string }
   | { kind: "error"; code: string | undefined };
 
 export type PhotosState = {
@@ -239,6 +243,21 @@ export function usePhotos() {
     [update, settle],
   );
 
+  /** Out of others' sight or back in it: the API's answer is the whole list, its tips with it. */
+  const hide = useCallback(
+    async (id: string, hidden: boolean) => {
+      update({ busy: { kind: "hiding", id }, notice: null });
+      try {
+        const answer = await hidePhoto(id, hidden);
+        settle(() => answer);
+      } catch (error) {
+        if (codeOf(error) !== "photo_not_hideable") return fail(error);
+        update({ busy: IDLE, notice: { kind: "not_hideable", id } });
+      }
+    },
+    [update, settle, fail],
+  );
+
   const reorder = useCallback(
     async (photos: Photo[]) => {
       const before = state.list;
@@ -258,7 +277,7 @@ export function usePhotos() {
 
   /**
    * The photo at `from` placed at `to` (#179: a drop, or one of the tile's
-   * accessibility actions through move and makeMain); nothing for a position
+   * accessibility actions through move); nothing for a position
    * past either end, a photo that is not there, or the place it is in.
    */
   const moveTo = useCallback(
@@ -279,14 +298,6 @@ export function usePhotos() {
     [state.list, moveTo],
   );
 
-  const makeMain = useCallback(
-    (id: string) => {
-      const from = (state.list?.photos ?? []).findIndex((p) => p.id === id);
-      return moveTo(from, 0);
-    },
-    [state.list, moveTo],
-  );
-
   const dismissNotice = useCallback(() => update({ notice: null }), [update]);
 
   /** A photo URL the API refused (#52): the grid tells the person instead of showing a silent gap. */
@@ -302,9 +313,9 @@ export function usePhotos() {
     remove,
     appeal,
     caption,
+    hide,
     moveTo,
     move,
-    makeMain,
     dismissNotice,
     reportRefusal,
   };

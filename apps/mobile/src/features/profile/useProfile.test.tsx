@@ -25,7 +25,6 @@ const refusal = (code: string, status: number) =>
 const DOCUMENT: ProfileUpdate = {
   displayName: "Aino",
   bio: "Long walks.",
-  bioPreset: null,
   fields: { intent: "long_term", height: 170 },
   prompts: [{ key: "sunday", answer: "A long breakfast." }],
   hiddenFields: [],
@@ -333,7 +332,7 @@ describe("useProfile: a section that has gone (#238)", () => {
     // Saved by another section since the changes were refused: kept under them (#238).
     serve([() => json(stored({ ...DOCUMENT, displayName: "Aino K" }))]);
     const held = {
-      changes: { bio: "Call me on 040 123 4567.", bioPreset: null },
+      changes: { bio: "Call me on 040 123 4567." },
       notice: { kind: "error", code: "text_contact_details" } as const,
     };
     const view = await renderHook(() => useProfile(held));
@@ -482,14 +481,11 @@ describe("changesOf and withChanges: what a draft changed, put on another docume
     ).toEqual(["smoking"]);
   });
 
-  it("names a bio and a ready line together when either changes: the API takes one, never both", () => {
-    expect(changesOf(DOCUMENT, { ...DOCUMENT, bio: null, bioPreset: "photos_speak" })).toEqual({
-      bio: null,
-      bioPreset: "photos_speak",
-    });
+  it("names the bio when it was written anew or emptied, and not otherwise", () => {
+    expect(changesOf(DOCUMENT, { ...DOCUMENT, bio: null })).toEqual({ bio: null });
+    expect(changesOf(DOCUMENT, { ...DOCUMENT, bio: DOCUMENT.bio })).toEqual({});
     expect(changesOf(DOCUMENT, { ...DOCUMENT, bio: "Short walks." })).toEqual({
       bio: "Short walks.",
-      bioPreset: null,
     });
   });
 
@@ -502,14 +498,12 @@ describe("changesOf and withChanges: what a draft changed, put on another docume
     expect(
       withChanges(document as ProfileUpdate, {
         bio: null,
-        bioPreset: "ask_me_instead",
         fields: { height: undefined, smoking: "never" },
       }),
     ).toEqual({
       ...DOCUMENT,
       displayName: "Aino K",
       bio: null,
-      bioPreset: "ask_me_instead",
       fields: { intent: "casual", smoking: "never" },
     });
     expect(withChanges(DOCUMENT, {})).toEqual(DOCUMENT);
@@ -555,7 +549,7 @@ describe("fillingOf: what was answered before an account, only where the documen
       fields: { intent: "casual", height: 170 },
       hidden: { height: true },
     } as ProfileChanges;
-    expect(fillingOf(empty(), changes)).toEqual({ ...changes, bioPreset: null });
+    expect(fillingOf(empty(), changes)).toEqual({ ...changes });
   });
 
   it("takes nothing where the document has it all, and nothing where nothing was answered", () => {
@@ -579,22 +573,9 @@ describe("fillingOf: what was answered before an account, only where the documen
   });
 
   it.each([
-    ["a bio on neither", {}, { bio: "Mine." }, { bio: "Mine.", bioPreset: null }],
-    [
-      "a ready line on neither",
-      {},
-      { bioPreset: "photos_speak" },
-      { bio: null, bioPreset: "photos_speak" },
-    ],
-    [
-      "the bio of the two given: the API takes one",
-      {},
-      { bio: "Mine.", bioPreset: "photos_speak" },
-      { bio: "Mine.", bioPreset: null },
-    ],
-    ["nothing over a bio", { bio: "Stored." }, { bioPreset: "photos_speak" }, {}],
-    ["nothing over a ready line", { bioPreset: "ask_me_instead" }, { bio: "Mine." }, {}],
-    ["nothing where both were left empty", {}, { bio: null, bioPreset: null }, {}],
+    ["a bio where there is none", {}, { bio: "Mine." }, { bio: "Mine." }],
+    ["nothing over a bio", { bio: "Stored." }, { bio: "Mine." }, {}],
+    ["nothing where it was left empty", {}, { bio: null }, {}],
   ] as [string, Partial<ProfileUpdate>, ProfileChanges, ProfileChanges][])(
     "takes %s",
     (_what, stored, changes, filling) => {

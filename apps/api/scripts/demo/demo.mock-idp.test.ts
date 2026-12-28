@@ -764,11 +764,15 @@ describe.skipIf(!reachable)("the personas, through the mock bank", () => {
     expect((await as("otto")).onboarding.missing).toEqual([
       "name",
       "gender",
+      "height",
+      "home",
+      "education",
+      "languages",
       "seeks",
       "age_window",
       "intent",
-      "home",
       "photos",
+      "prompts",
       "terms",
       "privacy",
     ]);

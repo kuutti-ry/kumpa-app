@@ -30,11 +30,11 @@ name: Taking one's own answer back pauses the deal-breaker on it, and answering 
 - waitForAnimationToEnd
 - tapOn: "✓ Never|✓ En koskaan|✓ Aldrig"
 - scrollUntilVisible:
-    element: "Save and continue|Tallenna ja jatka|Spara och fortsätt"
+    element: "Continue|Jatka|Fortsätt"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- tapOn: "Save and continue|Tallenna ja jatka|Spara och fortsätt"
+- tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
     notVisible: "Smoking|Tupakointi|Rökning"
     timeout: 15000
@@ -71,11 +71,11 @@ name: Taking one's own answer back pauses the deal-breaker on it, and answering 
 - waitForAnimationToEnd
 - tapOn: "Never|En koskaan|Aldrig"
 - scrollUntilVisible:
-    element: "Save and continue|Tallenna ja jatka|Spara och fortsätt"
+    element: "Continue|Jatka|Fortsätt"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- tapOn: "Save and continue|Tallenna ja jatka|Spara och fortsätt"
+- tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
     visible: "Fine with me|Sopii minulle|Okej för mig"
     timeout: 15000

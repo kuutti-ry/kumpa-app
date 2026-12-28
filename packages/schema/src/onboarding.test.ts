@@ -308,15 +308,19 @@ describe("the onboarding steps", () => {
     for (const step of ACTIVATION_STEPS) expect(ONBOARDING_STEPS).toContain(step);
   });
 
-  it("ask everything before the bank in the walk's order, the photos, then the terms, and no bio or prompts (#681, #863)", () => {
+  it("ask about oneself, then whom one seeks, then the photos and the questions, and last the terms (#863, #891; the maintainer, 28/12/2026)", () => {
     expect(ONBOARDING_STEPS).toEqual([
       "name",
       "gender",
+      "height",
+      "home",
+      "education",
+      "languages",
       "seeks",
       "age_window",
       "intent",
-      "home",
       "photos",
+      "prompts",
       "terms",
       "privacy",
     ]);

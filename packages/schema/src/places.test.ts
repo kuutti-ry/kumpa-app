@@ -1,17 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { test } from "../test/harness.ts";
 import { PLACE_AREA_ROWS, PLACE_MUNICIPALITY_ROWS } from "./places.generated.ts";
-import {
-  areaOf,
-  homeRules,
-  homeSummary,
-  keptPlace,
-  nameOf,
-  pointOf,
-  shownPlace,
-  townOf,
-} from "./places.ts";
+import { areaOf, homeSummary, keptPlace, nameOf, pointOf, shownPlace, townOf } from "./places.ts";
 
 // Where a home is (ADR-061 §2 to §4), over the real list of Statistics Finland:
 // the one number no name, band or probe narrows anybody below, and the town a
@@ -489,17 +479,6 @@ describe("a home as its owner reads it", () => {
   it("follows the town floor it is given", () => {
     const smaller = { ...rules, townMin: 9000 };
     expect(homeSummary("422", false, smaller)?.town).toEqual({ fi: "Lieksa", sv: "Lieksa" });
-  });
-});
-
-describe("the rules a home is read by", () => {
-  test("are the two tunables, the latest version of each", async ({ ctx }) => {
-    expect(await homeRules(ctx.client)).toEqual({ minInhabitants: 3000, townMin: 20000 });
-    await ctx.client.query(
-      `INSERT INTO matching_config (version, key, value, created_by)
-       VALUES (2, 'home_min_inhabitants', '5000'::jsonb, 'places test')`,
-    );
-    expect(await homeRules(ctx.client)).toEqual({ minInhabitants: 5000, townMin: 20000 });
   });
 });
 

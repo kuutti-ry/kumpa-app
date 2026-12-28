@@ -126,7 +126,7 @@ async function summaryOf(
             deleted: false,
             name: row.counterpartName ?? "",
             age: person.age,
-            // The thumb is the card's rule (findMainPhotoOf): none across a block or for
+            // The thumb is the card's rule (findFirstPhotoOf): none across a block or for
             // somebody not active, and none once the conversation has ended, so a lifted
             // ban never shows as an ended conversation with a photo (ADR-024 §6).
             thumb:

@@ -4,6 +4,7 @@ import {
   contactDetailsIn,
   PROFILE_FIELD_KEYS,
   PROFILE_FIELDS,
+  PROMPTS_FOR_COMPLETENESS,
   type ProfileDocument,
   type ProfileResponse,
   type ProfileUpdate,
@@ -147,6 +148,20 @@ export async function saveProfile(
       throw new AppError(403, "consent_required", "These fields need the explicit consent first", {
         fields: missing,
         currentVersion: SPECIAL_CATEGORY_CONSENT_VERSION,
+      });
+    }
+    // Whoever has the three answers a profile needs keeps three (#891): fewer
+    // would take them out of matching by a tap on Remove. Read under the same
+    // lock, so a save that began before another gave the third answer is held
+    // to it too.
+    const stored = await repo.findProfile(tx, accountId);
+    if (
+      stored !== null &&
+      stored.prompts.length >= PROMPTS_FOR_COMPLETENESS &&
+      update.prompts.length < PROMPTS_FOR_COMPLETENESS
+    ) {
+      throw new AppError(409, "prompts_too_few", "Three answered prompts stay", {
+        least: PROMPTS_FOR_COMPLETENESS,
       });
     }
     const row = await repo.upsertProfile(tx, accountId, update, deps.now());

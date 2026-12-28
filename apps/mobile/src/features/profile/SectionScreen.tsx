@@ -1,7 +1,7 @@
-import { DISPLAY_NAME_MAX, PROMPTS_MAX, type ProfileUpdate } from "@kuutti/schema";
+import { DISPLAY_NAME_MAX, type ProfileUpdate } from "@kuutti/schema";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import { BackHandler, Platform, ScrollView, View } from "react-native";
+import { type ReactNode, useEffect, useRef } from "react";
+import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardScrollView } from "@/components/KeyboardScrollView";
 import { LoadFailedScreen, LoadingScreen } from "@/components/LoadFailed";
@@ -10,16 +10,18 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
+import { RevealProvider, useReveal } from "@/lib/reveal";
 import { BioEditor } from "./BioEditor";
 import { ConfirmLeaveDialog } from "./ConfirmLeave";
 import { profileErrorText } from "./errorText";
 import { FieldEditor } from "./FieldEditor";
 import { NeededNote } from "./NeededNote";
-import { PromptChoices, PromptsEditor } from "./PromptsEditor";
-import { answeredPrompts } from "./progress";
+import { usePrompts } from "./PromptsEditor";
+import { promptsProgress } from "./progress";
 import {
   findSection,
   INTENT_SECTION,
+  isNeeded,
   type SectionId,
   type SectionItem,
   sectionAnswerPath,
@@ -70,12 +72,13 @@ function ItemEditor({
   item,
   draft,
   update,
-  onAddPrompt,
+  prompts,
 }: {
   item: SectionItem;
   draft: ProfileUpdate;
   update: Update;
-  onAddPrompt: () => void;
+  /** The questions picked, or the list while there is none. */
+  prompts: ReactNode;
 }) {
   const { t } = useT();
   if (item === "displayName") {
@@ -87,17 +90,18 @@ function ItemEditor({
       />
     );
   }
-  // Neither is needed for a card since #681, so neither is starred.
+  // Nobody needs it for a card (#681), so it is not starred.
   if (item === "bio") return <BioEditor draft={draft} update={update} />;
   if (item === "prompts") {
-    const progress = { answered: answeredPrompts(draft.prompts), total: PROMPTS_MAX };
     return (
       <>
-        {/* How many are answered, and nothing more: the title above names the prompts (#239). */}
-        <Text variant="muted" accessibilityLabel={t("profile.progress.answered", progress)}>
-          {t("profile.progress.short", progress)}
-        </Text>
-        <PromptsEditor draft={draft} update={update} onAdd={onAddPrompt} />
+        <View className="gap-[4px]">
+          <Text>{t("profile.prompts.explain")}</Text>
+          <Text variant="muted" accessibilityLiveRegion="polite">
+            {t("profile.later.progress", promptsProgress(draft.prompts))}
+          </Text>
+        </View>
+        {prompts}
       </>
     );
   }
@@ -106,7 +110,17 @@ function ItemEditor({
   // here it shows when it was given, to change or clear it, and is not
   // offered to everyone.
   if (item === "identityLabel" && draft.fields.identityLabel === undefined) return null;
-  return <FieldEditor field={item} draft={draft} update={update} />;
+  return (
+    <FieldEditor
+      field={item}
+      draft={draft}
+      update={update}
+      // The screen's title is the hobbies' own name.
+      untitled={item === "hobbies"}
+      folded
+      needed={isNeeded(item)}
+    />
+  );
 }
 
 /**
@@ -126,17 +140,16 @@ export function SectionScreen({ section: id, once = false }: { section: string; 
   const profile = useProfile(held);
   const { draft, update } = profile;
   const section = findSection(id);
-  // The list of questions to add stands in the section's place while one is picked.
-  const [choosing, setChoosing] = useState(false);
-  // Android's back closes that list as its arrow does; no other platform has the key.
+  // The list of questions stands in the section's place while one is picked,
+  // and is the section itself while there is none.
+  const prompts = usePrompts(draft.prompts, (next) => update({ prompts: next }));
+  const { over: choosing, close, at } = prompts;
+  const list = useRef<ScrollView>(null);
+  // The next ten questions start at the top, wherever the last ones were left.
   useEffect(() => {
-    if (!choosing || Platform.OS !== "android") return;
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      setChoosing(false);
-      return true;
-    });
-    return () => subscription.remove();
-  }, [choosing]);
+    list.current?.scrollTo({ y: 0, animated: false });
+  }, [at]);
+  const { scrollProps, reveal } = useReveal(list);
   // Anything that is not a section goes to the list: a typed address, an old link.
   useEffect(() => {
     if (!section) router.replace("/profile");
@@ -164,22 +177,15 @@ export function SectionScreen({ section: id, once = false }: { section: string; 
   if (choosing) {
     return (
       <SafeAreaView className="flex-1 bg-background">
-        <ScreenHeader
-          title={t("profile.prompts.pick")}
-          backLabel={t("signIn.stage.back")}
-          onBack={() => setChoosing(false)}
-        />
+        <ScreenHeader title={prompts.title} backLabel={t("signIn.stage.back")} onBack={close}>
+          {prompts.corner}
+        </ScreenHeader>
         <ScrollView
+          ref={list}
           contentContainerClassName="px-[20px] pb-[24px] pt-[14px]"
           alwaysBounceVertical={false}
         >
-          <PromptChoices
-            draft={draft}
-            onPick={(key) => {
-              update({ prompts: [...draft.prompts, { key, answer: "" }] });
-              setChoosing(false);
-            }}
-          />
+          {prompts.choices}
         </ScrollView>
       </SafeAreaView>
     );
@@ -195,28 +201,35 @@ export function SectionScreen({ section: id, once = false }: { section: string; 
               ? "profile.seek.back"
               : "profile.section.back",
         )}
-      />
-      <KeyboardScrollView contentContainerClassName="gap-[14px] px-[20px] pb-[24px] pt-[14px]">
-        {profile.notice?.kind === "error" && (
-          <Text accessibilityLiveRegion="assertive">{profileErrorText(profile.notice, t)}</Text>
-        )}
+      >
+        {section.items.includes("prompts") && prompts.open && prompts.corner}
+      </ScreenHeader>
+      <RevealProvider value={reveal}>
+        <KeyboardScrollView
+          {...scrollProps}
+          contentContainerClassName="gap-[14px] px-[20px] pb-[24px] pt-[14px]"
+        >
+          {profile.notice?.kind === "error" && (
+            <Text accessibilityLiveRegion="assertive">{profileErrorText(profile.notice, t)}</Text>
+          )}
 
-        {section.id === INTENT_SECTION && <Text>{t("profile.seek.intent.explain")}</Text>}
+          {section.id === INTENT_SECTION && <Text>{t("profile.seek.intent.explain")}</Text>}
 
-        {/* No note on the article 9 consent over politics and religion: Settings is the
+          {/* No note on the article 9 consent over politics and religion: Settings is the
             one place that names it and takes it back (ADR-019 §4, #204, #239). */}
-        {section.items.map((item) => (
-          <ItemEditor
-            key={item}
-            item={item}
-            draft={draft}
-            update={update}
-            onAddPrompt={() => setChoosing(true)}
-          />
-        ))}
-        {/* What the name's star means, where it stands (#616). */}
-        {section.items.includes("displayName") && <NeededNote />}
-      </KeyboardScrollView>
+          {section.items.map((item) => (
+            <ItemEditor
+              key={item}
+              item={item}
+              draft={draft}
+              update={update}
+              prompts={prompts.open ? prompts.choices : prompts.cards}
+            />
+          ))}
+          {/* What a star means, where one stands (#616). */}
+          {section.items.some(isNeeded) && <NeededNote />}
+        </KeyboardScrollView>
+      </RevealProvider>
 
       <ConfirmLeaveDialog {...leaving} reason={profileErrorText(profile.notice, t)} />
     </SafeAreaView>

@@ -328,8 +328,11 @@ export const Photo = z
         "The check rejected it and the owner may ask a person to look, once (POST /photos/{id}/appeal); never after sure nudity or a person's decision.",
     }),
     position: z.int().min(0).meta({
+      description: "0 is first in the owner's order, which is the order others see them in.",
+    }),
+    hidden: z.boolean().default(false).meta({
       description:
-        "0 is first in the owner's order; the main photo is the first approved one (ADR-009 §4).",
+        "The owner keeps an approved photo back: nobody else sees it, and it counts for nothing (PUT /photos/{id}/hidden). False when absent, so an app that is newer than its API still reads the answer.",
     }),
     createdAt: z.iso.datetime(),
     caption: PhotoCaption.nullable().default(null).meta({
@@ -360,7 +363,7 @@ export const TipKind = z
     "poor_lighting",
     "blurry",
     "few_photos",
-    // #253: the main photo shows a lot of skin; the main photo has a fish.
+    // #253: the first photo shows a lot of skin; the first photo has a fish.
     "revealing",
     "fish",
   ])
@@ -381,10 +384,10 @@ export const PhotoList = z
   .object({
     photos: z.array(Photo).max(50),
     maxPhotos: z.int().positive().meta({ description: "matching_config max_photos." }),
-    /** The tips that apply, highest priority first; the app shows one at a time, by the main photo. */
+    /** The tips that apply, highest priority first; the app shows one at a time, by the first photo. */
     tips: z.array(TipKind),
     /**
-     * With the fish tip, the species the check is sure enough of on the main
+     * With the fish tip, the species the check is sure enough of on the first
      * photo; null without the tip or without a sure species. Null when absent,
      * so an app that is newer than its API still reads the answer.
      */
@@ -406,6 +409,17 @@ export const PhotoCaptionRequest = z
   .strict()
   .meta({ id: "PhotoCaptionRequest" });
 export type PhotoCaptionRequest = z.infer<typeof PhotoCaptionRequest>;
+
+/**
+ * Whether an approved photo is kept back from everybody but its owner (the
+ * maintainer, 28/12/2026), for a person unsure of it. PHOTOS_FOR_COMPLETENESS
+ * approved photos stay in sight: hiding one below that is refused.
+ */
+export const PhotoHiddenRequest = z
+  .object({ hidden: z.boolean() })
+  .strict()
+  .meta({ id: "PhotoHiddenRequest" });
+export type PhotoHiddenRequest = z.infer<typeof PhotoHiddenRequest>;
 
 export const PhotoParams = z.object({ id: PhotoId }).meta({ id: "PhotoParams" });
 export const PhotoVariantParams = z

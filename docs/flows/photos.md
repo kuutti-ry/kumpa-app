@@ -23,7 +23,7 @@ apps/admin/src/features/media/PhotoQueue.tsx
 apps/admin/src/features/safety/TakeDown.tsx
 -->
 
-How a person adds photos to their profile, what the automatic check and the moderators do with each one before anyone else sees it, what an approved photo opens, and how a moderator takes one down later. Two people go through it: the owner of the photos, in the app, and a moderator, in the admin panel. Photos sent in a conversation are the chat's ([Chat](chat.md#part-2-a-photo)), and a newcomer's first photos are [Onboarding](onboarding.md#part-2-before-the-bank-what-can-wait-the-photos-and-ones-own-words)'s: picked before the bank, kept on the phone, and sent up after it through the same pipeline as every photo here (part 1, from step 5), with the photos step, this screen under the step's own heading, for what is still missing ([part 4](onboarding.md#part-4-after-the-bank-the-photos-going-up-anything-still-open-and-profile-ready)).
+How a person adds photos to their profile, what the automatic check and the moderators do with each one before anyone else sees it, what an approved photo opens, and how a moderator takes one down later. Two people go through it: the owner of the photos, in the app, and a moderator, in the admin panel. Photos sent in a conversation are the chat's ([Chat](chat.md#part-2-a-photo)), and a newcomer's first photos are [Onboarding](onboarding.md#part-2-before-the-bank-what-can-wait-the-photos-and-three-questions)'s: picked before the bank, kept on the phone, and sent up after it through the same pipeline as every photo here (part 1, from step 5), with the photos step, this screen under the step's own heading, for what is still missing ([part 4](onboarding.md#part-4-after-the-bank-the-photos-going-up-anything-still-open-and-profile-ready)).
 
 ## Part 1: adding a photo
 
@@ -177,13 +177,13 @@ flowchart TB
 ```mermaid
 flowchart TB
   accTitle: Photos, part 4: what an approved photo opens
-  accDescr: An approved photo is the only kind anybody else is given. The first approved one in the order is the main photo, the person's own card shows the approved ones only, and the tips come from what the check saw. With the approved photos a finished profile needs and the rest done, home says so at once, and matching opens for the person as soon as an admin has opened it. Others then meet the card in People, its approved photos one at a time, and are given the thumb and the card size only, never the full size.
+  accDescr: An approved photo is the only kind anybody else is given. The card shows the approved ones in the person's order, and the tips come from what the check saw. With the approved photos a finished profile needs and the rest done, home says so at once, and matching opens for the person as soon as an admin has opened it. Others then meet the card in People, its approved photos down the card, and are given the thumb and the card size only, never the full size.
   subgraph person["The person"]
     s33(["Has a photo approved"])
     s39(["Adds more photos, or waits for those in review"])
   end
   subgraph app["The app"]
-    s34["Marks the first approved photo in the order Main photo"]
+    s34["Takes In review and its hourglass off the photo, and offers Hide under it"]
     s35["Your card shows the approved photos only, in the person's order"]
     s36["Shows one tip at a time by the photos, if one applies"]
     s38["Your profile lists what is missing, and so does home's matching card, with Your profile"]
@@ -193,7 +193,7 @@ flowchart TB
     s37{"The approved photos a finished profile needs, and the rest done?"}
   end
   subgraph other["The other person"]
-    s41["Meets the card in People or the Later list, its approved photos one at a time"]
+    s41["Meets the card in People or the Later list, its approved photos down the card"]
     s42(["Is given the thumb and the card size of a card they were shown, never the full size"])
   end
   s33 --> s34
@@ -210,27 +210,28 @@ flowchart TB
 ### Steps
 
 33. A photo of the person is approved, by the check (step 20) or by a moderator (step 72). Only an approved photo is ever given to another person in the app; a moderator sees the others in the queue (part 6).
-34. In "Your photos", the first approved photo in the person's order is marked "Main photo", the one others see first. A photo in review or not accepted is never the main one, wherever it stands.
-35. "See your card", the eye at the top of "Your profile", opens "Your card" with the approved photos only, in the person's order, the main one first: one at a time, tapped through on either half ("Previous photo", "Next photo"), each with its caption and, where the setting asks, its automatic description under it. The rest of the card is [Profile](profile.md#part-3-the-card-as-others-see-it)'s.
-36. "Your photos" shows one tip at a time by the photos, under "A tip for your photos", when one applies: the API reads it from what the check saw in the approved photos (sunglasses, a mirror selfie, a tight crop, poor light, a blur, other people, and on the main photo a lot of skin or a fish), each against its `photo_tip_` line in `matching_config`, and suggests more photos below `photo_tip_photos_suggested`. A tip about the main photo is said once for that main photo, and a tip about every photo once for the photos there are, so a new order brings none back and a photo added or removed says it again; both are remembered on the phone, "Got it" or not. It is advice only and never holds a photo back.
-37. Does the profile have the approved photos a finished profile needs, a number the code fixes ([ADR-009](../adr/009-profile-and-card.md) §4; how many onboarding's photos step asks for is under [Onboarding's Open](onboarding.md#open)), and the rest of it done: a name, whom one seeks and the age window? Yes: 40. No: 38.
-38. "Your profile" lists what is missing under "Before your card can be shown", the approved photos among it, and so does "Your card" over the card; home's matching card says "Complete your profile before you start matching." over the same lines, with "Your profile" on it.
+34. In "Your photos" the photo loses "In review" and its hourglass, and "Hide" stands under it (part 8). No photo is marked or chosen as the main one: they stand in the person's order, and the first others see is the first approved one in it that is not hidden.
+35. "See your card", the eye at the top of "Your profile", opens "Your card" with the approved photos only, none that is hidden, in the person's order down the card, each with its caption and, where the setting asks, its automatic description under it. The rest of the card is [Profile](profile.md#part-3-the-card-as-others-see-it)'s.
+36. "Your photos" shows one tip at a time by the photos, under "A tip for your photos", when one applies: the API reads it from what the check saw in the approved photos (sunglasses, a mirror selfie, a tight crop, poor light, a blur, other people, and on the first photo a lot of skin or a fish), each against its `photo_tip_` line in `matching_config`, and suggests more photos below `photo_tip_photos_suggested`, a photo in review and one the person hides counted among them. A tip about the first photo is said once for that photo, and a tip about every photo once for the photos there are, so a new order brings none back and a photo added or removed says it again; both are remembered on the phone, "Got it" or not. It is advice only and never holds a photo back.
+37. Does the profile have the approved photos a finished profile needs, a number the code fixes ([ADR-009](../adr/009-profile-and-card.md) §4; how many onboarding's photos step asks for is under [Onboarding's Open](onboarding.md#open)), in sight, and the rest of it done: a name, the height, the education level, a language, whom one seeks, the age window and enough answered questions? Yes: 40. No: 38.
+38. "Your profile" lists what is missing under "Before your card can be shown", the approved photos among it, and so does "Your card" over the card; home's matching card says "Complete your profile before you start matching." over the same lines, with "Your profile" on it. Once the photos sent will be enough when their check is over, the line reads "Your photos are in review", and home, with nothing else missing, says "Your profile is finished. Your photos are in review." in place of the lines.
 39. The person adds more photos (part 1) or waits for those in review. The flow ends here.
 40. Home's matching card asks again whenever home or the app comes to the front, so nothing waits for the night: "Your profile is finished. Matching has not opened yet." until an admin opens matching, then "Matching is open for you." with "See people" ([People on Kumpa](people-on-kuutti.md#part-1-what-home-shows)). "Your card" now says "This is what others see."
-41. Once matching is open, the card, with its approved photos only, comes into the People of whoever it fits, both ways, and into the Later list of whoever put the person there ([the queue](queue.md#part-2-a-card-and-its-decision), [the Later list](queue.md#part-4-the-later-list)): the photos one at a time, the main one first, each asked for only when it first comes to the front. The main photo is also the person's face in a conversation list ([Chat](chat.md)), and a row of the Later list shows the first approved photo the viewer was shown.
-42. Another person is given the thumb and the card size of an approved photo on a card the server showed them, while its owner is active and no block stands between the two, each fetch counted against the day's `photo_fetches_per_day` for its size, and never the full size, which is the owner's alone ([ADR-056](../adr/056-attestation-later-no-screenshot-notice.md) §3). A photo taken down (part 7), refused or removed is given to nobody from then on, and the photos of an owner on a break, shadow-banned, suspended or banned are given to nobody meanwhile. The flow ends here.
+41. Once matching is open, the card, with its approved photos only, comes into the People of whoever it fits, both ways, and into the Later list of whoever put the person there ([the queue](queue.md#part-2-a-card-and-its-decision), [the Later list](queue.md#part-4-the-later-list)): the photos down the card in the person's order, each asked for only when it first comes into sight. The first of them is also the person's face in a conversation list ([Chat](chat.md)), and a row of the Later list shows the first approved photo the viewer was shown.
+42. Another person is given the thumb and the card size of an approved photo on a card the server showed them, while its owner is active and no block stands between the two, each fetch counted against the day's `photo_fetches_per_day` for its size, and never the full size, which is the owner's alone ([ADR-056](../adr/056-attestation-later-no-screenshot-notice.md) §3). A photo taken down (part 7), refused, removed or hidden by its owner (part 8) is given to nobody from then on, and the photos of an owner on a break, shadow-banned, suspended or banned are given to nobody meanwhile. The flow ends here.
 
 ## Part 5: captions, order, full size, descriptions and removing
 
 ```mermaid
 flowchart TB
   accTitle: Photos, part 5: captions, order, full size, descriptions and removing
-  accDescr: In the grid the person can give a photo a caption from a list, change the order by dragging a tile or with the tile's accessibility actions, open a photo full size within the day's fetches, show the automatic descriptions under the photos from Settings, and remove a photo after a confirmation. What a removal leaves in storage, the night sweeps.
+  accDescr: In the grid the person can give a photo a caption from a list, change the order by dragging a tile or with the tile's accessibility actions, hide a photo or show it again (part 8), open a photo full size within the day's fetches, show the automatic descriptions under the photos from Settings, and remove a photo after a confirmation. What a removal leaves in storage, the night sweeps.
   subgraph person["The person"]
     s43(["Has photos in the grid of Your photos"])
     s44{"What does the person do?"}
-    s48["Holds a tile and drags it, or uses its actions Move earlier, Move later, Make main photo"]
+    s48["Holds a tile and drags it, or uses its actions Move earlier and Move later"]
     s57["Opens Photo descriptions in Settings and turns on Show under photos"]
+    s90(["Chooses Hide or Show under an approved photo: part 8"])
     s60{"Remove photo, or Keep it?"}
   end
   subgraph app["The app"]
@@ -247,7 +248,7 @@ flowchart TB
   subgraph api["The API"]
     s46["Keeps the line's key, never words the person typed"]
     s50{"Does the order name every photo once?"}
-    s51(["Keeps the order, and the first approved photo is the main one"])
+    s51(["Keeps the order, which is the card's"])
     s54{"Within the day's photo_fetches_per_day?"}
     s61["Deletes the photo and its description, and its stored sizes unless another photo shares them"]
   end
@@ -263,6 +264,7 @@ flowchart TB
   s49 --> s50
   s50 -->|"yes"| s51
   s50 -->|"no"| s52
+  s44 -->|"hide or show"| s90
   s44 -->|"open"| s53
   s53 --> s54
   s54 -->|"yes"| s55
@@ -279,14 +281,14 @@ flowchart TB
 ### Steps
 
 43. The person has photos in the grid of "Your photos". At the largest text sizes the tiles take the whole width, one under another.
-44. What does the person do? Give a photo a caption: 45. Change the order: 48. Open a photo: 53. Show the automatic descriptions: 57. Remove a photo: 59.
+44. What does the person do? Give a photo a caption: 45. Change the order: 48. Hide one from others, or show it again: 90. Open a photo: 53. Show the automatic descriptions: 57. Remove a photo: 59.
 45. "Add a caption", or the photo's present caption, opens "A caption for photo" and the photo's number: one line from a list ("Taken recently", "An old favourite", "Me in my element" and more), or "No caption"; the chosen line is marked in text.
 46. The API keeps the line's key, never words the person typed, so there is nothing to check.
 47. The tile shows the line; others read it under the photo on the card in their own language, and a screen reader says it with the photo. When it does not save, the app says "That didn’t work. Try again." The flow ends here.
-48. The person holds a tile and drags it to its new place, or, with a screen reader or a switch, uses the tile's actions "Move earlier", "Move later" and "Make main photo", so a gesture is never the only way. Under reduced motion the tiles move without animation.
+48. The person holds a tile and drags it to its new place, or, with a screen reader or a switch, uses the tile's actions "Move earlier" and "Move later", so a gesture is never the only way. Under reduced motion the tiles move without animation.
 49. The app moves the tile at once and sends the new order once, on the drop.
 50. Does the order name every photo once? Yes: 51. No, it was out of date: 52.
-51. The API keeps the order. The main photo is the first approved one in it (step 34), so a photo in review moved to the front becomes the main one only once it is approved. The flow ends here.
+51. The API keeps the order. The card shows the approved photos in it, so a photo in review moved to the front is the first others see only once it is approved. The flow ends here.
 52. The app reloads the order and says "The photo order has changed. Try moving the photo again." The flow ends here.
 53. The person taps a photo, heard as "Open photo" and its number; the app opens it full size and asks the API for that size, the one place the full size is asked for.
 54. Is the person within the day's `photo_fetches_per_day` for that size? Every size the app fetches counts, the grid's thumbs too, and the day turns at midnight in Finland ([ADR-008](../adr/008-exposure-budget-and-client-address.md)). Yes: 55. No: 56.
@@ -298,6 +300,7 @@ flowchart TB
 60. "Remove photo" or "Keep it"? Remove photo: 61. Keep it: back to 43.
 61. The API deletes the photo with its automatic description, and its stored sizes unless another photo shares them; the photos after it close up the order, and nobody is given it any more. A report that pointed at it reads "Photo removed" in the panel. The flow ends here.
 62. Each night, last of the night's jobs, every stored size a day old or more that no photo names is deleted: what a delete that failed after the photo went, or an upload that broke off, left behind. A younger one may be an upload whose photo is not in yet, so it waits. The flow ends here.
+90. The person chooses "Hide" or "Show" under an approved photo: part 8, from step 91.
 
 ## Part 6: the photo queue
 
@@ -422,16 +425,56 @@ flowchart TB
 88. The owner's grid says the reason in words, such as "Not accepted. Try another photo.", with no "Ask a person to look", the next time they open "Your photos"; nothing tells them sooner. The flow ends here.
 89. From then on nobody else is given the photo, though a link handed out before works out its short while, and the card shows the person's other approved photos. Left with fewer approved photos than a finished profile needs, the person is shown to nobody and reads no queue until another photo is approved (step 37). The flow ends here.
 
+## Part 8: hiding an approved photo
+
+```mermaid
+flowchart TB
+  accTitle: Photos, part 8: hiding an approved photo
+  accDescr: Hide stands under each approved photo. The API hides the photo while enough other approved ones stay in sight, and from then on gives it to nobody but its owner and the moderators. When too few would stay, the app says so under the photo and nothing changes. Show puts it back in sight at its place.
+  subgraph person["The person"]
+    s91["Chooses Hide under an approved photo"]
+    s96["Chooses Show under a hidden photo"]
+  end
+  subgraph app["The app"]
+    s93(["Says under the photo that two need to stay visible"])
+    s95["Marks the photo Hidden, at its place in the order"]
+    s98(["Takes the mark off: the card has the photo again, at its place"])
+  end
+  subgraph api["The API"]
+    s92{"Enough approved photos in sight without it?"}
+    s94["Hides it: nobody else is given it, and it does not count for the card"]
+    s97["Gives it to others again"]
+  end
+  s91 --> s92
+  s92 -->|"no"| s93
+  s92 -->|"yes"| s94
+  s94 --> s95
+  s95 --> s96
+  s96 --> s97
+  s97 --> s98
+```
+
+### Steps
+
+91. The person is unsure of an approved photo and chooses "Hide" under it. A photo in review or not accepted has no "Hide": nobody else is given it anyway.
+92. Would the approved photos a card needs (step 37) stay in sight without this one? Yes: 94. No: 93.
+93. The app says "Two photos need to stay visible. Add another before you hide this one." under the photo, and nothing is changed. The flow ends here.
+94. The API hides the photo. From then on nobody but its owner and the moderators is given it, on a card, in a list of people or by its own address, though a link handed out before works out its short while, and it does not count among the photos a card needs. It keeps its place, its caption and its description, and the moderators see it as before, marked as hidden.
+95. The app marks the photo "Hidden", at its place in the order, with "Show" under it. No tip asks for more photos because of it (step 36).
+96. The person chooses "Show", whenever they like.
+97. The API gives the photo to others again; showing one is never refused.
+98. The card has the photo again, at its place. The flow ends here.
+
 ## Where it lives
 
 - Screens: [photos/index.tsx](../../apps/mobile/app/photos/index.tsx) (Your photos), [photos/[id].tsx](../../apps/mobile/app/photos/%5Bid%5D.tsx) (full size), [settings/index.tsx](../../apps/mobile/app/settings/index.tsx) (Settings, with the Photo descriptions row); the app's code in [features/media](../../apps/mobile/src/features/media/README.md): [PhotosScreen.tsx](../../apps/mobile/src/features/media/PhotosScreen.tsx), [usePhotos.ts](../../apps/mobile/src/features/media/usePhotos.ts), [pick.ts](../../apps/mobile/src/features/media/pick.ts), [localCheck.ts](../../apps/mobile/src/features/media/localCheck.ts), [useDragOrder.ts](../../apps/mobile/src/features/media/useDragOrder.ts), [CaptionDialog.tsx](../../apps/mobile/src/features/media/CaptionDialog.tsx), [tips.tsx](../../apps/mobile/src/features/media/tips.tsx), [PhotoZoomScreen.tsx](../../apps/mobile/src/features/media/PhotoZoomScreen.tsx); the setting in [PhotoDescriptionChoices.tsx](../../apps/mobile/src/features/settings/PhotoDescriptionChoices.tsx), a row of [SettingsScreen.tsx](../../apps/mobile/src/features/settings/SettingsScreen.tsx), and its hint in [ScreenReaderHint.tsx](../../apps/mobile/src/features/settings/ScreenReaderHint.tsx); the Photos row in [ProfileScreen.tsx](../../apps/mobile/src/features/profile/ProfileScreen.tsx); the card's photos in [ProfileCardView.tsx](../../apps/mobile/src/features/profile/ProfileCardView.tsx).
-- API, the owner's routes in the [media slice](../../apps/api/src/media/README.md), [routes.ts](../../apps/api/src/media/routes.ts): `GET /photos`, `POST /photos`, `PUT /photos/order`, `PUT /photos/{id}/caption`, `POST /photos/{id}/appeal`, `DELETE /photos/{id}`, `GET /photos/{id}/{variant}`; the service [photos.ts](../../apps/api/src/media/photos.ts), the check [moderation.ts](../../apps/api/src/media/moderation.ts), the description [description.ts](../../apps/api/src/media/description.ts), the tips [tips.ts](../../apps/api/src/media/tips.ts), whose photos another person may be given in [repo.ts](../../apps/api/src/media/repo.ts) (`findVisiblePhoto`), the notes and the closer look [safety/photo-check.ts](../../apps/api/src/safety/photo-check.ts), and what a finished profile needs [profile/completeness.ts](../../apps/api/src/profile/completeness.ts).
+- API, the owner's routes in the [media slice](../../apps/api/src/media/README.md), [routes.ts](../../apps/api/src/media/routes.ts): `GET /photos`, `POST /photos`, `PUT /photos/order`, `PUT /photos/{id}/caption`, `PUT /photos/{id}/hidden`, `POST /photos/{id}/appeal`, `DELETE /photos/{id}`, `GET /photos/{id}/{variant}`; the service [photos.ts](../../apps/api/src/media/photos.ts), the check [moderation.ts](../../apps/api/src/media/moderation.ts), the description [description.ts](../../apps/api/src/media/description.ts), the tips [tips.ts](../../apps/api/src/media/tips.ts), whose photos another person may be given in [repo.ts](../../apps/api/src/media/repo.ts) (`findVisiblePhoto`), the notes and the closer look [safety/photo-check.ts](../../apps/api/src/safety/photo-check.ts), and what a finished profile needs [profile/completeness.ts](../../apps/api/src/profile/completeness.ts).
 - API, the moderators' routes in [admin-routes.ts](../../apps/api/src/media/admin-routes.ts): `GET /admin/photos/queue`, `GET /admin/photos/{id}/card`, `POST /admin/photos/{id}/decision` (approve, reject, take down); a card report's pointed photo through `GET /admin/reports/{id}/photo` in [report-admin-routes.ts](../../apps/api/src/safety/report-admin-routes.ts).
 - The night's jobs in [boot.ts](../../apps/api/src/boot.ts): `moderate-pending-photos`, `reject-unreviewed-photos`, `prune-photo-check-notes`, and last `sweep-orphaned-objects`, in [media/erasure.ts](../../apps/api/src/media/erasure.ts).
 - Admin panel: [PhotoQueue.tsx](../../apps/admin/src/features/media/PhotoQueue.tsx), at `/photos`; the take-down in [TakeDown.tsx](../../apps/admin/src/features/safety/TakeDown.tsx), beside a person's photos in [AccountPage.tsx](../../apps/admin/src/features/safety/AccountPage.tsx) and a card report's photo in [ReportPage.tsx](../../apps/admin/src/features/safety/ReportPage.tsx); the panel's Playwright flows [photos.spec.ts](../../apps/admin/e2e/photos.spec.ts) (the queue) and [sanctions.spec.ts](../../apps/admin/e2e/sanctions.spec.ts) (a take-down).
 - Spec: [moderation.feature](../../features/media/moderation.feature) (the check, the queue, a take-down), [photo-check-notes.feature](../../features/safety/photo-check-notes.feature), [exposure.feature](../../features/safety/exposure.feature) (what another person is given), [erasure.feature](../../features/identity/erasure.feature) (the night's sweep).
 - Maestro: [photos-screen.yaml](../../apps/mobile/e2e/flows/photos-screen.yaml), [photo-descriptions.yaml](../../apps/mobile/e2e/flows/photo-descriptions.yaml), [photos-gate-and-hidden-field.yaml](../../apps/mobile/e2e/flows/photos-gate-and-hidden-field.yaml), [card.yaml](../../apps/mobile/e2e/flows/card.yaml) (the photos on the card).
-- ADRs: [ADR-005](../adr/005-media-pipeline-and-delivery.md) (the pipeline, three sizes, no original), [ADR-006](../adr/006-photo-moderation.md) (§2 the check's outcomes and a take-down, §7 the queue), [ADR-007](../adr/007-erasure-and-export.md) (the night's sweep, in its History), [ADR-008](../adr/008-exposure-budget-and-client-address.md) (the day's fetches, a card shown), [ADR-009](../adr/009-profile-and-card.md) §4 (a finished profile, the main photo, the tips), [ADR-056](../adr/056-attestation-later-no-screenshot-notice.md) §3 (never another's full size), [ADR-060](../adr/060-no-waiting-at-the-pond.md) (matching opens by an admin's switch), [ADR-062](../adr/062-one-queue.md) (People, the one queue).
+- ADRs: [ADR-005](../adr/005-media-pipeline-and-delivery.md) (the pipeline, three sizes, no original), [ADR-006](../adr/006-photo-moderation.md) (§2 the check's outcomes and a take-down, §7 the queue, §8 hiding a photo), [ADR-007](../adr/007-erasure-and-export.md) (the night's sweep, in its History), [ADR-008](../adr/008-exposure-budget-and-client-address.md) (the day's fetches, a card shown), [ADR-009](../adr/009-profile-and-card.md) §4 (what a card needs, the tips), [ADR-056](../adr/056-attestation-later-no-screenshot-notice.md) §3 (never another's full size), [ADR-060](../adr/060-no-waiting-at-the-pond.md) (matching opens by an admin's switch), [ADR-062](../adr/062-one-queue.md) (People, the one queue).
 - Rules: the register's [Photos](../decisions.md#photos), [Profile](../decisions.md#profile), [Limits](../decisions.md#limits) and [Safety](../decisions.md#safety) rows.
 - Other flows: photos in a conversation in [Chat](chat.md); the card in [Profile](profile.md) and [the queue](queue.md); the person's page, the front page and the sanctions in [Moderation](moderation.md) and [Report and block](report-and-block.md).
 
@@ -474,3 +517,4 @@ flowchart TB
 - 2026-12-26 (#863): a newcomer picks the first photos before the bank; they wait on the phone and go up after it, through the same pipeline and check.
 - 2026-12-27 (#882): when several photos were picked and the person is signed out before all have gone, the rest are not sent, where they could go to the account of whoever signed in next on the phone.
 - 2026-12-27 (#884): the app deletes its own copies of a picked photo once it is sent, refused or failed; the phone kept them for weeks.
+- 2026-12-28 (the designers' notes): no photo is marked or made the main one, the order alone says which comes first; the owner may hide an approved photo and show it again while enough stay in sight; and where only the check of the photos is left, the profile, the card and home say that they are in review.

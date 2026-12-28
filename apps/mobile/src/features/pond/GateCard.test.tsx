@@ -1,6 +1,7 @@
 import type { GateResponse } from "@kuutti/schema";
 import { act, fireEvent } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
+import type { ReactNode } from "react";
 import { AppState, Text, View } from "react-native";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
 import { FAILED_TO_LOAD } from "@/test/failed";
@@ -54,6 +55,14 @@ function found(node: HostNode | string, match: (node: HostNode) => boolean): Hos
   }
   return null;
 }
+
+/** What the home screen puts with the card's sentence: here, what is missing, under it. */
+const underSentence = (sentence: ReactNode) => (
+  <>
+    {sentence}
+    <Text>{"At least 2 approved photos"}</Text>
+  </>
+);
 
 /** The card itself, as drawn: what stands inside it and what after it. */
 const cardOf = (root: HostNode) =>
@@ -146,12 +155,10 @@ describe("GateCard", () => {
     ["closed", "Your profile is finished. Matching has not opened yet.", false],
     ["incomplete", "Complete your profile before you start matching.", true],
   ] as const)(
-    "carries what the home screen hands it for an unfinished profile only, under its sentence: %s (#745)",
+    "lets the home screen say what an unfinished profile lacks round its sentence, and no other's: %s (#745)",
     async (state, words, shown) => {
       answering([() => json(gate(state))]);
-      const screen = await renderWithTheme(
-        <GateCard whenIncomplete={<Text>{"At least 2 approved photos"}</Text>} />,
-      );
+      const screen = await renderWithTheme(<GateCard whenIncomplete={underSentence} />);
       await settle();
       const drawn = read(screen.toJSON() as HostNode);
       expect(drawn.includes("At least 2 approved photos")).toBe(shown);
@@ -171,7 +178,7 @@ describe("GateCard", () => {
       globalThis.fetch = jest.fn(async () => answer()) as unknown as typeof fetch;
       const screen = await renderWithTheme(
         <GateCard
-          whenIncomplete={<Text>{"At least 2 approved photos"}</Text>}
+          whenIncomplete={underSentence}
           toProfile={(inCard) => <View testID={inCard ? "in the card" : "after the card"} />}
         />,
       );
@@ -197,6 +204,15 @@ describe("GateCard", () => {
       }
     },
   );
+
+  it("lets the home screen say something else in the sentence's place", async () => {
+    answering([() => json(gate("incomplete"))]);
+    const screen = await renderWithTheme(
+      <GateCard whenIncomplete={() => <Text>Your photos are in review.</Text>} />,
+    );
+    await settle();
+    expect(read(screen.toJSON() as HostNode)).toEqual(["Your photos are in review."]);
+  });
 
   it("offers to try again when the gate could not be read, and reads it then", async () => {
     const calls = answering([
