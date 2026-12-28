@@ -5,6 +5,7 @@ import {
   GENDERS,
   Gender,
   HiddenField,
+  PhotoCaption,
   PostalCode,
   PROFILE_FIELD_KEYS,
   PROFILE_FIELDS,
@@ -22,12 +23,12 @@ import { Platform } from "react-native";
  * §23; the four answers of #681 before it): the name, the gender, whom one
  * seeks with the consent for sensitive answers, the ages, the home's postal
  * code with what the card shows of it, every answer of the profile with what
- * of it the card leaves out, the photos, the questions and the words about
- * oneself. It all stays on this phone until the bank login saves it, and
- * nothing of it leaves the phone before: no route, no log line, no Sentry
- * report. The answers are kept as the lock is, in this phone's keychain or
- * keystore only, readable while it is unlocked, never on another phone,
- * since whom one seeks, a religion and the parties are sensitive answers
+ * of it the card leaves out, the photos with their captions, the questions and
+ * the words about oneself. It all stays on this phone until the bank login
+ * saves it, and nothing of it leaves the phone before: no route, no log line,
+ * no Sentry report. The answers are kept as the lock is, in this phone's
+ * keychain or keystore only, readable while it is unlocked, never on another
+ * phone, since whom one seeks, a religion and the parties are sensitive answers
  * (the maintainer, 18/11/2026). An iPhone's backup leaves the entry out; on
  * Android nothing of the build excludes the store's file from Auto Backup
  * yet, and what one would carry is ciphertext whose key stays in this phone's
@@ -90,8 +91,14 @@ export type HeldAnswers = {
 
 type SpecialCategory = { version: string; locale: "fi" | "sv" | "en" };
 
-/** A photo waiting on the phone: what the upload needs, and where the file lies. */
-export type HeldPhoto = { uri: string; width: number; height: number; mimeType: string };
+/** A photo waiting on the phone: what the upload needs, where the file lies, and the line picked for it (#296). */
+export type HeldPhoto = {
+  uri: string;
+  width: number;
+  height: number;
+  mimeType: string;
+  caption?: PhotoCaption;
+};
 
 /** Thirty days after the last answer they are removed (the maintainer, 26/12/2026). */
 export const HELD_ANSWERS_FOR_MS = 30 * 24 * 60 * 60 * 1000;
@@ -187,18 +194,28 @@ function parseFields(stored: unknown): ProfileFields | undefined {
   return Object.keys(fields).length > 0 ? answers : undefined;
 }
 
-/** A photo whose file this app wrote and the phone still has; anything else is left out. */
+/**
+ * A photo whose file this app wrote and the phone still has; anything else is
+ * left out. A caption that does not read leaves the photo without one.
+ */
 function parsePhotos(stored: unknown): HeldPhoto[] {
   const photos: HeldPhoto[] = [];
   for (const one of list(stored).slice(0, HELD_PHOTOS_MAX)) {
     if (!one || typeof one !== "object") continue;
-    const { uri, width, height, mimeType } = one as Record<string, unknown>;
+    const { uri, width, height, mimeType, caption } = one as Record<string, unknown>;
     if (typeof uri !== "string" || typeof mimeType !== "string") continue;
     if (typeof width !== "number" || typeof height !== "number") continue;
     if (!(width > 0 && height > 0)) continue;
     const here = photoToday(uri);
     if (here === null) continue;
-    photos.push({ uri: here, width, height, mimeType });
+    const line = PhotoCaption.safeParse(caption);
+    photos.push({
+      uri: here,
+      width,
+      height,
+      mimeType,
+      ...(line.success ? { caption: line.data } : {}),
+    });
   }
   return photos;
 }

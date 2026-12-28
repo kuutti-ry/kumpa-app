@@ -3,6 +3,7 @@ import {
   DISPLAY_NAME_MAX,
   type HomeSummary,
   PHOTOS_FOR_COMPLETENESS,
+  type PhotoCaption,
   PROMPT_KEYS,
   PROMPTS_FOR_COMPLETENESS,
   type PromptAnswer,
@@ -174,6 +175,8 @@ function fakeApi(
     genderFrom: string | null;
     /** The API refuses whom one seeks: the consent went while the step was open (ADR-010 §16). */
     seeksRefused: boolean;
+    /** What a photo's caption is met with instead of being saved (#296). */
+    captionRefused: (() => Response) | null;
     /** The home as the API reads it back. */
     home: HomeSummary | null;
   } = {
@@ -186,6 +189,7 @@ function fakeApi(
     refusedPhotos: 0,
     genderFrom: null,
     seeksRefused: false,
+    captionRefused: null,
     home: null,
   };
   const calls: { method: string; path: string; body: unknown }[] = [];
@@ -251,6 +255,13 @@ function fakeApi(
         aPhoto(position, position < server.photos ? "pending" : "rejected"),
       );
       return json({ photos, maxPhotos: 6, tips: [] });
+    }
+    const captioned = /^\/photos\/([^/]+)\/caption$/.exec(path);
+    if (captioned) {
+      const { caption } = body as { caption: string | null };
+      return (
+        server.captionRefused?.() ?? json({ ...aPhoto(0, "pending"), id: captioned[1], caption })
+      );
     }
     const thumb = /^\/photos\/([^/]+)\/thumb$/.exec(path);
     if (thumb) {
@@ -616,12 +627,21 @@ describe("OnboardingScreen", () => {
       specialCategory: { version: SPECIAL, locale: "en" as const },
       postalCode: "00530",
     } satisfies Omit<HeldAnswers, "at">;
-    /** What the exchange does with the answers of the phone, `photos` files among them; the account has the terms. */
-    const signedIn = async (photos: number, more: Partial<HeldAnswers> = {}) => {
+    /**
+     * What the exchange does with the answers of the phone, `photos` files among them, each with
+     * the caption picked for it if one was; the account has the terms.
+     */
+    const signedIn = async (
+      photos: number,
+      more: Partial<HeldAnswers> = {},
+      captions: (PhotoCaption | undefined)[] = [],
+    ) => {
       const api = fakeApi();
       api.server.consents.push(consented("terms"), consented("privacy"));
       const kept = await Promise.all(
-        Array.from({ length: photos }, (_, at) => keepPhoto(picked(at + 1))),
+        Array.from({ length: photos }, (_, at) =>
+          keepPhoto({ ...picked(at + 1), caption: captions[at] }),
+        ),
       );
       await saveHeldAnswers({
         ...all,
@@ -632,7 +652,17 @@ describe("OnboardingScreen", () => {
       // The API counts a photo it took: the answers of `FakeXhr` say which.
       return { ...api, kept };
     };
-    const taken = { status: 201, body: JSON.stringify(aPhoto(0, "pending")) };
+    /** The API's answer to a photo it took, the one of this place. */
+    const takenAt = (at: number) => ({
+      status: 201,
+      body: JSON.stringify(aPhoto(at, "pending")),
+    });
+    const taken = takenAt(0);
+    /** The captions sent, each to its photo. */
+    const captionsOf = (calls: { method: string; path: string; body: unknown }[]) =>
+      calls
+        .filter((call) => call.path.endsWith("/caption"))
+        .map((call) => [call.method, call.path, call.body]);
     const refusal = {
       status: 422,
       body: JSON.stringify({ error: { code: "image_unreadable", message: "x", requestId: "r" } }),
@@ -705,14 +735,19 @@ describe("OnboardingScreen", () => {
       expect(screen.queryByText("Your answers are saved.")).toBeNull();
     });
 
-    it("The photos picked before the bank go up through the API after it", async () => {
-      const { server, calls, kept } = await signedIn(2);
-      FakeXhr.answers = [taken];
+    /** The API counts each photo as it takes it. */
+    const counting = (server: ReturnType<typeof fakeApi>["server"]) => {
       const send = FakeXhr.prototype.send;
       jest.spyOn(FakeXhr.prototype, "send").mockImplementation(function (this: FakeXhr, body) {
         server.photos += 1;
         send.call(this, body);
       });
+    };
+
+    it("The photos picked before the bank go up through the API after it", async () => {
+      const { server, calls, kept } = await signedIn(2);
+      FakeXhr.answers = [taken];
+      counting(server);
       expect(FakeXhr.sent).toEqual([]);
       expect(files.size).toBe(2);
       await show(<OnboardingScreen />);
@@ -807,6 +842,67 @@ describe("OnboardingScreen", () => {
       await waitFor(() => expect(screen.getByText("Two photos of you")).toBeTruthy());
     });
 
+    it("A caption picked before the bank goes up with its photo", async () => {
+      const { server, calls } = await signedIn(3, {}, ["travelling", undefined, "my_hobby"]);
+      FakeXhr.answers = [takenAt(0), takenAt(1), takenAt(2)];
+      counting(server);
+      await show(<OnboardingScreen />);
+      await flush();
+      expect(FakeXhr.sent).toHaveLength(3);
+      // By the id the API gave each photo; one with no caption asks for nothing.
+      expect(captionsOf(calls)).toEqual([
+        ["PUT", `/photos/${aPhoto(0, "pending").id}/caption`, { caption: "travelling" }],
+        ["PUT", `/photos/${aPhoto(2, "pending").id}/caption`, { caption: "my_hobby" }],
+      ]);
+      expect(files.size).toBe(0);
+      await press(onward());
+      await waitFor(() => expect(screen.getByText("Profile ready!")).toBeTruthy());
+    });
+
+    it.each<[string, () => Response]>([
+      [
+        "the API answers with an error",
+        () => json({ error: { code: "internal", message: "x", requestId: "r" } }, 500),
+      ],
+      [
+        "there is no network",
+        () => {
+          throw new TypeError("Network request failed");
+        },
+      ],
+    ])("keeps a photo that is up though its caption is not saved, as when %s", async (_, met) => {
+      const { server, calls } = await signedIn(2, {}, ["travelling", "my_hobby"]);
+      server.captionRefused = met;
+      FakeXhr.answers = [takenAt(0), takenAt(1)];
+      counting(server);
+      await show(<OnboardingScreen />);
+      await flush();
+      expect(captionsOf(calls)).toHaveLength(2);
+      await press(onward());
+      // Nothing is said to have failed, no photo goes up twice, and the files go.
+      await waitFor(() => expect(screen.getByText("Profile ready!")).toBeTruthy());
+      expect(FakeXhr.sent).toHaveLength(2);
+      expect(files.size).toBe(0);
+    });
+
+    it("sends the caption of a photo that did not go up once the photo does", async () => {
+      const { server, calls } = await signedIn(2, {}, ["travelling", undefined]);
+      FakeXhr.answers = [refusal, takenAt(0)];
+      await show(<OnboardingScreen />);
+      await flush();
+      expect(captionsOf(calls)).toEqual([]);
+      server.photos = 1;
+      await press(onward());
+      await waitFor(() => expect(screen.getByText("One photo couldn’t be saved.")).toBeTruthy());
+      FakeXhr.answers = [takenAt(1)];
+      server.photos = 2;
+      await press(screen.getByRole("button", { name: "Try again" }));
+      await flush();
+      expect(captionsOf(calls)).toEqual([
+        ["PUT", `/photos/${aPhoto(1, "pending").id}/caption`, { caption: "travelling" }],
+      ]);
+    });
+
     it("sends no photo before the terms are the account's, and then all of them", async () => {
       const api = fakeApi();
       const kept = await Promise.all([1, 2].map((n) => keepPhoto(picked(n))));
@@ -868,9 +964,9 @@ describe("OnboardingScreen", () => {
       ],
       ["the person has signed out", () => clearSession()],
     ])("once %s while a photo is on its way", (_, change) => {
-      /** Two photos brought, each upload answered when the test says so. */
+      /** Two photos brought, each with a caption, and each upload answered when the test says so. */
       const uploading = async () => {
-        await signedIn(2);
+        const { calls } = await signedIn(2, {}, ["travelling", "my_hobby"]);
         const waiting: (() => void)[] = [];
         const send = FakeXhr.prototype.send;
         jest.spyOn(FakeXhr.prototype, "send").mockImplementation(function (this: FakeXhr, body) {
@@ -879,7 +975,7 @@ describe("OnboardingScreen", () => {
         FakeXhr.answers = [taken];
         await show(<OnboardingScreen />);
         await waitFor(() => expect(waiting).toHaveLength(1));
-        return waiting;
+        return { waiting, calls };
       };
       const answer = async (send: (() => void) | undefined) => {
         await act(async () => {
@@ -888,20 +984,23 @@ describe("OnboardingScreen", () => {
         });
       };
 
-      it("sends no more of them", async () => {
-        const waiting = await uploading();
+      it("sends no more of them, nor the caption of the one that went", async () => {
+        const { waiting, calls } = await uploading();
         await act(change);
         await answer(waiting[0]);
         expect(waiting).toHaveLength(1);
+        expect(captionsOf(calls)).toEqual([]);
         expect(files.size).toBe(2);
       });
 
       it("leaves the files on the phone though the last one went up", async () => {
-        const waiting = await uploading();
+        const { waiting, calls } = await uploading();
         await answer(waiting[0]);
         expect(waiting).toHaveLength(2);
         await act(change);
         await answer(waiting[1]);
+        // The first photo's caption, and not the second's.
+        expect(captionsOf(calls).map(([, , body]) => body)).toEqual([{ caption: "travelling" }]);
         // They may be the next person's by now, picked before their bank login.
         expect(files.size).toBe(2);
       });

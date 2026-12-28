@@ -1,4 +1,4 @@
-import { PHOTO_CAPTIONS, type Photo, type PhotoCaption } from "@kuutti/schema";
+import { PHOTO_CAPTIONS, type PhotoCaption } from "@kuutti/schema";
 import { ScrollView, useWindowDimensions, View } from "react-native";
 import { Choice } from "@/components/Choice";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -18,8 +18,8 @@ export function CaptionDialog({
   onChoose,
   onClose,
 }: {
-  /** The photo whose caption is being chosen; null keeps the dialog closed. */
-  photo: Photo | null;
+  /** The photo whose caption is being chosen, uploaded or still on the phone; null keeps the dialog closed. */
+  photo: { caption?: PhotoCaption | null } | null;
   /** 1-based, for the title. */
   position: number;
   onChoose: (caption: PhotoCaption | null) => void;

@@ -5395,25 +5395,25 @@ photos.caption.ask_me:
 
 photos.caption.none:
   en: "No caption"
-  description: "Photos screen, the caption dialog's first choice: the photo gets no line."
+  description: "Photos screen, and the photos picked before the bank (#861): the caption dialog's first choice: the photo gets no line."
   fi: "Ei kuvatekstiä"
   sv: "Ingen bildtext"
 
 photos.caption.add:
   en: "Add a caption"
-  description: "Photos screen, the caption button under a photo that has none; tapping opens the list of lines."
+  description: "Photos screen, and the photos picked before the bank (#861): the caption button under a photo that has none; tapping opens the list of lines. Short: before the bank it stands in a tile a third of the screen wide."
   fi: "Lisää kuvateksti"
   sv: "Lägg till en bildtext"
 
 photos.caption.open:
   en: "Caption of photo {position, number}"
-  description: "Photos screen, screen-reader label of the caption button under a photo; its value is the line chosen, or that there is none. {position} counts from 1."
+  description: "Photos screen, and the photos picked before the bank (#861): screen-reader label of the caption button under a photo; its value is the line chosen, or that there is none. {position} counts from 1."
   fi: "Kuvan {position, number} kuvateksti"
   sv: "Bildtext för foto {position, number}"
 
 photos.caption.title:
   en: "A caption for photo {position, number}"
-  description: "Photos screen, title of the dialog that lists the lines to pick from. {position} counts from 1."
+  description: "Photos screen, and the photos picked before the bank (#861): title of the dialog that lists the lines to pick from. {position} counts from 1."
   fi: "Kuvateksti kuvalle {position, number}"
   sv: "En bildtext för foto {position, number}"
 

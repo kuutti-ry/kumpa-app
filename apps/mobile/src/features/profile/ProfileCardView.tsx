@@ -25,7 +25,7 @@ import { SafetyActions } from "@/features/safety";
 import { useT } from "@/lib/locale";
 import { usePhotoDescriptionText } from "@/lib/photo-descriptions";
 import { cn } from "@/lib/utils";
-import { DECORATIVE, hitSlopFor, MINIMUM_TARGET, TOUCH_TARGET } from "@/theme/a11y";
+import { DECORATIVE, hitSlopFor, MINIMUM_TARGET, TOUCH_TARGET, UNSPOKEN } from "@/theme/a11y";
 import { FIELD_ICONS, HOBBY_GROUP_ICONS } from "./fieldIcons";
 import { OptionGlyph, optionGlyph } from "./glyphs";
 import { fieldLabelKey, genderKey, guildWords, optionKey, placeName, promptKey } from "./keys";
@@ -141,7 +141,8 @@ type Unheard = Omit<Chip, "heard">;
  * standing in until then, and stays once it has: at most one card-size URL per
  * photo while the card is on the screen (ADR-008, ADR-041 §1). The screen's
  * scroll tells the card when it moves (`useSightScroll`). Each photo carries
- * its caption and the description under it, and is heard with its place.
+ * its caption inside its frame and the description under it, and is heard with
+ * its place.
  *
  * In the queue, a like may name one part of the card (#463, ADR-077): with
  * `picking`, each photo, answered prompt, the bio and each shared answer is a
@@ -308,9 +309,10 @@ export function ProfileCardView({
       <CardPhoto
         photo={photo}
         label={label}
+        caption={photo.caption ? t(captionKey(photo.caption)) : null}
         onRefused={onRefused}
         className={cn(
-          "overflow-hidden rounded-[16px] border-2 border-solid border-stroke",
+          "overflow-hidden rounded-[16px] border-2 border-solid border-stroke bg-card",
           photoPress?.picked && "border-4 border-stroke",
         )}
       />
@@ -324,7 +326,6 @@ export function ProfileCardView({
         ) : (
           shown
         )}
-        {photo.caption ? <Caption text={t(captionKey(photo.caption))} /> : null}
         {under ? <PhotoDescriptionText text={under} /> : null}
       </View>
     );
@@ -492,56 +493,63 @@ function PickedMark({ className }: { className?: string }) {
 }
 
 /**
- * One of the card's photos: its blurhash until it comes into sight, then the
- * photo itself, asked for then and kept (ADR-008). Heard as an image with its
- * place on the card either way.
+ * One of the card's photos in its frame: its blurhash until it comes into
+ * sight, then the photo itself, asked for then and kept (ADR-008). Heard as an
+ * image with its place on the card either way. The owner's line (#296) stands
+ * under the picture, inside the same frame (the maintainer, 28/12/2026), and
+ * is for the eye: the photo's label already says it to a screen reader, so it
+ * is heard once, with the picture.
  */
 function CardPhoto({
   photo,
   label,
+  caption,
   onRefused,
   className,
 }: {
   photo: ProfileCard["photos"][number];
   label: string;
+  /** The owner's line in the viewer's language; null for a photo without one. */
+  caption: string | null;
   onRefused?: OnRefused;
   className?: string;
 }) {
   const { ref, onLayout, inSight } = useInSight();
   const fill = { width: "100%", height: "100%" } as const;
   return (
-    <View
-      ref={ref}
-      onLayout={onLayout}
-      style={PHOTO_FRAME}
-      className={className}
-      testID={`card-photo-${photo.id}`}
-    >
-      {inSight ? (
-        <PhotoImage
-          id={photo.id}
-          variant="card"
-          blurhash={photo.blurhash}
-          accessibilityLabel={label}
-          style={fill}
-          onRefused={onRefused}
-        />
-      ) : (
-        <Image
-          source={null}
-          placeholder={{ blurhash: photo.blurhash }}
-          placeholderContentFit="cover"
-          style={fill}
-          accessible
-          accessibilityRole="image"
-          accessibilityLabel={label}
-        />
+    <View className={className} testID={`photo-frame-${photo.id}`}>
+      <View ref={ref} onLayout={onLayout} style={PHOTO_SHAPE} testID={`card-photo-${photo.id}`}>
+        {inSight ? (
+          <PhotoImage
+            id={photo.id}
+            variant="card"
+            blurhash={photo.blurhash}
+            accessibilityLabel={label}
+            style={fill}
+            onRefused={onRefused}
+          />
+        ) : (
+          <Image
+            source={null}
+            placeholder={{ blurhash: photo.blurhash }}
+            placeholderContentFit="cover"
+            style={fill}
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel={label}
+          />
+        )}
+      </View>
+      {caption && (
+        <Text className="px-[14px] py-[10px]" {...UNSPOKEN}>
+          {caption}
+        </Text>
       )}
     </View>
   );
 }
 
-const PHOTO_FRAME: ViewStyle = { width: "100%", aspectRatio: 3 / 4 };
+const PHOTO_SHAPE: ViewStyle = { width: "100%", aspectRatio: 3 / 4 };
 const POSTER_TITLE = "font-heading text-[40px] leading-[46px]";
 const POSTER_TONES = ["bg-chip-1", "bg-chip-2", "bg-chip-3"] as const;
 
@@ -672,23 +680,5 @@ function FactChip({ chip, tone, press }: { chip: Chip; tone: string; press?: Par
     >
       {content}
     </View>
-  );
-}
-
-/**
- * The owner's line under a photo (#296), for the eye. The photo's own label
- * already says it to a screen reader, so the text is not an element of its
- * own there: the line is heard once, with the picture.
- */
-function Caption({ text }: { text: string }) {
-  return (
-    <Text
-      variant="small"
-      className="text-muted-foreground"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      {text}
-    </Text>
   );
 }

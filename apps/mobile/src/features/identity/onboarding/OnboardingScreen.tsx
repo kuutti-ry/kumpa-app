@@ -21,7 +21,7 @@ import { StepFoot, StepFrame, type Way } from "@/components/step-frame";
 import { Card, CardContent } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
-import { OwnPhoto, PhotosScreen, uploadPhoto } from "@/features/media";
+import { OwnPhoto, PhotosScreen, setPhotoCaption, uploadPhoto } from "@/features/media";
 import {
   AgeWindowPicker,
   CardLine,
@@ -263,11 +263,12 @@ export function OnboardingScreen() {
       : null;
   /**
    * Sends the photos up one after another, in the order the card is to show
-   * them. One the API does not take is kept for
-   * another try; when all are up their files go from the phone. They are one
-   * person's: each upload takes the session of the moment it starts, so once
-   * the session these began in is over no more of them goes up, and the files
-   * are left alone, since the phone may hold the next person's by then (#880).
+   * them, each with the caption picked for it right behind it. One the API
+   * does not take is kept for another try, its caption with it; when all are
+   * up their files go from the phone. They are one person's: each upload takes
+   * the session of the moment it starts, so once the session these began in is
+   * over no more of them goes up, and the files are left alone, since the phone
+   * may hold the next person's by then (#880).
    */
   const sendPhotos = useCallback(
     async (photos: HeldPhoto[]) => {
@@ -277,7 +278,11 @@ export function OnboardingScreen() {
         if (!isCurrentSession(owner)) return;
         setUpload({ at, total: photos.length, running: true, failed: [] });
         try {
-          await uploadPhoto(photo);
+          const { id } = await uploadPhoto(photo);
+          if (photo.caption && isCurrentSession(owner)) {
+            // The photo is up whatever becomes of its caption, which the photos page still offers.
+            await setPhotoCaption(id, photo.caption).catch(() => undefined);
+          }
         } catch {
           // Refused or not sent: said under the count, with another try while the file is here.
           failed.push(photo);

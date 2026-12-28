@@ -2,7 +2,13 @@
 
 export { CachedPhoto } from "./CachedPhoto";
 export { captionKey } from "./captions";
-export { listPhotos, uploadPhoto, uploadPicture, uploadRefusal } from "./client";
+export {
+  listPhotos,
+  setPhotoCaption,
+  uploadPhoto,
+  uploadPicture,
+  uploadRefusal,
+} from "./client";
 export { type PhotosInSight, photosInSight } from "./in-sight";
 export { OwnPhoto } from "./OwnPhoto";
 export { PhotoDescriptionText } from "./PhotoDescriptionText";

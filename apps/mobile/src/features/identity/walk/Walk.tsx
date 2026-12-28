@@ -493,6 +493,13 @@ export function Walk({
             void setPhotos(photos.filter((_, at) => at !== index));
           }}
           onOrder={(ordered) => void setPhotos(ordered)}
+          onCaption={(index, caption) =>
+            void setPhotos(
+              photos.map((photo, at) =>
+                at === index ? { ...photo, caption: caption ?? undefined } : photo,
+              ),
+            )
+          }
         />
       )}
 
