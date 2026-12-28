@@ -9,7 +9,7 @@ Commands below use `tofu`. Terraform is command-compatible if you have it instea
 | path | contents | when |
 |---|---|---|
 | `bootstrap/` | state bucket, GitHub OIDC provider, CI roles, budget and billing alarm, the hosted zones of the project domain, of `kumpa.fi` and of its misspelling `kunpa.fi` (#726), an SES identity for each of the first two (#385, ADR-043; #703, ADR-072) | once, before anything else |
-| `modules/` | `network`, `compute`, `data` (#7); `observability` (#11); `media` (#48, ADR-005: live on staging since 2026-10-09, dormant in production until its cutover below); `admin` (#313, ADR-025: the moderation panel's host, composed by staging; production with #25) | as the work needs them |
+| `modules/` | `network`, `compute`, `data` (#7); `observability` (#11); `media` (#48, ADR-005: live on staging since 2026-10-09, production's switched on by #25, live from its cutover below); `admin` (#313, ADR-025: the moderation panel's host, composed by staging; production with #25) | as the work needs them |
 | `envs/staging`, `envs/prod` | one composition per environment: the modules plus the non-secret parameters | #7 |
 | `github/` | repository settings, branch protection, environments | not adopted; `gh api` below until the GitHub provider question is settled |
 
@@ -321,7 +321,7 @@ tofu plan -out=plan.bin     # with -replace=… for a rebuild
 tofu apply plan.bin
 ```
 
-Until production's media cutover, both API names point directly at the Elastic IP and Caddy terminates TLS (ADR-079). Staging already uses CloudFront (Media, below).
+Both environments' API names are aliases of a CloudFront distribution, production's from its media cutover (Media, below). Behind it Caddy terminates production's TLS for the origin (ADR-079).
 
 Each environment composes the three modules (#7, TD-19) and the panel's host (#313, ADR-025):
 
@@ -341,7 +341,7 @@ Every IAM role declared in an environment or module sets `permissions_boundary`:
 
 `modules/media` puts CloudFront in front of the API and a private S3 bucket, `kuutti-media-<env>-<account>` (SSE-S3, versioning off for erasure). The API writes and removes the variants under `media/`. CloudFront serves `/media/*` with signed URLs and sends other application requests to the API. The module supplies the key group, ACM certificate in us-east-1, DNS aliases and web ACL. With `media_enabled` on, the environment writes `s3-bucket`, `media-url-base` and `cloudfront-key-pair-id` under `/kuutti/<env>/`. The API reads these and the private signing key at boot. Profile photo URLs last fifteen minutes, conversation photos up to twenty (ADR-031 §10).
 
-**Hosts and certificates (#703, ADR-072, ADR-079).** Staging already serves photos. Its distribution also fronts `dokploy.staging.kumpa.fi`, which Traefik routes by the forwarded Host (#198). Production runs Caddy and has retired Dokploy. Its distribution will use `origin.api.kumpa.fi` and serve both API names. In both environments `/.well-known/acme-challenge/*` reaches the box on port 80 with the viewer's Host, without cookies, other viewer headers or query strings. This allows HTTP-01 renewals through CloudFront. Each origin's DNS record points directly at the box for its own challenge.
+**Hosts and certificates (#703, ADR-072, ADR-079).** Staging already serves photos. Its distribution also fronts `dokploy.staging.kumpa.fi`, which Traefik routes by the forwarded Host (#198). Production runs Caddy and has retired Dokploy. Its distribution uses `origin.api.kumpa.fi` and serves both API names. In both environments `/.well-known/acme-challenge/*` reaches the box on port 80 with the viewer's Host, without cookies, other viewer headers or query strings. This allows HTTP-01 renewals through CloudFront. Each origin's DNS record points directly at the box for its own challenge.
 
 **Rate limits and origin proof (#52, ADR-008 §5, ADR-066).** With `cloudfront_only_ingress`, the box accepts HTTPS from the CloudFront prefix list. That list covers every distribution. To identify ours, `modules/media/origin-proof.js` removes any viewer-supplied `x-kuutti-origin` and sets it from `origin-secret` in the store `kuutti-<env>-origin-proof` on the default behaviour. The API compares it with the SecureString `/kuutti/<env>/origin-secret`. In `cloudfront` mode it trusts `CloudFront-Viewer-Address` only with a valid proof and refuses to boot without the secret. OpenTofu declares the store and function. The maintainer writes both copies after applying the plan role's read denial in bootstrap ([rotation §17](../docs/runbooks/rotation.md), ADR-001).
 
@@ -349,7 +349,7 @@ The API's `traefik` setting uses the last hop in `X-Forwarded-For`, including wh
 
 **Production cutover (#25, maintainer only).** The maintainer [compared the two copies by digest and redeployed on 2026-12-24](https://github.com/kuutti-ry/kumpa-app/issues/25#issuecomment-8039064076). Until the distribution exists, expect `trustedProxy` to be `traefik` and `originProof` to be `missing`. A value of `unset` means the API lacks the secret. Stop if that happens.
 
-1. Generate the signing key offline. Commit only its public half. Keep the private key offline until the approved cutover window. [The API refuses to boot](../apps/api/src/media/wiring.ts) if only some of the signing key, key ID and URL base are present. This also applies to an automatic replacement.
+1. Generate the signing key offline. Commit only its public half. Keep the private key offline until the approved cutover window. [The API refuses to boot](../apps/api/src/media/wiring.ts) if only some of the signing key, key ID and URL base are present. This also applies to an automatic replacement. Production's pair was made on 2026-12-28 without an offline copy, on the maintainer's word: the private half waits in `/kuutti-ops/prod/cloudfront-signing-key`, which the server's role cannot read, until step 4. A lost one is replaced by a new pair ([rotation §7](../docs/runbooks/rotation.md)). With an offline medium the commands are:
 
    ```sh
    key='/Volumes/<offline-medium>/kuutti-prod-cloudfront-signing.pem'
@@ -357,17 +357,40 @@ The API's `traefik` setting uses the last hop in `X-Forwarded-For`, including wh
    openssl pkey -in "$key" -pubout -out infra/envs/prod/cloudfront-signing-key.pub.pem
    ```
 
-2. Review how to serve the origin on the running host and on a replacement. [The launch template](envs/prod/failover.tf) adds the origin names with media enabled. [Startup](modules/failover/templates/user_data.sh.tpl) writes the Caddyfile only on first installation. A template change leaves the running server untouched. Plan the Caddy change on that host as well, preserving both API names. Rehearse the host change as described under [Automatic API replacement](#automatic-api-replacement-741).
-3. Review one cutover commit with `media_enabled = true`, `cloudfront_only_ingress = true` and `trusted_proxy = "cloudfront"` in `envs/prod/variables.tf`. Check the plan for both API aliases, `origin.api.kumpa.fi` on the Elastic IP, the three SSM parameters above and the Route 53 probe requiring `"originProof":"valid"`. Allow for an outage if 443 closes before certificate validation and distribution creation finish (ten minutes or more, plus up to five minutes for cached DNS).
-4. In the cutover window, store the matching private key and approve the tag's **infrastructure apply first**. Keep the current API running during the change. Apply the reviewed Caddy change on the active host when the origin records resolve. If the apply fails or the host restarts, check the signing parameters and running proxy mode before proceeding.
+2. The origin on a replacement and on the running host. [The launch template](envs/prod/failover.tf) adds the origin names with media enabled, so a replacement serves them by itself. [Startup](modules/failover/templates/user_data.sh.tpl) writes the Caddyfile only on first installation, so the running host takes the same line by hand in step 4, as root on that host. Caddy's admin endpoint is off, so it restarts rather than reloads, about a second without answers:
 
    ```sh
-   AWS_PROFILE=kuutti-admin aws ssm put-parameter --name /kuutti/prod/cloudfront-signing-key \
-     --type SecureString --value "file://${key:?Set key to the private key path on the offline medium}"
+   f=/etc/caddy/Caddyfile
+   cp -p "$f" "$f.before-media"
+   sed -i 's/^api\.kumpa\.fi, api\.kuutti\.app {$/api.kumpa.fi, api.kuutti.app, origin.api.kumpa.fi, origin.api.kuutti.app {/' "$f"
+   grep -c '^api\.kumpa\.fi, api\.kuutti\.app, origin\.api\.kumpa\.fi, origin\.api\.kuutti\.app {$' "$f"   # 1, or stop and put the copy back
+   caddy validate --config "$f" --adapter caddyfile && systemctl restart caddy
    ```
 
-5. Check Caddy's origin certificate and both API names. Before approving the application deploy, `https://api.kumpa.fi/health` and `https://api.kuutti.app/health` must both report `"trustedProxy":"traefik"` and `"originProof":"valid"` from the existing API. `missing` means no proof arrived. `wrong` means the copies disagree. Verify that a direct connection from outside CloudFront to the box on 443 gets no answer.
-6. Approve a deployment with a new image digest. The supervisor leaves an unchanged digest and mode running. Verify `"trustedProxy":"cloudfront"` and valid proof on both names. Check the boot log's `media` entry for `"mode":"cloudfront"` and `baseUrl` of `https://api.kumpa.fi`. This is the `MEDIA_URL_BASE` for #703. Upload a test profile photo from a phone. Check that the bucket contains only the three variants under `media/<key>/`, that issuance writes a `photo_access` row, and that the signed URL works and returns 403 without the query string or after expiry.
+3. Review one cutover commit with `media_enabled = true`, `cloudfront_only_ingress = true` and `trusted_proxy = "cloudfront"` in `envs/prod/variables.tf`. Check the plan for both API aliases, `origin.api.kumpa.fi` on the Elastic IP, the three SSM parameters above and the Route 53 probe requiring `"originProof":"valid"`. Allow for an outage: 443 closes and `api.kumpa.fi`'s old record goes before the certificate and the distribution are made, and the API answers again only once step 4's Caddy change has its certificate. Count ten minutes or more, plus up to fifteen for a resolver that asked in between, since the zone lets a missing name be cached that long.
+4. In the cutover window, store the matching private key and approve the tag's **infrastructure apply first**. Keep the current API running during the change. Make step 2's Caddy change on the active host when the zone's own name server knows the origin (`dig +short origin.api.kumpa.fi @$(dig +short NS kumpa.fi | head -1)`), since another resolver may still hold the missing name.
+
+   If the apply is refused, or fails before it has written `media-url-base` and `cloudfront-key-pair-id`, the key is alone in SSM and the next start of the API refuses to boot: finish the apply, or delete `/kuutti/prod/cloudfront-signing-key`. The first command below compares the key with the committed public half. A pair that does not match boots and takes uploads, and every photo then answers 403.
+
+   ```sh
+   openssl pkey -in "${key:?Set key to the private key path}" -pubout | cmp - infra/envs/prod/cloudfront-signing-key.pub.pem && echo same   # same, or stop
+   AWS_PROFILE=kuutti-admin aws ssm put-parameter --name /kuutti/prod/cloudfront-signing-key \
+     --type SecureString --value "file://${key:?Set key to the private key path}"
+   ```
+
+   A key that waits in `/kuutti-ops` goes from one parameter to the other without a file, is compared in its new place, and leaves the old one:
+
+   ```sh
+   export AWS_PROFILE=kuutti-admin
+   aws ssm get-parameter --name /kuutti-ops/prod/cloudfront-signing-key --with-decryption --query Parameter.Value --output text |
+     aws ssm put-parameter --name /kuutti/prod/cloudfront-signing-key --type SecureString --value file:///dev/stdin
+   aws ssm get-parameter --name /kuutti/prod/cloudfront-signing-key --with-decryption --query Parameter.Value --output text |
+     openssl pkey -pubout | cmp - infra/envs/prod/cloudfront-signing-key.pub.pem && echo same   # same, or stop
+   aws ssm delete-parameter --name /kuutti-ops/prod/cloudfront-signing-key
+   ```
+
+5. Check Caddy's origin certificate and both API names. Before approving the application deploy, `https://api.kumpa.fi/health` and `https://api.kuutti.app/health` must both report `"trustedProxy":"traefik"` and `"originProof":"valid"` from the existing API. A server replaced after the apply starts straight in `cloudfront`, which with `valid` is as good. `missing` means no proof arrived. `wrong` means the copies disagree. Verify that a direct connection from outside CloudFront to the box on 443 gets no answer. Then the path Caddy renews its certificates by: `curl -sI http://<name>/.well-known/acme-challenge/probe` for both API names answers 308 with `server: Caddy` and an `x-cache` header of CloudFront's. An answer without `server: Caddy` never reached Caddy, and the names' certificates would run out.
+6. Approve a deployment with a new image digest. The supervisor leaves an unchanged digest and mode running. Verify `"trustedProxy":"cloudfront"` and valid proof on both names. Check the boot log's `media` entry for `"mode":"cloudfront"` and `baseUrl` of `https://api.kumpa.fi`. This is the `MEDIA_URL_BASE` for #703. Upload a test profile photo from a phone. Check that the bucket contains only the three variants under `media/<key>/`, that issuance writes a `photo_access` row, and that the signed URL works and returns 403 without the query string or after expiry. The server's hostnames changed, so [Automatic API replacement](#automatic-api-replacement-741) asks for another trial: end the running server on purpose and see its replacement answer on both names, or record that the maintainer leaves it out.
 
 The observability module's `PhotoBudgetRefusals` metric and its alarm (`budget_refusals_per_day`, 100) count the API's `photo refused` lines. To test the alarm on staging, sign in on a phone, set a small `photo_fetches_per_day` in `matching_config` and reload the grid a hundred times, then restore the row as a new version.
 
@@ -634,7 +657,7 @@ The API and panel answer on both domains in each environment. Keep the old names
 | API and bank callback host | `api.staging.kumpa.fi` | `api.kumpa.fi` |
 | Panel host | `admin.staging.kumpa.fi` | `admin.kumpa.fi` |
 | Dokploy host used for deployment | `dokploy.staging.kumpa.fi` | None since #854 |
-| Signed photo base (`media-url-base`) | `https://api.staging.kumpa.fi` | `https://api.kumpa.fi` at the [media cutover](#media-48-adr-005) (#25) |
+| Signed photo base (`media-url-base`) | `https://api.staging.kumpa.fi` | `https://api.kumpa.fi`, from the [media cutover](#media-48-adr-005) (#25) |
 
 Production switched on 2026-12-24 (#823) and staging on 2026-12-28. Mail in both environments uses `Kumpa <noreply@kumpa.fi>` (#818). The role may still send from either domain until §8.
 

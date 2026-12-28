@@ -33,7 +33,7 @@ There is no rotation calendar. Rotate when a value may have been seen by someone
 | `/kuutti/<env>/telia-signing-key`, `/kuutti/<env>/telia-encryption-key` | SSM SecureString; production also the offline medium | the API at boot | maintainer, as Telia's technical contact | 4 |
 | Telia's own signing keys | Telia's JWKS | the API, from discovery | Telia | 5 |
 | `/kuutti/<env>/hetu-hmac-key` | SSM SecureString; production also the offline medium, and on paper in the sealed envelope | the API at boot | **nobody: never rotated** | 6 |
-| `/kuutti/<env>/cloudfront-signing-key` | SSM SecureString; production also the offline medium; the public half in `infra/envs/<env>/` | the API at boot | maintainer | 7 |
+| `/kuutti/<env>/cloudfront-signing-key` | SSM SecureString, no offline copy (`custody.md`); the public half in `infra/envs/<env>/` | the API at boot | maintainer | 7 |
 | `/kuutti/<env>/origin-secret`, and the key `origin-secret` of the store `kuutti-<env>-origin-proof` | SSM SecureString; a CloudFront key value store; the offline medium | the API at boot; the distribution's CloudFront Function on every request | maintainer | 17 |
 | `/kuutti/<env>/review-password` | SSM SecureString; the stores' own forms (App Store Connect's review notes, Play Console's Sign in details) | the API at boot | maintainer | 18 |
 | `/kuutti/<env>/expo-access-token` | SSM SecureString, the same value in both environments; no other copy | the API at boot | an Expo owner or Admin, with the maintainer (AWS admin) | 19 |
