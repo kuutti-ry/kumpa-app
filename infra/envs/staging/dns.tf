@@ -44,7 +44,8 @@ resource "aws_route53_record" "box" {
 # Dokploy's name hangs on extra_domains here. The change that makes kumpa.fi
 # this environment's domain, as production's did, moves dokploy.staging to the
 # box's records above, or the apply would bring kuutti.app's name back and
-# delete the one deploy.yml calls.
+# delete the one deploy.yml calls. It also points local.api_host (main.tf) and
+# the output admin_url at var.domain, or both would name kuutti.app again.
 locals {
   extra_hosts = merge([
     for d in var.extra_domains : {

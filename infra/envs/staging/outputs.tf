@@ -40,7 +40,7 @@ output "demo_reset_document" {
 
 output "api_url" {
   description = "GitHub environment variable API_URL."
-  value       = "https://api.staging.${var.domain}"
+  value       = "https://${local.api_host}"
 }
 
 output "dokploy_url" {
@@ -49,8 +49,8 @@ output "dokploy_url" {
 }
 
 output "admin_url" {
-  description = "GitHub environment variable ADMIN_URL, in the environment staging: the moderation panel's host (#313, ADR-025)."
-  value       = module.admin.url
+  description = "GitHub environment variable ADMIN_URL, in the environment staging: the moderation panel's host, by its kumpa.fi name (#313, ADR-025; ADR-072 §7)."
+  value       = "https://admin.staging.${var.extra_domains[0]}"
 }
 
 output "admin_bucket" {

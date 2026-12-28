@@ -31,13 +31,13 @@ variable "dokploy_version" {
 }
 
 variable "domain" {
-  description = "The project domain, the one the configuration names: the API's parameters, the bank's callback, the panel's API origin and the outputs. Its hosted zone is declared in infra/bootstrap. The hosts answer under extra_domains as well (ADR-072)."
+  description = "The first name of the hosts, their distributions and certificates: kuutti.app until it retires (ADR-072 §8). The configuration names the first of extra_domains instead since the switch (§7, local.api_host). Its hosted zone is declared in infra/bootstrap."
   type        = string
   default     = "kuutti.app"
 }
 
 variable "extra_domains" {
-  description = "Domains every host but Dokploy's, which has one name under kumpa.fi (§8), also answers under, beside domain (#703, ADR-072): kumpa.fi, the app's name, until no installed build calls kuutti.app. Each one's hosted zone is declared in infra/bootstrap; each is also a domain the box may send mail from (modules/compute). Nothing in the configuration names them yet: the switch is its own change."
+  description = "Domains every host but Dokploy's, which has one name under kumpa.fi (§8), also answers under, beside domain (#703, ADR-072): kumpa.fi, the app's name, until no installed build calls kuutti.app. The first is the one the configuration names since the switch (§7): the API's parameters, the bank's callback, the panel's API origin, the probe and the outputs. Each one's hosted zone is declared in infra/bootstrap; each is also a domain the box may send mail from (modules/compute)."
   type        = list(string)
   default     = ["kumpa.fi"]
 }
@@ -55,9 +55,9 @@ variable "mail_recipients" {
 }
 
 variable "admin_app_url" {
-  description = "Where the staff login returns to and the moderation panel lives (#49, ADR-006): /kuutti/staging/admin-app-url. The panel's own host, static behind CloudFront (module admin, #313, ADR-025)."
+  description = "Where the staff login returns to and the moderation panel lives (#49, ADR-006): /kuutti/staging/admin-app-url. The panel's own host, static behind CloudFront (module admin, #313, ADR-025), by its kumpa.fi name (ADR-072 §7)."
   type        = string
-  default     = "https://admin.staging.kuutti.app"
+  default     = "https://admin.staging.kumpa.fi"
 }
 
 variable "cors_allowed_origins" {

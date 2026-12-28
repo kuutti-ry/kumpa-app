@@ -49,10 +49,10 @@ Stage 1 also pays for setting up the connections: the runner's TLS handshakes to
 
 1. **Reserve a quiet window.** Confirm in App Store Connect and Google Play Console that no submission is awaiting or undergoing review, including beta review. A production build can send reviewers to staging ([store review](store-review.md)). If either status is unknown, defer. Agree a pause with the team on testing, demos, submissions, deploys, infra applies and manual resets through cleanup. Warn about temporary restarts and potential 5xx alerts.
 2. **Check the reset.** `gh run list --workflow demo-reset.yml --limit 3` must show the latest nightly run completed successfully. Check Actions for queued or running work. Leave time to restore staging before the next reset (scheduled 02:17 Helsinki, often late), midnight in Helsinki or the API's 04:00 jobs. A manual load run shares no workflow lock with them.
-3. **Verify the target.** Record the intended commit. Check `curl -fsS https://api.staging.kuutti.app/health` for that commit, healthy API and database, current migrations, `trustedProxy=cloudfront` and `originProof=valid`. Verify the staging API service has one running task and no rollout pending. For #686 check that its image contains `dist/demo-load.js` and use the same revision of the laptop script. Matching must already be open.
+3. **Verify the target.** Record the intended commit. Check `curl -fsS https://api.staging.kumpa.fi/health` for that commit, healthy API and database, current migrations, `trustedProxy=cloudfront` and `originProof=valid`. Verify the staging API service has one running task and no rollout pending. For #686 check that its image contains `dist/demo-load.js` and use the same revision of the laptop script. Matching must already be open.
 4. **Take a baseline.** With the maintainer’s [AWS profiles](../../infra/README.md#tools), verify the account and region. Record UTC time, version, current route latency, free memory, 5xx, API CPU, RDS connections and both CPU credit balances ([monitoring](#while-it-runs-what-to-watch)). Require `OK` for `kuutti-staging-memory-low` (#77, 200 MB), both staging CPU credit alarms and `kuutti-staging-api-5xx`. Stop on missing metrics, low credits or unhealthy services.
 5. **Choose the run.** For [#686](#staging-queue-test) leave the existing demo population alone and use temporary drivers only. For a test without decisions see [Sessions](#sessions). Record the planned rates and get the maintainer’s limit under ADR-026 §5.
-6. **Record the actual limit.** Read `aws ssm get-parameter --region eu-central-1 --name /kuutti/staging/rate-limit-per-minute --query 'Parameter.[Type,Value,Version]'` and `curl -fsS -D - -o /dev/null https://api.staging.kuutti.app/ponds/counter | grep -i '^ratelimit-limit:'`. Save the previous numeric String or confirmed `ParameterNotFound` (default 120) and the effective header. Resolve any error or discrepancy first.
+6. **Record the actual limit.** Read `aws ssm get-parameter --region eu-central-1 --name /kuutti/staging/rate-limit-per-minute --query 'Parameter.[Type,Value,Version]'` and `curl -fsS -D - -o /dev/null https://api.staging.kumpa.fi/ponds/counter | grep -i '^ratelimit-limit:'`. Save the previous numeric String or confirmed `ParameterNotFound` (default 120) and the effective header. Resolve any error or discrepancy first.
 7. **Apply only the agreed change, if needed.** The authorized maintainer uses `kuutti-admin` to set only that staging String, with `--overwrite` only if it existed. Record the new version and value. In a staging Session Manager shell identify the single `staging-api-…` service with `sudo docker service ls` and run `sudo docker service update --force <staging-api-service>`. Wait for convergence, repeat the health and limit checks and identify the replacement task. Do this before starting the fixture or monitoring its container.
 8. **Record the edge rule and exempt only the runner.** The WAF rate rule applies at 2,000 requests per address in five minutes (ADR-067). In a dedicated Bash shell on the laptop, use the staging exception for the approved window. Record the original set and runner IPv4 privately outside Git. Keep the shell open through restoration. If another run owns the set or you cannot verify the address, defer. Do not copy addresses to the issue or repository.
 
@@ -98,7 +98,7 @@ Stage 1 also pays for setting up the connections: the runner's TLS handshakes to
 1. **Laptop, from the repository root in the shell above.** Run Node directly. Keep stdin attached. Only the ordered token digests go to stdout. Prompts and results go to stderr. Keep the private directory path for the second terminal.
 
    ```bash
-   node scripts/load-smoke.ts --target https://api.staging.kuutti.app --confirm-staging \
+   node scripts/load-smoke.ts --target https://api.staging.kumpa.fi --confirm-staging \
      --decide --staging-drivers 300 --rates 0.25,0.5,1,1.5,2,3,4,6 --stage 60 > "$tmp/hashes"
    ```
 
@@ -129,7 +129,7 @@ Stage 1 also pays for setting up the connections: the runner's TLS handshakes to
 **Session files for reads.** Skip this section for the [staging queue test](#staging-queue-test). For the older staging recipe each session comes from a Telia test person (ADR-018) through the product's sign-in. Make them by hand with `curl`. Keep the refresh tokens outside every git work tree, one a line under a line naming the target. Give staging and local files separate paths.
 
 ```sh
-api=https://api.staging.kuutti.app; file=~/.kuutti-load-sessions-staging
+api=https://api.staging.kumpa.fi; file=~/.kuutti-load-sessions-staging
 # a rehearsal here: api=http://localhost:3000; file=~/.kuutti-load-sessions-local (the bank is the mock)
 [ -e "$file" ] || (umask 077; printf '# target %s\n' "$api" > "$file")
 verifier=$(openssl rand -hex 32)
@@ -188,7 +188,7 @@ The script plans each stage against the budgets the API reports in `RateLimit-Li
 For #686 use [Staging queue test](#staging-queue-test). The separate example below exercises repeated reads with test persons and idle sockets.
 
 ```sh
-pnpm load:smoke -- --target https://api.staging.kuutti.app --confirm-staging \
+pnpm load:smoke -- --target https://api.staging.kumpa.fi --confirm-staging \
   --sessions ~/.kuutti-load-sessions-staging --rates 1,2,4,6,8 --stage 60 --sockets 24
 ```
 
@@ -196,7 +196,7 @@ The recipe's 24 sockets are four for each of the six accounts, the most the scri
 
 | option | what it does | default | at most |
 |---|---|---|---|
-| `--target` | the API: `http://localhost:3000` (or `127.0.0.1`, `[::1]`), or `https://api.staging.kuutti.app` | required | |
+| `--target` | the API: `http://localhost:3000` (or `127.0.0.1`, `[::1]`), or `https://api.staging.kumpa.fi` | required | |
 | `--confirm-staging` | required for staging, refused anywhere else | | |
 | `--sessions` | session file for reads or local decisions. With neither file nor drivers the run sends the public part alone | none | 50 sessions, 400 for synthetic people |
 | `--staging-drivers` | temporary accounts for `--decide` on confirmed staging only. Incompatible with `--sessions` | none | 50–400, at least 50 per visit/s at peak |
