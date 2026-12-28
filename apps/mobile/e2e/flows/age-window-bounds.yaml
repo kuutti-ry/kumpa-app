@@ -85,23 +85,26 @@ name: At 99 the age window starts at 94 to 99 and neither end can leave the boun
     direction: LEFT
     duration: 800
 - assertVisible: "94 – 94|94 to 94 years|94–94 vuotta|94 till 94 år"
-# Both on one spot: a finger going right takes the oldest, to the scale's end
-# at 99 and no further. Maestro's swipe ends a tenth of the screen short of
-# its edge, so the knob stops a year or two before the scale's end: 98 on an
-# iPhone 17.
+# Both on one spot: a finger going right takes the oldest, towards the scale's
+# end at 99 and no further. Maestro's swipe ends a tenth of the screen short of
+# its edge, so the knob stops a year or two before the scale's end, 98 on an
+# iPhone 17, and a slow emulator can lose the drag's last touches and stop it
+# sooner: any age past the youngest will do.
 - swipe:
     from: "(Oldest|Vanhin|Högsta ålder)(, \\d+)?"
     direction: RIGHT
     duration: 800
-- assertVisible: "94 – 9[789]|94 to 9[789] years|94–9[789] vuotta|94 till 9[789] år"
+- assertVisible: "94 – 9[5-9]|94 to 9[5-9] years|94–9[5-9] vuotta|94 till 9[5-9] år"
 # The youngest goes down towards where the scale starts, 18, and the same
-# tenth of the screen leaves it at 20 on an iPhone 17. That neither end
-# leaves 18 and 99 is the component's own test.
+# tenth of the screen leaves it at 20 on an iPhone 17; a drag that lost its
+# last touches left it at 24 on CI's emulator. So any age from 18 up to under
+# 94, where it began, will do. That neither end leaves 18 and 99, wherever the
+# finger goes, is the component's own test.
 - swipe:
     from: "(Youngest|Nuorin|Lägsta ålder)(, \\d+)?"
     direction: LEFT
     duration: 800
-- assertVisible: "(1[89]|2[01]) – 9[789]|(1[89]|2[01]) to 9[789] years|(1[89]|2[01])–9[789] vuotta|(1[89]|2[01]) till 9[789] år"
+- assertVisible: "(1[89]|[2-8]\\d|9[0-3]) – 9[5-9]|(1[89]|[2-8]\\d|9[0-3]) to 9[5-9] years|(1[89]|[2-8]\\d|9[0-3])–9[5-9] vuotta|(1[89]|[2-8]\\d|9[0-3]) till 9[5-9] år"
 - tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
     visible: "What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?"
