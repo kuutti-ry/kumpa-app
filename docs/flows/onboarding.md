@@ -118,11 +118,11 @@ flowchart TB
 ```mermaid
 flowchart TB
   accTitle: Onboarding, part 2: before the bank, what can wait, the photos and three questions
-  accDescr: The app offers once to tell a little more. Tell more leads through seven screens of questions nobody has to answer, each with Ask me later; Not now passes them. Everybody then picks at least two photos, which stay on the phone, and answers three to six questions of a long list, shown a few at a time. Whoever took the offer may add a few words. Then the terms and the bank, in Signing in. Everything held is removed thirty days after the last answer.
+  accDescr: The app offers once to tell a little more. Tell more leads through seven screens of questions nobody has to answer, each with Ask me later; Not now passes them. Everybody then picks at least two photos, each with a caption if they like, which stay on the phone, and answers three to six questions of a long list, shown a few at a time. Whoever took the offer may add a few words. Then the terms and the bank, in Signing in. Everything held is removed thirty days after the last answer.
   subgraph person["The person"]
     s23["Chooses Tell more or Not now"]
     s26["Answers what they like and chooses Continue, or Ask me later, on each"]
-    s28["Adds photos from the phone, may drag them into another order, chooses Continue"]
+    s28["Adds photos from the phone, may give each a caption or drag them into another order, chooses Continue"]
     s31["Picks questions and answers them, three to six, chooses Continue"]
     s34["Writes a few words and chooses Continue, or Ask me later"]
     s36(["Leaves the app midway"])
@@ -132,7 +132,7 @@ flowchart TB
     s24{"Tell more?"}
     s25["More about you, 1 to 7 of 7: religion, parties, lifestyle, kids, work, hobbies, star sign"]
     s27["Two photos of you, the first of Photos and words"]
-    s29["Keeps each picked photo, made smaller, as a file of its own on this phone; nothing is uploaded"]
+    s29["Keeps each picked photo, made smaller, as a file of its own on this phone, and its caption with the answers; nothing is uploaded"]
     s30["Questions: a few of the whole list at a time, in an order this phone drew"]
     s32{"Was the offer taken?"}
     s33["About you: a few words"]
@@ -168,9 +168,9 @@ flowchart TB
 24. Tell more: 25. Not now: 27, and the questions that can wait stay for the profile ([Profile](profile.md)).
 25. Seven screens under "More about you 1 of 7" to "7 of 7", each with "Ask me later" at the top: "Religion" and "Parties you could vote for", which are sensitive answers under the consent of step 16; "Lifestyle" (smoking, nicotine, drinking, drugs, exercise, pets); "Kids"; "Work" (the work status, the field of study or work with its switch to hide from people of the same field, the job title); "Hobbies"; "Star sign". An answer has a circle before it where one stands and a box where several can; an answer a card can carry has "Show on my card" under it, or over the button where the screen asks one thing, ticked, which the person may untick to keep the answer for matching alone, and one that no card carries (drinking, the attitude to drugs) says "Never on your card. Only used for matching." in its place. No list has a search: a long one shows its most common options, and "Show more" brings the next until it ends. The hobbies stand in seven groups, all closed at first, one open at a time, and "Something else" under them. A screen of several questions counts "2 of 6 answered".
 26. On each the person answers what they like and chooses "Continue", or "Ask me later", which holds nothing chosen on that screen. A job title that carries a way to reach the person is refused as in step 2.
-27. "Two photos of you": "A photo that shows your face helps people notice your profile." "Photos and words 1 of 3", or 1 of 2 after "Not now". A place for each photo there is room for: the ones picked so far, each with a cross on its corner to remove it, then empty places that a tap fills as "Add a photo" does; "Hold a photo and drag it to change the order. A new photo is checked before anyone else sees it."; "Always on your card". The card shows them in this order. Of a picked picture the phone keeps the resized copy alone: the picker's own full-size one goes as soon as that is made.
-28. The person adds photos from the phone's library, several at once if they like, may drag one to another place (a screen reader has "move earlier" and "move later" as actions of the photo) or remove one, and chooses "Continue", which opens once there are two. A phone that refuses the library says so: "Kumpa could not open your photos. Allow access in the phone's settings and try again."
-29. Each picked photo is made smaller on the phone, which drops where and when it was taken, and kept as a file of the app's own until it is uploaded: nothing is uploaded before the bank, and no check has looked at it yet. The app keeps as many as its code holds. They go with the answers: after thirty days, with Start over, and once they are up.
+27. "Two photos of you": "A photo that shows your face helps people notice your profile." "Photos and words 1 of 3", or 1 of 2 after "Not now". A place for each photo there is room for: the ones picked so far, each with a cross on its corner to remove it and, under the picture in the same frame, "Add a caption" or the caption it has, then empty places that a tap fills as "Add a photo" does, three in a row and at the largest text sizes two; "Hold a photo and drag it to change the order. A new photo is checked before anyone else sees it."; "Always on your card". The card shows them in this order. Of a picked picture the phone keeps the resized copy alone: the picker's own full-size one goes as soon as that is made.
+28. The person adds photos from the phone's library, several at once if they like, may give one a caption, a line from the list of the photos screen or none ([Photos](photos.md), step 45), drag one to another place (a screen reader has "move earlier" and "move later" as actions of the photo), its caption with it, or remove one, and chooses "Continue", which opens once there are two. A phone that refuses the library says so: "Kumpa could not open your photos. Allow access in the phone's settings and try again."
+29. Each picked photo is made smaller on the phone, which drops where and when it was taken, and kept as a file of the app's own until it is uploaded: nothing is uploaded before the bank, and no check has looked at it yet. Its caption is held with the answers. The app keeps as many as its code holds. They go with the answers: after thirty days, with Start over, and once they are up.
 30. "Questions": "Answer at least three and at most six." The next number of "Photos and words", and no "Ask me later". A few of the questions stand as rows, in an order this phone draws once and keeps, which is told to nobody; the button in the corner, "Show other questions", brings the next ones in their place, and none comes back before all have been shown.
 31. The person taps a question, which stands with a field for its answer, showing "Your answer" while empty, and "Change question" beside it, or "Remove" once there are more than three; "Add a question", which stands over the answers while there are fewer than six, shows the rows again; the newest question stands first under it and those before it go down, while the card keeps the order they were picked in. "3 of 3 answered" stands over "Continue", which opens at three. A question left without an answer is not held; an answer that carries a way to reach the person is refused as in step 2.
 32. Did the person choose "Tell more" at step 23? Yes: 33. No: 35.
@@ -266,7 +266,7 @@ flowchart TB
 ```mermaid
 flowchart TB
   accTitle: Onboarding, part 4: after the bank, the photos going up, anything still open, and Profile ready
-  accDescr: The photos picked before the bank are uploaded through the API in the order they were put in, behind whatever the person reads. A photo the API did not take is offered again. Any question the save did not land is asked again and stored at once. The photos screen stands until two photos count, and the questions until three are answered. A walk that showed something ends on Profile ready, then home.
+  accDescr: The photos picked before the bank are uploaded through the API in the order they were put in, each with its caption, behind whatever the person reads. A photo the API did not take is offered again. Any question the save did not land is asked again and stored at once. The photos screen stands until two photos count, and the questions until three are answered. A walk that showed something ends on Profile ready, then home.
   subgraph person["The person"]
     s64["Chooses Try again, or Continue"]
     s67["Answers and chooses Continue"]
@@ -276,7 +276,7 @@ flowchart TB
     s80(["Leaves the app midway"])
   end
   subgraph app["The app"]
-    s60["Sends the photos from the phone up, one after another"]
+    s60["Sends the photos from the phone up, one after another, each with its caption"]
     s62{"All up when the walk gets here?"}
     s65{"A question still open?"}
     s63["Saving your photos: which one is going, or how many could not be saved"]
@@ -291,7 +291,7 @@ flowchart TB
     s81(["Opened again: the first thing still open"])
   end
   subgraph api["The API"]
-    s61["Takes each photo through its pipeline and the automatic check"]
+    s61["Takes each photo through its pipeline and the automatic check, and keeps its caption"]
     s68["Stores the answer"]
     s72["Counts the photos the check has not refused"]
   end
@@ -326,7 +326,7 @@ flowchart TB
 ### Steps
 
 60. The photos the sign-in brought from the phone start going up as soon as the terms and the privacy notice are the account's, one after another in the order the person put them in, which is the card's, behind whatever the person is reading in part 3. Only an account that lacks photos takes them, as with every other answer; for one that has its photos, the files are removed at the save and nothing is sent, also where onboarding never opens because nothing is missing. They are one person's: once the session that brought them is over, no more of them goes up, and their files are left on the phone, which may hold the next person's by then (#880).
-61. The API takes each through its pipeline and the automatic check, as every photo ([Photos](photos.md)): nothing reaches the bucket by another way.
+61. The API takes each through its pipeline and the automatic check, as every photo ([Photos](photos.md)): nothing reaches the bucket by another way. A caption picked with a photo is saved right after it; one that does not save holds nothing up and is not said, and the photos screen offers it as for any photo.
 62. When the walk gets here, are all of them up? Yes: their files are removed from the phone, and 65. No, some are still going or the API did not take one: 63.
 63. "Saving your photos": while they go, "Photo 2 of 4", said as it changes. When some did not go up, "One photo couldn’t be saved." or how many, with "Try again" and "Continue".
 64. "Try again" sends those once more: 60. "Continue" removes their files and goes on: 65, and the photos screen asks for what is missing (step 69).
@@ -397,3 +397,4 @@ flowchart TB
 - 2026-12-27 (#802): the screens look as the designers' wireframe draws them: dots over each step in place of a bar, the photos picked in a grid of places, a question picked on a screen of its own, "Continue" where a question belongs to the eight steps, and what the card shows of an answer over the button of a screen that asks one thing.
 - 2026-12-28 (#891 and the designers' notes): the walk stands in four parts, "About you 1 of 6", "Looking for 1 of 4", "More about you 1 of 7" and "Photos and words 1 of 3", oneself first, then the people one looks for, the photos and the questions last. The height, the education level, a language and three answered questions join what a card is not shown without, so none of them can be passed; the relationship structure still can. The height is a wheel in centimetres, "How tall are you?"; what the card shows of the home is asked with the postal code, before the bank; the questions are a hundred, ten at a time, three to six to answer; the ready lines, the choice of a main photo and every search go; long lists show ten and "Show more"; the hobbies stand in seven groups; "Continue" is the width of the screen and says how many are answered only where a screen asks several questions. The offer is made before the bank alone, "Tell a little more?".
 - 2026-12-28 (#802, #891): a way to reach the person is said under the field while it is typed, no longer after "Continue", which waits until it is gone; "Add a question" stands over the answers, the newest of them first; and "Identity verified" confirms an adult "At least age-wise."
+- 2026-12-28 (#861): a photo picked before the bank can have its caption there, under the picture in the same frame, held with it and saved right after it goes up.

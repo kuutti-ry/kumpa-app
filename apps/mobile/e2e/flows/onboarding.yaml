@@ -12,15 +12,16 @@
 # structure, passed with Ask me later. Then the offer to tell more, taken: seven
 # screens nobody has to answer, passed but for the hobbies, whose groups open
 # one at a time, and the star sign. Last, photos and words: two photos, picked
-# and kept on the phone with nothing sent. The app is closed there and opened
-# again: the first screen offers to continue, and the walk stands at the photos
-# with both still there. Then three questions of a hundred, ten in sight at a
-# time (#891), and the bio, passed; the terms, which ask the consent for
-# sensitive answers again, since it is held for one run of the app alone; and
-# Identification and the bank, which saves it all. After the bank nothing is
-# asked twice: Identity verified, once; a friend's invitation code, skipped
-# (#107); the photos going up; the celebration, "Profile ready!" (#738); and
-# home, which says that the profile is finished and the photos are in review.
+# and kept on the phone with nothing sent, the first with a caption (#861). The
+# app is closed there and opened again: the first screen offers to continue, and
+# the walk stands at the photos with both and the caption still there. Then three
+# questions of a hundred, ten in sight at a time (#891), and the bio, passed;
+# the terms, which ask the consent for sensitive answers again, since it is held
+# for one run of the app alone; and Identification and the bank, which saves it
+# all. After the bank nothing is asked twice: Identity verified, once; a
+# friend's invitation code, skipped (#107); the photos going up; the
+# celebration, "Profile ready!" (#738); and home, which says that the profile is
+# finished and the photos are in review.
 # Otto (26) is registered and never onboarded after `pnpm demo:reset`, so one
 # run per reset; the photos are of Onni's roll in the release of pictures, two
 # his own story does not use (#560), which the local check queues.
@@ -343,8 +344,20 @@ name: A newcomer answers everything before the bank, keeps it over a restart, an
       MANY: true
       LANDED: "Remove photo 2|Poista kuva 2|Ta bort foto 2"
 
+# A caption for the first, from the list of the photos screen (#861). Its button
+# says its value after its label on Android (the README's rows rule).
+- tapOn: "(Caption of photo 1|Kuvan 1 kuvateksti|Bildtext för foto 1)(, .*)?"
+- extendedWaitUntil:
+    visible: "A caption for photo 1|Kuvateksti kuvalle 1|En bildtext för foto 1"
+    timeout: 15000
+- tapOn: "An old favourite|Vanha suosikki|En gammal favorit"
+- extendedWaitUntil:
+    notVisible: "A caption for photo 1|Kuvateksti kuvalle 1|En bildtext för foto 1"
+    timeout: 15000
+- assertVisible: "An old favourite|Vanha suosikki|En gammal favorit"
+
 # Closed here and opened again: the first screen offers to continue, and the
-# walk stands where it was, at the photos, both still on the phone.
+# walk stands where it was, at the photos, both and the caption still on the phone.
 - stopApp
 - runFlow: ../common/open-app.yaml
 - extendedWaitUntil:
@@ -358,6 +371,7 @@ name: A newcomer answers everything before the bank, keeps it over a restart, an
     timeout: 15000
 - assertVisible: "Remove photo 1|Poista kuva 1|Ta bort foto 1"
 - assertVisible: "Remove photo 2|Poista kuva 2|Ta bort foto 2"
+- assertVisible: "An old favourite|Vanha suosikki|En gammal favorit"
 - scrollUntilVisible:
     element: "Hold a photo and drag it to change the order\\. A new photo is checked before anyone else sees it\\.|Vaihda järjestystä pitämällä kuvaa painettuna ja vetämällä se uuteen paikkaan\\. Uusi kuva tarkistetaan, ennen kuin kukaan muu näkee sen\\.|Tryck länge på ett foto och dra det för att ändra ordningen\\. Nya foton granskas innan andra får se dem\\."
     direction: DOWN

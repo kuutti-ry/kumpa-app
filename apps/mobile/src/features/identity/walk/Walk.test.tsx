@@ -953,6 +953,55 @@ describe("the photos, before there is an account to send them to", () => {
     expect(files.size).toBe(0);
   });
 
+  it("take a caption each, held with its photo through a move and a restart, and gone with No caption", async () => {
+    const view = await openAt("photos");
+    choose(1, 2);
+    await press("Add a photo");
+    await screen.findByText("2 photos, at most 6");
+    const [one, two] = uris();
+    const lines = () =>
+      (held().photos as { uri: string; caption?: string }[]).map(({ uri, caption }) => [
+        uri,
+        caption,
+      ]);
+    const pick = async (position: number, caption: string) => {
+      await press(`Caption of photo ${position}`);
+      await fireEvent.press(await screen.findByRole("radio", { name: caption }));
+    };
+    await pick(2, "Travelling");
+    await waitFor(() =>
+      expect(lines()).toEqual([
+        [one, undefined],
+        [two, "travelling"],
+      ]),
+    );
+    await move("Photo 2 of 2", "moveEarlier");
+    await waitFor(() =>
+      expect(lines()).toEqual([
+        [two, "travelling"],
+        [one, undefined],
+      ]),
+    );
+    // Both photos still there: the walk goes on as it did without one.
+    expect(files.size).toBe(2);
+    expect(disabled("Continue")).toBe(false);
+
+    // The app ended by the system and opened again: what the store gives back has it.
+    await view.unmount();
+    await renderWithTheme(<Harness start={await readHeldAnswers()} />);
+    await title("Two photos of you");
+    expect(button("Caption of photo 1").props.accessibilityValue).toEqual({ text: "Travelling" });
+    expect(button("Caption of photo 2").props.accessibilityValue).toEqual({ text: "No caption" });
+    await pick(1, "No caption");
+    await waitFor(() =>
+      expect(lines()).toEqual([
+        [two, undefined],
+        [one, undefined],
+      ]),
+    );
+    expect(store.get(HELD)).not.toContain("caption");
+  });
+
   it("keep nothing of a pick the phone was still preparing when the walk was left and started over", async () => {
     const view = await openAt("photos");
     const pick = deferred<unknown>();

@@ -56,8 +56,8 @@ const texts = (node: unknown): string[] => {
   return [];
 };
 
-/** The texts and the photos, as "[photo n]" by the card's order of them, in reading order. */
-const reading = (card: ProfileCard) => {
+/** The texts and the photos, as "[photo n]" by the card's order of them, in reading order: the whole screen's, or a part's. */
+const reading = (card: ProfileCard, part: unknown = screen.toJSON()) => {
   const walk = (node: unknown): string[] => {
     if (typeof node === "string") return [node];
     if (Array.isArray(node)) return node.flatMap(walk);
@@ -67,7 +67,7 @@ const reading = (card: ProfileCard) => {
     if (at >= 0) return [`[photo ${at + 1}]`];
     return "children" in node ? walk((node as { children: unknown }).children) : [];
   };
-  return walk(screen.toJSON());
+  return walk(part);
 };
 
 beforeEach(async () => {
@@ -249,7 +249,7 @@ describe("ProfileCardView", () => {
     expect(refused).toHaveBeenCalledWith("photo_budget_exceeded");
   });
 
-  it("shows the owner's caption under a photo for the eye, and says it once, with the photo, to a screen reader (#296)", async () => {
+  it("shows the owner's caption inside the photo's frame for the eye, and says it once, with the photo, to a screen reader (#296)", async () => {
     await renderWithTheme(
       <ProfileCardView
         card={{
@@ -259,16 +259,26 @@ describe("ProfileCardView", () => {
       />,
     );
     await settle();
-    // Each photo with its line under it: visible, hidden from the accessibility
-    // tree, since the label carries it, whether or not the photo has come yet.
+    // Each photo with its line: visible, hidden from the accessibility tree,
+    // since the label carries it, whether or not the photo has come yet.
     expect(screen.getAllByRole("image").map((image) => image.props.accessibilityLabel)).toEqual([
       "Photo 1 of 3. A summer day",
       "Photo 2 of 3",
       "Photo 3 of 3. With a four-legged friend",
     ]);
-    for (const line of ["A summer day", "With a four-legged friend"]) {
-      expect(screen.getAllByText(line, { includeHiddenElements: true })).toHaveLength(1);
-      expect(screen.queryByText(line)).toBeNull();
+    for (const [n, lines] of [
+      [1, ["A summer day"]],
+      [2, []],
+      [3, ["With a four-legged friend"]],
+    ] as const) {
+      // One border around the picture and, under it, the line (the maintainer, 28/12/2026).
+      const frame = screen.getByTestId(`photo-frame-${photoAt(n).id}`);
+      expect(frame.props.className).toMatch(/\bborder-stroke\b/);
+      expect(reading({ ...bare, photos: [photoAt(n)] }, frame)).toEqual(["[photo 1]", ...lines]);
+      for (const line of lines) {
+        expect(screen.getAllByText(line, { includeHiddenElements: true })).toHaveLength(1);
+        expect(screen.queryByText(line)).toBeNull();
+      }
     }
   });
 
@@ -1063,6 +1073,18 @@ describe("ProfileCardView", () => {
       expect(texts(chip)).toEqual(["Yoga"]);
       // The check is drawn, and hidden: the chip is heard as selected.
       expect(within(chip).getByTestId("part-picked", { includeHiddenElements: true })).toBeTruthy();
+    });
+
+    it("takes a tap on a photo's caption for its photo, whose frame holds both", async () => {
+      await renderWithTheme(
+        <Picking card={{ ...full, photos: [photoAt(1, "summer_day"), photoAt(2)] }} />,
+      );
+      await act(async () => {
+        fireEvent.press(screen.getByText("A summer day", { includeHiddenElements: true }));
+      });
+      expect(picks).toEqual([{ kind: "photo", photoId: photoAt(1).id }]);
+      expect(picked()).toEqual(["Photo 1 of 2. A summer day"]);
+      noProblems();
     });
 
     it("has no bio to pick on a card without one", async () => {

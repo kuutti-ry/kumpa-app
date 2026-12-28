@@ -145,6 +145,12 @@ Feature: Onboarding and consents
     Then the photos are uploaded in the order they were picked, behind whatever the person reads
     And their files are removed from the phone once all are up
 
+  Scenario: A caption picked before the bank goes up with its photo
+    Given a newcomer whose sign-in brought three photos from the phone, two of them with a caption
+    When the photos go up
+    Then each caption is saved on its own photo as soon as that photo is up
+    And the photo without one has none
+
   Scenario: A photo that did not go up is offered again
     Given a newcomer one of whose photos the API did not take
     When the others are up

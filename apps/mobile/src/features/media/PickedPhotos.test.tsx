@@ -1,10 +1,12 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import type { PhotoCaption } from "@kuutti/schema";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { ImageManipulator } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { useLocales } from "expo-localization";
 import { useState } from "react";
-import { AccessibilityInfo } from "react-native";
-import { noProblems } from "@/test/a11y";
+import { AccessibilityInfo, Dimensions } from "react-native";
+import { type HostNode, noProblems } from "@/test/a11y";
+import { hasCutText } from "@/test/layout";
 import { renderWithTheme } from "@/test/render";
 import { setLocalCheck } from "./localCheck";
 import { PickedPhotos } from "./PickedPhotos";
@@ -13,16 +15,19 @@ import type { PickedPhoto } from "./pick";
 // The photos picked before there is an account (#863): the library's picker,
 // the on-device check and the resize, as before an upload, and then nothing is
 // sent. Their order is the card's: a photo held is dragged to another place,
-// and its actions do the same (the maintainer, 28/12/2026).
+// and its actions do the same; the line under each is picked here too (the
+// maintainer, 28/12/2026).
 
 const launch = ImagePicker.launchImageLibraryAsync as jest.Mock;
 const asset = (name: string) => ({ uri: `file:///${name}.jpg`, width: 1200, height: 900 });
 const picked = (...names: string[]) => ({ canceled: false, assets: names.map(asset) });
-const photo = (name: string): PickedPhoto => ({
+type Kept = PickedPhoto & { caption?: PhotoCaption };
+const photo = (name: string, caption?: PhotoCaption): Kept => ({
   uri: `file:///${name}.jpg`,
   width: 1200,
   height: 1600,
   mimeType: "image/jpeg",
+  ...(caption ? { caption } : {}),
 });
 
 const ADD = "Add a photo";
@@ -60,9 +65,10 @@ const lifted = (position: number): boolean =>
 const onAdd = jest.fn();
 const onRemove = jest.fn();
 const onOrder = jest.fn();
+const onCaption = jest.fn();
 const onDragging = jest.fn();
 /** The photos in a caller's hands, which keeps what it is handed. */
-function Held({ initial, max }: { initial: PickedPhoto[]; max: number }) {
+function Held({ initial, max }: { initial: Kept[]; max: number }) {
   const [photos, setPhotos] = useState(initial);
   return (
     <PickedPhotos
@@ -78,11 +84,17 @@ function Held({ initial, max }: { initial: PickedPhoto[]; max: number }) {
         onOrder(next.map((one) => one.uri));
         setPhotos(next);
       }}
+      onCaption={(index, caption) => {
+        onCaption(index, caption);
+        setPhotos(
+          photos.map((one, at) => (at === index ? { ...one, caption: caption ?? undefined } : one)),
+        );
+      }}
       onDragging={onDragging}
     />
   );
 }
-const show = (initial: PickedPhoto[] = [], max = 6) =>
+const show = (initial: Kept[] = [], max = 6) =>
   renderWithTheme(<Held initial={initial} max={max} />);
 
 beforeEach(() => {
@@ -90,6 +102,7 @@ beforeEach(() => {
   onAdd.mockReset();
   onRemove.mockReset();
   onOrder.mockReset();
+  onCaption.mockReset();
   onDragging.mockReset();
   globalThis.fetch = jest.fn(async () => {
     throw new Error("nothing is sent");
@@ -157,10 +170,18 @@ describe("PickedPhotos: what is drawn", () => {
         onAdd={onAdd}
         onRemove={onRemove}
         onOrder={onOrder}
+        onCaption={onCaption}
         onDragging={onDragging}
       />,
     );
-    for (const name of ["Remove photo 1", "Remove photo 2", ADD]) expect(off(name)).toBe(true);
+    for (const name of [
+      "Remove photo 1",
+      "Remove photo 2",
+      "Caption of photo 1",
+      "Caption of photo 2",
+      ADD,
+    ])
+      expect(off(name)).toBe(true);
     for (const place of places()) expect(disabled(place)).toBe(true);
     await move(2, "moveEarlier");
     await fireEvent(image(2), "longPress");
@@ -255,7 +276,7 @@ describe("PickedPhotos: a pick", () => {
     );
     await show([photo("a"), photo("b")]);
     await press(ADD);
-    const names = ["Remove photo 1", ADD];
+    const names = ["Remove photo 1", "Caption of photo 1", ADD];
     for (const name of names) expect(off(name)).toBe(true);
     await act(async () => finish({ canceled: true, assets: null }));
     await waitFor(() => expect(off(ADD)).toBe(false));
@@ -345,6 +366,113 @@ describe("PickedPhotos: a pick", () => {
       expect(off(ADD)).toBe(false);
     },
   );
+});
+
+describe("PickedPhotos: the captions (#296)", () => {
+  /** What each photo's button reads: its words for the eye, and its value for a screen reader. */
+  const captions = () =>
+    screen.getAllByRole("button", { name: /^Caption of photo \d+$/ }).map((one) => [
+      within(one)
+        .getAllByText(/./)
+        .map((text) => text.props.children)
+        .join(" "),
+      one.props.accessibilityValue?.text,
+    ]);
+  const NONE = ["Add a caption", "No caption"];
+  const line = (name: string) => screen.getByRole("radio", { name });
+
+  it("asks for one under each photo, and on no empty place", async () => {
+    await show([photo("a"), photo("b", "summer_day")]);
+    expect(captions()).toEqual([NONE, ["A summer day", "A summer day"]]);
+    expect(places()).toHaveLength(4);
+    expect(screen.queryByText("A caption for photo 1")).toBeNull();
+    noProblems();
+  });
+
+  it("opens the list on the photo's button, marks the line as it stands, and hands on the one chosen", async () => {
+    await show([photo("a"), photo("b")]);
+    await press("Caption of photo 2");
+    expect(screen.getByText("A caption for photo 2")).toBeTruthy();
+    // No caption, then every line of the closed list; none is chosen yet.
+    expect(screen.getAllByRole("radio")).toHaveLength(17);
+    expect(line("✓ No caption").props.accessibilityState?.checked).toBe(true);
+    noProblems();
+    await fireEvent.press(line("Travelling"));
+    expect(onCaption.mock.calls).toEqual([[1, "travelling"]]);
+    expect(screen.queryByText("A caption for photo 2")).toBeNull();
+    expect(captions()).toEqual([NONE, ["Travelling", "Travelling"]]);
+
+    // Another line in its place, then none.
+    await press("Caption of photo 2");
+    expect(line("✓ Travelling").props.accessibilityState?.checked).toBe(true);
+    await fireEvent.press(line("My hobby"));
+    await press("Caption of photo 2");
+    await fireEvent.press(line("No caption"));
+    expect(onCaption.mock.calls.slice(1)).toEqual([
+      [1, "my_hobby"],
+      [1, null],
+    ]);
+    expect(captions()).toEqual([NONE, NONE]);
+    expect(onOrder).not.toHaveBeenCalled();
+    expect(onRemove).not.toHaveBeenCalled();
+  });
+
+  it("shuts the list on its close control, choosing nothing", async () => {
+    await show([photo("a", "at_work")]);
+    await press("Caption of photo 1");
+    await press("Close");
+    expect(screen.queryByText("A caption for photo 1")).toBeNull();
+    expect(onCaption).not.toHaveBeenCalled();
+    expect(captions()).toEqual([["At work", "At work"]]);
+  });
+
+  it("goes with its photo to another place", async () => {
+    await show([photo("a"), photo("b", "four_legged")]);
+    await move(2, "moveEarlier");
+    expect(captions()).toEqual([["With a four-legged friend", "With a four-legged friend"], NONE]);
+    await press("Caption of photo 2");
+    expect(line("✓ No caption")).toBeTruthy();
+  });
+
+  it.each([
+    ["fi-FI", "Kuvan 1 kuvateksti", "Lisää kuvateksti", "Ei kuvatekstiä", "Matkoilla"],
+    ["sv-FI", "Bildtext för foto 1", "Lägg till en bildtext", "Ingen bildtext", "På resa"],
+  ])("is asked for and shown in the words of a %s reader", async (tag, name, add, none, line) => {
+    (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+    try {
+      await show([photo("a")]);
+      expect(within(button(name)).getByText(add)).toBeTruthy();
+      expect(button(name).props.accessibilityValue).toEqual({ text: none });
+      await press(name);
+      await fireEvent.press(screen.getByRole("radio", { name: line }));
+      expect(within(button(name)).getByText(line)).toBeTruthy();
+    } finally {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+    }
+  });
+
+  it.each([
+    ["the default size", 1, "w-[31%]"],
+    ["just under the line", 1.29, "w-[31%]"],
+    ["the line", 1.3, "w-[48%]"],
+    ["the largest", 2, "w-[48%]"],
+  ])("has the room for its words at %s, the empty places as wide", async (_, fontScale, width) => {
+    const window = jest
+      .spyOn(Dimensions, "get")
+      .mockReturnValue({ width: 393, height: 852, scale: 3, fontScale });
+    try {
+      await show([photo("a", "someone_else_took")]);
+      expect(slot(1).props.className).toBe(width);
+      for (const place of places()) expect(place.parent?.props.className).toBe(width);
+      // The picture keeps its shape however many lines the caption takes: the frame has none to share.
+      const picture = screen.getByRole("image");
+      expect(picture.props.className).toMatch(/\baspect-square\b/);
+      expect(picture.parent?.props.className).not.toMatch(/\baspect-/);
+      expect(hasCutText(screen.toJSON() as HostNode)).toBe(false);
+    } finally {
+      window.mockRestore();
+    }
+  });
 });
 
 describe("PickedPhotos: the order", () => {

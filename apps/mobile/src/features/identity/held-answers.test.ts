@@ -428,6 +428,20 @@ describe("held answers (#863, ADR-010 §23)", () => {
       }
     });
 
+    it("keeps a photo's caption with it, and leaves out one that is no line of the list, the photo kept", async () => {
+      files.set("file:///picker/1.jpg", "one");
+      const here = await keepPhoto({ ...picked(1), caption: "travelling" }, NOW);
+      expect(here).toEqual({ ...picked(1), uri: here.uri, caption: "travelling" });
+      const { caption: _line, ...without } = here;
+      await holdAnswers({ photos: [here, { ...without, caption: undefined }] }, NOW);
+      expect((await readHeldAnswers(NOW))?.photos).toStrictEqual([here, without]);
+      // Another build's line, a person's own words, and what is no text at all.
+      for (const wrong of ["a_later_line", "Me at the lake", "", 7, null, ["travelling"], {}]) {
+        keep({ at: NOW, photos: [{ ...here, caption: wrong }] });
+        expect((await readHeldAnswers(NOW))?.photos).toStrictEqual([without]);
+      }
+    });
+
     it("leaves out a photo whose file the phone cannot be asked about", async () => {
       const here = await keepPhoto(picked(1), NOW);
       keep({ at: NOW, name: "Aino", photos: [here] });
