@@ -169,21 +169,21 @@ describe("who stands behind a key", () => {
 
   it("counts the small municipalities that fall to a key, which can spare an area of its own", () => {
     // Forssa's people left behind its key are too few alone; those of Tammela's neighbours are not.
+    // Both sums are made once: made for each area, they read the whole list for every row of it.
+    const behind = peopleBehind(FLOOR);
+    const left = new Map<string, number>();
+    for (const { code, municipality, inhabitants } of areaRows) {
+      if (keptPlace(code, FLOOR) !== municipality) continue;
+      left.set(municipality, (left.get(municipality) ?? 0) + Math.max(0, inhabitants));
+    }
     const spared = areaRows.filter((area) => {
-      const left = areaRows
-        .filter(
-          (row) =>
-            row.municipality === area.municipality &&
-            keptPlace(row.code, FLOOR) === area.municipality,
-        )
-        .reduce((sum, row) => sum + Math.max(0, row.inhabitants), 0);
-      const behind = peopleBehind(FLOOR).get(area.municipality) ?? 0;
+      const own = left.get(area.municipality) ?? 0;
       return (
         area.inhabitants >= FLOOR &&
         keptPlace(area.code, FLOOR) === area.code &&
-        left > 0 &&
-        left < FLOOR &&
-        behind >= FLOOR
+        own > 0 &&
+        own < FLOOR &&
+        (behind.get(area.municipality) ?? 0) >= FLOOR
       );
     });
     expect(spared.length).toBeGreaterThan(0);
