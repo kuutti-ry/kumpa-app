@@ -8,6 +8,8 @@ import {
 import Ellipsis from "lucide-react-native/icons/ellipsis";
 import { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, ScrollView, useWindowDimensions, View } from "react-native";
+import { Choice } from "@/components/Choice";
+import { ChoiceMark } from "@/components/ChoiceMark";
 import { sayOnIos } from "@/components/Notice";
 import { SupportLink } from "@/components/SupportLink";
 import { Button } from "@/components/ui/button";
@@ -500,20 +502,6 @@ function SafetyDialog({
   const working = sending && <Text accessibilityLiveRegion="polite">{t("safety.sending")}</Text>;
   const noteLabel = t("safety.report.noteLabel", { max: REPORT_NOTE_MAX });
   const photoQuestion = t("safety.report.photo.question");
-  /** An option's words, the chosen one marked in words, never by colour alone. */
-  const marked = (chosen: boolean, option: string) =>
-    chosen ? t("settings.selected", { option }) : option;
-  /** What every option of a radio group carries, whether it is chosen. */
-  const radio = (chosen: boolean) =>
-    ({
-      variant: chosen ? "default" : "outline",
-      accessibilityRole: "radio",
-      accessibilityState: { checked: chosen },
-      // react-native-web reads the ARIA prop, not accessibilityState.
-      "aria-checked": chosen,
-      disabled: sending,
-    }) as const;
-  const notOne = marked(photo === null, t("safety.report.photo.none"));
 
   return (
     /* Nothing but its own controls opens it, so a change is always a close. */
@@ -527,7 +515,13 @@ function SafetyDialog({
             <DialogHeader>
               <DialogTitle ref={focusOnMount}>{t(texts.title)}</DialogTitle>
             </DialogHeader>
-            <ScrollView style={{ flexShrink: 1 }} contentContainerClassName="gap-4">
+            <ScrollView
+              // The list cuts what stands past its edge, and a button's shadow does.
+              className="-mr-[3px]"
+              style={{ flexShrink: 1 }}
+              contentContainerClassName="gap-4 pb-[4px] pr-[3px]"
+              alwaysBounceVertical={false}
+            >
               {offers.block && (
                 <Button variant="outline" onPress={() => go("block")}>
                   {t("safety.actions.block")}
@@ -557,7 +551,11 @@ function SafetyDialog({
             <DialogHeader>
               <DialogTitle ref={focusOnMount}>{t("safety.block.title")}</DialogTitle>
             </DialogHeader>
-            <ScrollView style={{ flexShrink: 1 }} contentContainerClassName="gap-4">
+            <ScrollView
+              style={{ flexShrink: 1 }}
+              contentContainerClassName="gap-4"
+              alwaysBounceVertical={false}
+            >
               <DialogDescription>{t(texts.blockBody)}</DialogDescription>
               {notice && (
                 <Text accessibilityLiveRegion="assertive">{t("safety.block.failed")}</Text>
@@ -581,7 +579,11 @@ function SafetyDialog({
             <DialogHeader>
               <DialogTitle ref={focusOnMount}>{t("chat.unmatch.title")}</DialogTitle>
             </DialogHeader>
-            <ScrollView style={{ flexShrink: 1 }} contentContainerClassName="gap-4">
+            <ScrollView
+              style={{ flexShrink: 1 }}
+              contentContainerClassName="gap-4"
+              alwaysBounceVertical={false}
+            >
               <DialogDescription>{t("chat.unmatch.body")}</DialogDescription>
               {notice && <Text accessibilityLiveRegion="assertive">{t("load.failed.press")}</Text>}
               {working}
@@ -610,6 +612,7 @@ function SafetyDialog({
             <ScrollView
               style={{ flexShrink: 1 }}
               contentContainerClassName="gap-3"
+              alwaysBounceVertical={false}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               automaticallyAdjustKeyboardInsets
@@ -617,8 +620,8 @@ function SafetyDialog({
               {texts.reportSays.map((key) => (
                 <DialogDescription key={key}>{t(key)}</DialogDescription>
               ))}
-              {/* role, not accessibilityRole: the primitive sets role from its variant, and small has none. */}
-              <Text variant="small" role="heading" aria-level="3">
+              {/* role, not accessibilityRole: the primitive sets role from its variant, and question has none. */}
+              <Text variant="question" role="heading" aria-level="3">
                 {t("safety.report.reasonLabel")}
               </Text>
               <View
@@ -626,30 +629,26 @@ function SafetyDialog({
                 accessibilityLabel={t("safety.report.reasonLabel")}
                 className="gap-2"
               >
-                {REASONS.map(({ value, label }) => {
-                  const chosen = reason === value;
-                  const name = marked(chosen, t(label));
-                  return (
-                    <Button
-                      key={value}
-                      {...radio(chosen)}
-                      accessibilityLabel={name}
-                      onPress={() => {
-                        tap();
-                        setReason(value);
-                      }}
-                    >
-                      {name}
-                    </Button>
-                  );
-                })}
+                {REASONS.map(({ value, label }) => (
+                  <Choice
+                    key={value}
+                    row
+                    label={t(label)}
+                    chosen={reason === value}
+                    disabled={sending}
+                    onPress={() => {
+                      tap();
+                      setReason(value);
+                    }}
+                  />
+                ))}
               </View>
               {/* A card's photos (#476), No specific photo first and chosen: the report is about
                   the person unless they say otherwise. Each picture comes from the phone's
                   cache and is silent; its button says which photo it is, as the card does. */}
               {photos.length > 0 && (
                 <>
-                  <Text variant="small" role="heading" aria-level="3">
+                  <Text variant="question" role="heading" aria-level="3">
                     {photoQuestion}
                   </Text>
                   <View
@@ -657,48 +656,55 @@ function SafetyDialog({
                     accessibilityLabel={photoQuestion}
                     className="gap-2"
                   >
-                    <Button
-                      {...radio(photo === null)}
-                      accessibilityLabel={notOne}
+                    <Choice
+                      row
+                      label={t("safety.report.photo.none")}
+                      chosen={photo === null}
+                      disabled={sending}
                       onPress={() => {
                         tap();
                         setPhoto(null);
                       }}
-                    >
-                      {notOne}
-                    </Button>
+                    />
                     {photos.map((option) => {
                       const chosen = photo === option.id;
                       return (
                         <Button
                           key={option.id}
-                          {...radio(chosen)}
-                          className="justify-start"
-                          accessibilityLabel={marked(chosen, option.label)}
+                          variant={chosen ? "chosen" : "option"}
+                          size="row"
+                          accessibilityRole="radio"
+                          accessibilityState={{ checked: chosen }}
+                          // react-native-web reads the ARIA prop, not accessibilityState.
+                          aria-checked={chosen}
+                          disabled={sending}
+                          accessibilityLabel={
+                            chosen ? t("settings.selected", { option: option.label }) : option.label
+                          }
                           onPress={() => {
                             tap();
                             setPhoto(option.id);
                           }}
                         >
+                          <ChoiceMark several={false} chosen={chosen} />
                           <CachedPhoto
                             id={option.id}
                             variant={option.variant}
                             blurhash={option.blurhash}
                             style={CHOICE_PHOTO}
                           />
-                          <Text className="flex-1 text-left">{marked(chosen, option.text)}</Text>
+                          <Text className="flex-1 font-bold text-control">{option.text}</Text>
                         </Button>
                       );
                     })}
                   </View>
                 </>
               )}
-              <Text variant="small">{noteLabel}</Text>
+              <Text variant="muted">{noteLabel}</Text>
               <Input
                 accessibilityLabel={noteLabel}
                 value={note}
                 multiline
-                numberOfLines={4}
                 textAlignVertical="top"
                 maxLength={REPORT_NOTE_MAX}
                 // A multiline field's return key would only add a line; here it puts the keyboard away.

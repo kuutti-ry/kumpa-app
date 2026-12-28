@@ -41,7 +41,6 @@ describe("InvitationStep", () => {
     const onDone = jest.fn();
     await renderWithTheme(<InvitationStep reward={ONE_EACH} onDone={onDone} />);
     const heading = screen.getByRole("heading", { name: "Did a friend invite you?" });
-    expect(heading.props.accessibilityRole).toBe("header");
     expect(heading.props["aria-level"]).toBe("1");
     expect(screen.getByLabelText("Invitation code")).toBeTruthy();
     noProblems();

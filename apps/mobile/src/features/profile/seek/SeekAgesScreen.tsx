@@ -47,7 +47,7 @@ export function SeekAgesScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background">
       <ScreenHeader title={t("onboarding.age.title")} backLabel={t("profile.seek.back")} />
-      <ScrollView contentContainerClassName="flex-grow gap-6 p-6">
+      <ScrollView contentContainerClassName="flex-grow gap-6 p-[20px]" alwaysBounceVertical={false}>
         <AgeWindowPicker ages={ages} onChange={setDraft} />
       </ScrollView>
       <ConfirmLeaveDialog {...leaving} reason={t("load.failed.press")} />

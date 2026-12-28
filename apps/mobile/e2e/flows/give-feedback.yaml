@@ -25,7 +25,10 @@ name: Feedback sent from Settings is thanked, the kind chosen in words
     text: "Your feedback|Palautteesi|Din respons"
     index: 1
 - inputText: "A flow left this line to see that feedback lands"
-# A tap on the question, which is no button, closes the keyboard (README, the keyboard).
+# A tap on the question, which is no button, closes the keyboard; twice, for an
+# iPhone simulator (README, the keyboard).
+- tapOn: "What is it about\\?|Mistä on kyse\\?|Vad gäller det\\?"
+- waitForAnimationToEnd
 - tapOn: "What is it about\\?|Mistä on kyse\\?|Vad gäller det\\?"
 - tapOn: "Send|Lähetä|Skicka"
 - extendedWaitUntil:

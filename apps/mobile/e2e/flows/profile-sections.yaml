@@ -49,9 +49,7 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     centerElement: true
     timeout: 60000
 - tapOn: "Weekly|Viikoittain|Varje vecka"
-- assertVisible:
-    text: "Weekly|Viikoittain|Varje vecka"
-    selected: true
+- assertVisible: "✓ Weekly|✓ Viikoittain|✓ Varje vecka"
 
 # Back to the list: the answer is saved on the way. The arrow is pinned above
 # the scroll, so it is in view however far the section was scrolled.
@@ -90,7 +88,7 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     timeout: 15000
 - waitForAnimationToEnd
 - scrollUntilVisible:
-    element: "Weekly|Viikoittain|Varje vecka"
+    element: "✓ Weekly|✓ Viikoittain|✓ Varje vecka"
     direction: DOWN
     centerElement: true
     timeout: 60000
@@ -101,9 +99,7 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     timeout: 60000
 - tapOn: "Show on my card: Exercise|Näytä kortillani: Liikunta|Visa på mitt kort: Motion"
 - assertVisible: "Hidden from your card\\.|Piilotettu kortiltasi\\.|Visas inte på ditt kort\\."
-- assertVisible:
-    text: "Weekly|Viikoittain|Varje vecka"
-    selected: true
+- assertVisible: "✓ Weekly|✓ Viikoittain|✓ Varje vecka"
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:
     visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
@@ -133,7 +129,7 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     timeout: 15000
 - waitForAnimationToEnd
 - scrollUntilVisible:
-    element: "Weekly|Viikoittain|Varje vecka"
+    element: "✓ Weekly|✓ Viikoittain|✓ Varje vecka"
     direction: DOWN
     centerElement: true
     timeout: 60000
@@ -172,14 +168,12 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     timeout: 15000
 - waitForAnimationToEnd
 - scrollUntilVisible:
-    element: "Weekly|Viikoittain|Varje vecka"
+    element: "✓ Weekly|✓ Viikoittain|✓ Varje vecka"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- tapOn: "Weekly|Viikoittain|Varje vecka"
-- assertVisible:
-    text: "Weekly|Viikoittain|Varje vecka"
-    selected: false
+- tapOn: "✓ Weekly|✓ Viikoittain|✓ Varje vecka"
+- assertNotVisible: "✓ Weekly|✓ Viikoittain|✓ Varje vecka"
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:
     visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
@@ -195,6 +189,4 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     direction: DOWN
     centerElement: true
     timeout: 60000
-- assertVisible:
-    text: "Weekly|Viikoittain|Varje vecka"
-    selected: false
+- assertNotVisible: "✓ Weekly|✓ Viikoittain|✓ Varje vecka"

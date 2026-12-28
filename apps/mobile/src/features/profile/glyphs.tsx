@@ -3,8 +3,8 @@ import { Ink } from "@/components/ui/ink";
 import { cn } from "@/lib/utils";
 
 /**
- * A glyph before an option's name (#213, ADR-019 §3): a party's mark, a
- * religion's symbol, a star sign. Every glyph is black and white (the
+ * A glyph before an option's name (#213, ADR-019 §3): a party's mark, a star
+ * sign. A religion has none (the maintainer, 27/12/2026). Every glyph is black and white (the
  * maintainer, 10/10/2026: no colours, the parties' included): ink on
  * transparency, tinted with the text colour (Ink). The name stays the text
  * and the glyph is decorative, hidden from screen readers, so no meaning
@@ -25,15 +25,6 @@ const OPTION_GLYPHS = {
     sdp: ink(require("../../../assets/glyphs/politics/sdp.svg")),
     vas: ink(require("../../../assets/glyphs/politics/vas.svg")),
     vihr: ink(require("../../../assets/glyphs/politics/vihr.png")),
-  },
-  religion: {
-    lutheran: ink(require("../../../assets/glyphs/religion/lutheran.svg")),
-    orthodox: ink(require("../../../assets/glyphs/religion/orthodox.svg")),
-    other_christian: ink(require("../../../assets/glyphs/religion/other_christian.svg")),
-    muslim: ink(require("../../../assets/glyphs/religion/muslim.svg")),
-    buddhist: ink(require("../../../assets/glyphs/religion/buddhist.svg")),
-    hindu: ink(require("../../../assets/glyphs/religion/hindu.svg")),
-    jewish: ink(require("../../../assets/glyphs/religion/jewish.svg")),
   },
   zodiac: {
     aries: ink(require("../../../assets/glyphs/zodiac/aries.svg")),

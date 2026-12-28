@@ -1,8 +1,4 @@
-import { ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { StepTitle } from "@/components/step-heading";
-import { Button } from "@/components/ui/button";
-import { Text } from "@/components/ui/text";
+import { StepFoot, StepFrame } from "@/components/step-frame";
 import { useT } from "@/lib/locale";
 import { useHapticTap } from "@/theme/haptics";
 
@@ -17,32 +13,20 @@ import { useHapticTap } from "@/theme/haptics";
 export function ProfileOffer({ onFinish, onLater }: { onFinish: () => void; onLater: () => void }) {
   const { t } = useT();
   const tap = useHapticTap();
+  const press = (then: () => void) => () => {
+    tap();
+    then();
+  };
   return (
-    <SafeAreaView className="flex-1 bg-background">
-      <ScrollView contentContainerClassName="flex-grow justify-center gap-6 p-6">
-        <StepTitle>{t("onboarding.offer.title")}</StepTitle>
-        <Text>{t("onboarding.offer.body")}</Text>
-        <View className="gap-3">
-          <Button
-            onward
-            onPress={() => {
-              tap();
-              onFinish();
-            }}
-          >
-            {t("onboarding.offer.finish")}
-          </Button>
-          <Button
-            variant="outline"
-            onPress={() => {
-              tap();
-              onLater();
-            }}
-          >
-            {t("onboarding.offer.later")}
-          </Button>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+    <StepFrame
+      title={t("onboarding.offer.title")}
+      explain={t("onboarding.offer.body")}
+      foot={
+        <StepFoot
+          onward={{ label: t("onboarding.offer.finish"), onPress: press(onFinish) }}
+          others={[{ label: t("onboarding.offer.later"), onPress: press(onLater) }]}
+        />
+      }
+    />
   );
 }

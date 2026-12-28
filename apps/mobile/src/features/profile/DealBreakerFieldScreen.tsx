@@ -7,9 +7,10 @@ import {
 } from "@kuutti/schema";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Choice } from "@/components/Choice";
+import { KeyboardScrollView } from "@/components/KeyboardScrollView";
 import { LoadFailedScreen, LoadingScreen } from "@/components/LoadFailed";
 import { Notice, sayAloud } from "@/components/Notice";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -23,11 +24,18 @@ import { ConfirmLeaveDialog } from "./ConfirmLeave";
 import { type DealBreakerFilter, fetchDealBreakers, saveDealBreaker } from "./client";
 import { dealBreakerPath, isOpenToFilter, ownAnswerPath } from "./DealBreakerRows";
 import { profileErrorText } from "./errorText";
-import { Chip, OptionSearch, ROWS_UP_TO, SEARCHABLE_FROM, visibleOptions } from "./FieldEditor";
+import { OptionSearch, SEARCHABLE_FROM, visibleOptions } from "./FieldEditor";
 import { fieldLabelKey, filterOptionKey } from "./keys";
 import { SEEK_PATH } from "./seek/SeekScreen";
 import { type ProfileNotice, useProfile } from "./useProfile";
 import { useRefusedDraft, useSaveOnLeave } from "./useSaveOnLeave";
+
+/**
+ * A list of up to this many answers stands as whole-width rows, one after
+ * another, as on I found someone (the maintainer, 04/11/2026): as chips, six
+ * filled a third of the screen and left the rest empty.
+ */
+const ROWS_UP_TO = 8;
 
 /** A new deal-breaker lets through who did not answer its field until switched off (TD-12, ADR-042 §8). */
 const EVERYONE: DealBreakerFilter = { accept: [], includeUnknown: true };
@@ -194,7 +202,7 @@ export function DealBreakerFieldScreen({ field: key }: { field: string }) {
     if (next.length === 0) sayAloud(t("profile.dealBreakers.everyoneAgain"));
     change({ accept: next });
   };
-  // A short list stands as whole-width rows (FieldEditor's ROWS_UP_TO), the languages as chips.
+  // The languages are pills.
   const rows = options.length <= ROWS_UP_TO;
   const drawn = (
     id: string,
@@ -202,27 +210,22 @@ export function DealBreakerFieldScreen({ field: key }: { field: string }) {
     chosen: boolean,
     disabled: boolean,
     onPress: () => void,
-  ) =>
-    rows ? (
-      <Choice
-        key={id}
-        label={label}
-        chosen={chosen}
-        several={!takesOne(field)}
-        disabled={disabled}
-        onPress={onPress}
-      />
-    ) : (
-      <Chip key={id} label={label} selected={chosen} disabled={disabled} onPress={onPress} />
-    );
+  ) => (
+    <Choice
+      key={id}
+      label={label}
+      row={rows}
+      chosen={chosen}
+      several={!takesOne(field)}
+      disabled={disabled}
+      onPress={onPress}
+    />
+  );
 
   return (
     <SafeAreaView className="flex-1 bg-background">
       <ScreenHeader title={t(fieldLabelKey(field))} backLabel={t("profile.dealBreakers.back")} />
-      <ScrollView
-        contentContainerClassName="flex-grow gap-6 p-6"
-        keyboardShouldPersistTaps="handled"
-      >
+      <KeyboardScrollView contentContainerClassName="gap-6 p-[20px]">
         {/* The disclose-to-filter rule, at the moment it matters: the field's own screen is one tap away. */}
         {!answered && field !== "distance" && (
           <View className="gap-2">
@@ -250,7 +253,7 @@ export function DealBreakerFieldScreen({ field: key }: { field: string }) {
               accessibilityLabel={
                 rows && takesOne(field) ? t("profile.dealBreakers.accept") : undefined
               }
-              className={rows ? "gap-2" : "flex-row flex-wrap gap-2"}
+              className={rows ? "gap-[10px]" : "flex-row flex-wrap gap-[8px]"}
             >
               {drawn("everyone", t("profile.dealBreakers.everyone"), !on, false, () => {
                 tap();
@@ -295,7 +298,7 @@ export function DealBreakerFieldScreen({ field: key }: { field: string }) {
             />
           </View>
         )}
-      </ScrollView>
+      </KeyboardScrollView>
       <ConfirmLeaveDialog
         {...leaving}
         reason={held && profileErrorText(held.notice, t, "load.failed.press")}

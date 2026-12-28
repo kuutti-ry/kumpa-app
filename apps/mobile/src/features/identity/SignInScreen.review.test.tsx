@@ -50,6 +50,7 @@ const remember = () =>
 const LOCK = "For app reviewers";
 const FIRST = "A more confident start to dating";
 const BANK = "Identification";
+const WHY = "Use your Finnish bank ID to confirm your identity and age.";
 const TERMS = "Accept terms of use";
 const NOTICE = "Test environment";
 const LEAVE = "Leave the test environment";
@@ -453,7 +454,8 @@ describe("SignInScreen on a phone turned to the test environment (#560, ADR-081)
     expect(screen.getByRole("button", { name: LEAVE })).toBeTruthy();
     expect(screen.queryByRole("button", { name: LOCK })).toBeNull();
     const words = screen.queryAllByText(/./).map((node) => node.props.children as unknown);
-    expect(words.indexOf(NOTICE)).toBeLessThan(words.indexOf(BANK));
+    expect(words.slice(0, 2)).toEqual([BANK, NOTICE]);
+    expect(words.indexOf(NOTICE)).toBeLessThan(words.indexOf(WHY));
     // The way back and the bank's button are where they were.
     expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign in with your bank" })).toBeTruthy();

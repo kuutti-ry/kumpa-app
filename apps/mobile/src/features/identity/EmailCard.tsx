@@ -292,7 +292,7 @@ function EmailForm({
   const fields = (
     <>
       {/* Its name in sight too, as the code's field has it, not only for a screen reader. */}
-      <Text variant="small">{t("account.email.label")}</Text>
+      <Text variant="muted">{t("account.email.label")}</Text>
       <Input
         accessibilityLabel={t("account.email.label")}
         value={typed}
@@ -407,7 +407,7 @@ function CodeSection({
       {/* No live region: each code as it goes is said aloud, or by the card's notice. */}
       <Text>{t("account.email.codeSent")}</Text>
       <View className="gap-2">
-        <Text variant="small">{t("account.email.codeLabel")}</Text>
+        <Text variant="muted">{t("account.email.codeLabel")}</Text>
         <Input
           accessibilityLabel={t("account.email.codeLabel")}
           value={code}
@@ -442,7 +442,7 @@ export function EmailScreen() {
   const lockOfferDue = useLockOfferDue();
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <KeyboardScrollView contentContainerClassName="flex-grow items-center gap-6 p-6">
+      <KeyboardScrollView contentContainerClassName="flex-grow gap-6 p-[20px]">
         <Text variant="h1" accessibilityRole="header">
           {t("profile.later.title")}
         </Text>

@@ -30,8 +30,8 @@ export function SupportLink({ onLeave }: { onLeave?: () => void }) {
         router.push("/settings/support");
       }}
     >
-      <Icon as={HeartHandshake} className="text-primary" size={16} />
-      <Text className="shrink text-primary underline">{label}</Text>
+      <Icon as={HeartHandshake} size={16} />
+      <Text className="shrink underline">{label}</Text>
     </Button>
   );
 }

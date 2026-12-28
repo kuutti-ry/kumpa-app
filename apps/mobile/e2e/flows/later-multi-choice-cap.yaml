@@ -15,21 +15,13 @@ name: Field and work status take as many choices as apply, Ask me later keeps wh
     timeout: 15000
 - waitForAnimationToEnd
 - assertVisible: "Search|Hae|Sök"
-- assertVisible:
-    text: "Arts and culture|Taide ja kulttuuri|Konst och kultur"
-    selected: true
+- assertVisible: "✓ Arts and culture|✓ Taide ja kulttuuri|✓ Konst och kultur"
 - tapOn: "Tech|Teknologia|Teknik"
 - tapOn: "Science and research|Tiede ja tutkimus|Vetenskap och forskning"
-- assertVisible:
-    text: "Tech|Teknologia|Teknik"
-    selected: true
-- assertVisible:
-    text: "Science and research|Tiede ja tutkimus|Vetenskap och forskning"
-    selected: true
+- assertVisible: "✓ Tech|✓ Teknologia|✓ Teknik"
+- assertVisible: "✓ Science and research|✓ Tiede ja tutkimus|✓ Vetenskap och forskning"
 - tapOn: "Health care|Terveysala|Vård"
-- assertVisible:
-    text: "Health care|Terveysala|Vård"
-    selected: true
+- assertVisible: "✓ Health care|✓ Terveysala|✓ Vård"
 # The switch that hides one from the field stands under the seventeen, below the fold of a phone.
 - scrollUntilVisible:
     element: "Hide me from people in my field|Piilota minut oman alani ihmisiltä|Dölj mig för andra i samma bransch"
@@ -48,9 +40,7 @@ name: Field and work status take as many choices as apply, Ask me later keeps wh
     visible: "Field of study or work|Opiskelu- tai työala|Studie- eller yrkesområde"
     timeout: 15000
 - waitForAnimationToEnd
-- assertVisible:
-    text: "Tech|Teknologia|Teknik"
-    selected: false
+- assertNotVisible: "✓ Tech|✓ Teknologia|✓ Teknik"
 
 - openLink: fi.kumpa://profile/later/status
 - extendedWaitUntil:

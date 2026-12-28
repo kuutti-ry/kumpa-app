@@ -16,7 +16,6 @@ import { Image } from "expo-image";
 import Check from "lucide-react-native/icons/check";
 import { Fragment, type ReactNode, useState } from "react";
 import { type AccessibilityActionEvent, Pressable, View, type ViewStyle } from "react-native";
-import Svg, { Path } from "react-native-svg";
 import { useInSight } from "@/components/InSight";
 import { CardTitle } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
@@ -27,7 +26,6 @@ import { useT } from "@/lib/locale";
 import { usePhotoDescriptionText } from "@/lib/photo-descriptions";
 import { cn } from "@/lib/utils";
 import { DECORATIVE, hitSlopFor, MINIMUM_TARGET, TOUCH_TARGET } from "@/theme/a11y";
-import { useTokenColour } from "@/theme/shadow";
 import { FIELD_ICONS, HOBBY_GROUP_ICONS } from "./fieldIcons";
 import { OptionGlyph, optionGlyph } from "./glyphs";
 import {
@@ -118,7 +116,7 @@ type Chip = {
   field: ProfileFieldKey;
   option: string | null;
   text: string;
-  /** Both the viewer and the subject answered it (#150): filled and in bold, never a colour alone. */
+  /** Both the viewer and the subject answered it (#150): outlined and in bold, never a colour alone. */
   shared: boolean;
   /** What a like names when this chip is picked (#463): a shared answer's alone. */
   part: LikeAnchor | null;
@@ -143,7 +141,7 @@ type Unheard = Omit<Chip, "heard">;
  * it, or the option's own glyph (#213), Hinge's way ("<cigarette> Never"),
  * the maintainer's call: the icon is decorative, so a field's first chip is
  * heard with its question ("Smoking: Never"). An answer both people gave is
- * filled and in bold, heard as shared, never a count or a score (ADR-009 §7);
+ * outlined and in bold, heard as shared, never a count or a score (ADR-009 §7);
  * the words "you too" went for reading like "me too".
  *
  * A photo is asked for when it first comes into sight on the screen, never
@@ -171,13 +169,10 @@ export function ProfileCardView({
   onRefused,
   onGone,
   picking,
-  bleed = false,
 }: {
   card: ProfileCard;
   /** The queue's pick of the part a like names (#463); none elsewhere. */
   picking?: Picking;
-  /** The first photo runs to the edges of a screen padded 24 pt on each side (the queue's). */
-  bleed?: boolean;
   /** How far the person lives, as their queue entry froze it (ADR-061 §5); a card outside a queue has none. */
   distance?: DistanceBand | null;
   /** A photo URL the API refused (#52 budget or another code): the screen says so instead of a silent placeholder. */
@@ -284,7 +279,7 @@ export function ProfileCardView({
   })).filter((section) => section.chips.length > 0);
   // What the person wrote wins over a ready line, an empty bio being none.
   const bio = card.bio || (card.bioPreset ? t(presetKey(card.bioPreset)) : null);
-  const panel = "gap-2 rounded-3xl border border-border bg-card p-5";
+  const panel = "gap-2 rounded-[16px] border-2 border-solid border-stroke bg-card p-[14px]";
   /** The person's own words in the card's order: the first prompt, the bio, the other prompts. */
   const prompt = (answer: ProfileCard["prompts"][number]) => (
     <Prompt
@@ -316,7 +311,6 @@ export function ProfileCardView({
     const photo = card.photos[at];
     if (!photo) return null;
     const under = described.under(photo.description);
-    const edge = bleed && at === 0;
     const label = photoLabel(photo, at + 1);
     const photoPress = press({ kind: "photo", photoId: photo.id });
     const shown = (
@@ -324,12 +318,10 @@ export function ProfileCardView({
         photo={photo}
         label={label}
         onRefused={onRefused}
-        style={edge ? POSTER_BLEED : PHOTO_FRAME}
         className={cn(
-          !edge && "overflow-hidden rounded-3xl",
+          "overflow-hidden rounded-[16px] border-2 border-solid border-stroke",
           photoPress?.picked && "border-4 border-stroke",
         )}
-        wave={at === 0}
       />
     );
     return (
@@ -517,16 +509,12 @@ function CardPhoto({
   photo,
   label,
   onRefused,
-  style,
   className,
-  wave,
 }: {
   photo: ProfileCard["photos"][number];
   label: string;
   onRefused?: OnRefused;
-  style: ViewStyle;
   className?: string;
-  wave: boolean;
 }) {
   const { ref, onLayout, inSight } = useInSight();
   const fill = { width: "100%", height: "100%" } as const;
@@ -534,7 +522,7 @@ function CardPhoto({
     <View
       ref={ref}
       onLayout={onLayout}
-      style={style}
+      style={PHOTO_FRAME}
       className={className}
       testID={`card-photo-${photo.id}`}
     >
@@ -558,37 +546,13 @@ function CardPhoto({
           accessibilityLabel={label}
         />
       )}
-      {wave && <PosterWave />}
     </View>
   );
 }
 
 const PHOTO_FRAME: ViewStyle = { width: "100%", aspectRatio: 3 / 4 };
-// Kumpa's poster in the queue: the first photo to the screen's sides, out through the
-// queue's 24 pt padding, since a width of 100 % would keep it. Its top stays,
-// under the card's reason label.
-const POSTER_BLEED: ViewStyle = { aspectRatio: 3 / 4, marginHorizontal: -24 };
-const POSTER_TITLE = "text-[40px] leading-[46px] font-bold";
+const POSTER_TITLE = "font-heading text-[40px] leading-[46px]";
 const POSTER_TONES = ["bg-chip-1", "bg-chip-2", "bg-chip-3"] as const;
-
-/** The poster photo's wavy end, in the ground's colour, drawn over the photo's last strip. */
-function PosterWave() {
-  const ground = useTokenColour("background");
-  if (!ground) return null;
-  return (
-    <Svg
-      width="100%"
-      height={44}
-      viewBox="0 0 400 44"
-      preserveAspectRatio="none"
-      style={{ position: "absolute", left: 0, right: 0, bottom: -1 }}
-      pointerEvents="none"
-      {...DECORATIVE}
-    >
-      <Path d="M0 22 C 60 -4 140 2 205 22 S 335 50 400 12 L 400 45 L 0 45 Z" fill={ground} />
-    </Svg>
-  );
-}
 
 /**
  * The header's words on one line (#644), apart by a drawn dot that is no
@@ -641,14 +605,15 @@ const CHIP_HEIGHT = 32;
 
 /**
  * One answer: the option's glyph where it has one (#213), a hobby's group
- * icon, else the field's, then the words. A shared answer is filled and in
- * bold, so the meaning never rests on the colour (CLAUDE.md Accessibility),
- * and the chip is heard as one element.
+ * icon, else the field's where it has one, then the words. A shared answer is
+ * outlined and in bold, so the meaning never rests on the colour (CLAUDE.md
+ * Accessibility), and the chip is heard as one element.
  */
 function FactChip({ chip, tone, press }: { chip: Chip; tone: string; press?: PartPress }) {
   const { t } = useT();
   const group =
     chip.field === "hobbies" && chip.option ? HOBBY_GROUP_OF.get(chip.option) : undefined;
+  const icon = group ? HOBBY_GROUP_ICONS[group] : FIELD_ICONS[chip.field];
   const inner = (
     <>
       {chip.option !== null && optionGlyph(chip.field, chip.option) !== null ? (
@@ -656,12 +621,14 @@ function FactChip({ chip, tone, press }: { chip: Chip; tone: string; press?: Par
         <OptionGlyph field={chip.field} option={chip.option} className="h-4 w-4 text-foreground" />
       ) : (
         // The icon keeps its size beside a name that wraps, a guild's (#677); a browser would squeeze it.
-        <Icon
-          as={group ? HOBBY_GROUP_ICONS[group] : FIELD_ICONS[chip.field]}
-          size={16}
-          className="shrink-0"
-          testID={group ? `hobby-group-icon-${group}` : `field-icon-${chip.field}`}
-        />
+        icon && (
+          <Icon
+            as={icon}
+            size={16}
+            className="shrink-0"
+            testID={group ? `hobby-group-icon-${group}` : `field-icon-${chip.field}`}
+          />
+        )
       )}
       <Text className="shrink">{chip.text}</Text>
       {/* A picked chip's check, after its words: the line over the buttons says the rest. */}
@@ -671,12 +638,12 @@ function FactChip({ chip, tone, press }: { chip: Chip; tone: string; press?: Par
   const className = cn(
     // A pill while its words fit a line or two. A full pill's curve would cross the words of a
     // name on three lines at the largest text, a guild's (#677), so the corner stops here.
-    "max-w-full flex-row items-center gap-1.5 rounded-3xl border px-3 py-1.5",
+    "max-w-full flex-row items-center gap-[6px] rounded-[20px] border-2 border-solid px-[12px] py-[5px]",
     // Kumpa's pastels, in turn. A shared one is in bold and takes the ink's
     // outline, which stays where the high-contrast sets' fill is their
     // background: there the bold and the outline tell it, still a chip.
     tone,
-    chip.shared ? "border-2 border-stroke" : "border-transparent",
+    chip.shared ? "border-stroke" : "border-transparent",
     // Picked for a like (#463): the ink's outline at its thickest, with the check.
     press?.picked && "border-4 border-stroke",
   );

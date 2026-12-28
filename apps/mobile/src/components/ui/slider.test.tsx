@@ -93,7 +93,15 @@ describe("moved", () => {
 
 const asked: number[][] = [];
 /** The slider in a caller's hands: what it asks for is what it is given next. */
-function Held({ initial, labels }: { initial: number[]; labels: string[] }) {
+function Held({
+  initial,
+  labels,
+  unanswered,
+}: {
+  initial: number[];
+  labels: string[];
+  unanswered?: string;
+}) {
   const [values, setValues] = useState(initial);
   return (
     <Slider
@@ -103,6 +111,7 @@ function Held({ initial, labels }: { initial: number[]; labels: string[] }) {
       labels={labels}
       shown={(value) => `${value} years`}
       ends={["from 18", "to 118"]}
+      unanswered={unanswered}
       onChange={(next) => {
         asked.push(next);
         setValues(next);
@@ -120,8 +129,10 @@ const track = () => {
 };
 const layOut = (width = WIDTH) =>
   fireEvent(track(), "layout", { nativeEvent: { layout: { x: 0, y: 0, width, height: 44 } } });
-const show = async (initial: number[]) => {
-  await renderWithTheme(<Held initial={initial} labels={NAMES.slice(0, initial.length)} />);
+const show = async (initial: number[], unanswered?: string) => {
+  await renderWithTheme(
+    <Held initial={initial} labels={NAMES.slice(0, initial.length)} unanswered={unanswered} />,
+  );
   await layOut();
 };
 const step = (name: string, actionName: string) =>
@@ -146,10 +157,14 @@ const yields = () => track().props.onResponderTerminationRequest();
 const styleOf = (node: { props: Record<string, unknown> }) =>
   (StyleSheet.flatten(node.props.style as never) ?? {}) as Record<string, number>;
 
-/** The part of the track in the primary colour, under the knobs. */
-const filledPart = () => {
+/** The parts of the track drawn as chosen, under the knobs: one, or none before an answer. */
+const filledParts = () => {
   const bar = track().children[0];
-  const part = typeof bar === "string" ? undefined : bar?.children[0];
+  if (bar === undefined || typeof bar === "string") throw new Error("no track");
+  return bar.children;
+};
+const filledPart = () => {
+  const [part] = filledParts();
   if (part === undefined || typeof part === "string") throw new Error("no filled part");
   return part;
 };
@@ -236,6 +251,18 @@ describe("Slider under a finger", () => {
     const filled = styleOf(filledPart());
     expect(filled.marginLeft).toBe(0);
     expect(filled.width).toBeCloseTo(114);
+    expect(filledParts()).toHaveLength(1);
+  });
+
+  it("draws no part as chosen, and names no number, while nothing is answered", async () => {
+    await show([68], "No answer yet");
+    expect(filledParts()).toEqual([]);
+    expect(knob("Youngest").props.accessibilityValue).toEqual({
+      min: 18,
+      max: 118,
+      now: 68,
+      text: "No answer yet",
+    });
   });
 
   it("takes every touch, and keeps it from the page only while a knob is dragged", async () => {

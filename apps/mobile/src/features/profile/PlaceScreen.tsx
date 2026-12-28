@@ -67,7 +67,7 @@ export function PlaceScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background">
       <ScreenHeader title={t("profile.place.title")} backLabel={t("profile.place.back")} />
-      <KeyboardScrollView contentContainerClassName="flex-grow gap-6 p-6">
+      <KeyboardScrollView contentContainerClassName="flex-grow gap-6 p-[20px]">
         <Text>{t("profile.place.othersSee")}</Text>
         {home && (
           <PlaceChoice home={home} busy={saving} onChoose={(showArea) => void save({ showArea })} />

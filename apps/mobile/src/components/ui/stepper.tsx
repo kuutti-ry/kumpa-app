@@ -5,7 +5,6 @@ import { AccessibilityInfo, Platform, View } from "react-native";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
-import { cn } from "@/lib/utils";
 import { useHapticTap } from "@/theme/haptics";
 
 /**
@@ -22,8 +21,8 @@ import { useHapticTap } from "@/theme/haptics";
  * width of a line, with what it shows wrapping before its buttons do, so two
  * stand one above the other, never side by side: there they overflow a small phone.
  *
- * Drawn as a pill with its label a tab on its top edge, the number large and
- * slanted between a plain minus and plus (Kumpa, the HS design of 20/11/2026).
+ * Drawn as the wireframe draws what a slider stands at: the label, then the
+ * number large between two outlined buttons.
  */
 export function Stepper({
   label,
@@ -58,22 +57,14 @@ export function Stepper({
   return (
     <View>
       {label !== undefined && (
-        <View className="self-start rounded-t-2xl bg-card px-4 pb-0.5 pt-2">
-          <Text variant="small" className="font-medium text-card-foreground">
-            {label}
-          </Text>
-        </View>
+        <Text variant="muted" className="pb-[6px]">
+          {label}
+        </Text>
       )}
-      <View
-        className={cn(
-          "flex-row items-center justify-between gap-3 rounded-[32px] bg-card px-2 py-2 shadow-lg shadow-primary/15",
-          label !== undefined && "rounded-tl-none",
-        )}
-      >
+      <View className="flex-row items-center justify-between gap-[12px]">
         <Button
-          variant="ghost"
+          variant="outline"
           size="icon"
-          className="rounded-full"
           accessibilityLabel={downLabel}
           disabled={!canDown}
           onPress={() => {
@@ -87,16 +78,14 @@ export function Stepper({
         <Text
           role="none"
           maxFontSizeMultiplier={1}
-          className="shrink text-center font-sans font-extrabold text-card-foreground"
-          style={{ fontSize: 44, lineHeight: 52, transform: [{ skewX: "-9deg" }] }}
+          className="shrink text-center font-bold text-display"
           accessibilityLiveRegion="polite"
         >
           {shown}
         </Text>
         <Button
-          variant="ghost"
+          variant="outline"
           size="icon"
-          className="rounded-full"
           accessibilityLabel={upLabel}
           disabled={!canUp}
           onPress={() => {

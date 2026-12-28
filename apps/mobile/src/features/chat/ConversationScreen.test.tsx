@@ -4,7 +4,15 @@ import { setStringAsync } from "expo-clipboard";
 import * as ImagePicker from "expo-image-picker";
 import { useLocales } from "expo-localization";
 import * as SecureStore from "expo-secure-store";
-import { AccessibilityInfo, AppState, Linking, Platform, ScrollView } from "react-native";
+import {
+  AccessibilityInfo,
+  AppState,
+  Dimensions,
+  Linking,
+  Platform,
+  ScrollView,
+  StyleSheet,
+} from "react-native";
 import { pickPrepared } from "@/features/media";
 import { clearSession, saveSession } from "@/lib/session";
 import { type HostNode, noProblems, pressables } from "@/test/a11y";
@@ -452,6 +460,29 @@ describe("one conversation", () => {
     expect(toEnd).toHaveBeenCalledTimes(2);
     expect(toEnd).toHaveBeenLastCalledWith({ animated: false });
   });
+
+  // 30 points round the words, and six lines of 21 at the text's own size: twice it at the most.
+  it.each([
+    ["the usual text size", 1, 156],
+    ["a large one", 1.35, 200],
+    ["the largest the app draws", 2, 282],
+    ["one past it", 3.1, 282],
+  ])(
+    "lets the field grow with its words to six lines at %s, and scroll within itself after that, so that Send stays in sight",
+    async (_what, fontScale, tallest) => {
+      jest
+        .spyOn(Dimensions, "get")
+        .mockReturnValue({ width: 390, height: 844, scale: 3, fontScale });
+      conversation(detail(), [[message(1, "theirs", "Moi", DAY_1)]]);
+      await renderWithTheme(<ConversationScreen id={ID} />);
+      await screen.findByLabelText("Message");
+      const { maxHeight, minHeight } = StyleSheet.flatten(composer().props.style);
+      expect(maxHeight).toBeCloseTo(tallest, 0);
+      expect(minHeight ?? 0).toBeLessThan(tallest);
+      expect(composer().props).toMatchObject({ multiline: true, scrollEnabled: true });
+      expect(composer().props.numberOfLines).toBeUndefined();
+    },
+  );
 
   it("shows a message at once as sending, swaps it for the answer, and leaves the composer empty", async () => {
     let answer: (response: Response) => void = () => undefined;
@@ -2844,6 +2875,12 @@ describe("a photo in a conversation (#350)", () => {
     expect(screen.queryByRole("button", { name: /Photo removed/ })).toBeNull();
     // Read under one's own photo as under a text.
     expect(screen.getAllByText("Read")).toHaveLength(1);
+    // As wide as its bubble leaves it inside the outline, and square.
+    expect(
+      StyleSheet.flatten(
+        screen.getByTestId(`photo-${idOf(1)}`, { includeHiddenElements: true }).props.style,
+      ),
+    ).toMatchObject({ width: "100%", aspectRatio: 1 });
     // Without URLs: the blurhash, and the message read again for them.
     const bare = screen.getByTestId(`photo-${idOf(4)}`, { includeHiddenElements: true });
     expect(sourceOf(`photo-${idOf(4)}`)?.uri).toBeUndefined();

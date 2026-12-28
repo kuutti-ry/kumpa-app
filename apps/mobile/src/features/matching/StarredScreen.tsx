@@ -38,7 +38,7 @@ function Row({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={fresh ? t("stars.fresh.label", { name, years: age }) : who}
-        className={cn("flex-1 flex-row items-center gap-3 rounded-lg px-2 py-2", PRESS_FILL)}
+        className={cn("flex-1 flex-row items-center gap-3 rounded-[12px] px-2 py-2", PRESS_FILL)}
         style={MINIMUM_TARGET}
         onPress={() => {
           tap();
@@ -56,7 +56,10 @@ function Row({
         ) : (
           // The edge keeps the circle in the high-contrast sets, whose --muted is
           // the background itself (#467).
-          <View className="h-12 w-12 rounded-full border border-border bg-muted" {...DECORATIVE} />
+          <View
+            className="size-[48px] rounded-full border-2 border-solid border-stroke bg-muted"
+            {...DECORATIVE}
+          />
         )}
         <View className="flex-1">
           <Text className="font-semibold">{who}</Text>
@@ -131,11 +134,11 @@ export function StarredScreen() {
         )}
       </ScreenHeader>
       {clearFailed && (
-        <Text accessibilityLiveRegion="polite" className="px-6 pt-4">
+        <Text accessibilityLiveRegion="polite" className="px-[20px] pt-4">
           {t("load.failed.press")}
         </Text>
       )}
-      <ScrollView contentContainerClassName="flex-grow gap-4 p-6">
+      <ScrollView contentContainerClassName="flex-grow gap-4 p-[20px]" alwaysBounceVertical={false}>
         {(view.status === "loading" || (view.status === "ready" && rows === null)) && (
           <Text accessibilityLiveRegion="polite">{t("load.loading")}</Text>
         )}

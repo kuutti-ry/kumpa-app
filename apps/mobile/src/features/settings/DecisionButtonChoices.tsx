@@ -65,7 +65,7 @@ export function DecisionButtonChoices() {
         />
       </View>
       <View className="gap-2">
-        <Text variant="small">{t("settings.decisionButtons.style")}</Text>
+        <Text variant="question">{t("settings.decisionButtons.style")}</Text>
         <View
           accessibilityRole="radiogroup"
           accessibilityLabel={t("settings.decisionButtons.style")}

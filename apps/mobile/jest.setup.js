@@ -1,3 +1,6 @@
+// A test's presses follow each other in milliseconds, which `single` takes for double taps: its own test has the real one.
+jest.mock("@/lib/double-tap", () => ({ single: (go) => () => go() }));
+
 // Reanimated 4 and its worklets runtime are native; in jest they run as the
 // mocks the two packages ship (#12).
 jest.mock("react-native-worklets", () => require("react-native-worklets/lib/module/mock"));
@@ -131,6 +134,13 @@ jest.mock("expo-notifications", () => {
     },
   };
 });
+
+// The typefaces load through a native module (ADR-052 §4): in once, as after
+// the app's first frame, unless a test says otherwise (src/theme/fonts.test.tsx).
+jest.mock("expo-font", () => ({
+  ...jest.requireActual("expo-font"),
+  useFonts: jest.fn(() => [true, null]),
+}));
 
 // The Sentry SDK is native and ships ESM; tests get a stand-in and can assert
 // on what was reported (never the stored value, only the error).

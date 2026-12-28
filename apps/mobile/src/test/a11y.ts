@@ -44,6 +44,12 @@ export function pressables(tree: HostNode | HostNode[] | null): HostNode[] {
   return found;
 }
 
+/** What a control is called: its label, or the words on it where it has none of its own. */
+export function nameOf(node: HostNode): string {
+  const label = node.props.accessibilityLabel ?? node.props["aria-label"];
+  return typeof label === "string" ? label : textOf(node);
+}
+
 function edge(value: unknown): number {
   return typeof value === "number" ? value : 0;
 }
@@ -118,7 +124,21 @@ export function markBefore(tree: HostNode | HostNode[] | null, words: string): b
   return null;
 }
 
+/**
+ * An option's name by its words, chosen or not: a chosen one's begins with a
+ * tick (`Choice`), and a guild's words hold brackets a pattern would read.
+ */
+export const optionName = (words: string): RegExp =>
+  new RegExp(`^(✓ )?${words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
+
 /** Nothing pressable on the screen is unlabelled, without its role, or smaller than a finger. */
 export function noProblems(): void {
   expect(pressables(screen.toJSON() as HostNode).flatMap((node) => a11yProblems(node))).toEqual([]);
+}
+
+/** Whether it stands in what scrolls, and not at a page's foot, where it is in sight however long the page is. */
+export function scrolls(element: ReturnType<typeof screen.getByText>): boolean {
+  let node = element.parent;
+  while (node && node.props.alwaysBounceVertical === undefined) node = node.parent;
+  return node !== null;
 }

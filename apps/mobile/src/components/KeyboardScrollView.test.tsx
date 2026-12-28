@@ -59,6 +59,14 @@ describe("KeyboardScrollView", () => {
     expect(page().scroll.props.keyboardShouldPersistTaps).toBe("handled");
   });
 
+  it("cannot be pulled about when it fits, unless the page asks for that", async () => {
+    // The maintainer, 27/12/2026: no scroll where there is nothing to scroll to.
+    await renderWithTheme(<KeyboardScrollView />);
+    expect(page().scroll.props.alwaysBounceVertical).toBe(false);
+    await renderWithTheme(<KeyboardScrollView alwaysBounceVertical />);
+    expect(page().scroll.props.alwaysBounceVertical).toBe(true);
+  });
+
   it("hands the page's own props and ref to the scroll view", async () => {
     const ref = createRef<ScrollView>();
     await renderWithTheme(

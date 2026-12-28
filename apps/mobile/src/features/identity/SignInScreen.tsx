@@ -1,13 +1,11 @@
 import { formatDate, type PlainMessageKey, realLocale, sanctionStatement } from "@kuutti/i18n";
 import { SanctionReason } from "@kuutti/schema";
 import { useFocusEffect, useRouter } from "expo-router";
-import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, BackHandler, Platform, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Icon } from "@/components/ui/icon";
+import { AppState, BackHandler, Platform, View } from "react-native";
+import { Opening } from "@/components/Opening";
+import { StepFoot, StepFrame } from "@/components/step-frame";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Text } from "@/components/ui/text";
 import { apiBaseUrl, codeOf } from "@/lib/api";
 import { useT } from "@/lib/locale";
@@ -53,7 +51,7 @@ import { ReviewLock } from "./review/ReviewLock";
 import { ReviewNotice } from "./review/ReviewNotice";
 import { SensitiveConsent } from "./SensitiveConsent";
 import { useSession } from "./session";
-import { TermsOfUse } from "./TermsOfUse";
+import { AcceptLine, TermsOfUse } from "./TermsOfUse";
 import { challengeOf, newVerifier } from "./verifier";
 import { walkDone } from "./walk/steps";
 import { Walk } from "./walk/Walk";
@@ -478,20 +476,10 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     );
   }
 
-  const backArrow = (
-    <Button
-      variant="ghost"
-      size="icon"
-      accessibilityLabel={t("signIn.stage.back")}
-      className="self-start"
-      onPress={() => {
-        tap();
-        back();
-      }}
-    >
-      <Icon as={ArrowLeft} />
-    </Button>
-  );
+  const backWay = {
+    label: t("signIn.stage.back"),
+    onPress: () => back(),
+  };
 
   if (stage === "terms") {
     // A newcomer's answers are sensitive (whom one seeks, at the least), and
@@ -500,133 +488,117 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     // and it is asked here, with the terms (#863, ADR-010 §23).
     const unconsented = path === "new" && held !== null && held.specialCategory === undefined;
     return (
-      <SafeAreaView className="flex-1 bg-background">
-        <ScrollView contentContainerClassName="flex-grow gap-4 p-6">
-          {backArrow}
-          <TermsOfUse saving={path === "new"} />
-          {unconsented && (
-            <>
-              <Text variant="muted">{t("onboarding.sensitive.again")}</Text>
-              <SensitiveConsent
-                checked={consentAgain}
-                disabled={false}
-                onChange={setConsentAgain}
-              />
-            </>
-          )}
-          <Button
-            onward
-            disabled={unconsented && !consentAgain}
-            onPress={() => {
-              tap();
-              holdAgreements(agreementsOf(locale));
-              if (unconsented) {
-                void holdAnswers({
-                  specialCategory: {
-                    version: bundledVersion("special_category"),
-                    locale: consentLocale(locale),
-                  },
-                }).then((kept) => {
-                  // Null once the answers were started over from meanwhile: nothing is held to show.
-                  if (kept !== null) show(kept);
-                });
-                setConsentAgain(false);
-              }
-              setStage("identify");
+      <StepFrame
+        back={backWay}
+        title={t("signIn.agree.title")}
+        explain={path === "new" ? t("signIn.agree.save") : undefined}
+        note={<AcceptLine />}
+        foot={
+          <StepFoot
+            wide
+            onward={{
+              label: t("signIn.agree.button"),
+              disabled: unconsented && !consentAgain,
+              onPress: () => {
+                tap();
+                holdAgreements(agreementsOf(locale));
+                if (unconsented) {
+                  void holdAnswers({
+                    specialCategory: {
+                      version: bundledVersion("special_category"),
+                      locale: consentLocale(locale),
+                    },
+                  }).then((kept) => {
+                    // Null once the answers were started over from meanwhile: nothing is held to show.
+                    if (kept !== null) show(kept);
+                  });
+                  setConsentAgain(false);
+                }
+                setStage("identify");
+              },
             }}
-          >
-            {t("signIn.agree.button")}
-          </Button>
-        </ScrollView>
-      </SafeAreaView>
+          />
+        }
+      >
+        <TermsOfUse />
+        {unconsented && (
+          <>
+            <Text variant="muted">{t("onboarding.sensitive.again")}</Text>
+            <SensitiveConsent checked={consentAgain} disabled={false} onChange={setConsentAgain} />
+          </>
+        )}
+      </StepFrame>
     );
   }
 
+  // Nothing leads away from a sign-in under way: no way back, no reviewers'
+  // lock, no test environment's card.
+  if (phase.kind === "exchanging") return <Opening>{t("signIn.exchanging")}</Opening>;
+
   return (
-    <SafeAreaView className="flex-1 bg-background">
-      <ScrollView contentContainerClassName="flex-grow gap-4 p-6">
-        {/* The reviewers' lock in the top corner, where the first screen has
-            it (ADR-081): in the flow, never over the words. Neither it nor
-            the test environment's card while a code is exchanged: nothing
-            leads away from a sign-in under way. */}
-        {phase.kind !== "exchanging" && <ReviewLock onOpen={() => toReview("identify")} />}
-        <View className="flex-grow items-center justify-center gap-4">
-          {phase.kind !== "exchanging" && <View className="w-full max-w-md">{backArrow}</View>}
-          {phase.kind !== "exchanging" && <ReviewNotice />}
-          <View className="w-full max-w-md gap-3">
-            <Text variant="h1" accessibilityRole="header">
-              {t("signIn.identify.title")}
-            </Text>
-            <Text>{t("signIn.identify.why")}</Text>
-            <Text>{t("signIn.identify.notPayment")}</Text>
-            <Text>{t("signIn.identify.kept")}</Text>
+    <StepFrame
+      back={backWay}
+      // The reviewers' lock in the top corner, where the first screen has it (ADR-081).
+      corner={<ReviewLock onOpen={() => toReview("identify")} />}
+      title={t("signIn.identify.title")}
+      foot={
+        // The bank sends the browser back to the app's scheme, which a web
+        // page does not have (AuthPlatform): no button that cannot work.
+        Platform.OS === "web" ? (
+          <Text className="text-center">{t("signIn.unavailable")}</Text>
+        ) : (
+          // Never past the terms: a refusal shown on a phone that has not
+          // accepted them goes back to them first (`open`).
+          <StepFoot wide onward={{ label: buttonText, onPress: () => void open() }} />
+        )
+      }
+    >
+      <ReviewNotice />
+      {(["signIn.identify.why", "signIn.identify.notPayment", "signIn.identify.kept"] as const).map(
+        (line) => (
+          <Text key={line} variant="muted" className="text-option">
+            {t(line)}
+          </Text>
+        ),
+      )}
+
+      {/* Right after the lock signed this phone out (#418): why, and that the lock is off now. */}
+      {session.status === "signed-out" && session.notice === "lock" && (
+        <Card>
+          <View accessibilityLabel={t("signIn.lock.title")}>
+            <CardHeader>
+              <CardTitle>{t("signIn.lock.title")}</CardTitle>
+              <CardDescription>{t("signIn.lock.body")}</CardDescription>
+            </CardHeader>
           </View>
+        </Card>
+      )}
 
-          {/* Right after the lock signed this phone out (#418): why, and that the lock is off now. */}
-          {session.status === "signed-out" && session.notice === "lock" && (
-            <Card className="w-full max-w-md">
-              <View accessibilityLabel={t("signIn.lock.title")} className="gap-6">
-                <CardHeader>
-                  <CardTitle>{t("signIn.lock.title")}</CardTitle>
-                  <CardDescription>{t("signIn.lock.body")}</CardDescription>
-                </CardHeader>
-              </View>
-            </Card>
-          )}
+      {/* Right after a break began on this device (#170): why the sign-in is back. */}
+      {session.status === "signed-out" && session.notice === "paused" && (
+        <Card>
+          <View accessibilityLabel={t("signIn.paused.title")}>
+            <CardHeader>
+              <CardTitle>{t("signIn.paused.title")}</CardTitle>
+            </CardHeader>
+          </View>
+        </Card>
+      )}
 
-          {/* Right after a break began on this device (#170): why the sign-in is back. */}
-          {session.status === "signed-out" && session.notice === "paused" && (
-            <Card className="w-full max-w-md">
-              <View accessibilityLabel={t("signIn.paused.title")} className="gap-6">
-                <CardHeader>
-                  <CardTitle>{t("signIn.paused.title")}</CardTitle>
-                </CardHeader>
-              </View>
-            </Card>
-          )}
-
-          {phase.kind === "error" && (
-            <Card className="w-full max-w-md">
-              {/* The words carry the state; the colour only repeats it. */}
-              <View accessibilityLabel={t("signIn.error.title")} className="gap-6">
-                <CardHeader>
-                  <CardTitle className="text-destructive">{t("signIn.error.title")}</CardTitle>
-                  {refusal !== null && <CardDescription>{refusal}</CardDescription>}
-                  {statement.map((line) => (
-                    <CardDescription key={line}>{line}</CardDescription>
-                  ))}
-                </CardHeader>
-              </View>
-            </Card>
-          )}
-
-          {phase.kind === "exchanging" && (
-            <Card className="w-full max-w-md">
-              <CardContent>
-                <Text accessibilityLiveRegion="polite">{t("signIn.exchanging")}</Text>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* The bank sends the browser back to the app's scheme, which a web
-              page does not have (AuthPlatform): no button that cannot work. */}
-          {Platform.OS === "web" && (
-            <Text className="w-full max-w-md text-center">{t("signIn.unavailable")}</Text>
-          )}
-
-          {Platform.OS !== "web" && phase.kind !== "exchanging" && (
-            <Button
-              accessibilityLabel={buttonText}
-              className="w-full max-w-md"
-              // Never past the terms: a refusal shown on a phone that has not
-              // accepted them goes back to them first (`open`).
-              onPress={() => void open()}
-            >
-              <Text>{buttonText}</Text>
-            </Button>
-          )}
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+      {phase.kind === "error" && (
+        <Card>
+          {/* The words carry the state; the colour only repeats it. */}
+          <View accessibilityLabel={t("signIn.error.title")}>
+            <CardHeader>
+              <CardTitle className="text-destructive">{t("signIn.error.title")}</CardTitle>
+              {refusal !== null && <CardDescription>{refusal}</CardDescription>}
+              {statement.map((line) => (
+                <CardDescription key={line}>{line}</CardDescription>
+              ))}
+            </CardHeader>
+          </View>
+        </Card>
+      )}
+    </StepFrame>
   );
 }

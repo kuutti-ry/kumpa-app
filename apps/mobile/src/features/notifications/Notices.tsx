@@ -108,7 +108,10 @@ function LocalizedNotices() {
       {notices.map((notice) => {
         const words = wordsOf(notice, t);
         return (
-          <View key={notice.id} className="gap-2 rounded-lg border border-border p-4">
+          <View
+            key={notice.id}
+            className="gap-2 rounded-[16px] border-2 border-solid border-stroke bg-card p-[14px]"
+          >
             <Text className="font-semibold">{words.title}</Text>
             <Text>{words.body}</Text>
             {words.statement?.map((line) => (

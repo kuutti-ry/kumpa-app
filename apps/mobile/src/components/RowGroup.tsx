@@ -104,11 +104,13 @@ function RowView({ row, last }: { row: Row; last: boolean }) {
   );
   const words = (
     <View className="flex-1 gap-0.5">
-      <Text className="font-system text-body">
+      <Text wholeWords className="font-semibold text-control">
         {row.needed ? `${row.title}${NEEDED_MARK}` : row.title}
       </Text>
       {row.summary && (
-        <Text className="font-system text-small text-muted-foreground">{row.summary}</Text>
+        <Text wholeWords className="font-sans text-small text-muted-foreground">
+          {row.summary}
+        </Text>
       )}
     </View>
   );

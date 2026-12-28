@@ -4,6 +4,7 @@ import { Choice } from "@/components/Choice";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
+import { UNSPOKEN } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
 import { presetKey } from "./keys";
 
@@ -27,17 +28,17 @@ export function BioEditor({
   const { t } = useT();
   const tap = useHapticTap();
   return (
-    <View className="gap-2">
-      {!untitled && <Text variant="small">{t("profile.bio.label")}</Text>}
+    <View className="gap-[10px]">
+      {!untitled && <Text variant="question">{t("profile.bio.label")}</Text>}
       <Input
         accessibilityLabel={t("profile.bio.label")}
         placeholder={t("profile.bio.placeholder")}
         value={draft.bio ?? ""}
         maxLength={BIO_MAX}
         multiline
-        // Room for four lines and more as the bio grows: a capped field scrolled
+        // Room for seven lines and more as the bio grows: a capped field scrolled
         // its start out of sight at large text sizes (10/10/2026).
-        className="min-h-28"
+        className="min-h-[190px] rounded-[14px] border-stroke"
         onChangeText={(text) =>
           update({
             bio: text.length > 0 ? text : null,
@@ -45,15 +46,20 @@ export function BioEditor({
           })
         }
       />
-      <Text variant="small">{t("profile.bio.orPreset")}</Text>
+      {/* Decoration while one types: a count said at every letter would talk over the letters. */}
+      <Text {...UNSPOKEN} variant="muted" className="text-right text-caption">
+        {t("profile.bio.count", { typed: draft.bio?.length ?? 0, max: BIO_MAX })}
+      </Text>
+      <Text variant="question">{t("profile.bio.orPreset")}</Text>
       <View
         accessibilityRole="radiogroup"
         accessibilityLabel={t("profile.bio.orPreset")}
-        className="gap-2"
+        className="gap-[10px]"
       >
         {BIO_PRESETS.map((preset) => (
           <Choice
             key={preset}
+            row
             label={t(presetKey(preset))}
             chosen={draft.bioPreset === preset}
             onPress={() => {

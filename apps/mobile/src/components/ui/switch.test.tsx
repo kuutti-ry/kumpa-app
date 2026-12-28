@@ -5,6 +5,12 @@ import { Switch, TRACK_HEIGHT, TRACK_WIDTH } from "./switch";
 // The switch (#12): a labelled switch whose state is said, drawn smaller than
 // 44 pt with the target extended, on and off told apart by the thumb's place.
 
+/** The knob's classes. */
+const knob = () =>
+  (
+    /"className":"([^"]*size-\[18px\][^"]*)"/.exec(JSON.stringify(screen.toJSON()))?.[1] ?? ""
+  ).split(" ");
+
 describe("Switch", () => {
   it("is a labelled switch that says whether it is on, and turns on when pressed", async () => {
     const change = jest.fn();
@@ -14,11 +20,11 @@ describe("Switch", () => {
     const toggle = screen.getByRole("switch", { name: "High contrast" });
     expect(toggle.props.accessibilityState).toMatchObject({ checked: false, disabled: false });
     expect(toggle.props.className).toMatch(/justify-start/);
-    // Enabled, it keeps its own look (#467): a solid track, the input thumb.
+    // Enabled, it keeps its own look (#467): a solid pale track, a white knob in the ink's outline.
     expect(toggle.props.className).not.toMatch(/\bborder-dashed\b/);
-    expect(toggle.props.className).toMatch(/\bbg-background\b/);
-    expect(JSON.stringify(screen.toJSON())).toMatch(/size-6 rounded-full bg-input/);
-    // 52 x 32 drawn; the target reaches 44 pt both ways.
+    expect(toggle.props.className).toMatch(/(^| )bg-chip-3( |$)/);
+    expect(knob()).toEqual(expect.arrayContaining(["bg-card", "border-stroke"]));
+    // 48 x 28 drawn; the target reaches 44 pt both ways.
     expect(TRACK_HEIGHT + toggle.props.hitSlop.top + toggle.props.hitSlop.bottom).toBe(44);
     expect(TRACK_WIDTH).toBeGreaterThanOrEqual(44);
     await fireEvent.press(toggle);
@@ -35,7 +41,7 @@ describe("Switch", () => {
     expect(toggle.props.className).toMatch(/justify-end/);
     expect(toggle.props.className).not.toMatch(/\bborder-dashed\b/);
     expect(toggle.props.className).toMatch(/\bbg-primary\b/);
-    expect(JSON.stringify(screen.toJSON())).toMatch(/size-6 rounded-full bg-primary-foreground/);
+    expect(knob()).toEqual(expect.arrayContaining(["bg-card", "border-stroke"]));
     await fireEvent.press(toggle);
     expect(change).toHaveBeenCalledWith(false);
   });
@@ -55,7 +61,8 @@ describe("Switch", () => {
     expect(toggle.props.className).toMatch(/\bbg-transparent\b/);
     expect(toggle.props.className).not.toMatch(/\bbg-primary\b/);
     expect(toggle.props.className).toMatch(/\bjustify-end\b/);
-    expect(JSON.stringify(screen.toJSON())).toMatch(/size-6 rounded-full bg-muted-foreground/);
+    expect(knob()).toEqual(expect.arrayContaining(["bg-muted-foreground"]));
+    expect(knob()).not.toContain("bg-card");
     await fireEvent.press(toggle);
     expect(change).not.toHaveBeenCalled();
   });
@@ -66,8 +73,9 @@ describe("Switch", () => {
     );
     const toggle = screen.getByRole("switch", { name: "Messages" });
     expect(toggle.props.className).toMatch(/\bjustify-start\b/);
-    expect(toggle.props.className).not.toMatch(/\bbg-background\b/);
-    expect(JSON.stringify(screen.toJSON())).toMatch(/size-6 rounded-full bg-muted-foreground/);
+    expect(toggle.props.className).not.toMatch(/(^| )bg-chip-3( |$)/);
+    expect(knob()).toEqual(expect.arrayContaining(["bg-muted-foreground"]));
+    expect(knob()).not.toContain("bg-card");
   });
 
   // Android keeps a border's dash when its style goes away (#548).

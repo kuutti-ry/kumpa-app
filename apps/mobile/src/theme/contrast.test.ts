@@ -42,6 +42,19 @@ describe("contrast", () => {
     expect(checkContrast(parseTokenSets(TOKENS))).toEqual([]);
   });
 
+  // Beside its mark: with the look's pale fill alone, two outlined shapes on
+  // white would differ by a dot, to somebody who asked for more contrast.
+  it.each([".high-contrast", ".high-contrast-dark"])(
+    "fills a chosen option in %s so that it stands apart from one not chosen",
+    (name) => {
+      const set = parseTokenSets(TOKENS)[name];
+      const chosen = hslChannelsToRgb(set?.chosen ?? "");
+      const card = hslChannelsToRgb(set?.card ?? "");
+      if (!chosen || !card) throw new Error("unparsed");
+      expect(contrastRatio(chosen, card)).toBeGreaterThan(7);
+    },
+  );
+
   it("fails when one token drops below 4.5:1", () => {
     const sets = parseTokenSets(TOKENS);
     const light = sets[":root"];

@@ -19,11 +19,12 @@ export function GenderChips({
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={t("profile.gender.title")}
-      className="gap-2"
+      className="gap-[10px]"
     >
       {GENDERS.map((option) => (
         <Choice
           key={option}
+          row
           label={t(genderKey(option))}
           chosen={chosen === option}
           onPress={() => {
@@ -50,11 +51,12 @@ export function IdentityLabelChips({
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={t("onboarding.identityLabel.title")}
-      className="gap-2"
+      className="gap-[10px]"
     >
       {PROFILE_FIELDS.identityLabel.options.map((option) => (
         <Choice
           key={option}
+          row
           label={t(optionKey("identityLabel", option))}
           chosen={chosen === option}
           onPress={() => {

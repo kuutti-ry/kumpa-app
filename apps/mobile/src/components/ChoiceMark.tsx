@@ -14,6 +14,6 @@ import { Icon } from "@/components/ui/icon";
  */
 export function ChoiceMark({ several, chosen }: { several: boolean; chosen: boolean }) {
   // Its own size beside words that wrap: a long label would otherwise squeeze it.
-  if (several) return <Icon as={chosen ? SquareCheck : Square} size={20} className="shrink-0" />;
-  return <Icon as={chosen ? CircleDot : Circle} size={20} className="shrink-0" />;
+  if (several) return <Icon as={chosen ? SquareCheck : Square} size={18} className="shrink-0" />;
+  return <Icon as={chosen ? CircleDot : Circle} size={18} className="shrink-0" />;
 }

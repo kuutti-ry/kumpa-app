@@ -94,9 +94,15 @@ export function SharedContacts({
   };
 
   return (
-    <View className={theirs.length > 0 ? "gap-1 border-b border-border px-6 py-2" : undefined}>
-      <ScrollView style={{ flexGrow: 0, maxHeight: height * WINDOW_SHARE }}>
-        <View accessibilityLiveRegion="polite" className="gap-1">
+    <View className={theirs.length > 0 ? "gap-1 border-b border-border px-[20px] py-2" : undefined}>
+      <ScrollView
+        // The list cuts what stands past its edge, and a button's shadow does.
+        className="-mr-[3px]"
+        style={{ flexGrow: 0, maxHeight: height * WINDOW_SHARE }}
+        contentContainerClassName="pb-[4px] pr-[3px]"
+        alwaysBounceVertical={false}
+      >
+        <View accessibilityLiveRegion="polite" className="gap-[8px]">
           {theirs.map(({ kind, value }) => {
             const link = contactLink(kind, value);
             return (

@@ -45,12 +45,10 @@ name: The gender changes on its own screen, offers a word after non-binary, and 
 - waitForAnimationToEnd
 
 # The word is the profile's now: Basics holds it, where it can be changed. A
-# section of several fields, so a chip, which says it is chosen as selected.
+# section of several fields.
 - tapOn: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
 - extendedWaitUntil:
-    visible:
-      text: "Genderqueer"
-      selected: true
+    visible: "✓ Genderqueer"
     timeout: 15000
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:

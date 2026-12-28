@@ -67,7 +67,7 @@ describe("Profile ready", () => {
     const spring = jest.spyOn(Animated, "spring");
     await show({ still: true });
     const { scales, opacities } = drawnAt();
-    expect(scales).toEqual([1, 1]);
+    expect(scales).toEqual([1]);
     expect(opacities.every((one) => one === 1)).toBe(true);
     expect(spring).not.toHaveBeenCalled();
   });
@@ -76,14 +76,13 @@ describe("Profile ready", () => {
     // Held at its start: nothing here waits for a clock.
     const start = jest.fn();
     const stop = jest.fn();
-    const parallel = jest
-      .spyOn(Animated, "parallel")
+    jest
+      .spyOn(Animated, "spring")
       .mockReturnValue({ start, stop, reset: jest.fn() } as unknown as Animated.CompositeAnimation);
     await show({ still: false });
     const { scales, opacities } = drawnAt();
-    expect(scales).toEqual([0.6, 0.7]);
-    expect(opacities.filter((one) => one === 0)).toHaveLength(2);
-    expect(parallel).toHaveBeenCalledTimes(1);
+    expect(scales).toEqual([0.7]);
+    expect(opacities.filter((one) => one === 0)).toHaveLength(1);
     expect(start).toHaveBeenCalledTimes(1);
     // The words and the way on are there from the first moment.
     expect(screen.getByRole("button", { name: "Continue" })).toBeTruthy();

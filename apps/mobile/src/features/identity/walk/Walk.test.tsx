@@ -5,7 +5,7 @@ import { useLocales } from "expo-localization";
 import * as SecureStore from "expo-secure-store";
 import { useState } from "react";
 import { AppState, BackHandler, Platform } from "react-native";
-import { a11yProblems, type HostNode, pressables, visit } from "@/test/a11y";
+import { a11yProblems, type HostNode, pressables, scrolls, visit } from "@/test/a11y";
 import { deferred } from "@/test/deferred";
 import { renderWithTheme } from "@/test/render";
 import {
@@ -48,6 +48,11 @@ const disabled = (name: string) => button(name).props.accessibilityState?.disabl
 const row = (name: string) =>
   screen.getByRole(/^(radio|checkbox)$/, { name: new RegExp(`^(✓ )?${name}$`) });
 const title = (name: string) => screen.findByRole("heading", { name });
+/** A question is picked on a page of its own, which "Add a question" opens. */
+const addQuestion = async (question: string) => {
+  await press("Add a question");
+  await press(question);
+};
 const consent = () => screen.getByLabelText(AGREE);
 const consentOn = () => consent().props.accessibilityState?.checked;
 
@@ -144,6 +149,68 @@ afterEach(() => {
   globalThis.XMLHttpRequest = RealXhr;
 });
 
+describe("what a card shows of an answer, said where it is given (#863)", () => {
+  /** How many of the lines on the screen stand in what scrolls, and how many over the button. */
+  const places = (line: string) => {
+    const found = { scrolling: 0, atTheFoot: 0 };
+    for (const text of screen.getAllByText(line)) {
+      found[scrolls(text) ? "scrolling" : "atTheFoot"] += 1;
+    }
+    return found;
+  };
+
+  it.each([
+    ["name", "Always on your card"],
+    ["gender", "Always on your card"],
+    ["seeks", "Never shown to anyone. Only used for matching."],
+    ["ages", "Never shown to anyone. Only used for matching."],
+    ["intent", "Show on my card"],
+    ["monogamy", "Show on my card"],
+    ["height", "Show on my card"],
+    ["religion", "Show on my card"],
+    ["politics", "Show on my card"],
+    ["languages", "Show on my card"],
+    ["hobbies", "Show on my card"],
+    ["zodiac", "Show on my card"],
+    ["photos", "Always on your card"],
+    ["prompts", "On your card"],
+    ["bio", "On your card"],
+  ] as const)(
+    "stands over the button of a screen that asks one thing, where no list hides it: %s",
+    async (step, line) => {
+      await openAt(step);
+      expect(places(line)).toEqual({ scrolling: 0, atTheFoot: 1 });
+    },
+  );
+
+  it("stands over the button for the word after Non-binary too", async () => {
+    await openAt("identityLabel", { gender: "non_binary" });
+    expect(places("Show on my card")).toEqual({ scrolling: 0, atTheFoot: 1 });
+  });
+
+  it.each([
+    ["lifestyle", 4],
+    ["kids", 2],
+    ["education", 1],
+    ["work", 3],
+  ] as const)(
+    "stands under each question of a screen that asks several: %s",
+    async (step, boxes) => {
+      await openAt(step);
+      expect(places("Show on my card")).toEqual({ scrolling: boxes, atTheFoot: 0 });
+    },
+  );
+
+  it("is ticked and unticked over the button, and held with the answer", async () => {
+    await openAt("hobbies");
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Yoga" }));
+    await fireEvent.press(screen.getByLabelText("Show on my card: Hobbies"));
+    expect(places("Hidden from your card.")).toEqual({ scrolling: 0, atTheFoot: 1 });
+    await press("Save and continue");
+    expect(held()).toMatchObject({ fields: { hobbies: ["yoga"] }, hiddenFields: ["hobbies"] });
+  });
+});
+
 describe("the walk before the bank (#863, ADR-010 §23)", () => {
   it("asks everything in its order, holds each answer as its screen is left, and logs none of it", async () => {
     const logs = (["log", "info", "warn", "error", "debug"] as const).map((level) =>
@@ -204,13 +271,13 @@ describe("the walk before the bank (#863, ADR-010 §23)", () => {
     expect(held()).toMatchObject({ fields: { intent: "casual" } });
     await fireEvent.press(row("Monogamous"));
     noProblems();
-    await press("Save and continue");
+    await press("Continue");
 
     await title("Height");
     expect(screen.getByText("Step 7 of 8")).toBeTruthy();
     expect(held()).toMatchObject({ fields: { intent: "casual", monogamy: "monogamous" } });
     noProblems();
-    await press("Save and continue");
+    await press("Continue");
 
     await title("Where do you live?");
     expect(screen.getByText("Step 8 of 8")).toBeTruthy();
@@ -239,7 +306,7 @@ describe("the walk before the bank (#863, ADR-010 §23)", () => {
       await title(name);
       expect(screen.getByText(`About you ${at + 1} of 9`)).toBeTruthy();
       noProblems();
-      if (name === "Religion") await press("Agnostic");
+      if (name === "Religion") await fireEvent.press(row("Agnostic"));
       await press("Save and continue");
     }
 
@@ -254,7 +321,7 @@ describe("the walk before the bank (#863, ADR-010 §23)", () => {
 
     await title("Questions");
     expect(screen.getByText("Your words 1 of 2")).toBeTruthy();
-    await press("My ideal Sunday");
+    await addQuestion("My ideal Sunday");
     await fireEvent.changeText(
       screen.getByLabelText("Your answer to: My ideal Sunday"),
       " Rye bread ",
@@ -418,7 +485,7 @@ describe("the questions that can wait", () => {
     await press("Back");
     await title("Education");
     expect(screen.getByText("0 of 2 answered")).toBeTruthy();
-    await press("Aalto University");
+    await fireEvent.press(row("Aalto University"));
     expect(screen.getByText("1 of 3 answered")).toBeTruthy();
   });
 
@@ -535,7 +602,7 @@ describe("a text with a way to reach the person", () => {
     for (const [step, heading, label, onward, contact, plain, kept] of places) {
       const view = await openAt(step, step === "name" ? { name: undefined } : {});
       await title(heading);
-      if (step === "prompts") await press("My ideal Sunday");
+      if (step === "prompts") await addQuestion("My ideal Sunday");
       const before = store.get(HELD);
       await type(label, contact);
       expect(screen.queryByText(REFUSED)).toBeNull();
@@ -777,8 +844,8 @@ describe("the photos, before there is an account to send them to", () => {
 describe("one's own words", () => {
   it("holds no question left without an answer", async () => {
     await openAt("prompts");
-    await press("My ideal Sunday");
-    await press("Overrated");
+    await addQuestion("My ideal Sunday");
+    await addQuestion("Overrated");
     await fireEvent.changeText(screen.getByLabelText("Your answer to: Overrated"), "Brunch");
     await press("Save and continue");
     await title("About you");

@@ -671,7 +671,9 @@ describe("the thumbs of the list", () => {
     await renderWithTheme(<ConversationsScreen />);
     await screen.findByRole("button", { name: /^Sanna/ });
     const place = screen.getByTestId(`thumb-${ID(1)}`, { includeHiddenElements: true });
-    expect(place.props.className).toMatch(/\bborder border-border bg-muted\b/);
+    expect(place.props.className.split(" ")).toEqual(
+      expect.arrayContaining(["border-2", "border-solid", "border-stroke", "bg-muted"]),
+    );
   });
 
   it("are signed on the first read and on a pull, carried on a look back, and dropped once the conversation ended", async () => {

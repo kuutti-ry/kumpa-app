@@ -1,13 +1,12 @@
 import type { PlainMessageKey } from "@kuutti/i18n";
 import { REVIEW_PASSWORD_MAX } from "@kuutti/schema";
-import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import { useState } from "react";
 import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardScrollView } from "@/components/KeyboardScrollView";
 import { Notice, useSaid } from "@/components/Notice";
+import { BackButton } from "@/components/step-frame";
 import { Button } from "@/components/ui/button";
-import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { codeOf } from "@/lib/api";
@@ -78,20 +77,9 @@ export function ReviewersWayIn({ onBack }: { onBack: () => void }) {
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <KeyboardScrollView contentContainerClassName="flex-grow items-center gap-4 p-6">
-        <View className="w-full max-w-md">
-          <Button
-            variant="ghost"
-            size="icon"
-            accessibilityLabel={t("signIn.stage.back")}
-            className="self-start"
-            onPress={() => {
-              tap();
-              onBack();
-            }}
-          >
-            <Icon as={ArrowLeft} />
-          </Button>
+      <KeyboardScrollView contentContainerClassName="flex-grow items-center gap-[14px] px-[20px] pb-[20px] pt-[12px]">
+        <View className="w-full max-w-md items-start pb-[6px]">
+          <BackButton label={t("signIn.stage.back")} onPress={onBack} />
         </View>
         <View className="w-full max-w-md gap-3">
           <Text variant="h1" accessibilityRole="header">
@@ -102,7 +90,7 @@ export function ReviewersWayIn({ onBack }: { onBack: () => void }) {
         </View>
         <View className="w-full max-w-md gap-3">
           <View className="gap-2">
-            <Text variant="small">{t("signIn.review.password")}</Text>
+            <Text variant="muted">{t("signIn.review.password")}</Text>
             <Input
               accessibilityLabel={t("signIn.review.password")}
               value={typed}

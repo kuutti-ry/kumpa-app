@@ -16,16 +16,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { type ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CardNote } from "@/components/CardNote";
-import { KeyboardScrollView } from "@/components/KeyboardScrollView";
 import { LoadFailedScreen, LoadingScreen } from "@/components/LoadFailed";
 import { useSpokenOnIos } from "@/components/Notice";
-import { StepTitle } from "@/components/step-heading";
-import { Button } from "@/components/ui/button";
+import { StepFoot, StepFrame, type Way } from "@/components/step-frame";
+import { Card, CardContent } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { OwnPhoto, PhotosScreen, uploadPhoto } from "@/features/media";
 import {
   AgeWindowPicker,
+  CardLine,
   FieldEditor,
   GenderChips,
   IdentityLabelChips,
@@ -44,12 +44,14 @@ import { fetchInvitations, InvitationStep } from "@/features/rewards";
 import { useT } from "@/lib/locale";
 import { readPreference, writePreference } from "@/lib/preferences";
 import { isCurrentSession, sessionGeneration } from "@/lib/session";
+import { UNSPOKEN } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
+import { HARD_SHADOW, useHardShadow } from "@/theme/shadow";
 import { useReducedMotion } from "@/theme/useReducedMotion";
 import { agreementsOf, giveAgreements } from "../agreements";
 import { forgetPhotos, type HeldPhoto } from "../held-answers";
 import { SensitiveConsent } from "../SensitiveConsent";
-import { TermsOfUse } from "../TermsOfUse";
+import { AcceptLine, TermsOfUse } from "../TermsOfUse";
 import { bundledVersion, consentLocale, giveConsent } from "./client";
 import { ProfileOffer } from "./ProfileOffer";
 import { ProfileReady } from "./ProfileReady";
@@ -503,301 +505,336 @@ export function OnboardingScreen() {
   const specialOutdated =
     bundledVersion("special_category") !== onboarding.currentVersions.special_category;
 
-  return (
-    <SafeAreaView className="flex-1 bg-background">
-      {/* The home's list lies under its field: a scroll reaches it past the keyboard. */}
-      <KeyboardScrollView ref={scroll} contentContainerClassName="flex-grow gap-4 p-6">
-        {failure !== null && <Text accessibilityLiveRegion="assertive">{failure}</Text>}
-        {failed && failedCode === "change_too_soon" && changeFrom && (
-          <Text>
-            {t("onboarding.changeFrom", { date: formatDate(locale, new Date(changeFrom)) })}
-          </Text>
-        )}
+  const refusal = [
+    failure,
+    failed && failedCode === "change_too_soon" && changeFrom
+      ? t("onboarding.changeFrom", { date: formatDate(locale, new Date(changeFrom)) })
+      : null,
+  ].filter((words) => words !== null);
+  const common = { scroll, refusal: refusal.length > 0 ? refusal.join(" ") : null };
+  /** The way on from a step, once what it asks is answered. */
+  const onward = (go: () => void, ready = true): Way => ({
+    label: t("onboarding.continue"),
+    disabled: busy || !ready,
+    onPress: () => {
+      tap();
+      go();
+    },
+  });
 
-        {current === "welcome" && (
-          <View className="gap-4">
-            <TermsOfUse saving={false} />
-            {(["terms", "privacy"] as const).some(
-              (kind) => bundledVersion(kind) !== onboarding.currentVersions[kind],
-            ) ? (
-              <Text accessibilityLiveRegion="polite">{t("onboarding.consents.outdatedApp")}</Text>
-            ) : (
-              <Button
-                disabled={busy}
-                onPress={() => {
-                  tap();
+  switch (current) {
+    case "welcome": {
+      const outdated = (["terms", "privacy"] as const).some(
+        (kind) => bundledVersion(kind) !== onboarding.currentVersions[kind],
+      );
+      return (
+        <StepFrame
+          {...common}
+          title={t("signIn.agree.title")}
+          note={!outdated && <AcceptLine />}
+          foot={
+            !outdated && (
+              <StepFoot
+                wide
+                onward={{
                   // The answers from the phone waited for these (`save-held.ts`).
-                  void step(async () => {
-                    await giveAgreements(agreementsOf(locale));
-                    const saved = await saveWaitingAnswers();
-                    if (saved !== null) setHomeShown(saved);
-                  });
+                  ...onward(
+                    () =>
+                      void step(async () => {
+                        await giveAgreements(agreementsOf(locale));
+                        const saved = await saveWaitingAnswers();
+                        if (saved !== null) setHomeShown(saved);
+                      }),
+                  ),
+                  label: t("signIn.agree.button"),
                 }}
-              >
-                {t("signIn.agree.button")}
-              </Button>
-            )}
-          </View>
-        )}
+              />
+            )
+          }
+        >
+          <TermsOfUse />
+          {outdated && (
+            <Text accessibilityLiveRegion="polite">{t("onboarding.consents.outdatedApp")}</Text>
+          )}
+        </StepFrame>
+      );
+    }
 
-        {current === "verified" && (
-          <View className="gap-4">
-            <StepTitle>{t("onboarding.verified.title")}</StepTitle>
-            <Text>{t("onboarding.verified.body")}</Text>
-            {/* Said only where it is so: a save that failed is asked again below. */}
-            {arrived && onboarding.missing.every((one) => one === "photos") && (
-              <Text>{t("onboarding.verified.saved")}</Text>
-            )}
-            <View className="gap-2">
+    case "verified":
+      return (
+        <StepFrame
+          {...common}
+          art={<Medal />}
+          title={t("onboarding.verified.title")}
+          explain={t("onboarding.verified.body")}
+          foot={<StepFoot wide onward={onward(() => setVerified(true))} />}
+        >
+          {/* Said only where it is so: a save that failed is asked again below. */}
+          {arrived && onboarding.missing.every((one) => one === "photos") && (
+            <Text variant="muted" className="text-option">
+              {t("onboarding.verified.saved")}
+            </Text>
+          )}
+          <Card>
+            <CardContent className="gap-[12px]">
               {(["onboarding.verified.bank", "onboarding.verified.adult"] as const).map((line) => (
-                <View key={line} className="flex-row items-start gap-2">
-                  <Icon as={Check} size={18} className="mt-1 text-foreground" />
+                <View key={line} className="flex-row items-start gap-[10px]">
+                  <Icon as={Check} size={18} strokeWidth={3} className="mt-[2px] text-foreground" />
                   <Text className="shrink">{t(line)}</Text>
                 </View>
               ))}
-            </View>
-            <CardNote kind="age" />
-            <Button
-              onward
-              disabled={busy}
-              onPress={() => {
-                tap();
-                setVerified(true);
+            </CardContent>
+          </Card>
+          <CardNote kind="age" />
+        </StepFrame>
+      );
+
+    case "invitation":
+      return invitationReward ? (
+        <InvitationStep reward={invitationReward} onDone={() => setInvitation("done")} />
+      ) : null;
+
+    case "upload":
+      if (!upload) return null;
+      return upload.running ? (
+        <StepFrame {...common} title={t("onboarding.upload.title")}>
+          <Text accessibilityLiveRegion="polite">
+            {t("onboarding.upload.progress", { photo: upload.at + 1, total: upload.total })}
+          </Text>
+        </StepFrame>
+      ) : (
+        <StepFrame
+          {...common}
+          title={t("onboarding.upload.title")}
+          foot={
+            <StepFoot
+              onward={{
+                label: t("load.retry"),
+                onPress: () => {
+                  tap();
+                  void sendPhotos(upload.failed);
+                },
               }}
-            >
-              {t("onboarding.continue")}
-            </Button>
-          </View>
-        )}
-
-        {current === "invitation" && invitationReward && (
-          <InvitationStep reward={invitationReward} onDone={() => setInvitation("done")} />
-        )}
-
-        {current === "upload" && upload && (
-          <View className="gap-4">
-            <StepTitle>{t("onboarding.upload.title")}</StepTitle>
-            {upload.running ? (
-              <Text accessibilityLiveRegion="polite">
-                {t("onboarding.upload.progress", { photo: upload.at + 1, total: upload.total })}
-              </Text>
-            ) : (
-              <>
-                <Text accessibilityLiveRegion="polite">
-                  {t("onboarding.upload.some", { refused: upload.failed.length })}
-                </Text>
-                <Button
-                  onPress={() => {
-                    tap();
-                    void sendPhotos(upload.failed);
-                  }}
-                >
-                  {t("load.retry")}
-                </Button>
-                {/* The photos screen is next while two are not up, and takes new ones. */}
-                <Button
-                  variant="outline"
-                  onPress={() => {
+              // The photos screen is next while two are not up, and takes new ones.
+              others={[
+                {
+                  label: t("onboarding.continue"),
+                  onPress: () => {
                     tap();
                     forgetPhotos();
                     setUpload(null);
-                  }}
-                >
-                  {t("onboarding.continue")}
-                </Button>
-              </>
-            )}
-          </View>
-        )}
-
-        {current === "name" && (
-          <View className="gap-4">
-            <StepTitle>{t("onboarding.name.title")}</StepTitle>
-            <NameEditor
-              value={draft.displayName}
-              onChange={(displayName) => update({ displayName })}
+                  },
+                },
+              ]}
             />
-            <CardNote kind="always" />
-            <Button
-              onward
-              disabled={busy || profile.saving || draft.displayName.trim().length === 0}
-              onPress={() => {
-                tap();
-                void saveProfileStep();
-              }}
-            >
-              {t("onboarding.continue")}
-            </Button>
-          </View>
-        )}
+          }
+        >
+          <Text accessibilityLiveRegion="polite">
+            {t("onboarding.upload.some", { refused: upload.failed.length })}
+          </Text>
+        </StepFrame>
+      );
 
-        {current === "gender" && (
-          <View className="gap-4">
-            <StepTitle>{t("onboarding.gender.title")}</StepTitle>
-            <Text>{t("onboarding.gender.explain")}</Text>
-            <GenderChips chosen={gender} onChoose={setGender} />
-            <CardNote kind="always" />
-            <Button
-              onward
-              disabled={busy || gender === null}
-              onPress={() => {
-                tap();
+    case "name":
+      return (
+        <StepFrame
+          {...common}
+          title={t("onboarding.name.title")}
+          note={<CardNote kind="always" />}
+          foot={
+            <StepFoot
+              onward={onward(
+                () => void saveProfileStep(),
+                !profile.saving && draft.displayName.trim().length > 0,
+              )}
+            />
+          }
+        >
+          <NameEditor
+            value={draft.displayName}
+            onChange={(displayName) => update({ displayName })}
+          />
+        </StepFrame>
+      );
+
+    case "gender":
+      return (
+        <StepFrame
+          {...common}
+          title={t("onboarding.gender.title")}
+          explain={t("onboarding.gender.explain")}
+          note={<CardNote kind="always" />}
+          foot={
+            <StepFoot
+              onward={onward(() => {
                 if (!gender) return;
                 // The label is offered after a non-binary gender only, by design (ADR-019 §1).
                 setLabelPending(gender === "non_binary");
                 void step(() => saveGender(gender));
-              }}
-            >
-              {t("onboarding.continue")}
-            </Button>
-          </View>
-        )}
-
-        {current === "identityLabel" && (
-          <View className="gap-4">
-            <StepTitle>{t("onboarding.identityLabel.title")}</StepTitle>
-            <Text>{t("onboarding.identityLabel.explain")}</Text>
-            <IdentityLabelChips
-              chosen={draft.fields.identityLabel}
-              onChange={(label) => setField("identityLabel", label)}
+              }, gender !== null)}
             />
-            <Button
-              onward
-              disabled={busy || profile.saving || draft.fields.identityLabel === undefined}
-              onPress={() => {
-                tap();
-                setLabelPending(false);
-                void saveProfileStep();
-              }}
-            >
-              {t("onboarding.continue")}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={busy}
-              onPress={() => {
-                tap();
-                setField("identityLabel", undefined);
-                setLabelPending(false);
-              }}
-            >
-              {t("onboarding.identityLabel.skip")}
-            </Button>
-          </View>
-        )}
+          }
+        >
+          <GenderChips chosen={gender} onChoose={setGender} />
+        </StepFrame>
+      );
 
-        {current === "seeks" && (
-          <View className="gap-4">
-            <StepTitle>{t("onboarding.seeks.title")}</StepTitle>
-            <Text>{t("onboarding.seeks.explain")}</Text>
-            <SeeksChips chosen={chosenSeeks} onChange={setSeeks} />
-            {/* Article 9: the consent on the screen that collects the answer (ADR-019 §4). */}
-            <SensitiveConsent
-              checked={specialConsented}
-              disabled={busy || specialConsented}
-              outdated={specialOutdated}
-              onChange={(on) => {
-                // Recorded as soon as it is given; Settings withdraws it.
-                if (on && !specialConsented) {
-                  void step(() =>
-                    giveConsent(
-                      "special_category",
-                      bundledVersion("special_category"),
-                      consentLocale(locale),
-                    ),
-                  );
-                }
-              }}
+    case "identityLabel":
+      return (
+        <StepFrame
+          {...common}
+          title={t("onboarding.identityLabel.title")}
+          explain={t("onboarding.identityLabel.explain")}
+          skip={{
+            label: t("onboarding.identityLabel.skip"),
+            disabled: busy,
+            onPress: () => {
+              tap();
+              setField("identityLabel", undefined);
+              setLabelPending(false);
+            },
+          }}
+          foot={
+            <StepFoot
+              onward={onward(
+                () => {
+                  setLabelPending(false);
+                  void saveProfileStep();
+                },
+                !profile.saving && draft.fields.identityLabel !== undefined,
+              )}
             />
-            <CardNote kind="nobody" />
-            {/* Saved on leaving the screen (ADR-010 §13): an app closed before the ages keeps it. */}
-            <Button
-              onward
-              disabled={busy || chosenSeeks.length === 0 || !specialConsented}
-              onPress={() => {
-                tap();
-                void step(async () => {
-                  await savePreferences({ seeks: chosenSeeks });
-                  setSeeksHeld(false);
-                });
-              }}
-            >
-              {t("onboarding.continue")}
-            </Button>
-          </View>
-        )}
+          }
+        >
+          <IdentityLabelChips
+            chosen={draft.fields.identityLabel}
+            onChange={(label) => setField("identityLabel", label)}
+          />
+        </StepFrame>
+      );
 
-        {current === "age" && ages && (
-          <View className="gap-4">
-            <StepTitle>{t("onboarding.age.title")}</StepTitle>
-            <AgeWindowPicker ages={ages} onChange={setAges} />
-            <CardNote kind="nobody" />
-            <Button
-              onward
-              disabled={busy}
-              onPress={() => {
-                tap();
-                void step(() => savePreferences({ ageWindow: ages }));
-              }}
-            >
-              {t("onboarding.continue")}
-            </Button>
-          </View>
-        )}
-
-        {current === "intent" && (
-          <View className="gap-4">
-            <StepTitle>{t("onboarding.intent.title")}</StepTitle>
-            <Text>{t("onboarding.intent.explain")}</Text>
-            <FieldEditor field="intent" draft={draft} update={update} alone untitled />
-            <Button
-              onward
-              disabled={busy || profile.saving || draft.fields.intent === undefined}
-              onPress={() => {
-                tap();
-                void saveProfileStep();
-              }}
-            >
-              {t("onboarding.continue")}
-            </Button>
-          </View>
-        )}
-
-        {current === "home" && (
-          <View className="gap-4">
-            <StepTitle>{t("onboarding.home.title")}</StepTitle>
-            <Text>{t("profile.place.explain")}</Text>
-            <PlacePicker
-              busy={busy}
-              refused={failedCode === "postal_code_unknown"}
-              onPick={(postalCode) => void saveHomeStep({ postalCode })}
+    case "seeks":
+      return (
+        <StepFrame
+          {...common}
+          title={t("onboarding.seeks.title")}
+          explain={t("onboarding.seeks.explain")}
+          note={<CardNote kind="nobody" />}
+          foot={
+            // Saved on leaving the screen (ADR-010 §13): an app closed before the ages keeps it.
+            <StepFoot
+              onward={onward(
+                () =>
+                  void step(async () => {
+                    await savePreferences({ seeks: chosenSeeks });
+                    setSeeksHeld(false);
+                  }),
+                chosenSeeks.length > 0 && specialConsented,
+              )}
             />
-          </View>
-        )}
+          }
+        >
+          <SeeksChips chosen={chosenSeeks} onChange={setSeeks} />
+          {/* Article 9: the consent on the screen that collects the answer (ADR-019 §4). */}
+          <SensitiveConsent
+            checked={specialConsented}
+            disabled={busy || specialConsented}
+            outdated={specialOutdated}
+            onChange={(on) => {
+              // Recorded as soon as it is given; Settings withdraws it.
+              if (on && !specialConsented) {
+                void step(() =>
+                  giveConsent(
+                    "special_category",
+                    bundledVersion("special_category"),
+                    consentLocale(locale),
+                  ),
+                );
+              }
+            }}
+          />
+        </StepFrame>
+      );
 
-        {/* Local, as the identity label is: an app closed here leaves the town, and the profile's row still offers this. */}
-        {current === "homeShown" && homeShown && (
-          <View className="gap-4">
-            <PlaceChoice
-              heading="h1"
-              home={homeShown}
-              busy={busy}
-              onChoose={(showArea) => void saveHomeStep({ showArea })}
+    case "age":
+      return ages ? (
+        <StepFrame
+          {...common}
+          title={t("onboarding.age.title")}
+          note={<CardNote kind="nobody" />}
+          foot={
+            <StepFoot
+              onward={onward(() => void step(() => savePreferences({ ageWindow: ages })))}
             />
-            {/* Through `step`, so that a choice that failed is not said on the step after. */}
-            <Button
-              onward
-              disabled={busy}
-              onPress={() => {
-                tap();
-                void step(async () => setHomeShown(null));
-              }}
-            >
-              {t("onboarding.continue")}
-            </Button>
-          </View>
-        )}
-      </KeyboardScrollView>
-    </SafeAreaView>
+          }
+        >
+          <AgeWindowPicker ages={ages} onChange={setAges} />
+        </StepFrame>
+      ) : null;
+
+    case "intent":
+      return (
+        <StepFrame
+          {...common}
+          title={t("onboarding.intent.title")}
+          explain={t("onboarding.intent.explain")}
+          note={<CardLine field="intent" draft={draft} update={update} />}
+          foot={
+            <StepFoot
+              onward={onward(
+                () => void saveProfileStep(),
+                !profile.saving && draft.fields.intent !== undefined,
+              )}
+            />
+          }
+        >
+          <FieldEditor field="intent" draft={draft} update={update} untitled lineApart />
+        </StepFrame>
+      );
+
+    case "home":
+      return (
+        <StepFrame
+          {...common}
+          title={t("onboarding.home.title")}
+          explain={t("profile.place.explain")}
+        >
+          <PlacePicker
+            busy={busy}
+            refused={failedCode === "postal_code_unknown"}
+            onPick={(postalCode) => void saveHomeStep({ postalCode })}
+          />
+        </StepFrame>
+      );
+
+    // Local, as the identity label is: an app closed here leaves the town, and the profile's row still offers this.
+    case "homeShown":
+      return homeShown ? (
+        <StepFrame
+          {...common}
+          // Through `step`, so that a choice that failed is not said on the step after.
+          foot={<StepFoot onward={onward(() => void step(async () => setHomeShown(null)))} />}
+        >
+          <PlaceChoice
+            heading="h1"
+            home={homeShown}
+            busy={busy}
+            onChoose={(showArea) => void saveHomeStep({ showArea })}
+          />
+        </StepFrame>
+      ) : null;
+  }
+}
+
+/** The tick over "Identity verified": decoration, since the words under it say it. */
+function Medal() {
+  return (
+    <View
+      className="mb-[10px] mt-[20px] size-[94px] items-center justify-center self-center rounded-full border-2 border-solid border-stroke bg-primary"
+      style={useHardShadow(HARD_SHADOW.control)}
+      {...UNSPOKEN}
+    >
+      <Icon as={Check} size={46} strokeWidth={3} className="text-primary-foreground" />
+    </View>
   );
 }

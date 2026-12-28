@@ -103,7 +103,7 @@ export function DealBreakerRows({
         const words = wordsOf(field);
         return {
           key: field,
-          icon: FIELD_ICONS[field],
+          icon: FIELD_ICONS[field] ?? undefined,
           title: t(fieldLabelKey(field)),
           summary: words,
           value: words,

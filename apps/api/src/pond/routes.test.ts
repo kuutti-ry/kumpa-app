@@ -453,7 +453,8 @@ describe("the features of the home", () => {
     );
     const row = account.rows[0]?.row as Record<string, unknown>;
     expect(row.home_place).toBe("422");
-    expect(JSON.stringify(row)).not.toMatch(/00530|00100/);
+    // The code as a value of its own: a time in the row can hold the same digits ("13.001007").
+    expect(JSON.stringify(row)).not.toMatch(/\b(?:00530|00100)\b/);
     expect(Object.keys(row).filter((column) => column.includes("home"))).toEqual([
       "home_place",
       "home_shows_area",

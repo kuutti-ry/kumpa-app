@@ -1,5 +1,5 @@
 import { fireEvent, screen } from "@testing-library/react-native";
-import { AccessibilityInfo, Platform, StyleSheet } from "react-native";
+import { AccessibilityInfo, Platform } from "react-native";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
 import { hasCutText } from "@/test/layout";
 import { renderWithTheme, underProviders } from "@/test/render";
@@ -81,7 +81,7 @@ describe("Stepper", () => {
     const row = minus.parent;
     expect(row?.props.className).toMatch(/\bflex-row\b/);
     expect(row?.props.className).toMatch(/\bjustify-between\b/);
-    expect(row?.props.className).toMatch(/\bgap-3\b/);
+    expect(String(row?.props.className).split(" ")).toContain("gap-[12px]");
     expect(number.parent).toBe(row);
     expect(screen.getByRole("button", { name: "One centimetre more" }).parent).toBe(row);
   });
@@ -174,37 +174,23 @@ describe("Stepper", () => {
   });
 });
 
-// Kumpa's stepper (the HS design): a pill with its label a tab on its top edge,
-// the number large and slanted, solid on the card's ground.
+// Drawn as the wireframe draws what a slider stands at (27/12/2026): the label
+// small and muted over the number, large and bold between two white buttons.
 describe("Stepper's look", () => {
-  /** The classes of the pill and of the tab above it. */
-  const panes = () =>
-    (
-      JSON.stringify(screen.toJSON()).match(/"className":"[^"]*rounded-(\[32px\]|t-2xl)[^"]*"/g) ??
-      []
-    ).map((each) => each.split(/[\s"]/));
+  const classesOf = (node: { props: Record<string, unknown> }) =>
+    String(node.props.className).split(" ");
 
-  it("writes the number in Saiga's Extrabold, slanted, at one size", async () => {
+  it("writes the number large and bold, at one size", async () => {
     await show();
     const number = screen.getByText("170 cm");
-    expect(String(number.props.className).split(" ")).toEqual(
-      expect.arrayContaining(["font-sans", "font-extrabold", "text-card-foreground"]),
-    );
-    expect(StyleSheet.flatten(number.props.style).transform).toEqual([{ skewX: "-9deg" }]);
+    expect(classesOf(number)).toEqual(expect.arrayContaining(["font-bold", "text-display"]));
     expect(number.props.maxFontSizeMultiplier).toBe(1);
   });
 
-  it("joins its label's tab to the pill, both on the card's ground", async () => {
+  it("writes its label as a field's, over the number", async () => {
     await show();
-    const [tab, pill] = panes();
-    expect(panes()).toHaveLength(2);
-    expect(tab).toEqual(expect.arrayContaining(["rounded-t-2xl", "bg-card"]));
-    expect(pill).toEqual(expect.arrayContaining(["rounded-tl-none", "bg-card"]));
-  });
-
-  it("is a whole pill with no label", async () => {
-    await show({ label: undefined });
-    expect(panes()).toHaveLength(1);
-    expect(panes()[0]).not.toContain("rounded-tl-none");
+    expect(classesOf(screen.getByText("Height"))).toEqual(
+      expect.arrayContaining(["text-small", "text-muted-foreground"]),
+    );
   });
 });

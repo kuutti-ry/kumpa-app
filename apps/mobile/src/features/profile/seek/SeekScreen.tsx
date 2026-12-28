@@ -94,7 +94,7 @@ export function SeekScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background">
       <ScreenHeader title={t("profile.seek.title")} backLabel={t("profile.back")} />
-      <ScrollView contentContainerClassName="flex-grow gap-6 p-6">
+      <ScrollView contentContainerClassName="flex-grow gap-6 p-[20px]" alwaysBounceVertical={false}>
         <Text>{t("profile.seek.explain")}</Text>
         {/* Each answer is the row's state: drawn under the title, heard once, as
             its value. Whom and the ages are what a card needs, starred (#616). */}

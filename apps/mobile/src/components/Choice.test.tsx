@@ -52,12 +52,13 @@ describe("Choice", () => {
     },
   );
 
-  it("is filled when chosen and outlined when not: more than the mark tells them apart", async () => {
+  it("is filled in the ink's outline when chosen, white in a pale one when not: more than the mark tells them apart", async () => {
+    const classes = () => String(screen.getByRole("radio").props.className).split(" ");
     await show({ chosen: true });
-    expect(screen.getByRole("radio").props.className).toMatch(/\bbg-primary\b/);
+    expect(classes()).toEqual(expect.arrayContaining(["bg-chosen", "border-stroke"]));
     await show({ chosen: false });
-    expect(screen.getByRole("radio").props.className).toMatch(/(^| )bg-card( |$)/);
-    expect(screen.getByRole("radio").props.className).not.toMatch(/\bbg-primary\b/);
+    expect(classes()).toEqual(expect.arrayContaining(["bg-card", "border-border"]));
+    expect(classes()).not.toContain("border-stroke");
   });
 
   it("answers a press", async () => {
@@ -99,14 +100,35 @@ describe("Choice", () => {
     expect(hiddenNodes(tree)).toHaveLength(1);
   });
 
-  it("keeps the tick in the words and draws no mark where it is compact, beside the sign-in lock", async () => {
+  it("draws a tick on the chosen one alone where it is compact, as the first screen's languages are", async () => {
     await show({ compact: true, chosen: true, label: "Suomi", flag: "🇫🇮" });
-    expect(screen.getByText("🇫🇮 ✓ Suomi")).toBeTruthy();
     expect(screen.getByRole("radio", { name: "✓ Suomi" })).toBeTruthy();
-    expect(hiddenNodes(screen.toJSON() as HostNode)).toEqual([]);
+    expect(markBefore(screen.toJSON() as HostNode, "🇫🇮 Suomi")).toBe(true);
     await show({ compact: true, chosen: false, label: "English" });
-    expect(screen.getByText("English")).toBeTruthy();
     expect(screen.getByRole("radio", { name: "English" })).toBeTruthy();
+    expect(hiddenNodes(screen.toJSON() as HostNode)).toEqual([]);
+  });
+
+  // The maintainer, 27/12/2026: the circles stood after words of any length.
+  it.each([false, true])(
+    "begins with its mark at one place, a row or a pill (row %s)",
+    async (row) => {
+      await show({ row });
+      expect(String(screen.getByRole("radio").props.className).split(" ")).toContain(
+        "justify-start",
+      );
+    },
+  );
+
+  it("never breaks a word of its label in the middle at a large text", async () => {
+    await show({ row: true, label: "Muunsukupuolinen" });
+    await fireEvent(screen.getByText("Muunsukupuolinen"), "textLayout", {
+      nativeEvent: { lines: [{ text: "Muunsukupuoline" }, { text: "n" }] },
+    });
+    expect(screen.getByText("Muunsukupuolinen").props).toMatchObject({
+      numberOfLines: 1,
+      adjustsFontSizeToFit: true,
+    });
   });
 
   it("has the 44 pt target, and no line count or fixed height to cut a long line", async () => {

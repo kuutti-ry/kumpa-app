@@ -414,7 +414,7 @@ describe("HomeRoute", () => {
     expect(screen.queryByText(/Welcome back/)).toBeNull();
   });
 
-  it("shows only that it is loading while the stored session is read", async () => {
+  it("shows only the name while the stored session is read", async () => {
     // The session's read alone never answers: the lock and the preferences read the same store.
     const getItem = SecureStore.getItemAsync as jest.Mock;
     const original = getItem.getMockImplementation() as (key: string) => Promise<string | null>;
@@ -423,7 +423,7 @@ describe("HomeRoute", () => {
     );
     try {
       await renderWithTheme(<HomeRoute />);
-      expect(screen.getByText("Loading…")).toBeTruthy();
+      expect(screen.getByRole("heading", { name: "Kumpa" })).toBeTruthy();
       expect(screen.queryByRole("button")).toBeNull();
     } finally {
       getItem.mockImplementation(original);

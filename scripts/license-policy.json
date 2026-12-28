@@ -86,6 +86,16 @@
       "reason": "Platform binary of @sentry/cli for Windows: in the lockfile, which names every platform, and installed on none of our machines (the maintainer, 02/12/2026); see @sentry/cli."
     },
     {
+      "name": "@expo-google-fonts/bricolage-grotesque",
+      "license": "MIT AND OFL-1.1",
+      "reason": "The headings' typeface (ADR-052 §4), bundled into the app. The package is MIT, the font files are under the SIL Open Font License 1.1: free to use, bundle and pass on with any software, never sold by themselves, the licence's text kept, which the app's licences screen shows. Its copyleft reaches changed font files alone, never the app, and it asks nothing a store forbids, so LICENSE-EXCEPTION is untouched. Fonts beyond Saiga are free ones only (the maintainer, 08/11/2026)."
+    },
+    {
+      "name": "@expo-google-fonts/dm-sans",
+      "license": "MIT AND OFL-1.1",
+      "reason": "The typeface of everything but the headings (ADR-052 §4), bundled into the app; see @expo-google-fonts/bricolage-grotesque."
+    },
+    {
       "name": "caniuse-lite",
       "license": "CC-BY-4.0",
       "reason": "Browser support data read by browserslist at build time. Data, not code that ships; attribution is kept by the package itself."

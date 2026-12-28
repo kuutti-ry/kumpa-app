@@ -1,9 +1,9 @@
 import { PARTY_OPTIONS, PROFILE_FIELDS } from "@kuutti/schema";
 import { act, screen } from "@testing-library/react-native";
 import type React from "react";
+import { Choice } from "@/components/Choice";
 import { a11yProblems, type HostNode, hiddenNodes, pressables } from "@/test/a11y";
 import { renderWithTheme } from "@/test/render";
-import { Chip } from "./FieldEditor";
 import { GLYPH_FIELDS, OptionGlyph, optionGlyph } from "./glyphs";
 
 const show = (ui: React.ReactElement) =>
@@ -13,48 +13,36 @@ const show = (ui: React.ReactElement) =>
   });
 
 describe("the option glyphs (#213)", () => {
-  it("exist for every party, for the religions with a symbol and for every sign, and for nothing else", () => {
+  it("exist for every party and for every sign, and for nothing else", () => {
     for (const party of PARTY_OPTIONS) expect(optionGlyph("politics", party)).not.toBeNull();
     expect(optionGlyph("politics", "none_of_them")).toBeNull();
     for (const sign of PROFILE_FIELDS.zodiac.options)
       expect(optionGlyph("zodiac", sign)).not.toBeNull();
-    const symbols = [
-      "lutheran",
-      "orthodox",
-      "other_christian",
-      "muslim",
-      "buddhist",
-      "hindu",
-      "jewish",
-    ];
-    for (const option of PROFILE_FIELDS.religion.options) {
-      expect([option, optionGlyph("religion", option) !== null]).toEqual([
-        option,
-        symbols.includes(option),
-      ]);
-    }
+    // The maintainer, 27/12/2026: a religion is its name alone.
+    for (const option of PROFILE_FIELDS.religion.options)
+      expect(optionGlyph("religion", option)).toBeNull();
     expect(optionGlyph("intent", "long_term")).toBeNull();
-    expect(GLYPH_FIELDS).toEqual(["politics", "religion", "zodiac"]);
+    expect(GLYPH_FIELDS).toEqual(["politics", "zodiac"]);
   });
 
-  it("is decorative in a chip: the name is the button's label and the only thing a screen reader meets", async () => {
+  it("is decorative in an option: its words are the name and the only thing a screen reader meets", async () => {
     const onPress = jest.fn();
     await show(
-      <Chip
+      <Choice
         label="Corgi"
-        selected={false}
+        chosen={false}
         onPress={onPress}
         glyph={<OptionGlyph field="zodiac" option="corgi" />}
       />,
     );
-    const button = screen.getByRole("button", { name: "Corgi" });
-    expect(button).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Corgi" })).toBeTruthy();
     expect(screen.queryByRole("image")).toBeNull();
-    expect(hiddenNodes(screen.toJSON() as HostNode)).toHaveLength(1);
+    // The circle before the name, and the drawing.
+    expect(hiddenNodes(screen.toJSON() as HostNode)).toHaveLength(2);
     expect(pressables(screen.toJSON() as HostNode).flatMap(a11yProblems)).toEqual([]);
   });
 
-  it("is nothing for an option without one, so the chip stays plain text", async () => {
+  it("is nothing for an option without one, so its words stand alone", async () => {
     await show(<OptionGlyph field="politics" option="none_of_them" />);
     expect(hiddenNodes(screen.toJSON() as HostNode)).toEqual([]);
   });

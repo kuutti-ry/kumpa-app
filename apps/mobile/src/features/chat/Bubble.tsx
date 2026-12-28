@@ -16,8 +16,8 @@ export function bubbleOf(mine: boolean): { box: string; text: string; shape: str
     ? { box: "bg-primary", text: "text-primary-foreground" }
     : { box: "bg-secondary", text: "text-secondary-foreground" };
   const shape = cn(
-    "rounded-xl border-2 border-solid border-stroke",
-    mine ? "rounded-br-sm" : "rounded-bl-sm",
+    "rounded-[16px] border-2 border-solid border-stroke",
+    mine ? "rounded-br-[4px]" : "rounded-bl-[4px]",
   );
   return { ...colours, shape };
 }

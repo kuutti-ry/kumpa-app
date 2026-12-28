@@ -106,7 +106,7 @@ export function GenderScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background">
       <ScreenHeader title={t("profile.gender.title")} backLabel={t("profile.section.back")} />
-      <ScrollView contentContainerClassName="flex-grow gap-6 p-6">
+      <ScrollView contentContainerClassName="flex-grow gap-6 p-[20px]" alwaysBounceVertical={false}>
         <Text>{t("profile.gender.explain")}</Text>
         <GenderChips chosen={chosen} onChoose={choose} />
         {waiting && <Notice words={waiting} answer={refused} refused={refused > 0} />}

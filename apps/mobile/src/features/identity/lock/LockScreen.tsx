@@ -118,7 +118,7 @@ export function LockScreen({
     <SafeAreaView className="flex-1 bg-background">
       {/* The wrong try's words and the bank stay above the number pad, as on a
           settings screen (KeyboardScrollView, #103). */}
-      <KeyboardScrollView contentContainerClassName="flex-grow items-center justify-center gap-6 p-6">
+      <KeyboardScrollView contentContainerClassName="flex-grow items-center justify-center gap-6 p-[20px]">
         <Text variant="h1" accessibilityRole="header">
           {t("lock.title")}
         </Text>

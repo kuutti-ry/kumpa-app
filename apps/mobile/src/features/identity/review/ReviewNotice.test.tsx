@@ -8,6 +8,7 @@ import { clearSession, saveSession } from "@/lib/session";
 import { type HostNode, noProblems, pressables } from "@/test/a11y";
 import { deferred } from "@/test/deferred";
 import { renderWithTheme } from "@/test/render";
+import { useTheme } from "@/theme/ThemeProvider";
 import { dropHeldAnswers, holdAnswers, readHeldAnswers } from "../held-answers";
 import { SessionProvider, useSession } from "../session";
 import { ReviewNotice } from "./ReviewNotice";
@@ -21,6 +22,10 @@ jest.mock("@/lib/api-url", () => ({
   inReview: jest.fn(),
 }));
 jest.mock("@/lib/review", () => ({ leaveReview: jest.fn(), turnToReview: jest.fn() }));
+jest.mock("@/theme/ThemeProvider", () => {
+  const actual = jest.requireActual("@/theme/ThemeProvider");
+  return { ...actual, useTheme: jest.fn(actual.useTheme) };
+});
 const turned = inReview as jest.Mock;
 const leave = leaveReview as jest.Mock;
 const { getItemAsync } = jest.requireMock("expo-secure-store") as { getItemAsync: jest.Mock };
@@ -75,6 +80,8 @@ beforeEach(async () => {
 });
 afterEach(() => {
   jest.restoreAllMocks();
+  // A jest.fn keeps what a test gave it: the theme is the theme's own again.
+  jest.mocked(useTheme).mockImplementation(jest.requireActual("@/theme/ThemeProvider").useTheme);
   (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
 });
 
@@ -162,6 +169,9 @@ describe("ReviewNotice", () => {
   it("draws the button as one text on the web target, where text keeps one size and a word's own space would be lost", async () => {
     // Without ThemeProvider: its web path sets the colour scheme on a DOM
     // that jest-expo's iOS preset does not have.
+    jest
+      .mocked(useTheme)
+      .mockReturnValue({ highContrast: false } as unknown as ReturnType<typeof useTheme>);
     jest.replaceProperty(Platform, "OS", "web");
     await render(
       <LocaleProvider>
