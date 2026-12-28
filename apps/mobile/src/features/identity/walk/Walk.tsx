@@ -3,7 +3,6 @@ import {
   AGE_MAX,
   AGE_MIN,
   type AgeWindow,
-  contactDetailsIn,
   type Gender,
   type HiddenField,
   PHOTOS_FOR_COMPLETENESS,
@@ -20,6 +19,7 @@ import {
   AgeWindowPicker,
   BioEditor,
   CardLine,
+  carriesContact,
   FieldEditor,
   fieldLabelKey,
   GenderChips,
@@ -174,8 +174,6 @@ export function Walk({
   const [busy, setBusy] = useState(false);
   /** A photo is dragged to its place: the page under it stands still. */
   const [dragging, setDragging] = useState(false);
-  /** A text of this screen carries a way to reach the person: said, and the screen stays. */
-  const [refused, setRefused] = useState(false);
   const way = { gender, skipped };
   const photos: HeldPhoto[] = held?.photos ?? [];
   /** The list of questions stands over the cards of those picked: a page of its own. */
@@ -183,7 +181,6 @@ export function Walk({
 
   const back = () => {
     const before = stepBefore(step, way);
-    setRefused(false);
     // What this screen changed and did not hold stays here: another screen's
     // button would hold it unasked, a text the plain-text rule refused too.
     setDraft(wordsOf(held));
@@ -234,7 +231,6 @@ export function Walk({
   ) => {
     tap();
     setBusy(true);
-    setRefused(false);
     try {
       const kept = await holdAnswers({
         ...patch,
@@ -262,12 +258,6 @@ export function Walk({
     setDraft(wordsOf(held));
     void hold({}, after);
   };
-  /** Whether any of the texts carries a way to reach the person; says so, and the screen stays. */
-  const refusedText = (...texts: (string | null | undefined)[]) => {
-    const found = texts.some((text) => text != null && contactDetailsIn(text) !== null);
-    setRefused(found);
-    return found;
-  };
 
   const fields = STEP_FIELDS[step] ?? [];
   const has = draft.fields as Record<string, unknown>;
@@ -288,13 +278,11 @@ export function Walk({
     if (kept !== null) onHeld(kept);
   };
 
-  /** What the way on does on each screen, and what it waits for. */
+  /** What the way on does on each screen, and what it waits for: a text the plain-text rule refuses holds it (`OwnWords`). */
   const ways: Partial<Record<WalkStep, { ready?: boolean; go: () => void }>> = {
     name: {
-      ready: name.trim().length > 0,
-      go: () => {
-        if (!refusedText(name)) void hold({ name: name.trim() }, after);
-      },
+      ready: name.trim().length > 0 && !carriesContact(name),
+      go: () => void hold({ name: name.trim() }, after),
     },
     gender: {
       ready: gender !== null,
@@ -335,20 +323,22 @@ export function Walk({
       go: () => void hold({}, after),
     },
     prompts: {
-      ready: promptsProgress(draft.prompts).answered >= PROMPTS_FOR_COMPLETENESS,
+      ready:
+        promptsProgress(draft.prompts).answered >= PROMPTS_FOR_COMPLETENESS &&
+        !carriesContact(...draft.prompts.map((prompt) => prompt.answer)),
       go: () => {
         // A question without an answer is no answer: it stays on the screen and is not held.
         const written = draft.prompts
           .map((prompt) => ({ ...prompt, answer: prompt.answer.trim() }))
           .filter((prompt) => prompt.answer.length > 0);
-        if (refusedText(...written.map((prompt) => prompt.answer))) return;
         void hold({ prompts: written }, after);
       },
     },
     bio: {
+      ready: !carriesContact(draft.bio),
       go: () => {
         const bio = draft.bio?.trim() ?? "";
-        if (!refusedText(bio)) void hold({ bio: bio.length > 0 ? bio : undefined }, after);
+        void hold({ bio: bio.length > 0 ? bio : undefined }, after);
       },
     },
   };
@@ -357,10 +347,10 @@ export function Walk({
     (fields.length > 0
       ? {
           // A card waits for these three (#863), so their screens do; the rest may be left empty.
-          ready: optional || only === undefined || has[only] !== undefined,
-          go: () => {
-            if (!refusedText(draft.fields.occupationTitle)) void hold(answers(), after);
-          },
+          ready:
+            (optional || only === undefined || has[only] !== undefined) &&
+            !carriesContact(draft.fields.occupationTitle),
+          go: () => void hold(answers(), after),
         }
       : undefined);
   const offered = (passed: boolean) => () =>
@@ -427,7 +417,6 @@ export function Walk({
       corner={step === "prompts" && prompts.open ? prompts.corner : undefined}
       title={t(title ?? fieldLabelKey(only ?? "intent"))}
       explain={explain && t(explain)}
-      refusal={refused ? t("profile.error.text_contact_details") : null}
       note={
         alone ? (
           <CardLine field={alone} draft={draft} update={update} />

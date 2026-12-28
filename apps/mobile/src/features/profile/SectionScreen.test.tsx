@@ -511,6 +511,34 @@ describe("SectionScreen", () => {
     expect(router.push).toHaveBeenCalledTimes(1);
   });
 
+  it("says contact details under the field as they are typed, before anything is saved", async () => {
+    const { puts } = fakeApi();
+    await show(<SectionScreen section="basics" />);
+    await waitFor(() => expect(screen.getByLabelText("Name on your card")).toBeTruthy());
+    const why = () => screen.queryAllByText(/Remove any e-mail addresses, links/);
+    await type(screen.getByLabelText("About you"), "See www.example.com");
+    expect(why()).toHaveLength(1);
+    expect(screen.getByLabelText("About you").props.accessibilityHint).toMatch(/^Remove any/);
+    await type(screen.getByLabelText("About you"), "I bake");
+    expect(why()).toHaveLength(0);
+    expect(puts).toEqual([]);
+  });
+
+  it("says at the top a refusal that no field of the section shows", async () => {
+    fakeApi({ saveStatus: 400, saveCode: "text_contact_details" });
+    const view = await show(<SectionScreen section="basics" />);
+    await waitFor(() => expect(screen.getByLabelText("Name on your card")).toBeTruthy());
+    await type(screen.getByLabelText("Name on your card"), "Aino K");
+    await leaveAndGo(view);
+    await show(<SectionScreen section="basics" />);
+    await waitFor(() => expect(screen.getByText("Leave without saving?")).toBeTruthy());
+    await press(screen.getByRole("button", { name: "Keep editing" }));
+    expect(screen.getByText(/Remove any e-mail addresses, links/)).toBeTruthy();
+    expect(screen.getByLabelText("Name on your card").props.accessibilityHint).not.toMatch(
+      /Remove any/,
+    );
+  });
+
   it("says why in the question itself", async () => {
     fakeApi({ saveStatus: 400, saveCode: "text_contact_details" });
     const view = await show(<SectionScreen section="basics" />);

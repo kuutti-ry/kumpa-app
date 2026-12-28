@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { PARTY_OPTIONS, PROFILE_FIELDS } from "@kuutti/schema";
 import { act, screen } from "@testing-library/react-native";
 import type React from "react";
@@ -13,6 +15,21 @@ const show = (ui: React.ReactElement) =>
   });
 
 describe("the option glyphs (#213)", () => {
+  // On Android the image's tint fills every shape that names no colour itself or
+  // through its parents, whatever a style sheet in the file says: the Christian
+  // Democrats' mark was a filled heart there (28/12/2026).
+  it("name each shape's colour on the shape, and in no style sheet", () => {
+    const folder = join(__dirname, "../../../assets/glyphs");
+    const files = readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((file) =>
+      file.endsWith(".svg"),
+    );
+    expect(files).toContain(join("politics", "kd.svg"));
+    const styled = files.filter((file) =>
+      /<style|\sclass=/.test(readFileSync(join(folder, file), "utf8")),
+    );
+    expect(styled).toEqual([]);
+  });
+
   it("exist for every party and for every sign, and for nothing else", () => {
     for (const party of PARTY_OPTIONS) expect(optionGlyph("politics", party)).not.toBeNull();
     expect(optionGlyph("politics", "none_of_them")).toBeNull();

@@ -434,7 +434,7 @@ export const fi: Readonly<Record<string, string>> = {
   "onboarding.upload.title": "Tallennetaan kuviasi",
   "onboarding.verified.adult": "Ikä vähintään 18 vuotta",
   "onboarding.verified.bank": "Pankkitunnukset tarkistettu",
-  "onboarding.verified.body": "Olet vahvistetusti täysi-ikäinen.",
+  "onboarding.verified.body": "Olet vahvistetusti aikuinen. Ainakin iän puolesta.",
   "onboarding.verified.saved": "Vastauksesi on tallennettu.",
   "onboarding.verified.title": "Henkilöllisyys vahvistettu",
   "onboarding.wordsProgress": "Kuvat ja sanat {step, number} / {total, number}",

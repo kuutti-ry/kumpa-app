@@ -1,8 +1,9 @@
 # The text rule (#47, TD-6): contact details come after a match, so a bio with
-# a phone number is refused with the reason, and nothing is stored. The basics
-# save on leaving (#227), and the leaving is not held (#238): the refusal brings
-# the screen back with the draft and asks, with the reason, before leaving
-# without saving. Sanna's bio is untouched afterwards.
+# a phone number is refused with the reason, and nothing is stored. The words
+# stand under the field as soon as the number is typed. The basics save on
+# leaving (#227), and the leaving is not held (#238): the refusal brings the
+# screen back with the draft and asks, with the reason, before leaving without
+# saving. Sanna's bio is untouched afterwards.
 appId: fi.kumpa
 name: A phone number in the bio is refused on leaving with the reason, and the stored bio stays
 ---
@@ -27,6 +28,12 @@ name: A phone number in the bio is refused on leaving with the reason, and the s
 - tapOn:
     text: "About you|Sinusta|Om dig"
     above: "Arkkitehti, joka piirtää.*"
+# Said already, under the field, with nothing saved yet.
+- scrollUntilVisible:
+    element: "Remove any e-mail addresses.*|Poista tekstistä sähköpostiosoite.*|Ta bort e-postadresser.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
 # The arrow is pinned above the scroll, in view wherever the section stands.
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:

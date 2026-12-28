@@ -428,7 +428,7 @@ export const sv: Readonly<Record<string, string>> = {
   "onboarding.upload.title": "Dina foton sparas",
   "onboarding.verified.adult": "Minst 18 år",
   "onboarding.verified.bank": "Bank-id kontrollerat",
-  "onboarding.verified.body": "Det är bekräftat att du är myndig.",
+  "onboarding.verified.body": "Det är bekräftat att du är vuxen. Åtminstone åldersmässigt.",
   "onboarding.verified.saved": "Dina svar är sparade.",
   "onboarding.verified.title": "Identiteten är bekräftad",
   "onboarding.wordsProgress": "Foton och ord {step, number} av {total, number}",

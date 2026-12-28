@@ -14,6 +14,7 @@ import { useHapticTap } from "@/theme/haptics";
 import { ConfirmLeaveDialog, useConfirmLeave } from "../ConfirmLeave";
 import { profileErrorText } from "../errorText";
 import { FieldEditor } from "../FieldEditor";
+import { carriesContact } from "../OwnWords";
 import { countsAsAnswer } from "../progress";
 import { useProfile } from "../useProfile";
 
@@ -178,7 +179,7 @@ export function LaterFieldScreen({ field, once = false }: { field: string; once?
             <Text accessibilityLiveRegion="assertive">{profileErrorText(profile.notice, t)}</Text>
           )}
           <Button
-            disabled={profile.saving}
+            disabled={profile.saving || carriesContact(draft.fields.occupationTitle)}
             onPress={() => {
               tap();
               // The buttons go read-only for that breath: heard, not drawn (#581).
