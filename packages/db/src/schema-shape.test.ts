@@ -69,6 +69,8 @@ describe("the tables", () => {
       "inactivity_mail",
       // An invitation, and the units it earned its two (#107, #503, ADR-044).
       "invitation",
+      // The versions of the terms and the privacy notice read on the website (#911, ADR-010 §26).
+      "legal_text",
       "mail_suppression",
       "matching_config",
       "message",
@@ -103,12 +105,14 @@ describe("the tables", () => {
     ]);
   });
 
-  it("have one uuid key except the single counter and the address digest (#196)", () => {
+  it("have one uuid key except the single counter, the address digest (#196) and the versions of the legal texts (#911)", () => {
     const exceptions = new Map([
       ["pond_counter", "boolean"],
       ["mail_suppression", "text"],
     ]);
     for (const table of tables) {
+      // Its key is the version itself: one row for each, however often the website is read.
+      if (table.name === "legal_text") continue;
       const keys = table.columns.filter((column) => column.primary);
       expect(
         keys.map((column) => column.getSQLType()),

@@ -91,8 +91,9 @@ export const MATCHING_CONFIG_V1 = {
   email_code_attempts: 3,
   email_codes_per_day: 5,
   inactivity_mail_days: 90,
-  // #911 (ADR-010 §25): how many days the version before of the terms or the
-  // privacy notice still counts, the maintainer's of 29/12/2026.
+  // shortcut: read by nothing since #911 (ADR-010 §26). The release before reads it on
+  // every status, so the row stays while that one may still be returned to (ADR-079 §6);
+  // the next release's migration deletes it, with this line and its row in docs/decisions.md.
   earlier_consent_days: 30,
   // #107, #503 (ADR-044 §4): what an invitation that counted earns its inviter and
   // the friend who used it, a fish each, the maintainer's of 29/10 and 31/10/2026,

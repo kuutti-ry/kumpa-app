@@ -183,6 +183,20 @@
       "when": 1798544489709,
       "tag": "0025_earlier_consent_days",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798563150983,
+      "tag": "0026_legal_text",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798563151573,
+      "tag": "0027_legal_text_from_the_website",
+      "breakpoints": true
     }
   ]
 }

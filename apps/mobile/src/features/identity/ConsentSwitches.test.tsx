@@ -52,10 +52,10 @@ const show = async (ui: React.ReactElement) => {
   });
 };
 
-/** The API's versions, the ones this app carries; `sensitive` overrides the consent's own. */
+/** The API's versions, the consent's the one this app carries; `sensitive` overrides it. */
 const versions = (sensitive = SENSITIVE) => ({
-  terms: CONSENT_VERSIONS.terms,
-  privacy: CONSENT_VERSIONS.privacy,
+  terms: "2026-12-1",
+  privacy: "2026-12-3",
   special_category: sensitive,
 });
 const record = (kind = "special_category", version = SENSITIVE) => ({
@@ -211,7 +211,8 @@ describe("ConsentSwitch", () => {
     await show(<ConsentSwitch kind="special_category" />);
     const toggle = await screen.findByLabelText(LABEL);
     expect(toggle.props.accessibilityState?.disabled).toBe(true);
-    expect(screen.getByText(/Update the app/)).toBeTruthy();
+    expect(screen.getByText(/Update the app to continue/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Update the app" })).toBeTruthy();
     const before = calls.length;
     await act(async () => {
       fireEvent.press(screen.getByText(LABEL));
@@ -314,9 +315,7 @@ describe("useConsentStates", () => {
       result.current.stored({
         consents: [],
         currentVersions: {
-          terms: CONSENT_VERSIONS.terms ?? "",
-          privacy: CONSENT_VERSIONS.privacy ?? "",
-          special_category: SENSITIVE,
+          ...versions(),
         },
       });
     });

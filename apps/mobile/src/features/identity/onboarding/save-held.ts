@@ -260,11 +260,7 @@ export async function saveWaitingAnswers(): Promise<void> {
     }
   };
   const status = await tried(fetchOnboarding);
-  if (
-    status === null ||
-    status.consents.terms !== status.currentVersions.terms ||
-    status.consents.privacy !== status.currentVersions.privacy
-  ) {
+  if (status === null || status.consents.terms === null || status.consents.privacy === null) {
     mine.waiting = held;
     return;
   }

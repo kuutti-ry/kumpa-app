@@ -1,4 +1,4 @@
-import { CONSENT_VERSIONS, type LegalTextKind, legalLinkPath } from "@kuutti/i18n";
+import { type LegalTextKind, legalLinkPath } from "@kuutti/i18n";
 import ExternalLink from "lucide-react-native/icons/external-link";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -6,12 +6,14 @@ import { Text } from "@/components/ui/text";
 import { apiBaseUrl } from "@/lib/api-url";
 import { useT } from "@/lib/locale";
 import { openBrowser } from "./browser";
+import { bundledVersion, consentLocale } from "./onboarding/client";
 
 /**
- * The line under a legal summary (#208, ADR-010 §4): the version this app
- * carries, as a link to the full text on the website at the anchor of that
- * version. The summary is what the person accepts here; the site's text
- * binds, under the same version, and CI holds the two to one version
+ * A legal text as a link to it on the website (#208, ADR-010 §4, §26). The
+ * terms and the privacy notice open as they stand there today, in the app's
+ * language: what a person agrees to is that text, whichever build the app is.
+ * The sensitive answers' consent is worded in the app, so its link names the
+ * version this build has and opens at that version's anchor, which CI holds to the site
  * (`pnpm check:legal-versions`). The link is the API's `/legal/<page>`, which
  * sends the browser on to the site, so where the texts are published can
  * change without a build of the app (amendment of 2026-11-17). The browser
@@ -19,11 +21,20 @@ import { openBrowser } from "./browser";
  * source-code offer does; on an iPhone it is Safari's sheet inside the app,
  * since these texts are read while registering (`browser.ts`, ADR-080).
  */
-export function LegalTextLink({ kind, label: named }: { kind: LegalTextKind; label?: string }) {
-  const { t } = useT();
-  const version = CONSENT_VERSIONS[kind] ?? "";
-  // The terms screen names the text alone (#681): the version is still the one opened and recorded.
-  const label = named ?? t("onboarding.consents.fullText", { version });
+export function LegalTextLink({ kind }: { kind: LegalTextKind }) {
+  const { t, locale } = useT();
+  const path = legalLinkPath(
+    kind,
+    kind === "special_category"
+      ? { version: bundledVersion(kind) }
+      : { locale: consentLocale(locale) },
+  );
+  const label =
+    kind === "terms"
+      ? t("signIn.agree.useLink")
+      : kind === "privacy"
+        ? t("signIn.agree.noticeLink")
+        : t("onboarding.consents.fullText", { version: bundledVersion(kind) });
   return (
     <Button
       variant="ghost"
@@ -31,9 +42,7 @@ export function LegalTextLink({ kind, label: named }: { kind: LegalTextKind; lab
       accessibilityLabel={label}
       className="self-start px-0"
       // A text that cannot be opened says nothing: the link is there to press again.
-      onPress={() =>
-        void openBrowser(`${apiBaseUrl()}${legalLinkPath(kind, version)}`).catch(() => undefined)
-      }
+      onPress={() => void openBrowser(`${apiBaseUrl()}${path}`).catch(() => undefined)}
     >
       <Text className="shrink underline">{label}</Text>
       <Icon as={ExternalLink} size={16} />

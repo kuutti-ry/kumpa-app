@@ -146,12 +146,72 @@ export function ExportData({ share }: { share?: typeof Share.share }) {
 }
 
 /**
+ * The deletion (#51, ADR-007): a button behind a confirmation that says what
+ * goes and names the cooldown; never a swipe, never colour alone (CLAUDE.md
+ * Accessibility). `onDeleting` tells what stands beside it that it runs.
+ */
+export function DeleteAccount({ onDeleting }: { onDeleting?: (running: boolean) => void }) {
+  const { t } = useT();
+  const session = useSession();
+  const tap = useHapticTap();
+  const [deleting, setDeleting] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const { said, say } = useSaid<Notice>();
+  if (session.status !== "signed-in") return null;
+
+  const run = (running: boolean) => {
+    setDeleting(running);
+    onDeleting?.(running);
+  };
+  const deleteAccount = async () => {
+    setConfirming(false);
+    say(null);
+    run(true);
+    try {
+      await session.deleteAccount();
+      // The provider flips to signed-out; this card unmounts with it.
+    } catch {
+      say("delete_failed");
+      run(false);
+    }
+  };
+
+  return (
+    <View className="gap-3">
+      {deleting && <Text accessibilityLiveRegion="polite">{t("account.delete.working")}</Text>}
+      {/* The question it opens says what goes for good, and when a new account is possible (#581). */}
+      <Button
+        variant="destructive"
+        accessibilityLabel={t("account.delete.button")}
+        disabled={deleting}
+        onPress={() => {
+          tap();
+          setConfirming(true);
+        }}
+      >
+        <Text>{t("account.delete.button")}</Text>
+      </Button>
+      {said !== null && <Said refused words={t(NOTICE[said.notice])} answer={said.answer} />}
+      <ConfirmDialog
+        open={confirming}
+        closeLabel={t("account.delete.close")}
+        title={t("account.delete.title")}
+        body={t("account.delete.body", { days: REREGISTER_COOLDOWN_DAYS })}
+        cancel={t("account.delete.cancel")}
+        confirm={t("account.delete.confirm")}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => void deleteAccount()}
+      />
+    </View>
+  );
+}
+
+/**
  * The account (#170, ADR-022; #83, ADR-040; ADR-007), under the "Your
  * account" row of Settings (#287, #511): "Löysin hänet", the break and the
  * deletion, in that order, the deletion last, below a hairline. Each press
- * only opens what says the rest. "Löysin hänet" and the break have screens of
- * their own; deletion is a button behind a confirmation that names the
- * cooldown; never a swipe, never colour alone (CLAUDE.md Accessibility).
+ * only opens what says the rest; "Löysin hänet" and the break have screens of
+ * their own.
  */
 export function AccountActions() {
   const { t } = useT();
@@ -159,22 +219,7 @@ export function AccountActions() {
   const router = useRouter();
   const tap = useHapticTap();
   const [deleting, setDeleting] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const { said, say } = useSaid<Notice>();
   if (session.status !== "signed-in") return null;
-
-  const deleteAccount = async () => {
-    setConfirming(false);
-    say(null);
-    setDeleting(true);
-    try {
-      await session.deleteAccount();
-      // The provider flips to signed-out; this card unmounts with it.
-    } catch {
-      say("delete_failed");
-      setDeleting(false);
-    }
-  };
 
   return (
     <View className="gap-4">
@@ -202,33 +247,9 @@ export function AccountActions() {
       >
         <Text>{t("account.break.button")}</Text>
       </Button>
-      <View className="mt-3 gap-3 border-t border-border pt-4">
-        {deleting && <Text accessibilityLiveRegion="polite">{t("account.delete.working")}</Text>}
-        {/* The question it opens says what goes for good, and when a new account is possible (#581). */}
-        <Button
-          variant="destructive"
-          accessibilityLabel={t("account.delete.button")}
-          disabled={deleting}
-          onPress={() => {
-            tap();
-            setConfirming(true);
-          }}
-        >
-          <Text>{t("account.delete.button")}</Text>
-        </Button>
-        {said !== null && <Said refused words={t(NOTICE[said.notice])} answer={said.answer} />}
+      <View className="mt-3 border-t border-border pt-4">
+        <DeleteAccount onDeleting={setDeleting} />
       </View>
-
-      <ConfirmDialog
-        open={confirming}
-        closeLabel={t("account.delete.close")}
-        title={t("account.delete.title")}
-        body={t("account.delete.body", { days: REREGISTER_COOLDOWN_DAYS })}
-        cancel={t("account.delete.cancel")}
-        confirm={t("account.delete.confirm")}
-        onCancel={() => setConfirming(false)}
-        onConfirm={() => void deleteAccount()}
-      />
     </View>
   );
 }

@@ -20,8 +20,9 @@ import {
   takeHeldPhotos,
 } from "./save-held";
 
-const TERMS = String(CONSENT_VERSIONS.terms);
-const PRIVACY = String(CONSENT_VERSIONS.privacy);
+/** The website's versions as the API holds them: the app carries none of the terms and the privacy notice (#911). */
+const TERMS = "2026-12-1";
+const PRIVACY = "2026-12-3";
 const SPECIAL = String(CONSENT_VERSIONS.special_category);
 const KALLIO = {
   town: { fi: "Helsinki", sv: "Helsingfors" },
@@ -84,7 +85,7 @@ type Account = {
   ageWindow: { min: number; max: number } | null;
   specialCategory: boolean;
   home: typeof KALLIO | null;
-  /** The versions of the terms and the privacy notice the account has accepted. */
+  /** The versions the account has agreed to, null where it has not agreed to the one in force. */
   terms: string | null;
   privacy: string | null;
   /** Whether the account has the photos a profile needs. */
@@ -586,9 +587,7 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
   describe("before the terms are the account's", () => {
     it.each([
       ["the terms", { terms: null }],
-      ["the terms in force", { terms: "2026-01-1" }],
       ["the privacy notice", { privacy: null }],
-      ["the privacy notice in force", { privacy: "2026-01-1" }],
     ])(
       "saves nothing until the account has accepted %s, then everything, once",
       async (_, account) => {

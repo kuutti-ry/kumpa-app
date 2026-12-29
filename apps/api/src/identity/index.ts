@@ -13,12 +13,13 @@ export {
   registerArtificial,
 } from "./artificial.ts";
 export type { IdentityBroker } from "./broker.ts";
-export { CURRENT_CONSENT_VERSIONS, versionsThatCount } from "./consent-versions.ts";
+export { versionsInForce } from "./consent-versions.ts";
 export { type ErasureSummary, eraseAccount, exportAccount } from "./erasure.ts";
 // The anonymous count of "Löysin hänet" (#83), for the panel's overview.
 export { foundThemCounts } from "./found-them.ts";
 export { hmacKeyFromHex } from "./hetu.ts";
 export { legalTextRoutes } from "./legal.ts";
+export { watchLegalVersions } from "./legal-versions.ts";
 export { appLinkRoutes } from "./links.ts";
 export { brokerOptionsFromConfig, OidcBroker, teliaKeyIds } from "./oidc-broker.ts";
 export {

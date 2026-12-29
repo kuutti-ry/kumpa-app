@@ -1,6 +1,6 @@
 import { CONSENT_VERSIONS, realLocale } from "@kuutti/i18n";
 import {
-  type ConsentKind,
+  type ConsentRequest,
   ConsentsResponse,
   OnboardingStatus,
   type WithdrawableConsentKind,
@@ -15,9 +15,10 @@ import { api, failed } from "@/lib/api";
  * The version of a wording as built into this app: what the person actually
  * read, and therefore what a consent names (ADR-010 §4). When the API has a
  * newer wording, the app asks for an update instead of recording a consent
- * for a text it never showed.
+ * for a text it never showed. The terms and the privacy notice are the
+ * website's texts and have none here (§26).
  */
-export function bundledVersion(kind: ConsentKind): string {
+export function bundledVersion(kind: WithdrawableConsentKind): string {
   return CONSENT_VERSIONS[kind] ?? "";
 }
 
@@ -29,8 +30,9 @@ export async function fetchOnboarding(): Promise<OnboardingStatus> {
 
 /**
  * The language a consent was read in, as the app's own: Stadi reads the
- * Finnish, the pseudo-locale the English. The legal texts are written in
- * English and Finnish, so the API records a Swedish phone's as English.
+ * Finnish, the pseudo-locale the English. The terms and the privacy notice open
+ * in it on the website, which has all three. The sensitive answers' consent is
+ * written in English and Finnish, so the API records a Swedish phone's as English.
  */
 export const consentLocale = realLocale;
 
@@ -49,14 +51,29 @@ export async function withdrawConsent(kind: WithdrawableConsentKind): Promise<Co
   return readAnswer(ConsentsResponse, data);
 }
 
-export async function giveConsent(
-  kind: ConsentKind,
+async function postConsent(body: ConsentRequest): Promise<ConsentsResponse> {
+  const { data, error, response } = await api.POST("/consents", { body });
+  if (!data) throw failed(response, error, "consent");
+  return readAnswer(ConsentsResponse, data);
+}
+
+/** A consent worded in this app, for the version the person read. */
+export function giveConsent(
+  kind: WithdrawableConsentKind,
   version: string,
   locale: "fi" | "sv" | "en",
 ): Promise<ConsentsResponse> {
-  const { data, error, response } = await api.POST("/consents", {
-    body: { kind, version, locale },
-  });
-  if (!data) throw failed(response, error, "consent");
-  return readAnswer(ConsentsResponse, data);
+  return postConsent({ kind, version, locale });
+}
+
+/**
+ * The terms or the privacy notice as the website has them now (#911, ADR-010
+ * §26): the app links to the newest text and names no version, and the API
+ * records the one in force.
+ */
+export function agreeTo(
+  kind: "terms" | "privacy",
+  locale: "fi" | "sv" | "en",
+): Promise<ConsentsResponse> {
+  return postConsent({ kind, locale });
 }

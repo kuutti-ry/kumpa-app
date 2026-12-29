@@ -1,4 +1,3 @@
-import { CONSENT_VERSIONS } from "@kuutti/i18n";
 import { POSTAL_AREAS_CREDIT } from "@kuutti/schema/postal-areas";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
@@ -177,17 +176,15 @@ describe("the language's choices", () => {
 });
 
 describe("the legal texts under their rows", () => {
-  it("show the terms with their version, to anybody", async () => {
+  it("show the terms in short, with a link to them, to anybody", async () => {
     await renderWithTheme(<LegalSummary kind="terms" />);
     expect(screen.getByText(/^Kumpa is a service of Kuutti ry/)).toBeTruthy();
-    // The version, as the link to the full text on the website (#208).
-    expect(
-      screen.getByRole("link", { name: /^Read the full text on the website \(version \S+\)$/ }),
-    ).toBeTruthy();
+    // The text itself is the website's (#208, #911).
+    expect(screen.getByRole("link", { name: "Read the Terms of Use" })).toBeTruthy();
     noProblems();
   });
 
-  it("show the privacy text, and lead to the full policy at its version", async () => {
+  it("show the privacy text, and lead to the newest notice on the website", async () => {
     // On an iPhone, as here, in Safari's sheet inside the app (ADR-080).
     const { openBrowserAsync: sheet } = jest.requireMock("expo-web-browser") as {
       openBrowserAsync: jest.Mock;
@@ -196,12 +193,9 @@ describe("the legal texts under their rows", () => {
     const outside = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
     await renderWithTheme(<LegalSummary kind="privacy" />);
     expect(screen.getByText(/^Kuutti ry is the controller of the personal data/)).toBeTruthy();
-    await fireEvent.press(screen.getByRole("link", { name: /^Read the full text/ }));
+    await fireEvent.press(screen.getByRole("link", { name: "Read the Privacy Notice" }));
     expect(sheet.mock.calls).toEqual([
-      [
-        `${apiBaseUrl()}/legal/privacy#privacy-${CONSENT_VERSIONS.privacy}`,
-        { dismissButtonStyle: "done" },
-      ],
+      [`${apiBaseUrl()}/legal/privacy#en`, { dismissButtonStyle: "done" }],
     ]);
     expect(outside).not.toHaveBeenCalled();
     outside.mockRestore();

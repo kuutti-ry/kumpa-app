@@ -7,7 +7,6 @@ import {
   personaHetu,
 } from "@kuutti/db/demo";
 import {
-  CURRENT_CONSENT_VERSIONS,
   currentConsent,
   declareGender,
   deriveArtificialIdentity,
@@ -15,6 +14,7 @@ import {
   giveConsent,
   onboardingStatus,
   registerArtificial,
+  versionsInForce,
 } from "../../src/identity/index.ts";
 import type { Logger } from "../../src/lib/logger.ts";
 import { readPreferences, savePreferences } from "../../src/matching/index.ts";
@@ -71,7 +71,7 @@ export function viaServices(context: ServicesContext): HistoryWriter {
       return { accountId: registered.accountId, outcome: registered.kind };
     },
     async currentVersions() {
-      return CURRENT_CONSENT_VERSIONS;
+      return versionsInForce(db);
     },
     async consent(accountId, kind, version, locale) {
       await giveConsent(onboarding, accountId, { kind, version, locale });

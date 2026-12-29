@@ -1,10 +1,10 @@
 import { type Queryable, transaction } from "@kuutti/db";
 import { moveFigures, type PondCounterCounts, seeksBand } from "@kuutti/schema";
-import { CURRENT_CONSENT_VERSIONS } from "../identity/index.ts";
 import { finnishDay } from "../lib/finnish-day.ts";
 import type { Logger } from "../lib/logger.ts";
 import { preferencesFrom } from "../matching/index.ts";
 import { readPondCounterK, readStandingFigures } from "../pond/index.ts";
+import { SPECIAL_CATEGORY_CONSENT_VERSION } from "../profile/index.ts";
 import type { NightlyJob } from "./nightly.ts";
 import { PROFILE_FACTS, type ProfileFactsRow, profileComplete } from "./pool.ts";
 
@@ -66,7 +66,7 @@ export async function countPond(db: Queryable): Promise<PondCounterCounts> {
      WHERE a.home_place IS NOT NULL
        AND a.state IN ('active', 'shadow_banned')
        AND i.standing = 'ok'`,
-    [CURRENT_CONSENT_VERSIONS.special_category],
+    [SPECIAL_CATEGORY_CONSENT_VERSION],
   );
   const counts: PondCounterCounts = { finished: 0, seeksMen: 0, seeksEveryone: 0, seeksWomen: 0 };
   for (const row of rows) {

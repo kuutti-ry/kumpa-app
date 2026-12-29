@@ -40,7 +40,7 @@ import {
   PERSONA_HISTORIES,
   renewPopulationConsents,
 } from "@kuutti/db/demo";
-import { CURRENT_CONSENT_VERSIONS, hmacKeyFromHex } from "../src/identity/index.ts";
+import { hmacKeyFromHex, versionsInForce } from "../src/identity/index.ts";
 import { takeSnapshot } from "../src/jobs/pond-counter.ts";
 import { loadConfig, parseConfig } from "../src/lib/config.ts";
 import { createLogger, type Logger } from "../src/lib/logger.ts";
@@ -114,7 +114,7 @@ async function recount(
   // of the current wording: after a new version the synthetic people, the
   // cast among them, would be nobody's card until the population was written
   // again (#560).
-  const renewed = await renewPopulationConsents(pool, CURRENT_CONSENT_VERSIONS, now());
+  const renewed = await renewPopulationConsents(pool, await versionsInForce(pool), now());
   console.log(JSON.stringify({ msg: "demo reset: consents renewed", ...renewed }));
   // There are other people now: the counter of #54 is counted
   // anew, as after a write of the population (demo-population.ts says why).

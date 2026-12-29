@@ -6,10 +6,10 @@ import { LegalTextLink } from "./LegalTextLink";
 /**
  * The terms and the privacy notice as a person accepts them (#681, ADR-010
  * §22): the rules in one line, that an account that breaks them may go, what
- * the press accepts, and the two texts as links, at the versions this app
- * carries, where their summaries were. It is shown before the bank, after the
- * questions, and on onboarding's welcome step when the acceptances did not land
- * or a wording changed since. The caller draws the page round it, with its
+ * the press accepts, and the two texts as links, which open the newest on the
+ * website (§26), where their summaries were. It is shown before the bank, after
+ * the questions, and on onboarding's welcome step when the acceptances did not
+ * land or a text has changed since. The caller draws the page round it, with its
  * title, why the login comes now and the button.
  */
 export function TermsOfUse() {
@@ -22,8 +22,8 @@ export function TermsOfUse() {
         </Text>
       ))}
       <View>
-        <LegalTextLink kind="terms" label={t("signIn.agree.useLink")} />
-        <LegalTextLink kind="privacy" label={t("signIn.agree.noticeLink")} />
+        <LegalTextLink kind="terms" />
+        <LegalTextLink kind="privacy" />
       </View>
     </>
   );

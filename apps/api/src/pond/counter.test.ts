@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 // biome-ignore lint/style/noRestrictedImports: a test of the bar over the synthetic population.
 import { generatePopulation, writePopulation } from "@kuutti/db/demo";
-import { CONSENT_VERSIONS } from "@kuutti/i18n";
 import {
   ErrorResponse,
   moveFigures,
@@ -15,6 +14,7 @@ import {
 import fc from "fast-check";
 import { it } from "vitest";
 import { createApp } from "../app.ts";
+import { versionsInForce } from "../identity/index.ts";
 import { takeSnapshot } from "../jobs/pond-counter.ts";
 import { subjectsOfPond } from "../jobs/pool.ts";
 import { signedInAccount, withMatchingConfig } from "../test/account.ts";
@@ -263,7 +263,7 @@ describe("the bar of whom a pond seeks (#507)", () => {
     timeout: 60_000,
   }, async ({ ctx }) => {
     const population = generatePopulation({ homes: { [HOME]: 1 } });
-    await writePopulation(ctx.client, population, CONSENT_VERSIONS);
+    await writePopulation(ctx.client, population, await versionsInForce(ctx.client));
     const person = await personOf(ctx);
     await taken(ctx);
     expect(await askBar(ctx, person.headers)).toEqual({ men: 35, everyone: 25, women: 40 });

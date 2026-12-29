@@ -1,6 +1,6 @@
 # The screens before the bank for somebody with an account (#681, ADR-010
 # §22): the first screen's "I already have an account", then "Accept terms of
-# use" unless this phone recorded the current wordings. The phone remembers
+# use" unless this phone recorded them before. The phone remembers
 # them after its first sign-in, so most logins pass straight to the bank; the
 # first flow on a fresh phone (each CI job's) always sees the terms, and so does
 # every try after a refusal until a sign-in records them, since the app drops

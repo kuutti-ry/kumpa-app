@@ -51,12 +51,13 @@ import { UNSPOKEN } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
 import { HARD_SHADOW, useHardShadow } from "@/theme/shadow";
 import { useReducedMotion } from "@/theme/useReducedMotion";
-import { agreementsOf, giveAgreements } from "../agreements";
+import { giveAgreements } from "../agreements";
 import type { HeldPhoto } from "../held-answers";
 import { SensitiveConsent } from "../SensitiveConsent";
 import { AcceptLine, TermsOfUse } from "../TermsOfUse";
 import { STEP_FIELDS } from "../walk/steps";
 import { bundledVersion, consentLocale, giveConsent } from "./client";
+import { OtherOptions } from "./OtherOptions";
 import { ProfileReady } from "./ProfileReady";
 import {
   answersWaiting,
@@ -137,8 +138,8 @@ type LocalAnswers = {
 /**
  * The next screen after the bank, from what the API says is missing (#863,
  * ADR-010 §23): the terms and the privacy notice first, when the acceptances
- * given before the bank did not land or a wording changed since (ADR-010 §15);
- * on a first walk, that the identity is verified, once; a friend's invitation
+ * given before the bank did not land or a text has changed since (ADR-010 §15,
+ * §26); on a first walk, that the identity is verified, once; a friend's invitation
  * code once, on a first walk, never required (#107); the photos from the phone
  * going up, while they are; then whatever of the questions before the bank did
  * not land, in their order there, each with what the account alone can add
@@ -185,13 +186,14 @@ export function defaultAgeWindow(age: number): { min: number; max: number } {
  * code, and waits while its photos go up through the API (rule 4). Whatever did not land is asked again here, one
  * question per screen, the question its heading (#581), every answer a
  * button, as it is for somebody who signed in with no answers on the phone;
- * the terms are asked again as links at the versions the person accepts, the
- * article 9 consent stands on the screen that collects whom one seeks, and
+ * the terms are asked again as links to the newest texts, the article 9
+ * consent stands on the screen that collects whom one seeks, and
  * the photos step is the photos screen itself. The API decides what is still
  * missing; this screen shows the next thing and leaves when nothing is. No
  * step is numbered after the bank. The profile's own draft carries the name
- * and every answer of the profile (#47). A walk that showed something ends on
- * `ProfileReady`.
+ * and every answer of the profile (#47). A walk that asked a question ends on
+ * `ProfileReady`. Whoever does not want to agree finds the ways out behind
+ * "Other options" (#911, ADR-010 §26).
  */
 export function OnboardingScreen() {
   const { t, locale } = useT();
@@ -360,15 +362,16 @@ export function OnboardingScreen() {
       live = false;
     };
   }, [current, invitation]);
-  // A walk that showed something ends on a celebration, and home waits for its
-  // button. Somebody sent here with nothing missing saw no step, and goes
-  // home at once.
+  // A walk that asked a question ends on a celebration, and home waits for its
+  // button. Somebody sent here with nothing missing saw no step, and somebody
+  // who only agreed to a new text made no profile now: they go home at once.
   const [walked, setWalked] = useState(false);
   useEffect(() => {
-    if (current !== null && current !== "done") setWalked(true);
+    if (current !== null && current !== "welcome" && current !== "done") setWalked(true);
   }, [current]);
   const still = useReducedMotion();
   const [celebrated, setCelebrated] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const ready = current === "done" && walked && !celebrated;
   useEffect(() => {
     if (current === "done" && !ready) router.replace("/");
@@ -494,6 +497,18 @@ export function OnboardingScreen() {
       />
     );
   }
+  if (leaving && (current === "welcome" || current === "seeks")) {
+    return <OtherOptions onBack={() => setLeaving(false)} />;
+  }
+  /** For who does not want to agree: the ways out, a page of their own (#911). */
+  const otherOptions: Way = {
+    label: t("onboarding.otherOptions"),
+    disabled: busy,
+    onPress: () => {
+      tap();
+      setLeaving(true);
+    },
+  };
   const chosenSeeks = seeks ?? [];
   const specialConsented =
     onboarding.consents.specialCategory === bundledVersion("special_category");
@@ -557,36 +572,40 @@ export function OnboardingScreen() {
 
   switch (current) {
     case "welcome": {
-      const outdated = (["terms", "privacy"] as const).some(
-        (kind) => bundledVersion(kind) !== onboarding.currentVersions[kind],
+      const asked = (["terms", "privacy"] as const).filter((kind) =>
+        onboarding.missing.includes(kind),
       );
       return (
         <StepFrame
           {...common}
           title={t("signIn.agree.title")}
-          note={!outdated && <AcceptLine />}
+          // Somebody past the registration agreed to these before.
+          explain={
+            onboarding.state === "registered"
+              ? undefined
+              : t("onboarding.agree.changed", {
+                  which: asked.length > 1 ? "both" : (asked[0] ?? "both"),
+                })
+          }
+          note={<AcceptLine />}
           foot={
-            !outdated && (
-              <StepFoot
-                onward={{
-                  // The answers from the phone waited for these (`save-held.ts`).
-                  ...onward(
-                    () =>
-                      void step(async () => {
-                        await giveAgreements(agreementsOf(locale));
-                        await saveWaitingAnswers();
-                      }),
-                  ),
-                  label: t("signIn.agree.button"),
-                }}
-              />
-            )
+            <StepFoot
+              onward={{
+                // The answers from the phone waited for these (`save-held.ts`).
+                ...onward(
+                  () =>
+                    void step(async () => {
+                      await giveAgreements({ locale: consentLocale(locale) });
+                      await saveWaitingAnswers();
+                    }),
+                ),
+                label: t("signIn.agree.button"),
+              }}
+              others={[otherOptions]}
+            />
           }
         >
           <TermsOfUse />
-          {outdated && (
-            <Text accessibilityLiveRegion="polite">{t("onboarding.consents.outdatedApp")}</Text>
-          )}
         </StepFrame>
       );
     }
@@ -797,6 +816,7 @@ export function OnboardingScreen() {
                   }),
                 chosenSeeks.length > 0 && specialConsented,
               )}
+              others={specialOutdated ? [otherOptions] : undefined}
             />
           }
         >

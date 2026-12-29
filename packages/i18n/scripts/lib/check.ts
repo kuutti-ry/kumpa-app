@@ -127,7 +127,7 @@ export function checkMessages(messages: Messages, options: { release: boolean })
 
     if (options.release && isLegalKey(key) && isDraftLegal(message)) {
       errors.push(
-        `${key}: legal text is still a draft (${message.consent_version}); a release needs the final wording`,
+        `${key}: legal text is still a draft (${message.consent_version ?? "no version"}); a release needs the final wording`,
       );
     }
   }

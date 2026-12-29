@@ -1,12 +1,10 @@
 import { CONSENT_VERSIONS } from "@kuutti/i18n";
 import { waitFor } from "@testing-library/react-native";
-import * as SecureStore from "expo-secure-store";
 import { clearSession, saveSession } from "@/lib/session";
 import { deferred } from "@/test/deferred";
 import {
   type Agreements,
   agreedOnThisPhone,
-  agreementsOf,
   bindAgreements,
   dropAgreements,
   dropUnboundAgreements,
@@ -20,15 +18,16 @@ import {
 
 // What a person answered before the bank login (#418, ADR-010 §15): the
 // answers wait in memory for the exchange, become rows through POST /consents
-// right after it, and the phone remembers the versions once the terms and the
-// privacy summary have landed.
+// right after it, and the phone remembers it once the terms and the privacy
+// notice have landed. Neither names a version: the texts are the website's (§26).
 
 const { __store: store } = jest.requireMock("expo-secure-store") as {
   __store: Map<string, string>;
 };
 const AGREED = "kuutti.preference.agreedVersions";
-const TERMS = String(CONSENT_VERSIONS.terms);
-const PRIVACY = String(CONSENT_VERSIONS.privacy);
+/** The website's versions as the API holds them: the app carries none of the terms and the privacy notice (#911). */
+const TERMS = "2026-12-1";
+const PRIVACY = "2026-12-3";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -45,7 +44,7 @@ const consents = () =>
     },
   });
 
-type Posted = { kind: string; version: string; locale: string };
+type Posted = { kind: string; locale: string };
 const routes: string[] = [];
 /**
  * POST /consents answered per kind: a Response, or a thrown network failure.
@@ -68,8 +67,8 @@ const networkDown = () => {
   throw new TypeError("Network request failed");
 };
 
-const answers: Agreements = { terms: TERMS, privacy: PRIVACY, locale: "sv" };
-const later: Agreements = { ...answers, locale: "fi" };
+const answers: Agreements = { locale: "sv" };
+const later: Agreements = { locale: "fi" };
 
 const token = (seed: string) => (seed + "x".repeat(43)).slice(0, 43);
 /** A session of the person `who`, a or b. */
@@ -90,38 +89,6 @@ afterEach(async () => {
   await clearSession();
   jest.restoreAllMocks();
   expect(routes.filter((route) => route !== "POST /consents")).toEqual([]);
-});
-
-describe("agreementsOf", () => {
-  it("names the versions this app carries of the terms and the privacy summary", () => {
-    expect(agreementsOf("en")).toEqual({ terms: TERMS, privacy: PRIVACY, locale: "en" });
-  });
-
-  it.each([
-    ["fi", "fi"],
-    ["sv", "sv"],
-    ["en", "en"],
-    // Stadi reads the Finnish texts.
-    ["fi-x-stadi", "fi"],
-    // The pseudo-locale reads the English texts, and so does anything unknown.
-    ["en-XA", "en"],
-    ["de", "en"],
-    ["", "en"],
-  ])("names the texts shown in %j as %s", (locale, shown) => {
-    expect(agreementsOf(locale).locale).toBe(shown);
-  });
-
-  it("names a wording this build carries no version of as empty, which the API refuses", () => {
-    jest.isolateModules(() => {
-      jest.doMock("@kuutti/i18n", () => ({
-        ...jest.requireActual("@kuutti/i18n"),
-        CONSENT_VERSIONS: {},
-      }));
-      const bare = require("./agreements") as typeof import("./agreements");
-      expect(bare.agreementsOf("fi")).toEqual({ terms: "", privacy: "", locale: "fi" });
-    });
-    jest.dontMock("@kuutti/i18n");
-  });
 });
 
 describe("the held answers", () => {
@@ -237,38 +204,14 @@ describe("agreedOnThisPhone", () => {
     expect(await agreedOnThisPhone()).toBe(false);
   });
 
-  it("is true once the current versions are remembered, as rememberAgreed writes them", async () => {
+  it("is true once an agreement is remembered, as rememberAgreed writes it", async () => {
     await rememberAgreed();
-    expect(JSON.parse(String(store.get(AGREED)))).toEqual({ terms: TERMS, privacy: PRIVACY });
     expect(await agreedOnThisPhone()).toBe(true);
   });
 
-  it("ignores what else the stored answer carries", async () => {
-    store.set(AGREED, JSON.stringify({ terms: TERMS, privacy: PRIVACY, other: "x" }));
+  it("is true on a phone where an app that still carried versions remembered them, whichever they were", async () => {
+    store.set(AGREED, JSON.stringify({ terms: "2026-09-draft-1", privacy: "2026-12-2" }));
     expect(await agreedOnThisPhone()).toBe(true);
-  });
-
-  it.each([
-    ["an older terms wording", JSON.stringify({ terms: "2025-01-draft-1", privacy: PRIVACY })],
-    ["an older privacy wording", JSON.stringify({ terms: TERMS, privacy: "2025-01-draft-1" })],
-    ["the terms alone", JSON.stringify({ terms: TERMS })],
-    ["the privacy summary alone", JSON.stringify({ privacy: PRIVACY })],
-    ["the two swapped for numbers", JSON.stringify({ terms: 1, privacy: 2 })],
-    ["an empty object", "{}"],
-    ["JSON null", "null"],
-    ["a number", "42"],
-    ["a string", JSON.stringify(TERMS)],
-    ["an array", JSON.stringify([TERMS, PRIVACY])],
-    ["text that is not JSON", "not json"],
-    ["an empty string", ""],
-  ])("is false for %s", async (_what, stored) => {
-    store.set(AGREED, stored);
-    expect(await agreedOnThisPhone()).toBe(false);
-  });
-
-  it("is false when the store cannot be read, as a preference never set", async () => {
-    (SecureStore.getItemAsync as jest.Mock).mockRejectedValueOnce(new Error("keychain locked"));
-    expect(await agreedOnThisPhone()).toBe(false);
   });
 });
 
@@ -277,14 +220,14 @@ describe("recordAgreements", () => {
     const posted = serve();
     await recordAgreements(answers);
     expect(posted).toEqual([
-      { kind: "terms", version: TERMS, locale: "sv" },
-      { kind: "privacy", version: PRIVACY, locale: "sv" },
+      { kind: "terms", locale: "sv" },
+      { kind: "privacy", locale: "sv" },
     ]);
     expect(await agreedOnThisPhone()).toBe(true);
   });
 
   it("skips the privacy summary and the memory when the terms are refused", async () => {
-    const posted = serve({ terms: () => refusal("consent_version_outdated", 409) });
+    const posted = serve({ terms: () => refusal("too_many_changes", 429) });
     await expect(recordAgreements(answers)).resolves.toBeUndefined();
     expect(posted.map((p) => p.kind)).toEqual(["terms"]);
     expect(store.has(AGREED)).toBe(false);
@@ -311,16 +254,16 @@ describe("giveAgreements", () => {
     const posted = serve();
     await giveAgreements(answers);
     expect(posted).toEqual([
-      { kind: "terms", version: TERMS, locale: "sv" },
-      { kind: "privacy", version: PRIVACY, locale: "sv" },
+      { kind: "terms", locale: "sv" },
+      { kind: "privacy", locale: "sv" },
     ]);
     expect(await agreedOnThisPhone()).toBe(true);
   });
 
   it("hands a refusal on to the step that asked, and remembers nothing", async () => {
-    const posted = serve({ privacy: () => refusal("consent_version_outdated", 409) });
+    const posted = serve({ privacy: () => refusal("too_many_changes", 429) });
     await expect(giveAgreements(answers)).rejects.toMatchObject({
-      code: "consent_version_outdated",
+      code: "too_many_changes",
     });
     expect(posted.map((p) => p.kind)).toEqual(["terms", "privacy"]);
     expect(store.has(AGREED)).toBe(false);

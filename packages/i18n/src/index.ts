@@ -27,6 +27,8 @@ export {
 } from "./instance.ts";
 export {
   LEGAL_PAGES,
+  LEGAL_VERSION,
+  LEGAL_VERSIONS_URL,
   type LegalTextKind,
   legalLinkPath,
   legalPageUrl,

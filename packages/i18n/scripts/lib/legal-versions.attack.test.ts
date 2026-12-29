@@ -12,7 +12,7 @@ import {
 // missing and that reads as agreement (.claude/rules/i18n.md, the bullet on
 // one version per kind; the header of legal-versions.ts).
 
-const APP = { special_category: "2026-10-draft-2", terms: "2026-09-draft-1" };
+const APP = { special_category: "2026-10-draft-2" };
 const FI = {
   "legal.special_category.title": "Arkaluonteiset tiedot",
   "legal.special_category.summary": "Arkaluonteiset vastaukset, kokonaan.",
@@ -25,10 +25,16 @@ const EN = {
 const TEXTS = { en: EN, fi: FI };
 const SITE: Published = {
   terms: {
-    version: "2026-09-draft-1",
+    version: "2026-12-1",
     hash: "65b7fa7d00ed9290",
     language: "en",
-    url: "https://kumpa.fi/legal/terms/#terms-2026-09-draft-1",
+    url: "https://kumpa.fi/legal/terms/#terms-2026-12-1",
+  },
+  privacy: {
+    version: "2026-12-1",
+    hash: "422ac16a1df3d859",
+    language: "en",
+    url: "https://kumpa.fi/legal/privacy/#privacy-2026-12-1",
   },
   special_category: {
     version: "2026-10-draft-2",
@@ -39,6 +45,7 @@ const SITE: Published = {
 };
 const sensitive = SITE.special_category as Published[string];
 const terms = SITE.terms as Published[string];
+const privacy = SITE.privacy as Published[string];
 
 const silent = (seen: string[]) => expect(seen).toEqual([]);
 const agreed = () => legalVersionProblems(APP, SITE, TEXTS);
@@ -47,7 +54,7 @@ const agreed = () => legalVersionProblems(APP, SITE, TEXTS);
 const PARTED: [string, () => string[]][] = [
   [
     "a kind the site names with a capital",
-    () => legalVersionProblems(APP, { terms, Special_category: sensitive }, TEXTS),
+    () => legalVersionProblems(APP, { terms, privacy, Special_category: sensitive }, TEXTS),
   ],
   [
     "an address that differs from the app's link by one slash",
@@ -109,7 +116,20 @@ const PARTED: [string, () => string[]][] = [
   ["an app with no legal text in any language", () => legalVersionProblems(APP, SITE, {})],
   [
     "a version the app carries with a space after it",
-    () => legalVersionProblems({ ...APP, terms: `${APP.terms} ` }, SITE, TEXTS),
+    () => legalVersionProblems({ special_category: `${APP.special_category} ` }, SITE, TEXTS),
+  ],
+  [
+    "a document whose terms are named with a capital",
+    () => legalVersionProblems(APP, { Terms: terms, privacy, special_category: sensitive }, TEXTS),
+  ],
+  [
+    "a privacy notice at another host",
+    () =>
+      legalVersionProblems(
+        APP,
+        { ...SITE, privacy: { ...privacy, url: privacy.url.replace("kumpa.fi", "kunpa.fi") } },
+        TEXTS,
+      ),
   ],
 ];
 

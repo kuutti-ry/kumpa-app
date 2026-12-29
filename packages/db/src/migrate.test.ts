@@ -133,6 +133,9 @@ describe("migrate", () => {
           // Version 1 of every key, the review hours' second (migration 0011) and the
           // Later list's (migration 0016).
           matching_config: Object.keys(MATCHING_CONFIG_V1).length + 2,
+          // The terms and the privacy notice in force on the day the website's versions
+          // came to count (migration 0027, ADR-010 §26).
+          legal_text: 2,
         });
       } finally {
         await pool.end();
@@ -1122,6 +1125,8 @@ describe("migrate", () => {
           "identity",
           "inactivity_mail",
           "invitation",
+          // The versions of the terms and the privacy notice read on the website (#911, ADR-010 §26).
+          "legal_text",
           "mail_suppression",
           "matching_config",
           "message",

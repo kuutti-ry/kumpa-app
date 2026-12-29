@@ -1,5 +1,6 @@
 import { realLocale } from "@kuutti/i18n";
 import { View } from "react-native";
+import { UpdateApp } from "@/components/UpdateApp";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
@@ -15,7 +16,8 @@ import { LegalTextLink } from "./LegalTextLink";
  * walk this long leaves the app in between, and a consent is not kept on a
  * phone for whoever picks it up next. After the bank the same card records
  * it with the account; a wording newer than this build's cannot be agreed to
- * here, and the card says so in the switch's place (`outdated`, ADR-010 §9).
+ * here, and the card says so in the switch's place, over the button that
+ * updates the app (`outdated`, ADR-010 §9, §26).
  */
 export function SensitiveConsent({
   checked,
@@ -43,7 +45,10 @@ export function SensitiveConsent({
         )}
         <LegalTextLink kind="special_category" />
         {outdated ? (
-          <Text accessibilityLiveRegion="polite">{t("onboarding.consents.outdatedApp")}</Text>
+          <>
+            <Text accessibilityLiveRegion="polite">{t("onboarding.consents.outdatedApp")}</Text>
+            <UpdateApp />
+          </>
         ) : (
           <View className="flex-row items-center justify-between gap-3">
             <Text variant="small" className="flex-1">

@@ -11,6 +11,7 @@ import { describe, expect } from "vitest";
 import { createApp } from "../app.ts";
 import { invitationCountJob } from "../jobs/invitation-count.ts";
 import type { Mailer, MailMessage } from "../lib/mail.ts";
+import { SPECIAL_CATEGORY_CONSENT_VERSION } from "../profile/index.ts";
 import { signedInAccount, signInAs } from "../test/account.ts";
 import { errorCode } from "../test/answers.ts";
 import { CHALLENGE, VERIFIER } from "../test/attempt.ts";
@@ -20,7 +21,6 @@ import { HOME, people } from "../test/people.ts";
 import { pidOf, type Watched, waitsFor, watched, withTwoConnections } from "../test/races.ts";
 import { deriveArtificialIdentity, registerArtificial } from "./artificial.ts";
 import type { BrokerIdentity, IdentityBroker } from "./broker.ts";
-import { CURRENT_CONSENT_VERSIONS } from "./consent-versions.ts";
 import { type ErasureSummary, eraseAccount } from "./erasure.ts";
 import { deriveIdentity, hmacKeyFromHex } from "./hetu.ts";
 import { startLogin } from "./login.ts";
@@ -238,7 +238,7 @@ describe("an erasure that commits between the session guard and the handler", ()
   }) => {
     const special = {
       kind: "special_category",
-      version: CURRENT_CONSENT_VERSIONS.special_category,
+      version: SPECIAL_CATEGORY_CONSENT_VERSION,
       locale: "fi",
     };
     const calls: Array<Call & { given?: boolean }> = [

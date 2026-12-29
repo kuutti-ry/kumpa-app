@@ -1,6 +1,6 @@
 import type { Queryable } from "@kuutti/db";
-import { CONSENT_VERSIONS } from "@kuutti/i18n";
 import type { ProfileFields } from "@kuutti/schema";
+import { versionsInForce } from "../identity/index.ts";
 
 /**
  * Kept places of the list at known distances (ADR-061): `HOME`, Kallio, and from
@@ -51,13 +51,14 @@ let batch = 0;
 
 /** The three consents, in their current wording, for accounts that may hold some of them already. */
 export async function consentsOf(db: Queryable, ids: readonly string[]): Promise<void> {
+  const { terms, privacy, special_category } = await versionsInForce(db);
   await db.query(
     `INSERT INTO consent (account_id, kind, version, locale_shown)
      SELECT id, k.kind::consent_kind, k.version, 'fi'
      FROM unnest($1::uuid[]) AS id,
           (VALUES ('terms', $2), ('privacy', $3), ('special_category', $4)) AS k(kind, version)
      ON CONFLICT DO NOTHING`,
-    [ids, CONSENT_VERSIONS.terms, CONSENT_VERSIONS.privacy, CONSENT_VERSIONS.special_category],
+    [ids, terms, privacy, special_category],
   );
 }
 

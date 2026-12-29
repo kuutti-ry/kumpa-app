@@ -116,10 +116,11 @@ const { __store: store } = jest.requireMock("expo-secure-store") as {
   __store: Map<string, string>;
 };
 const AGREED = "kuutti.preference.agreedVersions";
-const TERMS = String(CONSENT_VERSIONS.terms);
-const PRIVACY = String(CONSENT_VERSIONS.privacy);
+/** The website's versions as the API holds them: the app carries none of the terms and the privacy notice (#911). */
+const TERMS = "2026-12-1";
+const PRIVACY = "2026-12-3";
 /** This phone recorded the wordings it carries after an earlier bank login (#418): straight to the bank. */
-const remember = () => store.set(AGREED, JSON.stringify({ terms: TERMS, privacy: PRIVACY }));
+const remember = () => store.set(AGREED, "true");
 
 beforeEach(async () => {
   globalThis.fetch = fetchMock as unknown as typeof fetch;
@@ -1193,7 +1194,7 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
 
     await fireEvent.press(screen.getByRole("button", { name: AGREE }));
     expect(await screen.findByRole("heading", { name: "Identification" })).toBeTruthy();
-    expect(heldAgreements()).toEqual({ terms: TERMS, privacy: PRIVACY, locale: "en" });
+    expect(heldAgreements()).toEqual({ locale: "en" });
     const found = pressables(screen.toJSON() as HostNode);
     expect(found.map(nameOf)).toEqual(["Back", LOCK, "Sign in with your bank"]);
     expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
@@ -1219,13 +1220,13 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
     }
   });
 
-  it("shows the bank button once the phone answers that it agreed to the current wordings", async () => {
+  it("shows the bank button once the phone answers that it agreed before", async () => {
     const read = holdTheRead();
     try {
       await renderWithTheme(<SignInScreen />);
       await fireEvent.press(await screen.findByRole("button", { name: HAVE_ACCOUNT }));
       expect(screen.queryByRole("button", { name: "Sign in with your bank" })).toBeNull();
-      await read.answer(JSON.stringify({ terms: TERMS, privacy: PRIVACY }));
+      await read.answer("true");
       expect(await screen.findByRole("button", { name: "Sign in with your bank" })).toBeTruthy();
       expect(screen.queryByText(TERMS_TITLE)).toBeNull();
     } finally {
@@ -1247,7 +1248,7 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
     }
   });
 
-  it("A phone that recorded the current wordings goes straight to the bank", async () => {
+  it("A phone that has recorded an agreement goes straight to the bank", async () => {
     remember();
     const { calls, order } = serve();
     await markLoginStarted(VERIFIER);
@@ -1261,15 +1262,15 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
     expect(posted(calls)).toEqual([]);
   });
 
-  it("sees the screens before the bank again on a phone that recorded an older wording", async () => {
+  it("goes straight to the bank on a phone that recorded an older text: a new one is asked after it (#911)", async () => {
     store.set(AGREED, JSON.stringify({ terms: "2025-01-draft-1", privacy: PRIVACY }));
     await atTheBank(<SignInScreen />);
-    expect(await screen.findByRole("heading", { name: TERMS_TITLE })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Sign in with your bank" })).toBeNull();
+    expect(await screen.findByRole("button", { name: "Sign in with your bank" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: TERMS_TITLE })).toBeNull();
   });
 
   it("goes straight to the bank with the answers held from this run, without asking the phone", async () => {
-    holdAgreements({ terms: TERMS, privacy: PRIVACY, locale: "en" });
+    holdAgreements({ locale: "en" });
     await atTheBank(<SignInScreen />);
     expect(screen.getByRole("button", { name: "Sign in with your bank" })).toBeTruthy();
     expect(
@@ -1287,20 +1288,17 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
     expect(order).toEqual(["exchange", "consent terms", "consent privacy", "replace /"]);
     // Bound to the account the exchange made, in the language the texts were shown in.
     expect(posted(calls)).toEqual(
-      [
-        ["terms", TERMS],
-        ["privacy", PRIVACY],
-      ].map(([kind, version]) => ({
+      // With no version: which text is in force is the API's to say (#911).
+      ["terms", "privacy"].map((kind) => ({
         path: "/consents",
         kind,
-        version,
         locale: "en",
         auth: `Bearer ${tokens.accessToken}`,
       })),
     );
     expect(currentSession()?.sessionId).toBe(tokens.sessionId);
     // This phone has them now, and the answers are spent.
-    expect(JSON.parse(String(store.get(AGREED)))).toEqual({ terms: TERMS, privacy: PRIVACY });
+    expect(store.get(AGREED)).toBe("true");
     expect(heldAgreements()).toBeNull();
   });
 

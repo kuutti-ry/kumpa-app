@@ -59,12 +59,11 @@ import {
   removePopulation,
   writePopulation,
 } from "@kuutti/db/demo";
-import { CURRENT_CONSENT_VERSIONS } from "../src/identity/index.ts";
+import { versionsInForce } from "../src/identity/index.ts";
 import { takeSnapshot } from "../src/jobs/pond-counter.ts";
 import { type Config, loadConfig, parseConfig } from "../src/lib/config.ts";
 import { createLogger } from "../src/lib/logger.ts";
 import { createMediaDeps, deleteOrphanedObjects, type MediaDeps } from "../src/media/index.ts";
-import { SPECIAL_CATEGORY_CONSENT_VERSION } from "../src/profile/index.ts";
 import { DemoError, whyNotTheLocalStore } from "./demo/bank.ts";
 import { peopleToWrite } from "./demo/homes.ts";
 import { loadAssets, uploadFaces } from "./demo/photos.ts";
@@ -197,10 +196,7 @@ try {
     console.log(JSON.stringify({ msg: "demo population removed", env, ...result }));
   } else {
     const { drawn, people } = peopleToWrite({ size, seed, photos });
-    const result = await writePopulation(pool, people, {
-      ...CURRENT_CONSENT_VERSIONS,
-      special_category: SPECIAL_CATEGORY_CONSENT_VERSION,
-    });
+    const result = await writePopulation(pool, people, await versionsInForce(pool));
     const bar = barOf(people);
     console.log(JSON.stringify({ msg: "demo population", env, size, seed, ...result, bar }));
     if (assets && store) {

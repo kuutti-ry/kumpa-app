@@ -132,11 +132,20 @@ const CONSENT_LOCALES = ["fi", "sv", "en"] as const;
 export const ConsentRequest = z
   .object({
     kind: ConsentKind,
-    /** The consent_version of the wording the person read; one that no longer counts is refused (ADR-010 §25). */
-    version: z.string().min(1).max(40),
+    /**
+     * The consent_version of the wording the app showed, for the sensitive
+     * answers alone. The terms and the privacy notice are read on the website,
+     * and the API names the version it has read there (ADR-010 §26); an app
+     * from before 29/12/2026 still sends one, which is passed over.
+     */
+    version: z.string().min(1).max(40).optional(),
     locale: z.enum(CONSENT_LOCALES),
   })
   .strict()
+  .refine(({ kind, version }) => kind !== "special_category" || version !== undefined, {
+    path: ["version"],
+    message: "the version of the wording that was shown",
+  })
   .meta({ id: "ConsentRequest" });
 export type ConsentRequest = z.infer<typeof ConsentRequest>;
 
@@ -160,7 +169,7 @@ export const ConsentVersions = z
   .meta({
     id: "ConsentVersions",
     description:
-      "The consent_version per kind: of the current wording, or in an onboarding status of an earlier one that still counts and that the person agreed to (ADR-010 §25).",
+      "The version in force per kind: of the terms and the privacy notice as the website publishes them, of the sensitive answers' consent as this API was built with it (ADR-010 §26).",
   });
 export type ConsentVersions = z.infer<typeof ConsentVersions>;
 
@@ -225,7 +234,7 @@ export const OnboardingStatus = z
     home: HomeSummary.nullable(),
     preferences: PreferencesResponse,
     consents: z.object({
-      /** The version accepted, when it counts (ADR-010 §25); any other consent reads as null. */
+      /** The version agreed to, when it is the one in force; any other reads as null (ADR-010 §26). */
       terms: z.string().max(40).nullable(),
       privacy: z.string().max(40).nullable(),
       /** The special-category consent given with the seek answer (ADR-019 §4), when its version is the current one. */

@@ -72,8 +72,8 @@ const json = (body: unknown, status = 200) =>
 const consentsAnswer = {
   consents: [],
   currentVersions: {
-    terms: CONSENT_VERSIONS.terms,
-    privacy: CONSENT_VERSIONS.privacy,
+    terms: "2026-12-1",
+    privacy: "2026-12-3",
     special_category: "2099-01-newer-than-this-app",
   },
 };

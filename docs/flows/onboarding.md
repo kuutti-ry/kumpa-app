@@ -187,9 +187,10 @@ flowchart TB
 ```mermaid
 flowchart TB
   accTitle: Onboarding, part 3: after the bank, arriving, the terms, Identity verified and a friend's code
-  accDescr: After the bank login has saved what the phone held, home asks the API which steps are open. With none, home opens. Otherwise onboarding opens. The terms and the privacy notice are asked again when their acceptance is missing. On a first walk the app says that the identity is verified and offers a friend's invitation code once, while the API says a code may still be used. Then part 4.
+  accDescr: After the bank login has saved what the phone held, home asks the API which steps are open. With none, home opens. Otherwise onboarding opens. The terms and the privacy notice are asked again when their acceptance is missing or a newer version is out, and whoever does not agree can log out, take their data or delete the account. On a first walk the app says that the identity is verified and offers a friend's invitation code once, while the API says a code may still be used. Then part 4.
   subgraph person["The person"]
     s40(["Has just signed in with their bank, or opens home with a step open"])
+    s47{"Agrees?"}
     s50["Chooses Agree and continue"]
     s54["Chooses Continue"]
     s58["Types a code and chooses Use the code, or Skip"]
@@ -199,10 +200,9 @@ flowchart TB
     s43{"Anything open?"}
     s44(["Home: see People on Kumpa"])
     s45["Opens onboarding at the first thing open"]
-    s46{"Terms or privacy notice missing in a version that counts?"}
-    s47{"Carries the newest versions?"}
-    s48(["Update the app to continue"])
-    s49["The welcome step: Accept terms of use"]
+    s46{"Terms or privacy notice still to be agreed to?"}
+    s49["The welcome step: Accept terms of use, and what changed for whoever agreed before"]
+    s48["Other options: log out, a copy of the data, delete the account"]
     s52{"A first walk?"}
     s53["Identity verified"]
     s56{"May still use a code?"}
@@ -211,7 +211,7 @@ flowchart TB
   end
   subgraph api["The API"]
     s42["Lists the open steps, and turns the account active once it has what matching needs"]
-    s51["Records both acceptances; the answers that waited for them are saved"]
+    s51["Records both for the versions the website has; the answers that waited for them are saved"]
     s55["Answers whether a friend's code may still be used, and what it earns"]
   end
   s40 --> s41
@@ -220,11 +220,12 @@ flowchart TB
   s43 -->|"no"| s44
   s43 -->|"yes"| s45
   s45 --> s46
-  s46 -->|"yes"| s47
+  s46 -->|"yes"| s49
   s46 -->|"no"| s52
-  s47 -->|"no"| s48
-  s47 -->|"yes"| s49
-  s49 --> s50
+  s49 --> s47
+  s47 -->|"agrees"| s50
+  s47 -->|"does not"| s48
+  s48 -->|"Back"| s49
   s50 --> s51
   s51 --> s52
   s52 -->|"yes"| s53
@@ -240,22 +241,22 @@ flowchart TB
 
 ### Steps
 
-40. The person has just signed in with their bank, which saved what they answered before it (see [Signing in](sign-in.md), step 17), or home has come to the front while a step of onboarding is open: a wording of the terms, the privacy notice or the sensitive-answers consent changed, the person turned off "Store my sensitive answers" in Settings, which takes whom they seek with it, or the place kept as their home is one the list of places no longer knows. The profile's What you seek sends a person back here the same way when whom they seek is missing.
+40. The person has just signed in with their bank, which saved what they answered before it (see [Signing in](sign-in.md), step 17), or home has come to the front while a step of onboarding is open: a new version of the terms or the privacy notice came out on the website, the wording of the sensitive-answers consent changed, the person turned off "Store my sensitive answers" in Settings, which takes whom they seek with it, or the place kept as their home is one the list of places no longer knows. The profile's What you seek sends a person back here the same way when whom they seek is missing.
 41. Home asks the API where onboarding stands, every time it comes to the front. Until the answer is there it says "Loading…" and shows nothing that needs a finished account; an answer it cannot read keeps it closed, says why, and offers Try again.
-42. The API lists the steps still open, in the order the app asks them, and the person's age from the bank's year and month of birth. On the first read that finds them all, for a newcomer this one, it turns the account active: the gender, whom one seeks with its consent, the age window, the home, and the terms and the privacy notice in a version that counts. Nothing on the screen changes for it, and home still sends the person back while anything is open; matching opens for a person only once nothing is open, their photos are approved and an admin has opened it: see [People on Kumpa](people-on-kuutti.md).
+42. The API lists the steps still open, in the order the app asks them, and the person's age from the bank's year and month of birth. On the first read that finds them all, for a newcomer this one, it turns the account active: the gender, whom one seeks with its consent, the age window, the home, and the terms and the privacy notice in force. Nothing on the screen changes for it, and home still sends the person back while anything is open; matching opens for a person only once nothing is open, their photos are approved and an admin has opened it: see [People on Kumpa](people-on-kuutti.md).
 43. Nothing open: 44. Something open: 45. A new account always has something open: its photos at least, which go up in part 4.
 44. Home: see [People on Kumpa](people-on-kuutti.md).
 45. The app opens onboarding at the first thing open, each screen under its question as its one heading, and nothing after the bank numbered. After every answer it asks the API again and shows what is next; a step already answered is passed over, so a walk left midway goes on where it stopped (step 81). A step the API does not take says why in its own words where it has them, else "Something did not load. Try again." Nothing under onboarding is a screen to go back to.
-46. The terms or the privacy notice missing: 47. Otherwise: 52. The version before of either text is enough until `earlier_consent_days` have gone by since the new one came, where the API lists it; the sensitive answers have no such days.
-47. Does this app carry the newest version of both texts? No: 48, though the API would take the version before while it counts. Yes: 49.
-48. "This text has a newer version than the one built into this app. Update the app to continue." There is no button: nothing goes further until the app is updated (#911).
-49. The welcome step, the fallback for the acceptance normally given before the bank: the screen of [Signing in](sign-in.md) step 6, "Accept terms of use" with the terms in one line, that accounts which break them may be removed, "Read the Terms of Use" and "Read the Privacy Notice" as links to the full texts at the versions the app carries, and over Agree and continue what it accepts, without the line about keeping the answers. It comes when a wording changed since the person accepted it, when a second person signs in on a phone that remembered the first one's acceptance, or when the acceptances given before the bank did not land.
+46. The terms or the privacy notice not agreed to in the version in force, the last one the API read from the website, which it does every five minutes: 49. Otherwise: 52.
+47. Does the person agree? Yes: 50. No: 48.
+48. "Other options", a link under the button, opens a screen with "Log out", "Download my data" and "Delete my account", each as Settings has it, since Settings stands behind this step (#911). "Back", and Android's back button, lead to 49.
+49. The welcome step, the fallback for the acceptance normally given before the bank: the screen of [Signing in](sign-in.md) step 6, "Accept terms of use" with the terms in one line, that accounts which break them may be removed, "Read the Terms of Use" and "Read the Privacy Notice" as links to the newest texts on the website, and over Agree and continue what it accepts, without the line about keeping the answers. Whoever had agreed before reads first which text changed: "We’ve updated our Terms of Use. Please read the new version and agree to continue." It comes when a new version came out since the person agreed, when a second person signs in on a phone that remembered the first one's acceptance, or when the acceptances given before the bank did not land.
 50. The person chooses "Agree and continue".
-51. The API records the terms and the privacy notice for the versions the app showed, in the language they were shown in; a consent it has already is recorded once, and an earlier version writes nothing over a newer one. The phone remembers the versions, so its next sign-in skips the terms before the bank. Answers from the phone that waited for the acceptances are saved now, as the bank login would have saved them.
+51. The API records the terms and the privacy notice, each with the version in force, which it names itself, and the language they were shown in; a consent it has already is recorded once, and the records of earlier versions stay. The phone remembers that somebody agreed on it, so its next sign-in skips the terms before the bank. Whoever was asked nothing but this goes home, with no "Profile ready!". Answers from the phone that waited for the acceptances are saved now, as the bank login would have saved them.
 52. Is this a first walk: did this sign-in bring answers from the phone, or has nobody ever answered the ages on this account? Yes: 53. No, an account coming back to a step that opened again: part 4, from step 60.
 53. "Identity verified": "You’re confirmed as an adult. At least age-wise.", and "Your answers are saved." when the phone's answers all landed; "Bank ID checked" and "Age 18 or older", each with a tick; "Your age is always on your card". Said once: an app closed here does not say it again.
 54. The person chooses "Continue".
-55. On a first walk the API answers whether this person may still use a friend's invitation code: only while their profile is not complete, they never had an account deleted, they have used no code, and they have agreed to the terms and the privacy notice in versions that count. It also answers what a code earns, which `invitation_reward` sets.
+55. On a first walk the API answers whether this person may still use a friend's invitation code: only while their profile is not complete, they never had an account deleted, they have used no code, and they have agreed to the terms and the privacy notice in force. It also answers what a code earns, which `invitation_reward` sets.
 56. Yes: 57. No, or the answer could not be read: 59, and Settings offers the code later while it may still be used.
 57. "Did a friend invite you?" While `invitation_reward` gives the person typing a code a flower, a line says what the code earns them, and their friend when the friend earns too, once their profile is complete. Under it the field "Invitation code", showing the code's shape while it is empty, "Use the code" and "Skip". A code that came to the phone by a friend's link, or on an Android phone with the install, is already in the field, unless the person typed first ([Inviting a friend](invitations.md), steps 21 and 25).
 58. The person types the code, or leaves the one already in the field, and chooses "Use the code": a code that works says "Invitation code accepted." with "Continue", and one that does not is said in words. Or they choose "Skip". Either way the code is done with for this walk: see [Inviting a friend](invitations.md).
@@ -266,7 +267,7 @@ flowchart TB
 ```mermaid
 flowchart TB
   accTitle: Onboarding, part 4: after the bank, the photos going up, anything still open, and Profile ready
-  accDescr: The photos picked before the bank are uploaded through the API in the order they were put in, each with its caption, behind whatever the person reads. A photo the API did not take is offered again. Any question the save did not land is asked again and stored at once. The photos screen stands until two photos count, and the questions until three are answered. A walk that showed something ends on Profile ready, then home.
+  accDescr: The photos picked before the bank are uploaded through the API in the order they were put in, each with its caption, behind whatever the person reads. A photo the API did not take is offered again. Any question the save did not land is asked again and stored at once. The photos screen stands until two photos count, and the questions until three are answered. A walk that asked something besides the terms ends on Profile ready, then home.
   subgraph person["The person"]
     s64["Chooses Try again, or Continue"]
     s67["Answers and chooses Continue"]
@@ -285,7 +286,7 @@ flowchart TB
     s70["The photos screen: Two photos of you"]
     s73{"Three questions answered?"}
     s74["Questions: a few of the whole list at a time"]
-    s76{"Did this walk show something?"}
+    s76{"Did this walk ask something besides the terms?"}
     s77["Profile ready!"]
     s79(["Home: see People on Kumpa"])
     s81(["Opened again: the first thing still open"])
@@ -331,7 +332,7 @@ flowchart TB
 63. "Saving your photos": while they go, "Photo 2 of 4", said as it changes. When some did not go up, "One photo couldn’t be saved." or how many, with "Try again" and "Continue".
 64. "Try again" sends those once more: 60. "Continue" removes their files and goes on: 65, and the photos screen asks for what is missing (step 69).
 65. Is one of the questions of part 1 still open? One is when a save failed or the API refused one, the person signed in with no answers on the phone, a wording of the sensitive-answers consent changed, the consent was withdrawn, or the home's place is one the list no longer knows. The name, the gender, the height, the home, the education level, the languages, whom one seeks, the ages or what one is here for, in that order: 66. None: 69.
-66. Onboarding asks it in part 1's words, under its question and with no step number. After a non-binary gender the label is offered once. On whom one seeks the switch stays on once turned on; when the app carries an older wording of the consent than the API, the card says "This text has a newer version than the one built into this app. Update the app to continue." in place of the switch, and the step cannot be passed; after a new wording, the choice starts from the answer stored before. The ages start a few years either side of the person's own age, which the bank has now given, inside the bounds, and are asked only while no window is stored. The home is asked with what the card shows of it, as in step 11, and one "Continue" stores both. A phone with an older postal list can still offer a code the API no longer has: "We can't find that code. Choose the nearest area from the list.", and nothing is kept.
+66. Onboarding asks it in part 1's words, under its question and with no step number. After a non-binary gender the label is offered once. On whom one seeks the switch stays on once turned on; when the app carries an older wording of the consent than the API, the card says "This text has a newer version than the one built into this app. Update the app to continue." and "Update the app" in place of the switch, the step cannot be passed, and "Other options" (step 48) stands under it; after a new wording, the choice starts from the answer stored before. The ages start a few years either side of the person's own age, which the bank has now given, inside the bounds, and are asked only while no window is stored. The home is asked with what the card shows of it, as in step 11, and one "Continue" stores both. A phone with an older postal list can still offer a code the API no longer has: "We can't find that code. Choose the nearest area from the list.", and nothing is kept.
 67. The person answers as before the bank and chooses "Continue", which stores the answer at once.
 68. The name, the height, the education, the languages, what one is here for and the answered questions are saved on the profile; the gender is stored as declared, nothing from the bank informing it, and onboarding asks it only while none is stored, so the wait of `change_cadence_days` between two changes of gender never applies here (a later change is the profile's: see [Profile](profile.md)). The API records the sensitive-answers consent as soon as its switch is turned on, and stores whom the person seeks, a filter that holds both ways, only while the consent of the current wording stands, read under the same lock a withdrawal takes: without it, "This field needs your explicit consent first.", nothing is stored, and the switch can be turned on again. The age window is a filter that holds both ways. For the home the API keeps a place of at least `home_min_inhabitants` people: the postal area if it has that many, else its municipality, else the nearest municipality that has them; the digits of an area too small to keep are looked up and gone. Whether the card shows the area is stored with it. Then 65.
 69. Does the person have two photos the check has not refused? One waiting for the check or for a moderator counts, a refused one does not, nor does one the person hides. Yes: 73. No: 70.
@@ -341,7 +342,7 @@ flowchart TB
 73. Has the person answered three questions? Yes: 76. No, as when the save could not land them, or the profile is from before they were asked: 74.
 74. "Questions", in step 30's words and with the same few at a time, under its question and with no number.
 75. The person answers three to six and chooses "Continue", which opens at three: 68.
-76. Nothing is open now. Did this walk show something? Yes: 77. No, the person came here with nothing missing: 79.
+76. Nothing is open now. Did this walk ask something besides the terms and the privacy notice? Yes: 77. No, the person came here with nothing missing, or only agreed to a new version: 79.
 77. "Profile ready!", "Nicely done. That was the hard part.", the person's own first photo in a circle, and "Continue", the one way on. It promises nothing about who will see the profile or when, which home's matching card says. With reduce motion on it stands as it ends.
 78. The person chooses "Continue".
 79. Home, with nothing between: see [People on Kumpa](people-on-kuutti.md). The questions that can wait and the rest of the profile are in the profile: see [Profile](profile.md).
@@ -401,4 +402,5 @@ flowchart TB
 - 2026-12-28 (#898, #900): photos picked before the bank stay on the phone until they are up, though onboarding opens before the sign-in is through; and on Android too the answers held before the bank are in no backup of the phone.
 - 2026-12-29 (the designers' "Let them hear you"): "Photos and words" has a fourth screen, a question answered aloud, between the questions and the few words, for whoever took the offer.
 - 2026-12-29 (#911): when the terms or the privacy notice change, the version before counts for up to thirty days more, so an app that cannot be updated yet is not stopped at "Update the app to continue".
+- 2026-12-29 (#911): the terms and the privacy notice are the newest on the website whatever the app's age, so a new version asks everybody to agree once and nobody to update; whoever does not agree can log out, take their data or delete the account from there; and agreeing again leads home without "Profile ready!".
 - 2026-12-29 (#861): the smoking question says that people who filter by smoking may not see whoever skips it.
