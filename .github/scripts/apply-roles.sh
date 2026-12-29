@@ -235,7 +235,8 @@ boundary-staging|refuse|cloudfront-keyvaluestore:GetKey|$cf:key-value-store/0|
 boundary-staging|refuse|dynamodb:Scan dynamodb:GetItem|arn:aws:dynamodb:$here:table/kuutti-prod-launch-waitlist|
 boundary-staging|refuse|lambda:InvokeFunction|arn:aws:lambda:$here:function:kuutti-prod-launch-waitlist|
 boundary-staging|refuse|route53:ChangeResourceRecordSets|$zone|$names=api.kumpa.fi,
-boundary-staging|refuse|transcribe:StartTranscriptionJob transcribe:GetTranscriptionJob transcribe:ListTranscriptionJobs|*|
+boundary-staging|refuse|transcribe:StartStreamTranscriptionWebSocket transcribe:StartMedicalStreamTranscription transcribe:StartCallAnalyticsStreamTranscription transcribe:StartTranscriptionJob transcribe:ListTranscriptionJobs|*|
+boundary-staging|refuse|transcribe:GetTranscriptionJob transcribe:DeleteTranscriptionJob|arn:aws:transcribe:$here:transcription-job/0|
 boundary-staging|refuse|iam:CreateUser iam:CreateAccessKey|arn:aws:iam::$account:user/x|
 TABLE
 
