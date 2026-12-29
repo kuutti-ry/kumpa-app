@@ -210,7 +210,7 @@ const Env = z.object({
   // The reviewers' password (#560, ADR-081): what a store's reviewer types at
   // the lock of the app's signed-out screens, from the SecureString
   // /kuutti/<env>/review-password, written by hand and never a resource
-  // (ADR-001). Two values separated by a space while one replaces the other.
+  // (ADR-001). Two values separated by a space, one for each store (ADR-081 §3).
   // Unset, this environment has no such way in and the route answers 404.
   REVIEW_PASSWORD: z.string().trim().optional(),
   SSM_PARAMETER_PREFIX: z.string().min(1).optional(),

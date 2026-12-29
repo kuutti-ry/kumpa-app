@@ -61,19 +61,19 @@ What the checks of 2026-11-18 and 2026-12-09 found, and the forms must keep true
 
 ## The production build: the lock (ADR-081)
 
-A production build talks to production, where no reviewer can sign in. On its two sign-in screens a lock in the top right corner, named "For app reviewers", takes the review password and turns that one phone to staging; the app starts again, says "Test environment" on the sign-in screens, and from there the steps, the two people and everything else here hold as they are. None of it is in force yet: it waits on the four things of ADR-081 §9.
+A production build talks to production, where no reviewer can sign in. On its two sign-in screens a lock in the top right corner, named "For app reviewers", takes the store's review password and turns that one phone to staging; the app starts again, says "Test environment" on the sign-in screens, and from there the steps, the two people and everything else here hold as they are. For Google it is in force since 2026-12-29: both environments hold the passwords, the production builds name the test environment, and Sign in details name the lock. Apple's notes still describe the staging build, and change when a production build goes to App Review.
 
 Before the first production build is sent, besides Before sending:
 
-1. **Both environments hold the password, and both APIs know the lock**: the check of `docs/runbooks/rotation.md` (18) answers `403` on each. A `404` means that no password is held there, that the API was not redeployed since, or that it is older than the lock.
+1. **Both environments hold the passwords, and both APIs know the lock**: the check of `docs/runbooks/rotation.md` (18) answers `403` on each. A `404` means that no password is held there, that the API was not redeployed since, or that it is older than the lock.
 2. **The build names the test environment.** On the store's own build, signed out, the lock is in the corner of the first screen. No lock means that the build's EAS environment has no `EXPO_PUBLIC_REVIEW_API_URL`, or one that is no https address (`apps/mobile/README.md`, API URLs).
 3. **The walk, on the store's own build**, with the notes in hand and nothing else: the lock, the password, the app starts again and says where it is; then the steps above as Sanna; then sign out, "Leave the test environment", and the lock is back.
 
-What the notes add in front of the steps. The lock is named, with where it is and what it does (Apple's guideline 2.5.19); the password goes into the store's form and nowhere else (`docs/runbooks/rotation.md`, 18):
+What the notes add in front of the steps. The lock is named, with where it is and what it does (Apple's guideline 2.5.19); each store's own password goes into that store's form and nowhere else (`docs/runbooks/rotation.md`, 18):
 
 > Kumpa signs people in only through Finnish banks, which a reviewer does not have. On the first screen, tap the lock in the top right corner ("For app reviewers") and enter the review password. The app restarts in our test environment and says so on its sign-in screens; every person there is invented. To return to the real service, sign out and tap "Leave the test environment".
 
-Google's entries hold 500 characters each, so the same in fewer words. The wording and the place of the password in each form are the maintainer's.
+Google's entries hold 500 characters each, so the same in fewer words. The password stands in their text, in quotation marks, and the form's own Password field stays empty: the bank asks for none (the maintainer, 2026-12-29). Its place in Apple's notes is the maintainer's.
 
 - **Apple may read the lock as a demo mode** (guideline 2.1(a)), which wants its approval before a submission. Asking is the maintainer's (#560).
 - **Production's JavaScript meets staging's API.** A reviewer's phone runs the tag's JavaScript against `main`'s API (ADR-081, Consequences). A merge that removes, renames or retypes what the production build reads, or adds a value to an enum it reads, breaks the review while staging's own build, updated with the merge, still works. So the walk of step 3 is on the production build, before sending and again after any change of a contract on `main` while a review runs.
@@ -105,3 +105,4 @@ A refusal comes to the Account Holder by mail and shows in App Store Connect (Ap
 - **2026-11-18.** The first submissions of Kumpa. Google approved the closed test the same day; nobody of the team watched its reviewers sign in. Apple's version 0.127.0 (build 4) went in that afternoon. The walk of step 4 by a stranger, on each store's build, has not been done yet (#560).
 - **2026-12-09.** Google's second review: the closed test's release 3 (version code 3, `main` at #797), the listing's eight screenshots, three of them labelled as made with AI, and Sign in details reworded to the steps above. Sent in the morning and approved the same morning; they wait for the maintainer's publishing. Nobody of the team has opened release 3 from Play yet.
 - **2026-12-23.** The lock for a production build is built (#560, ADR-081), and on Android the bank's page opens inside the app (ADR-080, amended). No environment holds a review password and no build names the test environment yet, so the reviewed build is still the staging build.
+- **2026-12-29.** The first production build goes to Google's review: version code 9 (0.163.0) on the closed test, with the lock and Google's password in both entries of Sign in details and voice recordings in the Data safety answers. Both APIs take the two stores' passwords and refuse a wrong one. The walk of the lock on the store's own build has not been done. iPhone build 14, from the same commit, is on TestFlight for the team and not with App Review.

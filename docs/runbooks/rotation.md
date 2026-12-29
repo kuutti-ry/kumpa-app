@@ -373,38 +373,30 @@ Then redeploy. Should SSM take the value and the store refuse it, do not run it 
 
 **If it leaked:** anyone holding it can forge a viewer address through a CloudFront distribution of their own. Rotate at once. In `traefik` mode the value proves nothing to the limiter, so a leak has no effect where that mode holds, production before its cutover among them.
 
-## 18. The reviewers' password (ADR-081)
+## 18. The reviewers' passwords (ADR-081)
 
-What a store's reviewer types behind the lock of the sign-in screens. Each environment's API compares it with its own `/kuutti/<env>/review-password`: a production build asks production's, a staging build staging's. It signs nobody in and guards no data (ADR-081 §3), so it has no offline copy: a lost one is replaced. Besides the parameter store it is in the stores' own forms, where a reviewer reads it, and nowhere else: never in the repository, an issue, a pull request or a chat.
+What a store's reviewer types behind the lock of the sign-in screens. Each environment's API compares it with its own `/kuutti/<env>/review-password`: a production build asks production's, a staging build staging's. It signs nobody in and guards no data (ADR-081 §3), so it has no offline copy: a lost one is replaced. Besides the parameter store each is in its own store's form, where a reviewer reads it, and nowhere else: never in the repository, an issue, a pull request or a chat.
 
-**Its form.** At least 32 characters and no space, since the API keeps two values apart by one; never `env.example`'s placeholder, with which a deployed API refuses to start. The command below makes six groups of five characters joined by hyphens, which can be typed from a form. The same value goes to both environments, so that the one password of the notes opens the lock on a staging build too.
+**Its form.** Two values separated by a space, one for each store: Apple's first, Google's last (ADR-081 §3; the maintainer, 2026-12-29). Each has at least 32 characters and no space of its own, and neither is `env.example`'s placeholder, with which a deployed API refuses to start. Both environments hold the same two, so that a store's password opens the lock on a staging build too. A reviewer types it from a form, so it is one that is easy to read off; the command below makes six groups of five characters.
 
-**The first time.** One command makes the value and writes it to both environments; it prints two version numbers and never the value:
+**To put one into a store's form.** Signed in as `kuutti-admin` (Before any rotation), on the laptop and never in a Session Manager session, this copies Google's and shows nothing; `$1` in place of `$NF` copies Apple's:
 
 ```sh
-V=$(openssl rand -hex 15 | sed 's/.\{5\}/&-/g; s/-$//') && for env in staging prod; do aws ssm put-parameter --name /kuutti/$env/review-password --type SecureString --value "$V" --query Version; done; unset V
+aws ssm get-parameter --name /kuutti/prod/review-password --with-decryption --query Parameter.Value --output text | awk '{printf "%s", $NF}' | pbcopy
 ```
 
-Then redeploy both APIs (Restart, above). For the stores' forms, read it in a terminal on the laptop, never in a Session Manager session, and clear the screen afterwards: `aws ssm get-parameter --name /kuutti/prod/review-password --with-decryption --query Parameter.Value --output text`.
-
-**Steps, to replace it.** Let the APIs take both the old and the new value, change the stores' forms, then let the APIs drop the old one:
+**Steps, to replace one store's.** The API takes two values and no more, so the old one ends at the restart that brings the new one. Do it while that store reviews nothing:
 
 ```sh
 new=$(openssl rand -hex 15 | sed 's/.\{5\}/&-/g; s/-$//')
 for env in staging prod; do
-  old=$(aws ssm get-parameter --name /kuutti/$env/review-password --with-decryption --query Parameter.Value --output text | awk '{print $NF}')
-  aws ssm put-parameter --name /kuutti/$env/review-password --type SecureString --overwrite --value "$old $new" --query Version
+  old=$(aws ssm get-parameter --name /kuutti/$env/review-password --with-decryption --query Parameter.Value --output text)
+  aws ssm put-parameter --name /kuutti/$env/review-password --type SecureString --overwrite --value "$new ${old##* }" --query Version   # Apple's; Google's: "${old%% *} $new"
 done
-# Redeploy both APIs. Put the new value into App Store Connect's review notes
-# and Play Console's Sign in details (docs/runbooks/store-review.md): a changed
-# page is reviewed again, and a review that is running still holds the old one.
-# Once no review holds the old value:
-for env in staging prod; do
-  aws ssm put-parameter --name /kuutti/$env/review-password --type SecureString --overwrite --value "$new" --query Version
-done
-# Redeploy both APIs again.
 unset new old
 ```
+
+Then restart both APIs (Restart, above), and put the new value into that store's form: App Store Connect's review notes, or both entries of Play Console's Sign in details (`docs/runbooks/store-review.md`). Google reviews a changed page again.
 
 **Check.** A wrong password is refused where a password is held, and the route is not there where none is:
 
@@ -412,7 +404,7 @@ unset new old
 curl -s -o /dev/null -w '%{http_code}\n' -X POST https://api.staging.kumpa.fi/review/unlock -H 'content-type: application/json' -d '{"password":"not-it"}'   # prod: https://api.kumpa.fi
 ```
 
-`403` with a password held, `404` with none. The lock itself is the other check: on a build that names the test environment, the password of the notes turns the phone (`docs/runbooks/store-review.md`).
+`403` with a password held, `404` with none. The lock itself is the other check: on a build that names the test environment, the password of that store's notes turns the phone (`docs/runbooks/store-review.md`).
 
 **What breaks meanwhile:** nothing for members. A reviewer who holds only the old value is refused once it is dropped, which is why the forms change first.
 
