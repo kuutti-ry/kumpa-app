@@ -450,7 +450,7 @@ A later migration that touches `audit_log` or one of its two functions would fai
 Kumpa sends through SES in eu-central-1 as `Kumpa <noreply@kumpa.fi>` (ADR-072 §7). The address is an alias at the association's Google Workspace, so a reply reaches a person. See ADR-043 and ADR-084 for who gets which message (#385, #196).
 
 - **Domains.** `bootstrap/mail.tf` declares the identities `kumpa.fi` and `kuutti.app`. SES holds the 2048-bit Easy DKIM keys. Each zone has three DKIM CNAMEs, its own `mail.<domain>` MAIL FROM with MX to `feedback-smtp.eu-central-1.amazonses.com` and SPF `v=spf1 include:amazonses.com -all`. SES refuses to send if the MX fails. DKIM aligns with the From domain under the strict DMARC policy in `bootstrap/dns.tf`. Google Workspace keeps the root MX and SPF. Nothing may send through the identity `kuutti.app` any more (ADR-072 §8): it and its records go with a bootstrap apply of their own.
-- **Permissions.** `modules/compute` grants `ses:SendEmail` on these domains and the environment's configuration set. `SesSendAsNoreply` limits `ses:FromAddress` to `noreply@` of either domain. On staging every recipient must also match `MAIL_TESTERS` (ADR-043 §6). Both environments share the account and its suppression list. AWS granted production access on 2026-12-24 at 50,000 messages a day and 14 a second.
+- **Permissions.** `modules/compute` grants `ses:SendEmail` on these domains and the environment's configuration set. `SesSendAsNoreply` limits `ses:FromAddress` to `noreply@kumpa.fi`. On staging every recipient must also match `MAIL_TESTERS` (ADR-043 §6). Both environments share the account and its suppression list. AWS granted production access on 2026-12-24 at 50,000 messages a day and 14 a second.
 - **Feedback.** `bootstrap/mail-feedback.tf` creates a configuration set, an EventBridge rule and an encrypted SQS queue named `kuutti-<env>-mail` for each of `staging` and `prod`. The [SES destination](https://docs.aws.amazon.com/ses/latest/dg/event-publishing-add-event-destination-eventbridge.html) publishes bounces and complaints to the shared default bus. Its events can contain addresses and headers, including unsubscribe secrets. Keep its rules and targets in the bootstrap, beyond staging's apply role. Never archive or log these events.
 - **Parameters.** Under `/kuutti/<env>/`, the environment writes `mail=ses` and the bootstrap writes `mail-feedback-queue-url` after the target is ready. The API reads them at boot as `MAIL` and `MAIL_FEEDBACK_QUEUE_URL`. A deployed API missing either sends nothing. A code request then answers 503 `mail_unavailable`.
 
@@ -671,11 +671,13 @@ Production switched on 2026-12-24 (#823) and staging on 2026-12-28. Mail in both
 
    ```sh
    f=/etc/dokploy/traefik/dynamic/00-control-plane.yml; h=origin.api.staging.kumpa.fi; n=control-plane-origin-api-staging-kumpa-fi
-   cp -p "$f" "/root/00-control-plane.before-origin.yml"
-   grep -q "$n" "$f" || awk -v h="$h" -v n="$n" '/^  services:/ {
-     printf "    %s:\n      rule: Host(`%s`)\n      priority: 1000\n      service: control-plane-api\n      entryPoints: [web]\n      middlewares: [redirect-to-https]\n", n, h
-     printf "    %s-secure:\n      rule: Host(`%s`)\n      priority: 1000\n      service: control-plane-api\n      entryPoints: [websecure]\n      tls:\n        certResolver: letsencrypt\n", n, h
-   } { print }' "$f" > /root/00.new && [ -s /root/00.new ] && cat /root/00.new > "$f"
+   cp -np "$f" /root/00-control-plane.before-origin.yml
+   if ! grep -q "$n" "$f"; then
+     awk -v h="$h" -v n="$n" '/^  services:/ {
+       printf "    %s:\n      rule: Host(`%s`)\n      priority: 1000\n      service: control-plane-api\n      entryPoints: [web]\n      middlewares: [redirect-to-https]\n", n, h
+       printf "    %s-secure:\n      rule: Host(`%s`)\n      priority: 1000\n      service: control-plane-api\n      entryPoints: [websecure]\n      tls:\n        certResolver: letsencrypt\n", n, h
+     } { print }' "$f" > /root/00.new && [ -s /root/00.new ] && cat /root/00.new > "$f"
+   fi
    sleep 40; echo | openssl s_client -connect 127.0.0.1:443 -servername "$h" 2>/dev/null | openssl x509 -noout -subject -issuer   # its own name, from Let's Encrypt, or stop
    ```
 
@@ -689,14 +691,24 @@ Production switched on 2026-12-24 (#823) and staging on 2026-12-28. Mail in both
    tofu apply   # 1 to destroy: origin.api.staging.kuutti.app
    ```
 
-   The plan moves seven records to new addresses with nothing done to them, and deletes `kuutti.app`'s. A `kumpa.fi` alias to be deleted, or anything on the box or the database, is a mistake. About fifteen minutes.
+   The plan moves seven records to new addresses with nothing done to them, and deletes `kuutti.app`'s. A `kumpa.fi` alias to be deleted, or anything on the box or the database, is a mistake. About fifteen minutes. Until step 3 no other change to `infra/` merges and no `apply staging` is run again: main's older configuration would plan the old names back, and CI's role may write the records but not the distributions.
 3. **Merge.** `apply staging` then has nothing to do, and the deploy has the API read its one panel origin.
-4. **Staging's box.** `infra/scripts/dokploy-setup.sh staging` takes `kuutti.app`'s two domains off the application and writes the routers anew. Traefik keeps a certificate it no longer needs and tries to renew it: take the two old ones out of `acme.json` before a restart.
+4. **Staging's box.** `infra/scripts/dokploy-setup.sh staging` takes `kuutti.app`'s two domains off the application and writes the routers anew. It deploys the tag `main`, so deploy the digest again after it: `gh workflow run deploy-button.yml --ref main -f environment=staging`. Traefik keeps a certificate it no longer needs and tries to renew it for ever, and writes its file from memory, so the two old ones leave while it is stopped, a few seconds without answers. The file holds private keys: the copy stays root's alone.
+
+   ```sh
+   f=/etc/dokploy/traefik/dynamic/acme.json; umask 077; cp -np "$f" /root/acme.before-retirement.json
+   docker stop dokploy-traefik
+   jq '.letsencrypt.Certificates |= map(select(.domain.main | endswith(".kuutti.app") | not))' "$f" > /root/acme.new && [ -s /root/acme.new ] && cat /root/acme.new > "$f"
+   docker start dokploy-traefik; rm -f /root/acme.new
+   jq -r '.letsencrypt.Certificates[].domain.main' "$f"   # api, origin.api and dokploy, all under staging.kumpa.fi
+   ```
+
+   Delete the copy once all three names answer.
 5. **Production** is the next `v*` tag: approve its infrastructure run, then the deploy. The running host keeps the Caddyfile of its first start, so it drops the two names by hand, as root, after the apply:
 
    ```sh
    f=/etc/caddy/Caddyfile
-   cp -p "$f" "$f.before-retirement"
+   cp -np "$f" "$f.before-retirement"
    sed -i 's/^api\.kumpa\.fi, api\.kuutti\.app, origin\.api\.kumpa\.fi, origin\.api\.kuutti\.app {$/api.kumpa.fi, origin.api.kumpa.fi {/' "$f"
    grep -c '^api\.kumpa\.fi, origin\.api\.kumpa\.fi {$' "$f"   # 1, or stop and put the copy back
    caddy validate --config "$f" --adapter caddyfile && systemctl restart caddy
@@ -715,7 +727,7 @@ Production switched on 2026-12-24 (#823) and staging on 2026-12-28. Mail in both
 
 7. **Telia** takes the two old callbacks off its clients (`docs/vendors/telia.md`); then one sign-in in each environment.
 
-**The way back** is the change reverted, with the same two applies: the names, their certificates and records are made again in some fifteen minutes. The bank's return never depended on them.
+**The way back** is the change reverted, with its `moved` blocks turned round, from the new address to the old. A plain revert drops them, and the plan then deletes the live `kumpa.fi` records and makes them again in no order. A plan that destroys an A or AAAA record under `kumpa.fi` is a stop. The names, their certificates and records are made again in some fifteen minutes, and on staging the distribution's old origin comes first, as in step 1. The bank's return stays on `kumpa.fi` throughout.
 
 ### After the first apply, once per environment
 

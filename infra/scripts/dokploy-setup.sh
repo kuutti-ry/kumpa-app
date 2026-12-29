@@ -101,11 +101,12 @@ for api_host in "${api_hosts[@]}"; do
 done
 # The hosts the application had before, as kuutti.app's were until they
 # retired (ADR-072 §8): a router left behind asks for a certificate for ever.
+gone=$(jq -r '.[] | select(.host as $h | $ARGS.positional | index($h) | not) | "\(.domainId) \(.host)"' --args "${api_hosts[@]}" <<<"$domains")
 while read -r id host; do
   [ -n "$id" ] || continue
   post domain.delete "$(jq -cn --arg id "$id" '{domainId: $id}')" >/dev/null
   echo "domain $host removed"
-done < <(jq -r '.[] | select(.host as $h | $ARGS.positional | index($h) | not) | "\(.domainId) \(.host)"' --args "${api_hosts[@]}" <<<"$domains")
+done <<<"$gone"
 
 # --- Dokploy's own domain -------------------------------------------------
 # Web Server, Server Domain in the UI. The procedure exists in this Dokploy

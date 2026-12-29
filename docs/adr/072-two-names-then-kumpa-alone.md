@@ -50,7 +50,7 @@ The `kumpa.fi` zone is in this account since #698, adopted in `infra/bootstrap/d
 ## Left out on purpose, and what would make it needed
 
 - **A second probe.** Each environment probes its primary API. Each probe moved with its environment's switch.
-- **The old sender's identity.** `kuutti.app` stays an SES identity with its DNS records in `infra/bootstrap`, and staging's apply role may still write records under `staging.kuutti.app`. Nothing can send through the first since the role lost the right (§8), and the second reaches no name anybody calls. Both go with the next bootstrap apply, which is the maintainer's own.
+- **The old sender's identity.** `kuutti.app` stays an SES identity with its DNS records in `infra/bootstrap`, and staging's apply role may still write records under `staging.kuutti.app`. Nothing can send through the first since the role lost the right (§8), and the second reaches no name anybody calls. With them stay the boundary's `MailAsNoreply`, which still admits the old sender, the zone's CAA for `letsencrypt.org`, which only the boxes used there, and the rows of `.github/scripts/apply-roles.sh` that expect the rights. All of it goes with the next bootstrap apply, which is the maintainer's own.
 
 ## Alternatives considered
 
