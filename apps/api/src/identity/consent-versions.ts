@@ -41,8 +41,11 @@ type EarlierVersion = { version: string; replacedOn: string };
  * stops counting with the deploy.
  */
 export const EARLIER_CONSENT_VERSIONS: Readonly<Record<TextKind, readonly EarlierVersion[]>> = {
-  terms: [],
-  privacy: [{ version: "2026-12-1", replacedOn: "2026-12-28" }],
+  terms: [{ version: "2026-11-1", replacedOn: "2026-12-29" }],
+  privacy: [
+    { version: "2026-12-2", replacedOn: "2026-12-29" },
+    { version: "2026-12-1", replacedOn: "2026-12-28" },
+  ],
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;

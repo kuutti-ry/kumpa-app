@@ -3440,25 +3440,25 @@ legal.terms.title:
   en: "Terms of use"
   description: "Heading of the terms a person accepts (#46, #208). Legal text: the English is the wording that counts."
   fi: "Käyttöehdot"
-  consent_version: "2026-11-1"
+  consent_version: "2026-12-1"
 
 legal.terms.summary:
   en: "Kumpa is a service of Kuutti ry through which adults in Finland can meet each other, free of charge. You must be at least 18 years old and identify yourself with a Finnish means of strong electronic identification, and you may have one account. You must give true information about yourself and upload only photos that show you. You must not harass anyone or ask anyone for money, put contact details in your profile, or copy, store or pass on another user's photos or profile. If you breach the terms, Kuutti ry may remove content, give you a warning, limit what other users see of your account, suspend your account or close it permanently. You can delete your account at any time; a new account can be opened 30 days after the deletion at the earliest."
   description: "The summary of the terms a person accepts by version (#46, #208). The full text is the website's page, in English, and it is the one that binds."
   fi: "Kumpa on Kuutti ry:n maksuton palvelu, jonka kautta täysi-ikäiset voivat tutustua toisiinsa Suomessa. Sinun on oltava vähintään 18-vuotias ja tunnistauduttava suomalaisella vahvan sähköisen tunnistamisen välineellä, ja sinulla saa olla yksi tili. Sinun on annettava itsestäsi oikeat tiedot ja ladattava vain kuvia, joissa olet itse. Et saa häiritä ketään etkä pyytää keneltäkään rahaa, lisätä profiiliisi yhteystietoja etkä kopioida, tallentaa tai välittää toisen käyttäjän kuvia tai profiilia. Jos rikot ehtoja, Kuutti ry voi poistaa sisältöä, antaa sinulle varoituksen, rajoittaa sitä, mitä muut käyttäjät näkevät tilistäsi, sulkea tilisi määräajaksi tai sulkea sen pysyvästi. Voit poistaa tilisi milloin tahansa; uuden tilin voi avata aikaisintaan 30 päivän kuluttua poistosta."
-  consent_version: "2026-11-1"
+  consent_version: "2026-12-1"
 
 legal.privacy.title:
   en: "Privacy"
   description: "Heading of the privacy policy a person accepts (#46, #208). Legal text: the English is the wording that counts."
   fi: "Tietosuoja"
-  consent_version: "2026-12-2"
+  consent_version: "2026-12-3"
 
 legal.privacy.summary:
   en: "Kuutti ry is the controller of the personal data processed in Kumpa. It stores an identifier computed from your personal identity code, the year and month of your birth, the data of your latest identification, your gender, your place of residence, whom you seek, your profile, your photos, your messages, and your sessions and devices. It does not store your personal identity code, your name or your date of birth. You can receive a copy of your data and delete your account in the app at any time. After the deletion, the data named in the retention table of the privacy policy is kept for the period stated there; it includes the identifier computed from your identity code and the messages you have sent to users whose accounts remain."
   description: "The summary of the privacy policy a person accepts by version (#46, #208). The full policy is the website's page, in English, and it is the one that binds."
   fi: "Kuutti ry on Kumpa-sovelluksessa käsiteltävien henkilötietojen rekisterinpitäjä. Se tallentaa henkilötunnuksestasi lasketun tunnisteen, syntymävuotesi ja -kuukautesi, viimeisimmän tunnistautumisesi tiedot, sukupuolesi, asuinpaikkasi, sen, kenen seuraa etsit, profiilisi, kuvasi, viestisi sekä istuntosi ja laitteesi. Se ei tallenna henkilötunnustasi, nimeäsi eikä syntymäaikaasi. Voit saada jäljennöksen tiedoistasi ja poistaa tilisi sovelluksessa milloin tahansa. Poiston jälkeen tietosuojaselosteen säilytystaulukossa mainitut tiedot säilytetään siinä ilmoitetun ajan; niihin kuuluvat henkilötunnuksestasi laskettu tunniste ja viestit, jotka olet lähettänyt käyttäjille, joiden tili on yhä olemassa."
-  consent_version: "2026-12-2"
+  consent_version: "2026-12-3"
 
 legal.special_category.title:
   en: "Sensitive answers"

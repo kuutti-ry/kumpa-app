@@ -54,7 +54,7 @@ const putHome = (app: App, headers: Headers, postalCode: string) =>
   });
 
 /** The privacy notice's version before (#911), and its days as good as endless or none, so that no test waits on today's date. */
-const PRIVACY_BEFORE = "2026-12-1";
+const PRIVACY_BEFORE = "2026-12-2";
 const NOT_OVER = { [EARLIER_CONSENT_DAYS_KEY]: 100_000 };
 const OVER = { [EARLIER_CONSENT_DAYS_KEY]: 0 };
 
@@ -172,6 +172,25 @@ describe("onboarding and consents", () => {
     expect(after.currentVersions).toEqual(CURRENT_CONSENT_VERSIONS);
     expect((await consent(app, a.headers, "privacy", PRIVACY_BEFORE)).status).toBe(409);
     expect(await consentRows(ctx, a.accountId, "privacy")).toBe(1);
+  });
+
+  test("an app with both texts from before is let on with both, until their days are over (#910)", async ({
+    ctx,
+  }) => {
+    await withMatchingConfig(ctx.client, NOT_OVER);
+    const { app } = await appWith(ctx);
+    const a = await signedInAccount(ctx.client, undefined, { state: "registered" });
+    const before = { terms: "2026-11-1", privacy: PRIVACY_BEFORE };
+    await onboard(app, a.headers, before);
+    const inside = await status(app, a.headers);
+    expect(inside.state).toBe("active");
+    expect(inside.consents).toMatchObject(before);
+    expect(inside.currentVersions).toEqual({ ...CURRENT_CONSENT_VERSIONS, ...before });
+
+    await withMatchingConfig(ctx.client, OVER);
+    const after = await status(app, a.headers);
+    expect(after.missing).toEqual(expect.arrayContaining(["terms", "privacy"]));
+    expect(after.currentVersions).toEqual(CURRENT_CONSENT_VERSIONS);
   });
 
   test("while one of the two texts is to be agreed to, the status names the newest version of both (#911)", async ({
