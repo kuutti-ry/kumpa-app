@@ -420,7 +420,7 @@ function PersonVoice({
         <p className="text-muted-foreground">
           {voice.state}
           {voice.rejectionReason && ` · ${voice.rejectionReason}`}
-          {` · ${t("admin.voices.length", { seconds: Math.round(voice.durationMs / 1000) })}`}
+          {` · ${t("admin.voices.length", { seconds: Math.floor(voice.durationMs / 1000) })}`}
           {` · ${formatDateTime(locale, new Date(voice.createdAt))}`}
         </p>
       </div>

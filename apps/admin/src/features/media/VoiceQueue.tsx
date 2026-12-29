@@ -123,7 +123,7 @@ function QueueItem({ item, onDecided }: { item: VoiceReviewItem; onDecided: () =
               {voiceQuestion(t, item.question)}
             </h3>
             <p className="text-sm text-muted-foreground">
-              {t("admin.voices.length", { seconds: Math.round(item.durationMs / 1000) })}
+              {t("admin.voices.length", { seconds: Math.floor(item.durationMs / 1000) })}
               {" · "}
               {t("admin.voices.recorded", {
                 time: formatDateTime(locale, new Date(item.createdAt)),

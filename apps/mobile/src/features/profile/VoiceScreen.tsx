@@ -8,7 +8,7 @@ import {
 import Check from "lucide-react-native/icons/check";
 import CircleX from "lucide-react-native/icons/circle-x";
 import Hourglass from "lucide-react-native/icons/hourglass";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -29,6 +29,7 @@ import {
 } from "@/features/media";
 import { codeOf } from "@/lib/api";
 import { useT } from "@/lib/locale";
+import { RevealProvider, useReveal, useRevealOn } from "@/lib/reveal";
 import { useHapticTap } from "@/theme/haptics";
 import { ConfirmLeaveDialog, useConfirmLeave } from "./ConfirmLeave";
 import { fetchProfile } from "./client";
@@ -111,6 +112,7 @@ export function VoiceScreen() {
     },
     [],
   );
+  const { scrollProps, reveal } = useReveal();
   const leaving = useConfirmLeave(recording !== null || listening, () => change(null));
 
   if (state.status === "loading") return <LoadingScreen />;
@@ -152,6 +154,7 @@ export function VoiceScreen() {
     <SafeAreaView className="flex-1 bg-background">
       <ScreenHeader title={t("voice.row")} backLabel={t("profile.section.back")} />
       <ScrollView
+        {...scrollProps}
         contentContainerClassName="flex-grow gap-[14px] p-[20px]"
         alwaysBounceVertical={false}
       >
@@ -196,25 +199,29 @@ export function VoiceScreen() {
             <Text variant="muted" className="text-option">
               {t("voice.explain", { seconds: VOICE_MAX_SECONDS })}
             </Text>
-            <VoiceRecorder
-              question={question}
-              recording={recording}
-              // The one being recorded again is offered whatever was written since.
-              taken={taken.filter((key) => key !== question)}
-              onQuestion={setQuestion}
-              onRecording={change}
-              onBusy={setListening}
-            />
-            {refusal !== null && <Notice refused words={t(refusal)} />}
-            <Button
-              size="lg"
-              disabled={busy || listening || recording === null || question === null}
-              onPress={() => {
-                if (recording && question) void save(recording, question);
-              }}
-            >
-              {t(busy ? "voice.saving" : "voice.save")}
-            </Button>
+            <RevealProvider value={reveal}>
+              <VoiceRecorder
+                question={question}
+                recording={recording}
+                // The one being recorded again is offered whatever was written since.
+                taken={taken.filter((key) => key !== question)}
+                onQuestion={setQuestion}
+                onRecording={change}
+                onBusy={setListening}
+              />
+              <Sending shown={refusal ?? recording?.uri ?? null}>
+                {refusal !== null && <Notice refused words={t(refusal)} />}
+                <Button
+                  size="lg"
+                  disabled={busy || listening || recording === null || question === null}
+                  onPress={() => {
+                    if (recording && question) void save(recording, question);
+                  }}
+                >
+                  {t(busy ? "voice.saving" : "voice.save")}
+                </Button>
+              </Sending>
+            </RevealProvider>
           </>
         )}
       </ScrollView>
@@ -233,6 +240,16 @@ export function VoiceScreen() {
       />
       <ConfirmLeaveDialog {...leaving} />
     </SafeAreaView>
+  );
+}
+
+/** The way to send the recording, under the recorder: brought into sight once there is one, and with why it was refused. */
+function Sending({ shown, children }: { shown: string | null; children: ReactNode }) {
+  const part = useRevealOn(shown);
+  return (
+    <View ref={part} className="gap-[14px]">
+      {children}
+    </View>
   );
 }
 

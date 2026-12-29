@@ -4,6 +4,7 @@ import { File } from "expo-file-system";
 import { useState } from "react";
 import { AccessibilityInfo, AppState, Linking, Platform } from "react-native";
 import { writePreference } from "@/lib/preferences";
+import { RevealProvider } from "@/lib/reveal";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
 import { fakeAudio } from "@/test/audio";
 import { deferred } from "@/test/deferred";
@@ -382,5 +383,52 @@ describe("the recording just made", () => {
     expect(made()).toBeNull();
     expect(await button("Record")).toBeTruthy();
     expect(screen.getByText("0:00 / 0:30")).toBeTruthy();
+  });
+});
+
+describe("a recorder below the fold", () => {
+  /** What the page was asked to bring into sight, by the words in it. */
+  const reveal = jest.fn();
+  const open = (start: VoiceQuestionKey | null = null) =>
+    renderWithTheme(
+      <RevealProvider value={reveal}>
+        <Page start={start} />
+      </RevealProvider>,
+    );
+  /** A frame, in which a reveal is asked for. */
+  const frame = () =>
+    act(async () => {
+      await new Promise((done) => requestAnimationFrame(() => done(undefined)));
+    });
+  beforeEach(() => reveal.mockReset());
+
+  it("comes into sight as a question is picked, and not on a page opened with one", async () => {
+    await open("worst_joke");
+    await button("Record");
+    await frame();
+    expect(reveal).not.toHaveBeenCalled();
+    await pick("My ideal Sunday");
+    await frame();
+    expect(reveal).toHaveBeenCalledTimes(1);
+  });
+
+  it("comes into sight again with what it says when the microphone is refused", async () => {
+    ask.mockResolvedValue({ granted: false });
+    await open("worst_joke");
+    await press("Record");
+    await button("Open the phone's settings");
+    await frame();
+    expect(reveal).toHaveBeenCalledTimes(1);
+  });
+
+  it("comes into sight with the recording made, for its way to make another stands lower", async () => {
+    await open("worst_joke");
+    await press("Record");
+    await button("Stop recording");
+    await speak(3);
+    await press("Stop recording");
+    await button("Record again");
+    await frame();
+    expect(reveal).toHaveBeenCalledTimes(1);
   });
 });

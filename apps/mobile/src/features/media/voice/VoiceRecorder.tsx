@@ -13,6 +13,7 @@ import { Notice, sayAloud } from "@/components/Notice";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/locale";
 import { useQuestionDeck } from "@/lib/question-deck";
+import { useRevealOn } from "@/lib/reveal";
 import { focusOnMount } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
 import { keepRecording, type Recording } from "./files";
@@ -85,6 +86,9 @@ export function VoiceRecorder({
     question === null || offered.includes(question)
       ? offered
       : [question, ...offered.slice(0, DRAWN.length - 1)];
+  // The recorder stands under seven questions, below the fold of most phones: a
+  // pick brings it into sight, not a page that opens with one picked before.
+  const [picked, setPicked] = useState<VoiceQuestionKey | null>(null);
   // The button changes under the finger between recording and playing: a screen
   // reader is taken to the new one, but not to the first as the page opens.
   const changed = useRef(false);
@@ -108,6 +112,7 @@ export function VoiceRecorder({
             chosen={key === question}
             onPress={() => {
               tap();
+              setPicked(key);
               onQuestion(key);
             }}
           />
@@ -128,6 +133,7 @@ export function VoiceRecorder({
       {recording === null || question === null ? (
         <Record
           ready={question !== null}
+          picked={picked}
           fresh={changed.current}
           onRecording={swap}
           onBusy={onBusy}
@@ -148,11 +154,14 @@ export function VoiceRecorder({
 /** The recorder: a dot until it is pressed, a square while the microphone is open. */
 function Record({
   ready,
+  picked,
   fresh,
   onRecording,
   onBusy,
 }: {
   ready: boolean;
+  /** The question just picked, for which the page shows the recorder. */
+  picked: VoiceQuestionKey | null;
   fresh: boolean;
   onRecording: (recording: Recording) => void;
   onBusy: (busy: boolean) => void;
@@ -176,8 +185,9 @@ function Record({
     onBusy(busy);
     return () => onBusy(false);
   }, [busy, onBusy]);
+  const panel = useRevealOn(unkept ? "unkept" : (recorder.trouble ?? picked));
   return (
-    <View className={PANEL}>
+    <View ref={panel} className={PANEL}>
       <SoundRow
         ref={fresh ? focusOnMount : undefined}
         sign={recording ? "stop" : "record"}
@@ -226,8 +236,9 @@ function Recorded({
   const tap = useHapticTap();
   const player = usePlayer(async () => ({ uri: recording.uri }));
   const total = Math.floor(recording.durationMs / 1000);
+  const panel = useRevealOn(fresh ? recording.uri : null);
   return (
-    <View className={PANEL}>
+    <View ref={panel} className={PANEL}>
       <SoundRow
         ref={fresh ? focusOnMount : undefined}
         sign={player.playing ? "pause" : "play"}
@@ -240,7 +251,7 @@ function Recorded({
       {player.failed && <Notice refused words={t("voice.error.play")} />}
       <Button
         variant="link"
-        className="self-start"
+        className="self-start px-0"
         onPress={() => {
           tap();
           onAgain();

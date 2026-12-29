@@ -13,6 +13,13 @@ import { VoiceScreen } from "./VoiceScreen";
 // again, taken away, and said why it was refused. The one others hear stays
 // until another is saved.
 
+/** What the page brought into sight (#511); its way of scrolling is reveal.scroll.test.tsx's. */
+const mockReveal = jest.fn();
+jest.mock("@/lib/reveal", () => {
+  const actual = jest.requireActual<typeof import("@/lib/reveal")>("@/lib/reveal");
+  return { ...actual, useReveal: () => ({ ...actual.useReveal(), reveal: mockReveal }) };
+});
+
 const { __audio: audio } = fakeAudio();
 const { __files: files } = jest.requireMock("expo-file-system") as {
   __files: Map<string, Uint8Array>;
@@ -292,6 +299,30 @@ describe("with none", () => {
     await press("Leave without saving");
     expect(navigation.dispatch).toHaveBeenCalledWith({ type: "GO_BACK" });
     expect(files.size).toBe(0);
+  });
+
+  it("brings into sight the recorder, then the way to save, then why it was refused", async () => {
+    serve();
+    mockReveal.mockReset();
+    /** How many parts have been asked for once the frame has gone by. */
+    const shown = async () => {
+      await act(async () => {
+        await new Promise((done) => requestAnimationFrame(done));
+      });
+      return mockReveal.mock.calls.length;
+    };
+    await renderWithTheme(<VoiceScreen />);
+    await waitFor(() => expect(questions()).toHaveLength(7));
+    expect(await shown()).toBe(0);
+    await pick("My worst joke");
+    expect(await shown()).toBe(1);
+    await record(2);
+    // The recording itself, and Save under it.
+    expect(await shown()).toBe(3);
+    FakeXhr.answers = [{ status: 422, body: JSON.stringify(envelope("voice_too_short")) }];
+    await press("Save");
+    await screen.findByText("The recording is too short.");
+    expect(await shown()).toBe(4);
   });
 
   it("leaves no file behind when it goes with one unsaved", async () => {

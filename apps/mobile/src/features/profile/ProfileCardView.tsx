@@ -473,22 +473,32 @@ function Voice({
   const { t } = useT();
   const question = voiceQuestion(t, voice.question);
   const asked = <Text variant="small">{question}</Text>;
+  const player = <VoicePlayer id={voice.id} durationMs={voice.durationMs} question={question} />;
+  if (!press) {
+    return (
+      <View className={className} testID="card-voice">
+        {asked}
+        {player}
+      </View>
+    );
+  }
+  // The question's press takes the frame's own room in, so that it is wide
+  // enough for a finger and its words stand where the other cards' do.
   return (
-    <View className={cn(className, press?.picked && "border-4 border-stroke")} testID="card-voice">
-      {press ? (
-        <Part
-          press={press}
-          label={t("profile.card.part.prompt", { prompt: question, answer: t("voice.row") })}
-          className="justify-center gap-2"
-          testID="card-pick-voice"
-          framed
-        >
-          {asked}
-        </Part>
-      ) : (
-        asked
-      )}
-      <VoicePlayer id={voice.id} durationMs={voice.durationMs} question={question} />
+    <View
+      className={cn(className, "gap-0 p-0", press.picked && "border-4 border-stroke")}
+      testID="card-voice"
+    >
+      <Part
+        press={press}
+        label={t("profile.card.part.prompt", { prompt: question, answer: t("voice.row") })}
+        className="gap-2 px-[14px] pb-2 pt-[14px]"
+        testID="card-pick-voice"
+        framed
+      >
+        {asked}
+      </Part>
+      <View className="px-[14px] pb-[14px]">{player}</View>
     </View>
   );
 }
