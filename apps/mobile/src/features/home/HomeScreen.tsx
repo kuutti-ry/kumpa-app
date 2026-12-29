@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router";
 import Settings from "lucide-react-native/icons/settings";
+import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LoadFailed } from "@/components/LoadFailed";
@@ -15,6 +16,7 @@ import { GateCard, PondCard } from "@/features/pond";
 import { MissingFromProfile } from "@/features/profile";
 import { useT } from "@/lib/locale";
 import { useHapticTap } from "@/theme/haptics";
+import { StoreRating } from "./StoreRating";
 
 // The mark is black ink on transparency (assets/logo-mark.png, made by
 // scripts/logo from docs/design/logo), tinted with the foreground token.
@@ -37,6 +39,8 @@ export function HomeScreen() {
   const tap = useHapticTap();
   const gate = useOnboardingGate();
   const session = useSession();
+  const [notices, setNotices] = useState(false);
+  const [offer, setOffer] = useState(false);
 
   return (
     <SafeAreaView className="flex-1 bg-background">
@@ -81,7 +85,7 @@ export function HomeScreen() {
         {(gate.status === "complete" || gate.status === "let-in") && (
           <View className="w-full max-w-md gap-4">
             {/* What must reach the person even without a push, unread, first (#176). */}
-            <Notices />
+            <Notices onShown={setNotices} />
             {/* Whether matching is open for the person (#500); once it is, the way to the
                 queue (#379), the way to the Later list while it shows somebody
                 (#575), and the one offer of notifications, since now there is something to
@@ -95,7 +99,7 @@ export function HomeScreen() {
                 <>
                   <QueueButton />
                   <StarsButton />
-                  <PushOffer />
+                  <PushOffer onShown={setOffer} />
                 </>
               }
               whenIncomplete={(sentence) => <MissingFromProfile>{sentence}</MissingFromProfile>}
@@ -116,6 +120,8 @@ export function HomeScreen() {
             <ChatsButton />
             {/* How many people are on Kuutti (#54): last, under the things to do (#581). */}
             <PondCard />
+            {/* The phone's star dialog, once, back from the first match opened (#886). */}
+            <StoreRating waiting={notices || offer} />
           </View>
         )}
       </ScrollView>

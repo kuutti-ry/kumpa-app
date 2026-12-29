@@ -41,6 +41,7 @@ import { partWords } from "@/features/profile";
 import { ConversationActions, type SafetyOutcome } from "@/features/safety";
 import { codeOf, statusOf } from "@/lib/api";
 import { useT } from "@/lib/locale";
+import { matchOpened } from "@/lib/store-rating";
 import { DECORATIVE, MAX_FONT_SCALE } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
 import { TextBubble } from "./Bubble";
@@ -396,6 +397,11 @@ export function ConversationScreen({ id }: { id: string }) {
       ),
     );
   }, [ready, arrived, show]);
+
+  // A match opened: the one thing the store's star dialog waits for (#886).
+  useEffect(() => {
+    if (ready) matchOpened();
+  }, [ready]);
 
   // The newest held is what the socket's next resume names.
   const newestSeq = view.status === "ready" ? (view.messages.at(-1)?.seq ?? 0) : null;

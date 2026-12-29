@@ -9,6 +9,7 @@ import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
 import { useHapticTap } from "@/theme/haptics";
 import { fetchNotices, markNoticeRead } from "./client";
+import { useTellShown } from "./useTellShown";
 
 /**
  * A notice's title, its sentence and, for a sanction, its statement's lines
@@ -60,19 +61,21 @@ function wordsOf(
  * its own words (#573). Each has Got it, a button, which marks
  * it read and takes it off the screen; a failure says so and keeps it. Read
  * again whenever the home screen comes into focus. A notice that cannot be
- * read is left out quietly: the home screen does not fail for it.
+ * read is left out quietly: the home screen does not fail for it. `onShown`
+ * hears whether there are any on the screen (#886).
  */
-export function Notices() {
+export function Notices({ onShown }: { onShown?: (shown: boolean) => void }) {
   // Announcement text comes from the API. Drop old answers and refetch when the language changes.
   const { locale } = useT();
-  return <LocalizedNotices key={realLocale(locale)} />;
+  return <LocalizedNotices key={realLocale(locale)} onShown={onShown} />;
 }
 
-function LocalizedNotices() {
+function LocalizedNotices({ onShown }: { onShown?: (shown: boolean) => void }) {
   const { t } = useT();
   const tap = useHapticTap();
   const [notices, setNotices] = useState<Notice[]>([]);
   const [failed, setFailed] = useState<string | null>(null);
+  useTellShown(notices.length > 0, onShown);
 
   useFocusEffect(
     useCallback(() => {
