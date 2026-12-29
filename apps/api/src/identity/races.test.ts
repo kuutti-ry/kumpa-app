@@ -20,10 +20,10 @@ import { HOME, people } from "../test/people.ts";
 import { pidOf, type Watched, waitsFor, watched, withTwoConnections } from "../test/races.ts";
 import { deriveArtificialIdentity, registerArtificial } from "./artificial.ts";
 import type { BrokerIdentity, IdentityBroker } from "./broker.ts";
+import { CURRENT_CONSENT_VERSIONS } from "./consent-versions.ts";
 import { type ErasureSummary, eraseAccount } from "./erasure.ts";
 import { deriveIdentity, hmacKeyFromHex } from "./hetu.ts";
 import { startLogin } from "./login.ts";
-import { CURRENT_CONSENT_VERSIONS } from "./onboarding.ts";
 import { pauseAccount } from "./pause.ts";
 import { sweepSessions } from "./sessions.ts";
 
