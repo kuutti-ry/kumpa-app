@@ -86,6 +86,7 @@ Merged before step 1, `apply staging` goes red at the box's boundary, which does
 
 ## History
 
+- 2026-12-29 (#910, ADR-086 §3): the boundary of staging's box names one call more, `transcribe:StartStreamTranscription`, for the check of a voice answer.
 - 2026-12-29 (#703, ADR-072 §8): amended. `kuutti.app` has no host of staging any more, so the role writes records under `*.staging.kumpa.fi` alone, and the boundary admits `noreply@kumpa.fi` alone.
 - 2026-12-27 (#25): carried out. Steps 1 to 4 were the maintainer's on 2026-12-25. Step 5 passed on 2026-12-27: staging ran as its own role and was refused production's role and state ([run](https://github.com/kuutti-ry/kumpa-app/actions/runs/52071066362)), and the same check behind `prod`'s reviewer ran as `kuutti-ci-apply` ([run](https://github.com/kuutti-ry/kumpa-app/actions/runs/52072850822)). Step 6: staging answers, and its Dokploy backups of 26 and 27 December are in the bucket.
 - 2026-12-25: written, and built in the same pull request.

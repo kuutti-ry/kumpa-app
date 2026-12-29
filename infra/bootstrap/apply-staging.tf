@@ -507,7 +507,8 @@ data "aws_iam_policy_document" "boundary_staging" {
     }
   }
 
-  # What takes no resource: the photo checks, and the Session Manager agent.
+  # What takes no resource: the photo checks, the stream that turns a voice
+  # answer into words (ADR-086 §3), and the Session Manager agent.
   statement {
     sid = "DetectAndAgent"
     actions = [
@@ -532,6 +533,7 @@ data "aws_iam_policy_document" "boundary_staging" {
       "ssmmessages:CreateDataChannel",
       "ssmmessages:OpenControlChannel",
       "ssmmessages:OpenDataChannel",
+      "transcribe:StartStreamTranscription",
       "ec2messages:AcknowledgeMessage",
       "ec2messages:DeleteMessage",
       "ec2messages:FailMessage",
