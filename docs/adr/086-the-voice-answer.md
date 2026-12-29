@@ -1,6 +1,6 @@
 # ADR-086: The voice answer: one question answered aloud
 
-- Status: proposed (built as written here on the maintainer's four answers of 2026-12-29 in chat, quoted in the Decision: a machine listens first and a person where it is unsure; the hundred written questions and three of its own; nothing but the question and the player beside it; among the answers on the card, where a like can name it; the thresholds, the list of words and the points under "Open, the maintainer's" are his to confirm or change; accepting it is the maintainer's)
+- Status: accepted 2026-12-29 (#910, the maintainer's word "Accept ADR-086" in chat, with the thresholds, the ten checks a day and the list of words kept as they are; built as written here on his four answers of that day, quoted in the Decision: a machine listens first and a person where it is unsure; the hundred written questions and three of its own; nothing but the question and the player beside it; among the answers on the card, where a like can name it; the points left under "Open, the maintainer's" are his to confirm or change)
 - Date: 2026-12-29
 - Follows: TD-8 (what others see is checked first), TD-6 (what a verified stranger may learn before a match), TD-7 (what erasure removes), TD-4 (one vendor), TD-5 (the audit log), TD-17 (the panel is English), CLAUDE.md rules 4, 6 and 7, ADR-005 (the media bucket and signed links), ADR-006 (the photo check and its queue), ADR-008 (the log of links), ADR-009 (the profile), ADR-082 (installed builds). It amends ADR-007 (§1 and §3: what erasure deletes and the export carries), ADR-010 (§23: everything before the bank, which left the recording out until now), ADR-025 (§3: the panel's headers), ADR-030 (§13: what a report may point at), ADR-067 (§2: what the edge leaves uncounted) and ADR-077 (§1: what a like may name). It builds the designers' wireframe of December 2026, "Let them hear you"
 
@@ -58,9 +58,9 @@ A voice says more than a line of text: an accent, an age, a mood, sometimes a na
 
 ## Open, the maintainer's
 
-1. Accepting this record.
-2. The two confidence lines, the five seconds without a word, the ten checks a day and the list of words in `apps/api/src/media/voice-words.ts`. They are an agent's proposals, made without hearing a real queue.
-3. The audio lines of both stores' privacy forms. (The privacy notice and the terms: answered on 2026-12-29, see Consequences.)
+1. (Accepting this record: answered on 2026-12-29, see History.)
+2. (The two confidence lines, the five seconds without a word, the ten checks a day and the list of words in `apps/api/src/media/voice-words.ts`: kept as they are, 2026-12-29. They were an agent's proposals, made without hearing a real queue, and people's own recordings are the time to look at them again, #905.)
+3. The audio lines of both stores' privacy forms (#905). (The privacy notice and the terms: answered on 2026-12-29, see Consequences.)
 4. The Finnish and the Swedish of the new texts, for a native speaker, as #891's.
 5. A recording a moderator took down can be sent again, and the machine, which found it clear the first time, approves it again. A photo has the same (ADR-006 §2). Sending such a person's next recording to a moderator would need the rejection to outlive the recording, also once its owner has removed it.
 
@@ -78,3 +78,5 @@ A voice says more than a line of text: an accent, an age, a mood, sometimes a na
 
 - 2026-12-29: written and built.
 - 2026-12-29 (#910, the maintainer's word in chat): the privacy notice and the terms name recordings, on the site first (`kuutti-ry/kumpa-app-site`, its pull request 114); Open 3 keeps the stores' forms alone.
+- 2026-12-29 (#910): the check tried on staging with nine recordings of a computer's voices, through `PUT /voice` and Transcribe's stream. Clear Finnish, Swedish and English, Finnish as it is spoken and an English answer of two seconds were approved; loud noise, a phone number in Finnish, an Instagram name in Swedish and silence waited for a person, each with one doubt. An answer came about a second after the recording's own length, and no check failed. Not shown by it: people's own speech, and a phone's microphone.
+- 2026-12-29 (#910): accepted on the maintainer's word of this day in chat, "Accept ADR-086", with today's limits kept: his answer to the agent's question whether he accepts it with the 60 % and the 50 %, the five seconds, the ten checks a day and the list of words. No point changes.
