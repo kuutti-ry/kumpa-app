@@ -679,7 +679,17 @@ Production switched on 2026-12-24 (#823) and staging on 2026-12-28. Mail in both
    sleep 40; echo | openssl s_client -connect 127.0.0.1:443 -servername "$h" 2>/dev/null | openssl x509 -noout -subject -issuer   # its own name, from Let's Encrypt, or stop
    ```
 
-2. **Staging's apply is the maintainer's** (ADR-083 §4: two distributions and two certificates), from the pull request's commit, just before the merge. The plan moves seven records to new addresses with nothing done to them, and deletes `kuutti.app`'s. A `kumpa.fi` alias to be deleted, or anything on the box or the database, is a mistake. About ten minutes, no outage.
+2. **Staging's apply is the maintainer's** (ADR-083 §4: two distributions and two certificates), from the pull request's commit, just before the merge. In two passes: the distribution connects to the box by `origin.api.staging.kuutti.app` until it has moved, and OpenTofu knows no order between the two, so the first pass leaves that record alone and the second deletes it. In one pass staging answers 502 from the moment the record is gone until the distribution has moved.
+
+   ```sh
+   export AWS_PROFILE=kuutti-admin TF_VAR_alert_email="$(gh variable get ALERT_EMAIL)" TF_VAR_mail_recipients="$(gh variable get MAIL_TESTERS)"
+   cd infra/envs/staging && tofu init -lockfile=readonly
+   tofu apply -exclude=aws_route53_record.box   # 7 to add, 6 to change, 14 to destroy
+   curl -fsS https://api.staging.kumpa.fi/health   # "originProof":"valid", or stop
+   tofu apply   # 1 to destroy: origin.api.staging.kuutti.app
+   ```
+
+   The plan moves seven records to new addresses with nothing done to them, and deletes `kuutti.app`'s. A `kumpa.fi` alias to be deleted, or anything on the box or the database, is a mistake. About fifteen minutes.
 3. **Merge.** `apply staging` then has nothing to do, and the deploy has the API read its one panel origin.
 4. **Staging's box.** `infra/scripts/dokploy-setup.sh staging` takes `kuutti.app`'s two domains off the application and writes the routers anew. Traefik keeps a certificate it no longer needs and tries to renew it: take the two old ones out of `acme.json` before a restart.
 5. **Production** is the next `v*` tag: approve its infrastructure run, then the deploy. The running host keeps the Caddyfile of its first start, so it drops the two names by hand, as root, after the apply:
