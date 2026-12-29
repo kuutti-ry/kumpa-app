@@ -25,7 +25,7 @@ export type VoiceServiceDeps = Pick<MediaDeps, "store" | "signer"> & {
 
 const noSuchVoice = () => new AppError(404, "not_found", "No such recording for this account");
 
-export const toVoiceAnswer = ({
+const toVoiceAnswer = ({
   key: _key,
   accountId: _account,
   decidedBy: _by,

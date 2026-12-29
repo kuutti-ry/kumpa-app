@@ -1,5 +1,5 @@
 /** The stand-in of expo-audio that jest.setup.js gives every test: what the microphone hears, and the players made. */
-export type FakePlayer = {
+type FakePlayer = {
   replace: jest.Mock;
   play: jest.Mock;
   pause: jest.Mock;
