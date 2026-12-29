@@ -7,7 +7,7 @@ import { AccessibilityInfo, Dimensions, Platform } from "react-native";
 import { saveSession } from "@/lib/session";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
 import { expectPinnedHeader } from "@/test/layout";
-import { renderWithTheme } from "@/test/render";
+import { renderWithTheme, underProviders } from "@/test/render";
 import { FakeXhr, partsOf } from "@/test/xhr";
 import { setLocalCheck } from "./localCheck";
 import { PhotosScreen } from "./PhotosScreen";
@@ -399,7 +399,9 @@ describe("PhotosScreen", () => {
 
   it("numbers no step, as onboarding's or on its own: the count was of the questions before the bank (#681)", async () => {
     fetchMock([answersList(list(2)), answersUrls]);
-    await show(<PhotosScreen step={{ reading: false, onContinue: jest.fn() }} />);
+    await show(
+      <PhotosScreen step={{ reading: false, onContinue: jest.fn(), onWithout: jest.fn() }} />,
+    );
     expect(await screen.findByText("In review")).toBeTruthy();
     expect(screen.queryByText(/^Step /)).toBeNull();
     await show(<PhotosScreen />);
@@ -425,9 +427,14 @@ describe("PhotosScreen", () => {
     const FAILED = "That didn’t work. Try again.";
     const showStep = async () => {
       const onContinue = jest.fn();
-      await show(<PhotosScreen step={{ reading: false, onContinue }} />);
+      await show(<PhotosScreen step={{ reading: false, onContinue, onWithout }} />);
       return onContinue;
     };
+    const onWithout = jest.fn();
+    beforeEach(() => onWithout.mockReset());
+    const WITHOUT = "Continue without this";
+    /** The way on without two photos, which stands only once something failed (#922). */
+    const without = () => screen.queryByRole("button", { name: WITHOUT });
     const onward = () => screen.getByRole("button", { name: "Continue" });
     const readOnly = () => onward().props.accessibilityState?.disabled;
     /** Photos in these states, in this order; a refused one with its reason, as the API sends it. */
@@ -604,7 +611,7 @@ describe("PhotosScreen", () => {
     it("holds Continue while the status it asked for is read", async () => {
       fetchMock([answersList(inStates("approved", "approved")), answersUrls]);
       const onContinue = jest.fn();
-      await show(<PhotosScreen step={{ reading: true, onContinue }} />);
+      await show(<PhotosScreen step={{ reading: true, onContinue, onWithout: jest.fn() }} />);
       await screen.findByText(EXPLAIN);
       expect(readOnly()).toBe(true);
       await press(onward());
@@ -652,6 +659,144 @@ describe("PhotosScreen", () => {
       expect(tile(2)).toBeTruthy();
       expect(readOnly()).toBe(false);
       expect(onContinue).toHaveBeenCalledTimes(1);
+      // Two photos count: Continue is the way on, and nothing goes on without them.
+      expect(without()).toBeNull();
+    });
+
+    describe("somebody whose photos do not go up (#922)", () => {
+      const refused = (code: string, status: number) => ({
+        status,
+        body: JSON.stringify({ error: { code, message: "x", requestId: "r" } }),
+      });
+      const upload = async () => {
+        launch.mockResolvedValueOnce({
+          canceled: false,
+          assets: [{ uri: "file:///a.jpg", width: 1200, height: 900 }],
+        });
+        await press(await screen.findByRole("button", { name: "Add a photo" }));
+      };
+
+      it("offers no way on without them while nothing has failed", async () => {
+        fetchMock([answersList(inStates("approved")), answersUrls]);
+        await showStep();
+        await screen.findByText(EXPLAIN);
+        expect(without()).toBeNull();
+      });
+
+      it.each<[string, () => Promise<void>]>([
+        [
+          "an upload the API refused",
+          async () => {
+            FakeXhr.answers = [refused("internal_error", 500)];
+            await upload();
+          },
+        ],
+        [
+          "photos the phone would not open",
+          async () => {
+            launch.mockRejectedValueOnce(new Error("permission denied"));
+            await press(await screen.findByRole("button", { name: "Add a photo" }));
+          },
+        ],
+        [
+          "a photo the phone's check refused",
+          async () => {
+            setLocalCheck(async () => "refuse");
+            await upload();
+          },
+        ],
+      ])("lets them on without two after %s", async (_what, fail) => {
+        fetchMock([answersList(inStates("approved")), answersUrls]);
+        const onContinue = await showStep();
+        await screen.findByText(EXPLAIN);
+        await fail();
+        await waitFor(() => expect(without()).toBeTruthy());
+        expect(readOnly()).toBe(true);
+        expect(
+          pressables(screen.toJSON() as HostNode).flatMap((node) => a11yProblems(node)),
+        ).toEqual([]);
+        await press(screen.getByRole("button", { name: WITHOUT }));
+        expect(onWithout).toHaveBeenCalledTimes(1);
+        expect(onContinue).not.toHaveBeenCalled();
+      });
+
+      it("lets them on when the list cannot be read at all, and keeps the way once it is read with too few", async () => {
+        fetchMock([failingReads(1, inStates("approved")), answersUrls]);
+        await showStep();
+        await screen.findByText(FAILED);
+        expect(without()).toBeTruthy();
+        await press(onward());
+        await screen.findByText(EXPLAIN);
+        expect(without()).toBeTruthy();
+      });
+
+      it("takes the way on without them away once two are there", async () => {
+        fetchMock([
+          answersLists(inStates("approved"), inStates("approved", "pending")),
+          answersUrls,
+        ]);
+        await showStep();
+        await screen.findByText(EXPLAIN);
+        launch.mockRejectedValueOnce(new Error("permission denied"));
+        await press(screen.getByRole("button", { name: "Add a photo" }));
+        await waitFor(() => expect(without()).toBeTruthy());
+        FakeXhr.answers = [
+          { status: 201, body: JSON.stringify({ ...photo(2), state: "pending" }) },
+        ];
+        await upload();
+        await waitFor(() => expect(tile(2)).toBeTruthy());
+        expect(without()).toBeNull();
+        expect(readOnly()).toBe(false);
+      });
+
+      it("holds it while a photo is being picked, and while the status is read", async () => {
+        fetchMock([answersList(inStates("approved")), answersUrls]);
+        const step = { onContinue: jest.fn(), onWithout };
+        const view = await renderWithTheme(<PhotosScreen step={{ ...step, reading: false }} />);
+        await screen.findByText(EXPLAIN);
+        launch.mockRejectedValueOnce(new Error("permission denied"));
+        await press(screen.getByRole("button", { name: "Add a photo" }));
+        await waitFor(() => expect(without()).toBeTruthy());
+        let answer: (result: { canceled: true }) => void = () => undefined;
+        launch.mockReturnValueOnce(
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+        );
+        await press(screen.getByRole("button", { name: "Add a photo" }));
+        expect(without()?.props.accessibilityState?.disabled).toBe(true);
+        await act(async () => {
+          answer({ canceled: true });
+          await settle();
+        });
+        expect(without()?.props.accessibilityState?.disabled).toBe(false);
+        await view.rerender(underProviders(<PhotosScreen step={{ ...step, reading: true }} />));
+        expect(without()?.props.accessibilityState?.disabled).toBe(true);
+      });
+
+      it.each([
+        [
+          "a caption that did not save",
+          "PUT",
+          async () => {
+            await press(screen.getByRole("button", { name: "Caption of photo 1" }));
+            await press(screen.getByRole("radio", { name: "Travelling" }));
+          },
+        ],
+      ])("is not offered it for %s: the photos are up", async (_what, method, fail) => {
+        fetchMock([
+          answersList(inStates("approved")),
+          answersUrls,
+          (req) =>
+            req.method === method
+              ? json({ error: { code: "internal_error", message: "x", requestId: "r" } }, 500)
+              : null,
+        ]);
+        await showStep();
+        await screen.findByText(EXPLAIN);
+        await fail();
+        expect(without()).toBeNull();
+      });
     });
   });
 
@@ -1569,7 +1714,7 @@ describe("PhotosScreen", () => {
     });
 
     it("does not count towards the two of onboarding's step", async () => {
-      const step = { reading: false, onContinue: jest.fn() };
+      const step = { reading: false, onContinue: jest.fn(), onWithout: jest.fn() };
       fetchMock([answersList(hidden(3, 1)), answersUrls]);
       await show(<PhotosScreen step={step} />);
       expect(button("Continue").props.accessibilityState?.disabled).toBe(false);
@@ -1852,7 +1997,9 @@ describe("how the photo step is drawn", () => {
 
   it("says the step's words in their order, every control labelled, and none of its drawings", async () => {
     fetchMock([answersList(list(2)), answersUrls]);
-    await show(<PhotosScreen step={{ reading: false, onContinue: jest.fn() }} />);
+    await show(
+      <PhotosScreen step={{ reading: false, onContinue: jest.fn(), onWithout: jest.fn() }} />,
+    );
     expect(await screen.findByText("In review")).toBeTruthy();
     await waitFor(() =>
       expect(

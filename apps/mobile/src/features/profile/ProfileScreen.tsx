@@ -18,6 +18,7 @@ import { useHapticTap } from "@/theme/haptics";
 import { fetchOwnGender } from "./client";
 import { GENDER_PATH } from "./gender/GenderScreen";
 import { completenessText, genderKey, shownPlaceName } from "./keys";
+import { lacksOf } from "./lacks";
 import { FIRST_LATER_FIELD, laterPath, laterProgress } from "./later/LaterFieldScreen";
 import { NeededNote } from "./NeededNote";
 import { ProgressMark, progressWords } from "./ProgressMark";
@@ -143,7 +144,14 @@ export function ProfileScreen() {
 
   const later = laterProgress(profile.saved.fields);
   const photos = inSight && photoProgress(inSight.approved);
-  const missing = profile.completeness?.complete === false ? profile.completeness.missing : [];
+  const missing = profile.completeness
+    ? lacksOf({
+        missing: profile.completeness.missing,
+        fields: profile.saved.fields,
+        home: profile.home,
+        gender,
+      })
+    : [];
   const genderWord = gender ? t(genderKey(gender)) : undefined;
   const needed = t("profile.needed.hint");
   const section = (id: SectionId): Row => {

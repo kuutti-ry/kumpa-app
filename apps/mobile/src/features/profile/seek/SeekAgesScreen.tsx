@@ -16,24 +16,26 @@ export const SEEK_AGES_PATH = "/profile/seek/ages" as const;
  * The age window (#542): the bounds of onboarding, from the stored answer,
  * saved on leaving. One track with two knobs, or two steppers stacked for
  * whoever has the photo descriptions shown or a screen reader running
- * (`AgeWindowPicker`, #861).
+ * (`AgeWindowPicker`, #861). With none stored they start around one's own age,
+ * and leaving saves what stands there, moved or not, as onboarding does (#922).
  */
 export function SeekAgesScreen() {
   const { t } = useT();
   const held = useRefusedDraft<AgeWindow>(SEEK_AGES_PATH);
   const seeking = useSeeking();
   const stored = seeking.status === "ready" ? seeking.seeking.ageWindow : null;
+  const start = seeking.status === "ready" ? (seeking.seeking.open?.ages ?? null) : null;
   const [draft, setDraft] = useState<AgeWindow | null>(held ?? null);
-  const ages = draft ?? stored;
+  const ages = draft ?? stored ?? start;
   const leaving = useSaveOnLeave<AgeWindow>({
     screen: SEEK_AGES_PATH,
     path: SEEK_AGES_PATH,
     held: held !== undefined,
     // With no stored answer to compare with (the read failed too), a draft is tried again.
     save: () =>
-      !draft || (stored && draft.min === stored.min && draft.max === stored.max)
+      !ages || (stored && ages.min === stored.min && ages.max === stored.max)
         ? null
-        : savedOrHeld({ ageWindow: draft }, draft),
+        : savedOrHeld({ ageWindow: ages }, () => ages),
   });
 
   // A change brought back outlives a read that failed: see SeekWhomScreen.

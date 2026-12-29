@@ -115,4 +115,24 @@ describe("the whole-screen frames", () => {
       [],
     );
   });
+
+  it("has the way past it under the retry, where the screen has one (#922)", async () => {
+    const onRetry = jest.fn();
+    const onPress = jest.fn();
+    await renderWithTheme(
+      <LoadFailedScreen
+        error={new ApiError("profile answered 503", 503)}
+        onRetry={onRetry}
+        other={{ label: "Continue without this", onPress }}
+      />,
+    );
+    expect(pressables(screen.toJSON() as HostNode).flatMap((node) => a11yProblems(node))).toEqual(
+      [],
+    );
+    const drawn = JSON.stringify(screen.toJSON());
+    expect(drawn.indexOf("Try again")).toBeLessThan(drawn.indexOf("Continue without this"));
+    await fireEvent.press(screen.getByRole("button", { name: "Continue without this" }));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(onRetry).not.toHaveBeenCalled();
+  });
 });

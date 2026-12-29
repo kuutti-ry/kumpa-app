@@ -140,6 +140,13 @@ describe("everything a card needs", () => {
     expect(answeredAll({ at: NOW })).toBe(false);
   });
 
+  it("is answered without photos the phone could not open, where the walk was let past them (#922)", () => {
+    expect(answeredAll({ ...HELD, photos: undefined, withoutPhotos: true })).toBe(true);
+    expect(answeredAll({ ...HELD, photos: [photo], withoutPhotos: true })).toBe(true);
+    // Only the photos: the questions are asked all the same.
+    expect(answeredAll({ ...HELD, prompts: undefined, withoutPhotos: true })).toBe(false);
+  });
+
   it.each(MISSING)("is not without %s", (_, missing) => {
     expect(answeredAll({ ...HELD, ...missing })).toBe(false);
   });
@@ -155,6 +162,13 @@ describe("where a walk picks up again", () => {
       const known = WHOLE.indexOf(step) < WHOLE.indexOf("offer") ? step : "offer";
       expect(startOf({ ...HELD, ...missing })).toBe(known);
       expect(startOf({ ...HELD, ...missing, step: "no-such-screen" })).toBe(known);
+    },
+  );
+
+  it.each<WalkStep>(["prompts", "voice", "bio"])(
+    "is at %s though no photo is held, where the walk was let past them (#922)",
+    (step) => {
+      expect(startOf({ ...HELD, photos: undefined, withoutPhotos: true, step })).toBe(step);
     },
   );
 

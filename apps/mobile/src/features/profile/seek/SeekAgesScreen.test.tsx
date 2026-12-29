@@ -6,6 +6,7 @@ import { saveSession } from "@/lib/session";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
 import { FAILED_TO_LOAD } from "@/test/failed";
 import { expectPinnedHeader } from "@/test/layout";
+import { onboardingStatus } from "@/test/onboarding";
 import { renderWithTheme } from "@/test/render";
 import { SeekAgesScreen } from "./SeekAgesScreen";
 
@@ -92,6 +93,14 @@ function fakeApi(start: Partial<Server> = {}) {
         completeness: { complete: false, missing: ["photos"] },
         home: null,
       });
+    }
+    if (path === "/onboarding") {
+      return json(
+        onboardingStatus({
+          age: 36,
+          consents: { terms: "t", privacy: "p", specialCategory: server.consent && "s" },
+        }),
+      );
     }
     return envelope("not_found", 404);
   }) as unknown as typeof fetch;
@@ -438,19 +447,6 @@ describe("SeekAgesScreen", () => {
     expect(router.push).toHaveBeenCalledTimes(1);
   });
 
-  it("holds no draft when what is gone is the consent: the list's read sends the person on", async () => {
-    const { writes, view } = await opened({ refusal: () => envelope("consent_required", 403) });
-    await press(button(OLDER_YOUNGEST));
-    await leaveAndGo(view);
-    expect(writes).toEqual([saved({ min: 26, max: 40 })]);
-    expect(router.push).not.toHaveBeenCalled();
-    // And nothing is held for the next time the screen opens.
-    await show(<SeekAgesScreen />);
-    await waitFor(() => expect(button(OLDER_YOUNGEST)).toBeTruthy());
-    expect(screen.queryByText(THE_QUESTION)).toBeNull();
-    expect(shownAges()).toEqual([25, 40]);
-  });
-
   it("says it is loading until the window is read, and leaving then sends nothing", async () => {
     const { writes } = fakeApi({ wait: new Promise(() => undefined) });
     await show(<SeekAgesScreen />);
@@ -495,13 +491,40 @@ describe("SeekAgesScreen", () => {
     await waitFor(() => expect(shownAges()).toEqual([25, 40]));
   });
 
-  it("sends whoever has no consent back to Home, and shows no stepper", async () => {
-    fakeApi({ consent: null });
-    await show(<SeekAgesScreen />);
-    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
-    expect(router.replace).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: OLDER_YOUNGEST })).toBeNull();
-    expect(screen.queryByText(FAILED_TO_LOAD)).toBeNull();
+  it("asks nothing of the consent, which the ages do not need (#922)", async () => {
+    const { writes, view } = await opened({ consent: null });
+    expect(router.dismissTo).not.toHaveBeenCalled();
+    expect(shownAges()).toEqual([25, 40]);
+    await press(button(OLDER_YOUNGEST));
+    await leaveAndGo(view);
+    expect(writes).toEqual([saved({ min: 26, max: 40 })]);
+  });
+
+  describe("for somebody whose ages did not save after the bank (#922)", () => {
+    it.each<[string, string[], Window]>([
+      ["as they stand", [], { min: 31, max: 41 }],
+      ["moved", [OLDER_YOUNGEST], { min: 32, max: 41 }],
+    ])("starts around one's own age, and leaving saves them %s", async (_how, pressed, window) => {
+      const { writes, server, view } = await opened({ ageWindow: null });
+      expect(router.dismissTo).not.toHaveBeenCalled();
+      expect(shownAges()).toEqual([31, 41]);
+      for (const name of pressed) await press(button(name));
+      await leaveAndGo(view);
+      expect(writes).toEqual([saved(window)]);
+      expect(server.ageWindow).toEqual(window);
+    });
+
+    it("brings them back when that does not save either", async () => {
+      const { view } = await opened({
+        ageWindow: null,
+        refusal: () => envelope("internal_error", 500),
+      });
+      await leaveAndGo(view);
+      expect(router.push).toHaveBeenCalledWith("/profile/seek/ages");
+      await show(<SeekAgesScreen />);
+      await waitFor(() => expect(screen.getByText(FAILED)).toBeTruthy());
+      expect(shownAges()).toEqual([31, 41]);
+    });
   });
 
   it.each([

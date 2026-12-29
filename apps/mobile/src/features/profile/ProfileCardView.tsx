@@ -394,7 +394,10 @@ export function ProfileCardView({
             },
           })}
         >
-          {t("profile.card.nameAge", { name: card.displayName, years: card.age.years })}
+          {card.displayName === ""
+            ? // One's own card before it has a name (#922): nobody else is shown one.
+              String(card.age.years)
+            : t("profile.card.nameAge", { name: card.displayName, years: card.age.years })}
         </CardTitle>
         {line.length > 0 && <HeaderLine words={line} />}
       </View>

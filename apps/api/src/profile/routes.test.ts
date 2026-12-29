@@ -133,6 +133,42 @@ describe("profile routes", () => {
     expect(logs().find((l) => l.msg === "profile saved")).toMatchObject({ accountId: a.accountId });
   });
 
+  test("PUT /profile saves every other answer before there is a name, and takes no name away (#922)", async ({
+    ctx,
+  }) => {
+    const { app } = await appWith(ctx);
+    const a = await signedInAccount(ctx.client);
+    // A phone whose name did not land: what else it saves is kept, first and again.
+    for (const displayName of ["", "   "]) {
+      const nameless = await put(app, a.headers, { ...update, displayName });
+      expect(nameless.status).toBe(200);
+      const body = ProfileResponse.parse(await nameless.json());
+      expect(body.profile).toMatchObject({ displayName: "", fields: update.fields });
+      expect(body.completeness.missing).toEqual(["display_name", "seeks", "age_window", "photos"]);
+    }
+    // The owner's preview reads it, with no name on the card.
+    const preview = await app.request("/profile/card", { headers: a.headers });
+    expect(CardPreviewResponse.parse(await preview.json()).card?.displayName).toBe("");
+
+    const named = await put(app, a.headers, update);
+    expect(ProfileResponse.parse(await named.json()).completeness.missing).not.toContain(
+      "display_name",
+    );
+    for (const displayName of ["", "   "]) {
+      const refused = await put(app, a.headers, { ...update, displayName, bio: "I bake." });
+      expect(refused.status).toBe(400);
+      expect(await errorCode(refused)).toBe("validation_failed");
+    }
+    // Nothing of a refused save lands, and somebody else's name is no reason to refuse one's own.
+    const read = await app.request("/profile", { headers: a.headers });
+    expect(ProfileResponse.parse(await read.json()).profile).toMatchObject({
+      displayName: "Aino",
+      bio: null,
+    });
+    const b = await signedInAccount(ctx.client);
+    expect((await put(app, b.headers, { ...update, displayName: "" })).status).toBe(200);
+  });
+
   test("PUT /profile takes as many hobbies and languages as one likes (#239)", async ({ ctx }) => {
     const { app } = await appWith(ctx);
     const a = await signedInAccount(ctx.client);
@@ -171,7 +207,6 @@ describe("profile routes", () => {
       { ...update, prompts: [update.prompts[0], update.prompts[0]] },
       // The ready lines left in December 2026: a bio is one's own words or none.
       { ...update, bioPreset: "photos_speak" },
-      { ...update, displayName: "" },
       { ...update, extra: true },
     ];
     for (const body of refused) {

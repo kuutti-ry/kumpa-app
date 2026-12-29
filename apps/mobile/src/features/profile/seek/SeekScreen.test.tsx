@@ -6,6 +6,7 @@ import { saveSession } from "@/lib/session";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
 import { FAILED_TO_LOAD } from "@/test/failed";
 import { expectPinnedHeader } from "@/test/layout";
+import { onboardingStatus } from "@/test/onboarding";
 import { renderWithTheme } from "@/test/render";
 import { SeekScreen } from "./SeekScreen";
 
@@ -98,6 +99,13 @@ function fakeApi(start: Partial<Server> = {}) {
       reads.dealBreakers += 1;
       if (server.failing || server.noDealBreakers) return broken();
       return json({ dealBreakers: server.dealBreakers, max: server.max });
+    }
+    if (path === "/onboarding") {
+      return json(
+        onboardingStatus({
+          consents: { terms: "t", privacy: "p", specialCategory: server.consent && "s" },
+        }),
+      );
     }
     return json({ error: { code: "not_found", message: "no", requestId: "r" } }, 404);
   }) as unknown as typeof fetch;
@@ -541,13 +549,17 @@ describe("SeekScreen", () => {
     expect(screen.queryByText("Never")).toBeNull();
   });
 
-  it("goes back to Home when a screen hands back and the consent is gone", async () => {
+  it("says nothing of whom one seeks once the consent is gone: that counts for nothing without it (#922)", async () => {
     const { server } = await opened();
-    expect(router.dismissTo).not.toHaveBeenCalled();
     server.consent = null;
     await handBack();
-    expect(router.dismissTo).toHaveBeenCalledWith("/");
-    expect(router.replace).not.toHaveBeenCalled();
+    await waitFor(() => expect(heard(WHOM)).toBeUndefined());
+    expect(router.dismissTo).not.toHaveBeenCalled();
+    expect(screen.queryByText("Women")).toBeNull();
+    expectAnswer(AGES, "Youngest 25, oldest 40");
+    // The way to give both again.
+    await press(row(WHOM));
+    expect(router.push).toHaveBeenCalledWith("/profile/seek/whom");
   });
 
   it("says it is loading until the answers are read, in a live region, with no row", async () => {
@@ -628,13 +640,22 @@ describe("SeekScreen", () => {
     await waitFor(() => expect(row(WHOM)).toBeTruthy());
   });
 
-  it("sends whoever lacks the consent back to Home, and shows no row of it", async () => {
-    fakeApi({ consent: null });
-    await show(<SeekScreen />);
-    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
-    expect(router.replace).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: WHOM })).toBeNull();
-    expect(screen.queryByText(FAILED_TO_LOAD)).toBeNull();
+  it("opens for somebody whose answers did not save after the bank, each row without one and with its way in (#922)", async () => {
+    await opened({ seeks: null, ageWindow: null, fields: {}, consent: null });
+    expect(router.dismissTo).not.toHaveBeenCalled();
+    for (const [title, path] of [
+      [WHOM, "/profile/seek/whom"],
+      [AGES, "/profile/seek/ages"],
+      [INTENT, "/profile/section/intent"],
+    ] as const) {
+      expect(heard(title)).toBeUndefined();
+      expect(row(title).props.accessibilityHint).toBe("Needed before your card can be shown");
+      await press(row(title));
+      expect(router.push).toHaveBeenLastCalledWith(path);
+    }
+    expect(pressables(screen.toJSON() as HostNode).flatMap((node) => a11yProblems(node))).toEqual(
+      [],
+    );
   });
 
   it.each([

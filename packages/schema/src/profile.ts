@@ -78,7 +78,12 @@ const guildsOfNamedSchools = (fields: ProfileFields) =>
 /** What the person sends: the whole profile every time, so the row is the document. */
 export const ProfileUpdate = z
   .object({
-    displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX),
+    /**
+     * Empty while the person has given none, so that every other answer can be
+     * saved before the name is (#922); a card waits for one (`completeness`).
+     * A name once saved is not taken away: the API refuses the save.
+     */
+    displayName: z.string().trim().max(DISPLAY_NAME_MAX),
     bio: z.string().trim().min(1).max(BIO_MAX).nullable(),
     fields: ProfileFields,
     prompts: z.array(PromptAnswer).max(PROMPTS_MAX),

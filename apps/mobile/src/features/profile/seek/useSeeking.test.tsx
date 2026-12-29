@@ -2,11 +2,12 @@ import type { Gender } from "@kuutti/schema";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import { StrictMode } from "react";
 import { saveSession } from "@/lib/session";
+import { onboardingStatus } from "@/test/onboarding";
 import { savedOrHeld, useSeeking } from "./useSeeking";
 
 // What the list of What you seek and its two screens read (#542): the answers
-// with the consent, a way back to Home for whoever lacks one of them, and what
-// is held when a change is refused on the way out.
+// with the consent, what whoever lacks one of them needs to give it (#922), and
+// what is held when a change is refused on the way out.
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 10));
 const token = (seed: string) => (seed + "x".repeat(43)).slice(0, 43);
@@ -41,6 +42,8 @@ type Answer = Response | Promise<Response>;
 type Routes = {
   preferences: () => Answer;
   profile: () => Answer;
+  /** GET /onboarding, read only for what the answers still to be given need. */
+  status: () => Answer;
   save: (body: unknown) => Answer;
 };
 
@@ -49,13 +52,18 @@ function serve(answers: Partial<Routes> = {}) {
   const routes: Routes = {
     preferences: () => json(PREFERENCES),
     profile: () => json(profile(stored())),
+    status: () => {
+      throw new Error("not to be read with every answer in");
+    },
     save: () => json(PREFERENCES),
     ...answers,
   };
   const saved: unknown[] = [];
   globalThis.fetch = jest.fn(async (input: Request | string, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(input, init);
-    if (new URL(request.url).pathname === "/profile") return routes.profile();
+    const { pathname } = new URL(request.url);
+    if (pathname === "/profile") return routes.profile();
+    if (pathname === "/onboarding") return routes.status();
     if (request.method === "GET") return routes.preferences();
     const body = await request.json();
     saved.push(body);
@@ -118,18 +126,58 @@ describe("useSeeking", () => {
     expect(router.dismissTo).not.toHaveBeenCalled();
   });
 
+  const without = onboardingStatus({
+    consents: { terms: "t", privacy: "p", specialCategory: null },
+  });
   it.each([
-    ["whom they seek", { preferences: () => json({ ...PREFERENCES, seeks: null }) }],
-    ["an age window", { preferences: () => json({ ...PREFERENCES, ageWindow: null }) }],
-    ["a stored profile", { profile: () => json(profile(null)) }],
-    ["the consent", { profile: () => json(profile(stored({ specialCategoryConsent: null }))) }],
-  ])("sends a person without %s back to Home, with no error shown", async (_what, answers) => {
-    serve(answers);
-    const { result } = await renderHook(() => useSeeking());
-    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
-    await act(settle);
-    expect(result.current.status).toBe("loading");
-    expect(router.replace).not.toHaveBeenCalled();
+    [
+      "whom they seek",
+      { preferences: () => json({ ...PREFERENCES, seeks: null }) },
+      { seeks: null, ageWindow: AGES },
+      true,
+    ],
+    [
+      "an age window",
+      { preferences: () => json({ ...PREFERENCES, ageWindow: null }) },
+      { seeks: ["woman"], ageWindow: null },
+      true,
+    ],
+    [
+      "a stored profile, so with no consent read there",
+      { profile: () => json(profile(null)) },
+      { seeks: ["woman"], ageWindow: AGES, fields: {} },
+      true,
+    ],
+    [
+      "the consent",
+      {
+        profile: () => json(profile(stored({ specialCategoryConsent: null }))),
+        status: () => json(without),
+      },
+      { seeks: ["woman"], ageWindow: AGES },
+      false,
+    ],
+  ])(
+    "is ready for a person without %s, with what the answer still needs (#922)",
+    async (_what, answers, seeking, consented) => {
+      serve({ status: () => json(onboardingStatus()), ...answers });
+      const { result } = await ready();
+      expect(result.current).toMatchObject({
+        status: "ready",
+        seeking: { ...seeking, open: { consented, inForce: "s", ages: { min: 31, max: 41 } } },
+      });
+      expect(router.dismissTo).not.toHaveBeenCalled();
+      expect(router.replace).not.toHaveBeenCalled();
+    },
+  );
+
+  it("is the error state when what an answer still needs cannot be read (#922)", async () => {
+    serve({
+      preferences: () => json({ ...PREFERENCES, seeks: null }),
+      status: () => refusal("internal_error", 500),
+    });
+    const { result } = await ready();
+    expect(failure(result.current)).toMatchObject({ name: "ApiError" });
   });
 
   it("does nothing once its host has gone, whatever the read brings", async () => {
@@ -140,14 +188,14 @@ describe("useSeeking", () => {
           answer = resolve;
         }),
     });
-    const { unmount } = await renderHook(() => useSeeking());
+    const { result, unmount } = await renderHook(() => useSeeking());
     await waitFor(() => expect(answer).toBeDefined());
     await unmount();
     await act(async () => {
-      answer?.(json({ ...PREFERENCES, seeks: null }));
+      answer?.(json(PREFERENCES));
       await settle();
     });
-    expect(router.dismissTo).not.toHaveBeenCalled();
+    expect(result.current.status).toBe("loading");
   });
 
   it.each([
@@ -208,13 +256,18 @@ describe("useSeeking", () => {
     });
   });
 
-  it("goes back to Home when a read again finds the consent gone", async () => {
+  it("says that the consent is gone when a read again finds it so (#922)", async () => {
     const { routes } = serve();
     const { result } = await ready();
+    expect(result.current).toMatchObject({ seeking: { open: null } });
     routes.profile = () => json(profile(stored({ specialCategoryConsent: null })));
+    routes.status = () => json(without);
     await act(() => result.current.reload());
-    expect(router.dismissTo).toHaveBeenCalledWith("/");
-    expect(router.replace).not.toHaveBeenCalled();
+    expect(result.current).toMatchObject({
+      status: "ready",
+      seeking: { seeks: ["woman"], open: { consented: false } },
+    });
+    expect(router.dismissTo).not.toHaveBeenCalled();
   });
 
   it("comes out of the error state on a read again that works", async () => {
@@ -265,7 +318,7 @@ describe("useSeeking", () => {
         }),
     });
     const { result } = await ready();
-    const saving = savedOrHeld({ seeks: ["man"] }, ["man"]);
+    const saving = savedOrHeld({ seeks: ["man"] }, () => ["man"]);
     await waitFor(() => expect(answer).toBeDefined());
     await act(async () => {
       void result.current.reload();
@@ -290,23 +343,25 @@ describe("savedOrHeld", () => {
 
   it("answers null when the change is saved, having sent it as it was given", async () => {
     const { saved } = serve();
-    await expect(savedOrHeld({ seeks: draft }, draft)).resolves.toBeNull();
+    const held = jest.fn();
+    await expect(savedOrHeld({ seeks: draft }, held)).resolves.toBeNull();
+    expect(held).not.toHaveBeenCalled();
     expect(saved).toEqual([{ seeks: ["man"] }]);
   });
 
   it.each([
-    ["the API refused it", () => refusal("validation_failed", 422)],
-    ["the network failed", offline],
-    ["this build cannot read the answer", () => json({ seeks: "everybody", ageWindow: null })],
-  ])("holds the draft itself when %s", async (_what, save) => {
+    ["the API refused it", () => refusal("validation_failed", 422), "validation_failed"],
+    ["the consent is what is gone", () => refusal("consent_required", 403), "consent_required"],
+    ["the network failed", offline, undefined],
+    [
+      "this build cannot read the answer",
+      () => json({ seeks: "everybody", ageWindow: null }),
+      undefined,
+    ],
+  ])("holds what the screen makes of the refusal when %s", async (_what, save, code) => {
     serve({ save });
-    await expect(savedOrHeld({ seeks: draft }, draft)).resolves.toBe(draft);
-  });
-
-  // An answer with no consent has nowhere to go: the list's read sends the person on to onboarding.
-  it("holds nothing when what is gone is the consent", async () => {
-    const { saved } = serve({ save: () => refusal("consent_required", 403) });
-    await expect(savedOrHeld({ seeks: draft }, draft)).resolves.toBeNull();
-    expect(saved).toEqual([{ seeks: ["man"] }]);
+    await expect(
+      savedOrHeld({ seeks: draft }, (why) => ({ seeks: draft, code: why })),
+    ).resolves.toEqual({ seeks: draft, code });
   });
 });

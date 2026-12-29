@@ -847,6 +847,24 @@ describe("the profile client: a save on its way (#238)", () => {
         waiting[1]?.answer(new Response(null, { status: 204 }));
         await expect(since).resolves.toBeUndefined();
       });
+
+      it("keeps nobody waiting for its request, which a phone gives no time limit (#922)", async () => {
+        const waiting = holding();
+        const saving = expect(saveGender("woman")).rejects.toMatchObject(ended);
+        await flush();
+        await change();
+        const since = saveGender("man");
+        const read = expect(fetchPreferences()).resolves.toEqual(PREFERENCES);
+        await flush();
+        expect(sent(waiting)).toEqual(["PUT /account/gender", "PUT /account/gender"]);
+        waiting[1]?.answer(new Response(null, { status: 204 }));
+        await since;
+        await flush();
+        waiting[2]?.answer(json(PREFERENCES));
+        await read;
+        waiting[0]?.answer(new Response(null, { status: 204 }));
+        await saving;
+      });
     });
   });
 });

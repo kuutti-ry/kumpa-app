@@ -425,9 +425,9 @@ const SAVED = [
   "PUT /account/gender",
   "POST /consents special_category",
   "PUT /preferences",
+  "PUT /account/home",
   "GET /profile",
   "PUT /profile",
-  "PUT /account/home",
 ];
 
 beforeEach(async () => {
@@ -1694,6 +1694,31 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
         expect(calls.map((call) => call.line)).toEqual(["POST /auth/exchange", ...sent]);
       },
     );
+
+    it("goes on after fifteen seconds when a save does not answer, and the rest is saved once it does (#922)", async () => {
+      const { calls } = serve();
+      const go = holdTheAnswerTo("PUT /preferences");
+      await answeredInThisRun();
+      const view = await renderWithTheme(<SignInScreen />);
+      await press("Continue where you left off");
+      await toTheBrowser();
+      jest.useFakeTimers({ doNotFake: ["performance", "setImmediate", "nextTick"] });
+      try {
+        const pass = (ms: number) => act(async () => jest.advanceTimersByTimeAsync(ms));
+        await view.rerender(underProviders(<SignInScreen code={CODE} />));
+        await pass(14_000);
+        expect(calls.at(-1)?.line).toBe("PUT /preferences");
+        expect(router.replace).not.toHaveBeenCalled();
+        await pass(1_000);
+        expect(router.replace).toHaveBeenCalledWith("/");
+        expect(calls.at(-1)?.line).toBe("PUT /preferences");
+        await go();
+        await pass(100);
+        expect(calls.at(-1)?.line).toBe("PUT /profile");
+      } finally {
+        jest.useRealTimers();
+      }
+    });
 
     it("sends nothing at all when the keychain says what was held only after the change", async () => {
       const { calls } = serve();

@@ -1,5 +1,5 @@
 import type { Gender } from "@kuutti/schema";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LoadFailedScreen, LoadingScreen } from "@/components/LoadFailed";
@@ -13,31 +13,39 @@ import { savedOrHeld, useSeeking } from "./useSeeking";
 
 export const SEEK_WHOM_PATH = "/profile/seek/whom" as const;
 
+/** A refused choice, held to bring its screen back, and why. */
+type HeldSeeks = { seeks: Gender[]; code: string | undefined };
+
 const sameSet = (a: readonly Gender[], b: readonly Gender[]) =>
   a.length === b.length && a.every((gender) => b.includes(gender));
 
 /**
  * Whom one seeks (#542): the seeks step's rows from the stored answer, saved
  * on leaving, as often as one wishes (ADR-060 §9). One to three, so the only
- * row chosen stays chosen and says why. The consent is not asked here: without
- * it the person never reaches this (`useSeeking`).
+ * row chosen stays chosen and says why. With no answer stored nothing is
+ * chosen, and without the consent it counts only with, that is asked under the
+ * rows, as onboarding asks it (#922): `askConsent` draws it for the wording in
+ * force, the identity slice's. An answer left without it comes back and says so.
  */
-export function SeekWhomScreen() {
+export function SeekWhomScreen({ askConsent }: { askConsent: (inForce: string) => ReactNode }) {
   const { t } = useT();
-  const held = useRefusedDraft<Gender[]>(SEEK_WHOM_PATH);
+  const held = useRefusedDraft<HeldSeeks>(SEEK_WHOM_PATH);
   const seeking = useSeeking();
   const stored = seeking.status === "ready" ? seeking.seeking.seeks : null;
-  const [draft, setDraft] = useState<Gender[] | null>(held ?? null);
+  const open = seeking.status === "ready" ? seeking.seeking.open : null;
+  const [draft, setDraft] = useState<Gender[] | null>(held?.seeks ?? null);
   // How many times the only row chosen was pressed: each is said, and a new choice ends them.
   const [refused, setRefused] = useState(0);
-  const chosen = draft ?? stored;
-  const leaving = useSaveOnLeave<Gender[]>({
+  const chosen = draft ?? stored ?? [];
+  const leaving = useSaveOnLeave<HeldSeeks>({
     screen: SEEK_WHOM_PATH,
     path: SEEK_WHOM_PATH,
     held: held !== undefined,
     // With no stored answer to compare with (the read failed too), a draft is tried again.
     save: () =>
-      !draft || (stored && sameSet(draft, stored)) ? null : savedOrHeld({ seeks: draft }, draft),
+      !draft || (stored && sameSet(draft, stored))
+        ? null
+        : savedOrHeld({ seeks: draft }, (code) => ({ seeks: draft, code })),
   });
 
   // A change brought back outlives a read that failed: the network that lost
@@ -45,7 +53,7 @@ export function SeekWhomScreen() {
   if (seeking.status === "error" && !draft) {
     return <LoadFailedScreen error={seeking.error} onRetry={() => void seeking.reload()} />;
   }
-  if (!chosen) {
+  if (seeking.status === "loading" && !draft) {
     return <LoadingScreen />;
   }
 
@@ -65,8 +73,16 @@ export function SeekWhomScreen() {
           }}
         />
         {refused > 0 && <Notice words={t("profile.seek.whom.keepOne")} answer={refused} refused />}
+        {open && !open.consented && askConsent(open.inForce)}
       </ScrollView>
-      <ConfirmLeaveDialog {...leaving} reason={t("load.failed.press")} />
+      <ConfirmLeaveDialog
+        {...leaving}
+        reason={t(
+          held?.code === "consent_required"
+            ? "errors.special_category_locked"
+            : "load.failed.press",
+        )}
+      />
     </SafeAreaView>
   );
 }

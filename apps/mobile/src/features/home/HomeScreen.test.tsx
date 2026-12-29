@@ -1,21 +1,22 @@
 import type { GateResponse, PondCounterResponse } from "@kuutti/schema";
-import { fireEvent, screen, userEvent, within } from "@testing-library/react-native";
+import { fireEvent, screen, userEvent, waitFor, within } from "@testing-library/react-native";
 import * as SecureStore from "expo-secure-store";
 import * as React from "react";
 import { useSession } from "@/features/identity";
 import { clearSession, saveSession } from "@/lib/session";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
 import { FAILED_TO_LOAD } from "@/test/failed";
-import { renderWithTheme } from "@/test/render";
+import { renderWithTheme, underProviders } from "@/test/render";
 import { HomeRoute } from "./HomeRoute";
 import { HomeScreen } from "./HomeScreen";
 
 // The onboarding gate (#46) is the identity slice's; here it says what the
 // test needs, so the screen can be seen complete, checking or unknown.
-let mockGate: { status: "checking" } | { status: "unknown" } | { status: "complete" };
+let mockGate: { status: "checking" | "unknown" | "incomplete" | "complete" | "let-in" };
+let mockLanded = 0;
 jest.mock("@/features/identity", () => ({
   ...jest.requireActual("@/features/identity"),
-  useOnboardingGate: () => ({ ...mockGate, retry: mockRetry }),
+  useOnboardingGate: () => ({ ...mockGate, landed: mockLanded, retry: mockRetry }),
 }));
 const mockRetry = jest.fn();
 // A dev build unless a test says it is the store's.
@@ -48,9 +49,16 @@ const counter: PondCounterResponse = { k: 10, day: "2026-10-05", finished: 150, 
 const gate: GateResponse = { state: "closed" };
 /** GET /profile for somebody whose photos wait for review: all the profile lacks. */
 const lackingPhotos = {
-  profile: null,
+  profile: {
+    displayName: "Aino",
+    bio: null,
+    fields: { intent: "casual" },
+    prompts: [],
+    specialCategoryConsent: null,
+    updatedAt: "2026-12-28T12:00:00.000Z",
+  },
   completeness: { complete: false, missing: ["photos"] },
-  home: null,
+  home: { town: { fi: "Helsinki", sv: "Helsingfors" }, area: null, showArea: false },
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -68,6 +76,7 @@ beforeEach(async () => {
   mockRetry.mockReset();
   mockProduction = false;
   mockGate = { status: "complete" };
+  mockLanded = 0;
   globalThis.fetch = jest.fn(async (input: Request | string) => {
     const url = new URL(input instanceof Request ? input.url : input);
     if (url.pathname === "/ponds/counter") return json(counter);
@@ -369,6 +378,40 @@ describe("HomeScreen", () => {
       expect(words.indexOf("Notices")).toBeLessThan(words.indexOf("Matching is open for you."));
       expect(words.indexOf("Matching is open for you.")).toBeLessThan(words.indexOf(COUNTER));
     });
+  });
+
+  it("opens for somebody whose answer did not save, says what is missing, and reads it again once it is in (#922)", async () => {
+    mockGate = { status: "let-in" };
+    let missing = ["display_name", "photos"];
+    (globalThis.fetch as jest.Mock).mockImplementation(async (input: Request | string) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      if (url.pathname === "/ponds/counter") return json(counter);
+      if (url.pathname === "/gate") return json({ state: "incomplete" });
+      if (url.pathname === "/profile") {
+        return json({ ...lackingPhotos, completeness: { complete: false, missing } });
+      }
+      return json({ error: { code: "not_found" } }, 404);
+    });
+    const view = await renderWithTheme(<HomeScreen />);
+    expect(await screen.findByText("A name on the card")).toBeTruthy();
+    expect(screen.getByText("At least 2 approved photos")).toBeTruthy();
+    expect(await screen.findByText("People on Kumpa")).toBeTruthy();
+    for (const name of ["Your profile", /^Conversations/, "Settings"]) {
+      expect(await screen.findByRole("button", { name })).toBeTruthy();
+    }
+    // The name that waited on the phone is saved: the card says so without a step off the screen.
+    missing = ["photos"];
+    mockLanded = 1;
+    await view.rerender(underProviders(<HomeScreen />));
+    await waitFor(() => expect(screen.queryByText("A name on the card")).toBeNull());
+    expect(await screen.findByText("At least 2 approved photos")).toBeTruthy();
+  });
+
+  it("shows nothing that needs an account set up while the gate leads to onboarding", async () => {
+    mockGate = { status: "incomplete" };
+    await renderWithTheme(<HomeScreen />);
+    expect(screen.queryByText("People on Kumpa")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Your profile" })).toBeNull();
   });
 
   it("says that it is checking while the status is in flight", async () => {

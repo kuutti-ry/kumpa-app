@@ -77,6 +77,8 @@ export type HeldAnswers = {
   prompts?: PromptAnswer[];
   /** The photos, in the card's order: files in the app's own folder. */
   photos?: HeldPhoto[];
+  /** The photos' screen was left without the two it asks for, since the phone could not open or read them (#922). */
+  withoutPhotos?: true;
   /** The question answered aloud: a file in the app's own folder. */
   voice?: RecordedAnswer;
   /** The screen the walk stands on, so that it goes on from there; the terms once it was walked to its end. */
@@ -310,6 +312,7 @@ function parse(raw: string): HeldAnswers | null {
   if (prompts.length > 0) answers.prompts = prompts;
   const photos = parsePhotos(stored.photos);
   if (photos.length > 0) answers.photos = photos;
+  if (stored.withoutPhotos === true) answers.withoutPhotos = true;
   const voice = parseVoice(stored.voice);
   if (voice !== undefined) answers.voice = voice;
   const step = text(stored.step, 40);
