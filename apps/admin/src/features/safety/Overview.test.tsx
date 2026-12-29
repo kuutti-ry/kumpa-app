@@ -20,7 +20,7 @@ const HOUR = 3_600_000;
 const before = (ms: number) => new Date(Date.parse(NOW) - ms).toISOString();
 
 type Queue = {
-  queue: "reports" | "automatic_bans" | "photos" | "feedback";
+  queue: "reports" | "automatic_bans" | "photos" | "voices" | "feedback";
   waiting: number;
   oldestSince: string | null;
 };
@@ -119,6 +119,7 @@ describe("the front page", () => {
         overview([
           { queue: "feedback", waiting: 1, oldestSince: before(2 * HOUR) },
           { queue: "photos", waiting: 3, oldestSince: before(5 * HOUR) },
+          { queue: "voices", waiting: 2, oldestSince: before(HOUR) },
         ]),
       ),
     );
@@ -127,7 +128,9 @@ describe("the front page", () => {
     expect(lines.map((line) => line.textContent)).toEqual([
       "Feedback 1 waits. Oldest: 2 hours",
       "Photos 3 wait. Oldest: 5 hours",
+      "Voice answers 2 wait. Oldest: 1 hour",
     ]);
+    expect(within(lines[2] as HTMLElement).getByRole("link")).toHaveAttribute("href", "/voices");
     expect(calls).toHaveLength(1);
     expect(calls[0]?.headers.get("authorization")).toBe(`Bearer ${"t".repeat(43)}`);
   });

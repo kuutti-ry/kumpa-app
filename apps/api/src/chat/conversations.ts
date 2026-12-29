@@ -224,7 +224,7 @@ export async function readConversation(
     contacts,
     // Somebody to report, and the window open (ADR-030 §12).
     reportable: row.counterpartId !== null && reportWindowHolds(row.closedAt, deps.now(), days),
-    anchors: await anchorsOf(deps.db, accountId, row),
+    ...(await anchorsOf(deps.db, accountId, row)),
   };
 }
 
@@ -240,10 +240,10 @@ async function anchorsOf(
   db: Queryable,
   accountId: string,
   row: repo.ConversationRow,
-): Promise<NonNullable<ConversationDetail["anchors"]>> {
+): Promise<Pick<ConversationDetail, "anchors" | "voiceAnchors">> {
   const counterpartId = row.counterpartId;
   if (visibleState(row).state === "closed" || counterpartId === null) {
-    return { mine: null, theirs: null };
+    return { anchors: { mine: null, theirs: null } };
   }
   const found = await repo.findAnchors(db, accountId, row.id);
   const mine = found ? anchorOf(found.mine) : null;
@@ -252,7 +252,15 @@ async function anchorsOf(
     mine ? cardParts(db, { viewerAccountId: accountId, subjectAccountId: counterpartId }) : null,
     theirs ? cardParts(db, { viewerAccountId: counterpartId, subjectAccountId: accountId }) : null,
   ]);
-  return { mine: partOn(ofThem, mine), theirs: partOn(ofMe, theirs) };
+  // A voice answer goes under its own key, for the builds that do not know it (ADR-086).
+  const liked = { mine: partOn(ofThem, mine), theirs: partOn(ofMe, theirs) };
+  const voice = (part: typeof liked.mine) => (part?.kind === "voice" ? part : null);
+  const other = (part: typeof liked.mine) => (part?.kind === "voice" ? null : part);
+  const voiceAnchors = { mine: voice(liked.mine), theirs: voice(liked.theirs) };
+  return {
+    anchors: { mine: other(liked.mine), theirs: other(liked.theirs) },
+    ...((voiceAnchors.mine || voiceAnchors.theirs) && { voiceAnchors }),
+  };
 }
 
 /** Whether the caller may read the conversation: theirs, and not hidden from them by their own block. */

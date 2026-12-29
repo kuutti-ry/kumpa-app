@@ -16,6 +16,7 @@ import { matchingConfigNumber } from "../lib/matching-config.ts";
 import type { CardParts } from "../matching/index.ts";
 import {
   dayWindow,
+  findCardVoice,
   listApprovedPhotos,
   localYearMonth,
   recordCardServed,
@@ -148,8 +149,9 @@ export async function buildCard(
   // same answer as for anybody outside the pool, before anything is
   // recorded or counted.
   if (!own && (subject.state !== "active" || subject.blocked)) throw noCard();
-  const [photos, rules, viewer] = await Promise.all([
+  const [photos, voice, rules, viewer] = await Promise.all([
     listApprovedPhotos(deps.db, subject.accountId),
+    findCardVoice(deps.db, subject.accountId),
     homeRules(deps.db),
     // The viewer's own answers, for what both answered; the owner previews without.
     own ? null : repo.findProfile(deps.db, input.viewerAccountId),
@@ -216,6 +218,7 @@ export async function buildCard(
       fields: onCard,
       bio: subject.profile.bio,
       prompts: subject.profile.prompts,
+      voice,
       shared: sharedAnswers(viewer?.fields ?? null, onCard),
     },
     completeness: done,
@@ -237,7 +240,7 @@ function cardPhotoOf(p: Awaited<ReturnType<typeof listApprovedPhotos>>[number]):
 /**
  * The parts of `subject`'s card a like may name (#463, ADR-077), as the card
  * `buildCard` gives `viewer` would show them now: the approved photos in sight,
- * the answered prompts, a bio, and the "you too" items. Nothing is recorded or counted, since no
+ * the answered prompts, a bio, the voice answer, and the "you too" items. Nothing is recorded or counted, since no
  * card is served: a like checks its part against this, and the person liked and
  * the conversation draw the part from it. Null where there is no card: no
  * profile, an erased account, or a block either way (rule 7).
@@ -248,8 +251,9 @@ export async function cardParts(
 ): Promise<CardParts | null> {
   const subject = await repo.findCardSubject(db, input);
   if (!subject?.profile || subject.state === "deleted" || subject.blocked) return null;
-  const [photos, viewer] = await Promise.all([
+  const [photos, voice, viewer] = await Promise.all([
     listApprovedPhotos(db, subject.accountId),
+    findCardVoice(db, subject.accountId),
     repo.findProfile(db, input.viewerAccountId),
   ]);
   const { profile } = subject;
@@ -258,5 +262,6 @@ export async function cardParts(
     prompts: profile.prompts.map((prompt) => prompt.key),
     bio: profile.bio !== null,
     shared: sharedAnswers(viewer?.fields ?? null, fieldsOnCard(profile)),
+    voice,
   };
 }

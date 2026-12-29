@@ -9,6 +9,7 @@ import {
   ReportParams,
   ReportQueue,
   ReportQueueQuery,
+  VoiceUrlResponse,
 } from "@kuutti/schema";
 import type { MiddlewareHandler } from "hono";
 import type { Deps } from "../app.ts";
@@ -16,7 +17,7 @@ import { staffOf } from "../lib/admin-middleware.ts";
 import type { AppEnv } from "../lib/env.ts";
 import { matchingConfigNumber } from "../lib/matching-config.ts";
 import { bearer, errorContent, json, staffErrors } from "../lib/openapi.ts";
-import { mediaUnavailable, signedPhotoUrl } from "../media/index.ts";
+import { mediaUnavailable, signedPhotoUrl, signedVoiceUrl } from "../media/index.ts";
 import { recordAudit } from "./audit.ts";
 import { MODERATION_RESPONSE_HOURS_KEY } from "./overview-routes.ts";
 import {
@@ -27,6 +28,7 @@ import {
   notFound,
   openReport,
   pointedPhotoKeyOf,
+  pointedVoiceKeyOf,
 } from "./report-queue.ts";
 
 // The panel's report queue (#311, TD-5) and one report worked to a decision
@@ -113,6 +115,25 @@ const pointedPhotoRoute = createRoute({
   },
 });
 
+const pointedVoiceRoute = createRoute({
+  method: "get",
+  path: "/admin/reports/{id}/voice",
+  summary: "A signed link to the voice answer a card's report points at",
+  description:
+    "For fifteen minutes (ADR-086). Every issuance is a voice.listen row about the report, written before the link is signed. Moderators and admins.",
+  ...bearer,
+  request: { params: ReportParams },
+  responses: {
+    200: { description: "The signed link.", ...json(VoiceUrlResponse) },
+    400: errorContent("Validation failed."),
+    ...staffErrors,
+    404: errorContent(
+      "not_found: no such report, a party's, one that points at no voice answer, or one removed or replaced since, answered alike.",
+    ),
+    503: errorContent("media_unavailable: no object storage is configured here."),
+  },
+});
+
 const decisionRoute = createRoute({
   method: "post",
   path: "/admin/reports/{id}/decision",
@@ -138,7 +159,14 @@ const decisionRoute = createRoute({
 export function reportAdminRoutes(deps: Deps, requireModerator: MiddlewareHandler<AppEnv>) {
   const app = new OpenAPIHono<AppEnv>();
   const now = () => (deps.now ?? (() => new Date()))();
-  for (const route of [listRoute, openRoute, photoRoute, pointedPhotoRoute, decisionRoute]) {
+  for (const route of [
+    listRoute,
+    openRoute,
+    photoRoute,
+    pointedPhotoRoute,
+    pointedVoiceRoute,
+    decisionRoute,
+  ]) {
     app.use(route.getRoutingPath(), requireModerator);
   }
 
@@ -241,6 +269,27 @@ export function reportAdminRoutes(deps: Deps, requireModerator: MiddlewareHandle
         at,
       },
       "staff report photo view",
+    );
+    return c.json(answer, 200);
+  });
+
+  app.openapi(pointedVoiceRoute, async (c) => {
+    const { identityId } = staffOf(c);
+    const { id } = c.req.valid("param");
+    if (!deps.media) throw mediaUnavailable();
+    const held = await pointedVoiceKeyOf(deps.db, identityId, id);
+    if (!held) throw notFound();
+    const at = now();
+    await recordAudit(deps.db, {
+      actorIdentityId: identityId,
+      action: "voice.listen",
+      subjectType: "report",
+      subjectId: id,
+    });
+    const answer = await signedVoiceUrl(deps.media.signer, held.key, at);
+    deps.logger.info(
+      { staffIdentityId: identityId, reportId: id, voiceId: held.voiceId, at },
+      "staff report voice link",
     );
     return c.json(answer, 200);
   });

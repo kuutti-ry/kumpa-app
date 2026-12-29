@@ -1,6 +1,7 @@
 import { createPrivateKey } from "node:crypto";
 import { availableParallelism } from "node:os";
 import { RekognitionClient } from "@aws-sdk/client-rekognition";
+import { TranscribeStreamingClient } from "@aws-sdk/client-transcribe-streaming";
 import pLimit from "p-limit";
 import { type Config, developmentOrTest } from "../lib/config.ts";
 import { createS3Client } from "../lib/s3.ts";
@@ -8,6 +9,7 @@ import { type Moderator, queueAllModerator, rekognitionModerator } from "./moder
 import type { MediaDeps } from "./photos.ts";
 import { s3MediaStore } from "./store.ts";
 import { cloudFrontSigner, presignedS3Signer } from "./urls.ts";
+import { queueAllSpeech, type SpeechChecker, transcribeChecker } from "./voice-check.ts";
 
 /**
  * What the boot decided about media, for the log line: `cloudfront` on AWS
@@ -46,6 +48,17 @@ function moderatorFor(config: Config): Moderator {
     return rekognitionModerator(new RekognitionClient({ region: config.S3_REGION }));
   }
   return queueAllModerator();
+}
+
+/**
+ * The voice answer's check (ADR-086 §3), by the photos' own switch: where the
+ * machine looks at photos it listens too, and anywhere else a person does both.
+ */
+function speechFor(config: Config): SpeechChecker {
+  if (config.MODERATION === "rekognition") {
+    return transcribeChecker(new TranscribeStreamingClient({ region: config.S3_REGION }));
+  }
+  return queueAllSpeech();
 }
 
 /**
@@ -90,6 +103,7 @@ export function createMediaDeps(config: Config): { deps?: MediaDeps; setup: Medi
         }),
         limit,
         moderator,
+        speech: speechFor(config),
         deliverUnchecked: developmentOrTest(config.APP_ENV),
       },
       setup: {
@@ -116,6 +130,7 @@ export function createMediaDeps(config: Config): { deps?: MediaDeps; setup: Medi
         signer: presignedS3Signer(client, config.S3_BUCKET),
         limit,
         moderator,
+        speech: speechFor(config),
         // The compose stand-in is a developer's or CI's (checked above): no Rekognition there.
         deliverUnchecked: true,
       },

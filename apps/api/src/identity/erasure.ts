@@ -1,5 +1,11 @@
 import { type Queryable, transaction } from "@kuutti/db";
-import { DEFAULT_LOCALE, describePhoto, type Locale, type TFunction } from "@kuutti/i18n";
+import {
+  DEFAULT_LOCALE,
+  describePhoto,
+  type Locale,
+  type TFunction,
+  voiceQuestion,
+} from "@kuutti/i18n";
 import type { AccountExport, ExportedPhotoCheck } from "@kuutti/schema";
 import { eraseConversationsOf, exportContacts, exportConversations } from "../chat/index.ts";
 import { AppError } from "../lib/errors.ts";
@@ -15,10 +21,13 @@ import {
   readPreferences,
 } from "../matching/index.ts";
 import {
+  deleteErasedVoice,
   deleteOrphanedObjects,
   type ExportedPhotoFile,
   erasePhotosOfAccount,
+  eraseVoiceOfAccount,
   exportPhotos,
+  exportVoice,
   type MediaDeps,
   type PhotoErasure,
 } from "../media/index.ts";
@@ -58,6 +67,8 @@ import { visibleState } from "./standing.ts";
 // TD-7's bookmarks are the stars (#575, ADR-064): those the person put and those
 // put on them go.
 // The photo check's notes (#253) go too, and are in the export in plain words.
+// The voice answer goes with its file, and the log of the links the person was
+// given (ADR-086 §5); the export carries the recording and that log.
 // The consent rows go (ADR-010 §14): what they proved goes in the same
 // transaction.
 // The export requests go (#237): the person's own trail, listed in the export.
@@ -154,6 +165,9 @@ export type ErasureSummary = {
   accessRows: number;
   shownRows: number;
   objects: number;
+  /** 0 or 1: the voice answer (ADR-086), and the links to others' the person was given. */
+  voices: number;
+  voiceAccessRows: number;
   reregisterAfter: string;
 };
 
@@ -180,6 +194,8 @@ export async function eraseAccount(deps: ErasureDeps, accountId: string): Promis
     // A photo a report's frozen copy holds stays its twelve months (#351, ADR-030 §12).
     const held = await photosHeldByReports(tx, accountId);
     const photos: PhotoErasure = await erasePhotosOfAccount(tx, accountId, held);
+    // The voice answer and the log of the links the person was given (ADR-086 §5).
+    const voice = await eraseVoiceOfAccount(tx, accountId);
     // Not in the summary: the line that logs it carries the account id.
     await deletePhotoCheckNotesOfAccount(tx, accountId);
     const profileRows = await eraseProfileOfAccount(tx, accountId);
@@ -218,6 +234,7 @@ export async function eraseAccount(deps: ErasureDeps, accountId: string): Promis
       pushTokens,
       authRequests,
       photos,
+      voice,
       profileRows,
       preferences,
       queue,
@@ -240,6 +257,12 @@ export async function eraseAccount(deps: ErasureDeps, accountId: string): Promis
         { accountId },
       )
     : 0;
+  if (deps.media) {
+    await deleteErasedVoice(
+      { db: deps.db, store: deps.media.store, logger: deps.logger },
+      result.voice.key,
+    );
+  }
   const summary: ErasureSummary = {
     sessions: result.sessions,
     pushTokens: result.pushTokens,
@@ -269,6 +292,8 @@ export async function eraseAccount(deps: ErasureDeps, accountId: string): Promis
     accessRows: result.photos.accessRows,
     shownRows: result.photos.shownRows,
     objects,
+    voices: result.voice.key ? 1 : 0,
+    voiceAccessRows: result.voice.accessRows,
     reregisterAfter: result.reregisterAfter.toISOString(),
   };
   // The last line that carries this account id.
@@ -322,6 +347,7 @@ export async function exportAccount(
   const pushes = await exportPushTokens(deps.db, accountId);
   const media = { ...deps.media, db: deps.db, logger: deps.logger, now: deps.now };
   const photos = await exportPhotos(media, accountId);
+  const spoken = await exportVoice(media, accountId);
   const profile = await exportProfile(
     deps.db,
     accountId,
@@ -423,6 +449,13 @@ export async function exportAccount(
       descriptionText: photo.description ? describePhoto(t, photo.description) : null,
     })),
     photoAccessLog: photos.accessLog,
+    // The question and the state in words too (ADR-086 §5); what was said is in the file alone.
+    voice: spoken.voice && {
+      ...spoken.voice,
+      questionInWords: voiceQuestion(t, spoken.voice.question),
+      stateInWords: t(`account.export.voice.state.${spoken.voice.state}`),
+    },
+    voiceAccessLog: spoken.accessLog,
     cardsShown: photos.cardsShown,
     photoCheck,
     exports: exports.map((e) => ({ at: e.at.toISOString() })),
@@ -499,5 +532,5 @@ export async function exportAccount(
     // The invitations made and the one used, and the units (#107, ADR-044 §10); never a code or whom.
     invitations,
   };
-  return { document, files: photos.files };
+  return { document, files: [...photos.files, ...(spoken.file ? [spoken.file] : [])] };
 }

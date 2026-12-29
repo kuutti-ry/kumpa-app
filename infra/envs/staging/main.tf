@@ -178,7 +178,8 @@ resource "aws_ssm_parameter" "config" {
     "db-port"   = tostring(module.data.port)
     "db-name"   = module.data.db_name
     "db-user"   = "kuutti_app"
-    # Photo moderation through Rekognition (#49, ADR-006); the instance role allows the three calls.
+    # Photo moderation through Rekognition (#49, ADR-006) and the check of voice
+    # answers through Transcribe (ADR-086); the instance role allows the calls.
     "moderation" = "rekognition"
     # Mail through SES (#385, ADR-043 §4): the instance role sends as noreply@
     # through the domain's identity in infra/bootstrap. Only MAIL_TESTERS

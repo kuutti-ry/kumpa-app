@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ExportedAnchor, LikeAnchor, LikedPart } from "./anchor.ts";
+import { ExportedAnchor, LikeAnchor, LikedPart, LikedVoice } from "./anchor.ts";
 import { DEAL_BREAKERS_CAP, DealBreakerField } from "./deal-breakers.ts";
 import { DistanceBand } from "./distance.ts";
 import { ProfileCard } from "./profile.ts";
@@ -68,6 +68,8 @@ export const QueueEntry = z
      * absent where it named none or the part has gone since, and on every other card.
      */
     likedYour: LikedPart.optional(),
+    /** In its place where the like named the person's voice answer (ADR-086): never both. */
+    likedYourVoice: LikedVoice.optional(),
   })
   .meta({ id: "QueueEntry" });
 export type QueueEntry = z.infer<typeof QueueEntry>;

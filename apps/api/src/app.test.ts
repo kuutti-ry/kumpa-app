@@ -66,6 +66,9 @@ const STAFF_ROLES: { what: string; roles: string[]; keys: string[] }[] = [
       "GET /admin/photos/queue",
       "GET /admin/photos/:id/card",
       "POST /admin/photos/:id/decision",
+      "GET /admin/voices/queue",
+      "GET /admin/voices/:id/url",
+      "POST /admin/voices/:id/decision",
     ],
   },
   {
@@ -105,6 +108,7 @@ const STAFF_ROLES: { what: string; roles: string[]; keys: string[] }[] = [
       "GET /admin/reports/:id",
       "GET /admin/reports/:id/copy/:seq/photo",
       "GET /admin/reports/:id/photo",
+      "GET /admin/reports/:id/voice",
       "POST /admin/reports/:id/decision",
     ],
   },

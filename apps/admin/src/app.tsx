@@ -9,6 +9,7 @@ import {
   type LucideIcon,
   Megaphone,
   MessageSquare,
+  Mic,
   ScrollText,
   ShieldAlert,
   SlidersHorizontal,
@@ -22,7 +23,7 @@ import { Alert } from "./components/ui/alert.tsx";
 import { Button } from "./components/ui/button.tsx";
 import { Loading } from "./components/ui/spinner.tsx";
 import { SignIn, useStaffSession } from "./features/identity/index.ts";
-import { PhotoQueue } from "./features/media/index.ts";
+import { PhotoQueue, VoiceQueue } from "./features/media/index.ts";
 import { Announcements } from "./features/notifications/index.ts";
 import { MatchingSwitch } from "./features/pond/index.ts";
 import {
@@ -99,6 +100,13 @@ const SCREENS: readonly Screen[] = [
     icon: Image,
     roles: ["moderator", "admin"],
     element: <PhotoQueue />,
+  },
+  {
+    path: "/voices",
+    label: "admin.nav.voices",
+    icon: Mic,
+    roles: ["moderator", "admin"],
+    element: <VoiceQueue />,
   },
   {
     path: "/feedback",

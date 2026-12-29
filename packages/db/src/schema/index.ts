@@ -90,3 +90,4 @@ export {
   sanctionRule,
 } from "./safety.ts";
 export { session } from "./sessions.ts";
+export { voiceAccess, voiceAnswer, voiceRejectionReason, voiceState } from "./voice.ts";

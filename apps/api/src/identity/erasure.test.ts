@@ -1,6 +1,12 @@
 import { accountState, identityStanding } from "@kuutti/db";
 import { createI18n, typedT } from "@kuutti/i18n";
-import { AccountExport, AccountState, IdentityStanding, Photo } from "@kuutti/schema";
+import {
+  AccountExport,
+  AccountState,
+  IdentityStanding,
+  Photo,
+  VoiceAnswerResponse,
+} from "@kuutti/schema";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { objectKey } from "../media/index.ts";
@@ -12,6 +18,7 @@ import { exportOf, openExport } from "../test/export.ts";
 import { captureLogger, englishT, type TestContext, test, testConfig } from "../test/harness.ts";
 import { fixtureJpeg, fixturePng, testMediaDeps } from "../test/media.ts";
 import { queued } from "../test/queue.ts";
+import { recording, voiceForm } from "../test/voice.ts";
 import { eraseAccount, exportAccount } from "./erasure.ts";
 import { REREGISTER_COOLDOWN_DAYS } from "./registration.ts";
 
@@ -127,6 +134,37 @@ describe("account erasure", () => {
       photos: 2,
       heldPhotos: 0,
       objects: 6,
+    });
+  });
+
+  test("Deleting the account removes the voice answer, its file and the log of the links the person was given", async ({
+    ctx,
+  }) => {
+    const { app, store, logs } = await appWith(ctx);
+    const [a, b] = [await signedInAccount(ctx.client, "a"), await signedInAccount(ctx.client, "b")];
+    const send = (headers: Record<string, string>, seconds: number) =>
+      app.request("/voice", { method: "PUT", headers, body: voiceForm(recording(seconds)) });
+    expect((await send(a.headers, 2)).status).toBe(200);
+    expect((await send(b.headers, 3)).status).toBe(200);
+    const link = async (headers: Record<string, string>) => {
+      const { voice } = VoiceAnswerResponse.parse(
+        await (await app.request("/voice", { headers })).json(),
+      );
+      return (await app.request(`/voice/${voice?.id}/url`, { headers })).status;
+    };
+    expect([await link(a.headers), await link(b.headers)]).toEqual([200, 200]);
+    expect(store.objects.size).toBe(2);
+
+    expect((await del(app, a.headers)).status).toBe(204);
+
+    for (const table of ["voice_answer", "voice_access"]) {
+      const { rows } = await ctx.client.query(`SELECT account_id FROM ${table}`);
+      expect(rows, table).toEqual([{ account_id: b.accountId }]);
+    }
+    expect(store.objects.size).toBe(1);
+    expect(logs().find((l) => l.msg === "account erased")).toMatchObject({
+      voices: 1,
+      voiceAccessRows: 1,
     });
   });
 
@@ -532,6 +570,58 @@ describe("account erasure", () => {
       },
     ]);
     for (const other of [skipped, passed, undecided]) expect(raw).not.toContain(other.accountId);
+  });
+
+  test("The export carries the voice answer as a file, its question and state in words, and the links the person was given", async ({
+    ctx,
+  }) => {
+    const at = new Date("2026-12-29T10:00:00.000Z");
+    const { app, store } = await appWith(ctx, { now: () => at });
+    const [a, b] = [await signedInAccount(ctx.client, "a"), await signedInAccount(ctx.client, "b")];
+    const staff = await staffSession(ctx.client);
+    await app.request("/voice", {
+      method: "PUT",
+      headers: a.headers,
+      body: voiceForm(recording(2.5), "worst_joke"),
+    });
+    await ctx.client.query(
+      `UPDATE voice_answer SET state = 'rejected', rejection_reason = 'hateful', decided_by = $1,
+              decided_at = $2`,
+      [staff.identityId, at],
+    );
+    const { document: body, files } = await openExport(
+      await app.request("/account/export", { headers: { ...a.headers, "accept-language": "fi" } }),
+    );
+    const id = body.voice?.id;
+    expect(body.voice).toEqual({
+      id,
+      question: "worst_joke",
+      questionInWords: "Huonoin vitsini",
+      durationMs: 2500,
+      state: "rejected",
+      stateInWords: "Ei hyväksytty",
+      rejectionReason: "hateful",
+      createdAt: at.toISOString(),
+      decidedByStaff: true,
+      decidedAt: at.toISOString(),
+      file: `voice/${id}.wav`,
+    });
+    const [stored] = store.objects.values();
+    expect(
+      Buffer.compare(stored ?? Buffer.alloc(0), files.get(`voice/${id}.wav`) ?? Buffer.alloc(1)),
+    ).toBe(0);
+    // The export's own read of the file, as a photo's.
+    expect(body.voiceAccessLog).toEqual([{ voiceId: id, at: at.toISOString() }]);
+    expect(JSON.stringify(body)).not.toContain(staff.identityId);
+
+    // Gone from the bucket: the row is told and no file is promised.
+    store.objects.clear();
+    const without = await openExport(await app.request("/account/export", { headers: a.headers }));
+    expect(without.document.voice).toMatchObject({ file: null, stateInWords: "Not accepted" });
+    expect([...without.files.keys()]).toHaveLength(1);
+
+    const others = await openExport(await app.request("/account/export", { headers: b.headers }));
+    expect([others.document.voice, others.document.voiceAccessLog]).toEqual([null, []]);
   });
 
   test("The export works without object storage, with no photo files", async ({ ctx }) => {

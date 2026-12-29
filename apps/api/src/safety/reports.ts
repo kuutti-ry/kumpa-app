@@ -13,6 +13,7 @@ import {
   deleteOrphanedObjects,
   eraseReleasedPhotos,
   holdShownPhoto,
+  holdShownVoice,
   type MediaStore,
 } from "../media/index.ts";
 import { contactProven, insertBlock } from "./blocks.ts";
@@ -48,6 +49,8 @@ export type NewReport = {
   note: string | null;
   /** The photo of the card the report points at (#476), as the reporter named it; kept only when it holds. */
   photoId: string | null;
+  /** The card's voice answer in the same way (ADR-086 §6); asked only where no photo is named. */
+  voiceId: string | null;
   at: Date;
   /** Start of the cap's day; rows from before it do not count. */
   since: Date;
@@ -88,27 +91,36 @@ export async function recordReport(db: Queryable, input: NewReport): Promise<Rep
       otherAccountId: input.reportedAccountId,
     });
     if (!proven) return { outcome: "not_found" };
-    // The photo the report points at (#476), asked only now, so a pointer
-    // changes no answer: one of the card's the reporter was shown, held until
+    // The photo or the voice answer the report points at (#476, ADR-086), asked
+    // only now, so a pointer changes no answer: one of the card's the reporter was shown, held until
     // the commit; any other is left out. The reported account is taken first,
     // in erasure's order (the account, then its photos), so the two never wait
     // on each other.
     let photoId: string | null = null;
-    if (input.photoId !== null) {
+    let voiceId: string | null = null;
+    if (input.photoId !== null || input.voiceId !== null) {
       await tx.query("SELECT 1 FROM account WHERE id = $1 FOR KEY SHARE", [
         input.reportedAccountId,
       ]);
-      const held = await holdShownPhoto(tx, {
+      const between = {
         viewerAccountId: input.reporterAccountId,
         subjectAccountId: input.reportedAccountId,
-        photoId: input.photoId,
-      });
-      if (held) photoId = input.photoId;
+      };
+      if (input.photoId !== null) {
+        if (await holdShownPhoto(tx, { ...between, photoId: input.photoId })) {
+          photoId = input.photoId;
+        }
+      } else if (input.voiceId !== null) {
+        if (await holdShownVoice(tx, { ...between, voiceId: input.voiceId })) {
+          voiceId = input.voiceId;
+        }
+      }
     }
     await tx.query(
       `INSERT INTO report (reporter_account_id, reported_account_id, source, reason, note, created_at,
-                           photo_id, photo_pointed)
-       VALUES ($1, $2, 'card', $3::sanction_reason, $4, $5, $6::uuid, $6::uuid IS NOT NULL)`,
+                           photo_id, photo_pointed, voice_id, voice_pointed)
+       VALUES ($1, $2, 'card', $3::sanction_reason, $4, $5, $6::uuid, $6::uuid IS NOT NULL,
+               $7::uuid, $7::uuid IS NOT NULL)`,
       [
         input.reporterAccountId,
         input.reportedAccountId,
@@ -116,6 +128,7 @@ export async function recordReport(db: Queryable, input: NewReport): Promise<Rep
         input.note,
         input.at,
         photoId,
+        voiceId,
       ],
     );
     // The reporter's row is held above, so the block finds them live.

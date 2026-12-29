@@ -250,6 +250,7 @@ describe("App", () => {
       "Reports",
       "Automatic shadow bans",
       "Photos",
+      "Voice answers",
       "Feedback",
       "A person",
     ]);
@@ -318,6 +319,7 @@ describe("App", () => {
                 { queue: "reports", ...waiting },
                 { queue: "automatic_bans", ...waiting },
                 { queue: "photos", ...waiting },
+                { queue: "voices", ...waiting },
                 { queue: "feedback", ...waiting },
               ],
             }),
@@ -328,7 +330,7 @@ describe("App", () => {
         },
       }),
     );
-    const queues = ["Reports", "Automatic shadow bans", "Photos", "Feedback"];
+    const queues = ["Reports", "Automatic shadow bans", "Photos", "Voice answers", "Feedback"];
     for (const name of queues) expect(await frontPageLink(name)).toBeInTheDocument();
     const menu = screen.getByRole("navigation", { name: "Screens" });
     for (const name of [...queues, "A person", "Overview"]) {
@@ -431,6 +433,7 @@ describe("App", () => {
       "Reports",
       "Automatic shadow bans",
       "Photos",
+      "Voice answers",
       "Feedback",
       "A person",
       "Matching",
@@ -487,7 +490,15 @@ describe("App", () => {
       within(menu)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Overview", "Reports", "Automatic shadow bans", "Photos", "Feedback", "A person"]);
+    ).toEqual([
+      "Overview",
+      "Reports",
+      "Automatic shadow bans",
+      "Photos",
+      "Voice answers",
+      "Feedback",
+      "A person",
+    ]);
     expect(within(menu).queryByRole("link", { name: "Tunables" })).toBeNull();
     expect(screen.queryByText("Loading…")).toBeNull();
     await waitFor(() => expect(document.title).toBe("Tunables · Kumpa admin"));
@@ -568,7 +579,15 @@ describe("App", () => {
         within(menu)
           .getAllByRole("link")
           .map((link) => link.textContent),
-      ).toEqual(["Overview", "Reports", "Automatic shadow bans", "Photos", "Feedback", "A person"]);
+      ).toEqual([
+        "Overview",
+        "Reports",
+        "Automatic shadow bans",
+        "Photos",
+        "Voice answers",
+        "Feedback",
+        "A person",
+      ]);
       expect(within(menu).queryByRole("link", { name: "Audit log" })).toBeNull();
       expect(within(menu).queryByRole("link", { name: "Staff" })).toBeNull();
       expect(within(menu).queryByRole("link", { name: "Matching" })).toBeNull();
@@ -629,7 +648,15 @@ describe("App", () => {
       within(menu)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Overview", "Reports", "Automatic shadow bans", "Photos", "Feedback", "A person"]);
+    ).toEqual([
+      "Overview",
+      "Reports",
+      "Automatic shadow bans",
+      "Photos",
+      "Voice answers",
+      "Feedback",
+      "A person",
+    ]);
     expect(screen.queryByText("Nothing at this address")).toBeNull();
     expect(calls).toContain(`GET /admin/accounts/${accountId}`);
     expect(calls).not.toContain("GET /admin/overview");
@@ -685,7 +712,15 @@ describe("App", () => {
       within(menu)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Overview", "Reports", "Automatic shadow bans", "Photos", "Feedback", "A person"]);
+    ).toEqual([
+      "Overview",
+      "Reports",
+      "Automatic shadow bans",
+      "Photos",
+      "Voice answers",
+      "Feedback",
+      "A person",
+    ]);
     expect(calls.filter((call) => call.includes("/admin/reports"))).toEqual([
       `GET /admin/reports/${reportId}`,
     ]);

@@ -1,6 +1,6 @@
 # ADR-077: The anchored like: a like may name one part of the card
 
-- Status: proposed (#463, built as written here on the maintainer's decisions of 2026-11-26 in chat: a part picked by a tap, then Like or the flower; the ready line as the bio, until the ready lines went on 2026-12-28, see History; a photo shown with a small copy of the person's own; stacked on #754's one-scroll card; accepting it is the maintainer's)
+- Status: proposed (#463, built as written here on the maintainer's decisions of 2026-11-26 in chat: a part picked by a tap, then Like or the flower; the ready line as the bio, until the ready lines went on 2026-12-28, see History; a photo shown with a small copy of the person's own; stacked on #754's one-scroll card; accepting it is the maintainer's), amended 2026-12-29 by ADR-086 (§1: the voice answer is a part a like may name; see History)
 - Date: 2026-11-26
 - Follows: TD-12 (what a decision on a card is), TD-6 (what a verified stranger learns before a match), TD-7 (what erasure removes), ADR-062 (one queue: a decision and its revisions until the day ends, §13 a day's entries kept a year), ADR-037 (the liked-you card), ADR-039 (the fish, a like with a mark), ADR-038 (the match, and its like final), ADR-031 (the conversation as the match's record), ADR-033 (the opener rules), ADR-064 (the Later list), ADR-007 (erasure and the export), ADR-008 (who is signed a photo), CLAUDE.md's Product constraints, issues #463 and #754
 
@@ -51,3 +51,4 @@ What this must not become: a comment, which row 464 refuses (a like carries no t
 - 2026-12-25 (#55). The same catalogue workflow applies to anchored likes as to other app text.
 - 2026-11-26 (#463): written and built as above, stacked on #754.
 - 2026-12-28 (ADR-009 §5 as amended that day): §1's bio is the person's own words alone, since the ready lines are gone. A like that named a ready line reads as a plain liked-you, as one does whose part has gone from the card (§2).
+- 2026-12-29 (ADR-086 §6): the voice answer is a part a like or a flower may name, by its id, so that a new recording is another part. It is read under keys of its own (`likedYourVoice`, `voiceAnchors`), since the apps installed refuse a kind they do not know (ADR-082).

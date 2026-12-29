@@ -4,6 +4,7 @@ import { type Staff, signedInAccount, staffSession } from "../test/account.ts";
 import { errorCode } from "../test/answers.ts";
 import { describe, expect, type TestContext, test } from "../test/harness.ts";
 import { auditRows } from "../test/reports.ts";
+import { voiceIn } from "../test/voice.ts";
 
 // The audit log's reader through the app (#309): each filter alone and
 // together on rows written straight into the test's transaction, newest
@@ -263,7 +264,7 @@ describe("GET /admin/audit", () => {
     ).toEqual([["report", ACCOUNT_1, null]]);
   });
 
-  test("names the actor's role now and the person behind a photo; neither once the role or the photo is gone", async ({
+  test("names the actor's role now and the person behind a photo or a voice answer; neither once the role, the photo or the answer is gone", async ({
     ctx,
   }) => {
     const admin = await staffSession(ctx.client, "admin");
@@ -291,6 +292,9 @@ describe("GET /admin/audit", () => {
       person.accountId,
     );
     await row("2026-10-16T06:00:00.000Z", former.identityId, "photo.view", "photo", PHOTO_1);
+    const voice = await voiceIn(ctx.client, person.accountId, "queued");
+    await row("2026-10-16T05:00:00.000Z", admin.identityId, "voice.listen", "voice", voice);
+    await row("2026-10-16T04:00:00.000Z", admin.identityId, "voice.listen", "voice", PHOTO_1);
     await ctx.client.query("DELETE FROM moderator_roles WHERE identity_id = $1", [
       former.identityId,
     ]);
@@ -306,6 +310,8 @@ describe("GET /admin/audit", () => {
       { actorRole: "moderator", subjectType: "photo", accountId: person.accountId },
       { actorRole: "admin", subjectType: "account", accountId: person.accountId },
       { actorRole: null, subjectType: "photo", accountId: null },
+      { actorRole: "admin", subjectType: "voice", accountId: person.accountId },
+      { actorRole: "admin", subjectType: "voice", accountId: null },
     ]);
   });
 

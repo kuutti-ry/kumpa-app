@@ -1,5 +1,6 @@
 import {
   PROMPT_ANSWER_MAX,
+  PROMPT_KEYS,
   PROMPTS_FOR_COMPLETENESS,
   PROMPTS_MAX,
   type PromptAnswer,
@@ -15,21 +16,23 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
-import { readPreference, writePreference } from "@/lib/preferences";
+import { useQuestionDeck } from "@/lib/question-deck";
 import { cn } from "@/lib/utils";
 import { TOUCH_TARGET } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
 import { PRESS_FILL } from "@/theme/looks";
 import { promptKey } from "./keys";
 import { OwnWords } from "./OwnWords";
-import { type Deck, deckOf, newDeck, pageOf } from "./prompt-deck";
 
 type Prompts = readonly PromptAnswer[];
+
+/** How many of the hundred questions stand on the screen at a time (#891). */
+const PROMPTS_SHOWN = 10;
 
 /**
  * The questions a person answers about themselves, three to six (#891; #47,
  * ADR-009 §4), and the list they are picked from, ten of the hundred at a time
- * in an order of this phone's own (`prompt-deck.ts`). The walk before the bank,
+ * in an order of this phone's own (`question-deck.ts`). The walk before the bank,
  * onboarding's step and the profile's Questions share it, each drawing it in
  * its own page: while the list is `open`, `choices` with `corner`, the button
  * that brings the next ten, at the page's top; else `cards`, one for each
@@ -43,32 +46,13 @@ export function usePrompts(prompts: Prompts, onPrompts: (next: PromptAnswer[]) =
   const [picking, setPicking] = useState<"more" | PromptKey | null>(null);
   /** The question just picked, until its field has taken the keyboard: picking one is beginning to write. */
   const [begun, setBegun] = useState<PromptKey | null>(null);
-  const [deck, setDeck] = useState<Deck | null>(null);
-  const turn = (next: Deck) => {
-    setDeck(next);
-    void writePreference("promptDeck", JSON.stringify(next));
-  };
-  useEffect(() => {
-    let live = true;
-    void readPreference("promptDeck").then((raw) => {
-      if (!live) return;
-      const kept = deckOf(raw);
-      const mine = kept ?? newDeck();
-      setDeck(mine);
-      if (kept === null) void writePreference("promptDeck", JSON.stringify(mine));
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  // Read in a moment: the list is empty until then, and shuffled once for good.
-  const page =
-    deck &&
-    pageOf(
-      deck,
-      prompts.map((prompt) => prompt.key),
-    );
+  // Read in a moment: the list is empty until then.
+  const { page, at, others } = useQuestionDeck({
+    kept: "promptDeck",
+    keys: PROMPT_KEYS,
+    shown: PROMPTS_SHOWN,
+    taken: prompts.map((prompt) => prompt.key),
+  });
   const open = picking !== null || prompts.length === 0;
   const over = open && prompts.length > 0;
   // Android's back key closes that list as its arrow does, wherever it stands,
@@ -106,7 +90,7 @@ export function usePrompts(prompts: Prompts, onPrompts: (next: PromptAnswer[]) =
     ),
     close: () => setPicking(null),
     /** Moves with the ten shown: a page starts at its top. */
-    at: deck?.at ?? 0,
+    at,
     corner: (
       <Button
         variant="outline"
@@ -114,9 +98,8 @@ export function usePrompts(prompts: Prompts, onPrompts: (next: PromptAnswer[]) =
         accessibilityLabel={t("profile.prompts.others")}
         disabled={page === null}
         onPress={() => {
-          if (!deck || !page) return;
           tap();
-          turn({ ...deck, at: page.next });
+          others();
           sayAloud(t("profile.prompts.othersShown"));
         }}
       >
@@ -125,7 +108,7 @@ export function usePrompts(prompts: Prompts, onPrompts: (next: PromptAnswer[]) =
     ),
     choices: (
       <View className="gap-[10px]">
-        {page?.keys.map((key) => (
+        {page?.map((key) => (
           <Button key={key} variant="option" size="row" onPress={() => pick(key)}>
             {t(promptKey(key))}
           </Button>

@@ -1,4 +1,4 @@
-import { PhotoUrlResponse } from "@kuutti/schema";
+import { PhotoUrlResponse, VoiceUrlResponse } from "@kuutti/schema";
 import { useEffect, useRef, useState } from "react";
 import type { Answer } from "./use-send.ts";
 
@@ -10,13 +10,27 @@ import type { Answer } from "./use-send.ts";
  * A 403 is the shell's to say (#302): no failure of its own.
  */
 export function usePhotoOnRequest(request: () => Promise<Answer>) {
+  const { shown, ...rest } = useOnRequest<HTMLImageElement>(PhotoUrlResponse, request);
+  return { ...rest, picture: shown };
+}
+
+/** A voice answer, by the same rules (ADR-086 §4): one press is one `voice.listen` row, and the player takes the focus. */
+export function useVoiceOnRequest(request: () => Promise<Answer>) {
+  const { shown, ...rest } = useOnRequest<HTMLAudioElement>(VoiceUrlResponse, request);
+  return { ...rest, player: shown };
+}
+
+function useOnRequest<E extends HTMLElement>(
+  contract: typeof PhotoUrlResponse | typeof VoiceUrlResponse,
+  request: () => Promise<Answer>,
+) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState(false);
   const asking = useRef(false);
-  const picture = useRef<HTMLImageElement>(null);
+  const shown = useRef<E>(null);
   useEffect(() => {
-    if (url) picture.current?.focus();
+    if (url) shown.current?.focus();
   }, [url]);
   const show = async () => {
     if (asking.current) return;
@@ -27,9 +41,14 @@ export function usePhotoOnRequest(request: () => Promise<Answer>) {
     asking.current = false;
     setPending(false);
     if (answer?.response.status === 403) return;
-    const parsed = PhotoUrlResponse.safeParse(answer?.data);
+    const parsed = contract.safeParse(answer?.data);
     if (!parsed.success) return setFailed(true);
     setUrl(parsed.data.url);
   };
-  return { url, failed, pending, show, picture };
+  /** The link was given and what lies behind it did not load: back to the button, which says so. */
+  const broken = () => {
+    setUrl(null);
+    setFailed(true);
+  };
+  return { url, failed, pending, show, shown, broken };
 }

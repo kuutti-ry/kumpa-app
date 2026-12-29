@@ -20,6 +20,8 @@ How a profile photo gets from the phone to the media bucket and back to the peop
 
 In the sequences a solid arrow is a request or an action and a dotted arrow is an answer. The numbers on the arrows are the steps under each part, and they run on from one part to the next.
 
+A voice answer goes the same way, with a file of its own shape and another check: [The voice answer](../flows/voice.md) and ADR-086 §2 and §3.
+
 ## Part 1: from the phone to the bucket
 
 ```mermaid

@@ -974,22 +974,24 @@ export async function deletePhotoAccessOfAccount(
  * How long the fetch log is kept (#688, the maintainer's of 16/11/2026, ADR-008
  * History). Its own readers need far less: the day's budget, the hour of the
  * velocity rule (ADR-041). The year is for tracing a photo that turns up
- * elsewhere back to whoever was given its link.
+ * elsewhere back to whoever was given its link; a voice answer's log is kept as
+ * long (ADR-086).
  */
-const PHOTO_ACCESS_RETENTION_DAYS = 365;
+export const ACCESS_RETENTION_DAYS = 365;
 
 /** The night's prune: fetch-log rows older than the kept year, every account's, by `photo_access_at_idx`. */
 export async function prunePhotoAccess(db: Queryable, now: Date): Promise<number> {
-  const before = new Date(now.getTime() - PHOTO_ACCESS_RETENTION_DAYS * 86_400_000);
+  const before = new Date(now.getTime() - ACCESS_RETENTION_DAYS * 86_400_000);
   const result = await db.query("DELETE FROM photo_access WHERE at < $1", [before]);
   return result.rowCount ?? 0;
 }
 
-/** Of the given keys, those no photo row references any more. */
+/** Of the given keys, those no photo and no voice answer (ADR-086) references any more. */
 export async function orphanedKeys(db: Queryable, keys: string[]): Promise<string[]> {
   const { rows } = await db.query<{ key: string }>(
     `SELECT k.key FROM unnest($1::text[]) AS k(key)
-     WHERE NOT EXISTS (SELECT 1 FROM photo p WHERE p.key = k.key)`,
+     WHERE NOT EXISTS (SELECT 1 FROM photo p WHERE p.key = k.key)
+       AND NOT EXISTS (SELECT 1 FROM voice_answer v WHERE v.key = k.key)`,
     [[...new Set(keys)]],
   );
   return rows.map((r) => r.key);

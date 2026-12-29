@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Kuutti API",
-    "version": "0.160.6",
+    "version": "0.161.0",
     "description": "Free, non-commercial dating app for Finland. Every account is verified through a Finnish bank. Source: AGPL-3.0 with App Store exception."
   },
   "components": {
@@ -265,6 +265,30 @@
             },
             "maxItems": 1000
           },
+          "voice": {
+            "$ref": "#/components/schemas/ExportedVoice"
+          },
+          "voiceAccessLog": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "voiceId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "voiceId",
+                "at"
+              ]
+            },
+            "maxItems": 1000
+          },
           "cardsShown": {
             "type": "array",
             "items": {
@@ -364,6 +388,8 @@
           "profile",
           "photos",
           "photoAccessLog",
+          "voice",
+          "voiceAccessLog",
           "cardsShown",
           "photoCheck",
           "exports",
@@ -1714,6 +1740,202 @@
         ],
         "description": "thumb: 200×200 for lists. card: 800×1067 when a profile is opened. full: 1600 px long edge, requested only from the zoom screen."
       },
+      "ExportedVoice": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/VoiceId"
+          },
+          "question": {
+            "$ref": "#/components/schemas/VoiceQuestionKey"
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 30000,
+            "description": "How long the recording is, in milliseconds."
+          },
+          "state": {
+            "$ref": "#/components/schemas/VoiceState"
+          },
+          "rejectionReason": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "contact_details",
+              "hateful",
+              "sexual",
+              "threatening",
+              "someone_else",
+              "nothing_heard",
+              "other",
+              "not_reviewed",
+              null
+            ],
+            "description": "Set when state is rejected: the reason the owner is told."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "questionInWords": {
+            "type": "string"
+          },
+          "stateInWords": {
+            "type": "string"
+          },
+          "decidedByStaff": {
+            "type": "boolean",
+            "description": "True when a person decided, false when the automatic check or the night did."
+          },
+          "decidedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "file": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60,
+            "description": "Where the recording lies inside the zip, or null when Kuutti no longer has it."
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "durationMs",
+          "state",
+          "rejectionReason",
+          "createdAt",
+          "questionInWords",
+          "stateInWords",
+          "decidedByStaff",
+          "decidedAt",
+          "file"
+        ]
+      },
+      "VoiceId": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "VoiceQuestionKey": {
+        "type": "string",
+        "enum": [
+          "sunday",
+          "proud_of",
+          "argue_about",
+          "unpopular_opinion",
+          "teach_me",
+          "first_date",
+          "never_again",
+          "overrated",
+          "hidden_talent",
+          "last_laugh",
+          "three_things",
+          "ask_me",
+          "mornings",
+          "bad_day",
+          "cancelled_plans",
+          "rainy_day",
+          "no_shame",
+          "odd_habit",
+          "fridge",
+          "late_snack",
+          "signature_dish",
+          "pizza",
+          "cook_for_you",
+          "best_lunch",
+          "ice_cream",
+          "midsummer",
+          "sauna_rules",
+          "november",
+          "first_snow",
+          "summer_day",
+          "forest",
+          "cabin",
+          "home_town",
+          "show_you",
+          "home_word",
+          "as_a_child",
+          "smell",
+          "at_school",
+          "summer_job",
+          "learned_late",
+          "family_story",
+          "childrens_show",
+          "style_mistake",
+          "karaoke",
+          "film_again",
+          "book",
+          "headphones",
+          "game",
+          "learning_now",
+          "year_off",
+          "rabbit_hole",
+          "fact",
+          "can_fix",
+          "friends_ask",
+          "collect",
+          "made_by_hand",
+          "leave_tomorrow",
+          "trip_went_wrong",
+          "never_travel_without",
+          "train_ride",
+          "look_up_to",
+          "friends_say",
+          "matters_most",
+          "advice",
+          "changed_mind",
+          "bravest",
+          "get_along",
+          "kindest",
+          "feel_at_home",
+          "moved_me",
+          "when_wrong",
+          "together",
+          "looking_for",
+          "good_sign",
+          "show_i_care",
+          "write_if",
+          "free_date",
+          "meet_again",
+          "fall_for",
+          "ordinary_tuesday",
+          "question_for_you",
+          "two_truths",
+          "convince_me",
+          "too_seriously",
+          "time_machine",
+          "dinner_with",
+          "boat_name",
+          "memoirs",
+          "laugh_now",
+          "favourite_word",
+          "joke",
+          "underrated",
+          "annoys_me",
+          "phone_away",
+          "houseplants",
+          "animal_in_my_life",
+          "shout_at_tv",
+          "ten_years",
+          "never_but",
+          "bus_seat",
+          "my_dialect",
+          "song_in_head",
+          "worst_joke"
+        ]
+      },
+      "VoiceState": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "approved",
+          "queued",
+          "rejected"
+        ]
+      },
       "ExportedPhotoCheck": {
         "type": "object",
         "properties": {
@@ -2301,7 +2523,8 @@
           "photo",
           "prompt",
           "bio",
-          "shared"
+          "shared",
+          "voice"
         ]
       },
       "SharedField": {
@@ -4170,6 +4393,275 @@
           "other"
         ]
       },
+      "VoiceAnswerResponse": {
+        "type": "object",
+        "properties": {
+          "voice": {
+            "$ref": "#/components/schemas/VoiceAnswer"
+          }
+        },
+        "required": [
+          "voice"
+        ]
+      },
+      "VoiceAnswer": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/VoiceId"
+          },
+          "question": {
+            "$ref": "#/components/schemas/VoiceQuestionKey"
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 30000,
+            "description": "How long the recording is, in milliseconds."
+          },
+          "state": {
+            "$ref": "#/components/schemas/VoiceState"
+          },
+          "rejectionReason": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "contact_details",
+              "hateful",
+              "sexual",
+              "threatening",
+              "someone_else",
+              "nothing_heard",
+              "other",
+              "not_reviewed",
+              null
+            ],
+            "description": "Set when state is rejected: the reason the owner is told."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "durationMs",
+          "state",
+          "rejectionReason",
+          "createdAt"
+        ]
+      },
+      "VoiceUploadRequest": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "$ref": "#/components/schemas/VoiceQuestionKey"
+          },
+          "recording": {
+            "type": "string",
+            "format": "binary",
+            "description": "A WAV of PCM samples: one channel, 16 bits, 16 kHz, one to thirty seconds. Anything else is refused."
+          }
+        },
+        "required": [
+          "question",
+          "recording"
+        ],
+        "additionalProperties": false
+      },
+      "VoiceUrlResponse": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "url",
+          "expiresAt"
+        ]
+      },
+      "VoiceReviewQueue": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VoiceReviewItem"
+            },
+            "maxItems": 100
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ]
+      },
+      "VoiceReviewItem": {
+        "type": "object",
+        "properties": {
+          "voiceId": {
+            "$ref": "#/components/schemas/VoiceId"
+          },
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "question": {
+            "$ref": "#/components/schemas/VoiceQuestionKey"
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 30000,
+            "description": "How long the recording is, in milliseconds."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "doubts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VoiceDoubt"
+            },
+            "maxItems": 6
+          }
+        },
+        "required": [
+          "voiceId",
+          "accountId",
+          "question",
+          "durationMs",
+          "createdAt",
+          "doubts"
+        ]
+      },
+      "VoiceDoubt": {
+        "type": "string",
+        "enum": [
+          "contact_details",
+          "word",
+          "nothing_heard",
+          "language",
+          "unclear",
+          "not_checked"
+        ]
+      },
+      "VoiceDecisionResponse": {
+        "type": "object",
+        "properties": {
+          "voiceId": {
+            "$ref": "#/components/schemas/VoiceId"
+          },
+          "state": {
+            "$ref": "#/components/schemas/VoiceState"
+          },
+          "rejectionReason": {
+            "$ref": "#/components/schemas/VoiceRejectionReason"
+          }
+        },
+        "required": [
+          "voiceId",
+          "state",
+          "rejectionReason"
+        ]
+      },
+      "VoiceRejectionReason": {
+        "type": "string",
+        "nullable": true,
+        "enum": [
+          "contact_details",
+          "hateful",
+          "sexual",
+          "threatening",
+          "someone_else",
+          "nothing_heard",
+          "other",
+          "not_reviewed",
+          null
+        ]
+      },
+      "VoiceDecisionRequest": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "decision": {
+                "type": "string",
+                "enum": [
+                  "approve"
+                ]
+              }
+            },
+            "required": [
+              "decision"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "decision": {
+                "type": "string",
+                "enum": [
+                  "reject"
+                ]
+              },
+              "reason": {
+                "$ref": "#/components/schemas/ModeratorVoiceReason"
+              }
+            },
+            "required": [
+              "decision",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "decision": {
+                "type": "string",
+                "enum": [
+                  "take_down"
+                ]
+              },
+              "reason": {
+                "$ref": "#/components/schemas/ModeratorVoiceReason"
+              }
+            },
+            "required": [
+              "decision",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "ModeratorVoiceReason": {
+        "type": "string",
+        "enum": [
+          "contact_details",
+          "hateful",
+          "sexual",
+          "threatening",
+          "someone_else",
+          "nothing_heard",
+          "other"
+        ]
+      },
       "ProfileResponse": {
         "type": "object",
         "properties": {
@@ -4389,6 +4881,9 @@
             },
             "maxItems": 6
           },
+          "voice": {
+            "$ref": "#/components/schemas/CardVoice"
+          },
           "shared": {
             "type": "object",
             "properties": {
@@ -4479,6 +4974,30 @@
           "blurhash",
           "width",
           "height"
+        ]
+      },
+      "CardVoice": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/VoiceId"
+          },
+          "question": {
+            "$ref": "#/components/schemas/VoiceQuestionKey"
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 30000,
+            "description": "How long the recording is, in milliseconds."
+          }
+        },
+        "default": null,
+        "required": [
+          "id",
+          "question",
+          "durationMs"
         ]
       },
       "OnboardingStatus": {
@@ -4596,7 +5115,7 @@
           "privacy",
           "special_category"
         ],
-        "description": "The consent_version per kind: of the current wording, or in an onboarding status of an earlier one that still counts and that the person agreed to (ADR-010 §25)."
+        "description": "The consent_version of the current wording per kind."
       },
       "OnboardingStep": {
         "type": "string",
@@ -4839,6 +5358,11 @@
             "type": "string",
             "format": "uuid",
             "description": "The one photo of the card the report is about (#476). Kept only for a photo of that person the reporter was shown; any other is left out, and the answer is the same."
+          },
+          "voiceId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The voice answer of the card, when the report is about it (ADR-086). Kept only for the recording of that person the reporter was shown, and only where no photo is named; any other is left out, and the answer is the same."
           }
         },
         "required": [
@@ -5549,6 +6073,22 @@
               "theirs"
             ],
             "additionalProperties": false
+          },
+          "voiceAnchors": {
+            "type": "object",
+            "properties": {
+              "mine": {
+                "$ref": "#/components/schemas/LikedVoice"
+              },
+              "theirs": {
+                "$ref": "#/components/schemas/LikedVoice"
+              }
+            },
+            "required": [
+              "mine",
+              "theirs"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -5702,6 +6242,26 @@
             "type": "null"
           }
         ]
+      },
+      "LikedVoice": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "voice"
+            ]
+          },
+          "question": {
+            "$ref": "#/components/schemas/VoiceQuestionKey"
+          }
+        },
+        "required": [
+          "kind",
+          "question"
+        ],
+        "additionalProperties": false
       },
       "MessagePage": {
         "type": "object",
@@ -6466,6 +7026,7 @@
               "reports",
               "automatic_bans",
               "photos",
+              "voices",
               "feedback"
             ]
           },
@@ -6698,6 +7259,9 @@
           "pointedPhoto": {
             "$ref": "#/components/schemas/ReportPointedPhoto"
           },
+          "pointedVoice": {
+            "$ref": "#/components/schemas/ReportPointedVoice"
+          },
           "actable": {
             "type": "array",
             "items": {
@@ -6806,6 +7370,54 @@
               "id",
               "state",
               "approvedPhotos"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
+      },
+      "ReportPointedVoice": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "removed": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              }
+            },
+            "required": [
+              "removed"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "removed": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
+              "id": {
+                "$ref": "#/components/schemas/VoiceId"
+              },
+              "question": {
+                "$ref": "#/components/schemas/VoiceQuestionKey"
+              },
+              "state": {
+                "$ref": "#/components/schemas/VoiceState"
+              }
+            },
+            "required": [
+              "removed",
+              "id",
+              "question",
+              "state"
             ]
           },
           {
@@ -7017,6 +7629,9 @@
             },
             "maxItems": 50
           },
+          "voice": {
+            "$ref": "#/components/schemas/AdminAccountVoice"
+          },
           "feedback": {
             "type": "array",
             "items": {
@@ -7111,6 +7726,42 @@
           "rejectionReason",
           "appealable",
           "uploadedAt"
+        ]
+      },
+      "AdminAccountVoice": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/VoiceId"
+          },
+          "question": {
+            "$ref": "#/components/schemas/VoiceQuestionKey"
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "state": {
+            "$ref": "#/components/schemas/VoiceState"
+          },
+          "rejectionReason": {
+            "$ref": "#/components/schemas/VoiceRejectionReason"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "default": null,
+        "required": [
+          "id",
+          "question",
+          "durationMs",
+          "state",
+          "rejectionReason",
+          "createdAt"
         ]
       },
       "AdminAuditRow": {
@@ -7606,6 +8257,9 @@
           },
           "likedYour": {
             "$ref": "#/components/schemas/LikedPart"
+          },
+          "likedYourVoice": {
+            "$ref": "#/components/schemas/LikedVoice"
           }
         },
         "required": [
@@ -7766,6 +8420,25 @@
               "kind",
               "field",
               "option"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "voice"
+                ]
+              },
+              "voiceId": {
+                "$ref": "#/components/schemas/VoiceId"
+              }
+            },
+            "required": [
+              "kind",
+              "voiceId"
             ],
             "additionalProperties": false
           }
@@ -9980,6 +10653,498 @@
         }
       }
     },
+    "/voice": {
+      "get": {
+        "summary": "The caller's voice answer",
+        "description": "Null when there is none: it is never asked for. Never a link; that has its route.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The recording's question, length and state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceAnswerResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated, session_expired or session_revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Answer a question aloud",
+        "description": "Multipart: the question and one WAV of 16-bit mono samples at 16 kHz, one to thirty seconds. The API keeps the samples alone, under a header it writes, and nothing of the file that was sent. It takes the place of the recording before it. Nobody else hears it until the check or a person approves it.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceUploadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Stored, pending the check.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (no recording, or not a question of the list).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated, session_expired or session_revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: the account was erased meanwhile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "payload_too_large: over what thirty seconds take.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "voice_unsupported: not a WAV of 16-bit mono samples at 16 kHz.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "voice_too_short or voice_too_long.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "media_unavailable: no object storage is configured here.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove the voice answer",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Gone, along with its file."
+          },
+          "401": {
+            "description": "unauthenticated, session_expired or session_revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There was none.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "media_unavailable: no object storage is configured here.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/voice/{id}/url": {
+      "get": {
+        "summary": "A signed link to a voice answer",
+        "description": "The caller's own in any state, or an approved one on a card the caller was shown. Valid for fifteen minutes; every one is logged against the caller. The app asks when the person presses play, never before.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/VoiceId"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The link and when it stops working.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceUrlResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated, session_expired or session_revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a recording this account may hear.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "media_unavailable: no object storage is configured here.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/voices/queue": {
+      "get": {
+        "summary": "Voice answers waiting for a person",
+        "description": "Oldest first, with what the check was not sure of. Never what it heard: nothing of that is kept.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The queue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceReviewQueue"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated, session_expired or session_revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "admin_forbidden: the role does not allow this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/voices/{id}/url": {
+      "get": {
+        "summary": "A signed link to a voice answer, for review",
+        "description": "Any recording, any state. Every link is an audit_log row naming the member of staff.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/VoiceId"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The link and when it stops working.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceUrlResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated, session_expired or session_revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "admin_forbidden: the role does not allow this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such recording: removed, or replaced by another.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "media_unavailable: no object storage is configured here.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/voices/{id}/decision": {
+      "post": {
+        "summary": "Approve or reject a queued voice answer, or take an approved one down",
+        "description": "approve lets others hear it; reject and take_down keep it from everybody but its owner, who is told the reason in words and may record another. Each is taken once, on the state it is for. Nothing is deleted. Written to audit_log.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/VoiceId"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceDecisionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The recording's new state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceDecisionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (a rejection without a reason, for example).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated, session_expired or session_revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "admin_forbidden: the role does not allow this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such recording: removed, or replaced by another.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "voice_not_queued: approve or reject on one not waiting for a decision. voice_not_approved: take_down on one that is not approved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/profile": {
       "get": {
         "summary": "The caller's profile and what it still needs",
@@ -10248,8 +11413,8 @@
         }
       },
       "post": {
-        "summary": "Record a consent",
-        "description": "The kind (terms, privacy, or special_category for whom one seeks, politics and religion), the consent_version the person read and the language it was shown in. An old version is refused with agreement_outdated, except the one before of the terms or the privacy notice, which counts for a while (ADR-010 §25). The same consent twice is recorded once, and an earlier version is not recorded over a newer one.",
+        "summary": "Record a consent for the current wording",
+        "description": "The kind (terms, privacy, or special_category for whom one seeks, politics and religion), the consent_version the person read and the language it was shown in. An old version is refused with agreement_outdated; the same consent twice is recorded once.",
         "security": [
           {
             "session": []
@@ -10307,7 +11472,7 @@
             }
           },
           "409": {
-            "description": "agreement_outdated: the wording has a newer version, and this one no longer counts.",
+            "description": "agreement_outdated: the wording has a newer version.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13236,7 +14401,7 @@
     "/admin/overview": {
       "get": {
         "summary": "What waits for the moderators",
-        "description": "Per queue (reports not decided that the reader is no party to, the automatic shadow bans nobody has confirmed or reversed but the reader's own, photos waiting for a person, feedback not handled), how many wait and since when the oldest; the API's clock; matching_config moderation_response_hours, past which the oldest is late, and auto_shadow_ban_review_hours, the automatic bans' own. And the association's measure (#83): how many told Kuutti they found somebody, by reason, over the last thirty Finnish days and in all, from a count that names nobody. Moderators and admins.",
+        "description": "Per queue (reports not decided that the reader is no party to, the automatic shadow bans nobody has confirmed or reversed but the reader's own, photos and voice answers waiting for a person, feedback not handled), how many wait and since when the oldest; the API's clock; matching_config moderation_response_hours, past which the oldest is late, and auto_shadow_ban_review_hours, the automatic bans' own. And the association's measure (#83): how many told Kuutti they found somebody, by reason, over the last thirty Finnish days and in all, from a count that names nobody. Moderators and admins.",
         "security": [
           {
             "session": []
@@ -13586,6 +14751,90 @@
           },
           "404": {
             "description": "not_found: no such report, a party's, one that points at no photo, or a photo removed since, answered alike.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "media_unavailable: no object storage is configured here.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/reports/{id}/voice": {
+      "get": {
+        "summary": "A signed link to the voice answer a card's report points at",
+        "description": "For fifteen minutes (ADR-086). Every issuance is a voice.listen row about the report, written before the link is signed. Moderators and admins.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The signed link.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceUrlResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated, session_expired or session_revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "admin_forbidden: the role does not allow this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: no such report, a party's, one that points at no voice answer, or one removed or replaced since, answered alike.",
             "content": {
               "application/json": {
                 "schema": {

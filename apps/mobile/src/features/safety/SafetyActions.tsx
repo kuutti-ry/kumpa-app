@@ -4,6 +4,7 @@ import {
   type PhotoVariant,
   REPORT_NOTE_MAX,
   type SanctionReason,
+  type VoiceId,
 } from "@kuutti/schema";
 import Ellipsis from "lucide-react-native/icons/ellipsis";
 import { useEffect, useRef, useState } from "react";
@@ -70,6 +71,9 @@ export type ReportPhoto = {
   text: string;
 };
 
+/** What of the card a report is about, where the person said so: one of its photos, or its voice answer (ADR-086). */
+type Pointed = { photoId: PhotoId } | { voiceId: VoiceId };
+
 /** The steps after which the card leaves the screen. */
 const FINAL: ReadonlySet<Step> = new Set(["blocked", "reported", "gone"]);
 
@@ -93,8 +97,9 @@ const WINDOW_SHARE = 0.9;
  * they are not told who reported them. It may name one of the
  * card's own photos (#476, ADR-030 §13): "Is your report about a specific photo?", "No specific
  * photo" chosen first, each photo heard as the card names it and drawn from
- * the phone's cache, so nothing new is signed or counted (ADR-008); a card
- * without photos asks nothing. Each is a button, never a swipe. Once one
+ * the phone's cache, so nothing new is signed or counted (ADR-008); a card with
+ * a voice answer asks about both in one question, and offers it by name
+ * (ADR-086); a card with neither asks nothing. Each is a button, never a swipe. Once one
  * went through, closing the dialog hands the card to `onGone`, and the
  * screen takes it away; a card the API no longer has is
  * said so and handed back too. The day's cap on reports is said in words,
@@ -109,6 +114,7 @@ const WINDOW_SHARE = 0.9;
 export function SafetyActions({
   accountId,
   photos,
+  voiceId,
   open,
   onOpenChange,
   onGone,
@@ -117,6 +123,8 @@ export function SafetyActions({
   accountId: string;
   /** The card's own photos, in its order, which the report may name one of. */
   photos: readonly ReportPhoto[];
+  /** The card's voice answer, where it has one: the report may be about it. */
+  voiceId?: VoiceId;
   /** Held by the card, whose accessibility action opens the dialog too. */
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -149,11 +157,11 @@ export function SafetyActions({
           reportSays: ["safety.report.alsoBlocks"],
         }}
         photos={photos}
+        voiceId={voiceId}
         requests={{
           block: () => blockPerson(accountId),
-          // No specific photo leaves the key out: the contract is strict and takes no null.
-          report: (body, photoId) =>
-            reportPerson({ accountId, ...body, ...(photoId ? { photoId } : {}) }),
+          // Nothing specific leaves the key out: the contract is strict and takes no null.
+          report: (body, pointed) => reportPerson({ accountId, ...body, ...pointed }),
         }}
         settle="dialog"
         onOutcome={() => onGone(accountId)}
@@ -342,6 +350,7 @@ function SafetyDialog({
   offers,
   words: texts,
   photos = [],
+  voiceId,
   requests,
   settle,
   onOutcome,
@@ -359,10 +368,12 @@ function SafetyDialog({
   };
   /** A card's own photos, which its report may name one of (#476); none, nothing asked. */
   photos?: readonly ReportPhoto[];
+  /** A card's own voice answer, the same way. */
+  voiceId?: VoiceId;
   requests: {
     block: () => Promise<void>;
-    /** The photo chosen, or none: only a card's report names one. */
-    report: (body: ReportBody, photoId: PhotoId | null) => Promise<void>;
+    /** What the person pointed at, or nothing: only a card's report names a part of it. */
+    report: (body: ReportBody, pointed: Pointed | null) => Promise<void>;
     unmatch?: () => Promise<void>;
   };
   settle: "dialog" | "screen";
@@ -375,8 +386,8 @@ function SafetyDialog({
   const { height } = useWindowDimensions();
   const [step, setStep] = useState<Step>(start);
   const [reason, setReason] = useState<SanctionReason | null>(null);
-  // None is No specific photo, chosen as the step opens.
-  const [photo, setPhoto] = useState<PhotoId | null>(null);
+  // None is No specific photo, or Nothing specific, chosen as the step opens.
+  const [pointed, setPointed] = useState<Pointed | null>(null);
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
@@ -397,7 +408,7 @@ function SafetyDialog({
   const forget = () => {
     setStep(start);
     setReason(null);
-    setPhoto(null);
+    setPointed(null);
     setNote("");
     setNotice(null);
   };
@@ -486,7 +497,7 @@ function SafetyDialog({
     const words = note.trim();
     return send(
       "reported",
-      () => requests.report({ reason: chosen, ...(words ? { note: words } : {}) }, photo),
+      () => requests.report({ reason: chosen, ...(words ? { note: words } : {}) }, pointed),
       "load.failed.press",
     );
   };
@@ -501,7 +512,7 @@ function SafetyDialog({
     : "errors.enough_today";
   const working = sending && <Text accessibilityLiveRegion="polite">{t("safety.sending")}</Text>;
   const noteLabel = t("safety.report.noteLabel", { max: REPORT_NOTE_MAX });
-  const photoQuestion = t("safety.report.photo.question");
+  const partQuestion = t(voiceId ? "safety.report.part.question" : "safety.report.photo.question");
 
   return (
     /* Nothing but its own controls opens it, so a change is always a close. */
@@ -646,28 +657,29 @@ function SafetyDialog({
               {/* A card's photos (#476), No specific photo first and chosen: the report is about
                   the person unless they say otherwise. Each picture comes from the phone's
                   cache and is silent; its button says which photo it is, as the card does. */}
-              {photos.length > 0 && (
+              {(photos.length > 0 || voiceId) && (
                 <>
                   <Text variant="question" role="heading" aria-level="3">
-                    {photoQuestion}
+                    {partQuestion}
                   </Text>
                   <View
                     accessibilityRole="radiogroup"
-                    accessibilityLabel={photoQuestion}
+                    accessibilityLabel={partQuestion}
                     className="gap-2"
                   >
                     <Choice
                       row
-                      label={t("safety.report.photo.none")}
-                      chosen={photo === null}
+                      label={t(voiceId ? "safety.report.part.none" : "safety.report.photo.none")}
+                      chosen={pointed === null}
                       disabled={sending}
                       onPress={() => {
                         tap();
-                        setPhoto(null);
+                        setPointed(null);
                       }}
                     />
                     {photos.map((option) => {
-                      const chosen = photo === option.id;
+                      const chosen =
+                        pointed !== null && "photoId" in pointed && pointed.photoId === option.id;
                       return (
                         <Button
                           key={option.id}
@@ -683,7 +695,7 @@ function SafetyDialog({
                           }
                           onPress={() => {
                             tap();
-                            setPhoto(option.id);
+                            setPointed({ photoId: option.id });
                           }}
                         >
                           <ChoiceMark several={false} chosen={chosen} />
@@ -697,6 +709,18 @@ function SafetyDialog({
                         </Button>
                       );
                     })}
+                    {voiceId && (
+                      <Choice
+                        row
+                        label={t("safety.report.part.voice")}
+                        chosen={pointed !== null && "voiceId" in pointed}
+                        disabled={sending}
+                        onPress={() => {
+                          tap();
+                          setPointed({ voiceId });
+                        }}
+                      />
+                    )}
                   </View>
                 </>
               )}

@@ -10,6 +10,7 @@ import { openExport } from "../test/export.ts";
 import { STOPPED_CLOCK as T } from "../test/global-setup.ts";
 import { captureLogger, describe, expect, test } from "../test/harness.ts";
 import { appAt, logged, peopleWhoFit } from "../test/queue.ts";
+import { voiceIn } from "../test/voice.ts";
 import { firstMessageCounts } from "./first-messages.ts";
 
 // What a match keeps of its likes (#463, ADR-077, features/chat/anchors.feature):
@@ -117,6 +118,34 @@ describe("a match's parts", () => {
       { account_id: b.accountId, anchor: ["bio", null, null] },
       { account_id: a.accountId, anchor: ["photo", first, null] },
     ]);
+  });
+
+  test("a liked voice answer comes into the conversation under a key of its own, each side by itself (ADR-086)", async ({
+    ctx,
+  }) => {
+    const cast = await aAndB(ctx.client);
+    const [a, b] = cast;
+    const app = await appAt(ctx.client);
+    const voiceId = await voiceIn(ctx.client, b.accountId, "approved", { question: "my_dialect" });
+
+    const id = await matched(
+      ctx.client,
+      app,
+      cast,
+      { kind: "bio" },
+      { kind: "voice", voiceId: voiceId as never },
+    );
+
+    const voice = { kind: "voice", question: "my_dialect" };
+    const ofA = await detailOf(app, a, id);
+    expect(ofA.anchors).toEqual({ mine: null, theirs: { kind: "bio" } });
+    expect(ofA.voiceAnchors).toEqual({ mine: voice, theirs: null });
+    const ofB = await detailOf(app, b, id);
+    expect(ofB.anchors).toEqual({ mine: { kind: "bio" }, theirs: null });
+    expect(ofB.voiceAnchors).toEqual({ mine: null, theirs: voice });
+
+    await ctx.client.query("DELETE FROM voice_answer WHERE id = $1", [voiceId]);
+    expect((await detailOf(app, a, id)).voiceAnchors).toBeUndefined();
   });
 
   test("A like that named nothing brings nothing into the conversation", async ({ ctx }) => {

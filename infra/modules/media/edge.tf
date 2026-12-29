@@ -97,19 +97,20 @@ resource "aws_wafv2_web_acl" "edge" {
         # box: the API, Dokploy and the ACME path. Not counted:
         scope_down_statement {
           and_statement {
-            # A signed photo, in the one shape the API signs
-            # (media/<sha256>/<variant>.webp, apps/api/src/media/store.ts):
+            # A signed photo or voice answer, in the two shapes the API signs
+            # (media/<sha256>/<variant>.webp and media/<sha256>/voice.wav,
+            # apps/api/src/media/store.ts):
             # CloudFront serves it from its cache or the bucket, never from the
             # box, and photos are the most a person browsing asks for. Only
-            # that shape: CloudFront picks a behaviour on the path it has
+            # those shapes: CloudFront picks a behaviour on the path it has
             # normalised and sends the raw one on, and the box resolves it too,
             # so a prefix would let /media/../health reach the box uncounted.
-            # This shape has nothing in it to normalise.
+            # These have nothing in them to normalise.
             statement {
               not_statement {
                 statement {
                   regex_match_statement {
-                    regex_string = "^/${local.media_prefix}[0-9a-f]{64}/[a-z]+\\.webp$"
+                    regex_string = "^/${local.media_prefix}[0-9a-f]{64}/([a-z]+\\.webp|voice\\.wav)$"
 
                     field_to_match {
                       uri_path {}

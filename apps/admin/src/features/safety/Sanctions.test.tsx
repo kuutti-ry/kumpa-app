@@ -506,7 +506,7 @@ describe("the actions on a person", () => {
     await waitFor(() => expect(status).toHaveTextContent("Applied: Warning."));
     expect(status).toHaveFocus();
     // Photos, sanctions, feedback and the audit as they were: each empty.
-    expect(screen.getAllByText("None.")).toHaveLength(4);
+    expect(screen.getAllByText("None.")).toHaveLength(5);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(buttonsIn(await actions())).toEqual(MODERATOR_ACTIONS);
     expect(asked(calls)).toEqual([`GET ${PAGE}`, `GET ${LIST}`, `POST ${LIST}`, `GET ${PAGE}`]);

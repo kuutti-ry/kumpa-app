@@ -771,6 +771,44 @@ describe("OnboardingScreen", () => {
       expect(calls.filter((c) => c.path === "/account/home")).toHaveLength(1);
     });
 
+    it("sends the voice answer once more when the photos are up, where it did not get through (ADR-086)", async () => {
+      const voice = {
+        uri: "file:///cache/kumpa-voice/1-1.wav",
+        question: "worst_joke",
+        durationMs: 4200,
+      } as const;
+      files.set(voice.uri, "sound");
+      // This API does not answer about the voice answer yet.
+      const { server } = await signedIn(2, { voice });
+      expect(files.has(voice.uri)).toBe(true);
+      const serving = globalThis.fetch;
+      globalThis.fetch = jest.fn(async (input: Request) =>
+        new URL(input.url).pathname === "/voice" ? json({ voice: null }) : serving(input),
+      ) as unknown as typeof fetch;
+      const said = {
+        id: aPhoto(9, "pending").id,
+        question: "worst_joke",
+        durationMs: 4200,
+        state: "pending",
+        rejectionReason: null,
+        createdAt: "2026-12-29T12:00:00.000Z",
+      };
+      FakeXhr.answers = [taken, taken, { status: 200, body: JSON.stringify(said) }];
+      counting(server);
+      await show(<OnboardingScreen />);
+      await flush();
+      expect(
+        FakeXhr.sent.map((request) => [request.method, new URL(request.url).pathname]),
+      ).toEqual([
+        ["POST", "/photos"],
+        ["POST", "/photos"],
+        ["PUT", "/voice"],
+      ]);
+      expect(files.size).toBe(0);
+      // Nothing is said of it: the person is reading something else.
+      expect(screen.getByText("Identity verified")).toBeTruthy();
+    });
+
     it("says which photo is on its way to somebody who has read everything before", async () => {
       const { server } = await signedIn(2);
       // The API answers each when the test says so.

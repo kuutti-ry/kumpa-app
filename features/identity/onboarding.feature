@@ -226,7 +226,7 @@ Feature: Onboarding and consents
   Scenario: A walk the phone closed goes on from the screen it stood on
     Given a newcomer who took the offer and had picked two photos when the app was closed
     When they continue from the first screen
-    Then the photos stand again with both, and the questions and the few words about themselves follow before the terms
+    Then the photos stand again with both, and the questions, the voice answer and the few words about themselves follow before the terms
 
   Scenario: Held answers go thirty days after the last answer
     Given answers and photos held on the phone

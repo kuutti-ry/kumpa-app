@@ -79,6 +79,23 @@ describe("media wiring", () => {
   });
 });
 
+describe("the voice answers' check (ADR-086 §3)", () => {
+  it.each([
+    ["rekognition", "transcribe"],
+    ["queue", "queue"],
+  ] as const)("where photos go to %s, voices go to %s", (MODERATION, kind) => {
+    const { deps } = createMediaDeps(
+      testConfig({ APP_ENV: "staging", NODE_ENV: "production", ...cloudfront, MODERATION }),
+    );
+    expect(deps?.speech?.kind).toBe(kind);
+  });
+
+  it("is a person's on a developer's computer", () => {
+    const { deps } = createMediaDeps(testConfig({ S3_ENDPOINT: "http://127.0.0.1:9000" }));
+    expect(deps?.speech?.kind).toBe("queue");
+  });
+});
+
 describe("a message photo no check saw (#350)", () => {
   // deliverUnchecked is the one switch between delivering such a photo and
   // refusing it as busy; a deployed environment must never hold it.

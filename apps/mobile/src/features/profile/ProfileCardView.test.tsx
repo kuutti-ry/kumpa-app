@@ -6,7 +6,7 @@ import * as SecureStore from "expo-secure-store";
 import { useState } from "react";
 import { saveSession } from "@/lib/session";
 import { a11yProblems, type HostNode, noProblems, pressables } from "@/test/a11y";
-import { renderWithTheme } from "@/test/render";
+import { renderWithTheme, underProviders } from "@/test/render";
 import { InScroll, layOut, placePhotos, scrollTo } from "@/test/sight";
 import { ProfileCardView } from "./ProfileCardView";
 
@@ -43,6 +43,7 @@ const bare: ProfileCard = {
   fields: {},
   bio: null,
   prompts: [],
+  voice: null,
   shared: { hobbies: [], languages: [], university: [], guild: [] },
 };
 
@@ -951,6 +952,86 @@ describe("ProfileCardView", () => {
         }
       },
     );
+  });
+
+  describe("the voice answer (ADR-086)", () => {
+    const voice = {
+      id: "0b1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3b01" as NonNullable<ProfileCard["voice"]>["id"],
+      question: "worst_joke" as const,
+      durationMs: 12_400,
+    };
+    const heard: ProfileCard = {
+      ...bare,
+      photos: [photoAt(1), photoAt(2)],
+      bio: "Long walks.",
+      prompts: [
+        { key: "sunday", answer: "A long breakfast." },
+        { key: "ask_me", answer: "Rowing." },
+      ],
+      voice,
+    };
+
+    it("stands after the first question answered in writing, with its question and the player and no other word", async () => {
+      await renderWithTheme(<ProfileCardView card={heard} />);
+      const read = reading(heard);
+      const first = read.indexOf("A long breakfast.");
+      const at = read.indexOf("My worst joke");
+      expect(first).toBeGreaterThan(0);
+      expect(at).toBeGreaterThan(first);
+      expect(read.indexOf("Long walks.")).toBeGreaterThan(at);
+      expect(read.indexOf("Rowing.")).toBeGreaterThan(at);
+      const part = within(screen.getByTestId("card-voice"));
+      expect(texts(screen.getByTestId("card-voice"))).toEqual(["My worst joke", "0:00 / 0:12"]);
+      expect(part.getByRole("button", { name: "Play: My worst joke" })).toBeTruthy();
+      noProblems();
+    });
+
+    it("stands on a card with no word written, and is on no card without one", async () => {
+      const only = await renderWithTheme(<ProfileCardView card={{ ...bare, voice }} />);
+      expect(screen.getByTestId("card-voice")).toBeTruthy();
+      await only.unmount();
+      await renderWithTheme(<ProfileCardView card={{ ...heard, voice: null }} />);
+      expect(screen.queryByTestId("card-voice")).toBeNull();
+      expect(screen.queryByRole("button", { name: /^Play/ })).toBeNull();
+    });
+
+    it("is picked for a like by its question, and played by its button, each without the other", async () => {
+      const onPick = jest.fn();
+      const view = await renderWithTheme(
+        <ProfileCardView card={heard} picking={{ anchor: null, onPick }} />,
+      );
+      const question = () => screen.getByRole("button", { name: "My worst joke: Voice answer" });
+      expect(question().props.accessibilityState).toEqual({ selected: false });
+      expect(screen.queryByTestId("part-picked")).toBeNull();
+      await act(async () => {
+        fireEvent.press(screen.getByRole("button", { name: "Play: My worst joke" }));
+      });
+      expect(onPick).not.toHaveBeenCalled();
+      await act(async () => {
+        fireEvent.press(question());
+      });
+      const picked = { kind: "voice", voiceId: voice.id } as const;
+      expect(onPick).toHaveBeenCalledWith(picked);
+
+      await view.rerender(
+        underProviders(<ProfileCardView card={heard} picking={{ anchor: picked, onPick }} />),
+      );
+      expect(question().props.accessibilityState).toEqual({ selected: true });
+      expect(within(screen.getByTestId("card-voice")).getByText("In your like")).toBeTruthy();
+      noProblems();
+      // A second tap takes it back; another recording's id is not this one.
+      await act(async () => {
+        fireEvent.press(question());
+      });
+      expect(onPick).toHaveBeenLastCalledWith(null);
+      const former = { kind: "voice", voiceId: voice.id.replace("b01", "b02") as typeof voice.id };
+      await view.rerender(
+        underProviders(
+          <ProfileCardView card={heard} picking={{ anchor: former as LikeAnchor, onPick }} />,
+        ),
+      );
+      expect(question().props.accessibilityState).toEqual({ selected: false });
+    });
   });
 
   describe("a part picked for a like (#463, ADR-077)", () => {

@@ -136,6 +136,16 @@ data "aws_iam_policy_document" "api" {
     resources = ["*"]
   }
 
+  # The voice answer's check (ADR-086 §3): the recording streamed to Transcribe
+  # and its words read from the answer, never a job, which would want a bucket
+  # and leave a transcript. The action takes no resource, hence "*".
+  statement {
+    sid       = "TranscribeStream"
+    effect    = "Allow"
+    actions   = ["transcribe:StartStreamTranscription"]
+    resources = ["*"]
+  }
+
   # Mail (#385, ADR-043 §5, #196). SESv2 SendEmail with simple content uses
   # the sending identity and this environment's configuration set, both under
   # the same sender and recipient conditions. The identities are the domains'

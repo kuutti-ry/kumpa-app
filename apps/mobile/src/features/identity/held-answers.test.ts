@@ -71,6 +71,12 @@ const picked = (n: number): HeldPhoto => ({
 const SIX = ["sunday", "ask_me", "overrated", "first_date", "never_again", "bad_day"];
 const AALTO_GUILD = otherGuildOf("aalto");
 const HELSINKI_GUILD = otherGuildOf("helsinki");
+/** The question answered aloud, with where its file would lie (ADR-086). */
+const SAID = {
+  uri: "file:///cache/kumpa-voice/1-1.wav",
+  question: "worst_joke",
+  durationMs: 4200,
+} as const;
 const A = "a".repeat(64);
 const B = "b".repeat(64);
 const stored = () => {
@@ -258,6 +264,9 @@ describe("held answers (#863, ADR-010 §23)", () => {
     ["an attempt that is no text", { attempt: 42 }, {}],
     ["an attempt longer than any", { attempt: "a".repeat(129) }, {}],
     // A consent in the store is no consent given in this run.
+    ["a recording the phone no longer has", { voice: SAID }, {}],
+    ["a recording of no question", { voice: { ...SAID, question: "nope" } }, {}],
+    ["a recording as a list", { voice: [SAID] }, {}],
     ["a consent", { specialCategory: CONSENT }, {}],
     ["a key of no answer", { madeUp: "x" }, {}],
   ])("reads, of %s, what is left", async (_, value, read) => {
@@ -334,6 +343,63 @@ describe("held answers (#863, ADR-010 §23)", () => {
     );
     // Not a property of reads that all came to nothing.
     expect(kept).toBeGreaterThan(50);
+  });
+
+  describe("the voice answer held before the bank (ADR-086)", () => {
+    const sound = "kumpa-voice";
+    beforeEach(() => files.set(SAID.uri, "sound"));
+
+    it("is held with its question while its file is there, and found where an update of the app moved it", async () => {
+      await holdAnswers({ name: "Aino", voice: SAID }, NOW);
+      expect(await readHeldAnswers(NOW)).toEqual({ name: "Aino", voice: SAID, at: NOW });
+      keep({ at: NOW, voice: { ...SAID, uri: `file:///before/${sound}/1-1.wav` } });
+      expect(await readHeldAnswers(NOW)).toEqual({ voice: SAID, at: NOW });
+      // Nothing is remembered of what else was stored with it.
+      keep({ at: NOW, voice: { ...SAID, said: "my joke" } });
+      expect(await readHeldAnswers(NOW)).toEqual({ voice: SAID, at: NOW });
+      files.delete(SAID.uri);
+      expect(await readHeldAnswers(NOW)).toEqual({ at: NOW });
+    });
+
+    it.each([
+      ["nothing long", 0],
+      ["shorter than nothing", -1],
+      ["longer than thirty seconds", 30_001],
+      ["as long as a word", "4200"],
+      ["of no length at all", null],
+    ])("is none where it is %s", async (_, durationMs) => {
+      keep({ at: NOW, name: "Aino", voice: { ...SAID, durationMs } });
+      expect(await readHeldAnswers(NOW)).toEqual({ name: "Aino", at: NOW });
+    });
+
+    it("goes with its file when the answers go, thirty days later or at once", async () => {
+      await holdAnswers({ voice: SAID }, NOW);
+      expect(await readHeldAnswers(NOW + HELD_ANSWERS_FOR_MS + 1)).toBeNull();
+      expect(files.size).toBe(0);
+      files.set(SAID.uri, "sound");
+      await holdAnswers({ voice: SAID }, NOW);
+      await dropHeldAnswers();
+      expect(files.size).toBe(0);
+    });
+
+    it("is not said to be held for this run when the keychain refuses, since its file went", async () => {
+      await holdAnswers({ voice: SAID }, NOW);
+      (SecureStore.setItemAsync as jest.Mock).mockRejectedValueOnce(new Error("full"));
+      expect(await holdAnswers({ name: "Aino" }, NOW + 1)).toEqual({ name: "Aino", at: NOW + 1 });
+      expect(files.size).toBe(0);
+    });
+
+    it("goes to the exchange its attempt was bound to, with its file still there", async () => {
+      await holdAnswers({ voice: SAID }, NOW);
+      await bindHeldAnswers(A, NOW);
+      expect(await takeHeldAnswers(A, NOW)).toEqual({ voice: SAID, at: NOW, attempt: A });
+      expect(files.has(SAID.uri)).toBe(true);
+      // Another attempt's gets nothing, and the file goes with the answers.
+      await holdAnswers({ voice: SAID }, NOW);
+      await bindHeldAnswers(A, NOW);
+      expect(await takeHeldAnswers(B, NOW)).toBeNull();
+      expect(files.size).toBe(0);
+    });
   });
 
   describe("the photos held before the bank", () => {

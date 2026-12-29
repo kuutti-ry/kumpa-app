@@ -1,4 +1,4 @@
-import { formatHeight } from "@kuutti/i18n";
+import { formatHeight, voiceQuestion } from "@kuutti/i18n";
 import {
   CARD_FIELD_KEYS,
   DEAL_BREAKER_FIELDS,
@@ -20,7 +20,13 @@ import { useInSight } from "@/components/InSight";
 import { CardTitle } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
 import { Text, TextClassContext } from "@/components/ui/text";
-import { captionKey, type OnRefused, PhotoDescriptionText, PhotoImage } from "@/features/media";
+import {
+  captionKey,
+  type OnRefused,
+  PhotoDescriptionText,
+  PhotoImage,
+  VoicePlayer,
+} from "@/features/media";
 import { SafetyActions } from "@/features/safety";
 import { useT } from "@/lib/locale";
 import { usePhotoDescriptionText } from "@/lib/photo-descriptions";
@@ -60,13 +66,15 @@ function samePart(a: LikeAnchor | null, b: LikeAnchor): boolean {
       return true;
     case "shared":
       return a.kind === "shared" && a.field === b.field && a.option === b.option;
+    case "voice":
+      return a.kind === "voice" && a.voiceId === b.voiceId;
   }
 }
 
 /**
  * The part a like will name and how a tap picks it (#463, ADR-077): a photo,
- * an answered prompt, the bio or an answer both people gave. Only the queue
- * passes it, on a card that can still be liked.
+ * an answered prompt, the bio, an answer both people gave or the voice answer
+ * (ADR-086). Only the queue passes it, on a card that can still be liked.
  */
 export type Picking = {
   anchor: LikeAnchor | null;
@@ -123,8 +131,8 @@ type Unheard = Omit<Chip, "heard">;
  * and, in a queue, how far it is in words (ADR-061 §3, §5), on one line with
  * no digits, no kilometres and no meaning in a colour; the first photo; the key
  * facts as chips; then each further photo with the next of the person's own
- * words after it, the first prompt, the bio, the other prompts (the field
- * sheet's Hinge takeaway, ADR-009 §7); whatever is left of either after the
+ * words after it, the first prompt, the voice answer (ADR-086 §2), the bio, the
+ * other prompts (the field sheet's Hinge takeaway, ADR-009 §7); whatever is left of either after the
  * other ran out; and last the rest of the answers under the profile's own
  * section titles. Nothing is folded away and nothing is tapped through: the
  * card is read by scrolling, and a new card starts at its top.
@@ -272,7 +280,7 @@ export function ProfileCardView({
   })).filter((section) => section.chips.length > 0);
   const { bio } = card;
   const panel = "gap-2 rounded-[16px] border-2 border-solid border-stroke bg-card p-[14px]";
-  /** The person's own words in the card's order: the first prompt, the bio, the other prompts. */
+  /** The person's own words in the card's order: the first prompt, the voice answer, the bio, the other prompts. */
   const prompt = (answer: ProfileCard["prompts"][number]) => (
     <Prompt
       key={answer.key}
@@ -282,8 +290,20 @@ export function ProfileCardView({
     />
   );
   const bioPress = press({ kind: "bio" });
+  const { voice } = card;
   const words: ReactNode[] = [
     ...(firstPrompt ? [firstPrompt] : []).map(prompt),
+    ...(voice
+      ? [
+          <Voice
+            // Another recording is another player: the one before stops with its card.
+            key={`voice-${voice.id}`}
+            voice={voice}
+            className={panel}
+            press={press({ kind: "voice", voiceId: voice.id })}
+          />,
+        ]
+      : []),
     ...(bio
       ? [
           bioPress ? (
@@ -381,6 +401,7 @@ export function ProfileCardView({
             label: photoLabel(photo, at + 1),
             text: photoText(photo, at + 1),
           }))}
+          voiceId={voice?.id}
           open={safetyOpen}
           onOpenChange={setSafetyOpen}
           onGone={onGone}
@@ -435,6 +456,54 @@ function Prompt({
 }
 
 /**
+ * The question answered aloud (ADR-086): the question over the player, and
+ * nothing written beside it, as the designers draw it. Playing it and naming it
+ * in a like are two presses: the question is the part a like names, the round
+ * button plays.
+ */
+function Voice({
+  voice,
+  className,
+  press,
+}: {
+  voice: NonNullable<ProfileCard["voice"]>;
+  className: string;
+  press?: PartPress;
+}) {
+  const { t } = useT();
+  const question = voiceQuestion(t, voice.question);
+  const asked = <Text variant="small">{question}</Text>;
+  const player = <VoicePlayer id={voice.id} durationMs={voice.durationMs} question={question} />;
+  if (!press) {
+    return (
+      <View className={className} testID="card-voice">
+        {asked}
+        {player}
+      </View>
+    );
+  }
+  // The question's press takes the frame's own room in, so that it is wide
+  // enough for a finger and its words stand where the other cards' do.
+  return (
+    <View
+      className={cn(className, "gap-0 p-0", press.picked && "border-4 border-stroke")}
+      testID="card-voice"
+    >
+      <Part
+        press={press}
+        label={t("profile.card.part.prompt", { prompt: question, answer: t("voice.row") })}
+        className="gap-2 px-[14px] pb-2 pt-[14px]"
+        testID="card-pick-voice"
+        framed
+      >
+        {asked}
+      </Part>
+      <View className="px-[14px] pb-[14px]">{player}</View>
+    </View>
+  );
+}
+
+/**
  * A part of the card a like may name (#463): a button heard by its own words,
  * as selected once picked, outlined in the ink with a check and "In your
  * like", so the pick never rests on a colour. A photo draws its own outline
@@ -446,6 +515,7 @@ function Part({
   className,
   testID,
   over = false,
+  framed = false,
   children,
 }: {
   press: PartPress;
@@ -454,6 +524,8 @@ function Part({
   testID: string;
   /** The mark over the part (a photo's corner), not above its words. */
   over?: boolean;
+  /** The part stands in a frame that draws the outline itself: the voice answer's. */
+  framed?: boolean;
   children: ReactNode;
 }) {
   const { t } = useT();
@@ -466,7 +538,7 @@ function Part({
       onPress={press.onPress}
       testID={testID}
       style={MINIMUM_TARGET}
-      className={cn(className, !over && press.picked && "border-4 border-stroke")}
+      className={cn(className, !over && !framed && press.picked && "border-4 border-stroke")}
     >
       {press.picked && !over && <PickedMark />}
       {children}

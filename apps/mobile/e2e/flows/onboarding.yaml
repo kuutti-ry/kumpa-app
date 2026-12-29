@@ -15,7 +15,8 @@
 # and kept on the phone with nothing sent, the first with a caption (#861). The
 # app is closed there and opened again: the first screen offers to continue, and
 # the walk stands at the photos with both and the caption still there. Then three
-# questions of a hundred, ten in sight at a time (#891), and the bio, passed;
+# questions of a hundred, ten in sight at a time (#891), and the voice answer
+# (ADR-086) and the bio, both passed;
 # the terms, which ask the consent for sensitive answers again, since it is held
 # for one run of the app alone; and Identification and the bank, which saves it
 # all. After the bank nothing is asked twice: Identity verified, once; a
@@ -323,7 +324,7 @@ name: A newcomer answers everything before the bank, keeps it over a restart, an
 - extendedWaitUntil:
     visible: "Two photos of you|Kaksi kuvaa sinusta|Två bilder på dig"
     timeout: 15000
-- assertVisible: "Photos and words 1 of 3|Kuvat ja sanat 1 / 3|Foton och ord 1 av 3"
+- assertVisible: "Photos and words 1 of 4|Kuvat ja sanat 1 / 4|Foton och ord 1 av 4"
 - assertVisible: "A photo that shows your face helps people notice your profile\\.|Kasvokuva auttaa muita huomaamaan profiilisi\\.|När ditt ansikte syns på bilden är det lättare att lägga märke till din profil\\."
 - assertVisible:
     text: "Continue|Jatka|Fortsätt"
@@ -381,12 +382,12 @@ name: A newcomer answers everything before the bank, keeps it over a restart, an
     text: "Continue|Jatka|Fortsätt"
     enabled: true
 
-# 2 of 3: the questions, three at least, none to be passed (#891). The phone
+# 2 of 4: the questions, three at least, none to be passed (#891). The phone
 # draws ten of a hundred in an order of its own, so a flow takes the first in
 # sight, whichever it is; the button in the corner shows ten others. A question
 # taken has the keyboard at once.
 - extendedWaitUntil:
-    visible: "Photos and words 2 of 3|Kuvat ja sanat 2 / 3|Foton och ord 2 av 3"
+    visible: "Photos and words 2 of 4|Kuvat ja sanat 2 / 4|Foton och ord 2 av 4"
     timeout: 15000
 - assertVisible: "Questions|Kysymykset|Frågor"
 - assertVisible: "Answer at least three and at most six\\.|Vastaa vähintään kolmeen ja enintään kuuteen\\.|Svara på minst tre och högst sex\\."
@@ -441,9 +442,18 @@ name: A newcomer answers everything before the bank, keeps it over a restart, an
     text: "Continue|Jatka|Fortsätt"
     enabled: true
 
-# 3 of 3: the bio, passed.
+# 3 of 4: the voice answer (ADR-086), passed: an emulator in CI has no
+# microphone to speak into. The recorder waits for a question.
 - extendedWaitUntil:
-    visible: "Photos and words 3 of 3|Kuvat ja sanat 3 / 3|Foton och ord 3 av 3"
+    visible: "Photos and words 3 of 4|Kuvat ja sanat 3 / 4|Foton och ord 3 av 4"
+    timeout: 15000
+- assertVisible: "Let them hear you|Anna äänesi kuulua|Låt din röst höras"
+- assertVisible: "My ideal Sunday.*|Täydellinen sunnuntaini.*|Min perfekta söndag.*"
+- tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+
+# 4 of 4: the bio, passed.
+- extendedWaitUntil:
+    visible: "Photos and words 4 of 4|Kuvat ja sanat 4 / 4|Foton och ord 4 av 4"
     timeout: 15000
 - tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
 

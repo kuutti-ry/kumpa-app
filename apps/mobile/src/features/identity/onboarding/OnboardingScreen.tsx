@@ -61,11 +61,12 @@ import { ProfileReady } from "./ProfileReady";
 import {
   answersWaiting,
   forgetHeldPhotos,
-  forgetStrayPhotos,
+  forgetStrayFiles,
   heldPhotosWait,
   onBrought,
   returnHeldPhotos,
   saveWaitingAnswers,
+  sendHeldVoice,
   takeArrival,
   takeHeldPhotos,
 } from "./save-held";
@@ -215,7 +216,7 @@ export function OnboardingScreen() {
   useEffect(() => {
     const look = () => {
       if (takeArrival()) setArrived(true);
-      forgetStrayPhotos();
+      forgetStrayFiles();
     };
     look();
     return onBrought(() => {
@@ -313,6 +314,8 @@ export function OnboardingScreen() {
         }
       }
       if (!isCurrentSession(owner)) return;
+      // Once more, where the voice answer did not get through beside them.
+      void sendHeldVoice();
       if (failed.length === 0) forgetHeldPhotos();
       else if (up.current) unsent.current = { owner, photos: failed };
       else returnHeldPhotos(owner, failed);

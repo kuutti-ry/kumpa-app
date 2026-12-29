@@ -71,6 +71,8 @@ describe("blocks and reports", () => {
       "apps/api/src/matching/queue.ts",
       // The photos a card showed (ADR-008 §3).
       "apps/api/src/media/repo.ts",
+      // The link to a card's voice answer, by a photo's rule (ADR-086 §5).
+      "apps/api/src/media/voice-repo.ts",
       // The card (ADR-009 §6).
       "apps/api/src/profile/repo.ts",
       // The block itself, and the person's own blocks for their export.

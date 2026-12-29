@@ -18,6 +18,7 @@ import {
   genderKey,
   guildWords,
   optionKey,
+  partWords,
   placeName,
   promptKey,
   seeksKey,
@@ -222,4 +223,15 @@ describe("completenessText", () => {
     expect(completenessText(t, "seeks")).toBe(whom);
     expect(completenessText(t, "age_window")).toBe(ages);
   });
+});
+
+// The other parts are said on the screens that name them; the voice answer in
+// each of the four places is said here, without its question (ADR-086 §2).
+it.each([
+  ["queue.anchor", "Liking their voice answer"],
+  ["queue.likedYour", "Liked your voice answer"],
+  ["chat.anchor.mine", "You liked their voice answer"],
+  ["chat.anchor.theirs", "They liked your voice answer"],
+] as const)("says a liked voice answer in %s", async (said, words) => {
+  expect(partWords(await english(), said, { kind: "voice", question: "worst_joke" })).toBe(words);
 });

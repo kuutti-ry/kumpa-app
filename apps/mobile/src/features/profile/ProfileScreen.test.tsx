@@ -65,7 +65,8 @@ const approved = (n: number) => ({
  * last one again after that; `document` the stored profile (none by
  * default); `photos` the photo list's photos (none by default), or "failing"
  * for a list that cannot be read; `home` the person's home (none by default);
- * `gender` the status's gender, or "failing" for a status that cannot be read.
+ * `gender` the status's gender, or "failing" for a status that cannot be read;
+ * `voice` the voice answer (none by default), or "failing" the same way.
  */
 function fakeApi(
   missingByRead: string[][],
@@ -74,11 +75,13 @@ function fakeApi(
     photos = [],
     home = null,
     gender = "woman",
+    voice = null,
   }: {
     document?: Document;
     photos?: ReturnType<typeof approved>[] | "failing";
     home?: HomeSummary | null;
     gender?: string | (() => string) | "failing";
+    voice?: object | null | "failing";
   } = {},
 ) {
   let reads = 0;
@@ -112,6 +115,7 @@ function fakeApi(
       }
       return json({ photos, maxPhotos: 6, tips: [] });
     }
+    if (path === "/voice" && voice !== "failing") return json({ voice });
     if (path === "/onboarding" && request.method === "GET") {
       const answer = typeof gender === "function" ? gender() : gender;
       if (answer === "failing") {
@@ -157,6 +161,43 @@ beforeEach(async () => {
 });
 
 describe("ProfileScreen", () => {
+  describe("the voice answer's row (ADR-086)", () => {
+    const answer = {
+      id: "0b1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a01",
+      question: "worst_joke",
+      durationMs: 4200,
+      state: "queued",
+      rejectionReason: null,
+      createdAt: "2026-12-29T12:00:00.000Z",
+    };
+    const row = () => screen.getByRole("button", { name: "Voice answer" });
+
+    it.each([
+      ["the question answered", answer, "My worst joke"],
+      ["that there is none", null, "Not recorded"],
+      ["nothing where it could not be read", "failing" as const, undefined],
+    ])("says %s, and opens its page", async (_what, voice, words) => {
+      fakeApi([[]], { voice });
+      await show(<ProfileScreen />);
+      await waitFor(() => expect(screen.getByText("The basics")).toBeTruthy());
+      expect(row().props.accessibilityHint).toBe(words);
+      await press(row());
+      expect(router.push).toHaveBeenCalledWith("/profile/voice");
+    });
+
+    it("reads it again when the list is back in front", async () => {
+      fakeApi([[]], { voice: null });
+      await show(<ProfileScreen />);
+      await screen.findByText("Not recorded");
+      fakeApi([[]], { voice: answer });
+      await act(async () => {
+        focus();
+        await settle();
+      });
+      expect(await screen.findByText("My worst joke")).toBeTruthy();
+    });
+  });
+
   describe("the home's row (#514, ADR-061)", () => {
     const town = { fi: "Helsinki", sv: "Helsingfors" };
     const area = { fi: "Kallio", sv: "Berghäll" };
@@ -258,8 +299,8 @@ describe("ProfileScreen", () => {
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     expect(screen.queryAllByText(/^profile\./)).toEqual([]);
     const found = pressables(screen.toJSON() as HostNode);
-    // The back arrow and the eye, the photos, the home, the gender and seven sections, What you seek and the later questions.
-    expect(found).toHaveLength(14);
+    // The back arrow and the eye, the photos, the home, the gender, seven sections and the voice answer, What you seek and the later questions.
+    expect(found).toHaveLength(15);
     expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
   });
 
@@ -447,6 +488,7 @@ describe("ProfileScreen", () => {
         "Photos",
         "The basics",
         "Questions",
+        "Voice answer",
         "Relationship and kids",
         "Work and education",
         "Lifestyle",
@@ -457,6 +499,8 @@ describe("ProfileScreen", () => {
       ["Photos", ["0/2"]],
       ["The basics", ["0/4"]],
       ["Questions", ["0/3"]],
+      // Nobody is asked for one, so nothing counts it (ADR-086).
+      ["Voice answer", []],
       ["Relationship and kids", ["0/3"]],
       ["Work and education", ["0/3"]],
       ["Lifestyle", ["0/6"]],
@@ -512,6 +556,7 @@ describe("ProfileScreen", () => {
         "Gender",
         "The basics",
         "Questions",
+        "Voice answer",
         "Relationship and kids",
         "Work and education",
         "Lifestyle",

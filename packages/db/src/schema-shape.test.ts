@@ -97,6 +97,9 @@ describe("the tables", () => {
       "star",
       // The secret of the one-click unsubscribe in announcement emails (#196, ADR-068 §5).
       "unsubscribe_token",
+      // The voice answer and who was given a link to one (ADR-086).
+      "voice_access",
+      "voice_answer",
     ]);
   });
 
@@ -277,6 +280,9 @@ describe("the foreign keys", () => {
       "star",
       // The one-click unsubscribe's secret (#196), deleted at erasure.
       "unsubscribe_token",
+      // The voice answer and the links the person was given (ADR-086), deleted at erasure.
+      "voice_access",
+      "voice_answer",
     ]);
     const toIdentity = references
       .filter((reference) => reference.includes(" -> identity.id"))
@@ -299,6 +305,13 @@ describe("the foreign keys", () => {
       "sanction.identity_id",
       "sanction.lifted_by",
       "sanction.reviewed_by",
+      "voice_answer.decided_by",
+    ]);
+  });
+
+  it("let the log of links outlive the voice answer it names: voice_access.voice_id has no key (ADR-086)", () => {
+    expect(references.filter((reference) => reference.startsWith("voice_access."))).toEqual([
+      "voice_access.account_id -> account.id no action",
     ]);
   });
 
@@ -344,6 +357,8 @@ describe("the foreign keys", () => {
       "report.reported_account_id -> account.id no action",
       "report.reporter_account_id -> account.id no action",
       "report.sanction_id -> sanction.id set null",
+      // As the photo's: null with the voice answer (ADR-086).
+      "report.voice_id -> voice_answer.id set null",
     ]);
     // The frozen copy goes with its report, and holds its photos (#351, ADR-030 §12).
     expect(
@@ -408,6 +423,8 @@ describe("the indexes", () => {
     // One invitation per code, and one redeemed per person (#107).
     ["invitation", "invitation_code_hash_idx", ["code_hash"]],
     ["invitation", "invitation_redeemed_by_idx", ["redeemed_by_account_id"]],
+    // One voice answer a person (ADR-086).
+    ["voice_answer", "voice_answer_account_idx", ["account_id"]],
   ])("keep %s unique by %s", (table, name, columns) => {
     expect(index(table, name)?.unique).toBe(true);
     expect(columnsOf(index(table, name))).toEqual(columns);
@@ -431,6 +448,11 @@ describe("the indexes", () => {
     ["report_message", "report_message_photo_idx", ["photo_id"]],
     // The SET NULL of a deleted photo finds the reports pointing at it (#476).
     ["report", "report_photo_idx", ["photo_id"]],
+    ["report", "report_voice_idx", ["voice_id"]],
+    ["voice_answer", "voice_answer_key_idx", ["key"]],
+    ["voice_answer", "voice_answer_waiting_idx", ["state", "created_at"]],
+    ["voice_access", "voice_access_account_at_idx", ["account_id", "at"]],
+    ["voice_access", "voice_access_at_idx", ["at"]],
     ["notice", "notice_account_created_idx", ["account_id", "created_at"]],
     // The push's read of an account's devices (#102).
     ["push_token", "push_token_account_idx", ["account_id"]],
@@ -462,8 +484,10 @@ describe("the indexes", () => {
     expect(index("block", "block_pair_idx")?.where).toBeUndefined();
   });
 
-  it("index only the reports that point at a photo (#476)", () => {
+  it("index only the reports that point at a photo (#476) or a voice answer, and the voice answers that wait (ADR-086)", () => {
     expect(index("report", "report_photo_idx")?.where).toBeDefined();
+    expect(index("report", "report_voice_idx")?.where).toBeDefined();
+    expect(index("voice_answer", "voice_answer_waiting_idx")?.where).toBeDefined();
   });
 });
 
@@ -499,6 +523,12 @@ describe("the checks", () => {
       "report_not_self_check",
       "report_note_check",
       "report_photo_check",
+      // Or at the card's voice answer, never at both (ADR-086).
+      "report_voice_check",
+    ]);
+    expect(checks("voice_answer")).toEqual([
+      "voice_answer_duration_check",
+      "voice_answer_reason_check",
     ]);
   });
 

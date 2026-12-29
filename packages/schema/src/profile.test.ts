@@ -262,8 +262,19 @@ describe("the card another person sees", () => {
     fields: {},
     bio: null,
     prompts: [],
+    voice: null,
     shared: { hobbies: ["sauna"], languages: [], university: [], guild: [] },
   };
+
+  it("carries a voice answer by its id, its question and its length, null when the API did not say (ADR-086)", () => {
+    const voice = { id: uuid(3), question: "worst_joke", durationMs: 12_000 };
+    expect(ProfileCard.parse({ ...card, voice }).voice).toEqual(voice);
+    expect(ProfileCard.parse({ ...card, voice: undefined }).voice).toBeNull();
+    // Its state is the owner's to know: a card has only what may be heard.
+    expect(ProfileCard.parse({ ...card, voice: { ...voice, state: "queued" } }).voice).toEqual(
+      voice,
+    );
+  });
 
   it("names the person's place in both languages, or says nothing, and no longer a pond (ADR-061 §3)", () => {
     const place = { fi: "Helsinki", sv: "Helsingfors" };
