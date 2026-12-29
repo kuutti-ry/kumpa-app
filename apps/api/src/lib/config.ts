@@ -51,7 +51,7 @@ const Env = z.object({
     .default("false")
     .transform((v) => v === "true"),
   // Photo delivery (#48, TD-8, ADR-005): the distribution's origin
-  // (https://api.<env>.kuutti.app; objects are signed under /media/), the id
+  // (https://api.<env>.kumpa.fi; objects are signed under /media/), the id
   // of our CloudFront public key, and the private half from
   // /kuutti/<env>/cloudfront-signing-key. All three or none: with them URLs
   // are CloudFront signed URLs; without them a developer's stand-in presigns its
@@ -84,8 +84,7 @@ const Env = z.object({
     .optional(),
   // The sender of every message: the SES identity kumpa.fi since 24/12/2026
   // (infra/bootstrap/mail.tf; ADR-072 §7, the mail's part of the switch). The
-  // instance role may still send as noreply@kuutti.app, the sender before it,
-  // until that name retires (ADR-072 §8).
+  // instance role may send as no other.
   MAIL_FROM: z.string().min(1).default("Kumpa <noreply@kumpa.fi>"),
   // Push (#102, ADR-055 §8): expo through Expo's push service (the SSM
   // parameter `push`); log on a developer's machine and in tests, which writes

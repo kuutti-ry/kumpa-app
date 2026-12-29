@@ -3,7 +3,7 @@
 locals {
   waitlist_name = "kuutti-prod-launch-waitlist"
   waitlist_host = "waitlist.kumpa.fi"
-  waitlist_zone = var.domain == "kumpa.fi" ? data.aws_route53_zone.main.zone_id : data.aws_route53_zone.extra["kumpa.fi"].zone_id
+  waitlist_zone = data.aws_route53_zone.main.zone_id
 }
 
 resource "aws_dynamodb_table" "waitlist" {

@@ -1,32 +1,19 @@
-# DNS for staging (TD-4): the zone belongs to the bootstrap (adopted from the
-# Route 53 registration), the records to the environment that owns the
-# address: the API and Dokploy's own UI and API (called by CI). Traefik on
-# the box terminates TLS with one Let's Encrypt certificate per host. With
-# media_enabled both names are the CloudFront distribution's (ADR-005; §7 and
-# #198 for Dokploy) and the box answers to origin.api.staging; without it they
+# DNS for staging (TD-4): the zone belongs to the bootstrap, the records to
+# the environment that owns the address: the API and Dokploy's own UI and API
+# (called by CI). Traefik on the box terminates TLS with one Let's Encrypt
+# certificate per host. With media_enabled both names are the CloudFront
+# distribution's (ADR-005; §7 and #198 for Dokploy), with their records in
+# modules/media, and the box answers to origin.api.staging; without it they
 # point at the Elastic IP.
 # The moderation panel's admin.staging is the alias of its own distribution,
 # declared with it in modules/admin (ADR-025).
-# Every host has a second name under each of extra_domains, kumpa.fi, until
-# kuutti.app's retire (ADR-072): the same targets, in that domain's zone.
-# Dokploy's is there alone since 2026-12-25 (§8): no installed build calls it.
 
 data "aws_route53_zone" "main" {
   name = var.domain
 }
 
-# The zones of the second names, declared in infra/bootstrap with the
-# project's (ADR-072).
-data "aws_route53_zone" "extra" {
-  for_each = toset(var.extra_domains)
-
-  name = each.key
-}
-
-# With media_enabled, api.staging is the distribution's alias (modules/media)
-# and the box answers to origin.api.staging for CloudFront (ADR-005).
-resource "aws_route53_record" "box" {
-  for_each = toset(var.media_enabled ? ["origin.api.staging"] : ["api.staging"])
+resource "aws_route53_record" "server" {
+  for_each = toset(var.media_enabled ? ["origin.api.staging"] : ["api.staging", "dokploy.staging"])
 
   zone_id = data.aws_route53_zone.main.zone_id
   name    = "${each.key}.${var.domain}"
@@ -35,58 +22,41 @@ resource "aws_route53_record" "box" {
   records = [module.compute.public_ip]
 }
 
-# The second names (ADR-072), and Dokploy's only one. With media_enabled,
-# api.staging and dokploy.staging are the distribution's aliases (module media's
-# extra_aliases, main.tf) and origin.api.staging is the box; without it, api
-# and dokploy point at the Elastic IP. The distribution still connects to the
-# box by origin.api.staging.<domain>: its second name is there for the day
-# kuutti.app's retire, when the origin moves to it.
-# Dokploy's name hangs on extra_domains here. The change that makes kumpa.fi
-# this environment's domain, as production's did, moves dokploy.staging to the
-# box's records above, or the apply would bring kuutti.app's name back and
-# delete the one deploy.yml calls. It also points local.api_host (main.tf) and
-# the output admin_url at var.domain, or both would name kuutti.app again.
-locals {
-  extra_hosts = merge([
-    for d in var.extra_domains : {
-      for label in concat(["api.staging", "dokploy.staging"], var.media_enabled ? ["origin.api.staging"] : []) :
-      "${label}.${d}" => {
-        zone_id      = data.aws_route53_zone.extra[d].zone_id
-        distribution = var.media_enabled && label != "origin.api.staging"
-      }
-    }
-  ]...)
+# kumpa.fi was staging's second domain until kuutti.app's names retired
+# (ADR-072 §8). Its records are the same ones under new addresses, never
+# deleted and made again: a name that is missing for a moment stays missing in
+# a resolver for up to fifteen minutes.
+moved {
+  from = aws_route53_record.extra_box["origin.api.staging.kumpa.fi"]
+  to   = aws_route53_record.server["origin.api.staging"]
 }
 
-resource "aws_route53_record" "extra_box" {
-  for_each = local.extra_hosts
-
-  zone_id = each.value.zone_id
-  name    = each.key
-  type    = "A"
-  ttl     = each.value.distribution ? null : 300
-  records = each.value.distribution ? null : [module.compute.public_ip]
-
-  dynamic "alias" {
-    for_each = each.value.distribution ? [1] : []
-    content {
-      name                   = module.media[0].distribution_domain_name
-      zone_id                = module.media[0].distribution_hosted_zone_id
-      evaluate_target_health = false
-    }
-  }
+moved {
+  from = aws_route53_record.extra_box["api.staging.kumpa.fi"]
+  to   = module.media[0].aws_route53_record.alias["api.staging.kumpa.fi A"]
 }
 
-resource "aws_route53_record" "extra_distribution_ipv6" {
-  for_each = { for fqdn, host in local.extra_hosts : fqdn => host if host.distribution }
+moved {
+  from = aws_route53_record.extra_distribution_ipv6["api.staging.kumpa.fi"]
+  to   = module.media[0].aws_route53_record.alias["api.staging.kumpa.fi AAAA"]
+}
 
-  zone_id = each.value.zone_id
-  name    = each.key
-  type    = "AAAA"
+moved {
+  from = aws_route53_record.extra_box["dokploy.staging.kumpa.fi"]
+  to   = module.media[0].aws_route53_record.alias["dokploy.staging.kumpa.fi A"]
+}
 
-  alias {
-    name                   = module.media[0].distribution_domain_name
-    zone_id                = module.media[0].distribution_hosted_zone_id
-    evaluate_target_health = false
-  }
+moved {
+  from = aws_route53_record.extra_distribution_ipv6["dokploy.staging.kumpa.fi"]
+  to   = module.media[0].aws_route53_record.alias["dokploy.staging.kumpa.fi AAAA"]
+}
+
+moved {
+  from = module.admin.aws_route53_record.extra_alias["admin.staging.kumpa.fi A"]
+  to   = module.admin.aws_route53_record.panel["A"]
+}
+
+moved {
+  from = module.admin.aws_route53_record.extra_alias["admin.staging.kumpa.fi AAAA"]
+  to   = module.admin.aws_route53_record.panel["AAAA"]
 }

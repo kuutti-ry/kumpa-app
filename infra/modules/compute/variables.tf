@@ -76,7 +76,7 @@ variable "cpu_credits" {
 }
 
 variable "mail_domains" {
-  description = "The domains the instance role may send mail from, each as noreply@<domain> through that domain's SES identity (#385, ADR-043 §5; infra/bootstrap/mail.tf). Both of the hosts' domains while they have two (ADR-072); which one the API sends from is its MAIL_FROM."
+  description = "The domains the instance role may send mail from, each as noreply@<domain> through that domain's SES identity (#385, ADR-043 §5; infra/bootstrap/mail.tf). The API's MAIL_FROM names one of them."
   type        = list(string)
 
   validation {

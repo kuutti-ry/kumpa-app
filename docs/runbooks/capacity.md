@@ -210,7 +210,7 @@ The recipe's 24 sockets are four for each of the six accounts, the most the scri
 
 What it refuses before any load:
 
-- Production, by either of its names (`api.kumpa.fi`, `api.kuutti.app`), and any other host but these two.
+- Production (`api.kumpa.fi`, and `api.kuutti.app`, its name until ADR-072 §8), and any other host but these two.
 - `APP_ENV=production` in its own environment, and an `APP_ENV` that disagrees with the target.
 - A sessions file it must not take (above).
 - `--decide` with the wrong source. Locally it requires `# synthetic population` in the file. On staging every driver must have a distinct account in this run and exactly two approved photos, checked via `/auth/session` and `/photos`.

@@ -31,15 +31,9 @@ variable "dokploy_version" {
 }
 
 variable "domain" {
-  description = "The first name of the hosts, their distributions and certificates: kuutti.app until it retires (ADR-072 §8). The configuration names the first of extra_domains instead since the switch (§7, local.api_host). Its hosted zone is declared in infra/bootstrap."
+  description = "The domain of every host: kumpa.fi, the app's name, alone since kuutti.app's names retired (ADR-072 §8). Its hosted zone is declared in infra/bootstrap. The box sends mail from it too (modules/compute)."
   type        = string
-  default     = "kuutti.app"
-}
-
-variable "extra_domains" {
-  description = "Domains every host but Dokploy's, which has one name under kumpa.fi (§8), also answers under, beside domain (#703, ADR-072): kumpa.fi, the app's name, until no installed build calls kuutti.app. The first is the one the configuration names since the switch (§7): the API's parameters, the bank's callback, the panel's API origin, the probe and the outputs. Each one's hosted zone is declared in infra/bootstrap; each is also a domain the box may send mail from (modules/compute)."
-  type        = list(string)
-  default     = ["kumpa.fi"]
+  default     = "kumpa.fi"
 }
 
 variable "alert_email" {
@@ -49,21 +43,21 @@ variable "alert_email" {
 }
 
 variable "mail_recipients" {
-  description = "Whom staging may mail (#385, ADR-043 §6): its testers alone, since every staging account is one of Telia's test persons, whose credentials are published. CI passes the repository variable MAIL_TESTERS, a JSON list of addresses (patterns such as *@example.fi allowed), as TF_VAR_mail_recipients. The default is Kuutti's own senders, aliases at the association's Google Workspace, one for each domain the box may send from (ADR-072): until the maintainer lists the testers, staging mails those addresses alone."
+  description = "Whom staging may mail (#385, ADR-043 §6): its testers alone, since every staging account is one of Telia's test persons, whose credentials are published. CI passes the repository variable MAIL_TESTERS, a JSON list of addresses (patterns such as *@example.fi allowed), as TF_VAR_mail_recipients. The default is Kuutti's own sender, an alias at the association's Google Workspace: until the maintainer lists the testers, staging mails that address alone."
   type        = list(string)
-  default     = ["noreply@kuutti.app", "noreply@kumpa.fi"]
+  default     = ["noreply@kumpa.fi"]
 }
 
 variable "admin_app_url" {
-  description = "Where the staff login returns to and the moderation panel lives (#49, ADR-006): /kuutti/staging/admin-app-url. The panel's own host, static behind CloudFront (module admin, #313, ADR-025), by its kumpa.fi name (ADR-072 §7)."
+  description = "Where the staff login returns to and the moderation panel lives (#49, ADR-006): /kuutti/staging/admin-app-url. The panel's own host, static behind CloudFront (module admin, #313, ADR-025)."
   type        = string
   default     = "https://admin.staging.kumpa.fi"
 }
 
 variable "cors_allowed_origins" {
-  description = "Browser origins the API answers (rule 8: the admin panel and the public site only), comma separated: /kuutti/staging/cors-allowed-origins. The panel's origin must be here or its preflight fails: both of its names while it has two (ADR-072). A panel on a developer's laptop is not listed: the bank returns the one-time code to the hosted panel, so it could not finish a staging login anyway (ADR-025 §10)."
+  description = "Browser origins the API answers (rule 8: the admin panel and the public site only), comma separated: /kuutti/staging/cors-allowed-origins. The panel's origin must be here or its preflight fails. A panel on a developer's laptop is not listed: the bank returns the one-time code to the hosted panel, so it could not finish a staging login anyway (ADR-025 §10)."
   type        = string
-  default     = "https://admin.staging.kuutti.app,https://admin.staging.kumpa.fi"
+  default     = "https://admin.staging.kumpa.fi"
 }
 
 variable "telia_client_id" {
