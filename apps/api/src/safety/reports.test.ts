@@ -182,6 +182,15 @@ describe("a report from a card that points at one photo (#476)", () => {
       photo_id: photo,
       photo_pointed: true,
     });
+    // Reported for having blocked the reporter, their card never shown: nothing to point at.
+    const e = await signedInAccount(ctx.client);
+    await ctx.client.query(
+      `INSERT INTO block (blocker_identity_id, blocked_identity_id)
+       SELECT o.identity_id, v.identity_id FROM account o, account v WHERE o.id = $1 AND v.id = $2`,
+      [e.accountId, viewer.accountId],
+    );
+    const unheard = await voiceIn(ctx.client, e.accountId, "approved");
+    expect(await kept(e.accountId, { voiceId: unheard })).toEqual(none);
     expect(JSON.stringify(ctx.logs())).not.toContain(voices.b);
   });
 

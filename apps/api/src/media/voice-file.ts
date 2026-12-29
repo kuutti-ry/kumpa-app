@@ -54,7 +54,6 @@ function samplesOf(input: Uint8Array): Uint8Array {
         view.getUint16(start + 2, true) === 1 &&
         view.getUint32(start + 4, true) === VOICE_SAMPLE_RATE &&
         view.getUint16(start + 14, true) === 16;
-      if (!known) throw new VoiceFileError("unsupported");
     }
     if (id === "data") {
       if (!known) throw new VoiceFileError("unsupported");

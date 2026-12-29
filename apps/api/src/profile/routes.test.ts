@@ -17,6 +17,7 @@ import { signedInAccount, withMatchingConfig } from "../test/account.ts";
 import { exportOf } from "../test/export.ts";
 import { captureLogger, type TestContext, test, testConfig } from "../test/harness.ts";
 import { fixturePng, testMediaDeps, upload } from "../test/media.ts";
+import { voiceIn } from "../test/voice.ts";
 import { ageInYears, buildCard } from "./card.ts";
 import { consentMissingFor, SPECIAL_CATEGORY_CONSENT_VERSION } from "./service.ts";
 
@@ -608,6 +609,23 @@ describe("profile routes", () => {
       "voice",
     ]);
   });
+
+  test.for(["pending", "queued", "approved", "rejected"] as const)(
+    "the card has a voice answer once it is approved alone (ADR-086): %s",
+    async (state, { ctx }) => {
+      const { app } = await appWith(ctx);
+      const a = await signedInAccount(ctx.client);
+      await approvedPhotos(ctx, app, a.headers, 1);
+      await put(app, a.headers, update);
+      const id = await voiceIn(ctx.client, a.accountId, state, { question: "my_dialect" });
+      const preview = await app.request("/profile/card", { headers: a.headers });
+      const { card } = CardPreviewResponse.parse(await preview.json());
+      expect(card?.displayName).toBe("Aino");
+      expect(card?.voice).toEqual(
+        state === "approved" ? { id, question: "my_dialect", durationMs: 12_000 } : null,
+      );
+    },
+  );
 
   it("the consent gate refuses a special-category value unless the current wording's consent is on record", () => {
     const fields = { ...update.fields, religion: "agnostic" } as ProfileUpdate["fields"];

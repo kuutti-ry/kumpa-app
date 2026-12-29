@@ -48,6 +48,10 @@ async function world(ctx: TestContext, options: { speech?: SpeechChecker; media?
 
 const files = (store: { objects: Map<string, unknown> }) => [...store.objects.keys()];
 const fileOf = (bytes: Uint8Array) => voiceObjectKey(processVoice(bytes).key);
+const erased = (ctx: TestContext, accountId: string) =>
+  ctx.client.query("UPDATE account SET state = 'deleted', deleted_at = now() WHERE id = $1", [
+    accountId,
+  ]);
 
 describe("a recording sent", () => {
   test("is kept as one file under a content address, pending until the check says yes, then on the card", async ({
@@ -173,16 +177,18 @@ describe("a recording sent", () => {
     });
   });
 
-  test("an account erased meanwhile keeps nothing", async ({ ctx }) => {
+  test("an account erased while its recording was stored keeps nothing", async ({ ctx }) => {
     const { send, store } = await world(ctx);
     const me = await signedInAccount(ctx.client);
-    await ctx.client.query(
-      "UPDATE account SET state = 'deleted', deleted_at = now() WHERE id = $1",
-      [me.accountId],
-    );
+    const put = store.put.bind(store);
+    store.put = async (...file) => {
+      await put(...file);
+      await erased(ctx, me.accountId);
+    };
     const refused = await send(me.headers, voiceForm(recording(2)));
-    expect([401, 404]).toContain(refused.status);
+    expect([refused.status, await errorCode(refused)]).toEqual([404, "not_found"]);
     expect(files(store)).toEqual([]);
+    expect((await ctx.client.query("SELECT 1 FROM voice_answer")).rows).toEqual([]);
   });
 
   test("a file that cannot be dropped is logged, and the answer stands", async ({ ctx }) => {
@@ -251,33 +257,40 @@ describe("Who may hear a voice answer", () => {
     }
   });
 
-  test("a block set while the link was signed refuses it still", async ({ ctx }) => {
-    const { logger } = await captureLogger();
-    const media = testMediaDeps();
-    const [owner, other] = [await signedInAccount(ctx.client), await signedInAccount(ctx.client)];
-    const id = await voiceIn(ctx.client, owner.accountId, "approved");
-    await cardShown(ctx.client, other.accountId, owner.accountId);
-    const signer = {
-      ...media.deps.signer,
-      async sign(key: string, until: Date) {
-        await ctx.client.query(
-          `INSERT INTO block (blocker_identity_id, blocked_identity_id)
-           SELECT o.identity_id, l.identity_id FROM account o, account l WHERE o.id = $1 AND l.id = $2`,
-          [owner.accountId, other.accountId],
-        );
-        return media.deps.signer.sign(key, until);
-      },
-    };
-    const app = createApp({
-      config: testConfig(),
-      logger,
-      db: ctx.client,
-      media: { ...media.deps, signer },
-    });
-    const refused = await app.request(`/voice/${id}/url`, { headers: other.headers });
-    expect(refused.status).toBe(404);
-    expect((await ctx.client.query("SELECT 1 FROM voice_access")).rows).toEqual([]);
-  });
+  test.for(["a block set", "the listener erased"] as const)(
+    "%s while the link was signed refuses it still",
+    async (between, { ctx }) => {
+      const { logger } = await captureLogger();
+      const media = testMediaDeps();
+      const [owner, other] = [await signedInAccount(ctx.client), await signedInAccount(ctx.client)];
+      const id = await voiceIn(ctx.client, owner.accountId, "approved");
+      await cardShown(ctx.client, other.accountId, owner.accountId);
+      const signer = {
+        ...media.deps.signer,
+        async sign(key: string, until: Date) {
+          if (between === "a block set") {
+            await ctx.client.query(
+              `INSERT INTO block (blocker_identity_id, blocked_identity_id)
+             SELECT o.identity_id, l.identity_id FROM account o, account l WHERE o.id = $1 AND l.id = $2`,
+              [owner.accountId, other.accountId],
+            );
+          } else {
+            await erased(ctx, other.accountId);
+          }
+          return media.deps.signer.sign(key, until);
+        },
+      };
+      const app = createApp({
+        config: testConfig(),
+        logger,
+        db: ctx.client,
+        media: { ...media.deps, signer },
+      });
+      const refused = await app.request(`/voice/${id}/url`, { headers: other.headers });
+      expect(refused.status).toBe(404);
+      expect((await ctx.client.query("SELECT 1 FROM voice_access")).rows).toEqual([]);
+    },
+  );
 
   test("an id that is none, and one that is nobody's", async ({ ctx }) => {
     const { listen } = await world(ctx);
