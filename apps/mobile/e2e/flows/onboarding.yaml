@@ -443,12 +443,14 @@ name: A newcomer answers everything before the bank, keeps it over a restart, an
     enabled: true
 
 # 3 of 4: the voice answer (ADR-086), passed: an emulator in CI has no
-# microphone to speak into. The recorder waits for a question.
+# microphone to speak into. The recorder waits for a question. A question
+# answered in writing is not offered here, and the three taken above are any of
+# the hundred, so what is asked for is one of those for the voice alone.
 - extendedWaitUntil:
     visible: "Photos and words 3 of 4|Kuvat ja sanat 3 / 4|Foton och ord 3 av 4"
     timeout: 15000
 - assertVisible: "Let them hear you|Anna äänesi kuulua|Låt din röst höras"
-- assertVisible: "My ideal Sunday.*|Täydellinen sunnuntaini.*|Min perfekta söndag.*"
+- assertVisible: "A word in my dialect.*|Sana omalla murteellani.*|Ett ord på min dialekt.*"
 - tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
 
 # 4 of 4: the bio, passed.
