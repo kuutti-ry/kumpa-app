@@ -45,7 +45,7 @@ If the maintainer cannot be reached, nobody can take the API down or rotate a ke
    - **The vulnerability**, if there is one: a draft security advisory through the form in `SECURITY.md`, which only the repository's admins see. It says what is broken and how it is fixed, never an account id, a log line or a key value: an advisory is published once the fix is out (`SECURITY.md`, Disclosure).
 
    For an outage with no personal data and no secret in it, an ordinary issue is the whole record. Account ids, key names and log lines never go into an issue.
-3. If an alarm started it, run its row in `alerts.md` (the photo-budget alarm: Scraping and floods, below), then `curl -sS https://api.<env>.kuutti.app/health` (prod: `https://api.kumpa.fi/health`).
+3. If an alarm started it, run its row in `alerts.md` (the photo-budget alarm: Scraping and floods, below), then `curl -sS https://api.staging.kumpa.fi/health` (prod: `https://api.kumpa.fi/health`).
 4. Pick the severity. For S1, call the second person now and tell the chair.
 5. Ask: could personal data of real people be involved? Production only. If yes, the clock runs from step 1; see "The Data Protection Ombudsman".
 6. Keep the evidence before changing anything. Take a database snapshot before a repair touches the database (Evidence, below); never delete a log group or a session log.

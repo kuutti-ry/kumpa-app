@@ -9,10 +9,8 @@
 #
 # The same distribution fronts the rest of what the box serves on 443, under
 # extra_aliases: Dokploy's control plane (ADR-005 §7, #198), so that the box
-# can admit CloudFront alone, and the API's and Dokploy's names under the
-# second domain while the hosts have two (ADR-072). Traefik routes each by the
-# forwarded Host, as it routes the API. Let's Encrypt's HTTP-01
-# challenge for a name behind the distribution reaches Traefik over plain HTTP,
+# can admit CloudFront alone. Traefik routes each by the forwarded Host, as it
+# routes the API. Let's Encrypt's HTTP-01 challenge for a name behind the distribution reaches Traefik over plain HTTP,
 # through a third origin (below).
 
 data "aws_caller_identity" "current" {}
@@ -24,6 +22,8 @@ locals {
   bucket_name = "${var.project}-media-${var.environment}-${local.account_id}"
   # The API writes media/<sha256 of the full variant>/<variant>.webp (apps/api/src/media/store.ts).
   media_prefix = "media/"
+  # The names the distribution serves, on its certificate and in the zone.
+  aliases = concat([var.api_fqdn], var.extra_aliases)
 }
 
 # ---------------------------------------------------------------------------
@@ -256,15 +256,14 @@ resource "aws_cloudfront_origin_request_policy" "acme" {
 
 # ---------------------------------------------------------------------------
 # The certificate for the aliases, in us-east-1 as CloudFront requires, each
-# name validated by a record in its own zone: the project zone's for api_fqdn,
-# the one extra_aliases gives for every other (ADR-072).
+# name validated by a record in the zone.
 # ---------------------------------------------------------------------------
 
 resource "aws_acm_certificate" "api" {
   provider = aws.us_east_1
 
   domain_name               = var.api_fqdn
-  subject_alternative_names = keys(var.extra_aliases)
+  subject_alternative_names = local.aliases
   validation_method         = "DNS"
 
   lifecycle {
@@ -283,7 +282,7 @@ resource "aws_route53_record" "validation" {
     }
   }
 
-  zone_id         = lookup(var.extra_aliases, each.key, var.zone_id)
+  zone_id         = var.zone_id
   name            = each.value.name
   type            = each.value.type
   ttl             = 60
@@ -310,7 +309,7 @@ resource "aws_cloudfront_distribution" "this" {
   # Europe and North America: Finland is served from Europe, and the rest of
   # the classes add edges nobody here reaches.
   price_class = "PriceClass_100"
-  aliases     = concat([var.api_fqdn], keys(var.extra_aliases))
+  aliases     = local.aliases
   # The edge's rate rule (edge.tf, #41, ADR-067).
   web_acl_id = aws_wafv2_web_acl.edge.arn
 
@@ -437,15 +436,20 @@ resource "aws_s3_bucket_policy" "media" {
   depends_on = [aws_s3_bucket_public_access_block.media]
 }
 
-# api.<env>.<domain> is the distribution from here on; the environment's
-# dns.tf points origin.api.<env>.<domain> at the box instead, and the extra
-# aliases at the distribution.
-resource "aws_route53_record" "api" {
-  for_each = toset(["A", "AAAA"])
+# api.<env>.<domain> and every extra alias are the distribution's from here
+# on; the environment's dns.tf points origin.api.<env>.<domain> at the box
+# instead. The distribution answers over IPv6 as well, the box does not.
+resource "aws_route53_record" "alias" {
+  for_each = {
+    for pair in setproduct(local.aliases, ["A", "AAAA"]) : "${pair[0]} ${pair[1]}" => {
+      name = pair[0]
+      type = pair[1]
+    }
+  }
 
   zone_id = var.zone_id
-  name    = var.api_fqdn
-  type    = each.key
+  name    = each.value.name
+  type    = each.value.type
 
   alias {
     name                   = aws_cloudfront_distribution.this.domain_name

@@ -47,7 +47,7 @@ module "compute" {
   permissions_boundary_arn = local.permissions_boundary_arn
   backup_bucket            = local.state_bucket
   dokploy_version          = var.dokploy_version
-  mail_domains             = concat([var.domain], var.extra_domains)
+  mail_domains             = [var.domain]
 
   # No swap: a page can hold a hetu or the HMAC key, and the file outlives the
   # process that let go of it (rule 1). The t4g.medium's 4 GB stands in for it
@@ -69,7 +69,6 @@ module "media" {
   }
 
   environment            = local.environment
-  domain                 = var.domain
   zone_id                = data.aws_route53_zone.main.zone_id
   api_fqdn               = "api.${var.domain}"
   origin_fqdn            = "origin.api.${var.domain}"
@@ -78,11 +77,8 @@ module "media" {
   # Rotation (ADR-005): cloudfront-signing-key.<anything>.pub.pem files are trusted too.
   additional_signing_public_keys_pem = [for f in fileset(path.module, "cloudfront-signing-key.*.pub.pem") : file("${path.module}/${f}")]
 
-  # Both API names. Only the original server had a Dokploy UI (ADR-079).
-  extra_aliases = merge(
-    { for label in local.behind_cloudfront : "${label}.${var.domain}" => data.aws_route53_zone.main.zone_id },
-    { for fqdn, host in local.extra_hosts : fqdn => host.zone_id if host.distribution },
-  )
+  # Only the original server had a Dokploy UI (ADR-079).
+  extra_aliases = [for label in local.dokploy_hosts : "${label}.${var.domain}"]
 
   # The proof of Kuutti's distribution, from the store below (ADR-066).
   origin_proof_store_arn = aws_cloudfront_key_value_store.origin_proof.arn
@@ -112,9 +108,7 @@ resource "aws_cloudfront_key_value_store" "origin_proof" {
 
 # The moderation panel's host (#313, ADR-025): a bucket and a distribution of
 # its own on the host admin-app-url and cors-allowed-origins name
-# (variables.tf). admin-deploy.yml writes the build to its root. It answers to
-# admin under each extra domain too, and calls the API by its kumpa.fi name,
-# the one its build and its CSP name since 2026-12-24 (ADR-072 §7).
+# (variables.tf). admin-deploy.yml writes the build to its root.
 module "admin" {
   source = "../../modules/admin"
   providers = {
@@ -126,8 +120,6 @@ module "admin" {
   zone_id     = data.aws_route53_zone.main.zone_id
   admin_fqdn  = "admin.${var.domain}"
   api_origin  = "https://api.${var.domain}"
-
-  extra_aliases = { for d in var.extra_domains : "admin.${d}" => data.aws_route53_zone.extra[d].zone_id }
 }
 
 # Alarms, the alert topic and the saved log queries (#11).

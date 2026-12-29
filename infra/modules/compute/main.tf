@@ -140,8 +140,7 @@ data "aws_iam_policy_document" "api" {
   # the sending identity and this environment's configuration set, both under
   # the same sender and recipient conditions. The identities are the domains'
   # in infra/bootstrap/mail.tf, in the API's S3_REGION. Only noreply@ of
-  # either domain is a valid sender. SES checks the From domain's identity,
-  # so neither can send through the other's identity.
+  # a domain in mail_domains is a valid sender.
   # Staging also names whom it may mail (#385, ADR-043 §6): every account there
   # is one of Telia's test persons, whose credentials are published, so without
   # the list anyone could have codes sent to addresses of their choosing,

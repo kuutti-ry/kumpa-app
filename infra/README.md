@@ -296,7 +296,7 @@ The same in `infra/envs/prod`. Applies run through CI (#8): plans on every pull 
 | workflow | trigger | role | does |
 |---|---|---|---|
 | `infra.yml` | pull requests and `main` touching `infra/**` | `kuutti-ci-plan` | `fmt` for everything, `validate` and `plan` for `envs/staging` and `envs/prod`; each plan is a sticky comment on the pull request; on `main` it then applies `envs/staging` from the `staging` environment with `kuutti-ci-apply-staging` |
-| `infra-prod.yml` | `v*` tags, or manually on `main` | `kuutti-ci-apply` | applies `envs/prod` after the `prod` reviewer approves. Manual runs allow a reviewed API step (#741), creation of the two mail alarms (#196) or retirement of the two production Dokploy records (#703) |
+| `infra-prod.yml` | `v*` tags, or manually on `main` | `kuutti-ci-apply` | applies `envs/prod` after the `prod` reviewer approves. Manual runs allow a reviewed API step (#741) or creation of the two mail alarms (#196) |
 | `infra-oidc.yml` | changes under `infra/**` | `kuutti-ci-plan` | proves the plan role still cannot decrypt a SecureString, nor make any read `ci_plan_deny_data` denies, and that the apply roles may do what `apply-roles.sh` says (Verify, above) |
 | `eas-build.yml` | `main` (fingerprint changed), `v*` tags, by hand | none (GitHub environment `staging` or `prod`) | native builds on EAS: `development` when the fingerprint of `main` differs from the last development build's, `production` on a tag, `preview` and `staging` by hand; links on the pinned builds issue (`apps/mobile/README.md`) |
 | `build.yml` | every push and pull request | none | builds the API image on arm64 and smoke-tests it, in a job that may write nothing; a second job, for `main` and tags alone, holds `packages: write` and pushes that image by its digest as `ghcr.io/kuutti-ry/kuutti-api:<sha>` and `:main` (a pull request's image is built and tested, never pushed, ADR-070; its push is rehearsed against a registry on the runner), and on a tag, after the release gate's own job, retags `main`'s image as `:vX.Y.Z`, by its digest and only on its attestation from `main` at the tag's commit (Build provenance); then it calls `deploy.yml` with the image by its digest (Dokploy, `/health`, then the EAS Update to the environment's channel, #10), `admin-deploy.yml` and, for tags, `release.yml` |
@@ -341,13 +341,13 @@ Every IAM role declared in an environment or module sets `permissions_boundary`:
 
 `modules/media` puts CloudFront in front of the API and a private S3 bucket, `kuutti-media-<env>-<account>` (SSE-S3, versioning off for erasure). The API writes and removes the variants under `media/`. CloudFront serves `/media/*` with signed URLs and sends other application requests to the API. The module supplies the key group, ACM certificate in us-east-1, DNS aliases and web ACL. With `media_enabled` on, the environment writes `s3-bucket`, `media-url-base` and `cloudfront-key-pair-id` under `/kuutti/<env>/`. The API reads these and the private signing key at boot. Profile photo URLs last fifteen minutes, conversation photos up to twenty (ADR-031 §10).
 
-**Hosts and certificates (#703, ADR-072, ADR-079).** Staging already serves photos. Its distribution also fronts `dokploy.staging.kumpa.fi`, which Traefik routes by the forwarded Host (#198). Production runs Caddy and has retired Dokploy. Its distribution uses `origin.api.kumpa.fi` and serves both API names. In both environments `/.well-known/acme-challenge/*` reaches the box on port 80 with the viewer's Host, without cookies, other viewer headers or query strings. This allows HTTP-01 renewals through CloudFront. Each origin's DNS record points directly at the box for its own challenge.
+**Hosts and certificates (#703, ADR-072, ADR-079).** Staging already serves photos. Its distribution also fronts `dokploy.staging.kumpa.fi`, which Traefik routes by the forwarded Host (#198). Production runs Caddy and has retired Dokploy. Its distribution uses `origin.api.kumpa.fi`. Every host is under `kumpa.fi` alone (Two names, below). In both environments `/.well-known/acme-challenge/*` reaches the box on port 80 with the viewer's Host, without cookies, other viewer headers or query strings. This allows HTTP-01 renewals through CloudFront. Each origin's DNS record points directly at the box for its own challenge.
 
 **Rate limits and origin proof (#52, ADR-008 §5, ADR-066).** With `cloudfront_only_ingress`, the box accepts HTTPS from the CloudFront prefix list. That list covers every distribution. To identify ours, `modules/media/origin-proof.js` removes any viewer-supplied `x-kuutti-origin` and sets it from `origin-secret` in the store `kuutti-<env>-origin-proof` on the default behaviour. The API compares it with the SecureString `/kuutti/<env>/origin-secret`. In `cloudfront` mode it trusts `CloudFront-Viewer-Address` only with a valid proof and refuses to boot without the secret. OpenTofu declares the store and function. The maintainer writes both copies after applying the plan role's read denial in bootstrap ([rotation §17](../docs/runbooks/rotation.md), ADR-001).
 
 The API's `traefik` setting uses the last hop in `X-Forwarded-For`, including when Caddy is the proxy. Leaving it on behind CloudFront makes viewers on the same edge share a rate limit. Staging switched to `cloudfront` in 0.110.1 (#198). To reverse the switch, restore `trusted_proxy = "traefik"` and restart the API before opening 443 again.
 
-**Production cutover (#25, maintainer only).** The maintainer [compared the two copies by digest and redeployed on 2026-12-24](https://github.com/kuutti-ry/kumpa-app/issues/25#issuecomment-8039064076). Until the distribution exists, expect `trustedProxy` to be `traefik` and `originProof` to be `missing`. A value of `unset` means the API lacks the secret. Stop if that happens.
+**Production cutover (#25, maintainer only).** Done on 2026-12-28 (#902), while each host still had two names; the steps stay as they were taken. The maintainer [compared the two copies by digest and redeployed on 2026-12-24](https://github.com/kuutti-ry/kumpa-app/issues/25#issuecomment-8039064076). Until the distribution exists, expect `trustedProxy` to be `traefik` and `originProof` to be `missing`. A value of `unset` means the API lacks the secret. Stop if that happens.
 
 1. Generate the signing key offline. Commit only its public half. Keep the private key offline until the approved cutover window. [The API refuses to boot](../apps/api/src/media/wiring.ts) if only some of the signing key, key ID and URL base are present. This also applies to an automatic replacement. Production's pair was made on 2026-12-28 without an offline copy, on the maintainer's word: the private half waits in `/kuutti-ops/prod/cloudfront-signing-key`, which the server's role cannot read, until step 4. A lost one is replaced by a new pair ([rotation §7](../docs/runbooks/rotation.md)). With an offline medium the commands are:
 
@@ -449,8 +449,8 @@ A later migration that touches `audit_log` or one of its two functions would fai
 
 Kumpa sends through SES in eu-central-1 as `Kumpa <noreply@kumpa.fi>` (ADR-072 §7). The address is an alias at the association's Google Workspace, so a reply reaches a person. See ADR-043 and ADR-084 for who gets which message (#385, #196).
 
-- **Domains.** `bootstrap/mail.tf` declares the identities `kumpa.fi` and `kuutti.app`. SES holds the 2048-bit Easy DKIM keys. Each zone has three DKIM CNAMEs, its own `mail.<domain>` MAIL FROM with MX to `feedback-smtp.eu-central-1.amazonses.com` and SPF `v=spf1 include:amazonses.com -all`. SES refuses to send if the MX fails. DKIM aligns with the From domain under the strict DMARC policy in `bootstrap/dns.tf`. Google Workspace keeps the root MX and SPF. The old identity stays until that name retires (ADR-072 §8).
-- **Permissions.** `modules/compute` grants `ses:SendEmail` on these domains and the environment's configuration set. `SesSendAsNoreply` limits `ses:FromAddress` to `noreply@` of either domain. On staging every recipient must also match `MAIL_TESTERS` (ADR-043 §6). Both environments share the account and its suppression list. AWS granted production access on 2026-12-24 at 50,000 messages a day and 14 a second.
+- **Domains.** `bootstrap/mail.tf` declares the identities `kumpa.fi` and `kuutti.app`. SES holds the 2048-bit Easy DKIM keys. Each zone has three DKIM CNAMEs, its own `mail.<domain>` MAIL FROM with MX to `feedback-smtp.eu-central-1.amazonses.com` and SPF `v=spf1 include:amazonses.com -all`. SES refuses to send if the MX fails. DKIM aligns with the From domain under the strict DMARC policy in `bootstrap/dns.tf`. Google Workspace keeps the root MX and SPF. Nothing may send through the identity `kuutti.app` any more (ADR-072 §8): it and its records go with a bootstrap apply of their own.
+- **Permissions.** `modules/compute` grants `ses:SendEmail` on these domains and the environment's configuration set. `SesSendAsNoreply` limits `ses:FromAddress` to `noreply@kumpa.fi`. On staging every recipient must also match `MAIL_TESTERS` (ADR-043 §6). Both environments share the account and its suppression list. AWS granted production access on 2026-12-24 at 50,000 messages a day and 14 a second.
 - **Feedback.** `bootstrap/mail-feedback.tf` creates a configuration set, an EventBridge rule and an encrypted SQS queue named `kuutti-<env>-mail` for each of `staging` and `prod`. The [SES destination](https://docs.aws.amazon.com/ses/latest/dg/event-publishing-add-event-destination-eventbridge.html) publishes bounces and complaints to the shared default bus. Its events can contain addresses and headers, including unsubscribe secrets. Keep its rules and targets in the bootstrap, beyond staging's apply role. Never archive or log these events.
 - **Parameters.** Under `/kuutti/<env>/`, the environment writes `mail=ses` and the bootstrap writes `mail-feedback-queue-url` after the target is ready. The API reads them at boot as `MAIL` and `MAIL_FEEDBACK_QUEUE_URL`. A deployed API missing either sends nothing. A code request then answers 503 `mail_unavailable`.
 
@@ -504,7 +504,7 @@ Including `module.failover` lets the guard check the `api_recovery` output. The 
 - `kuutti-<env>-mail-feedback-waiting` means the queue held waiting or in-flight messages in each of five consecutive minutes. Check the API for `mail feedback failed` or `invalid mail feedback`, the deployed permissions and the database. Keep the queue intact and recover the consumer within the 14-day retention period.
 - **Staging check.** Temporarily add three fresh [SES simulator](https://docs.aws.amazon.com/ses/latest/dg/send-an-email-from-console.html) addresses to the existing testers, for example `bounce+check1@simulator.amazonses.com`, `complaint+check1@simulator.amazonses.com` and `ooto+check1@simulator.amazonses.com`. Apply staging and request a code at each in the app. Expect a `mail suppressed` log entry for the permanent bounce and the complaint only, without an address or digest. Duplicate events can repeat the log entry. Another code request should return 503 `mail_unavailable` for the first two and succeed for the automatic reply (`ooto`). Restore the original testers and reapply staging. Use fresh labels next time because the hashes remain.
 
-**Staging's testers.** Every account on staging is one of Telia's test persons, whose credentials are published (`docs/vendors/telia.md`), so anybody could have staging send codes to addresses of their choosing, and their complaints would count against the reputation and the suppression list production shares. Staging's role therefore mails only the addresses of its variable `mail_recipients` (ADR-043 §6), which CI fills from the repository variable `MAIL_TESTERS`, a JSON list; a pattern such as `*@example.fi` takes a whole domain. Unset, the list is `noreply@kuutti.app` and `noreply@kumpa.fi`, the senders (ADR-072): staging mails those addresses only, and a code asked for any other is answered 503 `mail_unavailable` (the log line says `AccessDeniedException`). Since 2026-10-25 the list is `["*@kuutti.app"]` (ADR-043 Open 7), which shows no tester's address; its ceiling is that anybody on staging can ask for codes to made-up addresses of the domain, whose bounces count against the reputation and the suppression list production shares (#196). To let testers in, set the list, then apply staging by re-running `main`'s latest infra run (GitHub re-runs a run for 30 days; past that, the next merge under `infra/` applies it):
+**Staging's testers.** Every account on staging is one of Telia's test persons, whose credentials are published (`docs/vendors/telia.md`), so anybody could have staging send codes to addresses of their choosing, and their complaints would count against the reputation and the suppression list production shares. Staging's role therefore mails only the addresses of its variable `mail_recipients` (ADR-043 §6), which CI fills from the repository variable `MAIL_TESTERS`, a JSON list; a pattern such as `*@example.fi` takes a whole domain. Unset, the list is `noreply@kumpa.fi`, the sender: staging mails that address only, and a code asked for any other is answered 503 `mail_unavailable` (the log line says `AccessDeniedException`). Since 2026-10-25 the list is `["*@kuutti.app"]` (ADR-043 Open 7), which shows no tester's address; its ceiling is that anybody on staging can ask for codes to made-up addresses of the domain, whose bounces count against the reputation and the suppression list production shares (#196). To let testers in, set the list, then apply staging by re-running `main`'s latest infra run (GitHub re-runs a run for 30 days; past that, the next merge under `infra/` applies it):
 
 ```sh
 gh variable set MAIL_TESTERS --body '["you@example.fi", "*@example.fi"]'
@@ -648,9 +648,9 @@ For #741 the maintainer proposed **175 USD before credits and VAT**. The 150 USD
 
 ### Two names (#703, ADR-072)
 
-The API and panel answer on both domains in each environment. Keep the old names working while installed builds depend on them (ADR-072 §8). The bootstrap, the initial applies and the checks for both domains were completed on 2026-11-17 (#713). Production's `domain` names its primary hosts and `extra_domains` adds the second names; on staging the configuration names the first of `extra_domains` (ADR-072 §7). Each certificate validates its names in their own zones. Both panel origins stay in `cors-allowed-origins`.
+Every host has one name, under `kumpa.fi`. From 2026-11-17 to the retirement below each had a second one under `kuutti.app` (ADR-072 §8), which the website and the Workspace keep: its zone stays.
 
-**The names in use** (#703). GitHub's `API_URL` and `ADMIN_URL` match the API and panel below. The API reads `oidc-redirect-uri` and `admin-app-url` at boot. The panel's build and its CSP use the same API under either panel name.
+**The names in use** (#703). GitHub's `API_URL` and `ADMIN_URL` match the API and panel below. The API reads `oidc-redirect-uri` and `admin-app-url` at boot. The panel's build and its CSP name the same API.
 
 | Setting | Staging | Production |
 | --- | --- | --- |
@@ -659,59 +659,75 @@ The API and panel answer on both domains in each environment. Keep the old names
 | Dokploy host used for deployment | `dokploy.staging.kumpa.fi` | None since #854 |
 | Signed photo base (`media-url-base`) | `https://api.staging.kumpa.fi` | `https://api.kumpa.fi`, from the [media cutover](#media-48-adr-005) (#25) |
 
-Production switched on 2026-12-24 (#823) and staging on 2026-12-28. Mail in both environments uses `Kumpa <noreply@kumpa.fi>` (#818). The role may still send from either domain until §8.
+Production switched on 2026-12-24 (#823) and staging on 2026-12-28. Mail in both environments uses `Kumpa <noreply@kumpa.fi>` (#818). The role may send as no other address.
 
-**Staging Dokploy.** Staging uses only `dokploy.staging.kumpa.fi`. The old DNS records went with #841. On 2026-12-26 the old router pair and its single-host certificate were removed from Traefik. Both API names and the new Dokploy host returned 200 after the restart. Leave the old CloudFront alias and ACM certificate name until the old API name leaves the distribution (ADR-083 §4).
+**Staging Dokploy.** Staging uses only `dokploy.staging.kumpa.fi`. The old DNS records went with #841. On 2026-12-26 the old router pair and its single-host certificate were removed from Traefik. Both API names and the new Dokploy host returned 200 after the restart.
 
 **Production Dokploy.** The [handover](https://github.com/kuutti-ry/kumpa-app/issues/741#issuecomment-8076847742) retired the original server, its routers and its certificates. The live server runs Caddy. Deployments use Parameter Store and ignore the old GitHub Dokploy settings. Do not run `dokploy-setup.sh` on this server.
 
-To remove the two unused production A records without a release, select `retire-dokploy` in `infra-prod.yml` on `main`. Before approving in `prod`, preview the saved plan's targets at that commit from `infra/envs/prod` with the usual alert email.
+**Retirement of `kuutti.app`'s hosts** (ADR-072 §8). The maintainer said to go ahead on 2026-12-29 (Open 5): the builds that still call `api.staging.kuutti.app` stop working, and are named in the ADR's History. In this order:
 
-```sh
-tofu plan -lock=false -target=module.failover \
-  '-target=aws_route53_record.box["dokploy"]' \
-  '-target=aws_route53_record.extra_box["dokploy.kuutti.app"]'
-```
-
-The guard requires the checked-in and applied phases to be `live` with `single` capacity. It allows only deletion of the A records for `dokploy.kumpa.fi` and `dokploy.kuutti.app` and clearing the `dokploy_url` output. On a retry, check which records remain. After the apply, verify both records are absent in Route 53 and after their five-minute TTL in public DNS. Both production API names must still return the same healthy commit. A full release apply also picks up the DNS change.
-
-**Staging's switch** (ADR-072 §7). The environment names the first of `extra_domains` (`local.api_host`), and `domain` stays `kuutti.app`, so the plan changes no record, certificate or distribution and CI applies it (ADR-083 §4). In this order:
-
-1. Read the plan on the pull request: the parameters `oidc-redirect-uri`, `admin-app-url` and `media-url-base`, the panel's response-headers policy, the probe and two outputs. Anything on a distribution, a certificate or a DNS record is a mistake.
-2. Just before the merge, set the five addresses that are not in code. A merge in between would build a panel for an API its CSP does not name yet.
+1. **Staging's origin first.** CloudFront is about to reach the box as `origin.api.staging.kumpa.fi`, so Traefik needs that name and its certificate before the apply. Dokploy's own setup writes it in step 4; until then the pair of routers goes into its file by hand, as root on staging's box:
 
    ```sh
-   gh variable set API_URL --env staging --body https://api.staging.kumpa.fi
-   gh variable set ADMIN_URL --env staging --body https://admin.staging.kumpa.fi
+   f=/etc/dokploy/traefik/dynamic/00-control-plane.yml; h=origin.api.staging.kumpa.fi; n=control-plane-origin-api-staging-kumpa-fi
+   cp -np "$f" /root/00-control-plane.before-origin.yml
+   if ! grep -q "$n" "$f"; then
+     awk -v h="$h" -v n="$n" '/^  services:/ {
+       printf "    %s:\n      rule: Host(`%s`)\n      priority: 1000\n      service: control-plane-api\n      entryPoints: [web]\n      middlewares: [redirect-to-https]\n", n, h
+       printf "    %s-secure:\n      rule: Host(`%s`)\n      priority: 1000\n      service: control-plane-api\n      entryPoints: [websecure]\n      tls:\n        certResolver: letsencrypt\n", n, h
+     } { print }' "$f" > /root/00.new && [ -s /root/00.new ] && cat /root/00.new > "$f"
+   fi
+   sleep 40; echo | openssl s_client -connect 127.0.0.1:443 -servername "$h" 2>/dev/null | openssl x509 -noout -subject -issuer   # its own name, from Let's Encrypt, or stop
    ```
 
-   In EAS, `EXPO_PUBLIC_API_URL` in `preview` and `EXPO_PUBLIC_REVIEW_API_URL` in **both** `preview` and `production` (ADR-081 §9) become `https://api.staging.kumpa.fi`. Production's own API URL stays `https://api.kumpa.fi`, and its phones get the reviewer's address with the next production build: no update reaches the builds of December 2026 once the app has dropped its links on the old hosts (ADR-074 §1).
-3. Merge. `infra.yml` applies, and the same merge's `build.yml` deploys the API, which reads the parameters at boot, the update and the panel. No job says whether the API booted before the apply ended; a sign-in's start does, by the callback it asks Telia for:
+2. **Staging's apply is the maintainer's** (ADR-083 §4: two distributions and two certificates), from the pull request's commit, just before the merge. In two passes: the distribution connects to the box by `origin.api.staging.kuutti.app` until it has moved, and OpenTofu knows no order between the two, so the first pass leaves that record alone and the second deletes it. In one pass staging answers 502 from the moment the record is gone until the distribution has moved.
 
    ```sh
-   curl -s -o /dev/null -w '%{redirect_url}' 'https://api.staging.kumpa.fi/admin/auth/start?locale=fi' | node -e '
-     const url = new URL(require("node:fs").readFileSync(0, "utf8"));
-     console.log(JSON.parse(Buffer.from(url.searchParams.get("request").split(".")[1], "base64url")).redirect_uri)'
+   export AWS_PROFILE=kuutti-admin TF_VAR_alert_email="$(gh variable get ALERT_EMAIL)" TF_VAR_mail_recipients="$(gh variable get MAIL_TESTERS)"
+   cd infra/envs/staging && tofu init -lockfile=readonly
+   tofu apply -exclude=aws_route53_record.box   # 7 to add, 6 to change, 14 to destroy
+   curl -fsS https://api.staging.kumpa.fi/health   # "originProof":"valid", or stop
+   tofu apply   # 1 to destroy: origin.api.staging.kuutti.app
    ```
 
-   If it names `kuutti.app`, deploy again: `gh workflow run deploy-button.yml --ref main -f environment=staging`.
-4. Run the checks below, then a test bank login, a staff login, reviewer mode, an invitation and a photo. Check the [verified links](../docs/runbooks/devices.md#verified-links-app-links-and-universal-links-36) on both domains.
+   The plan moves seven records to new addresses with nothing done to them, and deletes `kuutti.app`'s. A `kumpa.fi` alias to be deleted, or anything on the box or the database, is a mistake. About fifteen minutes. Until step 3 no other change to `infra/` merges and no `apply staging` is run again: main's older configuration would plan the old names back, and CI's role may write the records but not the distributions.
+3. **Merge.** `apply staging` then has nothing to do, and the deploy has the API read its one panel origin.
+4. **Staging's box.** `infra/scripts/dokploy-setup.sh staging` takes `kuutti.app`'s two domains off the application and writes the routers anew. It deploys the tag `main`, so deploy the digest again after it: `gh workflow run deploy-button.yml --ref main -f environment=staging`. Traefik keeps a certificate it no longer needs and tries to renew it for ever, and writes its file from memory, so the two old ones leave while it is stopped, a few seconds without answers. The file holds private keys: the copy stays root's alone.
 
-The way back is the same change reverted, with GitHub's `API_URL` and `ADMIN_URL` set back just before that merge: the panel is built for `API_URL`, and its CSP allows the address the apply wrote. Set them back too if the apply fails and cannot be run again. The EAS values can stay. Telia keeps both callbacks, and every `kuutti.app` name still answers. A build that claims the `kumpa.fi` hosts alone (ADR-074 §1, every build since #890) would then get the bank's return through the browser and the scheme, not by the verified link.
+   ```sh
+   f=/etc/dokploy/traefik/dynamic/acme.json; umask 077; cp -np "$f" /root/acme.before-retirement.json
+   docker stop dokploy-traefik
+   jq '.letsencrypt.Certificates |= map(select(.domain.main | endswith(".kuutti.app") | not))' "$f" > /root/acme.new && [ -s /root/acme.new ] && cat /root/acme.new > "$f"
+   docker start dokploy-traefik; rm -f /root/acme.new
+   jq -r '.letsencrypt.Certificates[].domain.main' "$f"   # api, origin.api and dokploy, all under staging.kumpa.fi
+   ```
 
-**Checks of staging.** Both API names should report the same version and a valid origin proof. The API should allow both panel origins and Dokploy should return 200. The panel's `connect-src` should name the API its build uses, `https://api.staging.kumpa.fi`, under both panel names.
+   Delete the copy once all three names answer.
+5. **Production** is the next `v*` tag: approve its infrastructure run, then the deploy. The running host keeps the Caddyfile of its first start, so it drops the two names by hand, as root, after the apply:
 
-```sh
-for domain in kuutti.app kumpa.fi; do
-  curl -fsS "https://api.staging.$domain/health"
-  curl -fsS -o /dev/null -D - "https://admin.staging.$domain/" | grep -i '^content-security-policy'
-  curl -fsS -o /dev/null -D - -X OPTIONS -H "Origin: https://admin.staging.$domain" \
-    -H 'Access-Control-Request-Method: GET' https://api.staging.kumpa.fi/health | grep -i '^access-control-allow-origin'
-done
-curl -fsS -o /dev/null -w '%{http_code}\n' https://dokploy.staging.kumpa.fi/
-```
+   ```sh
+   f=/etc/caddy/Caddyfile
+   cp -np "$f" "$f.before-retirement"
+   sed -i 's/^api\.kumpa\.fi, api\.kuutti\.app, origin\.api\.kumpa\.fi, origin\.api\.kuutti\.app {$/api.kumpa.fi, origin.api.kumpa.fi {/' "$f"
+   grep -c '^api\.kumpa\.fi, origin\.api\.kumpa\.fi {$' "$f"   # 1, or stop and put the copy back
+   caddy validate --config "$f" --adapter caddyfile && systemctl restart caddy
+   ```
 
-**Retirement** needs the maintainer's evidence that installed builds no longer depend on the old hosts (ADR-072, Open 5). Include review mode and native link verification (ADR-074). Remove each old panel origin from CORS with its DNS record. Keep the `kuutti.app` zone for the website and Workspace.
+6. **Check both environments.** The first command answers with a version and a valid proof; the second finds no name; the third prints the panel's origin, then nothing for the old one.
+
+   ```sh
+   for e in staging. ''; do
+     curl -fsS "https://api.${e}kumpa.fi/health"; echo
+     dig +short "api.${e}kuutti.app" "admin.${e}kuutti.app" "origin.api.${e}kuutti.app"
+     for d in kumpa.fi kuutti.app; do curl -sS -o /dev/null -D - -X OPTIONS -H "Origin: https://admin.${e}$d" \
+       -H 'Access-Control-Request-Method: GET' "https://api.${e}kumpa.fi/health" | grep -i '^access-control-allow-origin'; done
+   done
+   ```
+
+7. **Telia** takes the two old callbacks off its clients (`docs/vendors/telia.md`); then one sign-in in each environment.
+
+**The way back** is the change reverted, with its `moved` blocks turned round, from the new address to the old. A plain revert drops them, and the plan then deletes the live `kumpa.fi` records and makes them again in no order. A plan that destroys an A or AAAA record under `kumpa.fi` is a stop. The names, their certificates and records are made again in some fifteen minutes, and on staging the distribution's old origin comes first, as in step 1. The bank's return stays on `kumpa.fi` throughout.
 
 ### After the first apply, once per environment
 
@@ -736,7 +752,7 @@ curl -fsS -o /dev/null -w '%{http_code}\n' https://dokploy.staging.kumpa.fi/
    aws ssm start-session --target "$(tofu output -raw instance_id)" --document-name AWS-StartPortForwardingSession --parameters portNumber=3000,localPortNumber=3000
    ```
 
-   In the UI, only what creates credentials: the admin account, its two-factor authentication (Settings, Profile) and an API key from the same page. Everything else is `infra/scripts/dokploy-setup.sh <env>`, run with `DOKPLOY_URL=http://localhost:3000`, the key exported as `DOKPLOY_TOKEN` (`read -rs DOKPLOY_TOKEN && export DOKPLOY_TOKEN`, so it is never on a command line) and `INSTANCE_ID` from `tofu output -raw instance_id`, which it requires and checks against the environment's box by its `Name` tag before it changes anything: one project named after the environment, one application `api` deployed from the GHCR image (#8), the domains `api.staging.kumpa.fi` and `api.staging.kuutti.app`, or `api.kumpa.fi` and `api.kuutti.app`, with Let's Encrypt through Traefik on container port 3000 (Two names, below), Dokploy's own domain, the priority routers that pin Dokploy's name and each of the API's to its owner (`00-control-plane.yml`, ADR-048; it stops before the deployment if Run Command cannot write them), and the first deployment. Run it again after a change; it updates what exists. The application environment it sets is exactly `NODE_ENV=production`, `APP_ENV=staging` (or `production`), `PORT=3000`; everything else comes from SSM through the instance role, never from Dokploy (the image itself sets `AWS_REGION` and `DB_SSL_ROOT_CERT`, so the SDK finds the region and pg verifies RDS with the bundled root certificates). Logs need no setting: user data makes `awslogs` the Docker daemon's default driver, so every container on the box, the API included, writes to `/kuutti/<env>/api` under a stream named after the container. DNS is code: `envs/<env>/dns.tf` points `api` and `dokploy` at the Elastic IP while `media_enabled` is off, and at the distribution once it is on, with `origin.api` at the Elastic IP (#198), so the names resolve minutes after the apply and Traefik can obtain its certificates.
+   In the UI, only what creates credentials: the admin account, its two-factor authentication (Settings, Profile) and an API key from the same page. Everything else is `infra/scripts/dokploy-setup.sh <env>`, run with `DOKPLOY_URL=http://localhost:3000`, the key exported as `DOKPLOY_TOKEN` (`read -rs DOKPLOY_TOKEN && export DOKPLOY_TOKEN`, so it is never on a command line) and `INSTANCE_ID` from `tofu output -raw instance_id`, which it requires and checks against the environment's box by its `Name` tag before it changes anything: one project named after the environment, one application `api` deployed from the GHCR image (#8), the domains `api.staging.kumpa.fi` and `origin.api.staging.kumpa.fi`, or production's two, with Let's Encrypt through Traefik on container port 3000, any other domain of the application taken off, Dokploy's own domain, the priority routers that pin Dokploy's name and each of the API's to its owner (`00-control-plane.yml`, ADR-048; it stops before the deployment if Run Command cannot write them), and the first deployment. Run it again after a change; it updates what exists. The application environment it sets is exactly `NODE_ENV=production`, `APP_ENV=staging` (or `production`), `PORT=3000`; everything else comes from SSM through the instance role, never from Dokploy (the image itself sets `AWS_REGION` and `DB_SSL_ROOT_CERT`, so the SDK finds the region and pg verifies RDS with the bundled root certificates). Logs need no setting: user data makes `awslogs` the Docker daemon's default driver, so every container on the box, the API included, writes to `/kuutti/<env>/api` under a stream named after the container. DNS is code: `envs/<env>/dns.tf` points `api` and `dokploy` at the Elastic IP while `media_enabled` is off, and at the distribution once it is on, with `origin.api` at the Elastic IP (#198), so the names resolve minutes after the apply and Traefik can obtain its certificates.
 
 3. **Deploy path before the handover.** `deploy.yml` calls Dokploy's API from GitHub, so the control plane must be reachable over HTTPS: Dokploy's own domain (`dokploy.staging.kumpa.fi` or `dokploy.kumpa.fi`, set by `dokploy-setup.sh`, else under Settings, Web Server) with Let's Encrypt; port 3000 stays closed, Traefik serves the UI and API on 443. Then, for each GitHub environment, three variables and one secret (`gh secret set` prompts for the value; never paste it into a command line; the setup script prints the exact commands with the application id):
 
