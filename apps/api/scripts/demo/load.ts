@@ -8,7 +8,7 @@ import {
   deleteIdentities,
   demoHetuHmac,
 } from "@kuutti/db/demo";
-import { CURRENT_CONSENT_VERSIONS } from "../../src/identity/index.ts";
+import { versionsInForce } from "../../src/identity/index.ts";
 import { subjectsOfPond } from "../../src/jobs/pool.ts";
 import { matchingOpen } from "../../src/lib/matching-config.ts";
 import { populationWithHomes } from "./homes.ts";
@@ -133,7 +133,7 @@ export async function prepareLoad(db: Queryable, hashes: readonly string[]) {
       // Two approved rows for signing, no upload, no bytes to download.
       fillsTheBar: person.profile !== null,
     }));
-    await appendLoadPopulation(tx, people, CURRENT_CONSENT_VERSIONS, ids);
+    await appendLoadPopulation(tx, people, await versionsInForce(tx), ids);
     const pond = await subjectsOfPond(tx, new Date());
     const visible = new Set(pond.filter((s) => s.visible).map((s) => s.id));
     // The generator groups genders. The run's UUIDs give a mixed sample.

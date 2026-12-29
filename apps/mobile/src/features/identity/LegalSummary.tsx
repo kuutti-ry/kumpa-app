@@ -5,10 +5,9 @@ import { LegalTextLink } from "./LegalTextLink";
 export type LegalKind = "terms" | "privacy";
 
 /**
- * The terms of use or the privacy policy, as the app carries them, under
- * their row in Settings (#287, #511): the summary onboarding showed, and the
- * version it carries as a link to the full text on the website (#208), as a
- * consent's row has its own; nothing here is filled by the translator
+ * The terms of use or the privacy policy under their row in Settings (#287,
+ * #511): a short summary, and the text itself as a link to the website (#208),
+ * where the newest one is; nothing here is filled by the translator
  * (rules/i18n.md).
  */
 export function LegalSummary({ kind }: { kind: LegalKind }) {

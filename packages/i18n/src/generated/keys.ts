@@ -805,6 +805,7 @@ export type MessageParams = {
   "onboarding.age.youngest": Record<never, never>;
   "onboarding.age.youngestDown": Record<never, never>;
   "onboarding.age.youngestUp": Record<never, never>;
+  "onboarding.agree.changed": { "which": string };
   "onboarding.changeFrom": { "date": string };
   "onboarding.consents.binding": Record<never, never>;
   "onboarding.consents.fullText": { "version": string };
@@ -831,6 +832,7 @@ export type MessageParams = {
   "onboarding.offer.later": Record<never, never>;
   "onboarding.offer.title": Record<never, never>;
   "onboarding.optional": { "total": number };
+  "onboarding.otherOptions": Record<never, never>;
   "onboarding.photos.explain": Record<never, never>;
   "onboarding.photos.picked": { "position": number; "total": number };
   "onboarding.photos.removeLabel": { "position": number };

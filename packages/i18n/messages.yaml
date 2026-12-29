@@ -3444,39 +3444,37 @@ profile.card.back:
   fi: "Takaisin profiiliisi"
   sv: "Tillbaka till din profil"
 
-# --- Legal texts (#46, #208, ADR-010): versioned with the website. ---
+# --- Legal texts (#46, #208, #911, ADR-010) ---
 # The English binds (the maintainer, 08/11/2026 on #208); the Finnish stands
-# beside it. The terms and the privacy policy here are the summaries a person
-# accepts, and their full texts are the website's. The sensitive answers are
-# the consent itself, which the website carries word for word
-# (`pnpm check:legal-versions`). A new wording is a new consent_version, the
-# website's first, and everyone is asked again. Kuutti ry is the association
+# beside it. The terms and the privacy policy here are summaries, shown in
+# Settings. What a person agrees to is the website's text, whose version is the
+# website's too, so none stands here (§26); a new text there means a look at
+# whether its summary still holds. The sensitive answers are the consent
+# itself, which the website carries word for word (`pnpm check:legal-versions`):
+# a new wording is a new consent_version, the website's first, and everyone is
+# asked again. Kuutti ry is the association
 # and Kumpa is the app (the maintainer, 16/11/2026). The research opt-in went
 # with research (ADR-071).
 
 legal.terms.title:
   en: "Terms of use"
-  description: "Heading of the terms a person accepts (#46, #208). Legal text: the English is the wording that counts."
+  description: "Heading of the terms' summary (#46, #208). Legal text: the English is the wording that counts."
   fi: "Käyttöehdot"
-  consent_version: "2026-12-1"
 
 legal.terms.summary:
   en: "Kumpa is a service of Kuutti ry through which adults in Finland can meet each other, free of charge. You must be at least 18 years old and identify yourself with a Finnish means of strong electronic identification, and you may have one account. You must give true information about yourself and upload only photos that show you. You must not harass anyone or ask anyone for money, put contact details in your profile, or copy, store or pass on another user's photos or profile. If you breach the terms, Kuutti ry may remove content, give you a warning, limit what other users see of your account, suspend your account or close it permanently. You can delete your account at any time; a new account can be opened 30 days after the deletion at the earliest."
-  description: "The summary of the terms a person accepts by version (#46, #208). The full text is the website's page, in English, and it is the one that binds."
+  description: "The summary of the terms, in Settings (#46, #208). The text a person agrees to is the website's page, in English, and it is the one that binds."
   fi: "Kumpa on Kuutti ry:n maksuton palvelu, jonka kautta täysi-ikäiset voivat tutustua toisiinsa Suomessa. Sinun on oltava vähintään 18-vuotias ja tunnistauduttava suomalaisella vahvan sähköisen tunnistamisen välineellä, ja sinulla saa olla yksi tili. Sinun on annettava itsestäsi oikeat tiedot ja ladattava vain kuvia, joissa olet itse. Et saa häiritä ketään etkä pyytää keneltäkään rahaa, lisätä profiiliisi yhteystietoja etkä kopioida, tallentaa tai välittää toisen käyttäjän kuvia tai profiilia. Jos rikot ehtoja, Kuutti ry voi poistaa sisältöä, antaa sinulle varoituksen, rajoittaa sitä, mitä muut käyttäjät näkevät tilistäsi, sulkea tilisi määräajaksi tai sulkea sen pysyvästi. Voit poistaa tilisi milloin tahansa; uuden tilin voi avata aikaisintaan 30 päivän kuluttua poistosta."
-  consent_version: "2026-12-1"
 
 legal.privacy.title:
   en: "Privacy"
-  description: "Heading of the privacy policy a person accepts (#46, #208). Legal text: the English is the wording that counts."
+  description: "Heading of the privacy policy's summary (#46, #208). Legal text: the English is the wording that counts."
   fi: "Tietosuoja"
-  consent_version: "2026-12-3"
 
 legal.privacy.summary:
   en: "Kuutti ry is the controller of the personal data processed in Kumpa. It stores an identifier computed from your personal identity code, the year and month of your birth, the data of your latest identification, your gender, your place of residence, whom you seek, your profile, your photos, your messages, and your sessions and devices. It does not store your personal identity code, your name or your date of birth. You can receive a copy of your data and delete your account in the app at any time. After the deletion, the data named in the retention table of the privacy policy is kept for the period stated there; it includes the identifier computed from your identity code and the messages you have sent to users whose accounts remain."
-  description: "The summary of the privacy policy a person accepts by version (#46, #208). The full policy is the website's page, in English, and it is the one that binds."
+  description: "The summary of the privacy policy, in Settings (#46, #208). The policy a person agrees to is the website's page, in English, and it is the one that binds."
   fi: "Kuutti ry on Kumpa-sovelluksessa käsiteltävien henkilötietojen rekisterinpitäjä. Se tallentaa henkilötunnuksestasi lasketun tunnisteen, syntymävuotesi ja -kuukautesi, viimeisimmän tunnistautumisesi tiedot, sukupuolesi, asuinpaikkasi, sen, kenen seuraa etsit, profiilisi, kuvasi, viestisi sekä istuntosi ja laitteesi. Se ei tallenna henkilötunnustasi, nimeäsi eikä syntymäaikaasi. Voit saada jäljennöksen tiedoistasi ja poistaa tilisi sovelluksessa milloin tahansa. Poiston jälkeen tietosuojaselosteen säilytystaulukossa mainitut tiedot säilytetään siinä ilmoitetun ajan; niihin kuuluvat henkilötunnuksestasi laskettu tunniste ja viestit, jotka olet lähettänyt käyttäjille, joiden tili on yhä olemassa."
-  consent_version: "2026-12-3"
 
 legal.special_category.title:
   en: "Sensitive answers"
@@ -4393,7 +4391,7 @@ signIn.agree.removal:
 
 signIn.agree.accept:
   en: "By tapping Agree and continue, you accept our Terms of Use and our Privacy Notice."
-  description: "Over the two links and the button (#681, ADR-010 §22), the first reader's: what the press accepts, the linked texts at the versions this app carries. It names the button, so its words are the button's in each language (signIn.agree.button)."
+  description: "Over the two links and the button (#681, ADR-010 §22), the first reader's: what the press accepts, the linked texts as the website has them now. It names the button, so its words are the button's in each language (signIn.agree.button)."
   fi: "Kun valitset ”Hyväksy ja jatka”, hyväksyt käyttöehtomme ja tietosuojaselosteemme."
   sv: "När du trycker på ”Godkänn och fortsätt” godkänner du våra användarvillkor och vårt dataskyddsmeddelande."
 
@@ -4405,13 +4403,13 @@ signIn.agree.button:
 
 signIn.agree.useLink:
   en: "Read the Terms of Use"
-  description: "A link on the terms screen (#681, ADR-010 §22): opens the full terms on the website, at the version this app carries. The links stand where the summaries were."
+  description: "A link on the terms screen (#681, ADR-010 §22): opens the terms on the website, the newest there are. The links stand where the summaries were, and in Settings under the terms' summary."
   fi: "Lue käyttöehdot"
   sv: "Läs användarvillkoren"
 
 signIn.agree.noticeLink:
   en: "Read the Privacy Notice"
-  description: "A link on the terms screen (#681, ADR-010 §22): opens the full privacy notice on the website, at the version this app carries."
+  description: "A link on the terms screen (#681, ADR-010 §22): opens the privacy notice on the website, the newest there is. In Settings too, under the notice's summary."
   fi: "Lue tietosuojaseloste"
   sv: "Läs dataskyddsmeddelandet"
 
@@ -4717,15 +4715,27 @@ onboarding.consents.binding:
 
 onboarding.consents.fullText:
   en: "Read the full text on the website (version {version})"
-  description: "A link under each legal summary (the terms, the privacy summary, the sensitive answers; onboarding and Settings) to the full text on the website, at the anchor of {version}, the consent_version this app carries (#208, ADR-010 §4). Opens the browser, on an iPhone in Safari's sheet inside the app (ADR-080). It names no address: the API sends the browser to wherever the texts are published (amendment of 2026-11-17)."
+  description: "A link under the consent for sensitive answers (the seeks step and Settings) to its text on the website, at the anchor of {version}, the consent_version this app carries (#208, ADR-010 §4). Opens the browser, on an iPhone in Safari's sheet inside the app (ADR-080). It names no address: the API sends the browser to wherever the texts are published (amendment of 2026-11-17)."
   fi: "Lue koko teksti verkkosivuilta (versio {version})"
   sv: "Läs hela texten på webbplatsen (version {version})"
 
 onboarding.consents.outdatedApp:
   en: "This text has a newer version than the one built into this app. Update the app to continue."
-  description: "Shown on the consents step when the API's current consent_version differs from the version of the text bundled in the app (#46, ADR-010 §4): the person may only accept the exact wording they read."
+  description: "On the card of the consent for sensitive answers (the seeks step and Settings) when the API's version of it is newer than the one in the app (#46, #911, ADR-010 §4, §26): the person may only accept the exact wording they read. The button under it is load.update."
   fi: "Tekstistä on julkaistu uudempi versio. Päivitä sovellus, jotta voit jatkaa."
   sv: "Det finns en nyare version av den här texten. Uppdatera appen för att fortsätta."
+
+onboarding.agree.changed:
+  en: "We’ve updated our {which, select, terms {Terms of Use} privacy {Privacy Notice} other {Terms of Use and Privacy Notice}}. Please read the new {which, select, terms {version} privacy {version} other {versions}} and agree to continue."
+  description: "Under the heading of the terms screen after the bank (#911, ADR-010 §26), for a member who agreed before and is asked again since a text has changed on the website; {which} is the text that changed, or both. The links to them stand below, and the button agrees."
+  fi: "Olemme päivittäneet {which, select, terms {käyttöehtojamme} privacy {tietosuojaselostettamme} other {käyttöehtojamme ja tietosuojaselostettamme}}. {which, select, terms {Lue uusi versio ja hyväksy se} privacy {Lue uusi versio ja hyväksy se} other {Lue uudet versiot ja hyväksy ne}}, niin voit jatkaa."
+  sv: "Vi har uppdaterat {which, select, terms {våra användarvillkor} privacy {vårt dataskyddsmeddelande} other {våra användarvillkor och vårt dataskyddsmeddelande}}. {which, select, terms {Läs den nya versionen och godkänn den} privacy {Läs den nya versionen och godkänn den} other {Läs de nya versionerna och godkänn dem}} för att fortsätta."
+
+onboarding.otherOptions:
+  en: "Other options"
+  description: "A link under the button of the terms screen after the bank, and under the seeks step in an app too old for its consent (#911, ADR-010 §26), and the heading of the page it opens: Log out, Download my data, Delete my account, for somebody who does not want to agree."
+  fi: "Muut vaihtoehdot"
+  sv: "Andra alternativ"
 
 onboarding.name.title:
   en: "What should we call you?"

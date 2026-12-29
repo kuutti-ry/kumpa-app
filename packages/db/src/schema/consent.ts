@@ -1,4 +1,4 @@
-import { index, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { index, pgEnum, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { account } from "./identity.ts";
 
 /**
@@ -28,4 +28,21 @@ export const consent = pgTable(
     withdrawnAt: timestamp("withdrawn_at", { withTimezone: true }),
   },
   (table) => [index("consent_account_kind_idx").on(table.accountId, table.kind)],
+);
+
+/**
+ * The versions of the terms and the privacy notice the API has read on the
+ * website (#911, ADR-010 §26). The one seen last is in force: an agreement
+ * records it, and one to any other asks again. Kept here, so that agreeing
+ * and signing in never wait for the website. It names nobody, and its key is
+ * the version itself, so that reading it again writes nothing.
+ */
+export const legalText = pgTable(
+  "legal_text",
+  {
+    kind: consentKind("kind").notNull(),
+    version: text("version").notNull(),
+    seenAt: timestamp("seen_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.kind, table.version] })],
 );

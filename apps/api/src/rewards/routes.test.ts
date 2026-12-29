@@ -440,23 +440,24 @@ describe("typing a code", () => {
     expect(await rowOf(ctx.client, id)).toMatchObject({ redeemed_by_account_id: null });
   });
 
-  test("the privacy notice's version before is enough for a code until its days are over (#911, ADR-010 §25)", async ({
+  test("a new version of the privacy notice is agreed to before a code is used (#911, ADR-010 §26)", async ({
     ctx,
   }) => {
-    let at = new Date("2027-01-27T00:00:00.000Z");
-    const { app } = await appOn(ctx.client, () => at);
+    const { app } = await appOn(ctx.client);
     const a = await inviter(ctx.client);
     await invitationOf(ctx.client, a.accountId, { codeHash: hashInvitationCode("PEN00PEN00") });
     const n = await newcomer(ctx.client);
     await ctx.client.query(
-      "UPDATE consent SET version = '2026-12-1' WHERE account_id = $1 AND kind = 'privacy'",
-      [n.accountId],
+      "INSERT INTO legal_text (kind, version, seen_at) VALUES ('privacy', '2099-01-1', clock_timestamp())",
     );
     expect((await listOf(app, n)).redeemable).toBe(false);
     const refused = await redeem(app, n, { code: "PEN00-PEN00" });
     expect(refused.status).toBe(409);
     expect(await errorCode(refused)).toBe("invitation_not_for_you");
-    at = new Date("2027-01-26T23:59:59.999Z");
+    await ctx.client.query(
+      "INSERT INTO consent (account_id, kind, version, locale_shown) VALUES ($1, 'privacy', '2099-01-1', 'fi')",
+      [n.accountId],
+    );
     expect((await listOf(app, n)).redeemable).toBe(true);
     expect((await redeem(app, n, { code: "PEN00-PEN00" })).ok).toBe(true);
   });

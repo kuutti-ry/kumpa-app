@@ -1,6 +1,7 @@
 import { ApiError } from "@/lib/api";
 import { saveSession } from "@/lib/session";
 import {
+  agreeTo,
   consentLocale,
   fetchConsents,
   fetchOnboarding,
@@ -104,18 +105,33 @@ describe("the onboarding client", () => {
   it("gives a consent with its version and language, and fails on a refusal", async () => {
     let answer = json(CONSENTS);
     const seen = answering(() => answer);
-    expect(await giveConsent("terms", "v1", "fi")).toEqual(CONSENTS);
+    expect(await giveConsent("special_category", "v1", "fi")).toEqual(CONSENTS);
     expect(seen[0]).toEqual({
       method: "POST",
       path: "/consents",
-      body: { kind: "terms", version: "v1", locale: "fi" },
+      body: { kind: "special_category", version: "v1", locale: "fi" },
     });
-    answer = refusal("consent_version_stale", 409);
-    await expect(giveConsent("terms", "v0", "fi")).rejects.toMatchObject({
+    answer = refusal("agreement_outdated", 409);
+    await expect(giveConsent("special_category", "v0", "fi")).rejects.toMatchObject({
       status: 409,
-      code: "consent_version_stale",
+      code: "agreement_outdated",
     });
   });
+
+  it.each(["terms", "privacy"] as const)(
+    "agrees to the %s in the language shown and names no version, and fails on a refusal",
+    async (kind) => {
+      let answer = json(CONSENTS);
+      const seen = answering(() => answer);
+      expect(await agreeTo(kind, "sv")).toEqual(CONSENTS);
+      expect(seen[0]).toEqual({ method: "POST", path: "/consents", body: { kind, locale: "sv" } });
+      answer = refusal("too_many_changes", 429);
+      await expect(agreeTo(kind, "sv")).rejects.toMatchObject({
+        status: 429,
+        code: "too_many_changes",
+      });
+    },
+  );
 
   it("withdraws a consent by its kind in the path, and fails on a refusal", async () => {
     let answer = json({ ...CONSENTS, consents: [] });

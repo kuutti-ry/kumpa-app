@@ -84,7 +84,7 @@ async function readInvitationReward(db: Queryable): Promise<InvitationReward> {
  * Whether the person may still type a code (ADR-044 §6), their profile not
  * being complete, which the caller asks: their identity never had an account
  * erased, they redeemed none, and they agreed to the terms and the privacy
- * notice in versions that count, the two that onboarding asks right after its welcome.
+ * notice in force, the two that onboarding asks right after its welcome.
  * `deletionCount` is read by the caller, under the account's lock where it
  * writes.
  */
@@ -92,7 +92,6 @@ async function mayRedeem(
   db: Queryable,
   accountId: string,
   deletionCount: number,
-  at: Date,
 ): Promise<boolean> {
   // shortcut: an identity that had an account erased can never redeem, so a
   // friend who left once and came back earns their inviter nothing; a mark on
@@ -100,7 +99,7 @@ async function mayRedeem(
   // that mark through erasure, a retention change (ADR-044 §6, Open 4).
   if (deletionCount > 0) return false;
   if (await repo.hasRedeemed(db, accountId)) return false;
-  return agreedToTexts(db, accountId, at);
+  return agreedToTexts(db, accountId);
 }
 
 /** The caller's invitations as the app shows them (`Invitations`): nothing of anybody invited. */
@@ -120,7 +119,7 @@ export async function invitationsOf(
   ]);
   return {
     canInvite: complete,
-    redeemable: !complete && (await mayRedeem(db, accountId, deletionCount, deps.now())),
+    redeemable: !complete && (await mayRedeem(db, accountId, deletionCount)),
     reward,
     open: open.map((row) => ({ id: row.id, createdAt: row.createdAt.toISOString() })),
     counted,
@@ -194,7 +193,7 @@ export async function redeemInvitation(
     const caller = await repo.lockAccount(tx, input.accountId);
     if (!caller) throw noLiveAccount();
     const complete = await deps.complete(tx, input.accountId);
-    if (complete || !(await mayRedeem(tx, input.accountId, caller.deletionCount, at))) {
+    if (complete || !(await mayRedeem(tx, input.accountId, caller.deletionCount))) {
       throw new AppError(409, "invitation_not_for_you", "This account cannot use an invitation");
     }
     if (!(await repo.redeem(tx, { accountId: input.accountId, codeHash, at }))) {

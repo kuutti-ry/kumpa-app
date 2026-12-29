@@ -1,7 +1,6 @@
 import type { Queryable } from "@kuutti/db";
 // biome-ignore lint/style/noRestrictedImports: a test of the builder over the synthetic population (#95); nothing of it is bundled
 import { generatePopulation, writePopulation } from "@kuutti/db/demo";
-import { CONSENT_VERSIONS } from "@kuutti/i18n";
 import {
   ErrorResponse,
   type ProfileFields,
@@ -10,7 +9,7 @@ import {
   QueueResponse,
 } from "@kuutti/schema";
 import { type App, createApp } from "../app.ts";
-import { eraseAccount } from "../identity/index.ts";
+import { eraseAccount, versionsInForce } from "../identity/index.ts";
 import { addDays, finnishDay } from "../lib/finnish-day.ts";
 import { exportQueue, inEachOthersPool, pruneQueueDays } from "../matching/index.ts";
 import { openMatchingHere, signInAs, withMatchingConfig } from "../test/account.ts";
@@ -1658,7 +1657,7 @@ describe("over the synthetic population", () => {
     await writePopulation(
       ctx.client,
       generatePopulation({ size: 300, seed: 7, homes: { [HOME]: 1 } }),
-      CONSENT_VERSIONS,
+      await versionsInForce(ctx.client),
     );
     // Without the photos release nobody has a face, so nobody is complete: three approved rows
     // each, as the people of the other tests have, and the switch on, as the demo commands turn it.

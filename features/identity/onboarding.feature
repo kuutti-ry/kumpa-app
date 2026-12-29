@@ -1,8 +1,8 @@
 # features/identity/onboarding.feature
 Feature: Onboarding and consents
   Matching cannot start without four answers (gender, seeks, an age window,
-  a home) and nothing may start without two consents given for the exact
-  wording and version the person read (the English text binds, ADR-010 §20).
+  a home) and nothing may start without agreeing to the terms and the privacy
+  notice as the website has them (the English text binds, ADR-010 §20, §26).
   The special-category consent that the seek answer needs can be withdrawn
   (ADR-019 §4). The account becomes active when everything required is
   there; the name, the height, the education, a language, the intent, two
@@ -24,40 +24,41 @@ Feature: Onboarding and consents
   whoever is at the phone when the app comes back to it; that attempt's
   exchange saves them through the account's own routes before the app goes
   home. Somebody with an account goes through "I already have an account",
-  past the terms when the phone recorded the current wordings (#418, ADR-010
+  past the terms when the phone has recorded an agreement (#418, ADR-010
   §15). Onboarding's welcome step is the fallback for consents missing after
   the sign-in, and asks only what did not land.
 
-  When the terms or the privacy notice change, the version before goes on
-  counting for matching_config earlier_consent_days (30), so that nobody is
-  asked for a text the app on their phone cannot get yet; which versions do is
-  a list in the code (#911, ADR-010 §25; the maintainer, 29/12/2026). The
-  sensitive answers' consent has no such days.
+  The terms and the privacy notice are the website's texts. The app links to the
+  newest ones and carries no version of them; the API reads which versions the
+  website has every few minutes and keeps the last ones it read, so no login
+  waits for the website. When a text changes, everybody is asked once more, in
+  the app they have, with no bank login (#911, ADR-010 §26; the maintainer,
+  29/12/2026). The sensitive answers' consent is worded in the app and keeps a
+  version of its own.
 
-  Scenario: A consent for a version that no longer counts is refused
-    Given the terms have a current consent version
-    When the account sends a consent for an older version that no longer counts
-    Then the answer is 409 agreement_outdated and no consent row is written
+  Scenario: An agreement names the version the website has, whatever the app sends
+    Given the website's version of the terms is known to the API
+    When the account agrees to the terms, from an app that names no version and from an older one that does
+    Then one row names the website's version, with the time and the language
 
-  Scenario: The privacy notice's version before counts until its days are over
-    Given the account agreed to the current terms and to the privacy notice's version before
-    When its days are not over
-    Then nothing asks for the privacy notice, and the status names the version agreed to
-    When its days are over
-    Then the privacy notice is asked for in its newest version
+  Scenario: A new version of a text asks everybody once more, and what they agreed to before stays on record
+    Given an active account that agreed to the terms and the privacy notice
+    When the website has a new version of the privacy notice
+    Then the status asks for the privacy notice and not for the terms, and the account stays active
+    When the account agrees again
+    Then nothing is asked, and two rows name the two versions
 
-  Scenario: An app with the version before takes nothing from a newer consent
-    Given the account agreed to the privacy notice's newest version
-    When a phone with an older app sends the version before
-    Then no consent row is written and the newest stands
+  Scenario: The versions read last stand while the website cannot be read
+    Given the website does not answer, or answers with something else
+    When the account agrees to the terms
+    Then the row names the version read last
 
   Scenario: The sensitive answers' consent counts in its current wording alone
-    Given the days of the version before are not over
     When the account sends the sensitive answers' consent for an older version
     Then the answer is 409 agreement_outdated and no consent row is written
 
   Scenario: The same consent is recorded once
-    Given the account gave the terms consent for the current version
+    Given the account agreed to the terms
     When it sends the same consent again
     Then there is still one consent row for the terms
 
@@ -140,7 +141,7 @@ Feature: Onboarding and consents
     Then the consent stands under them with its switch off, and the bank button shows only once it is given
 
   Scenario: The bank button is reached only after the terms and the privacy summary are accepted
-    Given a phone that has not recorded the current versions of the terms and the privacy summary
+    Given a phone that has recorded no agreement to the terms and the privacy notice
     When the person goes on from the first screen
     Then the terms, with the rules and both texts as links, stand where the bank button would be
     And the bank button shows only once both are accepted
@@ -236,11 +237,11 @@ Feature: Onboarding and consents
   Scenario: The answers given before the bank become consent rows right after the exchange
     Given the person accepted both before the bank
     When the bank login's code is exchanged
-    Then the terms and the privacy summary are posted for the versions shown before the app goes home
-    And the phone remembers the versions it recorded
+    Then the terms and the privacy notice are posted before the app goes home
+    And the phone remembers that it recorded them
 
-  Scenario: A phone that recorded the current wordings goes straight to the bank
-    Given this phone recorded the current versions of the terms and the privacy summary after an earlier sign-in
+  Scenario: A phone that has recorded an agreement goes straight to the bank
+    Given this phone recorded the terms and the privacy notice after an earlier sign-in
     When the person chooses I already have an account
     Then the bank button shows at once, and the exchange posts no consent
 
@@ -248,4 +249,20 @@ Feature: Onboarding and consents
     Given an account whose status lists the terms and the privacy notice as missing after the sign-in
     When onboarding opens
     Then the welcome step shows the terms screen, the rules and both texts as links, with no step number
-    And accepting them records both and the phone remembers the versions
+    And accepting them records both and the phone remembers it
+
+  Scenario: Somebody who agreed before is told that the texts have changed
+    Given an active account whose status lists the privacy notice as missing
+    When the app opens
+    Then the welcome step says that the terms or the privacy notice have changed, over the same button
+
+  Scenario: Somebody who does not agree can log out, take their data or delete the account
+    Given an account on the welcome step
+    When the person opens the other options
+    Then they can log out, get a copy of their data and delete the account, each as in Settings
+    And they can go back and agree
+
+  Scenario: An app too old for the sensitive answers' wording offers the update and the same ways out
+    Given an account that is asked whom it seeks in an app whose wording of the consent is older than the API's
+    When the seeks step opens
+    Then the consent cannot be given there, Update the app stands in its place, and the other options are a press away

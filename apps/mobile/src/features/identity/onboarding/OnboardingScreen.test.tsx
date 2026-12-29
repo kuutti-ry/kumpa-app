@@ -14,7 +14,7 @@ import { useLocales } from "expo-localization";
 import type * as React from "react";
 import { AccessibilityInfo, BackHandler, PixelRatio, Platform } from "react-native";
 import { writePreference } from "@/lib/preferences";
-import { clearSession, saveSession } from "@/lib/session";
+import { clearSession, currentSession, saveSession } from "@/lib/session";
 import { a11yProblems, type HostNode, nameOf, pressables, scrolls, visit } from "@/test/a11y";
 import { deferred } from "@/test/deferred";
 import { FAILED_TO_LOAD } from "@/test/failed";
@@ -83,16 +83,11 @@ const type = (element: ReturnType<typeof screen.getByLabelText>, text: string) =
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const token = (seed: string) => (seed + "x".repeat(43)).slice(0, 43);
-// The versions this build carries, each kind its own since the privacy
-// summary moved on alone (#102): what the welcome step shows and records.
-const versionOf = (kind: string): string => {
-  const version = CONSENT_VERSIONS[kind];
-  if (!version) throw new Error(`this build carries no version of ${kind}`);
-  return version;
-};
-const TERMS = versionOf("terms");
-const PRIVACY = versionOf("privacy");
-const SPECIAL = versionOf("special_category");
+/** The website's versions as the API holds them: the app carries none of the terms and the privacy notice (#911). */
+const TERMS = "2026-12-1";
+const PRIVACY = "2026-12-3";
+/** The version this build carries of the one consent worded in it. */
+const SPECIAL = String(CONSENT_VERSIONS.special_category);
 /** The answers of the fake home route, by code: an area kept, and one too small to keep. */
 const HOMES: Readonly<Record<string, HomeSummary>> = {
   "00530": {
@@ -150,17 +145,13 @@ const profileOf = (more: Partial<Profile> = {}): Profile => ({
  * over without a word.
  */
 function fakeApi(
-  options: {
-    version?: string;
-    age?: number;
-    redeemable?: boolean;
-    reward?: unknown;
-    redeem?: () => Response;
-  } = {},
+  options: { age?: number; redeemable?: boolean; reward?: unknown; redeem?: () => Response } = {},
 ) {
-  // A version the API holds as current that this build does not carry, for every kind but the sensitive answers'.
-  const current = (version: string) => options.version ?? version;
   const server: {
+    /** The versions of the website's texts in force; a text that changes moves its own. */
+    inForce: { terms: string; privacy: string };
+    /** The account was active before: it stays so whatever is asked again. */
+    member: boolean;
     gender: string | null;
     seeks: string[] | null;
     ageWindow: { min: number; max: number } | null;
@@ -180,6 +171,8 @@ function fakeApi(
     /** The home as the API reads it back. */
     home: HomeSummary | null;
   } = {
+    inForce: { terms: TERMS, privacy: PRIVACY },
+    member: false,
     gender: null,
     seeks: null,
     ageWindow: null,
@@ -202,8 +195,8 @@ function fakeApi(
       ...(server.gender ? [] : ["gender"]),
       ...(server.seeks && has("special_category", SPECIAL) ? [] : ["seeks"]),
       ...(server.home ? [] : ["home"]),
-      ...(has("terms", TERMS) ? [] : ["terms"]),
-      ...(has("privacy", PRIVACY) ? [] : ["privacy"]),
+      ...(has("terms", server.inForce.terms) ? [] : ["terms"]),
+      ...(has("privacy", server.inForce.privacy) ? [] : ["privacy"]),
       ...(server.ageWindow ? [] : ["age_window"]),
       ...["intent", "languages", "education", "height"].filter(
         (field) => server.profile?.fields[field] === undefined,
@@ -212,21 +205,20 @@ function fakeApi(
       ...(server.photos >= PHOTOS_FOR_COMPLETENESS ? [] : ["photos"]),
     ];
     return {
-      state: missing.some((step) => ACTIVATION.includes(step)) ? "registered" : "active",
+      state:
+        !server.member && missing.some((step) => ACTIVATION.includes(step))
+          ? "registered"
+          : "active",
       age: options.age ?? 36,
       gender: server.gender,
       home: server.home,
       preferences: { seeks: server.seeks, ageWindow: server.ageWindow },
       consents: {
-        terms: has("terms", TERMS) ? TERMS : null,
-        privacy: has("privacy", PRIVACY) ? PRIVACY : null,
+        terms: has("terms", server.inForce.terms) ? server.inForce.terms : null,
+        privacy: has("privacy", server.inForce.privacy) ? server.inForce.privacy : null,
         specialCategory: has("special_category", SPECIAL) ? SPECIAL : null,
       },
-      currentVersions: {
-        terms: current(TERMS),
-        privacy: current(PRIVACY),
-        special_category: SPECIAL,
-      },
+      currentVersions: { ...server.inForce, special_category: SPECIAL },
       nextChange: { gender: server.genderFrom },
       missing,
       complete: missing.length === 0,
@@ -247,7 +239,8 @@ function fakeApi(
   globalThis.fetch = jest.fn(async (input: Request | string, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(input, init);
     const path = new URL(request.url).pathname;
-    const body = request.method === "GET" ? undefined : await request.json();
+    const sent = request.method === "GET" ? "" : await request.text();
+    const body = sent ? JSON.parse(sent) : undefined;
     calls.push({ method: request.method, path, body });
     if (path === "/onboarding") return json(status());
     if (path === "/photos" && request.method === "GET") {
@@ -331,7 +324,12 @@ function fakeApi(
     }
     if (path === "/consents") {
       if (request.method === "POST") {
-        server.consents.push(body as { kind: string; version: string; locale: string });
+        // The API names the version in force of the website's texts itself (#911).
+        const given = body as { kind: string; version: string; locale: string };
+        server.consents.push({
+          ...given,
+          version: server.inForce[given.kind as "terms" | "privacy"] ?? given.version,
+        });
       }
       return json({
         // The newest hundred, as the API lists them (ADR-010 §4).
@@ -2073,6 +2071,7 @@ describe("OnboardingScreen", () => {
       "Read the Privacy Notice",
       ACCEPT_LINE,
       AGREE,
+      "Other options",
     ]);
     // The button is never in reach with what it accepts out of sight: both stand under the list.
     expect(scrolls(screen.getByText("Read the Privacy Notice"))).toBe(true);
@@ -2097,10 +2096,7 @@ describe("OnboardingScreen", () => {
       "/consents",
     ]);
     // This phone has them now: its next sign-in goes straight to the bank.
-    expect(JSON.parse(String(store.get(AGREED)))).toEqual({
-      terms: CONSENT_VERSIONS.terms,
-      privacy: CONSENT_VERSIONS.privacy,
-    });
+    expect(store.get(AGREED)).toBe("true");
   });
 
   it("gives the welcome step's acceptances in Finnish on a Finnish phone", async () => {
@@ -2204,19 +2200,6 @@ describe("OnboardingScreen", () => {
     await flush();
     await waitFor(() => expect(screen.getByText("Identity verified")).toBeTruthy());
     expect(store.has(AGREED)).toBe(true);
-  });
-
-  it("asks for an app update instead of recording a consent for a wording it did not show", async () => {
-    const { server, calls } = fakeApi({ version: "2026-11-final-1" });
-    await show(<OnboardingScreen />);
-    await waitFor(() => expect(screen.getByText(TERMS_TITLE)).toBeTruthy());
-    expect(screen.getByText(/Update the app to continue/)).toBeTruthy();
-    // With no button there is nothing that accepts them.
-    expect(screen.queryByRole("button", { name: AGREE })).toBeNull();
-    expect(screen.queryByText(ACCEPT_LINE)).toBeNull();
-    expect(calls.filter((c) => c.method === "POST")).toEqual([]);
-    expect(server.consents).toEqual([]);
-    expect(store.has(AGREED)).toBe(false);
   });
 
   /** What the bank login saved of the answers held before it (#681): the walk begins at the ages. */
@@ -3053,7 +3036,116 @@ describe("OnboardingScreen", () => {
     expect(checked("Women")).toBe(false);
   });
 
-  it("asks for an app update instead of recording the sensitive-answers consent for a newer wording", async () => {
+  describe("a text that has changed on the website (#911, ADR-010 §26)", () => {
+    const CHANGED = {
+      terms: "We’ve updated our Terms of Use. Please read the new version and agree to continue.",
+      privacy:
+        "We’ve updated our Privacy Notice. Please read the new version and agree to continue.",
+      both: "We’ve updated our Terms of Use and Privacy Notice. Please read the new versions and agree to continue.",
+    };
+    const member = () => {
+      const { server, calls } = fakeApi();
+      allAnswered(server);
+      server.member = true;
+      return { server, calls };
+    };
+
+    const asksAgain = async (moved: Partial<{ terms: string; privacy: string }>) => {
+      const { server, calls } = member();
+      Object.assign(server.inForce, moved);
+      await show(<OnboardingScreen />);
+      await waitFor(() => expect(screen.getByText(TERMS_TITLE)).toBeTruthy());
+      return calls;
+    };
+
+    it("Somebody who agreed before is told that the texts have changed", async () => {
+      const calls = await asksAgain({ privacy: "2099-01-1" });
+      expect(screen.getByText(CHANGED.privacy)).toBeTruthy();
+      // In the app they have: nothing asks for an update.
+      expect(screen.queryByRole("button", { name: "Update the app" })).toBeNull();
+      checkA11y();
+      await press(screen.getByRole("button", { name: AGREE }));
+      await flush();
+      // Home at once: agreeing again made no profile, so nothing celebrates one.
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      expect(screen.queryByRole("heading", { name: "Profile ready!" })).toBeNull();
+      expect(calls.filter((c) => c.method !== "GET").map((c) => [c.path, c.body])).toEqual([
+        ["/consents", { kind: "terms", locale: "en" }],
+        ["/consents", { kind: "privacy", locale: "en" }],
+      ]);
+    });
+
+    it("names the terms alone, or both texts, when it is they that changed", async () => {
+      await asksAgain({ terms: "2099-01-1" });
+      expect(screen.getByText(CHANGED.terms)).toBeTruthy();
+      await screen.unmount();
+      await asksAgain({ terms: "2099-01-1", privacy: "2099-02-1" });
+      expect(screen.getByText(CHANGED.both)).toBeTruthy();
+    });
+
+    it("says nothing of a change to somebody still registering, who has agreed to none", async () => {
+      fakeApi();
+      await show(<OnboardingScreen />);
+      await waitFor(() => expect(screen.getByText(TERMS_TITLE)).toBeTruthy());
+      expect(screen.queryByText(/We’ve updated/)).toBeNull();
+    });
+
+    it("Somebody who does not agree can log out, take their data or delete the account", async () => {
+      const { server, calls } = member();
+      server.inForce.terms = "2099-01-1";
+      await show(<OnboardingScreen />);
+      await waitFor(() => expect(screen.getByText(TERMS_TITLE)).toBeTruthy());
+      await press(screen.getByRole("button", { name: "Other options" }));
+      asked("Other options");
+      expect(screen.queryByRole("button", { name: AGREE })).toBeNull();
+      expect(pressables(screen.toJSON() as HostNode).map(nameOf)).toEqual([
+        "Back",
+        "Log out",
+        "Download my data",
+        "Delete my account",
+      ]);
+      checkA11y();
+      // The deletion asks first, and keeping the account changes nothing.
+      await press(screen.getByRole("button", { name: "Delete my account" }));
+      expect(screen.getByText("Delete your account?")).toBeTruthy();
+      await press(screen.getByRole("button", { name: "Keep my account" }));
+      expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
+      await press(screen.getByRole("button", { name: "Back" }));
+      asked(TERMS_TITLE);
+      expect(screen.getByRole("button", { name: AGREE })).toBeTruthy();
+    });
+
+    it("logs out from the other options, with nothing agreed to", async () => {
+      const { server, calls } = member();
+      server.inForce.privacy = "2099-01-1";
+      await show(<OnboardingScreen />);
+      await waitFor(() => expect(screen.getByText(TERMS_TITLE)).toBeTruthy());
+      await press(screen.getByRole("button", { name: "Other options" }));
+      await press(screen.getByRole("button", { name: "Log out" }));
+      await flush();
+      expect(currentSession()).toBeNull();
+      expect(calls.filter((c) => c.method !== "GET").map((c) => c.path)).toEqual(["/auth/logout"]);
+    });
+
+    it("goes back to the terms with Android's own back key, which does not leave the app", async () => {
+      const { server } = member();
+      server.inForce.terms = "2099-01-1";
+      jest.replaceProperty(Platform, "OS", "android");
+      const listen = jest.spyOn(BackHandler, "addEventListener");
+      await show(<OnboardingScreen />);
+      await waitFor(() => expect(screen.getByText(TERMS_TITLE)).toBeTruthy());
+      await press(screen.getByRole("button", { name: "Other options" }));
+      const key = listen.mock.calls.at(-1)?.[1] as undefined | (() => boolean);
+      let taken: boolean | undefined;
+      await act(async () => {
+        taken = key?.();
+      });
+      expect(taken).toBe(true);
+      asked(TERMS_TITLE);
+    });
+  });
+
+  it("An app too old for the sensitive answers' wording offers the update and the same ways out", async () => {
     const { server, calls } = fakeApi();
     server.consents.push(consented("terms"), consented("privacy"));
     server.profile = profileOf();
@@ -3073,13 +3165,21 @@ describe("OnboardingScreen", () => {
     await begin();
     await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
     expect(screen.getByText(/Update the app to continue/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Update the app" })).toBeTruthy();
     expect(
       screen.queryByLabelText("I agree to Kuutti ry processing these sensitive answers"),
     ).toBeNull();
+    checkA11y();
     await press(row("Women"));
     expect(
       screen.getByRole("button", { name: "Continue" }).props.accessibilityState?.disabled,
     ).toBe(true);
     expect(calls.filter((c) => c.method === "POST")).toEqual([]);
+    await press(screen.getByRole("button", { name: "Other options" }));
+    asked("Other options");
+    expect(screen.getByRole("button", { name: "Log out" })).toBeTruthy();
+    // Back to the step, with what was chosen there still chosen.
+    await press(screen.getByRole("button", { name: "Back" }));
+    expect(checked("Women")).toBe(true);
   });
 });

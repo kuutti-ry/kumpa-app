@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { LoadFailed } from "@/components/LoadFailed";
 import { Notice } from "@/components/Notice";
+import { UpdateApp } from "@/components/UpdateApp";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
@@ -163,6 +164,7 @@ export function ConsentSwitch({
           onCheckedChange={set}
         />
       </View>
+      {consent.state === "outdated" && <UpdateApp />}
       <LegalTextLink kind={kind} />
       {consent.failed && <Notice refused words={t(FAILED[kind])} />}
     </View>

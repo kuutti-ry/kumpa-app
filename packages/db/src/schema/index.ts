@@ -18,7 +18,7 @@ export {
   message,
   messageKind,
 } from "./chat.ts";
-export { consent, consentKind } from "./consent.ts";
+export { consent, consentKind, legalText } from "./consent.ts";
 export { feedback, feedbackKind, feedbackPlatform } from "./feedback.ts";
 export { foundReason, foundThemCount } from "./found-them.ts";
 export {

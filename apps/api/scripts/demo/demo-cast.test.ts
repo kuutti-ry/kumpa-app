@@ -23,13 +23,13 @@ import {
 } from "@kuutti/schema";
 import { keptPlace, pointOf } from "@kuutti/schema/places";
 import { it } from "vitest";
-import { CURRENT_CONSENT_VERSIONS, hmacKeyFromHex } from "../../src/identity/index.ts";
+import { hmacKeyFromHex, versionsInForce } from "../../src/identity/index.ts";
 import { subjectsAmong } from "../../src/jobs/pool.ts";
 import { fillQueue } from "../../src/jobs/queue-builder.ts";
 import { starredPeople } from "../../src/jobs/stars.ts";
 import { finnishDay } from "../../src/lib/finnish-day.ts";
 import { inEachOthersPool, type PoolPerson } from "../../src/matching/index.ts";
-import { ageInYears, SPECIAL_CATEGORY_CONSENT_VERSION } from "../../src/profile/index.ts";
+import { ageInYears } from "../../src/profile/index.ts";
 import { captureLogger, describe, expect, test } from "../../src/test/harness.ts";
 import { giveCastStories } from "./histories.ts";
 import { castWithHomes, peopleToWrite } from "./homes.ts";
@@ -324,10 +324,7 @@ describe("what the cast gives the members", () => {
     const results = await giveStories(viaServices({ db: ctx.client, logger, now, hmacKey }));
     const sanna = results.find((r) => r.key === "sanna")?.accountId;
     if (!sanna) throw new Error("Sanna has no account");
-    await writePopulation(ctx.client, castWithHomes(), {
-      ...CURRENT_CONSENT_VERSIONS,
-      special_category: SPECIAL_CATEGORY_CONSENT_VERSION,
-    });
+    await writePopulation(ctx.client, castWithHomes(), await versionsInForce(ctx.client));
     // The release's faces are no part of a test: two approved photos each, as the loader leaves them.
     await ctx.client.query(
       `INSERT INTO photo (account_id, key, blurhash, width, height, state, position)
@@ -398,10 +395,7 @@ describe("what the cast gives the members", () => {
     const hmacKey = hmacKeyFromHex(randomBytes(32).toString("hex"));
     const writer = viaServices({ db: ctx.client, logger, now, hmacKey });
     const results = await giveStories(writer);
-    await writePopulation(ctx.client, castWithHomes(), {
-      ...CURRENT_CONSENT_VERSIONS,
-      special_category: SPECIAL_CATEGORY_CONSENT_VERSION,
-    });
+    await writePopulation(ctx.client, castWithHomes(), await versionsInForce(ctx.client));
     await giveCastStories(ctx.client, results, now());
     const conversations = async () => {
       const { rows } = await ctx.client.query<{ n: number; erased: number; messages: number }>(
@@ -437,9 +431,9 @@ describe("the cast after a new wording", () => {
     ctx,
   }) => {
     // Written while the terms read otherwise: a version bump since, as the deploy after one leaves staging.
+    const inForce = await versionsInForce(ctx.client);
     await writePopulation(ctx.client, castWithHomes(), {
-      ...CURRENT_CONSENT_VERSIONS,
-      special_category: SPECIAL_CATEGORY_CONSENT_VERSION,
+      ...inForce,
       terms: "2026-08-an-earlier-wording",
     });
     await ctx.client.query(
@@ -458,7 +452,7 @@ describe("the cast after a new wording", () => {
     const night = new Date("2026-11-07T00:17:00Z");
 
     expect(await subjectsAmong(ctx.client, cast, night)).toEqual([]);
-    expect(await renewPopulationConsents(ctx.client, CURRENT_CONSENT_VERSIONS, night)).toEqual({
+    expect(await renewPopulationConsents(ctx.client, inForce, night)).toEqual({
       terms: CAST.length,
       privacy: 0,
       special_category: 0,

@@ -1,4 +1,3 @@
-import { CONSENT_VERSIONS } from "@kuutti/i18n";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { BackHandler, Platform, Text, View } from "react-native";
 import { inReview } from "@/lib/api-url";
@@ -43,15 +42,8 @@ const { openBrowserAsync: sheet } = jest.requireMock("expo-web-browser") as {
   openBrowserAsync: jest.Mock;
 };
 const AGREED = "kuutti.preference.agreedVersions";
-/** This phone recorded the wordings it carries: somebody with an account goes straight to the bank. */
-const remember = () =>
-  store.set(
-    AGREED,
-    JSON.stringify({
-      terms: String(CONSENT_VERSIONS.terms),
-      privacy: String(CONSENT_VERSIONS.privacy),
-    }),
-  );
+/** This phone recorded an agreement before: somebody with an account goes straight to the bank. */
+const remember = () => store.set(AGREED, "true");
 
 const LOCK = "For app reviewers";
 const FIRST = "A more confident start to dating";
@@ -308,7 +300,7 @@ describe("SignInScreen: Android's back key while a code is exchanged (ADR-081 §
       jest.replaceProperty(Platform, "OS", "android");
       turned.mockReturnValue(review);
       await markLoginStarted(VERIFIER);
-      holdAgreements({ terms: "t", privacy: "p", locale: "en" });
+      holdAgreements({ locale: "en" });
       bindAgreements(challengeOf(VERIFIER));
       const recorded = deferred<Response>();
       fetchMock.mockImplementation(async (input) =>

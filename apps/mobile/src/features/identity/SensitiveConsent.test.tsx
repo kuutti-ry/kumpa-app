@@ -69,6 +69,8 @@ describe("SensitiveConsent", () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByRole("switch")).toBeNull();
+    // What the words ask for is a press away (#911).
+    expect(screen.getByRole("button", { name: "Update the app" })).toBeTruthy();
     noProblems();
   });
 

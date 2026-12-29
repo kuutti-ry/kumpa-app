@@ -2,6 +2,7 @@ import { serve } from "@hono/node-server";
 import { boot } from "./boot.ts";
 import { createSocketServer, startChatListener } from "./chat/index.ts";
 import { activeFetch, startFailover } from "./failover.ts";
+import { watchLegalVersions } from "./identity/index.ts";
 import { scheduleNightly } from "./jobs/nightly.ts";
 import { type Config, ConfigError, loadConfig } from "./lib/config.ts";
 import { createLogger } from "./lib/logger.ts";
@@ -38,6 +39,7 @@ async function main(): Promise<void> {
   const wss = createSocketServer();
   let listener: ReturnType<typeof startChatListener> | undefined;
   let stopNightly: (() => void) | undefined;
+  let stopLegalVersions: (() => void) | undefined;
   let stopFeedback: ReturnType<typeof startMailFeedback>;
   let draining = false;
   const election = await startFailover({
@@ -48,6 +50,7 @@ async function main(): Promise<void> {
       listener = startChatListener({ pool, logger, live });
       stopFeedback = startMailFeedback(config, pool, logger);
       stopNightly = scheduleNightly(jobs, logger, config.databaseUrl);
+      stopLegalVersions = watchLegalVersions({ db: pool, logger });
     },
     lost() {
       // No drain after losing leadership. Leave no requests, jobs or
@@ -105,6 +108,7 @@ async function main(): Promise<void> {
     if (draining) return;
     draining = true;
     stopNightly?.();
+    stopLegalVersions?.();
     logger.info({ signal }, "shutting down");
     live.closeAll(1012, "restarting");
     setTimeout(() => {

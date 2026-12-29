@@ -226,8 +226,8 @@ const DRAFTS: [string, Partial<Message>, string?][] = [
 
 for (const [name, fields, open] of DRAFTS) {
   attack(`i18n:check --release: ${name} passes`, {
-    attempt: () => errorsOf("legal.terms.title", terms(fields), true),
-    control: () => errorsOf("legal.terms.title", terms({}), true),
+    attempt: () => errorsOf("legal.special_category.title", terms(fields), true),
+    control: () => errorsOf("legal.special_category.title", terms({}), true),
     succeeds: silent,
     open,
   });

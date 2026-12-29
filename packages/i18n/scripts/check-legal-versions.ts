@@ -1,11 +1,13 @@
 /**
- * `pnpm check:legal-versions [--file <versions.json>]`: the app's consent
- * versions against the site's (#208, ADR-010 §4), in CI's i18n job.
+ * `pnpm check:legal-versions [--file <versions.json>]`: the consent this app
+ * words itself, and what the API reads of the site, against what the site
+ * publishes (#208, #911, ADR-010 §4, §26), in CI's i18n job.
  *
  * Reads https://kumpa.fi/legal/versions.json, which the site's build writes,
  * or a local copy with --file (the site's dist/ before it is deployed, a
  * fixture), and fails when a kind's version in CONSENT_VERSIONS is not the
- * site's, when either side lacks a kind, when the app's link to a text is
+ * site's, when either side lacks a kind, when there is no version of the terms
+ * or the privacy notice for the API to read, when the app's link to a text is
  * not the address the site publishes, or when the site's sensitive-answers
  * text is not this app's wording of it in the language the
  * site says counts (English or Finnish, which the legal texts are written
@@ -18,13 +20,13 @@ import { parseArgs } from "node:util";
 import { CONSENT_VERSIONS } from "../src/generated/consent.ts";
 import { en } from "../src/generated/en.ts";
 import { fi } from "../src/generated/fi.ts";
+import { LEGAL_VERSIONS_URL } from "../src/legal.ts";
 import { commandData } from "./lib/annotate.ts";
 import {
   fetchPublished,
   legalVersionProblems,
   type Published,
   parsePublished,
-  VERSIONS_URL,
 } from "./lib/legal-versions.ts";
 
 const annotate = process.env.GITHUB_ACTIONS === "true";
@@ -45,7 +47,7 @@ const { file } = parseArgs({
 }).values;
 if (file === "") fail("--file takes a value");
 
-const source = file ?? VERSIONS_URL;
+const source = file ?? LEGAL_VERSIONS_URL;
 let published: Published;
 try {
   published =

@@ -56,8 +56,9 @@ const { launchImageLibraryAsync: library } = jest.requireMock("expo-image-picker
 };
 const HELD = "kuutti.heldAnswers";
 const AGREED = "kuutti.preference.agreedVersions";
-const TERMS = String(CONSENT_VERSIONS.terms);
-const PRIVACY = String(CONSENT_VERSIONS.privacy);
+/** The website's versions as the API holds them: the app carries none of the terms and the privacy notice (#911). */
+const TERMS = "2026-12-1";
+const PRIVACY = "2026-12-3";
 const SPECIAL = String(CONSENT_VERSIONS.special_category);
 
 const CODE = "c".repeat(43);
@@ -1267,7 +1268,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     });
 
     it("gives them none either when the app was closed in between, on a phone that knows the terms", async () => {
-      store.set(AGREED, JSON.stringify({ terms: TERMS, privacy: PRIVACY }));
+      store.set(AGREED, "true");
       store.set(HELD, JSON.stringify({ ...WALKED, at: Date.now(), attempt: "a".repeat(43) }));
       const { order } = serve();
       const first = await renderWithTheme(<SignInScreen />);
@@ -1284,7 +1285,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     });
 
     it("still offers to go on from them, with the consent asked again", async () => {
-      store.set(AGREED, JSON.stringify({ terms: TERMS, privacy: PRIVACY }));
+      store.set(AGREED, "true");
       await answeredInThisRun();
       await renderWithTheme(<SignInScreen />);
       await press("I already have an account");
@@ -1905,7 +1906,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
   });
 
   it("saves nothing held when somebody with an account signs in on this phone", async () => {
-    store.set(AGREED, JSON.stringify({ terms: TERMS, privacy: PRIVACY }));
+    store.set(AGREED, "true");
     store.set(HELD, JSON.stringify({ ...WALKED, at: Date.now() }));
     const { order } = serve();
     const view = await renderWithTheme(<SignInScreen />);
@@ -1993,7 +1994,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       expect(before).toEqual([
         expect.objectContaining({ name: "Aino", postalCode: "00530" }),
         2,
-        expect.objectContaining({ terms: TERMS, privacy: PRIVACY }),
+        { locale: "en" },
       ]);
       await first.unmount();
       // The link opens a screen of its own (`/auth`).
@@ -2067,7 +2068,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     );
 
     it("opens the bank from it on a phone that holds nothing and has recorded the terms", async () => {
-      await writePreference("agreedVersions", JSON.stringify({ terms: TERMS, privacy: PRIVACY }));
+      await writePreference("agreedVersions", "true");
       await renderWithTheme(<SignInScreen error="auth_cancelled" />);
       expect(await screen.findByText(NOT_REQUESTED)).toBeTruthy();
       await press("Try again");
@@ -2124,7 +2125,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
 
   it("signs in with the login's own code after a refusal somebody wrote came first", async () => {
     // While the bank is open a link of a refusal cannot be told from the login's own answer.
-    await writePreference("agreedVersions", JSON.stringify({ terms: TERMS, privacy: PRIVACY }));
+    await writePreference("agreedVersions", "true");
     const { order } = serve();
     const view = await renderWithTheme(<SignInScreen />);
     await press("I already have an account");

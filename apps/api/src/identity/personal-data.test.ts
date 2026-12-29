@@ -122,6 +122,10 @@ const REGISTER: Record<string, Entry> = {
     exported: ["identity"],
   },
   inactivity_mail: { erasure: "goes", by: "eraseNotificationsOf", exported: ["notifications"] },
+  legal_text: {
+    erasure: "nobody",
+    why: "The versions of the terms and the privacy notice seen on the website (ADR-010 §26).",
+  },
   mail_suppression: {
     erasure: "stays",
     why: "A bounce or complaint stops every account using that address, including after erasure (ADR-084).",

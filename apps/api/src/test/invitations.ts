@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { Queryable } from "@kuutti/db";
-import { CONSENT_VERSIONS } from "@kuutti/i18n";
+import { versionsInForce } from "../identity/index.ts";
 import { completeProfiles, consentsOf, HOME } from "./people.ts";
 
 /**
@@ -24,10 +24,11 @@ export async function completed(db: Queryable, accountId: string): Promise<void>
 
 /** The current terms and privacy consents, as onboarding leaves them after its welcome. */
 export async function consented(db: Queryable, accountId: string): Promise<void> {
+  const { terms, privacy } = await versionsInForce(db);
   await db.query(
     `INSERT INTO consent (account_id, kind, version, locale_shown)
      VALUES ($1, 'terms', $2, 'fi'), ($1, 'privacy', $3, 'fi')`,
-    [accountId, CONSENT_VERSIONS.terms, CONSENT_VERSIONS.privacy],
+    [accountId, terms, privacy],
   );
 }
 

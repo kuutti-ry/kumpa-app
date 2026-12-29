@@ -8,7 +8,7 @@ import {
   type ProfileFields,
 } from "@kuutti/schema";
 import { keptPlace, pointOf } from "@kuutti/schema/places";
-import { versionsThatCount } from "../identity/index.ts";
+import { versionsInForce } from "../identity/index.ts";
 import { distanceEdges, matchingOpen } from "../lib/matching-config.ts";
 import {
   type DealBreakerRow,
@@ -105,11 +105,11 @@ const FACTS = `
          p.fields->>'intent' AS intent,
          ${PROFILE_FACTS},
          EXISTS (SELECT 1 FROM consent c WHERE c.account_id = a.id AND c.kind = 'terms'
-                  AND c.withdrawn_at IS NULL AND c.version = ANY($2::text[])) AS terms,
+                  AND c.withdrawn_at IS NULL AND c.version = $2) AS terms,
          EXISTS (SELECT 1 FROM consent c WHERE c.account_id = a.id AND c.kind = 'privacy'
-                  AND c.withdrawn_at IS NULL AND c.version = ANY($3::text[])) AS privacy,
+                  AND c.withdrawn_at IS NULL AND c.version = $3) AS privacy,
          EXISTS (SELECT 1 FROM consent c WHERE c.account_id = a.id AND c.kind = 'special_category'
-                  AND c.withdrawn_at IS NULL AND c.version = ANY($4::text[])) AS special_category
+                  AND c.withdrawn_at IS NULL AND c.version = $4) AS special_category
   FROM account a
   JOIN identity i ON i.id = a.identity_id
   LEFT JOIN profile p ON p.account_id = a.id
@@ -132,8 +132,8 @@ async function homesOf(db: Queryable): Promise<Homes> {
 
 /**
  * The row as a subject, or null while something is missing: the profile's
- * completeness (#47) and onboarding's (ADR-010 §6, §25: a consent for a wording
- * that no longer counts reads as none) are both asked, by the rules the person's own
+ * completeness (#47) and onboarding's (ADR-010 §6, §26: a consent for a version
+ * that is not in force reads as none) are both asked, by the rules the person's own
  * screens are told by. `blocks` are the identities the person blocked (#84),
  * `dealBreakers` the person's deal-breakers as stored (#87), `homes` what a
  * home is measured by.
@@ -188,12 +188,12 @@ export async function subjectsAmong(
   accounts: readonly string[],
   at: Date,
 ): Promise<Subject[]> {
-  const counting = await versionsThatCount(db, at);
+  const inForce = await versionsInForce(db);
   const { rows } = await db.query<FactsRow>(FACTS, [
     accounts,
-    counting.terms,
-    counting.privacy,
-    counting.special_category,
+    inForce.terms,
+    inForce.privacy,
+    inForce.special_category,
   ]);
   const blocks = await blocksWithin(
     db,

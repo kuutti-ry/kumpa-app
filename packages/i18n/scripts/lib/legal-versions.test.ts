@@ -1,21 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
+import { LEGAL_VERSIONS_URL } from "../../src/legal.ts";
 import {
   fetchPublished,
   legalVersionProblems,
   type Published,
   parsePublished,
   siteFingerprint,
-  VERSIONS_URL,
 } from "./legal-versions.ts";
 
 // The app's half of #208: its CONSENT_VERSIONS against the site's
 // /legal/versions.json. No network: every fetch here is a stand-in.
 
-const APP = {
-  privacy: "2026-09-draft-1",
-  special_category: "2026-10-draft-2",
-  terms: "2026-09-draft-1",
-};
+/** The one wording the app has a version of: the terms and the privacy notice are the site's (#911, ADR-010 §26). */
+const APP = { special_category: "2026-10-draft-2" };
 
 /**
  * The wordings the site carries as the app has them, by language (stand-ins).
@@ -43,17 +40,17 @@ const SENSITIVE_FI = siteFingerprint(
 /** The document as the site's build writes it, its own fields included. */
 const SITE = {
   terms: {
-    version: "2026-09-draft-1",
+    version: "2026-12-1",
     hash: "65b7fa7d00ed9290",
     language: "en",
-    url: "https://kumpa.fi/legal/terms/#terms-2026-09-draft-1",
+    url: "https://kumpa.fi/legal/terms/#terms-2026-12-1",
     dated: "2026-10-01",
   },
   privacy: {
-    version: "2026-09-draft-1",
+    version: "2026-12-1",
     hash: "422ac16a1df3d859",
     language: "en",
-    url: "https://kumpa.fi/legal/privacy/#privacy-2026-09-draft-1",
+    url: "https://kumpa.fi/legal/privacy/#privacy-2026-12-1",
     dated: "2026-10-06",
   },
   special_category: {
@@ -98,7 +95,7 @@ describe("parsePublished", () => {
     ["a kind without a fingerprint", entry({ hash: undefined }), /terms\.hash: /],
     ["a fingerprint that is not 16 hex digits", entry({ hash: "0123" }), /terms\.hash: /],
     ["a kind without the language of its text", entry({ language: "" }), /terms\.language: /],
-    ["a kind that is not an object", '{"terms":"2026-09-draft-1"}', /terms: /],
+    ["a kind that is not an object", '{"terms":"2026-12-1"}', /terms: /],
   ])("refuses %s", (_, text, message) => {
     expect(() => parsePublished(text)).toThrow(message);
   });
@@ -115,7 +112,7 @@ describe("fetchPublished", () => {
         signal: expect.any(AbortSignal),
       }),
     );
-    expect(VERSIONS_URL).toBe("https://kumpa.fi/legal/versions.json");
+    expect(LEGAL_VERSIONS_URL).toBe("https://kumpa.fi/legal/versions.json");
   });
 
   it("fails on a 404, so a site that has not published the file is never a pass", async () => {
@@ -148,7 +145,9 @@ describe("fetchPublished", () => {
   it("tries again after a network failure and a 5xx, the pauses growing, and reads the third answer", async () => {
     const { pauses, pause } = paused();
     const fetchImpl = answers(new TypeError("fetch failed"), 503, 200);
-    await expect(fetchPublished(fetchImpl, VERSIONS_URL, pause)).resolves.toEqual(published());
+    await expect(fetchPublished(fetchImpl, LEGAL_VERSIONS_URL, pause)).resolves.toEqual(
+      published(),
+    );
     expect(fetchImpl).toHaveBeenCalledTimes(3);
     expect(pauses).toEqual([5_000, 10_000]);
   });
@@ -157,7 +156,9 @@ describe("fetchPublished", () => {
     const { pauses, pause } = paused();
     const failed = new TypeError("fetch failed");
     const fetchImpl = answers(failed, failed, failed);
-    await expect(fetchPublished(fetchImpl, VERSIONS_URL, pause)).rejects.toThrow("fetch failed");
+    await expect(fetchPublished(fetchImpl, LEGAL_VERSIONS_URL, pause)).rejects.toThrow(
+      "fetch failed",
+    );
     expect(fetchImpl).toHaveBeenCalledTimes(3);
     expect(pauses).toEqual([5_000, 10_000]);
   });
@@ -189,61 +190,106 @@ describe("fetchPublished", () => {
   it("does not try a 4xx again", async () => {
     const { pauses, pause } = paused();
     const fetchImpl = answers(404);
-    await expect(fetchPublished(fetchImpl, VERSIONS_URL, pause)).rejects.toThrow("answered 404");
+    await expect(fetchPublished(fetchImpl, LEGAL_VERSIONS_URL, pause)).rejects.toThrow(
+      "answered 404",
+    );
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(pauses).toEqual([]);
   });
 });
 
 describe("legalVersionProblems", () => {
-  it("finds nothing when every kind has the site's version, address and counted wording", () => {
+  it("finds nothing when the site has the app's version, address and counted wording", () => {
     expect(legalVersionProblems(APP, published(), TEXTS)).toEqual([]);
   });
 
-  it("fails when the site published a new version the app does not carry yet", () => {
+  it("asks nothing of the app for a new version of the terms or the privacy notice", () => {
     const site = published();
-    site.privacy = {
-      ...SITE.privacy,
+    for (const page of ["terms", "privacy"] as const) {
+      site[page] = {
+        ...SITE[page],
+        version: "2026-11-1",
+        hash: "0123456789abcdef",
+        language: "sv",
+        url: `https://kumpa.fi/legal/${page}/#${page}-2026-11-1`,
+      };
+    }
+    expect(legalVersionProblems(APP, site, TEXTS)).toEqual([]);
+  });
+
+  it.each(["terms", "privacy"] as const)(
+    "fails when the site publishes no version of the %s, which the API reads there",
+    (page) => {
+      const { [page]: _, ...without } = published();
+      expect(legalVersionProblems(APP, without, TEXTS)).toEqual([
+        `${page}: the site publishes no version of it, which the API reads there`,
+      ]);
+    },
+  );
+
+  it.each(["terms", "privacy"] as const)(
+    "fails when the %s stand on another page than the app's link leads to",
+    (page) => {
+      const site = published();
+      site[page] = { ...SITE[page], url: `https://kumpa.fi/fi/legal/${page}/#${page}-1` };
+      expect(legalVersionProblems(APP, site, TEXTS)).toEqual([
+        `${page}: the app links to https://kumpa.fi/legal/${page}/, the site publishes the text at https://kumpa.fi/fi/legal/${page}/#${page}-1`,
+      ]);
+    },
+  );
+
+  it.each(["terms", "privacy"] as const)(
+    "fails when the %s has a version the API would read past, as a draft's",
+    (page) => {
+      const site = published();
+      const text = site[page];
+      if (text) text.version = "2027-01-draft-1";
+      expect(legalVersionProblems(APP, site, TEXTS)).toEqual([
+        `${page}: the site's version "2027-01-draft-1" is no version in force, such as 2026-12-3, and the API reads past it`,
+      ]);
+    },
+  );
+
+  it("fails when the site published a new version of the consent the app does not carry yet", () => {
+    const site = published();
+    site.special_category = {
+      ...SITE.special_category,
       version: "2026-11-1",
-      url: "https://kumpa.fi/legal/privacy/#privacy-2026-11-1",
+      url: "https://kumpa.fi/legal/privacy/#special_category-2026-11-1",
     };
     expect(legalVersionProblems(APP, site, TEXTS)).toEqual([
       expect.stringMatching(
-        /^privacy: the app carries 2026-09-draft-1, the site publishes 2026-11-1 \(https:\/\/kumpa\.fi\/legal\/privacy\/#privacy-2026-11-1\)\. The site's text leads/,
+        /^special_category: the app carries 2026-10-draft-2, the site publishes 2026-11-1 \(https:\/\/kumpa\.fi\/legal\/privacy\/#special_category-2026-11-1\)\. The site's text leads/,
       ),
     ]);
   });
 
   it("fails when the app moved a version the site has not published", () => {
-    expect(legalVersionProblems({ ...APP, terms: "2026-11-1" }, published(), TEXTS)).toEqual([
+    expect(legalVersionProblems({ special_category: "2026-11-1" }, published(), TEXTS)).toEqual([
       expect.stringMatching(
-        /^terms: the app carries 2026-11-1, the site publishes 2026-09-draft-1/,
+        /^special_category: the app carries 2026-11-1, the site publishes 2026-10-draft-2/,
       ),
     ]);
   });
 
   it("fails on a kind either side lacks", () => {
-    const { special_category: _, ...withoutSensitive } = SITE;
-    expect(
-      legalVersionProblems(APP, parsePublished(JSON.stringify(withoutSensitive)), TEXTS),
-    ).toEqual([
+    const { special_category: _, ...without } = published();
+    expect(legalVersionProblems(APP, without, TEXTS)).toEqual([
       "special_category: the site publishes no version of it (the app carries 2026-10-draft-2)",
     ]);
-    const { special_category: __, ...appWithout } = APP;
-    expect(legalVersionProblems(appWithout, published(), TEXTS)).toEqual([
+    expect(legalVersionProblems({}, published(), TEXTS)).toEqual([
       "special_category: the site publishes a version of a kind the app does not know",
     ]);
   });
 
   it("fails when the app's link is not the address the site publishes for the version", () => {
     const site = published();
-    site.terms = {
-      ...SITE.terms,
-      version: "2026-09-draft-1",
-      url: "https://kumpa.fi/fi/legal/terms/#terms-2026-09-draft-1",
+    site.special_category = {
+      ...SITE.special_category,
+      url: "https://kumpa.fi/fi/legal/privacy/#special_category-2026-10-draft-2",
     };
     expect(legalVersionProblems(APP, site, TEXTS)).toEqual([
-      "terms: the app links to https://kumpa.fi/legal/terms/#terms-2026-09-draft-1, the site publishes the text at https://kumpa.fi/fi/legal/terms/#terms-2026-09-draft-1",
+      "special_category: the app links to https://kumpa.fi/legal/privacy/#special_category-2026-10-draft-2, the site publishes the text at https://kumpa.fi/fi/legal/privacy/#special_category-2026-10-draft-2",
     ]);
   });
 
@@ -322,13 +368,6 @@ describe("legalVersionProblems", () => {
       ]);
     },
   );
-
-  it("holds no fingerprint of the terms or the privacy policy: the site's full text, the app's summary", () => {
-    const full = published();
-    full.terms = { ...SITE.terms, hash: "0123456789abcdef", language: "fi" };
-    full.privacy = { ...SITE.privacy, hash: "fedcba9876543210", language: "sv" };
-    expect(legalVersionProblems(APP, full, TEXTS)).toEqual([]);
-  });
 
   it("reports a wrong link and a parted wording of one kind together", () => {
     const site = published();

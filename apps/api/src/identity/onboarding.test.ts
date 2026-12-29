@@ -8,12 +8,14 @@ import {
 } from "@kuutti/schema";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
-import { ageInYears } from "../profile/index.ts";
-import { signedInAccount, withMatchingConfig } from "../test/account.ts";
+import { ageInYears, SPECIAL_CATEGORY_CONSENT_VERSION } from "../profile/index.ts";
+import { signedInAccount } from "../test/account.ts";
 import { exportOf } from "../test/export.ts";
 import { captureLogger, jsonHeaders, type TestContext, test, testConfig } from "../test/harness.ts";
+import { published, siteAnswering } from "../test/legal-versions.ts";
 import { fixturePng, testMediaDeps } from "../test/media.ts";
-import { CURRENT_CONSENT_VERSIONS, EARLIER_CONSENT_DAYS_KEY } from "./consent-versions.ts";
+import { versionsInForce } from "./consent-versions.ts";
+import { readLegalVersions } from "./legal-versions.ts";
 import { activationWaitsFor, missingSteps, shownLocale } from "./onboarding.ts";
 import { CONSENT_CHURN_PER_DAY } from "./repo.ts";
 
@@ -30,7 +32,13 @@ async function appWith(ctx: TestContext) {
 type App = Awaited<ReturnType<typeof appWith>>["app"];
 type Headers = Record<string, string>;
 
-const consent = (app: App, headers: Headers, kind: string, version: string) =>
+/** As the app sends it: the version of the wording it shows for the sensitive answers, and none for the website's texts. */
+const consent = (
+  app: App,
+  headers: Headers,
+  kind: string,
+  version = kind === "special_category" ? SPECIAL_CATEGORY_CONSENT_VERSION : undefined,
+) =>
   app.request("/consents", {
     method: "POST",
     headers: jsonHeaders(headers),
@@ -53,23 +61,17 @@ const putHome = (app: App, headers: Headers, postalCode: string) =>
     body: JSON.stringify({ postalCode }),
   });
 
-/** The privacy notice's version before (#911), and its days as good as endless or none, so that no test waits on today's date. */
-const PRIVACY_BEFORE = "2026-12-2";
-const NOT_OVER = { [EARLIER_CONSENT_DAYS_KEY]: 100_000 };
-const OVER = { [EARLIER_CONSENT_DAYS_KEY]: 0 };
-
 /** Every answer activation needs but the home, in the order the app asks (#146). */
-async function answerUpToTheHome(app: App, headers: Headers, versions = {}) {
-  const { terms, privacy } = { ...CURRENT_CONSENT_VERSIONS, ...versions };
-  await consent(app, headers, "terms", terms);
-  await consent(app, headers, "privacy", privacy);
+async function answerUpToTheHome(app: App, headers: Headers) {
+  await consent(app, headers, "terms");
+  await consent(app, headers, "privacy");
   await app.request("/account/gender", {
     method: "PUT",
     headers: jsonHeaders(headers),
     body: JSON.stringify({ gender: "woman" }),
   });
   // The seek answer needs the special-category consent (ADR-019 §4): the app records it on the same screen.
-  await consent(app, headers, "special_category", CURRENT_CONSENT_VERSIONS.special_category);
+  await consent(app, headers, "special_category", SPECIAL_CATEGORY_CONSENT_VERSION);
   await app.request("/preferences", {
     method: "PUT",
     headers: jsonHeaders(headers),
@@ -78,8 +80,8 @@ async function answerUpToTheHome(app: App, headers: Headers, versions = {}) {
 }
 
 /** Every answer activation needs, the home last: its write sets the one pond (ADR-061 §8). */
-async function onboard(app: App, headers: Headers, versions: { privacy?: string } = {}) {
-  await answerUpToTheHome(app, headers, versions);
+async function onboard(app: App, headers: Headers) {
+  await answerUpToTheHome(app, headers);
   expect((await putHome(app, headers, "00530")).status).toBe(200);
 }
 
@@ -124,167 +126,101 @@ async function uploadPhotos(app: App, headers: Headers, n: number) {
 }
 
 describe("onboarding and consents", () => {
-  test("A consent for a version that no longer counts is refused", async ({ ctx }) => {
-    const { app } = await appWith(ctx);
-    const a = await signedInAccount(ctx.client, undefined, { state: "registered" });
-    const refused = await consent(app, a.headers, "terms", "2020-01-old");
-    expect(refused.status).toBe(409);
-    expect(((await refused.json()) as { error: { code: string } }).error.code).toBe(
-      "agreement_outdated",
-    );
-    expect(await consentRows(ctx, a.accountId)).toBe(0);
-    const accepted = await consent(app, a.headers, "terms", CURRENT_CONSENT_VERSIONS.terms);
-    expect(accepted.status).toBe(200);
-    const body = ConsentsResponse.parse(await accepted.json());
-    expect(body.consents).toMatchObject([
-      { kind: "terms", version: CURRENT_CONSENT_VERSIONS.terms, locale: "fi", withdrawnAt: null },
-    ]);
-    expect(body.currentVersions).toEqual(CURRENT_CONSENT_VERSIONS);
-    expect((await status(app, a.headers)).consents.terms).toBe(CURRENT_CONSENT_VERSIONS.terms);
-  });
-
-  test("The privacy notice's version before counts until its days are over", async ({ ctx }) => {
-    await withMatchingConfig(ctx.client, NOT_OVER);
-    const { app } = await appWith(ctx);
-    const a = await signedInAccount(ctx.client, undefined, { state: "registered" });
-    await onboard(app, a.headers, { privacy: PRIVACY_BEFORE });
-    const inside = await status(app, a.headers);
-    expect(inside.missing).not.toContain("privacy");
-    expect(inside.missing).not.toContain("terms");
-    expect(inside.state).toBe("active");
-    // An installed app holds these two against each other before it saves what it kept (save-held.ts).
-    expect(inside.consents.privacy).toBe(PRIVACY_BEFORE);
-    expect(inside.currentVersions).toEqual({
-      ...CURRENT_CONSENT_VERSIONS,
-      privacy: PRIVACY_BEFORE,
-    });
-    // The list of consents names the newest wording to whoever asks.
-    const listed = ConsentsResponse.parse(
-      await (await app.request("/consents", { headers: a.headers })).json(),
-    );
-    expect(listed.currentVersions).toEqual(CURRENT_CONSENT_VERSIONS);
-
-    await withMatchingConfig(ctx.client, OVER);
-    const after = await status(app, a.headers);
-    expect(after.missing).toContain("privacy");
-    expect(after.missing).not.toContain("terms");
-    expect(after.consents.privacy).toBeNull();
-    expect(after.currentVersions).toEqual(CURRENT_CONSENT_VERSIONS);
-    expect((await consent(app, a.headers, "privacy", PRIVACY_BEFORE)).status).toBe(409);
-    expect(await consentRows(ctx, a.accountId, "privacy")).toBe(1);
-  });
-
-  test("an app with both texts from before is let on with both, until their days are over (#910)", async ({
+  test("An agreement names the version the website has, whatever the app sends", async ({
     ctx,
   }) => {
-    await withMatchingConfig(ctx.client, NOT_OVER);
     const { app } = await appWith(ctx);
-    const a = await signedInAccount(ctx.client, undefined, { state: "registered" });
-    const before = { terms: "2026-11-1", privacy: PRIVACY_BEFORE };
-    await onboard(app, a.headers, before);
-    const inside = await status(app, a.headers);
-    expect(inside.state).toBe("active");
-    expect(inside.consents).toMatchObject(before);
-    expect(inside.currentVersions).toEqual({ ...CURRENT_CONSENT_VERSIONS, ...before });
-
-    await withMatchingConfig(ctx.client, OVER);
-    const after = await status(app, a.headers);
-    expect(after.missing).toEqual(expect.arrayContaining(["terms", "privacy"]));
-    expect(after.currentVersions).toEqual(CURRENT_CONSENT_VERSIONS);
+    const { terms } = await versionsInForce(ctx.client);
+    // An app from before 29/12/2026 names the version it was built with, and may be behind.
+    for (const sent of [undefined, terms, "2020-01-old"]) {
+      const a = await signedInAccount(ctx.client, undefined, { state: "registered" });
+      const accepted = await consent(app, a.headers, "terms", sent);
+      expect(accepted.status, sent).toBe(200);
+      const body = ConsentsResponse.parse(await accepted.json());
+      expect(body.consents, sent).toMatchObject([
+        { kind: "terms", version: terms, locale: "fi", withdrawnAt: null },
+      ]);
+      expect(Date.parse(body.consents[0]?.givenAt ?? "")).toBeGreaterThan(Date.now() - 60_000);
+      expect(await consentRows(ctx, a.accountId), sent).toBe(1);
+      expect((await status(app, a.headers)).consents.terms, sent).toBe(terms);
+    }
   });
 
-  test("while one of the two texts is to be agreed to, the status names the newest version of both (#911)", async ({
+  test("A new version of a text asks everybody once more, and what they agreed to before stays on record", async ({
     ctx,
   }) => {
-    await withMatchingConfig(ctx.client, NOT_OVER);
     const { app } = await appWith(ctx);
+    const { logger } = await captureLogger();
     const a = await signedInAccount(ctx.client, undefined, { state: "registered" });
-    await consent(app, a.headers, "privacy", PRIVACY_BEFORE);
-    const shown = await status(app, a.headers);
-    expect(shown.consents).toMatchObject({ terms: null, privacy: PRIVACY_BEFORE });
-    expect(shown.missing).toContain("terms");
-    expect(shown.currentVersions).toEqual(CURRENT_CONSENT_VERSIONS);
-  });
+    await onboard(app, a.headers);
+    const before = await versionsInForce(ctx.client);
+    const missingBefore = (await status(app, a.headers)).missing;
+    expect(missingBefore).not.toContain("privacy");
 
-  test("the newest version is recorded over the one before, and stands (#911)", async ({ ctx }) => {
-    await withMatchingConfig(ctx.client, NOT_OVER);
-    const { app } = await appWith(ctx);
-    const a = await signedInAccount(ctx.client);
-    await consent(app, a.headers, "terms", CURRENT_CONSENT_VERSIONS.terms);
-    // The same version twice is one row, the one before as the newest.
-    await consent(app, a.headers, "privacy", PRIVACY_BEFORE);
-    await consent(app, a.headers, "privacy", PRIVACY_BEFORE);
-    expect(await consentRows(ctx, a.accountId, "privacy")).toBe(1);
-    await ctx.client.query(
-      "UPDATE consent SET given_at = given_at - interval '1 day' WHERE account_id = $1",
+    const fetchImpl = siteAnswering(published({ terms: before.terms, privacy: "2099-01-1" }));
+    await readLegalVersions({ db: ctx.client, logger, fetchImpl });
+    const asked = await status(app, a.headers);
+    expect(asked.missing).toEqual([...missingBefore, "privacy"]);
+    expect(asked.state).toBe("active");
+    expect(asked.consents).toMatchObject({ terms: before.terms, privacy: null });
+    expect(asked.currentVersions).toEqual({ ...before, privacy: "2099-01-1" });
+
+    expect((await consent(app, a.headers, "privacy")).status).toBe(200);
+    expect((await status(app, a.headers)).missing).toEqual(missingBefore);
+    const { rows } = await ctx.client.query<{ version: string; withdrawn_at: Date | null }>(
+      "SELECT version, withdrawn_at FROM consent WHERE account_id = $1 AND kind = 'privacy' ORDER BY given_at",
       [a.accountId],
     );
-    await consent(app, a.headers, "privacy", CURRENT_CONSENT_VERSIONS.privacy);
-    expect(await consentRows(ctx, a.accountId, "privacy")).toBe(2);
-    const shown = await status(app, a.headers);
-    expect(shown.consents.privacy).toBe(CURRENT_CONSENT_VERSIONS.privacy);
-    expect(shown.currentVersions).toEqual(CURRENT_CONSENT_VERSIONS);
-  });
-
-  test("An app with the version before takes nothing from a newer consent", async ({ ctx }) => {
-    await withMatchingConfig(ctx.client, NOT_OVER);
-    const { app, logs } = await appWith(ctx);
-    const a = await signedInAccount(ctx.client);
-    const b = await signedInAccount(ctx.client);
-    await consent(app, a.headers, "privacy", CURRENT_CONSENT_VERSIONS.privacy);
-    const older = await consent(app, a.headers, "privacy", PRIVACY_BEFORE);
-    expect(older.status).toBe(200);
-    expect(ConsentsResponse.parse(await older.json()).consents).toMatchObject([
-      { kind: "privacy", version: CURRENT_CONSENT_VERSIONS.privacy, withdrawnAt: null },
+    expect(rows).toEqual([
+      { version: before.privacy, withdrawn_at: null },
+      { version: "2099-01-1", withdrawn_at: null },
     ]);
-    expect(logs().filter((l) => l.msg === "consent given")).toHaveLength(1);
-    expect((await status(app, a.headers)).consents.privacy).toBe(CURRENT_CONSENT_VERSIONS.privacy);
-    // Another person's newer consent is no reason to write nothing for this one.
-    await consent(app, b.headers, "privacy", PRIVACY_BEFORE);
-    expect((await status(app, b.headers)).consents.privacy).toBe(PRIVACY_BEFORE);
   });
 
-  test("of two active consents the newer version stands, whichever was written last (#911)", async ({
-    ctx,
-  }) => {
-    // Two phones at once: the older app's request can take its time later and the lock first.
-    await withMatchingConfig(ctx.client, NOT_OVER);
+  test("The versions read last stand while the website cannot be read", async ({ ctx }) => {
     const { app } = await appWith(ctx);
+    const { logger } = await captureLogger();
     const a = await signedInAccount(ctx.client);
-    await consent(app, a.headers, "terms", CURRENT_CONSENT_VERSIONS.terms);
-    await ctx.client.query(
-      `INSERT INTO consent (account_id, kind, version, locale_shown, given_at)
-       VALUES ($1, 'privacy', $2, 'fi', now()), ($1, 'privacy', $3, 'fi', now() + interval '1 second')`,
-      [a.accountId, CURRENT_CONSENT_VERSIONS.privacy, PRIVACY_BEFORE],
-    );
-    expect((await status(app, a.headers)).consents.privacy).toBe(CURRENT_CONSENT_VERSIONS.privacy);
-    await withMatchingConfig(ctx.client, OVER);
-    const after = await status(app, a.headers);
-    expect(after.consents.privacy).toBe(CURRENT_CONSENT_VERSIONS.privacy);
-    expect(after.missing).not.toContain("privacy");
+    const inForce = await versionsInForce(ctx.client);
+    for (const fetchImpl of [
+      siteAnswering("down", 503),
+      siteAnswering("<!doctype html>"),
+      async () => {
+        throw new TypeError("fetch failed");
+      },
+    ]) {
+      await expect(readLegalVersions({ db: ctx.client, logger, fetchImpl })).rejects.toThrow();
+    }
+    await consent(app, a.headers, "terms");
+    expect((await status(app, a.headers)).consents.terms).toBe(inForce.terms);
   });
 
   test("The sensitive answers' consent counts in its current wording alone", async ({ ctx }) => {
-    await withMatchingConfig(ctx.client, NOT_OVER);
     const { app } = await appWith(ctx);
     const a = await signedInAccount(ctx.client);
-    for (const version of ["2026-10-1", PRIVACY_BEFORE]) {
+    const { privacy } = await versionsInForce(ctx.client);
+    for (const version of ["2026-10-1", privacy]) {
       const refused = await consent(app, a.headers, "special_category", version);
       expect(refused.status).toBe(409);
       expect(((await refused.json()) as { error: { code: string } }).error.code).toBe(
         "agreement_outdated",
       );
     }
-    // Nor do the terms take the privacy notice's version.
-    expect((await consent(app, a.headers, "terms", PRIVACY_BEFORE)).status).toBe(409);
+    // And never with none: what the app showed is what the row has to name.
+    const unnamed = await app.request("/consents", {
+      method: "POST",
+      headers: jsonHeaders(a.headers),
+      body: JSON.stringify({ kind: "special_category", locale: "fi" }),
+    });
+    expect(unnamed.status).toBe(400);
     expect(await consentRows(ctx, a.accountId)).toBe(0);
   });
 
   test("The same consent is recorded once", async ({ ctx }) => {
     const { app, logs } = await appWith(ctx);
     const a = await signedInAccount(ctx.client);
-    await consent(app, a.headers, "privacy", CURRENT_CONSENT_VERSIONS.privacy);
-    await consent(app, a.headers, "privacy", CURRENT_CONSENT_VERSIONS.privacy);
+    await consent(app, a.headers, "privacy");
+    await consent(app, a.headers, "privacy");
     expect(await consentRows(ctx, a.accountId, "privacy")).toBe(1);
     expect(logs().filter((l) => l.msg === "consent given")).toHaveLength(1);
   });
@@ -292,7 +228,7 @@ describe("onboarding and consents", () => {
   test("The special-category consent can be withdrawn and given again", async ({ ctx }) => {
     const { app } = await appWith(ctx);
     const a = await signedInAccount(ctx.client);
-    const version = CURRENT_CONSENT_VERSIONS.special_category;
+    const version = SPECIAL_CATEGORY_CONSENT_VERSION;
     await consent(app, a.headers, "special_category", version);
     const withdrawn = await app.request("/consents/special_category", {
       method: "DELETE",
@@ -313,7 +249,7 @@ describe("onboarding and consents", () => {
   test("Terms and privacy have no withdrawal route", async ({ ctx }) => {
     const { app } = await appWith(ctx);
     const a = await signedInAccount(ctx.client);
-    await consent(app, a.headers, "terms", CURRENT_CONSENT_VERSIONS.terms);
+    await consent(app, a.headers, "terms");
     // research: a kind taken out with research (#208, ADR-071), withdrawn no more.
     for (const kind of ["terms", "privacy", "research", "anything"]) {
       expect(
@@ -365,7 +301,7 @@ describe("onboarding and consents", () => {
       gender: "woman",
       home: { town: { fi: "Helsinki", sv: "Helsingfors" }, area: { fi: "Kallio", sv: "Berghäll" } },
       preferences: { seeks: ["man", "non_binary"], ageWindow: { min: 25, max: 35 } },
-      consents: { specialCategory: CURRENT_CONSENT_VERSIONS.special_category },
+      consents: { specialCategory: SPECIAL_CATEGORY_CONSENT_VERSION },
     });
     const { rows } = await ctx.client.query<{ state: string }>(
       "SELECT state FROM account WHERE id = $1",
@@ -428,7 +364,7 @@ describe("onboarding and consents", () => {
     await onboard(app, a.headers);
     // Withdrawn and given again: the seek answer goes with the withdrawal and is given anew.
     await app.request("/consents/special_category", { method: "DELETE", headers: a.headers });
-    await consent(app, a.headers, "special_category", CURRENT_CONSENT_VERSIONS.special_category);
+    await consent(app, a.headers, "special_category");
     await app.request("/preferences", {
       method: "PUT",
       headers: jsonHeaders(a.headers),
@@ -578,11 +514,8 @@ describe("onboarding and consents", () => {
     const a = await signedInAccount(ctx.client, "a");
     const b = await signedInAccount(ctx.client, "b");
     // A answers; B's status, list and rows show none of it (rule 6).
-    expect((await consent(app, a.headers, "terms", CURRENT_CONSENT_VERSIONS.terms)).ok).toBe(true);
-    expect(
-      (await consent(app, a.headers, "special_category", CURRENT_CONSENT_VERSIONS.special_category))
-        .ok,
-    ).toBe(true);
+    expect((await consent(app, a.headers, "terms")).ok).toBe(true);
+    expect((await consent(app, a.headers, "special_category")).ok).toBe(true);
     await app.request("/account/gender", {
       method: "PUT",
       headers: jsonHeaders(a.headers),
@@ -603,10 +536,7 @@ describe("onboarding and consents", () => {
       headers: jsonHeaders(b.headers),
       body: JSON.stringify({ gender: "man" }),
     });
-    expect(
-      (await consent(app, b.headers, "special_category", CURRENT_CONSENT_VERSIONS.special_category))
-        .ok,
-    ).toBe(true);
+    expect((await consent(app, b.headers, "special_category")).ok).toBe(true);
     expect(
       (await app.request("/consents/special_category", { method: "DELETE", headers: b.headers }))
         .ok,
@@ -633,11 +563,9 @@ describe("onboarding and consents", () => {
       ["/consents", "POST", { kind: "cookies", version: "1", locale: "fi" }],
       // The research opt-in's kind, taken out with research (#208, ADR-071).
       ["/consents", "POST", { kind: "research", version: "2026-09-draft-1", locale: "fi" }],
-      [
-        "/consents",
-        "POST",
-        { kind: "terms", version: CURRENT_CONSENT_VERSIONS.terms, locale: "de" },
-      ],
+      ["/consents", "POST", { kind: "terms", locale: "de" }],
+      ["/consents", "POST", { kind: "terms", version: "", locale: "fi" }],
+      ["/consents", "POST", { kind: "terms", version: "v".repeat(41), locale: "fi" }],
       ["/account/home", "PUT", { postalCode: "not-a-code" }],
     ] as const) {
       const response = await post(path, method, body);
@@ -649,26 +577,28 @@ describe("onboarding and consents", () => {
   test("The language on the row is one the wording exists in", async ({ ctx }) => {
     const { app } = await appWith(ctx);
     const a = await signedInAccount(ctx.client);
-    // No Swedish legal text has been written: a Swedish phone read the English fallback.
+    // The app has the sensitive answers' wording in no Swedish: a Swedish phone read the English fallback.
     const response = await app.request("/consents", {
       method: "POST",
       headers: jsonHeaders(a.headers),
       body: JSON.stringify({
-        kind: "terms",
-        version: CURRENT_CONSENT_VERSIONS.terms,
+        kind: "special_category",
+        version: SPECIAL_CATEGORY_CONSENT_VERSION,
         locale: "sv",
       }),
     });
     expect(response.status).toBe(200);
     expect(ConsentsResponse.parse(await response.json()).consents[0]?.locale).toBe("en");
-    expect(shownLocale("terms", "fi")).toBe("fi");
-    expect(shownLocale("terms", "sv")).toBe("en");
+    expect(shownLocale("special_category", "fi")).toBe("fi");
+    // The website has the terms and the privacy notice in all three.
+    expect(shownLocale("terms", "sv")).toBe("sv");
+    expect(shownLocale("privacy", "sv")).toBe("sv");
   });
 
   test("The special-category consent cannot be toggled without bound", async ({ ctx }) => {
     const { app } = await appWith(ctx);
     const a = await signedInAccount(ctx.client);
-    const version = CURRENT_CONSENT_VERSIONS.special_category;
+    const version = SPECIAL_CATEGORY_CONSENT_VERSION;
     for (let i = 0; i < CONSENT_CHURN_PER_DAY; i += 1) {
       expect((await consent(app, a.headers, "special_category", version)).status).toBe(200);
       await app.request("/consents/special_category", { method: "DELETE", headers: a.headers });
@@ -691,18 +621,18 @@ describe("onboarding and consents", () => {
   }) => {
     const { app } = await appWith(ctx);
     const a = await signedInAccount(ctx.client);
-    await consent(app, a.headers, "terms", CURRENT_CONSENT_VERSIONS.terms);
-    await consent(app, a.headers, "privacy", CURRENT_CONSENT_VERSIONS.privacy);
+    await consent(app, a.headers, "terms");
+    await consent(app, a.headers, "privacy");
     // More rows than GET /consents lists, written straight in: the churn cap keeps a day to ten.
     await ctx.client.query(
       `INSERT INTO consent (account_id, kind, version, locale_shown, given_at, withdrawn_at)
        SELECT $1, 'special_category', $2, 'fi', now() + (g || ' seconds')::interval, now() + (g || ' seconds')::interval
        FROM generate_series(1, 120) AS g`,
-      [a.accountId, CURRENT_CONSENT_VERSIONS.special_category],
+      [a.accountId, SPECIAL_CATEGORY_CONSENT_VERSION],
     );
     const shown = await status(app, a.headers);
-    expect(shown.consents.terms).toBe(CURRENT_CONSENT_VERSIONS.terms);
-    expect(shown.consents.privacy).toBe(CURRENT_CONSENT_VERSIONS.privacy);
+    const { terms, privacy } = await versionsInForce(ctx.client);
+    expect(shown.consents).toMatchObject({ terms, privacy });
     expect(shown.missing).not.toContain("terms");
     const listed = ConsentsResponse.parse(
       await (await app.request("/consents", { headers: a.headers })).json(),
@@ -715,7 +645,7 @@ describe("onboarding and consents", () => {
   test("Withdrawing on an erased account writes nothing", async ({ ctx }) => {
     const { app } = await appWith(ctx);
     const a = await signedInAccount(ctx.client);
-    await consent(app, a.headers, "special_category", CURRENT_CONSENT_VERSIONS.special_category);
+    await consent(app, a.headers, "special_category");
     await ctx.client.query("UPDATE account SET state = 'deleted' WHERE id = $1", [a.accountId]);
     const refused = await app.request("/consents/special_category", {
       method: "DELETE",

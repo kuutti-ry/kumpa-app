@@ -22,7 +22,7 @@ const Message = z.strictObject({
   slangi: Nonblank.optional(),
   /** Characters the text may take where the room is fixed (a button in a row); no arguments. */
   max_length: z.int().positive().optional(),
-  /** legal.* only: the consent version this wording belongs to (TD-17). */
+  /** legal.* only, but for the website's texts: the consent version this wording belongs to (TD-17). */
   consent_version: z
     .string()
     .regex(/^[0-9A-Za-z._-]+$/, "a consent_version is letters, digits, dots and dashes")
@@ -35,6 +35,13 @@ const File = z.record(z.string(), Message);
 
 /** True for keys whose text is binding legal text: never machine-translated. */
 export const isLegalKey = (key: string): boolean => key.startsWith("legal.");
+
+/**
+ * True for the summaries of the terms and the privacy notice. What a person
+ * agrees to is the website's text, whose version the API reads there, so the
+ * app names none (ADR-010 §26).
+ */
+const summarisesTheSite = (key: string): boolean => /^legal\.(terms|privacy)\./.test(key);
 
 // Text that needs a consent version belongs under legal.*.
 const LEGAL_WORD = /(^|[._])(legal|consent|privacy|terms|police|traceability)([._]|$)/i;
@@ -74,7 +81,10 @@ export function parseMessages(yamlText: string): Messages {
         `${key}: consent, privacy, terms and police-traceability texts live under legal.*`,
       );
     }
-    if (isLegalKey(key)) {
+    if (summarisesTheSite(key)) {
+      if (message.consent_version)
+        problems.push(`${key}: the version is the website's, and the app names none`);
+    } else if (isLegalKey(key)) {
       if (!message.consent_version) problems.push(`${key}: legal text needs a consent_version`);
     } else if (message.consent_version) {
       problems.push(`${key}: consent_version belongs to legal.* keys only`);

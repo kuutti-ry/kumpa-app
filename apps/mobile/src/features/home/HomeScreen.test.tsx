@@ -1,4 +1,3 @@
-import { CONSENT_VERSIONS } from "@kuutti/i18n";
 import type { GateResponse, PondCounterResponse } from "@kuutti/schema";
 import { fireEvent, screen, userEvent, within } from "@testing-library/react-native";
 import * as SecureStore from "expo-secure-store";
@@ -400,11 +399,8 @@ describe("HomeRoute", () => {
   });
 
   it("takes somebody with an account on a phone that recorded the terms straight to the bank", async () => {
-    // A phone that recorded the wordings it carries after an earlier bank login (#418).
-    store.set(
-      AGREED,
-      JSON.stringify({ terms: CONSENT_VERSIONS.terms, privacy: CONSENT_VERSIONS.privacy }),
-    );
+    // A phone that recorded the two after an earlier bank login (#418).
+    store.set(AGREED, "true");
     await renderWithTheme(<HomeRoute />);
     fireEvent.press(await screen.findByRole("button", { name: "I already have an account" }));
     expect(await screen.findByRole("button", { name: "Sign in with your bank" })).toBeTruthy();

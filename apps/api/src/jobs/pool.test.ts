@@ -246,22 +246,22 @@ describe("who is complete", () => {
     },
   );
 
-  test.for([
-    ["privacy", "2026-12-1", "2027-01-27T00:00:00.000Z"],
-    ["privacy", "2026-12-2", "2027-01-28T00:00:00.000Z"],
-    ["terms", "2026-11-1", "2027-01-28T00:00:00.000Z"],
-  ] as const)(
-    "an earlier version is enough until its days are over (#911, ADR-010 §25): %s %s until %s",
-    async ([kind, version, over], { ctx }) => {
-      const [who] = await people(ctx.client, 1, ALIKE);
-      if (!who) throw new Error("person not written");
+  test.for(["terms", "privacy"] as const)(
+    "a new version of the %s on the website leaves nobody complete until they agree again (#911, ADR-010 §26)",
+    async (kind, { ctx }) => {
+      const [again, not] = await people(ctx.client, 2, ALIKE);
+      if (!again || !not) throw new Error("people not written");
       await ctx.client.query(
-        "UPDATE consent SET version = $3 WHERE account_id = $1 AND kind = $2",
-        [who, kind, version],
+        "INSERT INTO legal_text (kind, version, seen_at) VALUES ($1, '2099-01-1', clock_timestamp())",
+        [kind],
       );
-      const then = new Date(over);
-      expect(await isComplete(ctx.client, who, new Date(then.getTime() - 1))).toBe(true);
-      expect(await isComplete(ctx.client, who, then)).toBe(false);
+      expect(await subjectsOfPond(ctx.client, NOON)).toEqual([]);
+      await ctx.client.query(
+        "INSERT INTO consent (account_id, kind, version, locale_shown) VALUES ($1, $2, '2099-01-1', 'fi')",
+        [again, kind],
+      );
+      expect((await subjectsOfPond(ctx.client, NOON)).map((s) => s.id)).toEqual([again]);
+      expect(await isComplete(ctx.client, not, NOON)).toBe(false);
     },
   );
 

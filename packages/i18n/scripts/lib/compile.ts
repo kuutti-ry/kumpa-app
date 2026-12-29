@@ -38,9 +38,11 @@ function keysModule(messages: Messages): string {
 }
 
 /**
- * legal.<kind>.* wordings each carry a consent_version; a consent row must
- * name it to count (#46, ADR-010). One kind, one version: two versions under
- * one kind would mean a person could accept a wording nobody can point at.
+ * A legal.<kind>.* wording a person consents to in the app carries a
+ * consent_version; a consent row must name it to count (#46, ADR-010). One
+ * kind, one version: two versions under one kind would mean a person could
+ * accept a wording nobody can point at. The terms and the privacy notice are
+ * agreed to as the website has them, and are not here (§26).
  */
 function consentModule(messages: Messages): string {
   const versions = new Map<string, Set<string>>();
@@ -95,7 +97,7 @@ function consentModule(messages: Messages): string {
     )
     .join("\n");
   return (
-    `${HEADER}/** The consent_version each legal.<kind>.* wording belongs to: what a consent row must name to count (#46). */\n` +
+    `${HEADER}/** The consent_version of each wording a person consents to in the app: what a consent row must name to count (#46). */\n` +
     `export const CONSENT_VERSIONS: Readonly<Record<string, string>> = {\n${versionLines}\n};\n\n` +
     `/** The languages each wording exists in; a consent names one of these as the language it was shown in. */\n` +
     `export const CONSENT_TEXT_LOCALES: Readonly<Record<string, readonly string[]>> = {\n${localeLines}\n};\n\n` +

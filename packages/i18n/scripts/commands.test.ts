@@ -75,12 +75,12 @@ describe("pnpm i18n:check", () => {
     disk.files.set(
       MESSAGES,
       SOURCE +
-        'legal.terms.title:\n  en: DRAFT Terms\n  fi: Ehdot\n  description: Terms\n  consent_version: "1"\n',
+        'legal.special_category.title:\n  en: DRAFT Terms\n  fi: Ehdot\n  description: Terms\n  consent_version: "1"\n',
     );
     const result = await run("check.ts", ["--", "--release"]);
     expect(result.code).toBe(1);
     expect(result.err).toEqual([
-      "✖ legal.terms.title: legal text is still a draft (1); a release needs the final wording",
+      "✖ legal.special_category.title: legal text is still a draft (1); a release needs the final wording",
     ]);
   });
 
@@ -104,10 +104,11 @@ describe("pnpm i18n:check", () => {
 });
 
 describe("pnpm check:legal-versions", () => {
-  // The site's /legal/versions.json as its build writes it for this app's
-  // versions and wordings (#208): the sensitive answers fingerprinted from
-  // this app's own wording, which the site carries as it is, in the language
-  // the site says counts (the English); `moved` replaces one kind's entry.
+  // The site's /legal/versions.json as its build writes it (#208): the
+  // sensitive answers at this app's version, fingerprinted from its own
+  // wording, which the site carries as it is, in the language the site says
+  // counts (the English), and the terms and the privacy notice at versions of
+  // the site's own (#911, ADR-010 §26); `moved` replaces one kind's entry.
   // The network is a stand-in.
   const DEPLOYED = "https://kumpa.fi/legal/versions.json";
   const hashOf = (kind: string) =>
@@ -117,7 +118,11 @@ describe("pnpm check:legal-versions", () => {
   const versions = (moved: Record<string, unknown> = {}) =>
     JSON.stringify({
       ...Object.fromEntries(
-        Object.entries(CONSENT_VERSIONS).map(([kind, version]) => [
+        Object.entries({
+          ...CONSENT_VERSIONS,
+          terms: "2099-01-1",
+          privacy: "2099-02-1",
+        }).map(([kind, version]) => [
           kind,
           {
             version,
@@ -141,7 +146,7 @@ describe("pnpm check:legal-versions", () => {
     vi.unstubAllGlobals();
   });
 
-  it("passes when the deployed site publishes every version the app carries, at the app's links", async () => {
+  it("passes when the deployed site has the app's version of the consent and a version of each of its own texts, at the app's links", async () => {
     const result = await run("check-legal-versions.ts");
     expect(result.code).toBe(0);
     expect(site).toHaveBeenCalledTimes(1);
@@ -159,11 +164,11 @@ describe("pnpm check:legal-versions", () => {
       async () =>
         new Response(
           versions({
-            privacy: {
+            special_category: {
               version: "2099-01-1",
               hash: "0123456789abcdef",
               language: "en",
-              url: "https://kumpa.fi/legal/privacy/#privacy-2099-01-1",
+              url: "https://kumpa.fi/legal/privacy/#special_category-2099-01-1",
             },
           }),
         ),
@@ -172,7 +177,7 @@ describe("pnpm check:legal-versions", () => {
     expect(result.code).toBe(1);
     expect(result.err).toEqual([
       expect.stringMatching(
-        `^✖ privacy: the app carries ${CONSENT_VERSIONS.privacy}, the site publishes 2099-01-1`,
+        `^✖ special_category: the app carries ${CONSENT_VERSIONS.special_category}, the site publishes 2099-01-1`,
       ),
       `✖ check:legal-versions: the app's consent versions are not the site's (${DEPLOYED})`,
     ]);
@@ -244,7 +249,7 @@ describe("pnpm check:legal-versions", () => {
       async () =>
         new Response(
           versions({
-            terms: {
+            special_category: {
               version: "x\n::stop-commands::y",
               hash: "0123456789abcdef",
               language: "en",
@@ -255,7 +260,9 @@ describe("pnpm check:legal-versions", () => {
     );
     const result = await run("check-legal-versions.ts", [], { GITHUB_ACTIONS: "true" });
     expect(result.code).toBe(1);
-    expect(result.err[0]).toMatch(/^::error::terms: the app carries .*%0A::stop-commands::y/);
+    expect(result.err[0]).toMatch(
+      /^::error::special_category: the app carries .*%0A::stop-commands::y/,
+    );
     expect(result.err.join("\n")).not.toMatch(/\n::stop-commands/);
   });
 });

@@ -20,7 +20,6 @@ import {
 import { useHapticTap } from "@/theme/haptics";
 import {
   agreedOnThisPhone,
-  agreementsOf,
   bindAgreements,
   dropAgreements,
   dropUnboundAgreements,
@@ -548,7 +547,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
               disabled: unconsented && !consentAgain,
               onPress: () => {
                 tap();
-                holdAgreements(agreementsOf(locale));
+                holdAgreements({ locale: consentLocale(locale) });
                 if (unconsented) {
                   void holdAnswers({
                     specialCategory: {

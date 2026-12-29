@@ -24,8 +24,17 @@ describe("messages.yaml schema", () => {
   });
 
   it("requires a consent version for legal wording", () => {
-    const unversioned = `legal.privacy:\n  en: Policy\n  description: d\n  fi: Seloste\n`;
+    const unversioned = `legal.special_category.title:\n  en: Sensitive\n  description: d\n  fi: Arkaluonteiset\n`;
     expect(() => parseMessages(unversioned)).toThrow(/needs a consent_version/);
+  });
+
+  // What a person agrees to of these is the website's text (#911, ADR-010 §26).
+  it.each(["terms", "privacy"])("refuses a consent version on the summary of the %s", (kind) => {
+    const summary = `legal.${kind}.summary:\n  en: In short\n  description: d\n  fi: Lyhyesti\n`;
+    expect(Object.keys(parseMessages(summary))).toEqual([`legal.${kind}.summary`]);
+    expect(() => parseMessages(`${summary}  consent_version: "2026-12-1"\n`)).toThrow(
+      `legal.${kind}.summary: the version is the website's, and the app names none`,
+    );
   });
 
   it("refuses binding text filed outside legal.*", () => {
@@ -54,8 +63,8 @@ describe("i18n:check", () => {
     }
   });
 
-  it("accepts versioned legal text in English and Finnish only", () => {
-    const terms = { en: "Terms", description: "d", fi: "Ehdot", consent_version: "1" };
+  it("accepts legal text in English and Finnish only", () => {
+    const terms = { en: "Terms", description: "d", fi: "Ehdot" };
     expect(checkMessages({ "legal.terms.title": terms }, { release: true }).errors).toEqual([]);
     const { fi: _fi, ...englishOnly } = terms;
     expect(checkMessages({ "legal.terms.title": englishOnly }, { release: true }).errors).toEqual([
@@ -257,7 +266,7 @@ describe("what the file itself may hold (#55)", () => {
   });
 
   it("refuses a consent_version that is not a plain version name", () => {
-    const legal = `legal.privacy.title:\n  en: Privacy\n  description: d\n  fi: Tietosuoja\n  consent_version: "draft\\n::add-mask::x"\n`;
+    const legal = `legal.special_category.title:\n  en: Privacy\n  description: d\n  fi: Tietosuoja\n  consent_version: "draft\\n::add-mask::x"\n`;
     expect(() => parseMessages(legal)).toThrow(/letters, digits, dots and dashes/);
   });
 });
@@ -265,7 +274,7 @@ describe("what the file itself may hold (#55)", () => {
 describe("the release gate, after the review of #74", () => {
   it("sees a draft marker however it is capitalised", () => {
     const messages = parseMessages(`
-legal.terms.summary:
+legal.special_category.summary:
   en: "Draft: the terms."
   description: The terms the person accepts by version.
   fi: "Luonnos: ehdot."
@@ -282,14 +291,12 @@ describe("i18n:check, after Copilot's second look at #74", () => {
     const messages = parseMessages(`
 legal.terms.summary:
   en: "The terms (draft)."
-  description: The terms the person accepts by version.
+  description: The terms in short.
   fi: "Ehdot, LUONNOS."
-  consent_version: "2026-10-1"
 legal.privacy.summary:
   en: "A draftsman's contract."
   description: A word that only contains the marker.
   fi: "Luonnoskirja ei ole luonnosteksti."
-  consent_version: "2026-10-1"
 `);
     const drafts = checkMessages(messages, { release: true }).errors.filter((e) =>
       e.includes("legal text is still a draft"),

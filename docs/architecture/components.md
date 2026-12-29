@@ -81,7 +81,7 @@ flowchart TB
 ```mermaid
 flowchart TB
   accTitle: Components, part 2: inside the API's one process
-  accDescr: One Node process serves HTTP and the chat's WebSocket on the same server. Only the serving process runs the nightly timer and polls SQS for mail feedback. Requests pass the app-wide middleware, then a guard, then a slice's route. The socket's upgrade passes the same middleware, then authenticates by its first frame and registers with the live hub. The slices, the hub and the jobs reach PostgreSQL through one pool. The chat's triggers notify on commit, and one pooled connection listens and hands each notification to the hub. Two dashed arrows show the proposed PostgreSQL locks for the right to serve and for the nightly batch.
+  accDescr: One Node process serves HTTP and the chat's WebSocket on the same server. Only the serving process runs the nightly timer, polls SQS for mail feedback and reads the versions of the legal texts from the website. Requests pass the app-wide middleware, then a guard, then a slice's route. The socket's upgrade passes the same middleware, then authenticates by its first frame and registers with the live hub. The slices, the hub and the jobs reach PostgreSQL through one pool. The chat's triggers notify on commit, and one pooled connection listens and hands each notification to the hub. Two dashed arrows show the proposed PostgreSQL locks for the right to serve and for the nightly batch.
   subgraph process["The API's one process"]
     c13["The server: serve() from @hono/node-server on PORT"]
     c14["Boot: error reporting, the bank's discovery, the pool, migrations, media, mail, push, the app and the jobs"]
@@ -95,6 +95,7 @@ flowchart TB
     c22["What the timer runs: the nightly jobs one after another (see The night's jobs)"]
     c23["lib/: configuration, logger, Sentry, S3, SSM, mail, SQS polling, push, limits, errors, the session check"]
     c24["The pool of database connections"]
+    c35["The legal texts' watch: the website's versions of the terms and the privacy notice, every five minutes"]
   end
   c25[("PostgreSQL: the tables, and the chat's triggers that notify on commit")]
   c13 -->|"loads configuration and starts mail feedback when serving"| c23
@@ -110,6 +111,8 @@ flowchart TB
   c13 -.->|"planned #741, cold or warm, hold the API lock before serving"| c25
   c13 -->|"starts the listener"| c20
   c13 -->|"arms"| c21
+  c13 -->|"starts when serving"| c35
+  c35 -->|"writes a version not seen before"| c24
   c21 -.->|"planned #741, try the nightly lock for this batch"| c25
   c21 -->|"runs"| c22
   c22 --> c24
@@ -120,7 +123,7 @@ flowchart TB
 
 ### Steps
 
-13. **The server.** `index.ts` loads the configuration through `lib/` (23), boots (14) and serves the app on `PORT` with `serve()` from `@hono/node-server`, whose own WebSocket upgrade runs over `ws` on the same server (ADR-031 §9). Every request goes to the app-wide middleware (15). On SIGTERM it tells every socket `restarting`, drains the requests in flight within ten seconds, then stops the mail poller and chat listener before closing the pool.
+13. **The server.** `index.ts` loads the configuration through `lib/` (23), boots (14) and serves the app on `PORT` with `serve()` from `@hono/node-server`, whose own WebSocket upgrade runs over `ws` on the same server (ADR-031 §9). Every request goes to the app-wide middleware (15). On SIGTERM it tells every socket `restarting`, drains the requests in flight within ten seconds, then stops the mail poller and chat listener before closing the pool. The legal texts' watch (35) stops with the signal, as the nightly timer does.
 
     Under the proposed recovery plan (#741), cold recovery keeps one host and waits for a replacement to boot in either zone. Warm recovery keeps one host in each zone. Both use the same election, with one API serving at a time. With `API_FAILOVER=on`, `failover.ts` tries a PostgreSQL advisory lock on a dedicated connection. The process starts the listener (20) and mail poller (23), arms the timer (21) and admits HTTP and WebSocket traffic only after holding the lock for at least five seconds and confirming the connection again. It checks every two seconds. Loss of that session or expiry of the five-second heartbeat deadline makes the active process close its sockets and exit.
 
@@ -138,6 +141,10 @@ flowchart TB
 23. **`lib/`**: horizontal code every slice uses and none owns. The configuration is validated with zod at start; on AWS its values come from SSM through the instance role. Also the logger, Sentry, the S3 client, mail, push out to Expo (`lib/push.ts`), the rate limits, the error envelope and the session check the guard and the socket share. When configured, the serving API uses `startMailFeedback` to poll the environment’s SQS queue independently of the nightly timer, even when sending is off. It stores each suppressed address hash through the pool before removing the message from SQS (ADR-084).
 24. **The pool**: `DB_POOL_MAX` connections, one of them held by the chat listener (20).
 25. **PostgreSQL**: the tables, and the chat's triggers, which send a notification when their transaction commits and none when it rolls back. Its notifications go to the listener (20).
+
+One more, numbered after part 4's since it came later:
+
+- 35. **The legal texts' watch** (`identity/legal-versions.ts`, #911, ADR-010 §26) reads `https://kumpa.fi/legal/versions.json` as the process starts to serve and every five minutes, and writes a version of the terms or the privacy notice it has not seen into `legal_text`, through the pool (24). The version written last is the one everybody is asked to agree to. When the website cannot be read it logs a warning, and the last versions stand. No request waits for it.
 
 ## Part 3: the slices, and which app holds which
 

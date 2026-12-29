@@ -1,4 +1,4 @@
-import { CONSENT_VERSIONS, type LegalTextKind, legalLinkPath, legalPageUrl } from "@kuutti/i18n";
+import { CONSENT_VERSIONS, legalLinkPath, legalPageUrl, legalSitePage } from "@kuutti/i18n";
 import { createApp } from "../app.ts";
 import { captureLogger, describe, expect, test, testConfig } from "../test/harness.ts";
 
@@ -27,19 +27,23 @@ describe("the legal texts' links", () => {
     },
   );
 
-  // What the phone opens is the API's path with the version's anchor; the
-  // browser adds that anchor to where the API sends it, which has to be the
-  // address the site publishes for the version (`pnpm check:legal-versions`).
-  test("each kind's link in the app lands on the site's text at its version", async ({ ctx }) => {
+  // What the phone opens is the API's path; the browser adds its anchor to
+  // where the API sends it, which has to be the address the site publishes
+  // (`pnpm check:legal-versions`).
+  test("the app's links land on the newest terms and notice in the reader's language, and on the sensitive answers at their version", async ({
+    ctx,
+  }) => {
     const app = await appWith(ctx);
-    const kinds: LegalTextKind[] = ["terms", "privacy", "special_category"];
-    expect(Object.keys(CONSENT_VERSIONS).sort()).toEqual([...kinds].sort());
-    for (const kind of kinds) {
-      const version = CONSENT_VERSIONS[kind] ?? "";
-      const link = new URL(legalLinkPath(kind, version), "https://api.test");
+    const version = CONSENT_VERSIONS.special_category ?? "";
+    for (const [path, site] of [
+      [legalLinkPath("terms", { locale: "en" }), `${legalSitePage("terms")}#en`],
+      [legalLinkPath("privacy", { locale: "sv" }), `${legalSitePage("privacy")}#sv`],
+      [legalLinkPath("special_category", { version }), legalPageUrl("special_category", version)],
+    ] as const) {
+      const link = new URL(path, "https://api.test");
       const res = await app.request(link.pathname);
       expect(res.status).toBe(302);
-      expect(`${res.headers.get("location")}${link.hash}`).toBe(legalPageUrl(kind, version));
+      expect(`${res.headers.get("location")}${link.hash}`).toBe(site);
     }
   });
 
