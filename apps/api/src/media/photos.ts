@@ -28,6 +28,7 @@ import * as repo from "./repo.ts";
 import { type MediaStore, objectKey, variantKeys, WEBP } from "./store.ts";
 import { photoTips } from "./tips.ts";
 import { signedPhotoUrl, URL_TTL_MS, type UrlSigner } from "./urls.ts";
+import type { SpeechChecker } from "./voice-check.ts";
 
 /** What the photo routes need beyond the database: injected, so tests hand in a memory store and a test key. */
 export type MediaDeps = {
@@ -44,6 +45,8 @@ export type MediaDeps = {
    * misnamed moderation parameter never lets one through unchecked.
    */
   deliverUnchecked?: boolean;
+  /** The voice answer's check (ADR-086); absent in a bare test app, where a person listens. */
+  speech?: SpeechChecker;
 };
 
 export type PhotoServiceDeps = MediaDeps & { db: Queryable; logger: Logger; now: () => Date };

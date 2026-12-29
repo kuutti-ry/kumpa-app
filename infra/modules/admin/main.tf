@@ -121,6 +121,9 @@ resource "aws_cloudfront_response_headers_policy" "admin" {
         # maintainer fills by hand and no workflow touches (ADR-052).
         "font-src 'self'",
         "img-src 'self' ${var.api_origin}",
+        # A voice answer a moderator listens to, on the photos' own signed
+        # URLs (ADR-086 §4).
+        "media-src ${var.api_origin}",
         "connect-src ${var.api_origin}",
         # No service worker: the panel registers none, and one that did could
         # hold the whole origin, its bank return included, past the next

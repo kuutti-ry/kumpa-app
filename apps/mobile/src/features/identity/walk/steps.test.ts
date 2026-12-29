@@ -17,7 +17,16 @@ import {
 const ABOUT = ["name", "gender", "height", "home", "education", "languages"] as const;
 const SEEK = ["seeks", "ages", "intent", "monogamy"] as const;
 const MORE = ["religion", "politics", "lifestyle", "kids", "work", "hobbies", "zodiac"] as const;
-const WHOLE: WalkStep[] = [...ABOUT, ...SEEK, "offer", ...MORE, "photos", "prompts", "bio"];
+const WHOLE: WalkStep[] = [
+  ...ABOUT,
+  ...SEEK,
+  "offer",
+  ...MORE,
+  "photos",
+  "prompts",
+  "voice",
+  "bio",
+];
 const SKIPPED: WalkStep[] = [...ABOUT, ...SEEK, "offer", "photos", "prompts"];
 const withLabel = (steps: WalkStep[]): WalkStep[] =>
   steps.flatMap((step) => (step === "gender" ? [step, "identityLabel" as const] : [step]));
@@ -74,6 +83,11 @@ describe("the walk's order (#863)", () => {
   it("goes back from an optional screen to what stands before it, though the offer was turned down since", () => {
     expect(stepBefore("politics", { gender: "man", skipped: true })).toBe("offer");
     expect(stepAfter("politics", { gender: "man", skipped: true })).toBe("photos");
+  });
+
+  it("goes from the voice answer to the terms where the offer was turned down since (ADR-086)", () => {
+    expect(stepAfter("voice", { gender: "man", skipped: true })).toBe("done");
+    expect(stepBefore("voice", { gender: "man", skipped: true })).toBe("prompts");
   });
 
   it("lets a person pass every screen but those a card is not shown without", () => {
@@ -160,7 +174,7 @@ describe("where a walk picks up again", () => {
 
   it("is at the offer with everything held and no screen this build knows", () => {
     expect(startOf(HELD)).toBe("offer");
-    expect(startOf({ ...HELD, step: "voice" })).toBe("offer");
+    expect(startOf({ ...HELD, step: "no-such-screen" })).toBe("offer");
   });
 
   it("sends nobody back for the consent, which the terms ask again", () => {
@@ -181,6 +195,8 @@ describe("where a walk picks up again", () => {
     ["prompts", 1, "photos"],
     ["bio", 0, "photos"],
     ["bio", 2, "bio"],
+    ["voice", 1, "photos"],
+    ["voice", 2, "voice"],
     ["prompts", 6, "prompts"],
     // The photos' own screen and those before it are where they stood, whatever is held.
     ["photos", 0, "photos"],
@@ -219,12 +235,12 @@ describe("the counter over a screen", () => {
     ...counted("seek", SEEK),
     ["offer", null],
     ...counted("more", MORE),
-    ...counted("words", ["photos", "prompts", "bio"]),
+    ...counted("words", ["photos", "prompts", "voice", "bio"]),
   ])("of %s counts it among the screens of its part", (step, counter) => {
     expect(counterOf(step, false)).toEqual(counter);
   });
 
-  it('leaves out the few words about oneself after "Not now", which passes them', () => {
+  it('leaves out the voice answer and the few words about oneself after "Not now", which passes them', () => {
     expect(counterOf("photos", true)).toEqual({ kind: "words", step: 1, total: 2 });
     expect(counterOf("prompts", true)).toEqual({ kind: "words", step: 2, total: 2 });
     // The parts before the offer count the same.

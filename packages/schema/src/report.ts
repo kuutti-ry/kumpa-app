@@ -2,6 +2,7 @@ import { z } from "zod";
 import { MESSAGE_BODY_CEILING, MESSAGE_SEQ_MAX, MessageKind } from "./chat.ts";
 import { PhotoId, PhotoState } from "./media.ts";
 import { Sanction, SanctionReason } from "./sanction.ts";
+import { VoiceId, VoiceQuestionKey, VoiceState } from "./voice.ts";
 
 // Reports and blocks (#84, ADR-030): a person blocks somebody whose card they
 // were shown, or reports them with a reason of #106's list, which blocks too.
@@ -42,6 +43,10 @@ export const ReportRequest = z
       description:
         "The one photo of the card the report is about (#476). Kept only for a photo of that person the reporter was shown; any other is left out, and the answer is the same.",
     }),
+    voiceId: VoiceId.optional().meta({
+      description:
+        "The voice answer of the card, when the report is about it (ADR-086). Kept only for the recording of that person the reporter was shown, and only where no photo is named; any other is left out, and the answer is the same.",
+    }),
   })
   .strict()
   .meta({ id: "ReportRequest" });
@@ -52,7 +57,11 @@ export type ReportRequest = z.infer<typeof ReportRequest>;
  * conversation names: the card's reason and note. The report freezes a copy
  * of the conversation for the moderators, blocks both ways and closes it.
  */
-export const ConversationReportRequest = ReportRequest.omit({ accountId: true, photoId: true })
+export const ConversationReportRequest = ReportRequest.omit({
+  accountId: true,
+  photoId: true,
+  voiceId: true,
+})
   .extend({
     seq: z.int().min(1).max(MESSAGE_SEQ_MAX).optional().meta({
       description:
@@ -222,9 +231,29 @@ export const ReportPointedPhoto = z
 export type ReportPointedPhoto = z.infer<typeof ReportPointedPhoto>;
 
 /**
+ * The voice answer a card's report points at (ADR-086), as the panel shows it:
+ * removed once its owner deleted or replaced it; otherwise its id, its question
+ * and its state for a take-down beside it. The sound itself is asked for on a
+ * press (`GET /admin/reports/{id}/voice`, an audit row about the report).
+ */
+export const ReportPointedVoice = z
+  .discriminatedUnion("removed", [
+    z.object({ removed: z.literal(true) }),
+    z.object({
+      removed: z.literal(false),
+      id: VoiceId,
+      question: VoiceQuestionKey,
+      state: VoiceState,
+    }),
+  ])
+  .meta({ id: "ReportPointedVoice" });
+export type ReportPointedVoice = z.infer<typeof ReportPointedVoice>;
+
+/**
  * One report opened (#312): the queue's item, the reporter's note, who
  * decided and with which sanction, the frozen copy of a conversation, the
- * photo the report points at (#476), and the sanctions that may close it.
+ * photo or the voice answer the report points at (#476, ADR-086), and the
+ * sanctions that may close it.
  * Answered after its audit row, never to a member of staff who is a party to
  * it (ADR-030 §6).
  */
@@ -240,6 +269,8 @@ export const ReportDetail = ReportListItem.extend({
   lineSeq: z.int().min(1).max(MESSAGE_SEQ_MAX).nullable().default(null),
   /** The card's photo the reporter pointed at; null when none, and always for a conversation's. */
   pointedPhoto: ReportPointedPhoto.nullable().default(null),
+  /** The card's voice answer the reporter pointed at; null when none, and always for a conversation's. */
+  pointedVoice: ReportPointedVoice.nullable().default(null),
   /** Newest first; empty once decided. */
   actable: z.array(ReportActable).max(100),
 }).meta({ id: "ReportDetail" });

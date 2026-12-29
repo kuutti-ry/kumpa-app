@@ -8,6 +8,7 @@ import { errorCode } from "../test/answers.ts";
 import { STOPPED_CLOCK as T } from "../test/global-setup.ts";
 import { captureLogger, describe, englishT, expect, test } from "../test/harness.ts";
 import { appAt, logged, peopleWhoFit } from "../test/queue.ts";
+import { voiceIn } from "../test/voice.ts";
 import { anchorColumns } from "./anchor.ts";
 
 // The anchored like (#463, ADR-077, features/matching/anchored-likes.feature):
@@ -383,6 +384,37 @@ describe("what the person liked reads", () => {
       expect(card.card.accountId).toBe(b.accountId);
       expect(card.likedYour).toBeUndefined();
     });
+  });
+
+  test("a like may name the voice answer, which its owner reads under a key of its own while it stands (ADR-086)", async ({
+    ctx,
+  }) => {
+    const [a, b] = await aAndB(ctx.client);
+    const app = await appAt(ctx.client);
+    const theirs = await voiceIn(ctx.client, b.accountId, "approved");
+    const queueDayId = await todayHolds(ctx.client, a, b);
+    // One that is not approved, or another person's, is no part of the card.
+    const mine = await voiceIn(ctx.client, a.accountId, "approved", { question: "my_dialect" });
+    expect((await decideBy(app, a, "like", { kind: "voice", voiceId: mine })).status).not.toBe(200);
+    expect((await decideBy(app, a, "like", { kind: "voice", voiceId: theirs })).status).toBe(200);
+    expect((await entryOf(ctx.client, queueDayId)).anchor).toEqual(["voice", theirs, null]);
+
+    const [c, d] = await aAndB(ctx.client);
+    const liked = await voiceIn(ctx.client, c.accountId, "approved", { question: "my_dialect" });
+    await likedYesterday(ctx.client, d, c, { kind: "voice", voiceId: liked as never });
+    await todayHolds(ctx.client, c, d, "liked_you");
+    const card = await firstCardOf(app, c);
+    // An app that is out reads likedYour and would fail on a kind it does not know (ADR-082).
+    expect(card.likedYour).toBeUndefined();
+    expect(card.likedYourVoice).toEqual({ kind: "voice", question: "my_dialect" });
+
+    await ctx.client.query("UPDATE voice_answer SET state = 'queued' WHERE id = $1", [liked]);
+    const later = await firstCardOf(app, c);
+    expect([later.reason, later.likedYour, later.likedYourVoice]).toEqual([
+      "liked_you",
+      undefined,
+      undefined,
+    ]);
   });
 
   test("a fish card says the part as a liked-you card does", async ({ ctx }) => {

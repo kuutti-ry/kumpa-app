@@ -56,6 +56,7 @@ test("staff screens keep their controls within a narrow page with enlarged text"
     ["/matching", "Matching"],
     ["/announcements", "Announcements"],
     [`/accounts/${person}`, "Account"],
+    ["/voices", "Voice answers"],
     ["/reports", "Reports"],
   ] as const) {
     await page.goto(path);

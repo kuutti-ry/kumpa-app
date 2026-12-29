@@ -7,6 +7,7 @@ import {
   PROFILE_FIELDS,
   PROMPT_KEYS,
   type SharedField,
+  type VoiceId,
 } from "@kuutti/schema";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -29,6 +30,7 @@ const anAnchor: fc.Arbitrary<LikeAnchor> = fc.oneof(
   fc.uuid().map((id) => ({ kind: "photo", photoId: id as PhotoId }) as const),
   fc.constantFrom(...PROMPT_KEYS).map((prompt) => ({ kind: "prompt", prompt }) as const),
   fc.constant({ kind: "bio" } as const),
+  fc.uuid().map((id) => ({ kind: "voice", voiceId: id as VoiceId }) as const),
   fc
     .record({
       field: fc.constantFrom(...SHARED_FIELDS),
@@ -60,12 +62,14 @@ const photo = (id: string): CardPhoto => ({
 
 const FIRST = "6f1c2d4e-0000-4000-8000-000000000001";
 const SECOND = "6f1c2d4e-0000-4000-8000-000000000002";
+const VOICE = "6f1c2d4e-0000-4000-8000-000000000003";
 
 const PARTS: CardParts = {
   photos: [photo(FIRST), photo(SECOND)],
   prompts: ["sunday"],
   bio: true,
   shared: { hobbies: ["yoga"], languages: ["fi"], university: [], guild: [] },
+  voice: { id: VOICE as VoiceId, question: "worst_joke", durationMs: 12_000 },
 };
 
 const row = ([anchor_kind, anchor_ref, anchor_field]: ReturnType<typeof anchorColumns>) => ({
@@ -141,6 +145,11 @@ describe("the part on a card", () => {
     ],
     ["the bio", { kind: "bio" }, { kind: "bio" }],
     [
+      "the voice answer",
+      { kind: "voice", voiceId: VOICE },
+      { kind: "voice", question: "worst_joke" },
+    ],
+    [
       "a shared item",
       { kind: "shared", field: "hobbies", option: "yoga" },
       { kind: "shared", field: "hobbies", option: "yoga" },
@@ -151,6 +160,7 @@ describe("the part on a card", () => {
 
   it.each([
     ["a photo not on the card", { kind: "photo", photoId: "6f1c2d4e-0000-4000-8000-000000000009" }],
+    ["a voice answer replaced since", { kind: "voice", voiceId: SECOND }],
     ["a prompt not answered", { kind: "prompt", prompt: "proud_of" }],
     ["an option not shared", { kind: "shared", field: "hobbies", option: "chess" }],
     ["a shared option of another field", { kind: "shared", field: "languages", option: "yoga" }],
@@ -160,6 +170,11 @@ describe("the part on a card", () => {
 
   it("is no bio on a card without one", () => {
     expect(partOn({ ...PARTS, bio: false }, { kind: "bio" })).toBeNull();
+  });
+
+  it("is no voice answer on a card without one", () => {
+    const anchor = { kind: "voice", voiceId: VOICE as VoiceId } as const;
+    expect(partOn({ ...PARTS, voice: null }, anchor)).toBeNull();
   });
 
   it("is nothing with no card or no anchor", () => {
@@ -182,8 +197,9 @@ describe("the part in the export's words", () => {
       "Liked their answer to: My ideal Sunday",
       "Liked their bio",
       "Liked what you share: Yoga",
+      "Liked their voice answer",
     ],
-  ] as const)("in %s", (locale, ofPhoto, ofPrompt, ofBio, ofShared) => {
+  ] as const)("in %s", (locale, ofPhoto, ofPrompt, ofBio, ofShared, ofVoice) => {
     const say = (anchor: LikeAnchor) => exportedAnchor(t[locale], anchor);
     expect(say({ kind: "photo", photoId: FIRST as PhotoId })).toEqual({
       kind: "photo",
@@ -209,9 +225,15 @@ describe("the part in the export's words", () => {
       shared: { field: "hobbies", option: "yoga" },
       inWords: ofShared,
     });
+    expect(say({ kind: "voice", voiceId: VOICE as VoiceId })).toEqual({
+      kind: "voice",
+      prompt: null,
+      shared: null,
+      inWords: ofVoice,
+    });
   });
 
-  it("says every kind in each language, never a photo's id", () => {
+  it("says every kind in each language, never a photo's id or a recording's", () => {
     fc.assert(
       fc.property(
         fc.constantFrom<"en" | "fi" | "sv">("en", "fi", "sv"),
@@ -223,6 +245,7 @@ describe("the part in the export's words", () => {
           // Every placeholder filled, and no key left for want of a text.
           expect(said.inWords).not.toMatch(/[{}]|profile\.|account\./);
           if (anchor.kind === "photo") expect(JSON.stringify(said)).not.toContain(anchor.photoId);
+          if (anchor.kind === "voice") expect(JSON.stringify(said)).not.toContain(anchor.voiceId);
         },
       ),
     );

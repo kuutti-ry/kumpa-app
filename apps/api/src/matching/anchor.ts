@@ -2,16 +2,19 @@ import type { Queryable } from "@kuutti/db";
 import type { PlainMessageKey, TFunction } from "@kuutti/i18n";
 import {
   type CardPhoto,
+  type CardVoice,
   type ExportedAnchor,
   type GuildOption,
   guildName,
   type LikeAnchor,
   type LikeAnchorKind,
   type LikedPart,
+  type LikedVoice,
   type PhotoId,
   type ProfileCard,
   type PromptKey,
   type SharedField,
+  type VoiceId,
 } from "@kuutti/schema";
 
 // The anchored like (#463, ADR-077): the part of a card a like names, kept as a
@@ -23,13 +26,15 @@ import {
 /**
  * What of a card a like may name, as the card the queue builds for this viewer
  * would show it now (`cardParts` in the profile slice): the approved photos, the
- * answered prompts, whether it has a bio, and its "you too" items.
+ * answered prompts, whether it has a bio, its "you too" items and its voice
+ * answer (ADR-086).
  */
 export type CardParts = {
   photos: readonly CardPhoto[];
   prompts: readonly PromptKey[];
   bio: boolean;
   shared: ProfileCard["shared"];
+  voice: CardVoice | null;
 };
 
 /** The card's parts as `viewer` would see `subject`'s now, read in the caller's transaction, or null where `subject` has no card: the profile slice's `cardParts`, handed in by app.ts. */
@@ -60,6 +65,8 @@ export function anchorColumns(
       return ["bio", null, null];
     case "shared":
       return ["shared", anchor.option, anchor.field];
+    case "voice":
+      return ["voice", anchor.voiceId, null];
   }
 }
 
@@ -80,6 +87,8 @@ export function anchorOf(row: AnchorRow): LikeAnchor | null {
         field: row.anchor_field as SharedField,
         option: row.anchor_ref as string,
       };
+    case "voice":
+      return { kind: "voice", voiceId: row.anchor_ref as VoiceId };
   }
 }
 
@@ -93,9 +102,13 @@ export function sameAnchor(a: LikeAnchor | null, b: LikeAnchor | null): boolean 
 /**
  * The part an anchor names on these parts of a card, as it stands, or null where
  * the card has no such part: a photo gone or hidden, a prompt no longer answered,
- * a bio cleared, or a "you too" item no longer both people's.
+ * a bio cleared, a "you too" item no longer both people's, or a voice answer
+ * removed or recorded again.
  */
-export function partOn(parts: CardParts | null, anchor: LikeAnchor | null): LikedPart | null {
+export function partOn(
+  parts: CardParts | null,
+  anchor: LikeAnchor | null,
+): LikedPart | LikedVoice | null {
   if (!parts || !anchor) return null;
   switch (anchor.kind) {
     case "photo": {
@@ -111,6 +124,10 @@ export function partOn(parts: CardParts | null, anchor: LikeAnchor | null): Like
     case "shared":
       return parts.shared[anchor.field].includes(anchor.option)
         ? { kind: "shared", field: anchor.field, option: anchor.option }
+        : null;
+    case "voice":
+      return parts.voice?.id === anchor.voiceId
+        ? { kind: "voice", question: parts.voice.question }
         : null;
   }
 }
@@ -154,5 +171,12 @@ export function exportedAnchor(t: TFunction, anchor: LikeAnchor): ExportedAnchor
         inWords: t("account.export.anchor.shared", { option }),
       };
     }
+    case "voice":
+      return {
+        kind: "voice",
+        prompt: null,
+        shared: null,
+        inWords: t("account.export.anchor.voice"),
+      };
   }
 }

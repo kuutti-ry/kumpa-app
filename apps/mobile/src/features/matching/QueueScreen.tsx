@@ -1,5 +1,5 @@
 import type { PlainMessageKey } from "@kuutti/i18n";
-import type { LikeAnchor, LikedPart, QueueChoice, QueueReason } from "@kuutti/schema";
+import type { LikeAnchor, LikedPart, LikedVoice, QueueChoice, QueueReason } from "@kuutti/schema";
 import { useFocusEffect, useRouter } from "expo-router";
 import Star from "lucide-react-native/icons/star";
 import Undo2 from "lucide-react-native/icons/undo-2";
@@ -162,6 +162,8 @@ export function QueueScreen({ star }: { star?: string }) {
   const pick = (place: string, anchor: LikeAnchor | null) =>
     setPicks(({ [place]: _, ...others }) => (anchor ? { ...others, [place]: anchor } : others));
   const picked = current ? (picks[placeOf(current)] ?? null) : null;
+  // The voice answer comes under a key of its own (ADR-086), for the apps built before it.
+  const likedYour = current?.entry.likedYour ?? current?.entry.likedYourVoice;
   const choose = (card: QueueCard, decision: QueueChoice) => {
     tap();
     if (decision === "like" || decision === "fish") setLiked(card);
@@ -323,8 +325,8 @@ export function QueueScreen({ star }: { star?: string }) {
                       : t(REASON[current.entry.reason as Exclude<QueueReason, "relaxed">])}
                   </Text>
                 </View>
-                {ANSWERS_A_LIKE.has(current.entry.reason) && current.entry.likedYour && (
-                  <LikedYour part={current.entry.likedYour} />
+                {ANSWERS_A_LIKE.has(current.entry.reason) && likedYour && (
+                  <LikedYour part={likedYour} />
                 )}
                 {(current.entry.notAnswered ?? []).map((field) => (
                   <Text key={field} variant="muted">
@@ -466,7 +468,7 @@ const SAID = "border-2 border-solid border-stroke bg-card";
  * under the card's reason: in words, and a photo with a small copy of the
  * reader's own, heard as one line, the words alone.
  */
-function LikedYour({ part }: { part: LikedPart }) {
+function LikedYour({ part }: { part: LikedPart | LikedVoice }) {
   const { t } = useT();
   const words = partWords(t, "queue.likedYour", part);
   return (

@@ -126,10 +126,10 @@ flowchart TB
 
     The warm spare keeps polling for the lock in `on` mode. During preparation (`standby`), a host checks the database without competing. Both return 503 even for public `GET /health` while inactive. Docker's loopback `HEAD /health` probe can report liveness and a recent database poll on either. Only a successful `GET /health` lets the host claim the Elastic IP. The existing Dokploy process (`off`) starts without an election. The environment's `api-mode` parameter blocks a legacy restart once set to `on` and blocks a replacement starting in serving mode after rollback to `standby`.
 
-14. **Boot** (`boot.ts`) turns error reporting on where a DSN is configured, reads the bank's discovery document through the kit, opens the pool, runs the migrations under their advisory lock, builds media (S3 and the photo check), makes the live hub, builds mail and push, builds the app, and lists the nightly jobs. A deployed box with half a bank configuration fails here rather than serving a login that answers 503.
+14. **Boot** (`boot.ts`) turns error reporting on where a DSN is configured, reads the bank's discovery document through the kit, opens the pool, runs the migrations under their advisory lock, builds media (S3, the photo check and the voice check), makes the live hub, builds mail and push, builds the app, and lists the nightly jobs. A deployed box with half a bank configuration fails here rather than serving a login that answers 503.
 15. **The app-wide middleware**, in order: the request id, the request's language, the request log, secure headers, `X-Robots-Tag: noindex`, the CORS allowlist, the body cap (the two photo uploads have their own 10 MB cap on their routes), and the limiter keyed by the client address (ADR-026). A request goes on to a guard (16), or straight to its route when the route answers without a session (the health probe, the sign-in's own routes, the public counter); the socket's upgrade goes to the socket (18).
 16. **The guards.** One session guard for every route that reads a person's data (rule 6), and three staff guards: any member of staff (moderator or admin), moderators and admins, and admins alone. Each hands the request it admits to one limiter keyed by the person, and the address gets its count back. The routes that answer without a session are listed in `PUBLIC_ROUTES`; a test checks that no other route lacks a guard. The counter is the one of them that takes a session when one is offered, through the same guard, for the bar of the caller's own pond (ADR-013 §18).
-17. **The routes** of the nine slices (part 3) and the health probe. They reach PostgreSQL through the pool (24), and the outside services (S3, Rekognition, SES, Telia, Expo's push) through what boot handed them. Where two slices must not import each other, `app.ts` hands one slice's function to the other as a callback (part 4).
+17. **The routes** of the nine slices (part 3) and the health probe. They reach PostgreSQL through the pool (24), and the outside services (S3, Rekognition, Transcribe, SES, Telia, Expo's push) through what boot handed them. Where two slices must not import each other, `app.ts` hands one slice's function to the other as a callback (part 4).
 18. **The chat's socket**, `GET /ws`. The upgrade passes the app-wide middleware (15), so the address's limiter counts it, but no guard: the token comes in the first frame and is checked by the session guard's own code. A browser's Origin must be the API's own host or on the allowlist. A frame is at most 256 KiB, bounded before it is read. The socket only tells; writing stays on the HTTP routes. The socket registers with the hub (19). The Chat view has the steps.
 19. **The live hub** (`chat/live.ts`, `chat/presence.ts`): which accounts have a socket open, in the process's memory and never in a table, and the frames each person may see, read through that person's own participant row. It reads PostgreSQL through the pool (24).
 20. **The chat listener** (`chat/listen.ts`) holds one connection of the pool for `LISTEN kuutti_chat`. The triggers of `0001_baseline_sql.sql` notify on that channel when a transaction commits, with ids and numbers only (25). The listener hands each notification to the hub, one at a time, in the order Postgres delivers them (19).
@@ -147,7 +147,7 @@ Code inside each app is organised by slice, never by layer (`.claude/rules/layou
 |---|---|---|---|---|---|
 | identity | yes | yes | yes: staff sign-in | yes | heavy, thin, auth only |
 | profile | yes | yes | no directory | no | medium, heavy, none |
-| media | yes | yes | yes: the photo queue | yes | heavy, medium, queue |
+| media | yes | yes | yes: the photo and voice queues | yes | heavy, medium, queue |
 | pond | yes | yes | yes: the switch that opens matching | yes | medium, thin, switch |
 | matching | yes | yes | no directory | yes | heavy, heavy, none |
 | chat | yes | yes | no directory | yes | heavy, heavy, none |
@@ -159,11 +159,11 @@ Besides the slices, the API has `health/`, `jobs/` (the nightly timer, and what 
 
 1. **identity**: the bank login, accounts, sessions, re-registration, taking a break, staff sessions. In all three apps; specs in `features/identity`.
 2. **profile**: onboarding, profile fields and prompts, completeness. API and phone app.
-3. **media**: the photo pipeline, signed URLs, the automatic check and the human queue. In all three apps (the admin panel's photo queue); spec in `features/media`.
+3. **media**: the photo pipeline, the voice answer, signed URLs, the automatic checks and the human queues. In all three apps (the admin panel's photo queue and its voice answers); specs in `features/media`.
 4. **pond**: the one pond, a person's home (ADR-061), the pond counter, and the switch that opens matching. In all three apps (the admin panel's Matching screen); specs in `features/pond`.
 5. **matching**: the queue and its day's log, deal-breakers, likes, the fish, the match. API and phone app; specs in `features/matching`.
 6. **chat**: conversations, messages, the socket, contacts shared, the archive. API and phone app; specs in `features/chat`.
-7. **safety**: reports, blocks, sanctions, the audit log, the automatic shadow bans, velocity. In all three apps; the admin panel's screens are in this slice, but for the staff sign-in, the photo queue, the Matching switch and the announcements. Specs in `features/safety`.
+7. **safety**: reports, blocks, sanctions, the audit log, the automatic shadow bans, velocity. In all three apps; the admin panel's screens are in this slice, but for the staff sign-in, the photo queue, the voice answers, the Matching switch and the announcements. Specs in `features/safety`.
 8. **rewards**: invitations and the reward ledger. API and phone app.
 9. **notifications**: the notification choices, the notices in the app and the push (#102, ADR-055): whom to tell of a message or a match, and the devices' tokens; and the announcements to everybody (#573, ADR-068), sanction e-mails and the optional reminder after inactivity (#196, ADR-084). In all three apps (the admin panel's Announcements screen); specs in `features/notifications`.
 

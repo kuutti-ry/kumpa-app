@@ -23,9 +23,13 @@ import { pruneQueueDays } from "./matching/index.ts";
 import {
   createMediaDeps,
   prunePhotoAccess,
+  pruneVoiceAccess,
+  queueAllSpeech,
   rejectUnreviewedPhotos,
+  rejectUnreviewedVoices,
   sweepOrphanedObjects,
   sweepPendingPhotos,
+  sweepPendingVoices,
 } from "./media/index.ts";
 import { createPush, mailInactive, type Push, unsubscribeBase } from "./notifications/index.ts";
 import {
@@ -237,6 +241,8 @@ export async function boot({
     // A photo nobody decided in photo_queue_reject_days is rejected as not reviewed (#376),
     // wherever there is a queue, Rekognition or none.
     { name: "reject-unreviewed-photos", run: () => rejectUnreviewedPhotos({ db: pool, now }) },
+    // A voice answer nobody listened to in as many days, the same (ADR-086 §4).
+    { name: "reject-unreviewed-voices", run: () => rejectUnreviewedVoices({ db: pool, now }) },
     // The photo check's notes keep twelve months (#253).
     {
       name: "prune-photo-check-notes",
@@ -246,6 +252,11 @@ export async function boot({
     {
       name: "prune-photo-access",
       run: async () => ({ pruned: await prunePhotoAccess(pool, now()) }),
+    },
+    // And the log of links to voice answers (ADR-086 §5).
+    {
+      name: "prune-voice-access",
+      run: async () => ({ pruned: await pruneVoiceAccess(pool, now()) }),
     },
     // Reports keep twelve months from filing, whoever was erased meanwhile (#84, ADR-030 §8),
     // and the photos of erased senders their copies held go with them (#351).
@@ -281,8 +292,16 @@ export async function boot({
       run: () => sweepPendingPhotos({ db: pool, logger, now, moderator, store: mediaDeps.store }),
     });
   }
-  // Last, the objects under media/ a day old or more that no photo row names (#636,
-  // ADR-007): what a failed delete or a crash between an upload's puts and its row left.
+  // Voice answers whose check a restart cut short (ADR-086 §3).
+  if (mediaDeps) {
+    const speech = mediaDeps.speech ?? queueAllSpeech();
+    jobs.push({
+      name: "check-pending-voices",
+      run: () => sweepPendingVoices({ db: pool, logger, now, speech, store: mediaDeps.store }),
+    });
+  }
+  // Last, the objects under media/ a day old or more that no photo and no voice answer names
+  // (#636, ADR-007): what a failed delete or a crash between an upload's puts and its row left.
   if (mediaDeps) {
     jobs.push({
       name: "sweep-orphaned-objects",

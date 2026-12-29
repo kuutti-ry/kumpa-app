@@ -241,8 +241,10 @@ describe("boot", () => {
       "invitation-count",
       "prune-queue-days",
       "reject-unreviewed-photos",
+      "reject-unreviewed-voices",
       "prune-photo-check-notes",
       "prune-photo-access",
+      "prune-voice-access",
       "prune-reports",
       "prune-audit-log",
       "archive-silent-conversations",
@@ -261,17 +263,20 @@ describe("boot", () => {
       S3_FORCE_PATH_STYLE: "true",
     });
     expect(line(lines, "media")).toMatchObject({ mode: "presigned", moderation: "queue" });
-    // The look, and last the sweep of the objects no row names (#636), both only with a store.
-    expect(jobs.map((j) => j.name).slice(-2)).toEqual([
+    // The looks at photos and voice answers, and last the sweep of the objects no row names (#636), both only with a store.
+    expect(jobs.map((j) => j.name).slice(-3)).toEqual([
       "moderate-pending-photos",
+      "check-pending-voices",
       "sweep-orphaned-objects",
     ]);
-    expect(jobs).toHaveLength(14);
+    expect(jobs).toHaveLength(17);
     // Nothing is pending in this database: the look finds nothing and asks the store nothing.
     // The sweep is not run here: the stand-in's bucket is shared with the developer's own
     // stack, whose rows are in another database, so it would take their photos for orphans.
-    const look = jobs.at(-2);
+    const look = jobs.at(-3);
     expect(await look?.run()).toEqual({ rechecked: 0, failed: 0 });
+    const listen = jobs.find((j) => j.name === "check-pending-voices");
+    expect(await listen?.run()).toEqual({ approved: 0, queued: 0 });
     // The reports' prune is handed the store, for the objects of the photos it lets go (#351).
     const prune = jobs.find((j) => j.name === "prune-reports");
     expect(await prune?.run()).toEqual({ pruned: 0, photos: 0, objects: 0 });

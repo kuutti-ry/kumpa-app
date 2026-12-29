@@ -280,6 +280,122 @@ jest.mock("expo-file-system", () => {
   Directory.pickDirectoryAsync = jest.fn(async () => new Directory("content://picked"));
   return { Directory, File, Paths: { cache: new Directory("file:///cache") }, __files: files };
 });
+// The microphone and the players of the voice answer (ADR-086) are native. The
+// phone lets the app record, and the microphone gives nothing by itself: a test
+// says what it hears with `__audio.hear(samples)`, a piece at a time, and moves
+// a player with `__audio.last().tell({ currentTime })`, as the module's events
+// do. `mic.stream` is null where a platform has none, as the web target. A call
+// to a player or a stream that its screen has released throws, as in the
+// module.
+jest.mock("expo-audio", () => {
+  const { useEffect, useMemo, useState } = require("react");
+  // `opening` holds a start back, `refused` is the error the next one fails with.
+  const mic = {
+    stream: undefined,
+    on: false,
+    onBuffer: null,
+    rate: 16000,
+    opening: null,
+    refused: null,
+  };
+  const players = [];
+  const released = () => {
+    throw new Error("the shared object was already released");
+  };
+  // As the library's: a stop before the start has finished does nothing, and
+  // neither does the release, after which every call throws.
+  class AudioStream {
+    constructor() {
+      mic.stream = this;
+    }
+    addListener = (_event, onBuffer) => {
+      mic.onBuffer = onBuffer;
+      return { remove: () => undefined };
+    };
+    start = jest.fn(async () => {
+      await mic.opening;
+      const { refused } = mic;
+      mic.refused = null;
+      if (refused) throw refused;
+      mic.on = true;
+    });
+    stop = jest.fn(() => {
+      mic.on = false;
+    });
+    release = jest.fn(() => {
+      this.stop.mockImplementation(released);
+    });
+  }
+  const newPlayer = () => {
+    const listeners = new Set();
+    const player = {
+      status: {
+        currentTime: 0,
+        playing: false,
+        isBuffering: false,
+        didJustFinish: false,
+        error: null,
+      },
+      replace: jest.fn(),
+      play: jest.fn(() => player.tell({ playing: true })),
+      pause: jest.fn(() => player.tell({ playing: false })),
+      seekTo: jest.fn(async (seconds) =>
+        player.tell({ currentTime: seconds, didJustFinish: false }),
+      ),
+      tell: (patch) => {
+        player.status = { ...player.status, ...patch };
+        for (const listener of listeners) listener(player.status);
+      },
+      listeners,
+      release: () => {
+        for (const name of ["replace", "play", "pause", "seekTo"]) {
+          player[name].mockImplementation(released);
+        }
+      },
+    };
+    players.push(player);
+    return player;
+  };
+  const audio = {
+    mic,
+    players,
+    last: () => players.at(-1),
+    hear: (samples, sampleRate = mic.rate, channels = 1) =>
+      mic.on &&
+      mic.onBuffer?.({ data: Int16Array.from(samples).buffer, sampleRate, channels, timestamp: 0 }),
+    reset: () => {
+      mic.stream = undefined;
+      mic.on = false;
+      mic.rate = 16000;
+      mic.opening = null;
+      mic.refused = null;
+      players.length = 0;
+    },
+  };
+  return {
+    __audio: audio,
+    requestRecordingPermissionsAsync: jest.fn(async () => ({ granted: true })),
+    setAudioModeAsync: jest.fn(async () => undefined),
+    AudioModule: {
+      get AudioStream() {
+        return mic.stream === null ? undefined : AudioStream;
+      },
+    },
+    useAudioPlayer: () => {
+      const player = useMemo(newPlayer, []);
+      useEffect(() => player.release, [player]);
+      return player;
+    },
+    useAudioPlayerStatus: (player) => {
+      const [status, setStatus] = useState(player.status);
+      useEffect(() => {
+        player.listeners.add(setStatus);
+        return () => void player.listeners.delete(setStatus);
+      }, [player]);
+      return status;
+    },
+  };
+});
 // The phone's photo picker and the image manipulator are native (#48). The
 // picker cancels unless a test says otherwise; the manipulator "resizes" by
 // returning the requested size and a new uri, so a test can see the picture

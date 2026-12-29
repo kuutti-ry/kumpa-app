@@ -18,3 +18,13 @@ export { PhotoZoomScreen } from "./PhotoZoomScreen";
 export { PickedPhotos } from "./PickedPhotos";
 export { dropPhotoCopy, type PickedPhoto, pickPrepared } from "./pick";
 export { UPLOAD_REFUSALS } from "./uploadRefusals";
+export { fetchVoice, removeVoice, saveVoice } from "./voice/client";
+export {
+  forgetRecording,
+  forgetRecordings,
+  type RecordedAnswer,
+  type Recording,
+  recordingToday,
+} from "./voice/files";
+export { VoicePlayer } from "./voice/VoicePlayer";
+export { VoiceRecorder } from "./voice/VoiceRecorder";

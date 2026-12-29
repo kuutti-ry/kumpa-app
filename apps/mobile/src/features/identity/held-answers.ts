@@ -13,18 +13,21 @@ import {
   type ProfileFields,
   PromptAnswer,
   universityOfGuild,
+  VOICE_MAX_SECONDS,
+  VoiceQuestionKey,
 } from "@kuutti/schema";
 import { Directory, File, Paths } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
+import { forgetRecordings, type RecordedAnswer, recordingToday } from "@/features/media";
 
 /**
  * Everything a newcomer answers before there is an account (#863, ADR-010
  * §23; the four answers of #681 before it): the name, the gender, whom one
  * seeks with the consent for sensitive answers, the ages, the home's postal
  * code with what the card shows of it, every answer of the profile with what
- * of it the card leaves out, the photos with their captions, the questions and
- * the words about oneself. It all stays on this phone until the bank login
+ * of it the card leaves out, the photos with their captions, the questions,
+ * the one answered aloud (ADR-086) and the words about oneself. It all stays on this phone until the bank login
  * saves it, and nothing of it leaves the phone before: no route, no log line,
  * no Sentry report. The answers are kept as the lock is, in this phone's
  * keychain or keystore only, readable while it is unlocked, never on another
@@ -35,7 +38,8 @@ import { Platform } from "react-native";
  * folder of the app's own cache, which no backup takes and no other app
  * reads, already resized and without their EXIF (rules/mobile.md Images);
  * the phone may clear its cache when it runs out of room, and a photo that is
- * gone is asked again. All of it goes at the save, at a refusal that lasts,
+ * gone is asked again. The recording lies the same way in a folder beside
+ * theirs (`media/voice/files.ts`). All of it goes at the save, at a refusal that lasts,
  * on starting over and when the phone is turned to the test environment or
  * back (ADR-081 §4); thirty days after the last answer it can no longer be
  * read, and the next read removes it (the maintainer, 26/12/2026: "say for 30
@@ -73,6 +77,8 @@ export type HeldAnswers = {
   prompts?: PromptAnswer[];
   /** The photos, in the card's order: files in the app's own folder. */
   photos?: HeldPhoto[];
+  /** The question answered aloud: a file in the app's own folder. */
+  voice?: RecordedAnswer;
   /** The screen the walk stands on, so that it goes on from there; the terms once it was walked to its end. */
   step?: string;
   /** The offer to tell more was answered "Not now": what can wait is passed. */
@@ -219,6 +225,17 @@ function parsePhotos(stored: unknown): HeldPhoto[] {
   return photos;
 }
 
+/** The recording with its question, where the phone still has the file; neither is anything alone. */
+function parseVoice(stored: unknown): RecordedAnswer | undefined {
+  if (!stored || typeof stored !== "object") return undefined;
+  const { uri, question, durationMs } = stored as Record<string, unknown>;
+  const asked = VoiceQuestionKey.safeParse(question);
+  if (!asked.success || typeof uri !== "string" || typeof durationMs !== "number") return undefined;
+  if (!(durationMs > 0 && durationMs <= VOICE_MAX_SECONDS * 1000)) return undefined;
+  const here = recordingToday(uri);
+  return here === null ? undefined : { uri: here, question: asked.data, durationMs };
+}
+
 /**
  * Where a held photo's file lies today, or null when the phone no longer has
  * it or it is no file this app wrote. It is found by its name in the app's
@@ -293,6 +310,8 @@ function parse(raw: string): HeldAnswers | null {
   if (prompts.length > 0) answers.prompts = prompts;
   const photos = parsePhotos(stored.photos);
   if (photos.length > 0) answers.photos = photos;
+  const voice = parseVoice(stored.voice);
+  if (voice !== undefined) answers.voice = voice;
   const step = text(stored.step, 40);
   if (step) answers.step = step;
   if (stored.passed === true) answers.passed = true;
@@ -392,9 +411,11 @@ export async function holdAnswers(
     // Not kept: what the store still holds is older than what the screen
     // shows, and could be what a bank attempt binds. Nothing is held then;
     // the screen goes on from what it shows, and onboarding asks the rest.
-    // The photos' files went with what was held, so the screen lists none.
+    // The photos' files and the recording's went with what was held, so the
+    // screen shows none.
     await clear();
     delete next.photos;
+    delete next.voice;
   }
   return removals === before ? { ...next, specialCategory: consentAtHand() } : null;
 }
@@ -525,8 +546,9 @@ export function consentHeld(): boolean {
  * Right after the exchange: the answers bound to this attempt, for the save,
  * or null. They are removed from the store either way, since the phone now
  * has an account signed in, and answers bound to another attempt are nobody's
- * of it. The photos of this attempt's answers stay as files until they are
- * uploaded (`forgetPhoto`); anybody else's go here.
+ * of it. The photos of this attempt's answers, and its recording, stay as files
+ * until they are uploaded (`forgetPhoto`, `forgetRecording`); anybody else's go
+ * here.
  */
 export async function takeHeldAnswers(
   attempt: string,
@@ -544,7 +566,7 @@ export async function takeHeldAnswers(
   return given === undefined ? answers : { ...answers, specialCategory: given };
 }
 
-/** Removes the answers, the photos and the consent: a refusal that lasts, starting over, or a turn to the test environment or back. */
+/** Removes the answers, the photos, the recording and the consent: a refusal that lasts, starting over, or a turn to the test environment or back. */
 export async function dropHeldAnswers(): Promise<void> {
   removals += 1;
   await clear();
@@ -553,10 +575,11 @@ export async function dropHeldAnswers(): Promise<void> {
 /** The removal itself, also of answers thirty days old or not kept: no change under way ends for it. */
 async function clear(): Promise<void> {
   forgetPhotos();
+  forgetRecordings();
   await clearStore();
 }
 
-/** What the keychain holds and the consent, the photos' files left alone: those of an attempt that became an account wait for their upload. */
+/** What the keychain holds and the consent, the files left alone: those of an attempt that became an account wait for their upload. */
 async function clearStore(): Promise<void> {
   consent = null;
   try {

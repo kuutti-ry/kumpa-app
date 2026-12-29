@@ -46,6 +46,29 @@ export {
   wasShown,
 } from "./repo.ts";
 export { photoBodyLimit, photoRoutes, UPLOAD_ROUTE } from "./routes.ts";
-export { type MediaStore, memoryMediaStore, objectKey } from "./store.ts";
+export { type MediaStore, memoryMediaStore, objectKey, voiceObjectKey } from "./store.ts";
 export { cloudFrontSigner, signedPhotoUrl } from "./urls.ts";
+export {
+  deleteErasedVoice,
+  eraseVoiceOfAccount,
+  exportVoice,
+  signedVoiceUrl,
+} from "./voice.ts";
+export { voiceAdminRoutes } from "./voice-admin-routes.ts";
+export {
+  createVoiceChecks,
+  queueAllSpeech,
+  rejectUnreviewedVoices,
+  type SpeechChecker,
+  sweepPendingVoices,
+  type VoiceChecks,
+} from "./voice-check.ts";
+export {
+  findAccountVoiceForStaff,
+  findCardVoice,
+  holdShownVoice,
+  pruneVoiceAccess,
+  voiceQueueSummary,
+} from "./voice-repo.ts";
+export { voiceRoutes } from "./voice-routes.ts";
 export { createMediaDeps } from "./wiring.ts";

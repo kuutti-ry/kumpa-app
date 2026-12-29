@@ -20,7 +20,8 @@ locals {
   name        = "${var.project}-${var.environment}"
   account_id  = data.aws_caller_identity.current.account_id
   bucket_name = "${var.project}-media-${var.environment}-${local.account_id}"
-  # The API writes media/<sha256 of the full variant>/<variant>.webp (apps/api/src/media/store.ts).
+  # The API writes media/<sha256 of the full variant>/<variant>.webp, and a voice answer
+  # at media/<content address>/voice.wav (ADR-086 §2; apps/api/src/media/store.ts).
   media_prefix = "media/"
   # The names the distribution serves, on its certificate and in the zone.
   aliases = concat([var.api_fqdn], var.extra_aliases)

@@ -24,12 +24,15 @@ const PILE: Record<string, string> = {
   "invitation-count": "jobs/invitation-count.attack.test.ts",
   "prune-queue-days": "matching/queue.attack.test.ts",
   "reject-unreviewed-photos": "media/unreviewed-photos.attack.test.ts",
+  "reject-unreviewed-voices": "media/voice.attack.test.ts",
   "prune-photo-check-notes": "safety/photo-check.attack.test.ts",
   "prune-photo-access": "media/access-prune.attack.test.ts",
+  "prune-voice-access": "media/voice.attack.test.ts",
   "prune-reports": "safety/reports.attack.test.ts",
   "prune-audit-log": "safety/audit.attack.test.ts",
   "archive-silent-conversations": "chat/archive.attack.test.ts",
   "moderate-pending-photos": "media/moderation.attack.test.ts",
+  "check-pending-voices": "media/voice.attack.test.ts",
   "sweep-orphaned-objects": "media/erasure.attack.test.ts",
 };
 

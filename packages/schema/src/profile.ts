@@ -10,6 +10,7 @@ import {
   ProfileFields,
 } from "./profile-fields.ts";
 import { PromptKey } from "./prompts.ts";
+import { CardVoice } from "./voice.ts";
 
 /**
  * The profile as the person writes it and the card as others see it (#47,
@@ -180,6 +181,8 @@ export const ProfileCard = z
     fields: ProfileFields,
     bio: z.string().max(BIO_MAX).nullable(),
     prompts: z.array(PromptAnswer).max(PROMPTS_MAX),
+    /** The question the person answered aloud (ADR-086), once it may be heard; null without one, and when absent, so an app that is newer than its API still reads the card. */
+    voice: CardVoice.nullable().default(null),
     /**
      * What both the viewer and the subject answered (#150), from what the card shows, so never a hidden answer (#515): marked in words on the card, never a count. Empty on the owner's preview.
      * A school and a guild both named are marked too (#677), never "another guild", which says nothing of which.

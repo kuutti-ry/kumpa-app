@@ -23,6 +23,6 @@ variable "admin_fqdn" {
 }
 
 variable "api_origin" {
-  description = "The API's origin, https://api.<env>.<domain>: the only connect-src of the panel's CSP, and with 'self' its img-src, since the photos are URLs signed on the API's name (ADR-005, ADR-025 §3)."
+  description = "The API's origin, https://api.<env>.<domain>: the only connect-src of the panel's CSP, with 'self' its img-src, and its media-src, since the photos and the voice answers are URLs signed on the API's name (ADR-005, ADR-025 §3, ADR-086 §4)."
   type        = string
 }

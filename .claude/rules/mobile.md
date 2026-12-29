@@ -24,6 +24,7 @@ Stack: Expo SDK 57, React Native 0.86, React 19, TypeScript, dev client (`expo s
 - Upload only through the API. Pre-resize to 1600 px with `expo-image-manipulator` (which drops EXIF) before upload.
 - Render with `expo-image`; `cacheKey` is `photoId/variant`, never the signed URL. Use the blurhash from the profile JSON as the placeholder.
 - Variants: thumb in lists, card on open, full only on zoom. Never prefetch beyond the card on the screen; prefetch counts as exposure.
+- A voice answer (ADR-086) is recorded and played through `src/features/media/voice/` alone, on `expo-audio`: the microphone is asked for at the press on Record and never before, nothing plays by itself, one recording plays at a time, and leaving the screen or the app stops both. The link is fetched at the press and never cached or prefetched. `expo-audio` and `expo-image-picker` both write the iPhone's microphone sentence in `app.json`, so the two carry the same words (`plugins/microphone.test.js`).
 - Screenshots are never blocked (the maintainer's decision of 15/10/2026, #296): blind and partially sighted people describe a photo from a screenshot with Be My AI or Seeing AI, and TD-6's premise is that single-user capture cannot be prevented; the controls are the exposure budget and the fetch log (#52, ADR-008). Nor is a screenshot noticed, on either platform (ADR-056 §4): no `expo-screen-capture`, whose Android side announces every screenshot once it is linked.
 
 ## UI

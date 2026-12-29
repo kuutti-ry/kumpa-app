@@ -165,7 +165,7 @@ jobs:
           ADMIN_URL: ${{ vars.ADMIN_URL }}
           API_URL: ${{ vars.API_URL }}
         run: |
-          csp="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' $API_URL; connect-src $API_URL; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+          csp="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' $API_URL; media-src $API_URL; connect-src $API_URL; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
           for path in / /photos; do
             headers=$(curl -fsS -o /dev/null -D - "$ADMIN_URL$path" | tr -d '\r')
             while IFS='|' read -r name want; do

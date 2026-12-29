@@ -87,7 +87,15 @@
         {
           "photosPermission": "Kumpa shows the photo you pick here on your profile. Nothing else in your library is read.",
           "cameraPermission": false,
-          "microphonePermission": false
+          "microphonePermission": "Kumpa records your voice answer when you press Record, up to 30 seconds. Nothing is recorded otherwise."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Kumpa records your voice answer when you press Record, up to 30 seconds. Nothing is recorded otherwise.",
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
         }
       ],
       [

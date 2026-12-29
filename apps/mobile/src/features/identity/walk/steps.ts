@@ -9,13 +9,14 @@ import type { HeldAnswers } from "../held-answers";
  * The walk before the bank in its four parts (#863, ADR-010 §23; the
  * maintainer, 28/12/2026): about oneself and whom one looks for, which a card
  * is not shown without, but for the structure of the relationship; seven
- * screens nobody has to answer; and what others see and read.
+ * screens nobody has to answer; and what others see, read and hear, the last
+ * of these (ADR-086) theirs to pass too.
  */
 const PARTS = {
   about: ["name", "gender", "height", "home", "education", "languages"],
   seek: ["seeks", "ages", "intent", "monogamy"],
   more: ["religion", "politics", "lifestyle", "kids", "work", "hobbies", "zodiac"],
-  words: ["photos", "prompts", "bio"],
+  words: ["photos", "prompts", "voice", "bio"],
 } as const;
 
 type Part = keyof typeof PARTS;
@@ -57,20 +58,19 @@ export const STEP_FIELDS: Partial<Record<WalkStep, readonly ProfileFieldKey[]>> 
   zodiac: ["zodiac"],
 };
 
+/** What "Not now" at the offer passes: everything nobody has to answer from there on. */
+const PASSED: ReadonlySet<WalkStep> = new Set<WalkStep>([...PARTS.more, "voice", "bio"]);
+
 /** The screens a person may leave with "Ask me later". */
-export const OPTIONAL_STEPS: ReadonlySet<WalkStep> = new Set<WalkStep>([
-  "monogamy",
-  ...PARTS.more,
-  "bio",
-]);
+export const OPTIONAL_STEPS: ReadonlySet<WalkStep> = new Set<WalkStep>(["monogamy", ...PASSED]);
 
 /** What the walk knows beyond the answers: whether the offer to tell more was turned down. */
 type Way = { gender: HeldAnswers["gender"] | null; skipped: boolean };
 
-/** Whether a screen is on this person's way at all: "Not now" at the offer passes everything nobody has to answer. */
+/** Whether a screen is on this person's way at all. */
 function onTheWay(step: WalkStep, { gender, skipped }: Way): boolean {
   if (step === "identityLabel") return gender === "non_binary";
-  return !skipped || !((PARTS.more as readonly WalkStep[]).includes(step) || step === "bio");
+  return !skipped || !PASSED.has(step);
 }
 
 /** The screen after this one, or "done" after the last: the terms come next. */

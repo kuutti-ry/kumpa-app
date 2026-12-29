@@ -303,6 +303,7 @@ describe("a person's page", () => {
       "State",
       "As the card shows them",
       "Photos",
+      "Voice answer",
       "Sanctions",
       "Feedback sent",
       "What staff did and saw",
@@ -441,7 +442,7 @@ describe("a person's page", () => {
     expect(termValue("Standing")).toBe("ok · –");
     expect(screen.queryByText("Name", { selector: "dt" })).toBeNull();
     // Photos, sanctions, feedback and the audit, each empty.
-    expect(screen.getAllByText("None.")).toHaveLength(4);
+    expect(screen.getAllByText("None.")).toHaveLength(5);
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -936,5 +937,97 @@ describe("taking a photo down on a person's page", () => {
     fireEvent.submit(form as HTMLFormElement);
     expect(screen.getByRole("dialog", { name: STEP })).toBe(step);
     expect(decisions(calls)).toEqual([]);
+  });
+});
+
+// The voice answer (ADR-086 §4): played only when asked, and taken down as a photo is.
+describe("a person's voice answer", () => {
+  const VOICE = "0b1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3aee";
+  const voice = (extra: Record<string, unknown> = {}) => ({
+    id: VOICE,
+    question: "my_dialect",
+    durationMs: 8000,
+    state: "approved",
+    rejectionReason: null,
+    createdAt: UPLOADED,
+    ...extra,
+  });
+  const section = async () =>
+    (await screen.findByRole("heading", { level: 3, name: "Voice answer" }))
+      .parentElement as HTMLElement;
+
+  it("is said in words and played only when asked", async () => {
+    const calls = fetchMock([
+      pageOf(page({ voice: voice({ state: "rejected", rejectionReason: "sexual" }) })),
+      sanctionsOf([]),
+      on(`/admin/voices/${VOICE}/url`, () =>
+        json({ url: "https://media.test/v.wav", expiresAt: "2030-01-01T00:00:00.000Z" }),
+      ),
+    ]);
+    show();
+    const card = within(await section());
+    expect(card.getByText("A word in my dialect")).toBeInTheDocument();
+    expect(card.getByText(`rejected · sexual · 8 seconds · ${when(UPLOADED)}`)).toBeInTheDocument();
+    expect(card.queryByRole("button", { name: "Take down…" })).toBeNull();
+    expect(asked(calls)).not.toContain(`GET /admin/voices/${VOICE}/url`);
+    fireEvent.click(card.getByRole("button", { name: "Listen" }));
+    const player = await card.findByLabelText("The voice answer to: A word in my dialect");
+    expect(player).toHaveAttribute("src", "https://media.test/v.wav");
+  });
+
+  it("says None where there is none", async () => {
+    fetchMock([pageOf(page({ voice: null })), sanctionsOf([])]);
+    show();
+    expect(within(await section()).getByText("None.")).toBeInTheDocument();
+  });
+
+  it("is taken down with a reason, the page read again and the line saying so", async () => {
+    let current = page({ voice: voice() });
+    const bodies: unknown[] = [];
+    fetchMock([
+      on(`/admin/accounts/${ID}`, () => json(current)),
+      sanctionsOf([]),
+      (req) =>
+        req.method === "POST" && path(req) === `/admin/voices/${VOICE}/decision`
+          ? req.json().then((body) => {
+              bodies.push(body);
+              current = page({
+                voice: voice({ state: "rejected", rejectionReason: "someone_else" }),
+              });
+              return json({ voiceId: VOICE, state: "rejected", rejectionReason: "someone_else" });
+            })
+          : null,
+    ]);
+    show();
+    fireEvent.click(within(await section()).getByRole("button", { name: "Take down…" }));
+    const step = screen.getByRole("dialog", { name: "Take down this voice answer" });
+    expect(step).toHaveTextContent("Nobody else hears it any more.");
+    expect(step).not.toHaveTextContent("photos");
+    const confirm = within(step).getByRole("button", { name: "Take down" });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(within(step).getByRole("combobox"), { target: { value: "someone_else" } });
+    fireEvent.click(confirm);
+    const said = await within(await section()).findByText("Taken down.");
+    await waitFor(() => expect(said).toHaveFocus());
+    expect(await within(await section()).findByText(/^rejected · someone_else · /)).toBeVisible();
+    expect(bodies).toEqual([{ decision: "take_down", reason: "someone_else" }]);
+  });
+
+  it.each([
+    ["voice_not_approved", 409, /^The voice answer is no longer approved/],
+    ["not_found", 404, /^The voice answer is gone/],
+    ["internal_error", 500, /^The take-down may not have been saved/],
+  ])("says a take-down refused with %s in words", async (code, status, words) => {
+    fetchMock([
+      pageOf(page({ voice: voice() })),
+      sanctionsOf([]),
+      (req) => (req.method === "POST" ? failure(status, code) : null),
+    ]);
+    show();
+    fireEvent.click(within(await section()).getByRole("button", { name: "Take down…" }));
+    const step = screen.getByRole("dialog");
+    fireEvent.change(within(step).getByRole("combobox"), { target: { value: "other" } });
+    fireEvent.click(within(step).getByRole("button", { name: "Take down" }));
+    expect(await within(step).findByRole("alert")).toHaveTextContent(words);
   });
 });

@@ -61,6 +61,7 @@ function card(n: number, name: string): ProfileCard {
     fields: {},
     bio: null,
     prompts: [],
+    voice: null,
     shared: { hobbies: [], languages: [], university: [], guild: [] },
   };
 }
@@ -3953,7 +3954,12 @@ describe("a like that names a part of the card (#463, ADR-077)", () => {
     caption: null,
     description: null,
   };
-  /** A card with a part of each kind: a photo, an answered prompt, the bio and a shared hobby. */
+  const VOICE = {
+    id: "0b1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3b01" as NonNullable<ProfileCard["voice"]>["id"],
+    question: "worst_joke" as const,
+    durationMs: 4200,
+  };
+  /** A card with a part of each kind: a photo, an answered prompt, the voice answer, the bio and a shared hobby. */
   const withParts = (each: QueueEntry): QueueEntry => ({
     ...each,
     card: {
@@ -3961,6 +3967,7 @@ describe("a like that names a part of the card (#463, ADR-077)", () => {
       photos: [THUMB],
       bio: "Long walks.",
       prompts: [SUNDAY],
+      voice: VOICE,
       fields: { hobbies: ["yoga"] },
       shared: { ...each.card.shared, hobbies: ["yoga"] },
     },
@@ -4001,6 +4008,12 @@ describe("a like that names a part of the card (#463, ADR-077)", () => {
   it.each([
     ["the photo", "Photo 1 of 1", { kind: "photo", photoId: PHOTO }, "Liking their photo"],
     ["the bio", "Long walks.", { kind: "bio" }, "Liking their bio"],
+    [
+      "the voice answer",
+      "My worst joke: Voice answer",
+      { kind: "voice", voiceId: VOICE.id },
+      "Liking their voice answer",
+    ],
     [
       "a shared answer",
       "Hobbies: Yoga, shared",
@@ -4124,6 +4137,20 @@ describe("a like that names a part of the card (#463, ADR-077)", () => {
       await show();
       expect(screen.getByTestId("queue-liked-your").props.accessibilityLabel).toBe(words);
       expect(screen.getByText(words)).toBeTruthy();
+    });
+
+    it("says the reader's voice answer, which comes under a key of its own (ADR-086)", async () => {
+      api(
+        undefined,
+        queueOf({
+          ...entry(1, "Henna", "liked_you"),
+          likedYourVoice: { kind: "voice", question: "worst_joke" },
+        }),
+      );
+      await show();
+      expect(screen.getByTestId("queue-liked-your").props.accessibilityLabel).toBe(
+        "Liked your voice answer",
+      );
     });
 
     it("shows a photo it named as a small copy of the reader's own, heard as the words alone", async () => {

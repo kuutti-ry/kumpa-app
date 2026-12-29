@@ -3,6 +3,7 @@ import { AccountState } from "./account-state.ts";
 import { ModeratorRejectionReason, PhotoId, PhotoRejectionReason, PhotoState } from "./media.ts";
 import { PromptAnswer } from "./profile.ts";
 import { ProfileFields } from "./profile-fields.ts";
+import { VoiceId, VoiceQuestionKey, VoiceRejectionReason, VoiceState } from "./voice.ts";
 
 /**
  * The moderation panel's contracts (#49, TD-5, TD-8, rules/admin.md). Staff
@@ -61,7 +62,7 @@ export type AdminSession = z.infer<typeof AdminSession>;
 /** One queue on the panel's front page (#303): how many wait, and since when the oldest. */
 export const OverviewQueue = z
   .object({
-    queue: z.enum(["reports", "automatic_bans", "photos", "feedback"]),
+    queue: z.enum(["reports", "automatic_bans", "photos", "voices", "feedback"]),
     waiting: z.int().min(0),
     /** When the oldest began to wait: its filing or upload, or for a photo its owner's appeal; null when nothing waits. */
     oldestSince: z.iso.datetime().nullable(),
@@ -169,6 +170,19 @@ export const AdminAccountPhoto = z
   .meta({ id: "AdminAccountPhoto" });
 export type AdminAccountPhoto = z.infer<typeof AdminAccountPhoto>;
 
+/** The person's voice answer as staff list it (ADR-086); the sound comes by GET /admin/voices/{id}/url, one audit row per listening. */
+export const AdminAccountVoice = z
+  .object({
+    id: VoiceId,
+    question: VoiceQuestionKey,
+    durationMs: z.int().positive(),
+    state: VoiceState,
+    rejectionReason: VoiceRejectionReason.nullable(),
+    createdAt: z.iso.datetime(),
+  })
+  .meta({ id: "AdminAccountVoice" });
+export type AdminAccountVoice = z.infer<typeof AdminAccountVoice>;
+
 /** One audit row about the person or one of their photos: who did or saw what, and when. */
 export const AdminAuditRow = z
   .object({
@@ -232,6 +246,8 @@ export const AdminAccount = z
       })
       .nullable(),
     photos: z.array(AdminAccountPhoto).max(50),
+    /** Null without one, and when absent, so a panel newer than its API still reads the page (ADR-025). */
+    voice: AdminAccountVoice.nullable().default(null),
     feedback: z
       .array(
         z.object({

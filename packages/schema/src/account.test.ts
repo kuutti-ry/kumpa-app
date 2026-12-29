@@ -196,6 +196,20 @@ function anExport(): Record<string, unknown> {
     profile: null,
     photos: [photo(0)],
     photoAccessLog: [{ photoId: uuid(100), variant: "thumb", at }],
+    voice: {
+      id: uuid(102),
+      question: "worst_joke",
+      questionInWords: "My worst joke",
+      durationMs: 12_000,
+      state: "approved",
+      stateInWords: "Others can hear it",
+      rejectionReason: null,
+      createdAt: at,
+      decidedByStaff: false,
+      decidedAt: null,
+      file: `voice/${uuid(102)}.wav`,
+    },
+    voiceAccessLog: [{ voiceId: uuid(102), at }],
     cardsShown: [{ photoId: uuid(101), at }],
     photoCheck: {
       about: "Kuutti checks every photo before anyone else sees it.",
@@ -420,6 +434,7 @@ describe("the account export", () => {
     ],
     ["photos", 50, () => photo(0)],
     ["photoAccessLog", 1000, () => ({ photoId: uuid(100), variant: "card", at })],
+    ["voiceAccessLog", 1000, () => ({ voiceId: uuid(102), at })],
     ["cardsShown", 1000, () => ({ photoId: uuid(101), at })],
     [
       "feedback",

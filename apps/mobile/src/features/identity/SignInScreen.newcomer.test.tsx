@@ -742,7 +742,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     await answeredInThisRun({ step: "prompts" });
     const words = await renderWithTheme(<SignInScreen />);
     await press("Continue where you left off");
-    expect(await screen.findByText("Photos and words 2 of 3")).toBeTruthy();
+    expect(await screen.findByText("Photos and words 2 of 4")).toBeTruthy();
     expect(onwardDisabled()).toBe(false);
     await words.unmount();
 
@@ -771,11 +771,13 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     expect(screen.getByRole("button", { name: "Remove photo 2" })).toBeTruthy();
     expect(onwardDisabled()).toBe(false);
     await press("Continue");
-    // The offer was taken: the questions, the few words about oneself, and only then the terms.
-    expect(await screen.findByText("Photos and words 2 of 3")).toBeTruthy();
+    // The offer was taken: the questions, the voice answer, the few words about oneself, and only then the terms.
+    expect(await screen.findByText("Photos and words 2 of 4")).toBeTruthy();
     await answerThree();
     await press("Continue");
-    expect(await screen.findByText("Photos and words 3 of 3")).toBeTruthy();
+    expect(await screen.findByText("Photos and words 3 of 4")).toBeTruthy();
+    await press("Ask me later");
+    expect(await screen.findByText("Photos and words 4 of 4")).toBeTruthy();
     await press("Ask me later");
     await heading(TERMS_TITLE);
     expect(held()).toMatchObject({ step: "terms", prompts: WALKED.prompts });
@@ -1694,7 +1696,13 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
 
     it("sends nothing at all when the keychain says what was held only after the change", async () => {
       const { calls } = serve();
-      await answeredInThisRun();
+      const voice = {
+        uri: "file:///cache/kumpa-voice/1-1.wav",
+        question: "worst_joke",
+        durationMs: 4200,
+      } as const;
+      files.set(voice.uri, "sound");
+      await answeredInThisRun({ voice });
       const view = await renderWithTheme(<SignInScreen />);
       await press("Continue where you left off");
       await toTheBrowser();
@@ -1716,9 +1724,13 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
         await clearSession();
         await saveSession(NEXT);
       });
+      // The next person's own recording, held meanwhile, is theirs to keep.
+      const theirs = "file:///cache/kumpa-voice/2-1.wav";
+      files.set(theirs, "sound");
       await act(async () => turn.resolve());
       await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
       expect(calls.map((call) => call.line)).toEqual(["POST /auth/exchange"]);
+      expect([...files.keys()]).toEqual([theirs]);
     });
 
     // The person is signed in from the exchange on, so a swipe back from

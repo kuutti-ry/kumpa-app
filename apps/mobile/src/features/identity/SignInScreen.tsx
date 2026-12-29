@@ -7,6 +7,7 @@ import { Opening } from "@/components/Opening";
 import { StepFoot, StepFrame } from "@/components/step-frame";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Text } from "@/components/ui/text";
+import { forgetRecording } from "@/features/media";
 import { apiBaseUrl, codeOf } from "@/lib/api";
 import { useT } from "@/lib/locale";
 import {
@@ -45,7 +46,7 @@ import {
 } from "./held-answers";
 import { Intro } from "./Intro";
 import { bundledVersion, consentLocale } from "./onboarding/client";
-import { expectHeldAnswers, forgetStrayPhotos, saveHeldAnswers } from "./onboarding/save-held";
+import { expectHeldAnswers, forgetStrayFiles, saveHeldAnswers } from "./onboarding/save-held";
 import { ReviewersWayIn } from "./review/ReviewersWayIn";
 import { ReviewLock } from "./review/ReviewLock";
 import { ReviewNotice } from "./review/ReviewNotice";
@@ -208,7 +209,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
   useEffect(() => {
     const { back, held: answers } = opened.current;
     if (back && answers?.attempt !== undefined) setPath("new");
-    if (!back && answers === null) forgetStrayPhotos();
+    if (!back && answers === null) forgetStrayFiles();
   }, []);
   // The store can lose the answers under this screen: their thirty days run
   // out, or the bank's screen over it removes them at a refusal that lasts, or
@@ -319,10 +320,12 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
           // which the replace below gives it, so onboarding finds these saved.
           await saveHeldAnswers(answers, agreements ? recordAgreements(agreements) : undefined);
         } else {
-          // Signed out before the phone had said what it holds: these photos
-          // are nobody's to send, each by its name, beside the next person's.
+          // Signed out before the phone had said what it holds: these photos and
+          // the recording are nobody's to send, each by its name, beside the
+          // next person's.
           bringsNothing();
           for (const photo of answers?.photos ?? []) forgetPhoto(photo);
+          if (answers?.voice) forgetRecording(answers.voice);
         }
         // "Signing you in…" stands until the next screen takes over, home or the first open step (#581).
         if (up.current) router.replace("/");

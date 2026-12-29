@@ -40,6 +40,13 @@ export const MATCHING_CONFIG_V1 = {
   photo_closer_look_reject: 75,
   // #376: a photo nobody decided in two weeks is rejected as not reviewed.
   photo_queue_reject_days: 14,
+  // ADR-086: the voice answer's check. Below either line, in percent, a person
+  // listens, as past this many seconds without a word and past this many checks of
+  // one person in a day.
+  voice_check_word_confidence: 60,
+  voice_check_language_confidence: 50,
+  voice_check_quiet_seconds: 5,
+  voice_checks_per_day: 10,
   // #378 (ADR-039): a fish a person may send in each seven
   // days from a Monday, the calendar week (#475; rolling until then).
   fish_budget: 1,

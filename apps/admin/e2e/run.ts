@@ -22,11 +22,12 @@
  *   3. The cast's stories through the API's own routes (`demo:reset`: Noa's photos wait in review
  *      among them), then what the flows act on: Mikael signs in once as anybody does and is made a
  *      moderator with the maintainer's own command line (ADR-006 §5), Laura reports their
- *      conversation pointing at the photo the stories have Emmi send her (#476), and Iida's
- *      queue names the person whose page the sanction flow opens.
+ *      conversation pointing at the photo the stories have Emmi send her (#476) and records two
+ *      voice answers with Emmi for the queue (ADR-086), and Iida's queue names the person whose
+ *      page the sanction flow opens.
  *   4. The panel's production build against that API, served with the headers of
  *      infra/modules/admin/main.tf, read from the file: its CSP, with the S3 stand-in added to
- *      img-src alone, for the photo URLs the API presigns on it locally (deployed, a photo comes
+ *      img-src and media-src alone, for the URLs the API presigns on it locally (deployed, a photo comes
  *      from the API's own origin through CloudFront).
  *   5. Playwright, which fails a flow on any console error or warning, uncaught error or CSP
  *      violation on the panel (fixtures.ts).
@@ -62,7 +63,15 @@ import {
   ListObjectsV2Command,
   S3Client,
 } from "@aws-sdk/client-s3";
-import { ConversationList, MessagePage, QueueResponse } from "@kuutti/schema";
+import {
+  ConversationList,
+  MessagePage,
+  QueueResponse,
+  VOICE_BYTES_PER_SECOND,
+  VOICE_HEADER_BYTES,
+  VOICE_SAMPLE_RATE,
+  type VoiceQuestionKey,
+} from "@kuutti/schema";
 import { createPool } from "../../../packages/db/src/pool.ts";
 import { DEMO_PERSONAS } from "../../../packages/db/src/seed/personas.ts";
 import { demoAssetsDir } from "../../../packages/db/src/seed/photos.ts";
@@ -383,11 +392,49 @@ class Stack {
       seq,
     });
 
+    // No recording lies on this computer to send: two tones of a second and a half.
+    await this.sayAloud(api, laura, "worst_joke", 440);
+    await this.sayAloud(api, await session("emmi"), "my_dialect", 330);
+
     const iida = await session("iida");
     const read = QueueResponse.parse(await call(context, iida, "GET", "/queue/today"));
     const riikka = read.entries?.find((entry) => entry.card.displayName === "Riikka");
     if (!riikka) throw new Error("Iida's queue has no Riikka: did the stories run?");
     return { personAccount: riikka.card.accountId };
+  }
+
+  /** A voice answer through the API's own route, as the phone sends one: 16 kHz, mono, 16 bits. */
+  private async sayAloud(
+    api: string,
+    token: string,
+    question: VoiceQuestionKey,
+    hertz: number,
+  ): Promise<void> {
+    const tone = Int16Array.from({ length: VOICE_SAMPLE_RATE * 1.5 }, (_, i) =>
+      Math.round(8000 * Math.sin((2 * Math.PI * hertz * i) / VOICE_SAMPLE_RATE)),
+    );
+    const header = Buffer.alloc(VOICE_HEADER_BYTES);
+    header.write("RIFF", 0, "latin1");
+    header.writeUInt32LE(VOICE_HEADER_BYTES - 8 + tone.byteLength, 4);
+    header.write("WAVEfmt ", 8, "latin1");
+    header.writeUInt32LE(16, 16);
+    header.writeUInt16LE(1, 20);
+    header.writeUInt16LE(1, 22);
+    header.writeUInt32LE(VOICE_SAMPLE_RATE, 24);
+    header.writeUInt32LE(VOICE_BYTES_PER_SECOND, 28);
+    header.writeUInt16LE(2, 32);
+    header.writeUInt16LE(16, 34);
+    header.write("data", 36, "latin1");
+    header.writeUInt32LE(tone.byteLength, 40);
+    const body = new FormData();
+    body.append("question", question);
+    body.append("recording", new Blob([header, tone], { type: "audio/wav" }), "answer.wav");
+    const answer = await fetch(`${api}/voice`, {
+      method: "PUT",
+      headers: { authorization: `Bearer ${token}` },
+      body,
+    });
+    if (!answer.ok) throw new Error(`the voice answer was refused: ${answer.status}`);
   }
 
   /** The role to whoever signed in last, by their own hand, as a database's first admin is made (#192). */
@@ -518,14 +565,14 @@ function localStore(template: Record<string, string | undefined>): S3Client {
  * The headers the panel's distribution sends (the response-headers policy of
  * infra/modules/admin/main.tf), read from the module so the flows run under the policy that ships
  * and not under a copy of it. The API's origin stands where the module names `var.api_origin`;
- * `localImages` join img-src and nothing else. A policy this reading does not follow (another
+ * `localMedia` joins img-src and media-src and nothing else. A policy this reading does not follow (another
  * variable, a directive or a block it cannot find, a custom header it cannot read) is an error,
  * never a looser policy.
  */
 function hostHeaders(
   tf: string,
   apiOrigin: string,
-  localImages: readonly string[],
+  localMedia: readonly string[],
 ): Record<string, string> {
   // Comments outside strings have no policy meaning. Keep quoted URLs and interpolation intact.
   tf = tf.replace(/"(?:\\.|[^"\\])*"|\/\*[\s\S]*?\*\/|(?:#|\/\/)[^\n]*/g, (part) =>
@@ -546,7 +593,7 @@ function hostHeaders(
   }
   const csp = directives
     .map((directive) =>
-      directive.startsWith("img-src ") ? [directive, ...localImages].join(" ") : directive,
+      /^(img|media)-src /.test(directive) ? [directive, ...localMedia].join(" ") : directive,
     )
     .join("; ");
 
@@ -683,7 +730,8 @@ async function selfTest(): Promise<never> {
   check("styles are the panel's own, inline refused", csp.includes("style-src 'self'"));
   check("the API is the one connection", csp.includes(`connect-src ${api}`));
   check("the stand-in joins img-src", csp.includes(`img-src 'self' ${api} ${stand}`));
-  check("the stand-in joins nothing else", csp.filter((d) => d.includes(stand)).length === 1);
+  check("and media-src", csp.includes(`media-src ${api} ${stand}`));
+  check("the stand-in joins nothing else", csp.filter((d) => d.includes(stand)).length === 2);
   check("no worker", csp.includes("worker-src 'none'"));
   check("no frame", csp.includes("frame-ancestors 'none'"));
   check("no comment of the module in the policy", !csp.some((d) => d.includes("service worker")));

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ExportedAnchor, LikedPart } from "./anchor.ts";
+import { ExportedAnchor, LikedPart, LikedVoice } from "./anchor.ts";
 import { ConversationContacts, ExportedContactShare } from "./contact.ts";
 import {
   EXPORT_DESCRIPTION_TEXT_MAX,
@@ -193,6 +193,11 @@ export const ConversationDetail = ConversationSummary.extend({
    */
   anchors: z
     .object({ mine: LikedPart.nullable(), theirs: LikedPart.nullable() })
+    .strict()
+    .optional(),
+  /** The same for a like that named a voice answer (ADR-086), whose side of `anchors` is null; absent where neither did. */
+  voiceAnchors: z
+    .object({ mine: LikedVoice.nullable(), theirs: LikedVoice.nullable() })
     .strict()
     .optional(),
 }).meta({ id: "ConversationDetail" });

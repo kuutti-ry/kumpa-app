@@ -1,4 +1,4 @@
-import type { PhotoId } from "@kuutti/schema";
+import type { PhotoId, VoiceId } from "@kuutti/schema";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { Image, type ImageRef } from "expo-image";
 import { useLocales } from "expo-localization";
@@ -57,15 +57,18 @@ const done = () => new Response(null, { status: 204 });
 function Host({
   onGone,
   photos,
+  voiceId,
 }: {
   onGone: (accountId: string) => void;
   photos: readonly ReportPhoto[];
+  voiceId?: VoiceId;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <SafetyActions
       accountId={SUBJECT}
       photos={photos}
+      voiceId={voiceId}
       open={open}
       onOpenChange={setOpen}
       onGone={onGone}
@@ -75,8 +78,9 @@ function Host({
 const show = async (
   onGone: (accountId: string) => void = jest.fn(),
   photos: readonly ReportPhoto[] = [],
+  voiceId?: VoiceId,
 ) => {
-  await renderWithTheme(<Host onGone={onGone} photos={photos} />);
+  await renderWithTheme(<Host onGone={onGone} photos={photos} voiceId={voiceId} />);
 };
 
 // A card's own photos (#476), as ProfileCardView names them: the first in
@@ -484,6 +488,71 @@ describe("SafetyActions", () => {
     await press("Block or report");
     await press("Report and block");
     expect(photoChoices()).toEqual(["✓ No specific photo", "Photo 1 of 2", SECOND_HEARD]);
+  });
+
+  describe("on a card with a voice answer (ADR-086)", () => {
+    const VOICE = "0b1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3b01" as VoiceId;
+    const ABOUT = "Is your report about something on the card?";
+    const choices = () =>
+      within(screen.getByLabelText(ABOUT))
+        .getAllByRole("radio")
+        .map((radio) => radio.props.accessibilityLabel);
+    const report = async (photos: readonly ReportPhoto[]) => {
+      await show(jest.fn(), photos, VOICE);
+      await press("Block or report");
+      await press("Report and block");
+    };
+
+    it("asks about the photos and the voice answer in one question, and sends the one chosen last", async () => {
+      const sent = api(done);
+      await report(PHOTOS);
+      expect(screen.queryByText(QUESTION)).toBeNull();
+      expect(choices()).toEqual([
+        "✓ Nothing specific",
+        "Photo 1 of 2",
+        SECOND_HEARD,
+        "The voice answer",
+      ]);
+      noProblems();
+      await press("Photo 1 of 2", "radio");
+      await press("The voice answer", "radio");
+      expect(choices()).toEqual([
+        "Nothing specific",
+        "Photo 1 of 2",
+        SECOND_HEARD,
+        "✓ The voice answer",
+      ]);
+      await press("Something else", "radio");
+      await press("Send report");
+      await screen.findByText(THANKS);
+      expect(sent).toEqual([
+        { path: "/reports", body: { accountId: SUBJECT, reason: "other", voiceId: VOICE } },
+      ]);
+    });
+
+    it("names it no more once a photo, or nothing, is chosen after it", async () => {
+      const sent = api(() => refusal("internal_error", 500));
+      await report(PHOTOS);
+      await press("Something else", "radio");
+      await press("The voice answer", "radio");
+      await press("Photo 1 of 2", "radio");
+      await press("Send report");
+      await screen.findByText("That didn’t work. Try again.");
+      await press("The voice answer", "radio");
+      await press("Nothing specific", "radio");
+      await press("Send report");
+      await waitFor(() => expect(sent).toHaveLength(2));
+      expect(sent.map((s) => s.body)).toStrictEqual([
+        { accountId: SUBJECT, reason: "other", photoId: MAIN },
+        { accountId: SUBJECT, reason: "other" },
+      ]);
+    });
+
+    it("asks on a card with no photo too", async () => {
+      api(done);
+      await report([]);
+      expect(choices()).toEqual(["✓ Nothing specific", "The voice answer"]);
+    });
   });
 
   it("asks about no photo on a card without photos (#476)", async () => {

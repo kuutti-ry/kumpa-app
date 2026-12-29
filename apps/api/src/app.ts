@@ -61,7 +61,17 @@ import {
   readPreferences,
   starRoutes,
 } from "./matching/index.ts";
-import { type MediaDeps, photoAdminRoutes, photoRoutes, UPLOAD_ROUTE } from "./media/index.ts";
+import {
+  createVoiceChecks,
+  type MediaDeps,
+  photoAdminRoutes,
+  photoRoutes,
+  queueAllSpeech,
+  UPLOAD_ROUTE,
+  type VoiceChecks,
+  voiceAdminRoutes,
+  voiceRoutes,
+} from "./media/index.ts";
 import {
   announcementAdminRoutes,
   createPush,
@@ -102,6 +112,8 @@ export type Deps = {
   broker?: IdentityBroker;
   /** Object storage and URL signing (#48); absent when neither is configured, and the photo routes answer 503. */
   media?: MediaDeps;
+  /** The voice answers' checks in the background (ADR-086); absent, the app makes its own over `media`. Tests hand one in to wait for. */
+  voiceChecks?: VoiceChecks;
   /** The photo routes' clock, which the fifteen minutes of a signed URL count from (#48); the wall clock when absent. Tests fix it. */
   now?: () => Date;
   /** The chat's live sockets (#349): boot hands in the one its listener feeds; absent, the app makes its own. */
@@ -278,6 +290,18 @@ export function createApp(deps: Deps) {
     photoRoutes(deps, guard, (accountId) => checkPhotoFetches(ruleDeps, accountId)),
   );
   app.route("/", photoAdminRoutes(deps, moderators));
+  // The voice answer (ADR-086): its check runs after the upload's answer.
+  const voiceChecks =
+    deps.voiceChecks ??
+    (deps.media
+      ? createVoiceChecks({
+          ...ruleDeps,
+          store: deps.media.store,
+          speech: deps.media.speech ?? queueAllSpeech(),
+        })
+      : null);
+  app.route("/", voiceRoutes(deps, guard, voiceChecks));
+  app.route("/", voiceAdminRoutes(deps, moderators));
   app.route("/", profileRoutes(deps, guard));
   app.route("/", onboardingRoutes(deps, guard));
   app.route("/", feedbackRoutes(deps, guard));

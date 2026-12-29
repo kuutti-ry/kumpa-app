@@ -13,6 +13,7 @@ import {
   testConfig,
 } from "../test/harness.ts";
 import { auditRows } from "../test/reports.ts";
+import { voiceIn } from "../test/voice.ts";
 import { MODERATION_RESPONSE_HOURS_KEY } from "./overview-routes.ts";
 
 // The panel's front page (#303): the figures read back exactly as the queues
@@ -127,6 +128,15 @@ describe("GET /admin/overview", () => {
     });
     await feedbackIn(ctx, owner.accountId, "2026-10-15T12:34:56.789Z");
     await nothingWaiting(ctx, owner.accountId, staff.identityId);
+    // Two voice answers wait for a person (ADR-086), and one others hear already does not.
+    for (const [state, at] of [
+      ["queued", "2026-10-15T09:00:00.000Z"],
+      ["queued", "2026-10-14T09:00:00.000Z"],
+      ["approved", "2026-10-13T09:00:00.000Z"],
+    ] as const) {
+      const speaker = await signedInAccount(ctx.client);
+      await voiceIn(ctx.client, speaker.accountId, state, { at: new Date(at) });
+    }
 
     expect(await read(app, staff.headers)).toEqual({
       now: "2026-10-16T09:00:00.000Z",
@@ -136,6 +146,7 @@ describe("GET /admin/overview", () => {
         { queue: "reports", waiting: 0, oldestSince: null },
         { queue: "automatic_bans", waiting: 0, oldestSince: null },
         { queue: "photos", waiting: 2, oldestSince: "2026-10-15T20:00:00.000Z" },
+        { queue: "voices", waiting: 2, oldestSince: "2026-10-14T09:00:00.000Z" },
         { queue: "feedback", waiting: 1, oldestSince: "2026-10-15T12:34:56.789Z" },
       ],
       foundThem: {
@@ -195,6 +206,7 @@ describe("GET /admin/overview", () => {
       { queue: "reports", waiting: 0, oldestSince: null },
       { queue: "automatic_bans", waiting: 0, oldestSince: null },
       { queue: "photos", waiting: 3, oldestSince: "2026-10-13T10:15:00.000Z" },
+      { queue: "voices", waiting: 0, oldestSince: null },
       { queue: "feedback", waiting: 3, oldestSince: "2026-10-11T00:00:00.001Z" },
     ]);
   });
@@ -209,6 +221,7 @@ describe("GET /admin/overview", () => {
         { queue: "reports", waiting: 0, oldestSince: null },
         { queue: "automatic_bans", waiting: 0, oldestSince: null },
         { queue: "photos", waiting: 0, oldestSince: null },
+        { queue: "voices", waiting: 0, oldestSince: null },
         { queue: "feedback", waiting: 0, oldestSince: null },
       ],
       foundThem: {
@@ -267,6 +280,7 @@ describe("GET /admin/overview", () => {
       { queue: "reports", waiting: 0, oldestSince: null },
       { queue: "automatic_bans", waiting: 0, oldestSince: null },
       { queue: "photos", waiting: 0, oldestSince: null },
+      { queue: "voices", waiting: 0, oldestSince: null },
       { queue: "feedback", waiting: 0, oldestSince: null },
     ]);
   });
@@ -349,6 +363,7 @@ describe("GET /admin/overview", () => {
       { queue: "reports", waiting: 0, oldestSince: null },
       { queue: "automatic_bans", waiting: 0, oldestSince: null },
       { queue: "photos", waiting: 1, oldestSince: "2026-10-16T06:00:00.000Z" },
+      { queue: "voices", waiting: 0, oldestSince: null },
       { queue: "feedback", waiting: 1, oldestSince: "2026-10-16T07:00:00.000Z" },
     ]);
     expect(await auditRows(ctx)).toEqual(before);

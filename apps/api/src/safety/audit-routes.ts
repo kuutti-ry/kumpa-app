@@ -75,11 +75,13 @@ async function readAudit(db: Queryable, query: AuditQuery): Promise<AuditPage> {
   }>(
     `SELECT a.id, a.at, to_char(a.at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at_exact,
        a.actor_identity_id, m.role AS actor_role, a.action, a.subject_type, a.subject_id,
-       CASE a.subject_type WHEN 'account' THEN a.subject_id WHEN 'photo' THEN p.account_id END AS account_id,
+       CASE a.subject_type WHEN 'account' THEN a.subject_id WHEN 'photo' THEN p.account_id
+         WHEN 'voice' THEN v.account_id END AS account_id,
        a.detail
      FROM audit_log a
      LEFT JOIN moderator_roles m ON m.identity_id = a.actor_identity_id
      LEFT JOIN photo p ON a.subject_type = 'photo' AND p.id = a.subject_id
+     LEFT JOIN voice_answer v ON a.subject_type = 'voice' AND v.id = a.subject_id
      WHERE ($1::uuid IS NULL OR a.actor_identity_id = $1)
        AND ($2::text IS NULL OR a.action = $2)
        AND ($3::text IS NULL OR a.subject_type = $3)
@@ -132,7 +134,15 @@ const auditRoute = createRoute({
 });
 
 /** The subject types an audit row names; a read narrowed by another, or by none, names "any". */
-const SUBJECT_TYPES = new Set(["photo", "feedback", "account", "config", "report", "identity"]);
+const SUBJECT_TYPES = new Set([
+  "photo",
+  "voice",
+  "feedback",
+  "account",
+  "config",
+  "report",
+  "identity",
+]);
 
 export function auditAdminRoutes(deps: Deps, requireAdministrator: MiddlewareHandler<AppEnv>) {
   const app = new OpenAPIHono<AppEnv>();

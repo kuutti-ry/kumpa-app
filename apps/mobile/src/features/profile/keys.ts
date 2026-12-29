@@ -8,6 +8,7 @@ import {
   type HomeSummary,
   type LikeAnchor,
   type LikedPart,
+  type LikedVoice,
   PHOTOS_FOR_COMPLETENESS,
   type PlaceName,
   PROMPTS_FOR_COMPLETENESS,
@@ -55,12 +56,13 @@ const sharedWords = (
  * The part of a card a like named, in the words of where it is said (#463,
  * ADR-077): the one being liked, on a liked-you card, or in a conversation,
  * by either side. A photo is said without its place, which the card may have
- * changed since.
+ * changed since, and the voice answer (ADR-086) without its question: there is
+ * one.
  */
 export function partWords(
   t: ReturnType<typeof useT>["t"],
   said: "queue.anchor" | "queue.likedYour" | "chat.anchor.mine" | "chat.anchor.theirs",
-  part: LikeAnchor | LikedPart,
+  part: LikeAnchor | LikedPart | LikedVoice,
 ): string {
   switch (part.kind) {
     case "photo":
@@ -71,6 +73,8 @@ export function partWords(
       return t(`${said}.bio`);
     case "shared":
       return t(`${said}.shared`, { option: sharedWords(t, part.field, part.option) });
+    case "voice":
+      return t(`${said}.voice`);
   }
 }
 

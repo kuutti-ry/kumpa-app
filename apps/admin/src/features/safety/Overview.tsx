@@ -31,6 +31,7 @@ const QUEUES: Record<OverviewQueue["queue"], { label: PlainMessageKey; path: str
   reports: { label: "admin.overview.queue.reports", path: "/reports" },
   automatic_bans: { label: "admin.overview.queue.automaticBans", path: "/automatic-bans" },
   photos: { label: "admin.overview.queue.photos", path: "/photos" },
+  voices: { label: "admin.overview.queue.voices", path: "/voices" },
   feedback: { label: "admin.overview.queue.feedback", path: "/feedback" },
 };
 

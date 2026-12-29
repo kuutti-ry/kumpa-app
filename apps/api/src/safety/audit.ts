@@ -12,6 +12,10 @@ const AUDIT_ACTIONS = [
   "photo.view",
   "photo.approve",
   "photo.reject",
+  // A voice answer (ADR-086): listened to, for its own sake or a report's, and decided.
+  "voice.listen",
+  "voice.approve",
+  "voice.reject",
   "feedback.handle",
   "sanction.apply",
   "sanction.lift",
@@ -47,6 +51,7 @@ export type AuditEntry = {
   /** "any": an audit read narrowed to a subject id of no named type (#309). */
   subjectType:
     | "photo"
+    | "voice"
     | "feedback"
     | "account"
     | "config"

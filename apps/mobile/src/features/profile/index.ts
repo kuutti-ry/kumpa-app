@@ -27,3 +27,4 @@ export { SEEK_PATH, SeekScreen } from "./seek/SeekScreen";
 export { SeeksChips } from "./seek/SeeksChips";
 export { SeekWhomScreen } from "./seek/SeekWhomScreen";
 export { type ProfileChanges, saveWhereMissing, useProfile, withField } from "./useProfile";
+export { VoiceScreen } from "./VoiceScreen";
