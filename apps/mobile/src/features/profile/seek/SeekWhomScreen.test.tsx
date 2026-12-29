@@ -1,17 +1,21 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
 import type * as React from "react";
-import { AccessibilityInfo, Platform } from "react-native";
+import { AccessibilityInfo, Platform, Text } from "react-native";
 import { saveSession } from "@/lib/session";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
 import { FAILED_TO_LOAD } from "@/test/failed";
 import { expectPinnedHeader } from "@/test/layout";
+import { onboardingStatus } from "@/test/onboarding";
 import { renderWithTheme } from "@/test/render";
 import { SeekWhomScreen } from "./SeekWhomScreen";
 
 // Whom one seeks (#542): the seeks step's rows from the stored answer, each a
 // checkbox, saved on leaving, one to three, and whoever has no consent never gets
 // this far.
+
+/** Stands in for the identity slice's consent, which the route draws. */
+const askConsent = jest.fn((inForce: string) => <Text>{`consent ${inForce}`}</Text>);
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 10));
 const show = async (ui: React.ReactElement) => {
@@ -91,6 +95,14 @@ function fakeApi(start: Partial<Server> = {}) {
         home: null,
       });
     }
+    if (path === "/onboarding") {
+      return json(
+        onboardingStatus({
+          age: 36,
+          consents: { terms: "t", privacy: "p", specialCategory: server.consent && "s" },
+        }),
+      );
+    }
     return envelope("not_found", 404);
   }) as unknown as typeof fetch;
   return { server, writes };
@@ -133,7 +145,7 @@ const chosen = () => ROWS.filter((name) => row(name).props.accessibilityState?.c
 
 const opened = async (start?: Partial<Server>) => {
   const api = fakeApi(start);
-  const view = await show(<SeekWhomScreen />);
+  const view = await show(<SeekWhomScreen askConsent={askConsent} />);
   await waitFor(() => expect(row("Women")).toBeTruthy());
   return { ...api, view };
 };
@@ -310,7 +322,7 @@ describe("SeekWhomScreen", () => {
     expect(router.push).toHaveBeenCalledWith("/profile/seek/whom");
 
     // The stack opens the screen again: what was chosen is there, and why it was not saved.
-    await show(<SeekWhomScreen />);
+    await show(<SeekWhomScreen askConsent={askConsent} />);
     await waitFor(() => expect(screen.getByText(THE_QUESTION)).toBeTruthy());
     expect(chosen()).toEqual(["Women", "Men"]);
     expect(screen.getByText(FAILED)).toBeTruthy();
@@ -329,11 +341,11 @@ describe("SeekWhomScreen", () => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
     try {
       fakeApi({ refusal: () => envelope("internal_error", 500) });
-      const view = await show(<SeekWhomScreen />);
+      const view = await show(<SeekWhomScreen askConsent={askConsent} />);
       await waitFor(() => expect(row(anyone)).toBeTruthy());
       await press(row(anyone));
       await leaveAndGo(view);
-      await show(<SeekWhomScreen />);
+      await show(<SeekWhomScreen askConsent={askConsent} />);
       await waitFor(() => expect(screen.getByText(failed)).toBeTruthy());
     } finally {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
@@ -349,7 +361,7 @@ describe("SeekWhomScreen", () => {
     await leaveAndGo(view);
     server.refusal = null;
     server.wait = new Promise(() => undefined);
-    await show(<SeekWhomScreen />);
+    await show(<SeekWhomScreen askConsent={askConsent} />);
     expect(chosen()).toEqual(["Women", "Men"]);
     await leave();
     expect(writes).toEqual([saved(["woman", "man"]), saved(["woman", "man"])]);
@@ -363,7 +375,7 @@ describe("SeekWhomScreen", () => {
     await leaveAndGo(view);
     expect(router.push).toHaveBeenCalledWith("/profile/seek/whom");
     // The network that lost the save has lost the read too.
-    await show(<SeekWhomScreen />);
+    await show(<SeekWhomScreen askConsent={askConsent} />);
     await waitFor(() => expect(screen.getByText(FAILED)).toBeTruthy());
     expect(chosen()).toEqual(["Women", "Men"]);
     expect(screen.queryByText(LOAD_FAILED)).toBeNull();
@@ -375,7 +387,7 @@ describe("SeekWhomScreen", () => {
       await press(row("Men"));
       server.offline = true;
       await leaveAndGo(view);
-      const again = await show(<SeekWhomScreen />);
+      const again = await show(<SeekWhomScreen askConsent={askConsent} />);
       await waitFor(() => expect(screen.getByText(THE_QUESTION)).toBeTruthy());
       return { server, writes, again };
     };
@@ -400,7 +412,7 @@ describe("SeekWhomScreen", () => {
       await leaveAndGo(again);
       expect(writes).toHaveLength(2);
       expect(router.push).toHaveBeenCalledTimes(2);
-      await show(<SeekWhomScreen />);
+      await show(<SeekWhomScreen askConsent={askConsent} />);
       await waitFor(() => expect(screen.getByText(THE_QUESTION)).toBeTruthy());
       expect(chosen()).toEqual(["Women", "Men"]);
     });
@@ -423,7 +435,7 @@ describe("SeekWhomScreen", () => {
     await press(row("Men"));
     await leaveAndGo(view);
     server.refusal = null;
-    const again = await show(<SeekWhomScreen />);
+    const again = await show(<SeekWhomScreen askConsent={askConsent} />);
     await waitFor(() => expect(screen.getByText(THE_QUESTION)).toBeTruthy());
     await press(button("Keep editing"));
     expect(screen.queryByText(THE_QUESTION)).toBeNull();
@@ -435,22 +447,42 @@ describe("SeekWhomScreen", () => {
     expect(router.push).toHaveBeenCalledTimes(1);
   });
 
-  it("holds no draft when what is gone is the consent: the list's read sends the person on", async () => {
-    const { writes, view } = await opened({ refusal: () => envelope("consent_required", 403) });
-    await press(row("Men"));
-    await leaveAndGo(view);
-    expect(writes).toEqual([saved(["woman", "man"])]);
-    expect(router.push).not.toHaveBeenCalled();
-    // And nothing is held for the next time the screen opens.
-    await show(<SeekWhomScreen />);
-    await waitFor(() => expect(row("Women")).toBeTruthy());
-    expect(screen.queryByText(THE_QUESTION)).toBeNull();
-    expect(chosen()).toEqual(["Women"]);
-  });
+  it.each([
+    ["en-US", "Men", "Women", "This field needs your explicit consent first."],
+    ["fi-FI", "Miehiä", "Naisia", "Tämä kenttä vaatii ensin nimenomaisen suostumuksesi."],
+    [
+      "sv-FI",
+      "Män",
+      "Kvinnor",
+      "För att fylla i det här fältet behöver du först ge ditt uttryckliga samtycke.",
+    ],
+  ])(
+    "comes back in %s with the choice and the consent asked when the consent is what is gone (#922)",
+    async (tag, men, women, why) => {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+      try {
+        const { server, writes } = fakeApi({ refusal: () => envelope("consent_required", 403) });
+        const view = await show(<SeekWhomScreen askConsent={askConsent} />);
+        await waitFor(() => expect(row(women)).toBeTruthy());
+        await press(row(men));
+        server.consent = null;
+        await leaveAndGo(view);
+        expect(writes).toEqual([saved(["woman", "man"])]);
+        expect(router.push).toHaveBeenCalledWith("/profile/seek/whom");
+
+        await show(<SeekWhomScreen askConsent={askConsent} />);
+        await waitFor(() => expect(screen.getByText(why)).toBeTruthy());
+        expect(screen.getByText("consent s")).toBeTruthy();
+        expect(row(men).props.accessibilityState?.checked).toBe(true);
+      } finally {
+        (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+      }
+    },
+  );
 
   it("says it is loading until the answer is read, and leaving then sends nothing", async () => {
     const { writes } = fakeApi({ wait: new Promise(() => undefined) });
-    await show(<SeekWhomScreen />);
+    await show(<SeekWhomScreen askConsent={askConsent} />);
     expect(screen.getByText("Loading…").props.accessibilityLiveRegion).toBe("polite");
     expect(screen.queryByRole("checkbox")).toBeNull();
     await leave();
@@ -459,7 +491,7 @@ describe("SeekWhomScreen", () => {
 
   it("says when the answer could not be read, and tries again", async () => {
     const { server } = fakeApi({ failing: true });
-    await show(<SeekWhomScreen />);
+    await show(<SeekWhomScreen askConsent={askConsent} />);
     await waitFor(() => expect(screen.getByText(FAILED_TO_LOAD)).toBeTruthy());
     // Why, in words: the API answered 500.
     expect(
@@ -475,7 +507,7 @@ describe("SeekWhomScreen", () => {
 
   it("says it is loading again while Try again reads", async () => {
     const { server } = fakeApi({ failing: true });
-    await show(<SeekWhomScreen />);
+    await show(<SeekWhomScreen askConsent={askConsent} />);
     await waitFor(() => expect(screen.getByText(LOAD_FAILED)).toBeTruthy());
     let answer: (() => void) | undefined;
     server.wait = new Promise((resolve) => {
@@ -492,13 +524,45 @@ describe("SeekWhomScreen", () => {
     await waitFor(() => expect(chosen()).toEqual(["Women"]));
   });
 
-  it("sends whoever has no consent back to Home, and shows no row", async () => {
-    fakeApi({ consent: null });
-    await show(<SeekWhomScreen />);
-    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
-    expect(router.replace).not.toHaveBeenCalled();
-    expect(screen.queryByRole("checkbox")).toBeNull();
-    expect(screen.queryByText(FAILED_TO_LOAD)).toBeNull();
+  describe("for somebody whose answer did not save after the bank (#922)", () => {
+    it("opens with nothing chosen, and saves the first answer on leaving", async () => {
+      const { writes, server, view } = await opened({ seeks: null });
+      expect(router.dismissTo).not.toHaveBeenCalled();
+      expect(chosen()).toEqual([]);
+      expect(screen.queryByText(KEEP_ONE)).toBeNull();
+      // The consent is in: it is not asked again.
+      expect(screen.queryByText(/^consent/)).toBeNull();
+      await press(row("Men"));
+      await leaveAndGo(view);
+      expect(writes).toEqual([saved(["man"])]);
+      expect(server.seeks).toEqual(["man"]);
+    });
+
+    it("saves nothing where nothing is chosen", async () => {
+      const { writes, view } = await opened({ seeks: null });
+      await leaveAndGo(view);
+      expect(writes).toEqual([]);
+      expect(router.push).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["with no answer", null, []],
+      ["with an answer from before a new wording", ["woman"], ["Women"]],
+    ])(
+      "asks for the consent it counts only with, under the rows, %s",
+      async (_what, seeks, rows) => {
+        await opened({ seeks, consent: null });
+        expect(chosen()).toEqual(rows);
+        expect(screen.getByText("consent s")).toBeTruthy();
+        const drawn = JSON.stringify(screen.toJSON());
+        expect(drawn.indexOf("Anyone")).toBeLessThan(drawn.indexOf("consent s"));
+      },
+    );
+  });
+
+  it("asks for no consent while it is in", async () => {
+    await opened();
+    expect(screen.queryByText(/^consent/)).toBeNull();
   });
 
   it.each([
@@ -514,7 +578,7 @@ describe("SeekWhomScreen", () => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
     try {
       fakeApi();
-      await show(<SeekWhomScreen />);
+      await show(<SeekWhomScreen askConsent={askConsent} />);
       await waitFor(() => expect(row(only)).toBeTruthy());
       expectPinnedHeader(title, back);
       await press(row(only));

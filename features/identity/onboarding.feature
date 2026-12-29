@@ -28,6 +28,13 @@ Feature: Onboarding and consents
   §15). Onboarding's welcome step is the fallback for consents missing after
   the sign-in, and asks only what did not land.
 
+  An answer that does not save after the bank keeps nobody out (#922, ADR-010
+  §27; the maintainer, 29/12/2026). The phone keeps it and tries again by
+  itself, and asks nothing twice; home opens once the terms and the privacy
+  notice are the account's, says what is missing, and the profile takes all of
+  it. A card that lacks something it needs is still shown to nobody, and its
+  owner is shown nobody.
+
   The terms and the privacy notice are the website's texts. The app links to the
   newest ones and carries no version of them; the API reads which versions the
   website has every few minutes and keeps the last ones it read, so no login
@@ -179,7 +186,34 @@ Feature: Onboarding and consents
     Given a newcomer one of whose photos the API did not take
     When the others are up
     Then the screen says how many could not be saved, with Try again and Continue
-    And Continue removes the files and leaves the photos screen to ask for what is missing
+    And Continue removes the files and leads home, which says that photos are missing
+
+  Scenario: An answer that did not save after the bank keeps nobody out
+    Given a newcomer whose sign-in brought answers of which the API did not take whom they seek, the ages and the home
+    When they go on from Identity verified
+    Then none of the three is asked again, and home opens
+    And the phone remembers that they came through, for as long as they are signed in
+
+  Scenario: What did not save after the bank goes up by itself
+    Given answers from the phone that the API did not take
+    When the API takes them again
+    Then the phone sends those alone, with nothing asked and nothing pressed
+
+  Scenario: A question that fails to save after the bank can be passed
+    Given somebody who signed in with no answers on the phone
+    When the answer to a question does not save
+    Then Continue without this stands under Continue and leads to the next question
+    And it stands under no question before its answer has failed to save
+
+  Scenario: Home does not open before the terms and the privacy notice are the account's
+    Given somebody who came through onboarding with an answer missing
+    When the terms or the privacy notice are to be agreed to
+    Then onboarding opens, and home does not
+
+  Scenario: Somebody whose photos cannot be opened goes on without them
+    Given a newcomer whose phone cannot open the photos
+    When they choose Continue without this
+    Then the walk goes on to the questions, and the terms come with no photo held
 
   Scenario: Identity verified is said once on a first walk
     Given a newcomer whose sign-in brought answers from the phone
@@ -266,3 +300,4 @@ Feature: Onboarding and consents
     Given an account that is asked whom it seeks in an app whose wording of the consent is older than the API's
     When the seeks step opens
     Then the consent cannot be given there, Update the app stands in its place, and the other options are a press away
+    And Continue without this leads past the step

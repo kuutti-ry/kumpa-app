@@ -2,6 +2,7 @@ import { act } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
 import { Text, View } from "react-native";
 import type { HostNode } from "@/test/a11y";
+import { onboardingStatus } from "@/test/onboarding";
 import { renderWithTheme } from "@/test/render";
 import { MissingFromProfile } from "./MissingFromProfile";
 
@@ -32,20 +33,41 @@ const photos =
   () =>
     json({ photos: own, maxPhotos: 6, tips: [] });
 
-const lacking = (missing: string[]) => () =>
-  json({ profile: null, completeness: { complete: missing.length === 0, missing }, home: null });
-
+/** A profile lacking these by the API's own count, with the answers it does not count there. */
+const lacking =
+  (missing: string[], { intent = true, home = true } = {}) =>
+  () =>
+    json({
+      profile: {
+        displayName: "Aino",
+        bio: null,
+        fields: intent ? { intent: "casual" } : {},
+        prompts: [],
+        specialCategoryConsent: null,
+        updatedAt: "2026-12-28T12:00:00.000Z",
+      },
+      completeness: { complete: missing.length === 0, missing },
+      home: home
+        ? { town: { fi: "Helsinki", sv: "Helsingfors" }, area: null, showArea: false }
+        : null,
+    });
 const broken = () => json({ error: { code: "internal_error", message: "x", requestId: "r" } }, 500);
 
 type Answer = () => Response | Promise<Response>;
 /** The profile's answers in the order it is asked, the last one again after them, and the photos'. */
-function answering(answers: Answer[], own: Answer = photos()) {
+function answering(
+  answers: Answer[],
+  own: Answer = photos(),
+  gender: Answer = () => json(onboardingStatus()),
+) {
   const calls: Request[] = [];
   let read = 0;
   globalThis.fetch = jest.fn(async (input: Request | string) => {
     const request = input instanceof Request ? input : new Request(input);
     calls.push(request);
-    if (new URL(request.url).pathname === "/photos") return own();
+    const path = new URL(request.url).pathname;
+    if (path === "/photos") return own();
+    if (path === "/onboarding") return gender();
     const answer = answers[Math.min(read, answers.length - 1)];
     read += 1;
     if (!answer) throw new Error("no answer prepared");
@@ -90,10 +112,10 @@ describe("MissingFromProfile", () => {
   it("reads the profile, and the photos only while they are missing", async () => {
     const calls = answering([lacking(["education", "prompts"])]);
     await shown();
-    expect(asked(calls)).toEqual(["GET /profile"]);
+    expect(asked(calls)).toEqual(["GET /profile", "GET /onboarding"]);
     const more = answering([lacking(["photos"])]);
     await shown();
-    expect(asked(more)).toEqual(["GET /profile", "GET /photos"]);
+    expect(asked(more)).toEqual(["GET /profile", "GET /onboarding", "GET /photos"]);
   });
 
   it("names everything the profile lacks, a line each, in the profile screen's words and order", async () => {
@@ -102,10 +124,32 @@ describe("MissingFromProfile", () => {
     expect(said(screen.toJSON() as HostNode)).toEqual([
       SENTENCE,
       "A name on the card",
-      "At least 2 approved photos",
       "Who you’re looking for",
       "Your preferred age range",
+      "At least 2 approved photos",
     ]);
+  });
+
+  it.each([
+    ["en-US", ["Your gender", "Where you live", "What you’re here for"]],
+    ["fi-FI", ["Sukupuolesi", "Missä asut", "Mitä etsit täältä"]],
+    ["sv-FI", ["Ditt kön", "Var du bor", "Vad du är här för"]],
+  ])(
+    "names in %s what only onboarding used to ask: the gender, the home and what one is here for (#922)",
+    async (languageTag, lines) => {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
+      answering([lacking([], { intent: false, home: false })], photos(), () =>
+        json(onboardingStatus({ gender: null })),
+      );
+      const screen = await shown();
+      expect(said(screen.toJSON() as HostNode).slice(1)).toEqual(lines);
+    },
+  );
+
+  it("says nothing of a gender it could not read (#922)", async () => {
+    answering([lacking(["education"])], photos(), broken);
+    const screen = await shown();
+    expect(said(screen.toJSON() as HostNode)).toEqual([SENTENCE, "Your education level"]);
   });
 
   it.each([
@@ -154,7 +198,8 @@ describe("MissingFromProfile", () => {
       focus();
     });
     await settle();
-    expect(asked(calls)).toEqual(["GET /profile", "GET /photos", "GET /profile", "GET /photos"]);
+    const once = ["GET /profile", "GET /onboarding", "GET /photos"];
+    expect(asked(calls)).toEqual([...once, ...once]);
     expect(said(screen.toJSON() as HostNode)).toEqual([SENTENCE, "At least 2 approved photos"]);
   });
 

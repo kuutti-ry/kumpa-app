@@ -3245,11 +3245,23 @@ profile.completeness.display_name:
   fi: "Nimi kortille"
   sv: "Ett namn på kortet"
 
+profile.completeness.gender:
+  en: "Your gender"
+  description: "Missing item, for somebody whose answer did not save after the bank login (#922). The row it leads to is called Gender."
+  fi: "Sukupuolesi"
+  sv: "Ditt kön"
+
 profile.completeness.height:
   en: "Your height"
   description: "Missing item of the completeness checklist (the maintainer, 28/12/2026)."
   fi: "Pituutesi"
   sv: "Din längd"
+
+profile.completeness.home:
+  en: "Where you live"
+  description: "Missing item, for somebody whose postal code did not save after the bank login (#922). The row it leads to is profile.place.title."
+  fi: "Missä asut"
+  sv: "Var du bor"
 
 profile.completeness.education:
   en: "Your education level"
@@ -3284,15 +3296,21 @@ profile.completeness.prompts:
 
 profile.completeness.seeks:
   en: "Who you’re looking for"
-  description: "Missing item that onboarding (#46) sets: nobody without it reaches the profile, so it names no way to fix it (#581)."
+  description: "Missing item, for somebody whose answer did not save after the bank login (#922). It is under What you seek."
   fi: "Ketä etsit"
   sv: "Vem du söker"
 
 profile.completeness.age_window:
   en: "Your preferred age range"
-  description: "Missing item that onboarding (#46) sets: nobody without it reaches the profile, so it names no way to fix it (#581)."
+  description: "Missing item, for somebody whose answer did not save after the bank login (#922). It is under What you seek."
   fi: "Ikähaarukkasi"
   sv: "Ditt åldersspann"
+
+profile.completeness.intent:
+  en: "What you’re here for"
+  description: "Missing item, for somebody whose answer did not save after the bank login (#922). It is under What you seek."
+  fi: "Mitä etsit täältä"
+  sv: "Vad du är här för"
 
 profile.needed.hint:
   en: "Needed before your card can be shown"
@@ -4730,6 +4748,12 @@ onboarding.agree.changed:
   description: "Under the heading of the terms screen after the bank (#911, ADR-010 §26), for a member who agreed before and is asked again since a text has changed on the website; {which} is the text that changed, or both. The links to them stand below, and the button agrees."
   fi: "Olemme päivittäneet {which, select, terms {käyttöehtojamme} privacy {tietosuojaselostettamme} other {käyttöehtojamme ja tietosuojaselostettamme}}. {which, select, terms {Lue uusi versio ja hyväksy se} privacy {Lue uusi versio ja hyväksy se} other {Lue uudet versiot ja hyväksy ne}}, niin voit jatkaa."
   sv: "Vi har uppdaterat {which, select, terms {våra användarvillkor} privacy {vårt dataskyddsmeddelande} other {våra användarvillkor och vårt dataskyddsmeddelande}}. {which, select, terms {Läs den nya versionen och godkänn den} privacy {Läs den nya versionen och godkänn den} other {Läs de nya versionerna och godkänn dem}} för att fortsätta."
+
+onboarding.without:
+  en: "Continue without this"
+  description: "A link under a question's button once its answer could not be saved, and under the photos step once the phone could not open or use a photo (#922): the person goes on, home says what is missing, and the profile takes it later. \"This\" is the question or the photos of the screen it stands on."
+  fi: "Jatka ilman tätä"
+  sv: "Fortsätt utan det här"
 
 onboarding.otherOptions:
   en: "Other options"

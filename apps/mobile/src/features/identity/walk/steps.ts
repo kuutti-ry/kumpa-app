@@ -91,7 +91,8 @@ const lastOf = (skipped: boolean): WalkStep => (skipped ? "prompts" : "bio");
 
 /**
  * What each screen must leave before the walk goes past it, in the walk's
- * order: a card is shown to nobody without it. The consent for sensitive
+ * order: a card is shown to nobody without it. Photos the phone could not open
+ * are the one thing the walk lets go of (#922). The consent for sensitive
  * answers is not among them: the terms ask it where the run no longer has it.
  */
 const MUST: readonly (readonly [WalkStep, (held: HeldAnswers) => boolean])[] = [
@@ -104,7 +105,10 @@ const MUST: readonly (readonly [WalkStep, (held: HeldAnswers) => boolean])[] = [
   ["seeks", (held) => held.seeks !== undefined],
   ["ages", (held) => held.ageWindow !== undefined],
   ["intent", (held) => held.fields?.intent !== undefined],
-  ["photos", (held) => (held.photos?.length ?? 0) >= PHOTOS_FOR_COMPLETENESS],
+  [
+    "photos",
+    (held) => (held.photos?.length ?? 0) >= PHOTOS_FOR_COMPLETENESS || held.withoutPhotos === true,
+  ],
   ["prompts", (held) => (held.prompts?.length ?? 0) >= PROMPTS_FOR_COMPLETENESS],
 ];
 

@@ -6,8 +6,10 @@ import { apiBaseUrl } from "@/lib/api-url";
 import { clearSession, saveSession } from "@/lib/session";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
 import { FAILED_TO_LOAD } from "@/test/failed";
+import { onboardingStatus } from "@/test/onboarding";
 import { renderWithTheme, underProviders } from "@/test/render";
 import { ConsentSwitch, useConsentStates } from "./ConsentSwitches";
+import { answersWaiting, saveHeldAnswers, saveWaitingAnswers } from "./onboarding/save-held";
 
 // A withdrawable consent as a switch (#46, #146), under its own row in Settings
 // since #287 and #511: shown as the API holds it, given for the bundled wording,
@@ -116,6 +118,33 @@ describe("ConsentSwitch", () => {
     );
     const found = pressables(screen.toJSON() as HostNode);
     expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
+  });
+
+  it("forgets one of before the bank that is still to be saved: withdrawn, it is not given again (#922)", async () => {
+    consentsApi({ given: true, failGive: true });
+    await saveHeldAnswers({
+      specialCategory: { version: SENSITIVE, locale: "en" },
+      at: Date.now(),
+    });
+    expect(answersWaiting()).toBe(true);
+    await show(<ConsentSwitch kind="special_category" />);
+    await fireEvent(await screen.findByLabelText(LABEL), "press");
+    await waitFor(() =>
+      expect(screen.getByLabelText(LABEL).props.accessibilityState?.checked).toBe(false),
+    );
+    // The next try, with the API well again: nothing is given any more.
+    const sent: string[] = [];
+    fetchMock([
+      (req) => {
+        const path = new URL(req.url).pathname;
+        sent.push(`${req.method} ${path}`);
+        const consents = { terms: "t", privacy: "p", specialCategory: null };
+        return path === "/onboarding" ? json(onboardingStatus({ consents })) : null;
+      },
+    ]);
+    await saveWaitingAnswers();
+    expect(sent).toEqual(["GET /onboarding"]);
+    expect(answersWaiting()).toBe(false);
   });
 
   it("gives the consent for the wording built into the app, in the app's language", async () => {

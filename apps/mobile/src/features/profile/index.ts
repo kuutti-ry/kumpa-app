@@ -3,7 +3,7 @@
 export { BioEditor } from "./BioEditor";
 export { CardPreviewScreen } from "./CardPreviewScreen";
 export { ConfirmLeaveDialog, holdLinkWhileUnsaved, useConfirmLeave } from "./ConfirmLeave";
-export { saveGender, saveHome, savePreferences } from "./client";
+export { inTurn, saveGender, saveHome, savePreferences } from "./client";
 export { DealBreakerFieldScreen } from "./DealBreakerFieldScreen";
 export { profileErrorText } from "./errorText";
 export { CardLine, FieldEditor, withHeight } from "./FieldEditor";
@@ -21,7 +21,7 @@ export { ProfileScreen } from "./ProfileScreen";
 export { usePrompts } from "./PromptsEditor";
 export { promptsProgress } from "./progress";
 export { NameEditor, SectionScreen } from "./SectionScreen";
-export { AgeWindowPicker } from "./seek/AgeWindowPicker";
+export { AgeWindowPicker, defaultAgeWindow } from "./seek/AgeWindowPicker";
 export { SeekAgesScreen } from "./seek/SeekAgesScreen";
 export { SEEK_PATH, SeekScreen } from "./seek/SeekScreen";
 export { SeeksChips } from "./seek/SeeksChips";

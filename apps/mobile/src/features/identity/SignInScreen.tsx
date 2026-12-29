@@ -17,6 +17,7 @@ import {
   sessionGeneration,
   takeLoginStarted,
 } from "@/lib/session";
+import { within } from "@/lib/within";
 import { useHapticTap } from "@/theme/haptics";
 import {
   agreedOnThisPhone,
@@ -45,7 +46,12 @@ import {
 } from "./held-answers";
 import { Intro } from "./Intro";
 import { bundledVersion, consentLocale } from "./onboarding/client";
-import { expectHeldAnswers, forgetStrayFiles, saveHeldAnswers } from "./onboarding/save-held";
+import {
+  expectHeldAnswers,
+  forgetStrayFiles,
+  SAVING_WAIT_MS,
+  saveHeldAnswers,
+} from "./onboarding/save-held";
 import { ReviewersWayIn } from "./review/ReviewersWayIn";
 import { ReviewLock } from "./review/ReviewLock";
 import { ReviewNotice } from "./review/ReviewNotice";
@@ -317,7 +323,10 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
         if (isCurrentSession(owner)) {
           // Before the status is read: home reads it only once it has the focus,
           // which the replace below gives it, so onboarding finds these saved.
-          await saveHeldAnswers(answers, agreements ? recordAgreements(agreements) : undefined);
+          await within(
+            SAVING_WAIT_MS,
+            saveHeldAnswers(answers, agreements ? recordAgreements(agreements) : undefined),
+          );
         } else {
           // Signed out before the phone had said what it holds: these photos and
           // the recording are nobody's to send, each by its name, beside the

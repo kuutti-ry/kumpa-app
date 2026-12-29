@@ -856,6 +856,7 @@ export type MessageParams = {
   "onboarding.verified.body": Record<never, never>;
   "onboarding.verified.saved": Record<never, never>;
   "onboarding.verified.title": Record<never, never>;
+  "onboarding.without": Record<never, never>;
   "onboarding.wordsProgress": { "step": number; "total": number };
   "photos.add": Record<never, never>;
   "photos.appeal": Record<never, never>;
@@ -1043,7 +1044,10 @@ export type MessageParams = {
   "profile.completeness.age_window": Record<never, never>;
   "profile.completeness.display_name": Record<never, never>;
   "profile.completeness.education": Record<never, never>;
+  "profile.completeness.gender": Record<never, never>;
   "profile.completeness.height": Record<never, never>;
+  "profile.completeness.home": Record<never, never>;
+  "profile.completeness.intent": Record<never, never>;
   "profile.completeness.languages": Record<never, never>;
   "profile.completeness.photos": { "min": number };
   "profile.completeness.photosInReview": Record<never, never>;

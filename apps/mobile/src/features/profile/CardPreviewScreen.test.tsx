@@ -5,6 +5,7 @@ import { saveSession } from "@/lib/session";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
 import { FAILED_TO_LOAD } from "@/test/failed";
 import { expectPinnedHeader, hasCutText } from "@/test/layout";
+import { onboardingStatus } from "@/test/onboarding";
 import { renderWithTheme } from "@/test/render";
 import { layOut, placePhotos, scrollTo } from "@/test/sight";
 import { MAX_FONT_SCALE } from "@/theme/a11y";
@@ -49,6 +50,12 @@ const card = {
   shared: { hobbies: ["yoga"], languages: ["en"], university: [], guild: [] },
 };
 
+const HOME = {
+  town: { fi: "Helsinki", sv: "Helsingfors" },
+  area: null,
+  showArea: false,
+};
+
 /** Every text of the rendered tree, in reading order. */
 const textsOf = (node: unknown): string[] => {
   if (typeof node === "string") return [node];
@@ -62,13 +69,16 @@ const textsOf = (node: unknown): string[] => {
 function serveCard(
   completeness = { complete: false, missing: ["seeks", "age_window"] },
   own?: readonly unknown[],
+  displayName = card.displayName,
 ) {
   const calls: string[] = [];
   globalThis.fetch = jest.fn(async (input: Request | string, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(input, init);
     const path = new URL(request.url).pathname;
     calls.push(path);
-    if (path === "/profile/card") return json({ card, completeness });
+    if (path === "/profile/card") {
+      return json({ card: { ...card, displayName }, completeness });
+    }
     if (path === "/photos" && own) return json({ photos: own, maxPhotos: 6, tips: [] });
     if (path.startsWith("/photos/")) {
       const variant = path.split("/").pop();
@@ -133,7 +143,51 @@ describe("CardPreviewScreen", () => {
     await show();
     await waitFor(() => expect(screen.getByText(line)).toBeTruthy());
     expect(screen.queryAllByText(/approved photos|in review/)).toHaveLength(1);
-    expect(calls.slice(0, 2)).toEqual(["/profile/card", "/photos"]);
+    expect(calls[0]).toBe("/profile/card");
+    expect(calls.filter((path) => path === "/photos")).toHaveLength(1);
+  });
+
+  it.each([
+    [
+      "lacks what only onboarding used to ask",
+      { fields: {}, home: null, gender: null },
+      ["Your gender", "Where you live", "What you’re here for"],
+    ],
+    ["has it all", { fields: { intent: "casual" }, home: HOME, gender: "woman" }, []],
+  ] as const)("says so over the card of somebody who %s (#922)", async (_who, own, lines) => {
+    serveCard({ complete: true, missing: [] });
+    const answers = globalThis.fetch;
+    globalThis.fetch = jest.fn(async (input: Request | string, init?: RequestInit) => {
+      const path = new URL(input instanceof Request ? input.url : input).pathname;
+      if (path === "/onboarding") return json(onboardingStatus({ gender: own.gender }));
+      if (path !== "/profile") return answers(input, init);
+      return json({
+        profile: {
+          displayName: "Aino",
+          bio: null,
+          fields: own.fields,
+          prompts: [],
+          specialCategoryConsent: null,
+          updatedAt: "2026-12-28T12:00:00.000Z",
+        },
+        completeness: { complete: true, missing: [] },
+        home: own.home,
+      });
+    }) as unknown as typeof fetch;
+    await show();
+    await waitFor(() => expect(screen.getByText("Aino, 36")).toBeTruthy());
+    const order = textsOf(screen.toJSON());
+    expect(order.slice(1, order.indexOf("Aino, 36"))).toEqual(
+      lines.length > 0 ? ["Before your card can be shown", ...lines] : ["This is what others see."],
+    );
+  });
+
+  it("shows a card with no name yet by the age alone (#922)", async () => {
+    serveCard({ complete: false, missing: ["display_name"] }, undefined, "");
+    await show();
+    await waitFor(() => expect(screen.getByText("A name on the card")).toBeTruthy());
+    expect(screen.getByRole("heading", { name: "36" })).toBeTruthy();
+    expect(screen.queryByText(/, 36/)).toBeNull();
   });
 
   it("asks for the list of photos only while they are missing", async () => {

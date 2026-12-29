@@ -261,6 +261,9 @@ describe("held answers (#863, ADR-010 §23)", () => {
     ["the offer turned down in a word", { passed: "yes" }, {}],
     ["the offer turned down as a number", { passed: 1 }, {}],
     ["the offer not turned down", { passed: false }, {}],
+    ["the photos gone past without", { withoutPhotos: true }, { withoutPhotos: true }],
+    ["the photos gone past in a word", { withoutPhotos: "yes" }, {}],
+    ["the photos not gone past", { withoutPhotos: false }, {}],
     ["an attempt that is no text", { attempt: 42 }, {}],
     ["an attempt longer than any", { attempt: "a".repeat(129) }, {}],
     // A consent in the store is no consent given in this run.

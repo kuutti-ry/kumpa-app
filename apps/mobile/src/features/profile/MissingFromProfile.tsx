@@ -1,11 +1,10 @@
-import type { CompletenessItem } from "@kuutti/schema";
 import { useFocusEffect } from "expo-router";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { View } from "react-native";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
-import { fetchProfile } from "./client";
 import { completenessText } from "./keys";
+import { type Lack, readLacks } from "./lacks";
 import { photosWaiting } from "./photos-waiting";
 
 /**
@@ -23,7 +22,7 @@ import { photosWaiting } from "./photos-waiting";
  */
 export function MissingFromProfile({ children }: { children?: ReactNode }) {
   const { t } = useT();
-  const [missing, setMissing] = useState<readonly CompletenessItem[]>([]);
+  const [missing, setMissing] = useState<readonly Lack[]>([]);
   const [waiting, setWaiting] = useState(false);
   const asked = useRef(0);
 
@@ -31,12 +30,12 @@ export function MissingFromProfile({ children }: { children?: ReactNode }) {
     useCallback(() => {
       asked.current += 1;
       const mine = asked.current;
-      fetchProfile()
-        .then(async ({ completeness }) => {
-          const inReview = await photosWaiting(completeness.missing);
+      readLacks()
+        .then(async (lacks) => {
+          const inReview = await photosWaiting(lacks);
           // Of two reads under way the later one speaks.
           if (mine !== asked.current) return;
-          setMissing(completeness.missing);
+          setMissing(lacks);
           setWaiting(inReview);
         })
         .catch(() => undefined);

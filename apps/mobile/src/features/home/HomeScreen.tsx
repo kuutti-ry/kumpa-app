@@ -29,7 +29,9 @@ const MARK = require("../../../assets/logo-mark.png");
  * people have completed their profiles last (#54, #581), and the settings. An
  * account that has not
  * finished onboarding (#46) is sent there first; until the status is known
- * and complete, nothing that needs a finished account shows.
+ * and complete, nothing that needs a finished account shows. Somebody whose
+ * answer did not save after the bank comes here all the same, and the matching
+ * card says what is missing (#922).
  */
 export function HomeScreen() {
   const { t } = useT();
@@ -80,7 +82,7 @@ export function HomeScreen() {
           </View>
         )}
 
-        {gate.status === "complete" && (
+        {(gate.status === "complete" || gate.status === "let-in") && (
           <View className="w-full max-w-md gap-4">
             {/* What must reach the person even without a push, unread, first (#176). */}
             <Notices onShown={setNotices} />
@@ -91,6 +93,8 @@ export function HomeScreen() {
                 lacks and the way to the profile, in the card; otherwise that way
                 follows the card (#745). */}
             <GateCard
+              // Read again once an answer that was waiting on the phone is saved.
+              key={gate.landed}
               whenOpen={
                 <>
                   <QueueButton />

@@ -42,7 +42,9 @@ type Notice = { kind: "denied" } | { kind: "refused"; refused: number; picked: n
  * the same moves being accessibility actions, and has a button that takes it
  * off the list. That asks nothing: no copy of it has left the phone. Its
  * caption (#296) is picked here too, inside its frame, as the card shows it
- * (the maintainer, 28/12/2026).
+ * (the maintainer, 28/12/2026). `onTrouble` says that the phone could not open
+ * the photos, or use or keep one that was picked, for the caller to offer a way
+ * on without them (#922).
  */
 export function PickedPhotos<Kept extends PickedPhoto & { caption?: PhotoCaption }>({
   photos,
@@ -53,11 +55,13 @@ export function PickedPhotos<Kept extends PickedPhoto & { caption?: PhotoCaption
   onOrder,
   onCaption,
   onDragging,
+  onTrouble,
 }: {
   photos: readonly Kept[];
   max: number;
   busy: boolean;
-  onAdd: (photos: PickedPhoto[]) => Promise<void> | void;
+  /** Keeps the photos, and answers how many of them it kept. */
+  onAdd: (photos: PickedPhoto[]) => Promise<number>;
   onRemove: (index: number) => void;
   /** The same photos in another order. */
   onOrder: (photos: Kept[]) => void;
@@ -65,6 +69,7 @@ export function PickedPhotos<Kept extends PickedPhoto & { caption?: PhotoCaption
   onCaption: (index: number, caption: PhotoCaption | null) => void;
   /** A photo is held, or put down: the page under it is not to scroll meanwhile. */
   onDragging: (dragging: boolean) => void;
+  onTrouble: () => void;
 }) {
   const { t } = useT();
   const tap = useHapticTap();
@@ -94,9 +99,12 @@ export function PickedPhotos<Kept extends PickedPhoto & { caption?: PhotoCaption
     setPicking(true);
     try {
       const picked = await pickPhotos(room);
-      if (picked.kind === "denied") setNotice({ kind: "denied" });
+      if (picked.kind === "denied") {
+        setNotice({ kind: "denied" });
+        onTrouble();
+      }
       if (picked.kind !== "picked") return;
-      let ready: PickedPhoto[] = [];
+      const ready: PickedPhoto[] = [];
       for (const asset of picked.assets) {
         try {
           const prepared = await prepareChecked(asset);
@@ -106,14 +114,13 @@ export function PickedPhotos<Kept extends PickedPhoto & { caption?: PhotoCaption
           // used: counted with those the check refused, and the others go on.
         }
       }
-      try {
-        if (ready.length > 0) await onAdd(ready);
-      } catch {
-        // The caller could not keep them: none is on the list, and the line under it says so.
-        ready = [];
+      // One the caller could not keep is not on the list either: the line under it counts it.
+      const kept = ready.length > 0 ? await onAdd(ready).catch(() => 0) : 0;
+      const refused = picked.assets.length - kept;
+      if (refused > 0) {
+        setNotice({ kind: "refused", refused, picked: picked.assets.length });
+        onTrouble();
       }
-      const refused = picked.assets.length - ready.length;
-      if (refused > 0) setNotice({ kind: "refused", refused, picked: picked.assets.length });
     } finally {
       setPicking(false);
     }

@@ -18,6 +18,7 @@ import {
   giveConsent,
   withdrawConsent,
 } from "./onboarding/client";
+import { forgetWaitingConsent } from "./onboarding/save-held";
 import { useSession } from "./session";
 
 export type ConsentState = "loading" | "unavailable" | "on" | "off" | "outdated";
@@ -82,6 +83,8 @@ function useConsentSwitch(
     async (on: boolean) => {
       setBusy(true);
       setFailed(false);
+      // One of before the bank that is still to be saved is not given after this (#922).
+      if (!on) forgetWaitingConsent();
       try {
         const consents = on
           ? await giveConsent(kind, bundledVersion(kind), consentLocale(locale))

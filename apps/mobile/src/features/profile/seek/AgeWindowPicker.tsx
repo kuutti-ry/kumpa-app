@@ -6,6 +6,14 @@ import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
 import { usePlainButtons } from "@/lib/plain-buttons";
 
+/** The age window a person starts from: their own age, five years each way, inside the bounds. */
+export function defaultAgeWindow(age: number): AgeWindow {
+  return {
+    min: Math.min(Math.max(AGE_MIN, age - 5), AGE_MAX),
+    max: Math.max(Math.min(AGE_MAX, age + 5), AGE_MIN),
+  };
+}
+
 /**
  * The youngest and the oldest one seeks, as What you seek and onboarding ask
  * them: one track with two knobs, the range written large above it (#861; the

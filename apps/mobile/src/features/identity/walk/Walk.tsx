@@ -194,6 +194,8 @@ export function Walk({
   const [busy, setBusy] = useState(false);
   /** The microphone is open: the ways on wait for it to close. */
   const [listening, setListening] = useState(false);
+  /** The phone could not open the photos, or use or keep one of them: the way on without two stands from then on (#922). */
+  const [photoTrouble, setPhotoTrouble] = useState(held?.withoutPhotos === true);
   /** A photo is dragged to its place: the page under it stands still. */
   const [dragging, setDragging] = useState(false);
   const way = { gender, skipped };
@@ -303,9 +305,11 @@ export function Walk({
   const noted = NOTES[step];
   const specialVersion = bundledVersion("special_category");
 
-  const setPhotos = async (next: HeldPhoto[]) => {
+  /** Holds the photos, and answers how many are held: none where the phone's store refuses. */
+  const setPhotos = async (next: HeldPhoto[]): Promise<number> => {
     const kept = await holdAnswers({ photos: next.length > 0 ? next : undefined });
     if (kept !== null) onHeld(kept);
+    return kept?.photos?.length ?? 0;
   };
 
   /** What the way on does on each screen, and what it waits for: a text the plain-text rule refuses holds it (`OwnWords`). */
@@ -350,7 +354,7 @@ export function Walk({
     },
     photos: {
       ready: photos.length >= PHOTOS_FOR_COMPLETENESS,
-      go: () => void hold({}, after),
+      go: () => void hold({ withoutPhotos: undefined }, after),
     },
     prompts: {
       ready:
@@ -415,6 +419,17 @@ export function Walk({
                 optional && counted.length > 1
                 ? { answered, total: counted.length }
                 : undefined
+          }
+          others={
+            step === "photos" && photoTrouble && !wayOn.ready
+              ? [
+                  {
+                    label: t("onboarding.without"),
+                    disabled: busy,
+                    onPress: () => void hold({ withoutPhotos: true }, after),
+                  },
+                ]
+              : undefined
           }
         />
       )
@@ -513,18 +528,23 @@ export function Walk({
           max={HELD_PHOTOS_MAX}
           busy={busy}
           onDragging={setDragging}
+          onTrouble={() => setPhotoTrouble(true)}
           onAdd={async (picked) => {
             const kept: HeldPhoto[] = [];
             for (const photo of picked) {
               try {
                 kept.push(await keepPhoto(photo));
               } catch {
-                // A picture the phone could not keep is not on the list: the count
+                // A picture the phone could not keep is not on the list: the line
                 // under it says so, and Add a photo takes another.
               }
             }
-            if (live.current) await setPhotos([...photos, ...kept]);
-            else for (const photo of kept) forgetPhoto(photo);
+            if (live.current) {
+              const now = await setPhotos([...photos, ...kept]);
+              return Math.max(0, now - photos.length);
+            }
+            for (const photo of kept) forgetPhoto(photo);
+            return kept.length;
           }}
           onRemove={(index) => {
             const gone = photos[index];

@@ -18,7 +18,8 @@ import { Platform } from "react-native";
  * which of Settings' rows were left open (#511),
  * a friend's invitation code that came by a link or with the install, until
  * it is used, and whether Play was asked what the install came with (#184,
- * ADR-044 §13), the style tried on the tech screen outside production, and
+ * ADR-044 §13), the session that came through onboarding with an answer
+ * missing (#922), the style tried on the tech screen outside production, and
  * the order the person gave their Later list with Kumpa, until the phone signs
  * out (ADR-064 §6). expo-secure-store
  * is already in the binary, so no storage module is added for a few strings; the web preview uses localStorage. Session
@@ -41,6 +42,7 @@ export type PreferenceKey =
   | "settingsOpen"
   | "invitationCode"
   | "referrerRead"
+  | "letIn"
   | "laterOrder";
 
 const storageKey = (key: PreferenceKey): string => `kuutti.preference.${key}`;

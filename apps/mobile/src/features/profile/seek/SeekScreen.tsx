@@ -81,14 +81,17 @@ export function SeekScreen() {
     );
   }
 
-  const { seeks, ageWindow, fields } = seeking.seeking;
+  const { seeks, ageWindow, fields, open: lacking } = seeking.seeking;
+  // An answer whose consent is gone counts for nothing: the row stands as unanswered (#922).
   const whom =
-    seeks.length === GENDERS.length
-      ? t("onboarding.seeks.anyone")
-      : GENDERS.filter((gender) => seeks.includes(gender))
-          .map((gender) => t(seeksKey(gender)))
-          .join(", ");
-  const ages = t("profile.seek.ages.summary", ageWindow);
+    !seeks || lacking?.consented === false
+      ? undefined
+      : seeks.length === GENDERS.length
+        ? t("onboarding.seeks.anyone")
+        : GENDERS.filter((gender) => seeks.includes(gender))
+            .map((gender) => t(seeksKey(gender)))
+            .join(", ");
+  const ages = ageWindow ? t("profile.seek.ages.summary", ageWindow) : undefined;
   const here = fields.intent && t(optionKey("intent", fields.intent));
 
   return (

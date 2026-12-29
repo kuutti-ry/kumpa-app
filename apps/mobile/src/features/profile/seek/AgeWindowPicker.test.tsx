@@ -4,7 +4,7 @@ import { useLocales } from "expo-localization";
 import { AccessibilityInfo } from "react-native";
 import { noProblems } from "@/test/a11y";
 import { renderWithTheme } from "@/test/render";
-import { AgeWindowPicker } from "./AgeWindowPicker";
+import { AgeWindowPicker, defaultAgeWindow } from "./AgeWindowPicker";
 
 // The youngest and the oldest one seeks, as What you seek and onboarding ask them (#581).
 
@@ -22,6 +22,18 @@ const showSteps = async (ages: AgeWindow, onChange = jest.fn()) => {
   await waitFor(() => expect(button("Youngest, one year older")).toBeTruthy());
   expect(screen.queryByRole("adjustable")).toBeNull();
 };
+
+describe("where the ages start", () => {
+  it.each([
+    [36, { min: 31, max: 41 }],
+    [AGE_MIN, { min: AGE_MIN, max: AGE_MIN + 5 }],
+    [AGE_MIN + 5, { min: AGE_MIN, max: AGE_MIN + 10 }],
+    [AGE_MAX, { min: AGE_MAX - 5, max: AGE_MAX }],
+    [AGE_MAX + 6, { min: AGE_MAX, max: AGE_MAX }],
+  ])("is five years each way of %i, inside the bounds", (age, ages) => {
+    expect(defaultAgeWindow(age)).toEqual(ages);
+  });
+});
 
 describe("AgeWindowPicker with plain buttons (#861)", () => {
   beforeEach(() => {
