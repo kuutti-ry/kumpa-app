@@ -16,7 +16,7 @@ There is no rotation calendar. Rotate when a value may have been seen by someone
 - **Check after a restart:**
 
   ```sh
-  curl -fsS https://api.<env>.kuutti.app/health | jq '{status, db, migrations, commit}'   # prod: https://api.kumpa.fi
+  curl -fsS https://api.staging.kumpa.fi/health | jq '{status, db, migrations, commit}'   # prod: https://api.kumpa.fi
   aws logs tail /kuutti/<env>/api --since 10m | grep -E 'bank identification|"media"|error reporting'
   ```
 
@@ -367,7 +367,7 @@ V=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n') && aws ssm put-paramet
 
 Then redeploy. Should SSM take the value and the store refuse it, do not run it again (SSM refuses a second first write): put SSM's value into the store with the `put-key` above, its `--value` read by `aws ssm get-parameter --name /kuutti/<env>/origin-secret --with-decryption --query Parameter.Value --output text`.
 
-**Check.** `curl -s https://api.<env>.kuutti.app/health` (production `https://api.kumpa.fi/health`) says `"originProof":"valid"` after each step. `wrong` means the store and SSM disagree. `missing` means the function sent nothing: the store has no key, the function is not attached, or its read failed.
+**Check.** `curl -s https://api.staging.kumpa.fi/health` (production `https://api.kumpa.fi/health`) says `"originProof":"valid"` after each step. `wrong` means the store and SSM disagree. `missing` means the function sent nothing: the store has no key, the function is not attached, or its read failed.
 
 **What breaks meanwhile:** nothing, if the steps keep their order. If the API is left in `cloudfront` mode with a value the store no longer sends, every request has no address, and they share one bucket until the two agree again.
 
@@ -409,7 +409,7 @@ unset new old
 **Check.** A wrong password is refused where a password is held, and the route is not there where none is:
 
 ```sh
-curl -s -o /dev/null -w '%{http_code}\n' -X POST https://api.<env>.kuutti.app/review/unlock -H 'content-type: application/json' -d '{"password":"not-it"}'   # prod: https://api.kumpa.fi
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://api.staging.kumpa.fi/review/unlock -H 'content-type: application/json' -d '{"password":"not-it"}'   # prod: https://api.kumpa.fi
 ```
 
 `403` with a password held, `404` with none. The lock itself is the other check: on a build that names the test environment, the password of the notes turns the phone (`docs/runbooks/store-review.md`).

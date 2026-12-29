@@ -28,7 +28,7 @@ variables {
   public_subnet_ids     = ["subnet-0123456789abcdef0", "subnet-0123456789abcdef1"]
   allocation_id         = "eipalloc-0123456789abcdef0"
   public_ip             = "192.0.2.1"
-  api_hosts             = ["api.staging.kuutti.app", "origin.api.staging.kuutti.app", "api.staging.kumpa.fi", "origin.api.staging.kumpa.fi"]
+  api_hosts             = ["api.staging.kumpa.fi", "origin.api.staging.kumpa.fi"]
 }
 
 run "prepare_without_moving_the_address" {

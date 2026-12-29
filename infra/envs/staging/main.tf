@@ -12,14 +12,6 @@ locals {
   # Bootstrap outputs, reconstructed by name rather than read from its state.
   permissions_boundary_arn = "arn:aws:iam::${local.account_id}:policy/kuutti/kuutti-boundary-staging"
   state_bucket             = "kuutti-tfstate-${local.account_id}"
-
-  # The API's name in the configuration, kumpa.fi's since the switch (#703,
-  # ADR-072 §7): the bank's callback, the signed photos, the panel's API
-  # origin, the probe and the output API_URL. `domain` stays kuutti.app, the
-  # first name of both distributions and their certificates: flipping it would
-  # replace them, the maintainer's local apply (ADR-083 §4), and goes with
-  # kuutti.app's retirement (§8).
-  api_host = "api.staging.${var.extra_domains[0]}"
 }
 
 module "network" {
@@ -54,7 +46,7 @@ module "compute" {
   backup_bucket            = local.state_bucket
   dokploy_version          = var.dokploy_version
   mail_recipients          = var.mail_recipients # testers only: Telia's test persons are public (#385, ADR-043 §6)
-  mail_domains             = concat([var.domain], var.extra_domains)
+  mail_domains             = [var.domain]
   cpu_credits              = "standard" # a pegged staging box slows down instead of costing extra
   demo_reset               = true       # the demo lives here (ADR-018); demo-reset.yml sends its document (#613)
 
@@ -95,7 +87,6 @@ module "media" {
   }
 
   environment            = local.environment
-  domain                 = var.domain
   zone_id                = data.aws_route53_zone.main.zone_id
   api_fqdn               = "api.staging.${var.domain}"
   origin_fqdn            = "origin.api.staging.${var.domain}"
@@ -105,15 +96,8 @@ module "media" {
   additional_signing_public_keys_pem = [for f in fileset(path.module, "cloudfront-signing-key.*.pub.pem") : file("${path.module}/${f}")]
 
   # Dokploy's control plane behind the same distribution, so that the box can
-  # admit CloudFront alone (ADR-005 §7, #198), and the second names of the API
-  # and of Dokploy (ADR-072, dns.tf), each with the zone it lives in.
-  # Dokploy's first name here has no record since 2026-12-25 (ADR-072 §8). Its
-  # alias and its place in the certificate go with api.staging's: changing
-  # either is the maintainer's local apply (ADR-083 §4), and neither does harm.
-  extra_aliases = merge(
-    { "dokploy.staging.${var.domain}" = data.aws_route53_zone.main.zone_id },
-    { for fqdn, host in local.extra_hosts : fqdn => host.zone_id if host.distribution },
-  )
+  # admit CloudFront alone (ADR-005 §7, #198).
+  extra_aliases = ["dokploy.staging.${var.domain}"]
 
   # The proof of Kuutti's distribution, from the store below (ADR-066).
   origin_proof_store_arn = aws_cloudfront_key_value_store.origin_proof.arn
@@ -145,9 +129,7 @@ resource "aws_cloudfront_key_value_store" "origin_proof" {
 # its own on admin.staging, the host admin-app-url and cors-allowed-origins
 # name (variables.tf). admin-deploy.yml syncs main's build to its root; the
 # panel calls this environment's API, since only it can sign staff in
-# (ADR-014 §1). It answers to admin.staging under each extra domain too, and
-# calls the API by its kumpa.fi name, the one its build and its CSP name,
-# under either of its own (ADR-072 §7).
+# (ADR-014 §1).
 module "admin" {
   source = "../../modules/admin"
   providers = {
@@ -158,9 +140,7 @@ module "admin" {
   environment = local.environment
   zone_id     = data.aws_route53_zone.main.zone_id
   admin_fqdn  = "admin.staging.${var.domain}"
-  api_origin  = "https://${local.api_host}"
-
-  extra_aliases = { for d in var.extra_domains : "admin.staging.${d}" => data.aws_route53_zone.extra[d].zone_id }
+  api_origin  = "https://api.staging.${var.domain}"
 }
 
 # Alarms, the alert topic and the saved log queries (#11).
@@ -172,7 +152,7 @@ module "observability" {
   }
 
   environment    = local.environment
-  api_fqdn       = local.api_host
+  api_fqdn       = "api.staging.${var.domain}"
   api_group      = local.api_failover.phase == "live" ? "kuutti-${local.environment}-failover${local.api_failover.capacity == "warm" ? "-a" : ""}" : null
   instance_id    = module.compute.instance_id
   db_identifier  = module.data.identifier
@@ -222,7 +202,7 @@ resource "aws_ssm_parameter" "config" {
     # Photos (#48): what the API needs besides the private key, which is
     # /kuutti/staging/cloudfront-signing-key and never a resource (ADR-001).
     "s3-bucket"              = module.media[0].bucket
-    "media-url-base"         = "https://${local.api_host}"
+    "media-url-base"         = "https://api.staging.${var.domain}"
     "cloudfront-key-pair-id" = module.media[0].key_pair_id
     } : {}, var.telia_client_id != null ? {
     # Bank identification (#32, docs/vendors/telia.md): Telia's pre-production
@@ -231,7 +211,7 @@ resource "aws_ssm_parameter" "config" {
     # reads its endpoints and keys from the issuer's discovery document at boot.
     "oidc-issuer"       = "https://tunnistus-pp.telia.fi/uas"
     "oidc-client-id"    = var.telia_client_id
-    "oidc-redirect-uri" = "https://${local.api_host}/auth/callback"
+    "oidc-redirect-uri" = "https://api.staging.${var.domain}/auth/callback"
     "oidc-acr-values"   = "http://ftn.ficora.fi/2017/loatest2"
   } : {})
 

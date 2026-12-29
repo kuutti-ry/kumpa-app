@@ -16,12 +16,11 @@
 # in the UI and is exported in your shell; this script never prints it.
 # Everything it sets is what infra/README.md "After the first apply" lists:
 # project <env>, application api from the GHCR image, the three environment
-# lines, the api.<env> domains with Let's Encrypt, Dokploy's own domain, and
-# one deployment. While the API has two names, kuutti.app's and kumpa.fi's
-# (ADR-072), the application gets both hosts and the pin keeps both;
-# Dokploy's own domain, the one deploy.yml calls, is under kumpa.fi. Run it
-# after the apply that made the kumpa.fi records: Traefik asks Let's Encrypt
-# for their certificates as soon as their routers exist. The container's log driver is the Docker daemon default (awslogs, set by
+# lines, the API's two hosts with Let's Encrypt (its public name, and the one
+# CloudFront connects to the box by, ADR-005), Dokploy's own domain, and one
+# deployment. A host the application has and this script does not name is
+# taken off it. Run it after the apply that made the records: Traefik asks
+# Let's Encrypt for their certificates as soon as their routers exist. The container's log driver is the Docker daemon default (awslogs, set by
 # user_data), not an application setting.
 set -euo pipefail
 
@@ -36,11 +35,7 @@ case "$env" in
   prod)    app_env=production; sub= ;;
   *) echo "environment must be staging or prod" >&2; exit 2 ;;
 esac
-# The first name is the one the configuration and deploy.yml use (ADR-072
-# §7); the second answers until no installed build calls it (§8).
-api_hosts=("api.${sub}kumpa.fi" "api.${sub}kuutti.app")
-# Dokploy has one name, in both: no installed build ever called it, so its
-# kuutti.app one went first (ADR-072 §8).
+api_hosts=("api.${sub}kumpa.fi" "origin.api.${sub}kumpa.fi")
 dokploy_host="dokploy.${sub}kumpa.fi"
 
 # Staging and production share the account, so Run Command would take either
@@ -104,6 +99,13 @@ for api_host in "${api_hosts[@]}"; do
     echo "domain https://$api_host -> 3000 (Let's Encrypt)"
   fi
 done
+# The hosts the application had before, as kuutti.app's were until they
+# retired (ADR-072 §8): a router left behind asks for a certificate for ever.
+while read -r id host; do
+  [ -n "$id" ] || continue
+  post domain.delete "$(jq -cn --arg id "$id" '{domainId: $id}')" >/dev/null
+  echo "domain $host removed"
+done < <(jq -r '.[] | select(.host as $h | $ARGS.positional | index($h) | not) | "\(.domainId) \(.host)"' --args "${api_hosts[@]}" <<<"$domains")
 
 # --- Dokploy's own domain -------------------------------------------------
 # Web Server, Server Domain in the UI. The procedure exists in this Dokploy
@@ -117,7 +119,7 @@ else
 fi
 
 # --- Traefik: pin the control-plane hosts ---------------------------------
-# These priority routers keep every dokploy.<env> and api.<env> name with its
+# These priority routers keep dokploy.<env> and the API's two hosts with their
 # owner, whatever host an application is given; first boot writes none, so
 # until this has run nothing on 80 or 443 reaches Dokploy. A run that cannot
 # write them stops before the deployment (ADR-048). One pair of routers per

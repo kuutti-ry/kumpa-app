@@ -88,11 +88,10 @@ EOF
   mkdir "$tmp/bin" "$tmp/staging" "$tmp/prod" "$tmp/bare"
   printf '#!/bin/sh\nprintf "%%s\\n" "$*" >>"%s"\n' "$tmp/aws.log" >"$tmp/bin/aws"
   chmod +x "$tmp/bin/aws"
-  staging_uris=(https://api.staging.kumpa.fi/auth/callback https://api.staging.kuutti.app/auth/callback)
   KUUTTI_TELIA_CONTACT=a@example.org "$self" staging "$tmp/staging" >/dev/null || fail "staging exited $?"
-  holds "$tmp/staging" staging Kumpa https://kumpa.fi a@example.org "${staging_uris[@]}"
+  holds "$tmp/staging" staging Kumpa https://kumpa.fi a@example.org https://api.staging.kumpa.fi/auth/callback
   KUUTTI_TELIA_CONTACT=a@example.org "$self" prod "$tmp/prod" >/dev/null || fail "prod exited $?"
-  holds "$tmp/prod" prod Kumpa https://kumpa.fi a@example.org https://api.kumpa.fi/auth/callback https://api.kuutti.app/auth/callback
+  holds "$tmp/prod" prod Kumpa https://kumpa.fi a@example.org https://api.kumpa.fi/auth/callback
 
   # A second run generates nothing; without a contact it keeps the metadata,
   # with one it writes the metadata again around the same keys.
@@ -100,15 +99,15 @@ EOF
   KUUTTI_TELIA_CONTACT= "$self" staging "$tmp/staging" >"$tmp/out" || fail "second staging run exited $?"
   grep -qF "generating nothing" "$tmp/out" || fail "a second run did not say it generates nothing"
   grep -qF "kept as it was" "$tmp/out" || fail "a second run without a contact did not keep the metadata"
-  holds "$tmp/staging" staging Kumpa https://kumpa.fi a@example.org "${staging_uris[@]}"
+  holds "$tmp/staging" staging Kumpa https://kumpa.fi a@example.org https://api.staging.kumpa.fi/auth/callback
   KUUTTI_TELIA_CONTACT=b@example.org "$self" staging "$tmp/staging" >/dev/null || fail "third staging run exited $?"
-  holds "$tmp/staging" staging Kumpa https://kumpa.fi b@example.org "${staging_uris[@]}"
+  holds "$tmp/staging" staging Kumpa https://kumpa.fi b@example.org https://api.staging.kumpa.fi/auth/callback
   [ "$(sum "$tmp/staging"/*.pem)" = "$keys" ] || fail "a run over existing keys changed them"
 
   # Without a contact on a fresh medium, the placeholder, and it says so.
   KUUTTI_TELIA_CONTACT= "$self" staging "$tmp/bare" >"$tmp/out" || fail "bare run exited $?"
   grep -qF "contacts is a placeholder" "$tmp/out" || fail "a placeholder contact went unmentioned"
-  holds "$tmp/bare" staging Kumpa https://kumpa.fi "<the association's mailbox>" "${staging_uris[@]}"
+  holds "$tmp/bare" staging Kumpa https://kumpa.fi "<the association's mailbox>" https://api.staging.kumpa.fi/auth/callback
 
   # --put hands aws the files by file://, under the environment's names, and
   # never --overwrite.
@@ -171,17 +170,15 @@ fi
 # thumbprint, as in Telia's own Python sample, and the API computes the same
 # from the private key, keyIdOf), and around them the client metadata in the
 # shape of that sample's client.json: what "the protocol's metadata" of Telia's
-# offer means for OIDC. Telia answers with the client_id. The redirect URIs are
-# the ones envs/<env>/dns.tf gives the API; the contact is the association's
+# offer means for OIDC. Telia answers with the client_id. The redirect URI is
+# the one envs/<env>/main.tf gives the API; the contact is the association's
 # mailbox (TD-4), from KUUTTI_TELIA_CONTACT so that no address is in the repo.
-# Each client is registered with both of its environment's names (ADR-072 §6)
-# and shows the person Kumpa at the bank, the pre-production one since
-# 2026-12-28.
+# Each client shows the person Kumpa at the bank.
 case "$env" in
   staging) api=api.staging ;;
   prod) api=api ;;
 esac
-redirect="https://$api.kumpa.fi/auth/callback https://$api.kuutti.app/auth/callback"
+redirect="https://$api.kumpa.fi/auth/callback"
 # A metadata file that exists is kept when no contact is given, so a later
 # run (--put, say) cannot replace a finished file with a placeholder.
 keep_client=0

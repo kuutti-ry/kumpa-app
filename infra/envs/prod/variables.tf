@@ -32,15 +32,9 @@ variable "dokploy_version" {
 }
 
 variable "domain" {
-  description = "The project domain, the one the configuration names: the API's parameters, the bank's callback, the panel's API origin and the outputs. kumpa.fi, the app's name, since 2026-12-24 (ADR-072 §7, the maintainer's word); kuutti.app before it. Its hosted zone is declared in infra/bootstrap. The hosts answer under extra_domains as well."
+  description = "The domain of every host: kumpa.fi, the app's name, alone since kuutti.app's names retired (ADR-072 §8). Its hosted zone is declared in infra/bootstrap. The box sends mail from it too (modules/compute)."
   type        = string
   default     = "kumpa.fi"
-}
-
-variable "extra_domains" {
-  description = "Other domains for the API and panel (#703, ADR-072): kuutti.app, production's first name until 2026-12-24, until no installed build calls it (§8). Each one's hosted zone is declared in infra/bootstrap; each is also a domain the box may send mail from (modules/compute). Nothing in the configuration names them."
-  type        = list(string)
-  default     = ["kuutti.app"]
 }
 
 variable "alert_email" {
@@ -56,9 +50,9 @@ variable "admin_app_url" {
 }
 
 variable "cors_allowed_origins" {
-  description = "Browser origins the API answers (rule 8: the admin panel and the public site only), comma separated: /kuutti/prod/cors-allowed-origins. The panel's origin must be here or its preflight fails: both of its names while it has two (ADR-072)."
+  description = "Browser origins the API answers (rule 8: the admin panel and the public site only), comma separated: /kuutti/prod/cors-allowed-origins. The panel's origin must be here or its preflight fails."
   type        = string
-  default     = "https://admin.kumpa.fi,https://admin.kuutti.app"
+  default     = "https://admin.kumpa.fi"
 }
 
 variable "telia_client_id" {

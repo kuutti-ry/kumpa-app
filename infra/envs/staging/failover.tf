@@ -2,7 +2,6 @@
 # for the initial image, the rollout order and reversal (ADR-079).
 locals {
   api_failover = jsondecode(file("${path.module}/api-failover.json"))
-  api_names    = [for domain in concat([var.domain], var.extra_domains) : "api.staging.${domain}"]
 }
 
 module "failover" {
@@ -23,7 +22,7 @@ module "failover" {
   public_ip             = module.compute.public_ip
   public_subnet_ids     = [module.network.public_subnet_id, module.network.public_second_subnet_id]
   api_security_group_id = module.network.api_security_group_id
-  api_hosts             = concat(local.api_names, var.media_enabled ? [for name in local.api_names : "origin.${name}"] : [])
+  api_hosts             = [for label in var.media_enabled ? ["api", "origin.api"] : ["api"] : "${label}.staging.${var.domain}"]
 }
 
 # The apply guard compares this with the last applied phase in the plan.
