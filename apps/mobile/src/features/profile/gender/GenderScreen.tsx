@@ -1,5 +1,5 @@
 import { formatDateTime } from "@kuutti/i18n";
-import type { Gender, ProfileFields } from "@kuutti/schema";
+import type { Gender, ProfileUpdate } from "@kuutti/schema";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -11,17 +11,25 @@ import { codeOf } from "@/lib/api";
 import { useT } from "@/lib/locale";
 import { ConfirmLeaveDialog } from "../ConfirmLeave";
 import { saveGender } from "../client";
-import { saveChanges, useProfile } from "../useProfile";
+import { CardLine } from "../FieldEditor";
+import {
+  changesOf,
+  type ProfileChanges,
+  saveChanges,
+  useProfile,
+  withChanges,
+} from "../useProfile";
 import { useRefusedDraft, useSaveOnLeave } from "../useSaveOnLeave";
 import { GenderChips, IdentityLabelChips } from "./GenderChips";
 import { useOwnGender } from "./useOwnGender";
 
 export const GENDER_PATH = "/profile/gender" as const;
 
-type Word = ProfileFields["identityLabel"];
+/** What was done here with the word for one's gender: chosen, taken back, on the card or off it. */
+type WordChanges = Pick<ProfileChanges, "fields" | "hidden">;
 
-/** A refused change, held to bring its screen back: the gender, the word offered with it, and why. */
-type HeldGender = { gender: Gender | null; word: Word; code: string | undefined };
+/** A refused change, held to bring its screen back: the gender, the word with it, and why. */
+type HeldGender = { gender: Gender | null; word: WordChanges; code: string | undefined };
 
 /**
  * The person's own gender after sign-up (#552): the three genders from the
@@ -31,10 +39,11 @@ type HeldGender = { gender: Gender | null; word: Word; code: string | undefined 
  * date is said on arrival and another gender stays unchosen; the API's refusal
  * remains for a change made elsewhere since this screen read the answer.
  *
- * The identity label is offered while non-binary is chosen and none is stored
- * (ADR-019 §1): a person who skipped it in onboarding has no other way to one,
- * and one who has a label changes it in Basics. A change away from non-binary
- * takes the label with it on the API, which the screen says beforehand.
+ * The identity label is here while non-binary is chosen (ADR-019 §1), with the
+ * box that keeps it off the card: to choose one, change it or take it back, the
+ * one place for it since the profile has a row for each page (#912). A change
+ * away from non-binary takes the label with it on the API, which the screen
+ * says beforehand.
  */
 export function GenderScreen() {
   const { t, locale } = useT();
@@ -43,15 +52,22 @@ export function GenderScreen() {
   const profile = useProfile();
   const [draft, setDraft] = useState<Gender | null>(held?.gender ?? null);
   // Here and not in the profile's draft: a held word must not need a read to come back.
-  const [word, setWord] = useState<Word>(held?.word);
+  const [word, setWord] = useState<WordChanges>(held?.word ?? {});
   // How many times another gender was pressed while the limit runs: each is said.
   const [refused, setRefused] = useState(0);
   const stored = own.status === "ready" ? own.gender : null;
   const nextChange = own.status === "ready" ? own.nextChange : null;
   const chosen = draft ?? stored;
-  const label = profile.saved.fields.identityLabel;
-  const labelOffered = chosen === "non_binary" && label === undefined;
-  const labelGoes = stored === "non_binary" && chosen !== stored && label !== undefined;
+  const labelled = withChanges(profile.saved, word);
+  const labelGoes =
+    stored === "non_binary" &&
+    chosen !== stored &&
+    profile.saved.fields.identityLabel !== undefined;
+  const changeLabel = ({ fields, hiddenFields }: Partial<ProfileUpdate>) =>
+    setWord((was) => ({
+      fields: fields ? { identityLabel: fields.identityLabel } : was.fields,
+      hidden: hiddenFields ? { identityLabel: hiddenFields.includes("identityLabel") } : was.hidden,
+    }));
   // With no stored answer to compare with (the read failed too), a held change is tried again.
   const genderChanged = draft !== null && draft !== stored;
 
@@ -64,7 +80,11 @@ export function GenderScreen() {
         // First and on its own: a word goes only with a gender that was accepted,
         // and one left behind for another gender is not sent.
         if (genderChanged) await saveGender(draft);
-        if (labelOffered && word) await saveChanges({ fields: { identityLabel: word } });
+        // With no document to compare with (its read failed), a held word goes as it is.
+        const changes = profile.status === "ready" ? changesOf(profile.saved, labelled) : word;
+        if (chosen === "non_binary" && (changes.fields || changes.hidden)) {
+          await saveChanges(changes);
+        }
         return null;
       } catch (error) {
         const code = codeOf(error);
@@ -111,18 +131,15 @@ export function GenderScreen() {
         <GenderChips chosen={chosen} onChoose={choose} />
         {waiting && <Notice words={waiting} answer={refused} refused={refused > 0} />}
         {labelGoes && <Notice words={t("profile.gender.labelGoes")} />}
-        {labelOffered && (
+        {chosen === "non_binary" && (
           <View className="gap-4">
             <Text variant="h2">{t("onboarding.identityLabel.title")}</Text>
-            {/* A hide outlives its answer (#515), so a word given now stays off the card. */}
-            <Notice
-              words={t(
-                profile.saved.hiddenFields?.includes("identityLabel")
-                  ? "profile.hide.hidden"
-                  : "profile.gender.label.explain",
-              )}
+            <Notice words={t("profile.gender.label.explain")} />
+            <IdentityLabelChips
+              chosen={labelled.fields.identityLabel}
+              onChange={(identityLabel) => changeLabel({ fields: { identityLabel } })}
             />
-            <IdentityLabelChips chosen={word} onChange={setWord} />
+            <CardLine field="identityLabel" draft={labelled} update={changeLabel} />
           </View>
         )}
       </ScrollView>

@@ -97,7 +97,7 @@ export function OptionPills({
   );
 }
 
-type Fold = Pick<Row, "key" | "title" | "summary" | "needed"> & { panel: ReactNode };
+type Fold = Pick<Row, "key" | "title" | "summary"> & { panel: ReactNode };
 
 /**
  * Answers behind rows that open one at a time (the maintainer, 28/12/2026): the

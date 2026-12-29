@@ -1,8 +1,9 @@
-import { voiceQuestion } from "@kuutti/i18n";
+import { type PlainMessageKey, voiceQuestion } from "@kuutti/i18n";
+import { PROFILE_PARTS, type ProfilePage, type ProfilePart } from "@kuutti/schema";
 import { useFocusEffect, useRouter } from "expo-router";
 import Eye from "lucide-react-native/icons/eye";
 import { useCallback, useRef, useState } from "react";
-import { ScrollView } from "react-native";
+import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LoadFailedScreen, LoadingScreen } from "@/components/LoadFailed";
 import { type Row, RowGroup } from "@/components/RowGroup";
@@ -20,13 +21,26 @@ import { completenessText, genderKey, shownPlaceName } from "./keys";
 import { FIRST_LATER_FIELD, laterPath, laterProgress } from "./later/LaterFieldScreen";
 import { NeededNote } from "./NeededNote";
 import { ProgressMark, progressWords } from "./ProgressMark";
-import { isDone, type Progress, photoProgress, sectionProgress } from "./progress";
-import { LISTED_SECTIONS, sectionHintKey, sectionPath, sectionTitleKey } from "./sections";
+import { isDone, type Progress, photoProgress, sectionProgress, seekProgress } from "./progress";
+import {
+  isNeeded,
+  SECTION_HINTS,
+  SECTION_TITLES,
+  type SectionId,
+  sectionItems,
+  sectionPath,
+} from "./sections";
 import { SEEK_PATH } from "./seek/SeekScreen";
 import { useProfile } from "./useProfile";
 import { VOICE_PATH } from "./VoiceScreen";
 
-/** A row of the profile's list with how far its part is filled: the mark drawn, the words heard. */
+/** What is given whole once it is given at all: the home and the gender. */
+const GIVEN: Progress = { answered: 1, total: 1 };
+
+/**
+ * A row of the profile's list with how far its part is filled: the mark drawn,
+ * the words heard, after the answer where the row shows one.
+ */
 function filled(
   t: ReturnType<typeof useT>["t"],
   row: Row,
@@ -37,9 +51,18 @@ function filled(
   return {
     ...row,
     mark: <ProgressMark progress={progress} />,
-    value: words ?? progressWords(t, progress),
+    value: [row.summary, words ?? progressWords(t, progress)].filter(Boolean).join(", "),
   };
 }
+
+/** The four groups of rows, headed by onboarding's four parts (#912). */
+const PART_TITLES: Readonly<Record<ProfilePart, PlainMessageKey>> = {
+  about: "profile.part.about",
+  seek: "profile.part.seek",
+  more: "profile.part.more",
+  words: "profile.part.words",
+};
+const PARTS = Object.keys(PROFILE_PARTS) as ProfilePart[];
 
 /**
  * What a row reads of its own, beside the profile; undefined until known, and
@@ -64,15 +87,17 @@ const readGender = async () => (await fetchOwnGender()).gender;
 /**
  * The profile as a list (#227, ADR-009, ADR-019): the eye at the top that
  * opens the card as others see it, what the card still needs (said only
- * while something is missing, #239), then the
- * profile's parts, each with how far it is filled: the photos, the home
- * (ADR-061) and the gender (#552), which are never unfilled and carry their
- * answer instead, as the voice answer does, which nobody is asked for (ADR-086),
- * the sections (each its own screen that saves on leaving,
- * and what it holds heard as the row's hint, never drawn, #581), What you seek
- * (#542) and, while a later question is unanswered, the later screens (#148). Nothing is
- * edited here, so there is nothing to save; the list reads the profile and
- * the photos again when a screen hands back, and the marks follow.
+ * while something is missing, #239), then the profile in onboarding's four
+ * parts and order (#912), a row for each of its pages, starred where a card
+ * needs it and each with how far it is filled: a section (its own screen that
+ * saves on leaving, and what it asks heard as the row's hint, never drawn,
+ * #581), the photos, or the home (ADR-061) and the gender (#552), which show
+ * their answer beside their mark. Whom one seeks, the ages and what one is
+ * here for are one row, What you seek (#542), and the voice answer, which
+ * nobody is asked for, has no mark (ADR-086). Last, while a later question is
+ * unanswered, the later screens (#148). Nothing is edited here, so there is
+ * nothing to save; the list reads the profile and the photos again when a
+ * screen hands back, and the marks follow.
  */
 export function ProfileScreen() {
   const { t, locale } = useT();
@@ -120,16 +145,91 @@ export function ProfileScreen() {
   const photos = inSight && photoProgress(inSight.approved);
   const missing = profile.completeness?.complete === false ? profile.completeness.missing : [];
   const genderWord = gender ? t(genderKey(gender)) : undefined;
-  const voiceRow: Row = {
-    key: "voice",
-    title: t("voice.row"),
-    summary:
-      voice === undefined
-        ? undefined
-        : voice === null
-          ? t("voice.none")
-          : voiceQuestion(t, voice.question),
-    onPress: open(VOICE_PATH),
+  const needed = t("profile.needed.hint");
+  const section = (id: SectionId): Row => {
+    const items = sectionItems(id);
+    const hint = SECTION_HINTS[id];
+    return filled(
+      t,
+      {
+        key: id,
+        title: t(SECTION_TITLES[id]),
+        needed: items.some(isNeeded) ? needed : undefined,
+        hint: hint && t(hint),
+        onPress: open(sectionPath(id)),
+      },
+      sectionProgress(items, profile.saved),
+    );
+  };
+  // Every page of onboarding has its place here, so a new one cannot be left off.
+  const rows: Readonly<Record<ProfilePage, Row | null>> = {
+    name: section("name"),
+    gender: filled(
+      t,
+      {
+        key: "gender",
+        title: t("profile.gender.title"),
+        summary: genderWord,
+        needed,
+        onPress: open(GENDER_PATH),
+      },
+      genderWord ? GIVEN : undefined,
+    ),
+    height: section("height"),
+    home: filled(
+      t,
+      {
+        key: "place",
+        title: t("profile.place.title"),
+        summary: profile.home ? shownPlaceName(profile.home, locale) : undefined,
+        needed,
+        onPress: open("/profile/place"),
+      },
+      profile.home ? GIVEN : undefined,
+    ),
+    education: section("education"),
+    languages: section("languages"),
+    seeks: filled(
+      t,
+      { key: "seek", title: t("profile.seek.title"), needed, onPress: open(SEEK_PATH) },
+      profile.completeness && seekProgress(profile.completeness.missing, profile.saved.fields),
+    ),
+    // What you seek holds these two as well.
+    ages: null,
+    intent: null,
+    monogamy: section("monogamy"),
+    religion: section("religion"),
+    politics: section("politics"),
+    lifestyle: section("lifestyle"),
+    kids: section("kids"),
+    work: section("work"),
+    hobbies: section("hobbies"),
+    zodiac: section("zodiac"),
+    photos: filled(
+      t,
+      {
+        key: "photos",
+        title: t("profile.section.photos.title"),
+        needed,
+        onPress: open("/photos"),
+      },
+      photos,
+      // The photos are approved, not answered: their own words for a screen reader.
+      photos && !isDone(photos) ? t("profile.progress.photos", photos) : undefined,
+    ),
+    prompts: section("prompts"),
+    voice: {
+      key: "voice",
+      title: t("voice.row"),
+      summary:
+        voice === undefined
+          ? undefined
+          : voice === null
+            ? t("voice.none")
+            : voiceQuestion(t, voice.question),
+      onPress: open(VOICE_PATH),
+    },
+    bio: section("bio"),
   };
 
   return (
@@ -159,75 +259,27 @@ export function ProfileScreen() {
           </Card>
         )}
 
-        <RowGroup
-          rows={[
-            filled(
-              t,
+        {PARTS.map((part) => (
+          <View key={part} className="gap-3">
+            <Text variant="group" role="heading" aria-level="2">
+              {t(PART_TITLES[part])}
+            </Text>
+            <RowGroup rows={PROFILE_PARTS[part].flatMap((page) => rows[page] ?? [])} />
+          </View>
+        ))}
+        {/* An invitation only while something is left to ask (#239). */}
+        {later.answered < later.total && (
+          <RowGroup
+            rows={[
               {
-                key: "photos",
-                title: t("profile.section.photos.title"),
-                needed: t("profile.needed.hint"),
-                onPress: open("/photos"),
+                key: "later",
+                title: t("profile.later.open"),
+                onPress: open(laterPath(FIRST_LATER_FIELD)),
               },
-              photos,
-              // The photos are approved, not answered: their own words for a screen reader.
-              photos && !isDone(photos) ? t("profile.progress.photos", photos) : undefined,
-            ),
-            {
-              key: "place",
-              title: t("profile.place.title"),
-              summary: profile.home ? shownPlaceName(profile.home, locale) : undefined,
-              onPress: open("/profile/place"),
-            },
-            {
-              key: "gender",
-              title: t("profile.gender.title"),
-              summary: genderWord,
-              value: genderWord,
-              onPress: open(GENDER_PATH),
-            },
-            ...LISTED_SECTIONS.flatMap((section) => {
-              const hint = sectionHintKey(section.id);
-              const row = filled(
-                t,
-                {
-                  key: section.id,
-                  title: t(sectionTitleKey(section.id)),
-                  // Starred where the whole section is what a card needs; in the others the fields are.
-                  needed: section.id === "prompts" ? t("profile.needed.hint") : undefined,
-                  hint: hint && t(hint),
-                  onPress: open(sectionPath(section.id)),
-                },
-                sectionProgress(section, profile.saved),
-              );
-              // The question answered aloud stands behind those answered in writing.
-              return section.id === "prompts" ? [row, voiceRow] : [row];
-            }),
-          ]}
-        />
-        <RowGroup
-          rows={[
-            {
-              key: "seek",
-              title: t("profile.seek.title"),
-              needed: t("profile.needed.hint"),
-              onPress: open(SEEK_PATH),
-            },
-            // An invitation only while something is left to ask (#239).
-            ...(later.answered < later.total
-              ? [
-                  {
-                    key: "later",
-                    title: t("profile.later.open"),
-                    onPress: open(laterPath(FIRST_LATER_FIELD)),
-                  },
-                ]
-              : []),
-          ]}
-        />
-        {/* What the stars mean: what a card needs, starred where one row
-            holds it, and never a section that also holds what it does not
-            (#616); the name's star is on its field in The basics. */}
+            ]}
+          />
+        )}
+        {/* What the stars mean (#616). */}
         <NeededNote />
       </ScrollView>
     </SafeAreaView>

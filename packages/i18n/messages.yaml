@@ -121,17 +121,35 @@ profile.section.photos.title:
   fi: "Kuvat"
   sv: "Foton"
 
-profile.section.basics.title:
-  en: "The basics"
-  description: "Title of the basics section of the profile (#227): its row on the profile list and its screen's heading."
-  fi: "Perustiedot"
-  sv: "Grunduppgifter"
+profile.part.about:
+  en: "About you"
+  description: "Heading over the first group of rows on the profile list (#912): name, gender, height, home, education and languages. The four headings are onboarding's four parts, in the words of its counters (onboarding.aboutProgress)."
+  fi: "Sinusta"
+  sv: "Om dig"
 
-profile.section.basics.summary:
-  en: "Name, a few words about you, height and languages"
-  description: "What a screen reader hears as the hint of the basics section's row on the profile list (#227, #581): what the section holds. Never drawn: the title says enough to the eye."
-  fi: "Nimi, muutama sana itsestäsi, pituus ja kielet"
-  sv: "Namn, några ord om dig, längd och språk"
+profile.part.seek:
+  en: "Looking for"
+  description: "Heading over the second group of rows on the profile list (#912): what the person seeks and the relationship structure. The words of onboarding.seekProgress."
+  fi: "Mitä etsit"
+  sv: "Vad du söker"
+
+profile.part.more:
+  en: "More about you"
+  description: "Heading over the third group of rows on the profile list (#912): religion to star sign, which nobody has to answer. The words of onboarding.moreProgress."
+  fi: "Lisää sinusta"
+  sv: "Mer om dig"
+
+profile.part.words:
+  en: "Photos and words"
+  description: "Heading over the last group of rows on the profile list (#912): photos, questions, the voice answer and the words about oneself. The words of onboarding.wordsProgress."
+  fi: "Kuvat ja sanat"
+  sv: "Foton och ord"
+
+profile.section.name.title:
+  en: "Name"
+  description: "Title of the row on the profile list that opens the name, and of its screen (#912)."
+  fi: "Nimi"
+  sv: "Namn"
 
 profile.section.prompts.title:
   en: "Questions"
@@ -139,65 +157,53 @@ profile.section.prompts.title:
   fi: "Kysymykset"
   sv: "Frågor"
 
-profile.section.relationship.title:
-  en: "Relationship and kids"
-  description: "Title of the relationship section of the profile (#227): its row on the profile list and its screen's heading."
-  fi: "Parisuhde ja lapset"
-  sv: "Relation och barn"
-
-profile.section.relationship.summary:
-  en: "Relationship structure and kids"
-  description: "What a screen reader hears as the hint of the relationship section's row on the profile list (#227, #581): what the section holds. Never drawn: the title says enough to the eye."
-  fi: "Suhteen muoto ja lapset"
-  sv: "Relationsform och barn"
-
-profile.section.work.title:
+profile.card.work:
   en: "Work and education"
-  description: "Title of the work section of the profile (#227): its row on the profile list and its screen's heading."
+  description: "Heading near the end of a card (#644), over the work status, the field, the job title, the university and the guild."
   fi: "Työ ja koulutus"
   sv: "Arbete och utbildning"
 
-profile.section.work.summary:
-  en: "Education, work status, field, job title, university and guild"
-  description: "What a screen reader hears as the hint of the work section's row on the profile list (#227, #581, #677, #863): what the section holds. Never drawn: the title says enough to the eye."
-  fi: "Koulutus, työtilanne, ala, tehtävänimike, korkeakoulu ja kilta"
-  sv: "Utbildning, sysselsättning, område, yrkestitel, högskola och gille"
+profile.section.education.summary:
+  en: "Education level, university and guild"
+  description: "What a screen reader hears as the hint of the education row on the profile list (#581, #912): what its screen asks. Never drawn: the title says enough to the eye."
+  fi: "Koulutustaso, korkeakoulu ja kilta"
+  sv: "Utbildningsnivå, högskola och gille"
 
-profile.section.lifestyle.title:
-  en: "Lifestyle"
-  description: "Title of the lifestyle section of the profile (#227): its row on the profile list and its screen's heading."
-  fi: "Elämäntavat"
-  sv: "Livsstil"
+profile.section.work.summary:
+  en: "Work status, field and job title"
+  description: "What a screen reader hears as the hint of the work row on the profile list (#227, #581, #912): what its screen asks. Never drawn: the title says enough to the eye."
+  fi: "Työtilanne, ala ja tehtävänimike"
+  sv: "Sysselsättning, område och yrkestitel"
 
 profile.section.lifestyle.summary:
   en: "Smoking, nicotine, drinking, drugs, exercise and pets"
-  description: "What a screen reader hears as the hint of the lifestyle section's row on the profile list (#227, #581): what the section holds. Never drawn: the title says enough to the eye."
+  description: "What a screen reader hears as the hint of the lifestyle row on the profile list (#227, #581): what its screen asks. Never drawn: the title says enough to the eye."
   fi: "Tupakointi, nikotiini, alkoholi, huumeet, liikunta ja lemmikit"
   sv: "Rökning, nikotin, alkohol, droger, motion och husdjur"
 
-profile.section.hobbies.title:
-  en: "Hobbies"
-  description: "Title of the hobbies section of the profile (#227): its row on the profile list and its screen's heading."
-  fi: "Harrastukset"
-  sv: "Hobbyer"
-
 profile.section.hobbies.summary:
   en: "Things you like doing, as many as you like"
-  description: "What a screen reader hears as the hint of the hobbies section's row on the profile list (#227, #581): what the section holds. Never drawn: the title says enough to the eye. No cap since #239."
+  description: "What a screen reader hears as the hint of the hobbies row on the profile list (#227, #581): what its screen asks. Never drawn: the title says enough to the eye. No cap since #239."
   fi: "Valitse niin monta harrastusta kuin haluat"
   sv: "Saker du gärna gör, så många du vill"
 
-profile.section.beliefs.title:
+profile.card.beliefs:
   en: "Beliefs"
-  description: "Title of the beliefs section of the profile (#227): its row on the profile list and its screen's heading."
+  description: "Heading near the end of a card (#644), over the parties one could vote for, the religion and the star sign."
   fi: "Vakaumus"
   sv: "Övertygelse"
 
-profile.section.beliefs.summary:
-  en: "Parties you could vote for, religion and star sign"
-  description: "What a screen reader hears as the hint of the beliefs section's row on the profile list (#227, #581): what the section holds. Never drawn: the title says enough to the eye."
-  fi: "Puolueet, joita voisit äänestää, uskonto ja horoskooppimerkki"
-  sv: "Partier du kan tänka dig att rösta på, religion och stjärntecken"
+profile.section.politics.title:
+  en: "Politics"
+  description: "Title of the row on the profile list that opens the parties one could vote for, and of its screen (#912). A screen reader hears profile.field.politics as the row's hint."
+  fi: "Politiikka"
+  sv: "Politik"
+
+profile.section.bio.title:
+  en: "About me"
+  description: "Title of the row on the profile list that opens the few words about oneself, and of its screen (#912). In the first person, since the list's first heading is About you."
+  fi: "Itsestäni"
+  sv: "Om mig"
 
 profile.saving:
   en: "Saving…"
@@ -243,7 +249,7 @@ profile.error.text_contact_details:
 
 profile.displayName.label:
   en: "Name on your card"
-  description: "Label of the display name field, drawn over it on the basics and on onboarding's name step (#581)."
+  description: "Label of the display name field, drawn over it on its screen in the profile and on onboarding's name step (#581)."
   fi: "Nimi kortillasi"
   sv: "Namn på ditt kort"
 
@@ -279,7 +285,7 @@ profile.field.smoking:
 
 profile.field.nicotine:
   en: "Other nicotine"
-  description: "Label of the nicotine field (#239): nicotine that is not smoked, snus and nicotine pouches; shown after smoking in the lifestyle section, on smoking's later screen and on the card."
+  description: "Label of the nicotine field (#239): nicotine that is not smoked, snus and nicotine pouches; shown after smoking on the lifestyle screens, on smoking's later screen and on the card."
   fi: "Muu nikotiini"
   sv: "Annat nikotin"
 
@@ -692,10 +698,10 @@ profile.gender.labelGoes:
   sv: "Då försvinner också ordet du valde för det."
 
 profile.gender.label.explain:
-  en: "The word is shown on your card and never used for matching."
-  description: "Gender screen, under onboarding.identityLabel.title: the identity label is offered while non-binary is chosen and none is stored (#552). There is nothing to skip here: with none chosen, none is saved. It names its subject because a screen reader hears it alone, right after a gender is pressed, and gender is what matching does use. profile.hide.hidden stands in its place where a hide on the label is stored."
-  fi: "Sana näkyy kortillasi. Se ei vaikuta seuranhakuun."
-  sv: "Ordet visas på ditt kort och används aldrig för matchning."
+  en: "The word is never used for matching."
+  description: "Gender screen, under onboarding.identityLabel.title, while non-binary is chosen (#552, #912). The box under the words says whether the card shows it. There is nothing to skip here: with none chosen, none is saved. It names its subject because a screen reader hears it alone, right after a gender is pressed, and gender is what matching does use."
+  fi: "Sana ei vaikuta seuranhakuun."
+  sv: "Ordet används aldrig för matchning."
 
 profile.place.title:
   en: "Home"
@@ -1104,6 +1110,12 @@ profile.option.smoking.vaping:
   description: "Option vaping of the smoking field (#239): smoking an e-cigarette, a way of smoking rather than a frequency."
   fi: "Sähkötupakka"
   sv: "E-cigarett"
+
+profile.smoking.skipped:
+  en: "If you skip this, people who filter by smoking may not see you."
+  description: "Under the smoking question's name while it has no answer (#861): under a new deal-breaker on smoking, whoever has not answered counts as somebody who may smoke, and is left out unless the person who set it switches them on. Hence may not."
+  fi: "Jos ohitat tämän, tupakoinnin mukaan rajaavat eivät ehkä näe sinua."
+  sv: "Om du hoppar över frågan kanske de som filtrerar på rökning inte ser dig."
 
 profile.option.nicotine.snus:
   en: "Snus"
@@ -1560,6 +1572,12 @@ profile.option.height.at_least_mine:
   description: "Button of the height row of the deal-breakers (#508): show people of the person's own height or taller."
   fi: "Yhtä pitkä tai pidempi"
   sv: "Lika lång eller längre"
+
+profile.option.height.at_most_mine:
+  en: "My height or shorter"
+  description: "Button of the height row of the deal-breakers (#861): show people of the person's own height or shorter. The mirror of profile.option.height.at_least_mine."
+  fi: "Yhtä pitkä tai lyhyempi"
+  sv: "Lika lång eller kortare"
 
 profile.option.height.shorter:
   en: "Shorter than me"
@@ -4879,25 +4897,25 @@ onboarding.wordsProgress:
 
 onboarding.about.lifestyle:
   en: "Lifestyle"
-  description: "Title of the optional screen that asks smoking, other nicotine, drinking, views on drug use, exercise and pets (#863)."
+  description: "Title of the optional screen that asks smoking, other nicotine, drinking, views on drug use, exercise and pets (#863), of its row and screen in the profile (#912), and the heading over what a card shows of them (#644)."
   fi: "Elämäntavat"
   sv: "Livsstil"
 
 onboarding.about.kids:
   en: "Kids"
-  description: "Title of the optional screen that asks whether one has kids and whether one wants them (#863)."
+  description: "Title of the optional screen that asks whether one has kids and whether one wants them (#863), and of its row and screen in the profile (#912)."
   fi: "Lapset"
   sv: "Barn"
 
 onboarding.about.education:
   en: "Education"
-  description: "Title of the optional screen that asks the education, the university and the guild or student association (#863)."
+  description: "Title of the screen that asks the education, the university and the guild or student association (#863), and of its row and screen in the profile (#912)."
   fi: "Koulutus"
   sv: "Utbildning"
 
 onboarding.about.work:
   en: "Work"
-  description: "Title of the optional screen that asks the work status, the field of study or work and the job title (#863)."
+  description: "Title of the optional screen that asks the work status, the field of study or work and the job title (#863), and of its row and screen in the profile (#912)."
   fi: "Työ"
   sv: "Arbete"
 

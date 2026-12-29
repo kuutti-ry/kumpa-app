@@ -352,16 +352,45 @@ describe("DealBreakerFieldScreen", () => {
   });
 
   it("takes answers, which takes Everyone off, and the switch comes on by default (ADR-042 §8)", async () => {
-    await opened("smoking");
-    await press(answer("Never"));
-    await press(answer("Quitting"));
+    await opened("hasKids");
+    await press(answer("No kids"));
+    await press(answer("Kids living elsewhere"));
     expect(chosen(EVERYONE)).toBe(false);
-    expect(chosen("Never")).toBe(true);
-    expect(chosen("Quitting")).toBe(true);
-    expect(chosen("Regularly")).toBe(false);
+    expect(chosen("No kids")).toBe(true);
+    expect(chosen("Kids living elsewhere")).toBe(true);
+    expect(chosen("Kids at home")).toBe(false);
     expect(unknownSwitch().props.accessibilityState?.checked).toBe(true);
     expect(unknownSwitch().props.accessibilityState?.disabled).toBe(false);
     checkA11y();
+  });
+
+  // Whichever answers it accepts: no answer may mean smoking (#861).
+  it.each([["Never"], ["Regularly"]])(
+    "starts a new deal-breaker on smoking with the switch off, accepting %s, and the switch can be put on",
+    async (accepted) => {
+      const { puts } = await opened("smoking");
+      await press(answer(accepted));
+      expect(unknownSwitch().props.accessibilityState?.checked).toBe(false);
+      expect(unknownSwitch().props.accessibilityState?.disabled).toBe(false);
+      await press(unknownSwitch());
+      expect(unknownSwitch().props.accessibilityState?.checked).toBe(true);
+      await leave();
+      expect(puts).toEqual([
+        [{ field: "smoking", accept: [accepted.toLowerCase()], includeUnknown: true }],
+      ]);
+    },
+  );
+
+  it("keeps the switch of a deal-breaker on smoking set before, when its answers change", async () => {
+    const { puts } = await opened("smoking", {
+      dealBreakers: [{ ...smoking, includeUnknown: true }],
+    });
+    expect(unknownSwitch().props.accessibilityState?.checked).toBe(true);
+    await press(answer("Quitting"));
+    await leave();
+    expect(puts).toEqual([
+      [{ field: "smoking", accept: ["never", "quitting"], includeUnknown: true }],
+    ]);
   });
 
   describe("the last answer taken back", () => {
@@ -462,7 +491,7 @@ describe("DealBreakerFieldScreen", () => {
       expect(puts).toEqual([]);
       await leave();
       expect(puts).toEqual([
-        [kids, { field: "smoking", accept: ["never", "quitting"], includeUnknown: true }],
+        [kids, { field: "smoking", accept: ["never", "quitting"], includeUnknown: false }],
       ]);
       await leave();
       expect(puts).toHaveLength(1);
@@ -474,7 +503,7 @@ describe("DealBreakerFieldScreen", () => {
       server.dealBreakers = [taller];
       await leave();
       expect(puts).toEqual([
-        [taller, { field: "smoking", accept: ["never"], includeUnknown: true }],
+        [taller, { field: "smoking", accept: ["never"], includeUnknown: false }],
       ]);
     });
 
@@ -543,7 +572,7 @@ describe("DealBreakerFieldScreen", () => {
       await press(answer("Never"));
       await press(answer("Quitting"));
       await leave();
-      expect(puts).toEqual([[{ field: "smoking", accept: ["quitting"], includeUnknown: false }]]);
+      expect(puts).toEqual([[{ field: "smoking", accept: ["quitting"], includeUnknown: true }]]);
     });
   });
 
@@ -640,13 +669,14 @@ describe("DealBreakerFieldScreen", () => {
   });
 
   describe("height (#508)", () => {
-    it("has its three relations after Everyone, under the same heading", async () => {
+    it("has its four relations after Everyone, under the same heading", async () => {
       await opened("height");
       expect(controls()).toEqual([
         "Back",
         `✓ ${EVERYONE}`,
         "Taller than me",
         "My height or taller",
+        "My height or shorter",
         "Shorter than me",
       ]);
       expect(chosen(EVERYONE)).toBe(true);
@@ -825,7 +855,7 @@ describe("DealBreakerFieldScreen", () => {
       [
         "a field without a later screen opens the section that holds it (#239, #542)",
         "monogamy",
-        { pathname: "/profile/section/[id]", params: { id: "relationship", once: "1" } },
+        { pathname: "/profile/section/[id]", params: { id: "monogamy", once: "1" } },
       ],
     ])("%s", async (_what, field, path) => {
       const { puts } = await opened(field, { fields: {} });
@@ -1011,7 +1041,7 @@ describe("DealBreakerFieldScreen", () => {
       expect(router.back).not.toHaveBeenCalled();
       await press(answer("Quitting"));
       await leaveAndGo(again);
-      const saved = { field: "smoking", includeUnknown: true };
+      const saved = { field: "smoking", includeUnknown: false };
       expect(puts).toEqual([
         [{ ...saved, accept: ["never"] }],
         [{ ...saved, accept: ["never", "quitting"] }],
@@ -1060,7 +1090,7 @@ describe("DealBreakerFieldScreen", () => {
         expect(answer("Quitting")).toBeTruthy();
         server.offline = false;
         await leaveAndGo(again);
-        expect(puts).toEqual([[{ field: "smoking", accept: ["never"], includeUnknown: true }]]);
+        expect(puts).toEqual([[{ field: "smoking", accept: ["never"], includeUnknown: false }]]);
         expect(server.dealBreakers).toHaveLength(1);
       });
 

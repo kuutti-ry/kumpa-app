@@ -13,10 +13,12 @@ import {
   hobbiesOf,
   LATER_COMPANIONS,
   LATER_FIELD_ORDER,
+  PAGE_FIELDS,
   PARTY_OPTIONS,
   POLITICS_OPTIONS,
   PROFILE_FIELD_KEYS,
   PROFILE_FIELDS,
+  PROFILE_PARTS,
   ProfileFields,
   SPECIAL_CATEGORY_FIELDS,
 } from "./profile-fields.ts";
@@ -213,7 +215,36 @@ describe("the profile field registry (ADR-019)", () => {
       expect(LATER_FIELD_ORDER, companion).not.toContain(companion);
     }
     for (const key of Object.keys(LATER_COMPANIONS)) expect(LATER_FIELD_ORDER).toContain(key);
-    expect(LATER_FIELD_ORDER).toHaveLength(16);
+  });
+
+  it("asks the later questions in onboarding's order, what a card needs first (#912)", () => {
+    expect(LATER_FIELD_ORDER).toEqual([
+      "height",
+      "education",
+      "languages",
+      "religion",
+      "politics",
+      "smoking",
+      "drinking",
+      "drugsAttitude",
+      "exercise",
+      "pets",
+      "hasKids",
+      "wantsKids",
+      "status",
+      "field",
+      "hobbies",
+      "zodiac",
+    ]);
+  });
+
+  it("puts every field on one page of one part, but the word for one's gender, which the gender leads to (#912)", () => {
+    const pages: readonly string[] = Object.values(PROFILE_PARTS).flat();
+    expect(new Set(pages).size).toBe(pages.length);
+    for (const page of Object.keys(PAGE_FIELDS)) expect(pages).toContain(page);
+    expect(Object.values(PAGE_FIELDS).flat().sort()).toEqual(
+      PROFILE_FIELD_KEYS.filter((key) => key !== "identityLabel").sort(),
+    );
   });
 
   it("asks the school and the guild beside the education, shown and read by nothing (#677)", () => {

@@ -149,6 +149,23 @@ describe("RowGroup", () => {
     expect(screen.getByRole("button", { name: "Hobbies" }).props.accessibilityHint).toBeUndefined();
   });
 
+  it("says an answer once, where the value holds it with how far the row is done (#912)", async () => {
+    const onPress = () => undefined;
+    await renderWithTheme(
+      <RowGroup
+        rows={[
+          { key: "a", title: "Home", summary: "Helsinki", value: "Helsinki, Done", onPress },
+          { key: "b", title: "Seen", summary: "Helsinki", value: "Done", onPress },
+        ]}
+      />,
+    );
+    const home = screen.getByRole("button", { name: "Home" });
+    expect(home.props.accessibilityValue).toEqual({ text: "Helsinki, Done" });
+    expect(home.props.accessibilityHint).toBeUndefined();
+    // A value that does not say it leaves it to the hint.
+    expect(screen.getByRole("button", { name: "Seen" }).props.accessibilityHint).toBe("Helsinki");
+  });
+
   describe("a row that holds its panel (#511)", () => {
     const toggle = jest.fn();
     const rows = (expanded: boolean, extra: Partial<Row> = {}): Row[] => [

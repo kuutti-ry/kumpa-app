@@ -47,7 +47,8 @@ export function expectPinnedHeader(title: string, backLabel: string): void {
   }
   expect(scrolls.length).toBeGreaterThan(0);
   for (const scroll of scrolls) {
-    expect(wordsIn(scroll)).not.toContain(title);
+    // As drawn: a page's one question is a group the title names, for a screen reader alone (#912).
+    expect(textsInOrder(scroll)).not.toContain(title);
     expect(wordsIn(scroll)).not.toContain(backLabel);
   }
 }

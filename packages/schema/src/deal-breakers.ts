@@ -41,6 +41,14 @@ export function dealBreakerOptions(field: DealBreakerField): readonly string[] {
     : [];
 }
 
+/**
+ * Whether a new deal-breaker lets through who left its field unanswered, until
+ * its switch says otherwise (TD-12, ADR-042 §8). Every field's does but
+ * smoking's: no answer there may mean somebody smokes (the maintainer,
+ * 29/12/2026, #861). One already set keeps what it says.
+ */
+export const startsWithUnknown = (field: DealBreakerField): boolean => field !== "smoking";
+
 export const DealBreaker = z
   .object({
     field: DealBreakerField,

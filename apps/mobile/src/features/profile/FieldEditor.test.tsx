@@ -59,7 +59,6 @@ function Harness({
   field: ProfileFieldKey;
   initial: ProfileFields;
   hidden?: HiddenField[];
-  folded?: boolean;
   needed?: boolean;
 }) {
   const [draft, setDraft] = useState<{ fields: ProfileFields; hiddenFields?: HiddenField[] }>({
@@ -1176,39 +1175,47 @@ describe("FieldEditor: the height on a wheel (the maintainer, 28/12/2026)", () =
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
     }
   });
+});
 
-  describe("on a page of other questions", () => {
-    const row = () => screen.getByRole("button", { name: "Height" });
-    const showFolded = (initial: ProfileFields, needed = false) =>
-      renderWithTheme(<Harness field="height" initial={initial} folded needed={needed} />);
+describe("smoking, whose silence a deal-breaker may leave out (the maintainer, 29/12/2026, #861)", () => {
+  const LINE = "If you skip this, people who filter by smoking may not see you.";
 
-    // A finger on its way down the page would turn it.
-    it("waits behind a row that says the answer, with nothing to turn until it is opened", async () => {
-      await showFolded({ height: 173 });
-      expect(screen.queryByRole("adjustable")).toBeNull();
-      expect(screen.queryByTestId("wheel", { includeHiddenElements: true })).toBeNull();
-      expect(screen.getByText("173\u00a0cm")).toBeTruthy();
-      expect(row().props.accessibilityHint).toBe("173\u00a0cm");
-      expect(row().props.accessibilityValue.text).toBe("closed");
-      await fireEvent.press(row());
-      await step("increment");
-      expect(fields).toEqual({ height: 174 });
-      expect(screen.getByRole("checkbox", { name: "Show on my card: Height" })).toBeTruthy();
-      expect(pressables(screen.toJSON() as HostNode).flatMap((n) => a11yProblems(n))).toEqual([]);
-      await fireEvent.press(row());
-      expect(screen.queryByRole("adjustable")).toBeNull();
-      expect(screen.getByText("174\u00a0cm")).toBeTruthy();
-    });
-
-    it("says that it has no answer, and that a card needs it", async () => {
-      await showFolded({}, true);
-      expect(screen.getByText("Height *")).toBeTruthy();
-      expect(screen.getByText("No answer yet")).toBeTruthy();
-      expect(row().props.accessibilityHint).toBe(
-        "Needed before your card can be shown, No answer yet",
-      );
-    });
+  it.each([
+    ["en-US", LINE],
+    ["fi-FI", "Jos ohitat tämän, tupakoinnin mukaan rajaavat eivät ehkä näe sinua."],
+    ["sv-FI", "Om du hoppar över frågan kanske de som filtrerar på rökning inte ser dig."],
+  ])("says so in %s to whoever has not answered", async (tag, line) => {
+    (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+    try {
+      await show("smoking");
+      expect(screen.getByText(line)).toBeTruthy();
+    } finally {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+    }
   });
+
+  it("leaves the line standing as the question is answered, so that no answer moves under the finger", async () => {
+    await show("smoking");
+    await fireEvent.press(option("Never"));
+    expect(fields).toEqual({ smoking: "never" });
+    expect(screen.getByText(LINE)).toBeTruthy();
+  });
+
+  it("says nothing to whoever has answered, until the answer is taken back", async () => {
+    await show("smoking", { smoking: "never" });
+    expect(screen.queryByText(LINE)).toBeNull();
+    await fireEvent.press(option("Never"));
+    expect(fields).toEqual({});
+    expect(screen.getByText(LINE)).toBeTruthy();
+  });
+
+  it.each(["nicotine", "drinking", "hasKids"] as const)(
+    "says it of no other question: %s",
+    async (field) => {
+      await show(field);
+      expect(screen.queryByText(LINE)).toBeNull();
+    },
+  );
 });
 
 describe("withHeight", () => {

@@ -20,7 +20,7 @@ export const NEEDED_MARK = " *";
 export type Row = {
   key: string;
   title: string;
-  /** What is in it, or what is chosen, under the title; a screen reader hears it as the hint, unless it is the value. */
+  /** What is in it, or what is chosen, under the title; a screen reader hears it as the hint, unless the value says it. */
   summary?: string;
   /** What is in it, heard as the hint and never drawn, where the title says enough to the eye (#581). */
   hint?: string;
@@ -145,8 +145,9 @@ function RowView({ row, last }: { row: Row; last: boolean }) {
         ? t("row.state.withValue", { value: row.value, state })
         : state
       : row.value;
-  // A summary that is the state is heard once, as the value.
-  const hint = [row.needed, row.hint ?? (row.summary !== row.value ? row.summary : undefined)]
+  // A summary the value already says is heard once, with the value.
+  const said = row.summary !== undefined && row.value?.includes(row.summary);
+  const hint = [row.needed, row.hint ?? (said ? undefined : row.summary)]
     .filter(Boolean)
     .join(", ");
   const button = (

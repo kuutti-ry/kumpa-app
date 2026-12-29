@@ -204,19 +204,16 @@ describe("SeekScreen", () => {
     ).toBeTruthy();
   });
 
-  it("stars whom one seeks and the ages, what the card needs, and not what one is here for, and says what the star means under them (#616)", async () => {
+  it("stars its three questions, what the card needs, and says what the star means under them (#616, #912)", async () => {
     await opened();
     const needed = "Needed before your card can be shown";
-    for (const name of [WHOM, AGES]) {
+    for (const name of [WHOM, AGES, INTENT]) {
       expect(screen.getByRole("button", { name }).props.accessibilityHint).toMatch(
         new RegExp(`^${needed}`),
       );
       expect(screen.getByText(`${name} *`)).toBeTruthy();
     }
-    expect(screen.getByRole("button", { name: INTENT }).props.accessibilityHint ?? "").not.toMatch(
-      needed,
-    );
-    expect(screen.queryByText(`${INTENT} *`)).toBeNull();
+    expect(screen.getAllByText(/ \*$/)).toHaveLength(3);
     expect(screen.getByText(`* ${needed}`).props.accessibilityLabel).toBe(needed);
   });
 
@@ -387,10 +384,10 @@ describe("SeekScreen", () => {
     expectAnswer(AGES, words);
   });
 
-  it("has nothing under the question and no value while what one is here for is unanswered", async () => {
+  it("has only its star's hint and no value while what one is here for is unanswered", async () => {
     await opened({ fields: {} });
     expect(heard(INTENT)).toBeUndefined();
-    expect(row(INTENT).props.accessibilityHint).toBeUndefined();
+    expect(row(INTENT).props.accessibilityHint).toBe("Needed before your card can be shown");
     // The title is the row's one text.
     expect(within(row(INTENT)).getAllByText(/./)).toHaveLength(1);
     await press(row(INTENT));
@@ -471,7 +468,7 @@ describe("SeekScreen", () => {
     await press(row("Relationship structure"));
     expect(router.push.mock.calls.map(([path]) => path)).toEqual([
       { pathname: "/profile/later/[field]", params: { field: "wantsKids", once: "1" } },
-      { pathname: "/profile/section/[id]", params: { id: "relationship", once: "1" } },
+      { pathname: "/profile/section/[id]", params: { id: "monogamy", once: "1" } },
     ]);
     router.push.mockClear();
     // A paused one keeps its screen, and the distance asks for no answer.

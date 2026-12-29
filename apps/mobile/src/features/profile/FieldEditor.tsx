@@ -191,7 +191,6 @@ export function FieldEditor({
   update,
   untitled = false,
   lineApart = false,
-  folded = false,
   needed = false,
 }: {
   field: ProfileFieldKey;
@@ -201,11 +200,6 @@ export function FieldEditor({
   untitled?: boolean;
   /** Its screen asks this alone and draws the CardLine over its way on, where a long list cannot hide it. */
   lineApart?: boolean;
-  /**
-   * On a page of many questions the height's wheel waits behind a row that says
-   * the answer: a finger on its way down the page would turn it.
-   */
-  folded?: boolean;
   /** A card is shown only with it, on a screen that says so: in onboarding every page's way on waits for its own. */
   needed?: boolean;
 }) {
@@ -221,6 +215,10 @@ export function FieldEditor({
   // An option once pressed stays in view while the editor is open, chosen or not (`inSight`).
   const [seen, setSeen] = useState<readonly string[]>([]);
   const label = t(fieldLabelKey(field));
+  // Said to whoever has not answered, and left standing on this visit, so that
+  // the choices do not jump under the finger that picks one.
+  const [unanswered] = useState(value === undefined);
+  const skipped = field === "smoking" && (unanswered || value === undefined);
   const setField = (next: unknown) => {
     const fields = withField(draft.fields, field, next);
     update({ fields: field === "university" ? withoutStrayGuilds(fields) : fields });
@@ -371,26 +369,6 @@ export function FieldEditor({
         onChange={setField}
       />
     );
-    if (folded) {
-      return (
-        <Folds
-          folds={[
-            {
-              key: field,
-              title: label,
-              summary: shown,
-              needed: needed ? t("profile.needed.hint") : undefined,
-              panel: (
-                <>
-                  {control}
-                  {cardLine}
-                </>
-              ),
-            },
-          ]}
-        />
-      );
-    }
     return (
       <Question>
         {!untitled && name}
@@ -402,6 +380,8 @@ export function FieldEditor({
   return (
     <Question>
       {!untitled && name}
+      {/* Silence under a deal-breaker on smoking may mean smoking (#861). */}
+      {skipped && <Text variant="muted">{t("profile.smoking.skipped")}</Text>}
       {spec.kind === "text" && (
         <>
           <OwnWords
