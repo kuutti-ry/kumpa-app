@@ -419,13 +419,17 @@ describe("typing a code", () => {
     await ctx.client.query("DELETE FROM consent WHERE account_id = $1 AND kind = 'privacy'", [
       termsOnly.accountId,
     ]);
+    const privacyOnly = await newcomer(ctx.client);
+    await ctx.client.query("DELETE FROM consent WHERE account_id = $1 AND kind = 'terms'", [
+      privacyOnly.accountId,
+    ]);
     const returning = await newcomer(ctx.client);
     await ctx.client.query(
       `UPDATE identity SET deletion_count = 1
         WHERE id = (SELECT identity_id FROM account WHERE id = $1)`,
       [returning.accountId],
     );
-    for (const who of [past, usedOne, unconsented, termsOnly, returning]) {
+    for (const who of [past, usedOne, unconsented, termsOnly, privacyOnly, returning]) {
       for (const code of ["PEN00-PEN00", "ZZZZZ-ZZZZZ"]) {
         const answer = await redeem(app, who, { code });
         expect(answer.status).toBe(409);
@@ -434,6 +438,27 @@ describe("typing a code", () => {
       expect((await listOf(app, who)).redeemable).toBe(false);
     }
     expect(await rowOf(ctx.client, id)).toMatchObject({ redeemed_by_account_id: null });
+  });
+
+  test("the privacy notice's version before is enough for a code until its days are over (#911, ADR-010 §25)", async ({
+    ctx,
+  }) => {
+    let at = new Date("2027-01-27T00:00:00.000Z");
+    const { app } = await appOn(ctx.client, () => at);
+    const a = await inviter(ctx.client);
+    await invitationOf(ctx.client, a.accountId, { codeHash: hashInvitationCode("PEN00PEN00") });
+    const n = await newcomer(ctx.client);
+    await ctx.client.query(
+      "UPDATE consent SET version = '2026-12-1' WHERE account_id = $1 AND kind = 'privacy'",
+      [n.accountId],
+    );
+    expect((await listOf(app, n)).redeemable).toBe(false);
+    const refused = await redeem(app, n, { code: "PEN00-PEN00" });
+    expect(refused.status).toBe(409);
+    expect(await errorCode(refused)).toBe("invitation_not_for_you");
+    at = new Date("2027-01-26T23:59:59.999Z");
+    expect((await listOf(app, n)).redeemable).toBe(true);
+    expect((await redeem(app, n, { code: "PEN00-PEN00" })).ok).toBe(true);
   });
 
   test("refuses no code, too long, not a code, and an unknown key, before anything is read", async ({

@@ -132,7 +132,7 @@ const CONSENT_LOCALES = ["fi", "sv", "en"] as const;
 export const ConsentRequest = z
   .object({
     kind: ConsentKind,
-    /** The consent_version of the wording the person read; an old one is refused. */
+    /** The consent_version of the wording the person read; one that no longer counts is refused (ADR-010 §25). */
     version: z.string().min(1).max(40),
     locale: z.enum(CONSENT_LOCALES),
   })
@@ -159,7 +159,8 @@ export const ConsentVersions = z
   })
   .meta({
     id: "ConsentVersions",
-    description: "The consent_version of the current wording per kind.",
+    description:
+      "The consent_version per kind: of the current wording, or in an onboarding status of an earlier one that still counts and that the person agreed to (ADR-010 §25).",
   });
 export type ConsentVersions = z.infer<typeof ConsentVersions>;
 
@@ -224,7 +225,7 @@ export const OnboardingStatus = z
     home: HomeSummary.nullable(),
     preferences: PreferencesResponse,
     consents: z.object({
-      /** The version accepted, when it is the current one; an old consent reads as null. */
+      /** The version accepted, when it counts (ADR-010 §25); any other consent reads as null. */
       terms: z.string().max(40).nullable(),
       privacy: z.string().max(40).nullable(),
       /** The special-category consent given with the seek answer (ADR-019 §4), when its version is the current one. */

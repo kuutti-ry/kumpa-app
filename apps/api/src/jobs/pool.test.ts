@@ -246,6 +246,19 @@ describe("who is complete", () => {
     },
   );
 
+  test("the privacy notice's version before is enough until its days are over (#911, ADR-010 §25)", async ({
+    ctx,
+  }) => {
+    const [who] = await people(ctx.client, 1, ALIKE);
+    if (!who) throw new Error("person not written");
+    await ctx.client.query(
+      "UPDATE consent SET version = '2026-12-1' WHERE account_id = $1 AND kind = 'privacy'",
+      [who],
+    );
+    expect(await isComplete(ctx.client, who, new Date("2027-01-26T23:59:59.999Z"))).toBe(true);
+    expect(await isComplete(ctx.client, who, new Date("2027-01-27T00:00:00.000Z"))).toBe(false);
+  });
+
   test("a person short of one answer (the birth month, the intent, a finished profile) is not complete", async ({
     ctx,
   }) => {

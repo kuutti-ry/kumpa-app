@@ -13,6 +13,7 @@ export {
   registerArtificial,
 } from "./artificial.ts";
 export type { IdentityBroker } from "./broker.ts";
+export { CURRENT_CONSENT_VERSIONS, versionsThatCount } from "./consent-versions.ts";
 export { type ErasureSummary, eraseAccount, exportAccount } from "./erasure.ts";
 // The anonymous count of "Löysin hänet" (#83), for the panel's overview.
 export { foundThemCounts } from "./found-them.ts";
@@ -21,7 +22,7 @@ export { legalTextRoutes } from "./legal.ts";
 export { appLinkRoutes } from "./links.ts";
 export { brokerOptionsFromConfig, OidcBroker, teliaKeyIds } from "./oidc-broker.ts";
 export {
-  CURRENT_CONSENT_VERSIONS,
+  agreedToTexts,
   currentConsent,
   declareGender,
   giveConsent,
