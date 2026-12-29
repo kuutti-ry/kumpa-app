@@ -2,7 +2,7 @@
 # one relation to the person's own height, or Everyone, which is having none.
 # Sanna answered her height and has no deal-breaker; the flow ends as it began.
 appId: fi.kumpa
-name: Height takes one relation of its four buttons, kept by going back, and Everyone takes it off
+name: Height takes one relation of its five buttons, kept by going back, and Everyone takes it off
 ---
 - runFlow: ../common/sign-in.yaml
 - openLink: fi.kumpa://profile/deal-breakers/height
@@ -19,6 +19,11 @@ name: Height takes one relation of its four buttons, kept by going back, and Eve
 - tapOn: "My height or taller|Yhtä pitkä tai pidempi|Lika lång eller längre"
 - assertVisible: "✓ My height or taller|✓ Yhtä pitkä tai pidempi|✓ Lika lång eller längre"
 - assertVisible: "Taller than me|Minua pidempi|Längre än jag"
+- assertVisible: "Shorter than me|Minua lyhyempi|Kortare än jag"
+# The mirror of the one just chosen (#861).
+- tapOn: "My height or shorter|Yhtä pitkä tai lyhyempi|Lika lång eller kortare"
+- assertVisible: "✓ My height or shorter|✓ Yhtä pitkä tai lyhyempi|✓ Lika lång eller kortare"
+- assertVisible: "My height or taller|Yhtä pitkä tai pidempi|Lika lång eller längre"
 - assertVisible: "Include people who skipped this question|Myös ne, jotka eivät vastanneet|Även de som inte har svarat"
 
 # Kept by going back: it is there when the screen opens again.
@@ -28,7 +33,7 @@ name: Height takes one relation of its four buttons, kept by going back, and Eve
     timeout: 15000
 - openLink: fi.kumpa://profile/deal-breakers/height
 - extendedWaitUntil:
-    visible: "✓ My height or taller|✓ Yhtä pitkä tai pidempi|✓ Lika lång eller längre"
+    visible: "✓ My height or shorter|✓ Yhtä pitkä tai lyhyempi|✓ Lika lång eller kortare"
     timeout: 15000
 - waitForAnimationToEnd
 

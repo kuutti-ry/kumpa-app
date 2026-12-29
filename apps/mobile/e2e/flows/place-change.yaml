@@ -12,9 +12,9 @@ name: The home changes by a new postal code, the card says the name chosen, and 
 - runFlow: ../common/sign-in.yaml
 - openLink: fi.kumpa://profile
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
+    visible: "(Name|Nimi|Namn)(, .*)?"
     timeout: 15000
-- tapOn: "Home|Koti|Bostadsort"
+- tapOn: "(Home|Koti|Bostadsort)(, .*)?"
 - extendedWaitUntil:
     visible: "What should your card show\\?|Mitä haluat näyttää kortillasi\\?|Vad ska ditt kort visa\\?"
     timeout: 15000

@@ -1,6 +1,6 @@
 # The text rule (#47, TD-6): contact details come after a match, so a bio with
 # a phone number is refused with the reason, and nothing is stored. The words
-# stand under the field as soon as the number is typed. The basics save on
+# stand under the field as soon as the number is typed. About me saves on
 # leaving (#227), and the leaving is not held (#238): the refusal brings the
 # screen back with the draft and asks, with the reason, before leaving without
 # saving. Sanna's bio is untouched afterwards.
@@ -8,9 +8,9 @@ appId: fi.kumpa
 name: A phone number in the bio is refused on leaving with the reason, and the stored bio stays
 ---
 - runFlow: ../common/sign-in.yaml
-- openLink: fi.kumpa://profile/section/basics
+- openLink: fi.kumpa://profile/section/bio
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
+    visible: "About me|Itsestäni|Om mig"
     timeout: 15000
 - waitForAnimationToEnd
 - scrollUntilVisible:
@@ -44,7 +44,7 @@ name: A phone number in the bio is refused on leaving with the reason, and the s
 # Away with the edit unsaved, on the word.
 - tapOn: "Leave without saving|Poistu tallentamatta|Lämna utan att spara"
 - extendedWaitUntil:
-    notVisible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
+    notVisible: "About me|Itsestäni|Om mig"
     timeout: 15000
 - openLink: fi.kumpa://profile/card
 - extendedWaitUntil:
