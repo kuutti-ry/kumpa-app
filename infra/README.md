@@ -8,7 +8,7 @@ Commands below use `tofu`. Terraform is command-compatible if you have it instea
 
 | path | contents | when |
 |---|---|---|
-| `bootstrap/` | state bucket, GitHub OIDC provider, CI roles, budget and billing alarm, the hosted zones of the project domain, of `kumpa.fi` and of its misspelling `kunpa.fi` (#726), an SES identity for each of the first two (#385, ADR-043; #703, ADR-072) | once, before anything else |
+| `bootstrap/` | state bucket, GitHub OIDC provider, CI roles, budget and billing alarm, the hosted zones of the project domain, of `kumpa.fi` and of its misspelling `kunpa.fi` (#726), the SES identity of `kumpa.fi` (#385, ADR-043; #703, ADR-072) | once, before anything else |
 | `modules/` | `network`, `compute`, `data` (#7); `observability` (#11); `media` (#48, ADR-005: live on staging since 2026-10-09, production's switched on by #25, live from its cutover below); `admin` (#313, ADR-025: the moderation panel's host, composed by staging; production with #25) | as the work needs them |
 | `envs/staging`, `envs/prod` | one composition per environment: the modules plus the non-secret parameters | #7 |
 | `github/` | repository settings, branch protection, environments | not adopted; `gh api` below until the GitHub provider question is settled |
@@ -367,7 +367,7 @@ The API's `traefik` setting uses the last hop in `X-Forwarded-For`, including wh
    caddy validate --config "$f" --adapter caddyfile && systemctl restart caddy
    ```
 
-3. Review one cutover commit with `media_enabled = true`, `cloudfront_only_ingress = true` and `trusted_proxy = "cloudfront"` in `envs/prod/variables.tf`. Check the plan for both API aliases, `origin.api.kumpa.fi` on the Elastic IP, the three SSM parameters above and the Route 53 probe requiring `"originProof":"valid"`. Allow for an outage: 443 closes and `api.kumpa.fi`'s old record goes before the certificate and the distribution are made, and the API answers again only once step 4's Caddy change has its certificate. Count ten minutes or more, plus up to fifteen for a resolver that asked in between, since the zone lets a missing name be cached that long.
+3. Review one cutover commit with `media_enabled = true`, `cloudfront_only_ingress = true` and `trusted_proxy = "cloudfront"` in `envs/prod/variables.tf`. Check the plan for the API's alias, `origin.api.kumpa.fi` on the Elastic IP, the three SSM parameters above and the Route 53 probe requiring `"originProof":"valid"`. Allow for an outage: 443 closes and `api.kumpa.fi`'s old record goes before the certificate and the distribution are made, and the API answers again only once step 4's Caddy change has its certificate. Count ten minutes or more, plus up to fifteen for a resolver that asked in between, since the zone lets a missing name be cached that long.
 4. In the cutover window, store the matching private key and approve the tag's **infrastructure apply first**. Keep the current API running during the change. Make step 2's Caddy change on the active host when the zone's own name server knows the origin (`dig +short origin.api.kumpa.fi @$(dig +short NS kumpa.fi | head -1)`), since another resolver may still hold the missing name.
 
    If the apply is refused, or fails before it has written `media-url-base` and `cloudfront-key-pair-id`, the key is alone in SSM and the next start of the API refuses to boot: finish the apply, or delete `/kuutti/prod/cloudfront-signing-key`. The first command below compares the key with the committed public half. A pair that does not match boots and takes uploads, and every photo then answers 403.
@@ -389,8 +389,8 @@ The API's `traefik` setting uses the last hop in `X-Forwarded-For`, including wh
    aws ssm delete-parameter --name /kuutti-ops/prod/cloudfront-signing-key
    ```
 
-5. Check Caddy's origin certificate and both API names. Before approving the application deploy, `https://api.kumpa.fi/health` and `https://api.kuutti.app/health` must both report `"trustedProxy":"traefik"` and `"originProof":"valid"` from the existing API. A server replaced after the apply starts straight in `cloudfront`, which with `valid` is as good. `missing` means no proof arrived. `wrong` means the copies disagree. Verify that a direct connection from outside CloudFront to the box on 443 gets no answer. Then the path Caddy renews its certificates by: `curl -sI http://<name>/.well-known/acme-challenge/probe` for both API names answers 308 with `server: Caddy` and an `x-cache` header of CloudFront's. An answer without `server: Caddy` never reached Caddy, and the names' certificates would run out.
-6. Approve a deployment with a new image digest. The supervisor leaves an unchanged digest and mode running. Verify `"trustedProxy":"cloudfront"` and valid proof on both names. Check the boot log's `media` entry for `"mode":"cloudfront"` and `baseUrl` of `https://api.kumpa.fi`. This is the `MEDIA_URL_BASE` for #703. Upload a test profile photo from a phone. Check that the bucket contains only the three variants under `media/<key>/`, that issuance writes a `photo_access` row, and that the signed URL works and returns 403 without the query string or after expiry. The server's hostnames changed, so [Automatic API replacement](#automatic-api-replacement-741) asks for another trial: end the running server on purpose and see its replacement answer on both names, or record that the maintainer leaves it out.
+5. Check Caddy's origin certificate and the API's name. Before approving the application deploy, `https://api.kumpa.fi/health` must report `"trustedProxy":"traefik"` and `"originProof":"valid"` from the existing API. A server replaced after the apply starts straight in `cloudfront`, which with `valid` is as good. `missing` means no proof arrived. `wrong` means the copies disagree. Verify that a direct connection from outside CloudFront to the box on 443 gets no answer. Then the path Caddy renews its certificates by: `curl -sI http://api.kumpa.fi/.well-known/acme-challenge/probe` answers 308 with `server: Caddy` and an `x-cache` header of CloudFront's. An answer without `server: Caddy` never reached Caddy, and the name's certificate would run out.
+6. Approve a deployment with a new image digest. The supervisor leaves an unchanged digest and mode running. Verify `"trustedProxy":"cloudfront"` and valid proof there. Check the boot log's `media` entry for `"mode":"cloudfront"` and `baseUrl` of `https://api.kumpa.fi`. This is the `MEDIA_URL_BASE` for #703. Upload a test profile photo from a phone. Check that the bucket contains only the three variants under `media/<key>/`, that issuance writes a `photo_access` row, and that the signed URL works and returns 403 without the query string or after expiry. The server's hostnames changed, so [Automatic API replacement](#automatic-api-replacement-741) asks for another trial: end the running server on purpose and see its replacement answer, or record that the maintainer leaves it out.
 
 The observability module's `PhotoBudgetRefusals` metric and its alarm (`budget_refusals_per_day`, 100) count the API's `photo refused` lines. To test the alarm on staging, sign in on a phone, set a small `photo_fetches_per_day` in `matching_config` and reload the grid a hundred times, then restore the row as a new version.
 
@@ -449,8 +449,8 @@ A later migration that touches `audit_log` or one of its two functions would fai
 
 Kumpa sends through SES in eu-central-1 as `Kumpa <noreply@kumpa.fi>` (ADR-072 §7). The address is an alias at the association's Google Workspace, so a reply reaches a person. See ADR-043 and ADR-084 for who gets which message (#385, #196).
 
-- **Domains.** `bootstrap/mail.tf` declares the identities `kumpa.fi` and `kuutti.app`. SES holds the 2048-bit Easy DKIM keys. Each zone has three DKIM CNAMEs, its own `mail.<domain>` MAIL FROM with MX to `feedback-smtp.eu-central-1.amazonses.com` and SPF `v=spf1 include:amazonses.com -all`. SES refuses to send if the MX fails. DKIM aligns with the From domain under the strict DMARC policy in `bootstrap/dns.tf`. Google Workspace keeps the root MX and SPF. Nothing may send through the identity `kuutti.app` any more (ADR-072 §8): it and its records go with a bootstrap apply of their own.
-- **Permissions.** `modules/compute` grants `ses:SendEmail` on these domains and the environment's configuration set. `SesSendAsNoreply` limits `ses:FromAddress` to `noreply@kumpa.fi`. On staging every recipient must also match `MAIL_TESTERS` (ADR-043 §6). Both environments share the account and its suppression list. AWS granted production access on 2026-12-24 at 50,000 messages a day and 14 a second.
+- **Domains.** `bootstrap/mail.tf` declares the identity `kumpa.fi`. SES holds the 2048-bit Easy DKIM keys. The zone has three DKIM CNAMEs, the MAIL FROM `mail.kumpa.fi` with MX to `feedback-smtp.eu-central-1.amazonses.com` and SPF `v=spf1 include:amazonses.com -all`. SES refuses to send if the MX fails. DKIM aligns with the From domain under the strict DMARC policy in `bootstrap/dns.tf`. Google Workspace keeps the root MX and SPF. The identity `kuutti.app` went with its records after the retirement (ADR-072 §8).
+- **Permissions.** `modules/compute` grants `ses:SendEmail` on this domain and the environment's configuration set. `SesSendAsNoreply` limits `ses:FromAddress` to `noreply@kumpa.fi`. On staging every recipient must also match `MAIL_TESTERS` (ADR-043 §6). Both environments share the account and its suppression list. AWS granted production access on 2026-12-24 at 50,000 messages a day and 14 a second.
 - **Feedback.** `bootstrap/mail-feedback.tf` creates a configuration set, an EventBridge rule and an encrypted SQS queue named `kuutti-<env>-mail` for each of `staging` and `prod`. The [SES destination](https://docs.aws.amazon.com/ses/latest/dg/event-publishing-add-event-destination-eventbridge.html) publishes bounces and complaints to the shared default bus. Its events can contain addresses and headers, including unsubscribe secrets. Keep its rules and targets in the bootstrap, beyond staging's apply role. Never archive or log these events.
 - **Parameters.** Under `/kuutti/<env>/`, the environment writes `mail=ses` and the bootstrap writes `mail-feedback-queue-url` after the target is ready. The API reads them at boot as `MAIL` and `MAIL_FEEDBACK_QUEUE_URL`. A deployed API missing either sends nothing. A code request then answers 503 `mail_unavailable`.
 
@@ -463,13 +463,11 @@ Kumpa sends through SES in eu-central-1 as `Kumpa <noreply@kumpa.fi>` (ADR-072 �
    tofu apply
    ```
 
-2. Check both identities. Each must return `True SUCCESS SUCCESS`.
+2. Check the identity. It must return `True SUCCESS SUCCESS`.
 
    ```sh
-   for domain in kumpa.fi kuutti.app; do
-     aws sesv2 get-email-identity --email-identity "$domain" \
-       --query '[VerifiedForSendingStatus, DkimAttributes.Status, MailFromAttributes.MailFromDomainStatus]' --output text
-   done
+   aws sesv2 get-email-identity --email-identity kumpa.fi \
+     --query '[VerifiedForSendingStatus, DkimAttributes.Status, MailFromAttributes.MailFromDomainStatus]' --output text
    ```
 
 3. Apply the environment's instance permissions and alarms before relying on mail there. Staging applies on merge. Production needs its infrastructure apply before deploying this API, including when using the deploy button. The Infra OIDC check simulates the live permissions and will fail until the bootstrap and staging's role have both changed. Run it again after both applies. Restart an API that booted before its queue parameter existed.
@@ -725,9 +723,10 @@ Production switched on 2026-12-24 (#823) and staging on 2026-12-28. Mail in both
    done
    ```
 
-7. **Telia** takes the two old callbacks off its clients (`docs/vendors/telia.md`); then one sign-in in each environment.
+7. **Telia** takes the two old callbacks off its clients (`docs/vendors/telia.md`); then one sign-in in each environment. Done on 2026-12-29, staging's sign-in with it.
+8. **The bootstrap** gives up the old sender's identity and staging's rights under the old name, by hand (`infra/bootstrap`), before the merge of the change that takes them out: the Infra OIDC check asks the live roles. Applied on 2026-12-29.
 
-**The way back** is the change reverted, with its `moved` blocks turned round, from the new address to the old. A plain revert drops them, and the plan then deletes the live `kumpa.fi` records and makes them again in no order. A plan that destroys an A or AAAA record under `kumpa.fi` is a stop. The names, their certificates and records are made again in some fifteen minutes, and on staging the distribution's old origin comes first, as in step 1. The bank's return stays on `kumpa.fi` throughout.
+**The way back** is the change reverted, with its `moved` blocks turned round, from the new address to the old. A plain revert drops them, and the plan then deletes the live `kumpa.fi` records and makes them again in no order. A plan that destroys an A or AAAA record under `kumpa.fi` is a stop. The bootstrap goes back first: without Let's Encrypt in `kuutti.app`'s CAA the box gets no certificate for a name there, and without its record right CI's `apply staging` is refused. The names, their certificates and records are made again in some fifteen minutes, and on staging the distribution's old origin comes first, as in step 1. The bank's return stays on `kumpa.fi` throughout.
 
 ### After the first apply, once per environment
 

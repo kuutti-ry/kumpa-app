@@ -7,8 +7,8 @@ What Telia's identification broker is to us, what we owe them and what they owe 
 Telia Tunnistus is a contracted service, not a self-service API. The association's agreement with Telia Finland Oyj (business ID 1475607-9) covers production; its Appendix 4 names the **technical contact**, the one person allowed to exchange keys with Telia, who is the maintainer. The pre-production environment (`tunnistus-pp.telia.fi`) is free and needs no agreement. A client that passes there is moved to production (`tunnistus.telia.fi`) on request, and billing starts with production.
 
 - Contacts: provisioning, metadata and technical questions, **id-maintenance@teliacompany.com**; faults 24/7, 0200 20 300.
-- The production client exists since 2026-11-24: `client_id` `8c3bff8e-e313-4b51-a550-6970176a8fbc`, display name Kumpa, redirect URIs `https://api.kumpa.fi/auth/callback` and `https://api.kuutti.app/auth/callback`; the id is the default of `telia_client_id` in `infra/envs/prod/variables.tf`. The technical contact signed the public keys the same day, and it is active since 2026-11-25.
-- The pre-production client exists since 2026-10-08: `client_id` `b9b08a7a-ebb4-4a8c-a3e7-52824d3231e5`, display name Kumpa and redirect URIs `https://api.staging.kumpa.fi/auth/callback` and `https://api.staging.kuutti.app/auth/callback` since 2026-12-28 (#703); the id is the default of `telia_client_id` in `infra/envs/staging/variables.tf`.
+- The production client exists since 2026-11-24: `client_id` `8c3bff8e-e313-4b51-a550-6970176a8fbc`, display name Kumpa, redirect URI `https://api.kumpa.fi/auth/callback`, alone since 2026-12-29 (ADR-072 §8); the id is the default of `telia_client_id` in `infra/envs/prod/variables.tf`. The technical contact signed the public keys the same day, and it is active since 2026-11-25.
+- The pre-production client exists since 2026-10-08: `client_id` `b9b08a7a-ebb4-4a8c-a3e7-52824d3231e5`, display name Kumpa since 2026-12-28 (#703) and redirect URI `https://api.staging.kumpa.fi/auth/callback`, alone since 2026-12-29 (ADR-072 §8); the id is the default of `telia_client_id` in `infra/envs/staging/variables.tf`.
 
 Sales entry, for the record: https://www.telia.fi/yrityksille/palvelut/tietoturva/tunnistautuminen (*Telia Tunnistus*, "ota yhteyttä").
 
@@ -25,7 +25,7 @@ Months counted: none yet; billing starts with production traffic, planned from 2
 | item | ours |
 |---|---|
 | public keys, RSA 2048 or longer, **two separate JWKs**: `"use": "sig"` (signs our request objects and client assertions) and `"use": "enc"` (Telia encrypts the ID token to it) | generated per `infra/README.md` Secrets; the private halves live in SSM `/kuutti/<env>/telia-signing-key` and `/kuutti/<env>/telia-encryption-key`; the public JWKs go to Telia by e-mail (an OpenID Federation entity statement is the alternative; not used yet) |
-| redirect URIs, HTTPS, **no wildcards** | staging `https://api.staging.kumpa.fi/auth/callback` and `https://api.staging.kuutti.app/auth/callback`; production `https://api.kumpa.fi/auth/callback` and `https://api.kuutti.app/auth/callback` (#25, ADR-072 §6) |
+| redirect URIs, HTTPS, **no wildcards** | staging `https://api.staging.kumpa.fi/auth/callback`; production `https://api.kumpa.fi/auth/callback` (#25, ADR-072 §6 and §8) |
 | display name `ftn_spname`, at most 40 characters, shown to the user during login | `Kumpa`, production since 2026-11-24 and staging since 2026-12-28 (the maintainer, 24/11/2026) |
 | technical contact (Appendix 4) | the maintainer, with the project mailbox in copy |
 
@@ -49,9 +49,9 @@ The first login on the test bed (2026-10-08) showed what was left to watch: `acr
 
 ### The second name, `kumpa.fi` (#703, ADR-072)
 
-Telia matches the redirect URI exactly. Both clients carry both of their environment's callbacks and the name Kumpa, production's since registration and the pre-production one since 2026-12-28. The production API has used `https://api.kumpa.fi/auth/callback` since 2026-12-24, and staging `https://api.staging.kumpa.fi/auth/callback` since its own switch (#703, ADR-072 §7).
+Telia matches the redirect URI exactly. Each client carries its environment's one callback and the name Kumpa. The older callbacks, under `kuutti.app`, were taken off both on 2026-12-29, after the hosts had gone; a test person signed in to staging afterwards the same day. The production API has used `https://api.kumpa.fi/auth/callback` since 2026-12-24, and staging `https://api.staging.kumpa.fi/auth/callback` since its own switch (#703, ADR-072 §7).
 
-Keep both callbacks registered until retirement (§8). The older one is also the way back: `oidc-redirect-uri` may name either. Correspondence stays off GitHub.
+A new host needs its callback registered before `oidc-redirect-uri` names it. Correspondence stays off GitHub.
 
 ## What Telia gives us
 

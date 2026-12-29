@@ -1,6 +1,6 @@
 # ADR-083: Staging applies as a role of its own
 
-- Status: proposed (#25, on the maintainer's choice of 2026-12-25 in chat among the ways to close the path: a role limited to staging, with no click added; built as written here and applied by him on 2026-12-25, "Carrying it out" below; accepting it is his)
+- Status: proposed (#25, on the maintainer's choice of 2026-12-25 in chat among the ways to close the path: a role limited to staging, with no click added; built as written here and applied by him on 2026-12-25, "Carrying it out" below; accepting it is his), amended 2026-12-29 by ADR-072 (§8 there: staging's records and the boundary's sender are `kumpa.fi`'s alone, #703; see History)
 - Date: 2026-12-25
 - Follows: TD-4 (one vendor, one account), TD-19 (the parameter store and the instance role), ADR-001 (the CI roles and the permissions boundary, amended here), ADR-018 (staging holds invented people), ADR-025 (its Open list named this), ADR-043 §6 (whom staging may mail), ADR-049 (production is applied from a tag, behind a reviewer), ADR-066 and ADR-067 (what the plan role may not read), ADR-078 (the reboot alarm), CLAUDE.md rule 2; issue #25
 
@@ -24,7 +24,7 @@ CloudTrail's ninety days to 2026-12-25 show how little staging's applies need: 1
    |---|---|
    | a name in the ARN | the state object, the two buckets, SSM parameters and documents, log groups, topics, alarms, the database, the edge's address sets, the box's IAM role |
    | the tag `Environment` already on the resource | EC2 and the network, a distribution's invalidations |
-   | the name of a host | Route 53 records: `*.staging.` of both domains |
+   | the name of a host | Route 53 records: `*.staging.kumpa.fi` |
    | an id written in the policy | CloudFront's cache, origin-request and response-headers policies, the health check |
 
    What none of them holds is not in the list. A tag in the request holds nothing, since the caller writes it, and neither does the first resource of a call that names a second one IAM does not ask about (point 4). It is `PowerUserAccess` with denies that was refused here, not the length of the list: a deny list fails open on the way nobody thought of (a snapshot of production's volume, a command on its box, a new box under its role), and an allow-list fails closed, as a red `apply staging`.
@@ -68,7 +68,7 @@ Merged before step 1, `apply staging` goes red at the box's boundary, which does
 - A right added to the box's role in `modules/compute` or `modules/media` is added to staging's boundary first. Without it nothing turns red: the call is refused on the box. The table's rows for the box are where a missing one is found before that.
 - Nothing is added to the bill.
 
-**What it does not do.** Production runs `main`'s code at the next release, so a person still reads what lands there. Whoever may apply production may reach its HMAC key by replacing its box, which the reviewer and the tag guard (CLAUDE.md rule 2). SES's reputation, the account's quotas and the bill stay shared. Staging's box may mail its testers alone, but by its role's own policy, which staging's apply role may rewrite; the boundary holds the sender, `noreply@` of the two domains, and not the recipient, since the testers' list is a repository variable. The token that sends pushes is one value in both environments, which sends nothing without a device's own token and may view the organisation's projects at Expo (`docs/runbooks/rotation.md`). And staging's box can still write a metric of production's: CloudWatch makes metrics of log lines in its embedded format, in whatever namespace the line names, and asks for `logs:PutLogEvents` alone, so a forged value could raise an alarm of production's or hold one quiet. No policy sees that; an account setting stops it (Open). The staging role still reads production's metadata, as any pull request's plan does.
+**What it does not do.** Production runs `main`'s code at the next release, so a person still reads what lands there. Whoever may apply production may reach its HMAC key by replacing its box, which the reviewer and the tag guard (CLAUDE.md rule 2). SES's reputation, the account's quotas and the bill stay shared. Staging's box may mail its testers alone, but by its role's own policy, which staging's apply role may rewrite; the boundary holds the sender, `noreply@kumpa.fi`, and not the recipient, since the testers' list is a repository variable. The token that sends pushes is one value in both environments, which sends nothing without a device's own token and may view the organisation's projects at Expo (`docs/runbooks/rotation.md`). And staging's box can still write a metric of production's: CloudWatch makes metrics of log lines in its embedded format, in whatever namespace the line names, and asks for `logs:PutLogEvents` alone, so a forged value could raise an alarm of production's or hold one quiet. No policy sees that; an account setting stops it (Open). The staging role still reads production's metadata, as any pull request's plan does.
 
 ## Open, the maintainer's
 
@@ -86,5 +86,6 @@ Merged before step 1, `apply staging` goes red at the box's boundary, which does
 
 ## History
 
+- 2026-12-29 (#703, ADR-072 §8): amended. `kuutti.app` has no host of staging any more, so the role writes records under `*.staging.kumpa.fi` alone, and the boundary admits `noreply@kumpa.fi` alone.
 - 2026-12-27 (#25): carried out. Steps 1 to 4 were the maintainer's on 2026-12-25. Step 5 passed on 2026-12-27: staging ran as its own role and was refused production's role and state ([run](https://github.com/kuutti-ry/kumpa-app/actions/runs/52071066362)), and the same check behind `prod`'s reviewer ran as `kuutti-ci-apply` ([run](https://github.com/kuutti-ry/kumpa-app/actions/runs/52072850822)). Step 6: staging answers, and its Dokploy backups of 26 and 27 December are in the bucket.
 - 2026-12-25: written, and built in the same pull request.
