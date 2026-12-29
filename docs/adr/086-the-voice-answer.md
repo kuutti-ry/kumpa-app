@@ -44,7 +44,7 @@ A voice says more than a line of text: an accent, an age, a mood, sometimes a na
 ## Consequences
 
 - `expo-audio` is a native module, so the fingerprint of both platforms moves: a build from before gets no more updates over the air, and the page is seen first in the next store build. The microphone permission is new in both stores' forms.
-- The privacy notice has to say that Kuutti holds a recording, that a machine turns it into text to check it, and which service does. That is the maintainer's wording, on the website first, with a new version of the notice (ADR-010 §4).
+- The privacy notice has to say that Kuutti holds a recording, that a machine turns it into text to check it, and which service does. That is the maintainer's wording, on the website first, with a new version of the notice (ADR-010 §4). Since 2026-12-29 the notice of `2026-12-3` says it, and the terms of `2026-12-1` cover recordings, which they did not.
 - A recording is about ten times the size it would be compressed. At five thousand people it is under 5 GB.
 - The instance role may call one more action, `transcribe:StartStreamTranscription`. Staging's boundary names that call and no other of Transcribe's (ADR-083 §5); production's lets it through as it is. Transcribe is paid for by the second of speech, a few cents a minute at most, and a recording is half a minute.
 - Somebody who is deaf or hard of hearing learns that there is a recording and what was asked, and not what was said. The maintainer chose this on 2026-12-29 over a written line beside it. The question is always in words, and nothing of the match depends on the recording.
@@ -60,7 +60,7 @@ A voice says more than a line of text: an accent, an age, a mood, sometimes a na
 
 1. Accepting this record.
 2. The two confidence lines, the five seconds without a word, the ten checks a day and the list of words in `apps/api/src/media/voice-words.ts`. They are an agent's proposals, made without hearing a real queue.
-3. The privacy notice's wording, and the audio lines of both stores' privacy forms.
+3. The audio lines of both stores' privacy forms. (The privacy notice and the terms: answered on 2026-12-29, see Consequences.)
 4. The Finnish and the Swedish of the new texts, for a native speaker, as #891's.
 5. A recording a moderator took down can be sent again, and the machine, which found it clear the first time, approves it again. A photo has the same (ADR-006 §2). Sending such a person's next recording to a moderator would need the rejection to outlive the recording, also once its owner has removed it.
 
@@ -77,3 +77,4 @@ A voice says more than a line of text: an accent, an age, a mood, sometimes a na
 ## History
 
 - 2026-12-29: written and built.
+- 2026-12-29 (#910, the maintainer's word in chat): the privacy notice and the terms name recordings, on the site first (`kuutti-ry/kumpa-app-site`, its pull request 114); Open 3 keeps the stores' forms alone.

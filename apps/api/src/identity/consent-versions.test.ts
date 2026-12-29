@@ -52,10 +52,13 @@ describe("the versions that count", () => {
 
   test("the days are the config's, read at each call", async ({ ctx }) => {
     const evening = new Date("2027-01-26T22:00:00.000Z");
-    const before = ["2026-12-2", "2026-12-1"];
+    const before = ["2026-12-3", "2026-12-2", "2026-12-1"];
     expect((await versionsThatCount(ctx.client, evening)).privacy).toEqual(before);
     await withMatchingConfig(ctx.client, { [EARLIER_CONSENT_DAYS_KEY]: 29 });
-    expect((await versionsThatCount(ctx.client, evening)).privacy).toEqual(["2026-12-2"]);
+    expect((await versionsThatCount(ctx.client, evening)).privacy).toEqual([
+      "2026-12-3",
+      "2026-12-2",
+    ]);
   });
 });
 

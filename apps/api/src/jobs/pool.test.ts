@@ -246,18 +246,24 @@ describe("who is complete", () => {
     },
   );
 
-  test("the privacy notice's version before is enough until its days are over (#911, ADR-010 §25)", async ({
-    ctx,
-  }) => {
-    const [who] = await people(ctx.client, 1, ALIKE);
-    if (!who) throw new Error("person not written");
-    await ctx.client.query(
-      "UPDATE consent SET version = '2026-12-1' WHERE account_id = $1 AND kind = 'privacy'",
-      [who],
-    );
-    expect(await isComplete(ctx.client, who, new Date("2027-01-26T23:59:59.999Z"))).toBe(true);
-    expect(await isComplete(ctx.client, who, new Date("2027-01-27T00:00:00.000Z"))).toBe(false);
-  });
+  test.for([
+    ["privacy", "2026-12-1", "2027-01-27T00:00:00.000Z"],
+    ["privacy", "2026-12-2", "2027-01-28T00:00:00.000Z"],
+    ["terms", "2026-11-1", "2027-01-28T00:00:00.000Z"],
+  ] as const)(
+    "an earlier version is enough until its days are over (#911, ADR-010 §25): %s %s until %s",
+    async ([kind, version, over], { ctx }) => {
+      const [who] = await people(ctx.client, 1, ALIKE);
+      if (!who) throw new Error("person not written");
+      await ctx.client.query(
+        "UPDATE consent SET version = $3 WHERE account_id = $1 AND kind = $2",
+        [who, kind, version],
+      );
+      const then = new Date(over);
+      expect(await isComplete(ctx.client, who, new Date(then.getTime() - 1))).toBe(true);
+      expect(await isComplete(ctx.client, who, then)).toBe(false);
+    },
+  );
 
   test("a person short of one answer (the birth month, the intent, a finished profile) is not complete", async ({
     ctx,
