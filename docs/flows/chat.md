@@ -11,9 +11,11 @@ apps/mobile/src/features/chat/ChatPhotoScreen.tsx
 apps/mobile/src/features/chat/YourContacts.tsx
 apps/mobile/src/features/chat/ContactShare.tsx
 apps/mobile/src/features/chat/SharedContacts.tsx
+apps/mobile/src/features/home/StoreRating.tsx
 apps/mobile/src/features/media/pick.ts
 apps/mobile/src/features/safety/SafetyActions.tsx
 apps/mobile/src/features/matching/QueueScreen.tsx
+apps/mobile/src/lib/store-rating.ts
 apps/api/src/chat/routes.ts
 apps/api/src/chat/conversations.ts
 apps/api/src/chat/messages.ts
@@ -24,7 +26,7 @@ apps/api/src/chat/archive.ts
 apps/api/src/notifications/push.ts
 -->
 
-How two people talk once they have matched: the list of their conversations and whose turn each one is, writing to each other, a message arriving while the other person has the app open or later by push, sending a photo, sharing a way to reach them outside the app, and ending a conversation. Everyone with a match goes through it, on both sides.
+How two people talk once they have matched: the list of their conversations and whose turn each one is, writing to each other, a message arriving while the other person has the app open or later by push, sending a photo, sharing a way to reach them outside the app, ending a conversation, and the phone's own star dialog, once, after the first match opened. Everyone with a match goes through it, on both sides.
 
 ## Part 1: from a match to a message
 
@@ -259,9 +261,45 @@ flowchart TB
 50. The person is back on the list, which says "The conversation has ended.", with "Support when it's hard", the way to the support page. The conversation is under Archived as "Conversation ended" with its last line; opened, its heading says "Conversation ended", and where the field was stands only "Support when it's hard".
 51. The other person finds it the same way, under Archived as "Conversation ended", with no name, age or photo; inside, "The other person" before their messages, the same heading, and "Support when it's hard" where the field was. A conversation open on their screen turns so at once, and a screen reader hears "This conversation has ended." Nothing says who ended it or how: an end, a block, a report and a ban all read the same. Either of them may still report it for `report_after_close_days`. They are not shown each other in [People](queue.md) for `ended_cooldown_days` after the end, and then only as somebody seen before; a new match then opens a new conversation (step 2). A conversation the other person's deletion ended reads instead "Deleted user", with "This person deleted their account."
 
+## Part 5: rating the app, once
+
+```mermaid
+flowchart TB
+  accTitle: Chat, part 5: rating the app, once
+  accDescr: After a person has opened a match's conversation and is back on the home screen, the app asks the phone, once and for good, to show its own star dialog. It waits a few seconds, and puts it off to the next return when the person leaves home or the app, or home shows an unread notice or the offer of notifications. The store decides whether the dialog shows, and tells the app nothing.
+  subgraph person["The person"]
+    s52(["Opens a match's conversation"])
+    s53["Comes back to the home screen"]
+    s57(["Rates the app in the phone's own dialog, or closes it"])
+  end
+  subgraph app["The app"]
+    s54{"Still on home after a few seconds, with nothing there to answer?"}
+    s55{"Asked on this phone before?"}
+    s56["Notes on the phone that it asked, and asks the phone for its star dialog"]
+    s58(["Asks nothing"])
+  end
+  s52 --> s53
+  s53 --> s54
+  s54 -->|"no: the next return"| s53
+  s54 -->|"yes"| s55
+  s55 -->|"no"| s56
+  s55 -->|"yes"| s58
+  s56 --> s57
+```
+
+### Steps
+
+52. The person opens the conversation of a match (8), from "Say hello" or from the list. Either of the two does this for themselves. A conversation that could not be read, or that is gone, is not opened.
+53. They come back to the home screen. Opening the app on home is no return: the match has to have been opened since the app started.
+54. Is the person still on home after a few seconds, with the app in front, and nothing there that waits for an answer, an unread notice or the offer of notifications ([Notifications](notifications.md))? Yes: 55. No: the next return to home (53), also when the notice or the offer has been answered meanwhile.
+55. Asked on this phone before? Yes: 58. No: 56. The phone remembers it by itself, and neither Kumpa's servers nor its logs learn that somebody was asked.
+56. The app notes on the phone that it asked, then asks the phone for the store's own star dialog. Nothing of Kumpa's comes before it or around it, and everybody is asked alike, whether or not they seem happy. Only the app from the stores asks, and not on a phone a store's reviewer has turned to the test environment ([Signing in](sign-in.md)).
+57. The person rates the app in the phone's dialog or closes it. Apple or Google decides whether the dialog shows at all, and neither tells the app that it did or what became of it. What a person wants to tell Kumpa goes through Give feedback ([Settings, consents and feedback](settings-and-feedback.md)), open to everybody as before.
+58. Nothing is asked, then or later.
+
 ## Where it lives
 
-- Screens: [chats/index.tsx](../../apps/mobile/app/chats/index.tsx) (the list), [chats/[id].tsx](../../apps/mobile/app/chats/%5Bid%5D.tsx) (a conversation), [chats/photo/[messageId].tsx](../../apps/mobile/app/chats/photo/%5BmessageId%5D.tsx) (a photo full size), [settings/index.tsx](../../apps/mobile/app/settings/index.tsx) (Settings, whose Ways to reach you row opens in place in [SettingsScreen.tsx](../../apps/mobile/src/features/settings/SettingsScreen.tsx)); in the chat feature ([README](../../apps/mobile/src/features/chat/README.md)) [ConversationsScreen.tsx](../../apps/mobile/src/features/chat/ConversationsScreen.tsx), [ConversationScreen.tsx](../../apps/mobile/src/features/chat/ConversationScreen.tsx), [PhotoBubble.tsx](../../apps/mobile/src/features/chat/PhotoBubble.tsx), [ChatPhotoScreen.tsx](../../apps/mobile/src/features/chat/ChatPhotoScreen.tsx), [YourContacts.tsx](../../apps/mobile/src/features/chat/YourContacts.tsx) (Ways to reach you), [ContactShare.tsx](../../apps/mobile/src/features/chat/ContactShare.tsx), [SharedContacts.tsx](../../apps/mobile/src/features/chat/SharedContacts.tsx) with [contactLink.ts](../../apps/mobile/src/features/chat/contactLink.ts) and [ContactMark.tsx](../../apps/mobile/src/features/chat/ContactMark.tsx), [ChatsButton.tsx](../../apps/mobile/src/features/chat/ChatsButton.tsx) (home's Conversations), [notice.ts](../../apps/mobile/src/features/chat/notice.ts) (what the list says after an end), the live connection in [store.tsx](../../apps/mobile/src/features/chat/store.tsx) and [socket.ts](../../apps/mobile/src/features/chat/socket.ts); the photo's chain on the phone in [media/pick.ts](../../apps/mobile/src/features/media/pick.ts) and [media/localCheck.ts](../../apps/mobile/src/features/media/localCheck.ts); More in [safety/SafetyActions.tsx](../../apps/mobile/src/features/safety/SafetyActions.tsx); the match in [matching/RoundScreen.tsx](../../apps/mobile/src/features/matching/RoundScreen.tsx); a push's tap in [notifications/PushNotifications.tsx](../../apps/mobile/src/features/notifications/PushNotifications.tsx)
+- Screens: [chats/index.tsx](../../apps/mobile/app/chats/index.tsx) (the list), [chats/[id].tsx](../../apps/mobile/app/chats/%5Bid%5D.tsx) (a conversation), [chats/photo/[messageId].tsx](../../apps/mobile/app/chats/photo/%5BmessageId%5D.tsx) (a photo full size), [settings/index.tsx](../../apps/mobile/app/settings/index.tsx) (Settings, whose Ways to reach you row opens in place in [SettingsScreen.tsx](../../apps/mobile/src/features/settings/SettingsScreen.tsx)); in the chat feature ([README](../../apps/mobile/src/features/chat/README.md)) [ConversationsScreen.tsx](../../apps/mobile/src/features/chat/ConversationsScreen.tsx), [ConversationScreen.tsx](../../apps/mobile/src/features/chat/ConversationScreen.tsx), [PhotoBubble.tsx](../../apps/mobile/src/features/chat/PhotoBubble.tsx), [ChatPhotoScreen.tsx](../../apps/mobile/src/features/chat/ChatPhotoScreen.tsx), [YourContacts.tsx](../../apps/mobile/src/features/chat/YourContacts.tsx) (Ways to reach you), [ContactShare.tsx](../../apps/mobile/src/features/chat/ContactShare.tsx), [SharedContacts.tsx](../../apps/mobile/src/features/chat/SharedContacts.tsx) with [contactLink.ts](../../apps/mobile/src/features/chat/contactLink.ts) and [ContactMark.tsx](../../apps/mobile/src/features/chat/ContactMark.tsx), [ChatsButton.tsx](../../apps/mobile/src/features/chat/ChatsButton.tsx) (home's Conversations), [notice.ts](../../apps/mobile/src/features/chat/notice.ts) (what the list says after an end), the live connection in [store.tsx](../../apps/mobile/src/features/chat/store.tsx) and [socket.ts](../../apps/mobile/src/features/chat/socket.ts); the photo's chain on the phone in [media/pick.ts](../../apps/mobile/src/features/media/pick.ts) and [media/localCheck.ts](../../apps/mobile/src/features/media/localCheck.ts); More in [safety/SafetyActions.tsx](../../apps/mobile/src/features/safety/SafetyActions.tsx); the match in [matching/RoundScreen.tsx](../../apps/mobile/src/features/matching/RoundScreen.tsx); a push's tap in [notifications/PushNotifications.tsx](../../apps/mobile/src/features/notifications/PushNotifications.tsx); the star dialog's moment in [StoreRating.tsx](../../apps/mobile/src/features/home/StoreRating.tsx) on home, and the request in [store-rating.ts](../../apps/mobile/src/lib/store-rating.ts)
 - API: the chat slice ([README](../../apps/api/src/chat/README.md)), its routes in [routes.ts](../../apps/api/src/chat/routes.ts): `GET /conversations`, `GET /conversations/{id}`, `GET` and `POST /conversations/{id}/messages`, `POST /conversations/{id}/photos`, `POST /conversations/{id}/read`, `POST /conversations/{id}/unmatch`, `GET /contacts`, `PUT` and `DELETE /contacts/{kind}`, `GET /conversations/{id}/contacts`, `POST` and `DELETE /conversations/{id}/contacts/{kind}`; the live socket `GET /ws` in [ws.ts](../../apps/api/src/chat/ws.ts), [live.ts](../../apps/api/src/chat/live.ts), [listen.ts](../../apps/api/src/chat/listen.ts) and [presence.ts](../../apps/api/src/chat/presence.ts); [messages.ts](../../apps/api/src/chat/messages.ts), [photos.ts](../../apps/api/src/chat/photos.ts), [contacts.ts](../../apps/api/src/chat/contacts.ts), [conversations.ts](../../apps/api/src/chat/conversations.ts) (the list, the end, and the opening a match calls), [repo.ts](../../apps/api/src/chat/repo.ts) (whose turn, and what a shadow ban withholds), the night's archive in [archive.ts](../../apps/api/src/chat/archive.ts); the pushes of a message and a match in the notifications slice's [push.ts](../../apps/api/src/notifications/push.ts)
 - Spec: [conversations.feature](../../features/chat/conversations.feature), [your-turn.feature](../../features/chat/your-turn.feature), [live.feature](../../features/chat/live.feature), [photos.feature](../../features/chat/photos.feature), [contact-share.feature](../../features/chat/contact-share.feature), [closing.feature](../../features/chat/closing.feature); whom a push tells in [push.feature](../../features/notifications/push.feature), [anchors.feature](../../features/chat/anchors.feature).
 - Maestro: [chat-text.yaml](../../apps/mobile/e2e/flows/chat-text.yaml), [chat-live.yaml](../../apps/mobile/e2e/flows/chat-live.yaml), [chat-photo.yaml](../../apps/mobile/e2e/flows/chat-photo.yaml), [contact-share.yaml](../../apps/mobile/e2e/flows/contact-share.yaml), [chat-report.yaml](../../apps/mobile/e2e/flows/chat-report.yaml) (More in an open and in an ended conversation), [queue.yaml](../../apps/mobile/e2e/flows/queue.yaml) (the part a like named, above the first message)
@@ -296,3 +334,4 @@ flowchart TB
 - 2026-12-26 (#861): a match always says "Well, hello!"; the older "It's a match" went with the look it belonged to.
 - 2026-12-27 (#884): the app deletes its own copy of an attached photo once it is sent, refused for the picture itself, taken off or left behind; the phone kept it for weeks.
 - 2026-12-29 (the designers' "Let them hear you"): the lines above the first message may name a voice answer; no recording plays there.
+- 2026-12-29 (#886): once a match's conversation was opened, the next return to home brings the phone's own star dialog, once.

@@ -6,6 +6,7 @@ import { useT } from "@/lib/locale";
 import { readPreference, writePreference } from "@/lib/preferences";
 import { useHapticTap } from "@/theme/haptics";
 import { usePhonePermission } from "./usePhonePermission";
+import { useTellShown } from "./useTellShown";
 
 /**
  * The home screen's one offer of notifications (#102, ADR-055 §9), beside
@@ -15,9 +16,9 @@ import { usePhonePermission } from "./usePhonePermission";
  * until the answer is in, so a second tap asks nothing. Either answer is kept
  * on this phone (`pushAsked`) and the offer never comes back; Settings ›
  * Notifications can still ask. Shown only while the phone has not been asked,
- * so never on the web target.
+ * so never on the web target. `onShown` hears whether it is on the screen (#886).
  */
-export function PushOffer() {
+export function PushOffer({ onShown }: { onShown?: (shown: boolean) => void }) {
   // Null until read; a preference that cannot be read reads as never answered.
   const [answered, setAnswered] = useState<boolean | null>(null);
   useEffect(() => {
@@ -28,14 +29,21 @@ export function PushOffer() {
     };
   }, []);
   if (answered !== false) return null;
-  return <Offer onAnswered={() => setAnswered(true)} />;
+  return <Offer onAnswered={() => setAnswered(true)} onShown={onShown} />;
 }
 
-function Offer({ onAnswered }: { onAnswered: () => void }) {
+function Offer({
+  onAnswered,
+  onShown,
+}: {
+  onAnswered: () => void;
+  onShown?: (shown: boolean) => void;
+}) {
   const { t } = useT();
   const tap = useHapticTap();
   const { permission, ask } = usePhonePermission();
   const [pending, setPending] = useState(false);
+  useTellShown(permission === "undetermined", onShown);
   if (permission !== "undetermined") return null;
 
   // Kept before the phone's question, so that an app closed under it does not offer again.
