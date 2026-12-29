@@ -1349,11 +1349,11 @@ export async function deleteExportsOfAccount(db: Queryable, accountId: string): 
   return result.rowCount ?? 0;
 }
 
-/** The newest active row per kind: what the status and the activation rule look at, however long the history. */
+/** The active row of each kind and version: what the status and the activation rule look at, however long the history. */
 export async function activeConsents(db: Queryable, accountId: string): Promise<ConsentRow[]> {
   const { rows } = await db.query<Row>(
-    `SELECT DISTINCT ON (kind) kind, version, locale_shown, given_at, withdrawn_at FROM consent
-     WHERE account_id = $1 AND withdrawn_at IS NULL ORDER BY kind, given_at DESC`,
+    `SELECT DISTINCT ON (kind, version) kind, version, locale_shown, given_at, withdrawn_at FROM consent
+     WHERE account_id = $1 AND withdrawn_at IS NULL ORDER BY kind, version, given_at DESC`,
     [accountId],
   );
   return rows.map(consentFrom);

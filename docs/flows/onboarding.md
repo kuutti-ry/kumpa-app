@@ -200,7 +200,7 @@ flowchart TB
     s44(["Home: see People on Kumpa"])
     s45["Opens onboarding at the first thing open"]
     s46{"Terms or privacy notice missing in a version that counts?"}
-    s47{"Carries the current versions?"}
+    s47{"Carries the newest versions?"}
     s48(["Update the app to continue"])
     s49["The welcome step: Accept terms of use"]
     s52{"A first walk?"}
@@ -247,7 +247,7 @@ flowchart TB
 44. Home: see [People on Kumpa](people-on-kuutti.md).
 45. The app opens onboarding at the first thing open, each screen under its question as its one heading, and nothing after the bank numbered. After every answer it asks the API again and shows what is next; a step already answered is passed over, so a walk left midway goes on where it stopped (step 81). A step the API does not take says why in its own words where it has them, else "Something did not load. Try again." Nothing under onboarding is a screen to go back to.
 46. The terms or the privacy notice missing: 47. Otherwise: 52. The version before of either text is enough until `earlier_consent_days` have gone by since the new one came, where the API lists it; the sensitive answers have no such days.
-47. Does this app carry the current version of both texts? No: 48. Yes: 49.
+47. Does this app carry the newest version of both texts? No: 48, though the API would take the version before while it counts. Yes: 49.
 48. "This text has a newer version than the one built into this app. Update the app to continue." There is no button: nothing goes further until the app is updated (#911).
 49. The welcome step, the fallback for the acceptance normally given before the bank: the screen of [Signing in](sign-in.md) step 6, "Accept terms of use" with the terms in one line, that accounts which break them may be removed, "Read the Terms of Use" and "Read the Privacy Notice" as links to the full texts at the versions the app carries, and over Agree and continue what it accepts, without the line about keeping the answers. It comes when a wording changed since the person accepted it, when a second person signs in on a phone that remembered the first one's acceptance, or when the acceptances given before the bank did not land.
 50. The person chooses "Agree and continue".

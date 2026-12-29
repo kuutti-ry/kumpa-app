@@ -94,14 +94,23 @@ const toRecord = (row: repo.ConsentRow): ConsentRecord => ({
   withdrawnAt: row.withdrawnAt?.toISOString() ?? null,
 });
 
-/** The active consent among `rows` for one of `versions`, or null: any other version reads as none. */
-const accepted = (
+/**
+ * The active consent among `rows` for the first of `versions` that has one, or
+ * null: any other version reads as none. The version decides, not the time: two
+ * phones at once can leave the older version's row the later one (§25).
+ */
+function accepted(
   rows: repo.ConsentRow[],
   kind: ConsentKind,
   versions: readonly string[],
-): repo.ConsentRow | null =>
-  rows.find((r) => r.kind === kind && r.withdrawnAt === null && versions.includes(r.version)) ??
-  null;
+): repo.ConsentRow | null {
+  const active = rows.filter((r) => r.kind === kind && r.withdrawnAt === null);
+  for (const version of versions) {
+    const row = active.find((r) => r.version === version);
+    if (row) return row;
+  }
+  return null;
+}
 
 /**
  * The active consent for the sensitive answers in its current wording, as the
@@ -151,7 +160,7 @@ export async function onboardingStatus(
   const now = deps.now();
   const [preferences, consents, profile, photos, cadence, counting] = await Promise.all([
     readPreferences(deps.db, accountId),
-    // The newest active row per kind, however long the history (#65 review).
+    // The active rows alone, however long the history (#65 review).
     repo.activeConsents(deps.db, accountId),
     readProfile({ ...deps, readPreferences }, accountId),
     listPhotos(deps.db, accountId),
@@ -234,6 +243,8 @@ export async function consentsOf(
  * The language the wording was actually shown in: a phone set to a language
  * the text does not exist in read the English fallback, and the row must say
  * so, never a language nobody wrote (#46 review).
+ * shortcut: the current wording's languages stand for an earlier version's too
+ * (§25); languages per version once a new one is written in one more of them.
  */
 export function shownLocale(
   kind: ConsentKind,

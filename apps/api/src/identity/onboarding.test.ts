@@ -225,6 +225,26 @@ describe("onboarding and consents", () => {
     expect((await status(app, b.headers)).consents.privacy).toBe(PRIVACY_BEFORE);
   });
 
+  test("of two active consents the newer version stands, whichever was written last (#911)", async ({
+    ctx,
+  }) => {
+    // Two phones at once: the older app's request can take its time later and the lock first.
+    await withMatchingConfig(ctx.client, NOT_OVER);
+    const { app } = await appWith(ctx);
+    const a = await signedInAccount(ctx.client);
+    await consent(app, a.headers, "terms", CURRENT_CONSENT_VERSIONS.terms);
+    await ctx.client.query(
+      `INSERT INTO consent (account_id, kind, version, locale_shown, given_at)
+       VALUES ($1, 'privacy', $2, 'fi', now()), ($1, 'privacy', $3, 'fi', now() + interval '1 second')`,
+      [a.accountId, CURRENT_CONSENT_VERSIONS.privacy, PRIVACY_BEFORE],
+    );
+    expect((await status(app, a.headers)).consents.privacy).toBe(CURRENT_CONSENT_VERSIONS.privacy);
+    await withMatchingConfig(ctx.client, OVER);
+    const after = await status(app, a.headers);
+    expect(after.consents.privacy).toBe(CURRENT_CONSENT_VERSIONS.privacy);
+    expect(after.missing).not.toContain("privacy");
+  });
+
   test("The sensitive answers' consent counts in its current wording alone", async ({ ctx }) => {
     await withMatchingConfig(ctx.client, NOT_OVER);
     const { app } = await appWith(ctx);
