@@ -67,9 +67,9 @@ const consentsRoute = createRoute({
 const consentRoute = createRoute({
   method: "post",
   path: "/consents",
-  summary: "Record a consent for the current wording",
+  summary: "Record a consent",
   description:
-    "The kind (terms, privacy, or special_category for whom one seeks, politics and religion), the consent_version the person read and the language it was shown in. An old version is refused with agreement_outdated; the same consent twice is recorded once.",
+    "The kind (terms, privacy, or special_category for whom one seeks, politics and religion), the consent_version the person read and the language it was shown in. An old version is refused with agreement_outdated, except the one before of the terms or the privacy notice, which counts for a while (ADR-010 §25). The same consent twice is recorded once, and an earlier version is not recorded over a newer one.",
   ...bearer,
   request: { body: { required: true, ...json(ConsentRequest) } },
   responses: {
@@ -77,7 +77,9 @@ const consentRoute = createRoute({
     400: errorContent("Validation failed."),
     401: unauthenticated,
     404: errorContent("No live account (erased meanwhile)."),
-    409: errorContent("agreement_outdated: the wording has a newer version."),
+    409: errorContent(
+      "agreement_outdated: the wording has a newer version, and this one no longer counts.",
+    ),
     429: errorContent(
       "too_many_changes: the special-category consent was given and withdrawn more than the day allows.",
     ),

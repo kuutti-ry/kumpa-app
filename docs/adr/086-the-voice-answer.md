@@ -46,7 +46,7 @@ A voice says more than a line of text: an accent, an age, a mood, sometimes a na
 - `expo-audio` is a native module, so the fingerprint of both platforms moves: a build from before gets no more updates over the air, and the page is seen first in the next store build. The microphone permission is new in both stores' forms.
 - The privacy notice has to say that Kuutti holds a recording, that a machine turns it into text to check it, and which service does. That is the maintainer's wording, on the website first, with a new version of the notice (ADR-010 §4).
 - A recording is about ten times the size it would be compressed. At five thousand people it is under 5 GB.
-- The instance role may call one more action, `transcribe:StartStreamTranscription`. Staging's box may only once the boundary of the bootstrap names it too, a change of its own that the maintainer applies (#910); until then the call is refused there and a person listens to every recording. Transcribe is paid for by the second of speech, a few cents a minute at most, and a recording is half a minute.
+- The instance role may call one more action, `transcribe:StartStreamTranscription`. Staging's boundary names that call and no other of Transcribe's (ADR-083 §5); production's lets it through as it is. Transcribe is paid for by the second of speech, a few cents a minute at most, and a recording is half a minute.
 - Somebody who is deaf or hard of hearing learns that there is a recording and what was asked, and not what was said. The maintainer chose this on 2026-12-29 over a written line beside it. The question is always in words, and nothing of the match depends on the recording.
 
 ## Left out

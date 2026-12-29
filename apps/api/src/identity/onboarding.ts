@@ -1,14 +1,12 @@
 import { type Queryable, transaction } from "@kuutti/db";
-import { CONSENT_TEXT_LOCALES, CONSENT_VERSIONS } from "@kuutti/i18n";
+import { CONSENT_TEXT_LOCALES } from "@kuutti/i18n";
 import {
   ACTIVATION_STEPS,
-  CONSENT_KINDS,
   type CompletenessItem,
   type ConsentKind,
   type ConsentRecord,
   type ConsentRequest,
   type ConsentsResponse,
-  type ConsentVersions,
   type Gender,
   type HomeSummary,
   ONBOARDING_STEPS,
@@ -34,32 +32,24 @@ import {
   readProfile,
   withdrawSpecialCategoryAnswers,
 } from "../profile/index.ts";
+import {
+  type CountingVersions,
+  CURRENT_CONSENT_VERSIONS,
+  versionsThatCount,
+} from "./consent-versions.ts";
 import * as repo from "./repo.ts";
 import { visibleState } from "./standing.ts";
 
 // Onboarding and consents (#46, #146, ADR-010). The binding texts live under
 // legal.<kind>.* in messages.yaml with a consent_version; the build emits the
-// current version per kind, and a consent counts only for that version. The
-// status lists the steps in the order the app asks them;
+// current version per kind, and a consent counts for that version, or for a
+// while for the one before it (consent-versions.ts). The status lists the
+// steps in the order the app asks them;
 // the account becomes active when the four answers matching cannot start
 // without and the two consents are there: a rule computed from the rows on
 // every status read, never a flag a route sets.
 
 export type OnboardingDeps = { db: Queryable; logger: Logger; now: () => Date };
-
-function currentVersions(): ConsentVersions {
-  const out: Partial<Record<ConsentKind, string>> = {};
-  for (const kind of CONSENT_KINDS) {
-    const version = CONSENT_VERSIONS[kind];
-    if (!version)
-      throw new Error(`messages.yaml has no legal.${kind}.* wording with a consent_version`);
-    out[kind] = version;
-  }
-  return out as ConsentVersions;
-}
-
-/** The consent_version of each wording as built; a consent must name it to count. */
-export const CURRENT_CONSENT_VERSIONS: ConsentVersions = currentVersions();
 
 export type OnboardingAnswers = {
   gender: Gender | null;
@@ -68,7 +58,7 @@ export type OnboardingAnswers = {
   home: HomeSummary | null;
   terms: string | null;
   privacy: string | null;
-  /** The special-category consent's version when it is the current one: the seek answer counts only with it (ADR-019 §4). */
+  /** The special-category consent's version when it counts: the seek answer counts only with it (ADR-019 §4). */
   specialCategory: string | null;
   /** What the profile already has of the steps asked here (#146). */
   profile: Record<
@@ -104,28 +94,54 @@ const toRecord = (row: repo.ConsentRow): ConsentRecord => ({
   withdrawnAt: row.withdrawnAt?.toISOString() ?? null,
 });
 
-/** The active consent of the kind for the current wording, or null: an old version reads as none. */
-function acceptedCurrent(rows: repo.ConsentRow[], kind: ConsentKind): repo.ConsentRow | null {
-  return (
-    rows.find(
-      (r) =>
-        r.kind === kind && r.withdrawnAt === null && r.version === CURRENT_CONSENT_VERSIONS[kind],
-    ) ?? null
-  );
+/**
+ * The active consent among `rows` for the first of `versions` that has one, or
+ * null: any other version reads as none. The version decides, not the time: two
+ * phones at once can leave the older version's row the later one (§25).
+ */
+function accepted(
+  rows: repo.ConsentRow[],
+  kind: ConsentKind,
+  versions: readonly string[],
+): repo.ConsentRow | null {
+  const active = rows.filter((r) => r.kind === kind && r.withdrawnAt === null);
+  for (const version of versions) {
+    const row = active.find((r) => r.version === version);
+    if (row) return row;
+  }
+  return null;
 }
 
 /**
- * The active consent of a kind for the current wording, as the consent rows
- * hold it, or null (ADR-019 §4, #204): what the profile slice asks before it
- * stores a politics or religion answer, and what the profile document echoes.
+ * The active consent for the sensitive answers in its current wording, as the
+ * consent rows hold it, or null (ADR-019 §4, #204): what the profile slice asks
+ * before it stores a politics or religion answer, and what the profile document
+ * echoes. The terms and the privacy notice, whose version before may still
+ * count, are `agreedToTexts`.
  */
 export async function currentConsent(
   db: Queryable,
   accountId: string,
-  kind: ConsentKind,
+  kind: WithdrawableConsentKind,
 ): Promise<{ version: string; givenAt: Date } | null> {
-  const row = acceptedCurrent(await repo.listConsents(db, accountId), kind);
+  const row = accepted(await repo.listConsents(db, accountId), kind, [
+    CURRENT_CONSENT_VERSIONS[kind],
+  ]);
   return row ? { version: row.version, givenAt: row.givenAt } : null;
+}
+
+/** The versions of the terms and the privacy notice a person agreed to, each null unless it counts. */
+const textsAgreed = (rows: repo.ConsentRow[], counting: CountingVersions) => ({
+  terms: accepted(rows, "terms", counting.terms)?.version ?? null,
+  privacy: accepted(rows, "privacy", counting.privacy)?.version ?? null,
+});
+
+/** Whether a person agreed to the terms and to the privacy notice, each in a version that counts at `at` (§25). */
+export async function agreedToTexts(db: Queryable, accountId: string, at: Date): Promise<boolean> {
+  // One after the other: inside a transaction `db` is one connection.
+  const counting = await versionsThatCount(db, at);
+  const { terms, privacy } = textsAgreed(await repo.activeConsents(db, accountId), counting);
+  return terms !== null && privacy !== null;
 }
 
 export async function onboardingStatus(
@@ -141,20 +157,21 @@ export async function onboardingStatus(
   ) {
     throw noLiveAccount();
   }
-  const [preferences, consents, profile, photos, cadence] = await Promise.all([
+  const now = deps.now();
+  const [preferences, consents, profile, photos, cadence, counting] = await Promise.all([
     readPreferences(deps.db, accountId),
-    // The newest active row per kind, however long the history (#65 review).
+    // The active rows alone, however long the history (#65 review).
     repo.activeConsents(deps.db, accountId),
     readProfile({ ...deps, readPreferences }, accountId),
     listPhotos(deps.db, accountId),
     matchingConfigNumber(deps.db, CHANGE_CADENCE_KEY),
+    versionsThatCount(deps.db, now),
   ]);
-  const now = deps.now();
   const { home } = profile;
   const has = (item: CompletenessItem) => !profile.completeness.missing.includes(item);
-  const terms = acceptedCurrent(consents, "terms")?.version ?? null;
-  const privacy = acceptedCurrent(consents, "privacy")?.version ?? null;
-  const specialCategory = acceptedCurrent(consents, "special_category")?.version ?? null;
+  const { terms, privacy } = textsAgreed(consents, counting);
+  const specialCategory =
+    accepted(consents, "special_category", counting.special_category)?.version ?? null;
   const missing = missingSteps({
     gender: account.gender,
     preferences,
@@ -198,7 +215,14 @@ export async function onboardingStatus(
       privacy,
       specialCategory,
     },
-    currentVersions: CURRENT_CONSENT_VERSIONS,
+    // The versions this person is held to (§25). An installed app saves what it
+    // held before the bank only where these are the ones agreed to, and where a
+    // text is still to be agreed to it compares its own with them, so the
+    // newest are named then.
+    currentVersions:
+      terms !== null && privacy !== null
+        ? { ...CURRENT_CONSENT_VERSIONS, terms, privacy }
+        : CURRENT_CONSENT_VERSIONS,
     nextChange: {
       gender: nextChangeFrom(account.genderChangedAt, cadence, now)?.toISOString() ?? null,
     },
@@ -219,6 +243,8 @@ export async function consentsOf(
  * The language the wording was actually shown in: a phone set to a language
  * the text does not exist in read the English fallback, and the row must say
  * so, never a language nobody wrote (#46 review).
+ * shortcut: the current wording's languages stand for an earlier version's too
+ * (§25); languages per version once a new one is written in one more of them.
  */
 export function shownLocale(
   kind: ConsentKind,
@@ -228,13 +254,20 @@ export function shownLocale(
   return available.includes(requested) ? requested : "en";
 }
 
-/** A consent for the current wording, recorded once; an old version is refused, said in words. */
+/**
+ * A consent for a version that counts, recorded once; any other is refused,
+ * said in words. Of two versions the newer stands: an app that carries the one
+ * before, on a second phone, writes nothing over it (§25).
+ */
 export async function giveConsent(
   deps: OnboardingDeps,
   accountId: string,
   request: ConsentRequest,
 ): Promise<ConsentsResponse> {
-  if (request.version !== CURRENT_CONSENT_VERSIONS[request.kind]) {
+  const at = deps.now();
+  const counting = (await versionsThatCount(deps.db, at))[request.kind];
+  const place = counting.indexOf(request.version);
+  if (place === -1) {
     throw new AppError(409, "agreement_outdated", "The wording has a newer version", {
       kind: request.kind,
     });
@@ -243,8 +276,13 @@ export async function giveConsent(
   const outcome = await repo.recordConsent(
     deps.db,
     accountId,
-    { kind: request.kind, version: request.version, locale },
-    deps.now(),
+    {
+      kind: request.kind,
+      version: request.version,
+      unlessHeld: counting.slice(0, place + 1),
+      locale,
+    },
+    at,
   );
   if (outcome === "no_account") throw noLiveAccount();
   if (outcome === "too_many") {

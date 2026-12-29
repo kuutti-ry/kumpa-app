@@ -19,7 +19,9 @@ import {
  * silently cover the new wording, whether the edit is to the English, which
  * binds, or to the Finnish, which a Finnish phone shows. When this test
  * fails, either bump the consent_version of that kind and update the row
- * here, or revert the text.
+ * here, or revert the text. A new version of the terms or the privacy notice
+ * also asks whether the one before goes on counting (ADR-010 §25,
+ * EARLIER_CONSENT_VERSIONS in the API).
  */
 const GOLDEN: Record<string, { version: string; hash: string }> = {
   privacy: { version: "2026-12-2", hash: "884bedba27b248eb" },

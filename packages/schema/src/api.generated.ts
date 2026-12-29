@@ -3029,8 +3029,8 @@ export interface paths {
         };
         put?: never;
         /**
-         * Record a consent for the current wording
-         * @description The kind (terms, privacy, or special_category for whom one seeks, politics and religion), the consent_version the person read and the language it was shown in. An old version is refused with agreement_outdated; the same consent twice is recorded once.
+         * Record a consent
+         * @description The kind (terms, privacy, or special_category for whom one seeks, politics and religion), the consent_version the person read and the language it was shown in. An old version is refused with agreement_outdated, except the one before of the terms or the privacy notice, which counts for a while (ADR-010 §25). The same consent twice is recorded once, and an earlier version is not recorded over a newer one.
          */
         post: {
             parameters: {
@@ -3081,7 +3081,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description agreement_outdated: the wording has a newer version. */
+                /** @description agreement_outdated: the wording has a newer version, and this one no longer counts. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -9445,7 +9445,7 @@ export interface components {
             missing: components["schemas"]["OnboardingStep"][];
             complete: boolean;
         };
-        /** @description The consent_version of the current wording per kind. */
+        /** @description The consent_version per kind: of the current wording, or in an onboarding status of an earlier one that still counts and that the person agreed to (ADR-010 §25). */
         ConsentVersions: {
             terms: string;
             privacy: string;

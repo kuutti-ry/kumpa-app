@@ -183,6 +183,7 @@ ci-apply|allow|iam:PutRolePolicy|$role-api-prod|$bounded
 boundary|refuse|sso:CreateAccountAssignment sso:PutInlinePolicyToPermissionSet identitystore:CreateUser identitystore:CreateGroupMembership account-access:CreateEntitlement|*|
 boundary|refuse|iam:PutRolePolicy iam:AttachRolePolicy|$role-ci-apply|
 boundary|allow|ssm:GetParameter|$param/prod/session-ttl|
+boundary|allow|transcribe:StartStreamTranscription|*|
 
 # Where a probe would be ambiguous or borrow an actual message.
 ci-plan|refuse|pi:GetDimensionKeyDetails pi:GetResourceMetrics pi:GetResourceMetadata pi:DescribeDimensionKeys|*|
@@ -202,7 +203,7 @@ api-staging|allow|sqs:ReceiveMessage sqs:DeleteMessage|$queue-staging-mail|
 api-staging|allow|logs:CreateLogStream logs:PutLogEvents|$logs/staging/api:log-stream:0|
 api-staging|allow|logs:CreateLogStream logs:PutLogEvents|$logs/ssm-sessions:log-stream:0|
 api-staging|allow|cloudwatch:PutMetricData|*|cloudwatch:namespace=Kuutti/staging/box
-api-staging|allow|rekognition:DetectModerationLabels rekognition:DetectFaces rekognition:DetectLabels logs:DescribeLogGroups ssm:UpdateInstanceInformation ssmmessages:CreateControlChannel ssmmessages:CreateDataChannel ssmmessages:OpenControlChannel ssmmessages:OpenDataChannel ec2messages:GetMessages ec2messages:AcknowledgeMessage ec2messages:SendReply|*|
+api-staging|allow|rekognition:DetectModerationLabels rekognition:DetectFaces rekognition:DetectLabels transcribe:StartStreamTranscription logs:DescribeLogGroups ssm:UpdateInstanceInformation ssmmessages:CreateControlChannel ssmmessages:CreateDataChannel ssmmessages:OpenControlChannel ssmmessages:OpenDataChannel ec2messages:GetMessages ec2messages:AcknowledgeMessage ec2messages:SendReply|*|
 
 # The boundary by itself, under a policy that allows everything: staging's apply
 # role writes the box's policies, so only this holds the box.
@@ -234,6 +235,8 @@ boundary-staging|refuse|cloudfront-keyvaluestore:GetKey|$cf:key-value-store/0|
 boundary-staging|refuse|dynamodb:Scan dynamodb:GetItem|arn:aws:dynamodb:$here:table/kuutti-prod-launch-waitlist|
 boundary-staging|refuse|lambda:InvokeFunction|arn:aws:lambda:$here:function:kuutti-prod-launch-waitlist|
 boundary-staging|refuse|route53:ChangeResourceRecordSets|$zone|$names=api.kumpa.fi,
+boundary-staging|refuse|transcribe:StartStreamTranscriptionWebSocket transcribe:StartMedicalStreamTranscription transcribe:StartCallAnalyticsStreamTranscription transcribe:StartTranscriptionJob transcribe:ListTranscriptionJobs|*|
+boundary-staging|refuse|transcribe:GetTranscriptionJob transcribe:DeleteTranscriptionJob|arn:aws:transcribe:$here:transcription-job/0|
 boundary-staging|refuse|iam:CreateUser iam:CreateAccessKey|arn:aws:iam::$account:user/x|
 TABLE
 
