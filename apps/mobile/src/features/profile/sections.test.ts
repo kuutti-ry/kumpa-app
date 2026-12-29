@@ -1,98 +1,72 @@
 import { createI18n, typedT } from "@kuutti/i18n";
 import { PROFILE_FIELD_KEYS } from "@kuutti/schema";
 import {
-  findSection,
-  LISTED_SECTIONS,
-  PROFILE_SECTIONS,
+  isNeeded,
+  isSection,
+  SECTION_HINTS,
+  SECTION_IDS,
+  SECTION_TITLES,
   type SectionItem,
-  sectionHintKey,
+  sectionItems,
   sectionOf,
-  sectionTitleKey,
 } from "./sections";
 
-const ids = (sections: readonly { id: string }[]) => sections.map(({ id }) => id);
-
-describe("PROFILE_SECTIONS", () => {
-  it("holds every field of the registry and the document's own parts exactly once", () => {
-    const items = PROFILE_SECTIONS.flatMap((section) => [...section.items]);
+describe("the sections", () => {
+  it("hold every field of the registry and the document's own parts exactly once, but the word for one's gender", () => {
+    const items = SECTION_IDS.flatMap((id) => [...sectionItems(id)]);
     expect([...items].sort()).toEqual(
-      [...PROFILE_FIELD_KEYS, "displayName", "bio", "prompts"].sort(),
+      [
+        ...PROFILE_FIELD_KEYS.filter((field) => field !== "identityLabel"),
+        "displayName",
+        "bio",
+        "prompts",
+      ].sort(),
     );
   });
-});
 
-describe("LISTED_SECTIONS", () => {
-  it("leaves out what one is here for and nothing else, each in its place: it has one door (#542)", () => {
-    expect(ids(PROFILE_SECTIONS)).toContain("intent");
-    expect(ids(LISTED_SECTIONS)).toEqual(ids(PROFILE_SECTIONS).filter((id) => id !== "intent"));
+  it("ask what onboarding's page asks, the school and the guild with the education (#912, #677)", () => {
+    expect(sectionItems("name")).toEqual(["displayName"]);
+    expect(sectionItems("education")).toEqual(["education", "university", "guild"]);
+    expect(sectionItems("kids")).toEqual(["hasKids", "wantsKids"]);
+    expect(sectionItems("work")).toEqual(["status", "field", "hideFromField", "occupationTitle"]);
+  });
+
+  it("know their own addresses from the ones that are gone", () => {
+    expect(isSection("height")).toBe(true);
+    const others = ["basics", "relationship", "beliefs", "gender", "", "constructor"];
+    expect(others.filter(isSection)).toEqual([]);
+  });
+
+  it.each(["en", "fi", "sv"] as const)("have words in %s for every title and hint", (locale) => {
+    const t = typedT(createI18n({ locale }));
+    for (const key of [...Object.values(SECTION_TITLES), ...Object.values(SECTION_HINTS)]) {
+      expect(t(key)).not.toBe(key);
+    }
   });
 });
 
 describe("sectionOf", () => {
   it("names the section that holds an item", () => {
-    expect(sectionOf("monogamy")).toBe("relationship");
-    expect(sectionOf("prompts")).toBe("prompts");
-    expect(sectionOf("displayName")).toBe("basics");
+    expect(sectionOf("monogamy")).toBe("monogamy");
+    expect(sectionOf("wantsKids")).toBe("kids");
+    expect(sectionOf("displayName")).toBe("name");
   });
 
-  it("holds what one is here for in a section of its own, out of the relationship (#542)", () => {
-    expect(sectionOf("intent")).toBe("intent");
-  });
-
-  it("holds the school and the guild with the work and the education, after the job title (#677)", () => {
-    expect(sectionOf("university")).toBe("work");
-    expect(sectionOf("guild")).toBe("work");
-    expect(findSection("work")?.items).toEqual([
-      "education",
-      "status",
-      "field",
-      "hideFromField",
-      "occupationTitle",
-      "university",
-      "guild",
-    ]);
-  });
-
-  it("refuses an item no section holds", () => {
+  it("refuses an item no section holds, the gender screen's word among them", () => {
     expect(() => sectionOf("campus" as SectionItem)).toThrow("no section holds campus");
+    expect(() => sectionOf("identityLabel")).toThrow("no section holds identityLabel");
   });
 });
 
-describe("sectionTitleKey", () => {
-  it("names what one is here for by onboarding's own question (#542)", () => {
-    expect(sectionTitleKey("intent")).toBe("onboarding.intent.title");
-  });
-
-  it("names every section of the list by its own title", () => {
-    for (const { id } of LISTED_SECTIONS) {
-      expect(sectionTitleKey(id)).toBe(`profile.section.${id}.title`);
-    }
-  });
-
-  it.each(["en", "fi", "sv"] as const)(
-    "has words in %s for every title, and every row's hint",
-    (locale) => {
-      const t = typedT(createI18n({ locale }));
-      const keys = [
-        ...PROFILE_SECTIONS.map(({ id }) => sectionTitleKey(id)),
-        ...LISTED_SECTIONS.flatMap(({ id }) => sectionHintKey(id) ?? []),
-      ];
-      for (const key of keys) expect(t(key)).not.toBe(key);
-    },
-  );
-});
-
-describe("sectionHintKey", () => {
-  it("names what a section holds for a screen reader, each by its own words (#581)", () => {
-    const hints = LISTED_SECTIONS.map(({ id }) => [id, sectionHintKey(id)]);
-    expect(hints).toEqual([
-      ["basics", "profile.section.basics.summary"],
-      ["prompts", undefined],
-      ["relationship", "profile.section.relationship.summary"],
-      ["work", "profile.section.work.summary"],
-      ["lifestyle", "profile.section.lifestyle.summary"],
-      ["hobbies", "profile.section.hobbies.summary"],
-      ["beliefs", "profile.section.beliefs.summary"],
+describe("isNeeded", () => {
+  it("is what a card is not shown without, of what the list has a section for", () => {
+    const items = SECTION_IDS.flatMap((id) => [...sectionItems(id)]);
+    expect(items.filter(isNeeded).sort()).toEqual([
+      "displayName",
+      "education",
+      "height",
+      "languages",
+      "prompts",
     ]);
   });
 });

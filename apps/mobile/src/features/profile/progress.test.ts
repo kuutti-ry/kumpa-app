@@ -6,8 +6,9 @@ import {
   photoProgress,
   promptsProgress,
   sectionProgress,
+  seekProgress,
 } from "./progress";
-import { findSection, PROFILE_SECTIONS, type SectionId } from "./sections";
+import { SECTION_IDS, type SectionId, sectionItems } from "./sections";
 import { EMPTY_PROFILE } from "./useProfile";
 
 // How far each part of the profile is filled, for the marks of the list (#239).
@@ -21,76 +22,56 @@ const questions = {
   filled: (count: number) => PROMPT_KEYS.slice(0, count).map((key) => ({ key, answer: "x" })),
   blank: (count: number) => PROMPT_KEYS.slice(-count).map((key) => ({ key, answer: " \n" })),
 };
-const of = (id: SectionId, p: ProfileUpdate): Progress => {
-  const section = findSection(id);
-  if (!section) throw new Error(id);
-  return sectionProgress(section, p);
-};
+const of = (id: SectionId, p: ProfileUpdate): Progress => sectionProgress(sectionItems(id), p);
 
 describe("sectionProgress", () => {
   it("counts nothing answered on an empty profile, with each section's total", () => {
-    expect(Object.fromEntries(PROFILE_SECTIONS.map(({ id }) => [id, of(id, profile())]))).toEqual({
-      basics: { answered: 0, total: 4 },
-      prompts: { answered: 0, total: 3 },
+    expect(Object.fromEntries(SECTION_IDS.map((id) => [id, of(id, profile())]))).toEqual({
+      name: { answered: 0, total: 1 },
+      height: { answered: 0, total: 1 },
+      education: { answered: 0, total: 1 },
+      languages: { answered: 0, total: 1 },
       intent: { answered: 0, total: 1 },
-      relationship: { answered: 0, total: 3 },
-      work: { answered: 0, total: 3 },
+      monogamy: { answered: 0, total: 1 },
+      religion: { answered: 0, total: 1 },
+      politics: { answered: 0, total: 1 },
       lifestyle: { answered: 0, total: 6 },
+      kids: { answered: 0, total: 2 },
+      work: { answered: 0, total: 2 },
       hobbies: { answered: 0, total: 1 },
-      beliefs: { answered: 0, total: 3 },
+      zodiac: { answered: 0, total: 1 },
+      prompts: { answered: 0, total: 3 },
+      bio: { answered: 0, total: 1 },
     });
   });
 
   it("counts the name only when it holds more than blanks, and the few words about oneself", () => {
-    expect(of("basics", profile({ displayName: "   " }))).toEqual({ answered: 0, total: 4 });
-    expect(of("basics", profile({ displayName: "Aino" }))).toEqual({ answered: 1, total: 4 });
-    expect(of("basics", profile({ bio: "Hello" }))).toEqual({ answered: 1, total: 4 });
-    expect(
-      of(
-        "basics",
-        profile({ displayName: "Aino", bio: "Hi", fields: { height: 170, languages: ["fi"] } }),
-      ),
-    ).toEqual({ answered: 4, total: 4 });
-  });
-
-  it("leaves the identity label out: shown only once given, it is no gap", () => {
-    expect(
-      of("basics", profile({ displayName: "Aino", fields: { identityLabel: "agender" } })),
-    ).toEqual({ answered: 1, total: 4 });
+    expect(of("name", profile({ displayName: "   " }))).toEqual({ answered: 0, total: 1 });
+    expect(of("name", profile({ displayName: "Aino" }))).toEqual({ answered: 1, total: 1 });
+    expect(of("bio", profile({ bio: "Hello" }))).toEqual({ answered: 1, total: 1 });
   });
 
   it("leaves a setting and a free text out: hiding from one's field and the job title", () => {
     expect(
-      of(
-        "work",
-        profile({ fields: { hideFromField: true, occupationTitle: "Nurse", education: "kandi" } }),
-      ),
-    ).toEqual({ answered: 1, total: 3 });
-    expect(
-      of(
-        "work",
-        profile({ fields: { education: "kandi", field: ["health"], status: ["student"] } }),
-      ),
-    ).toEqual({ answered: 3, total: 3 });
+      of("work", profile({ fields: { hideFromField: true, occupationTitle: "Nurse" } })),
+    ).toEqual({ answered: 0, total: 2 });
+    expect(of("work", profile({ fields: { field: ["health"], status: ["student"] } }))).toEqual({
+      answered: 2,
+      total: 2,
+    });
   });
 
   it("leaves the school and the guild out: no gap for anybody who studied elsewhere, or nowhere (#677)", () => {
     expect(
-      of("work", profile({ fields: { university: ["aalto"], guild: ["aalto_fyysikkokilta"] } })),
-    ).toEqual({ answered: 0, total: 3 });
-    expect(
       of(
-        "work",
-        profile({
-          fields: {
-            education: "maisteri",
-            field: ["tech"],
-            status: ["student"],
-            university: ["aalto"],
-          },
-        }),
+        "education",
+        profile({ fields: { university: ["aalto"], guild: ["aalto_fyysikkokilta"] } }),
       ),
-    ).toEqual({ answered: 3, total: 3 });
+    ).toEqual({ answered: 0, total: 1 });
+    expect(of("education", profile({ fields: { education: "maisteri" } }))).toEqual({
+      answered: 1,
+      total: 1,
+    });
   });
 
   it("is done with the three questions a card needs, however many more are answered", () => {
@@ -111,9 +92,8 @@ describe("sectionProgress", () => {
   });
 
   it("counts 'none of them' and a stance as answers like any other", () => {
-    expect(
-      of("beliefs", profile({ fields: { politics: ["none_of_them"], religion: "atheist" } })),
-    ).toEqual({ answered: 2, total: 3 });
+    expect(of("politics", profile({ fields: { politics: ["none_of_them"] } })).answered).toBe(1);
+    expect(of("religion", profile({ fields: { religion: "atheist" } })).answered).toBe(1);
   });
 });
 
@@ -146,6 +126,21 @@ describe("promptsProgress", () => {
     "counts the answers of the three needed, and past them of six: %s",
     (_what, prompts, answered, total) => {
       expect(promptsProgress(prompts)).toEqual({ answered, total });
+    },
+  );
+});
+
+describe("seekProgress", () => {
+  it.each([
+    ["nothing", ["seeks", "age_window"], {}, 0],
+    ["whom alone", ["age_window"], {}, 1],
+    ["the ages alone", ["seeks"], {}, 1],
+    ["what one is here for alone", ["seeks", "age_window"], { intent: "casual" }, 1],
+    ["all three, whatever else is missing", ["photos"], { intent: "casual" }, 3],
+  ] as const)(
+    "counts whom, the ages and what one is here for: %s",
+    (_what, missing, fields, answered) => {
+      expect(seekProgress(missing, fields)).toEqual({ answered, total: 3 });
     },
   );
 });

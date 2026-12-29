@@ -4,6 +4,7 @@ import {
   DISTANCE_FILTER_BANDS,
   dealBreakerOptions,
   PROFILE_FIELDS,
+  startsWithUnknown,
 } from "@kuutti/schema";
 import { useFocusEffect, useRouter } from "expo-router";
 import { type Ref, useCallback, useEffect, useRef, useState } from "react";
@@ -37,8 +38,11 @@ import { useRefusedDraft, useSaveOnLeave } from "./useSaveOnLeave";
  */
 const ROWS_UP_TO = 8;
 
-/** A new deal-breaker lets through who did not answer its field until switched off (TD-12, ADR-042 §8). */
-const EVERYONE: DealBreakerFilter = { accept: [], includeUnknown: true };
+/** Where a new deal-breaker starts: nothing asked, and its switch as the field has it (TD-12, ADR-042 §8). */
+const everyoneOn = (field: DealBreakerField): DealBreakerFilter => ({
+  accept: [],
+  includeUnknown: startsWithUnknown(field),
+});
 
 /** A change the API refused after the screen had gone, and why. */
 type HeldFilter = { filter: DealBreakerFilter; notice: NonNullable<ProfileNotice> };
@@ -135,7 +139,8 @@ export function DealBreakerFieldScreen({ field: key }: { field: string }) {
     held: held !== undefined,
     save: () => {
       // With nothing stored to compare with (the read failed too), a draft is tried again.
-      if (!field || !draft || (response && sameFilter(draft, stored ?? EVERYONE))) return null;
+      if (!field || !draft || (response && sameFilter(draft, stored ?? everyoneOn(field))))
+        return null;
       return saveDealBreaker(field, draft).then(
         () => null,
         (error: unknown) => ({
@@ -165,7 +170,7 @@ export function DealBreakerFieldScreen({ field: key }: { field: string }) {
     return <LoadingScreen />;
   }
 
-  const filter = draft ?? stored ?? EVERYONE;
+  const filter = draft ?? stored ?? everyoneOn(field);
   const { accept, includeUnknown } = filter;
   const on = accept.length > 0;
   // Not known with the reads failed: the draft held then is shown to be changed or let go.

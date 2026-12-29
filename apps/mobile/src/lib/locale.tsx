@@ -33,15 +33,16 @@ export const OFFERED_LOCALES: readonly AnyLocale[] =
 
 /**
  * The flag shown next to each language in the picker. A language is not a
- * country, so each flag is where Kuutti's users speak it: Finland, Britain
- * for English, and Åland for Swedish (the Swedish of Finland, not Sweden; the
- * team's choice). Decorative: the accessible name stays the language's name.
+ * country, so each flag is where Kuutti's users speak it: Finland, for Stadi
+ * too (the maintainer, 29/12/2026, #861), Britain for English, and Åland for
+ * Swedish (the Swedish of Finland, not Sweden; the team's choice). Decorative:
+ * the accessible name stays the language's name.
  */
 export const LOCALE_FLAGS: Readonly<Record<AnyLocale, string>> = {
   en: "🇬🇧",
   fi: "🇫🇮",
   sv: "🇦🇽",
-  "fi-x-stadi": "",
+  "fi-x-stadi": "🇫🇮",
   "en-XA": "",
 };
 

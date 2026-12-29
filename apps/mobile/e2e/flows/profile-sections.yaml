@@ -9,19 +9,31 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 - runFlow: ../common/sign-in.yaml
 - openLink: fi.kumpa://profile
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
+    visible: "(Name|Nimi|Namn)(, .*)?"
     timeout: 15000
 # A row is one button named by its title, and how far it is filled its value,
 # which Android joins to the name after a comma (#239). What it holds is its
 # hint, which Maestro does not read as text, and is not drawn either (#581).
-- assertVisible: "(Relationship and kids|Parisuhde ja lapset|Relation och barn)(, .*)?"
-- assertNotVisible: "Relationship structure and kids|Suhteen muoto ja lapset|Relationsform och barn"
+# The rows stand in onboarding's parts and order (#912): About you begins with
+# the name, the gender and the height, a row for each of its pages.
+- assertVisible: "About you|Sinusta|Om dig"
+- assertVisible:
+    text: "(Gender|Sukupuoli|Kön)(, .*)?"
+    below: "(Name|Nimi|Namn)(, .*)?"
+- assertVisible:
+    text: "(Height|Pituus|Längd)(, .*)?"
+    below: "(Gender|Sukupuoli|Kön)(, .*)?"
 - waitForAnimationToEnd
 
 # The questions: called that in every language, and on its screen Sanna's three
 # answers, which a card needs, so each is changed for another question and none
 # removed (#891), under the button that adds one more. The list of other
 # questions, ten in sight, turns to ten more and closes with nothing changed.
+- scrollUntilVisible:
+    element: "(Questions|Kysymykset|Frågor)(, .*)?"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
 - tapOn: "(Questions|Kysymykset|Frågor)(, .*)?"
 - extendedWaitUntil:
     visible: "Change the question: .*|Vaihda kysymys: .*|Byt fråga: .*"
@@ -41,11 +53,17 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     timeout: 15000
 - waitForAnimationToEnd
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
+# The list as it was left: the row under the questions.
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
+    visible: "(Voice answer|Äänivastaus|Röstsvar)(, .*)?"
     timeout: 15000
 - waitForAnimationToEnd
 
+- scrollUntilVisible:
+    element: "(Lifestyle|Elämäntavat|Livsstil)(, .*)?"
+    direction: UP
+    centerElement: true
+    timeout: 60000
 - tapOn: "(Lifestyle|Elämäntavat|Livsstil)(, .*)?"
 - extendedWaitUntil:
     visible: "Smoking|Tupakointi|Rökning"
@@ -64,7 +82,7 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 # the scroll, so it is in view however far the section was scrolled.
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
+    visible: "(Politics|Politiikka|Politik)(, .*)?"
     timeout: 15000
 # Exercise is at the card's end under Lifestyle, a chip heard with its question.
 - openLink: fi.kumpa://profile/card
@@ -88,9 +106,14 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 # more.
 - openLink: fi.kumpa://profile
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
+    visible: "(Name|Nimi|Namn)(, .*)?"
     timeout: 15000
 - waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "(Lifestyle|Elämäntavat|Livsstil)(, .*)?"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
 - tapOn: "(Lifestyle|Elämäntavat|Livsstil)(, .*)?"
 - extendedWaitUntil:
     visible: "Smoking|Tupakointi|Rökning"
@@ -111,7 +134,7 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 - assertVisible: "✓ Weekly|✓ Viikoittain|✓ Varje vecka"
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
+    visible: "(Politics|Politiikka|Politik)(, .*)?"
     timeout: 15000
 - openLink: fi.kumpa://profile/card
 - extendedWaitUntil:
@@ -129,9 +152,14 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 # Ticked again in the same place, where the line still says it is hidden, and back on the card.
 - openLink: fi.kumpa://profile
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
+    visible: "(Name|Nimi|Namn)(, .*)?"
     timeout: 15000
 - waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "(Lifestyle|Elämäntavat|Livsstil)(, .*)?"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
 - tapOn: "(Lifestyle|Elämäntavat|Livsstil)(, .*)?"
 - extendedWaitUntil:
     visible: "Smoking|Tupakointi|Rökning"
@@ -152,7 +180,7 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 - assertNotVisible: "Hidden from your card\\.|Piilotettu kortiltasi\\.|Visas inte på ditt kort\\."
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
+    visible: "(Politics|Politiikka|Politik)(, .*)?"
     timeout: 15000
 - openLink: fi.kumpa://profile/card
 - extendedWaitUntil:
@@ -168,9 +196,14 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 # going back.
 - openLink: fi.kumpa://profile
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
+    visible: "(Name|Nimi|Namn)(, .*)?"
     timeout: 15000
 - waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "(Lifestyle|Elämäntavat|Livsstil)(, .*)?"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
 - tapOn: "(Lifestyle|Elämäntavat|Livsstil)(, .*)?"
 - extendedWaitUntil:
     visible: "Smoking|Tupakointi|Rökning"
@@ -185,7 +218,7 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 - assertNotVisible: "✓ Weekly|✓ Viikoittain|✓ Varje vecka"
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
+    visible: "(Politics|Politiikka|Politik)(, .*)?"
     timeout: 15000
 # Opened again, the section reads what was stored: nothing chosen.
 - waitForAnimationToEnd

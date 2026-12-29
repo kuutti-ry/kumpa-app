@@ -10,7 +10,7 @@ import { FAILED_TO_LOAD } from "@/test/failed";
 import { expectPinnedHeader, hasCutText } from "@/test/layout";
 import { renderWithTheme } from "@/test/render";
 import { SectionScreen } from "./SectionScreen";
-import { PROFILE_SECTIONS } from "./sections";
+import { SECTION_IDS } from "./sections";
 
 const NEEDED = "Needed before your card can be shown";
 
@@ -147,14 +147,14 @@ const cardBox = (field: string) =>
   screen.getByRole("checkbox", { name: `Show on my card: ${field}` });
 
 describe("SectionScreen", () => {
-  it.each(PROFILE_SECTIONS.map(({ id }) => id))(
+  it.each([...SECTION_IDS])(
     "renders the %s section's fields and options with a text, every control labelled, and no Save",
     async (id) => {
       fakeApi();
       await show(<SectionScreen section={id} />);
       await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
       // A text that is still its key means the catalogue and the registry disagree.
-      expect(screen.queryAllByText(/^profile\./)).toEqual([]);
+      expect(screen.queryAllByText(/^(profile|onboarding)\./)).toEqual([]);
       expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
       const found = pressables(screen.toJSON() as HostNode);
       expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
@@ -182,11 +182,11 @@ describe("SectionScreen", () => {
     expect(screen.queryByLabelText("Name on your card")).toBeNull();
   });
 
-  describe("the school and the guild, with the work and the education (#677)", () => {
-    it("asks the school after the job title, and the guild only once a school is named", async () => {
+  describe("the school and the guild, with the education (#677)", () => {
+    it("asks the school after the level, and the guild only once a school is named", async () => {
       fakeApi();
-      await show(<SectionScreen section="work" />);
-      await waitFor(() => expect(screen.getByLabelText("Job title")).toBeTruthy());
+      await show(<SectionScreen section="education" />);
+      await waitFor(() => expect(screen.getByText("Education level *")).toBeTruthy());
       expect(screen.getByText("University")).toBeTruthy();
       expect(screen.queryByText("Guild or student association")).toBeNull();
       await more();
@@ -201,7 +201,7 @@ describe("SectionScreen", () => {
 
     it("saves the school and the guild on leaving, the rest of the document with them", async () => {
       const { puts } = fakeApi({ profile: stored({ education: "maisteri" }) });
-      const view = await show(<SectionScreen section="work" />);
+      const view = await show(<SectionScreen section="education" />);
       await waitFor(() => expect(screen.getByText("University")).toBeTruthy());
       await press(option("Aalto University"));
       await more();
@@ -223,7 +223,7 @@ describe("SectionScreen", () => {
           guild: ["aalto_teknologforeningen", "hanken_shs"],
         }),
       });
-      const view = await show(<SectionScreen section="work" />);
+      const view = await show(<SectionScreen section="education" />);
       await waitFor(() => expect(screen.getByText("University")).toBeTruthy());
       await press(option("Aalto University"));
       expect(screen.queryByRole("button", { name: "Teknologföreningen (TF)" })).toBeNull();
@@ -236,17 +236,37 @@ describe("SectionScreen", () => {
     });
   });
 
-  it("stars the name, the height and the languages in the basics and says what the star means, and nothing of the bio, which a card does not need (#616, #681)", async () => {
+  it("stars the education among what its page asks beside it, and says what the star means (#616, #912)", async () => {
     fakeApi();
-    await show(<SectionScreen section="basics" />);
-    await waitFor(() => expect(screen.getByLabelText("Name on your card")).toBeTruthy());
-    expect(screen.getByText("Name on your card *")).toBeTruthy();
-    expect(screen.getByLabelText("Name on your card").props.accessibilityHint).toBe(NEEDED);
-    expect(
-      screen.getAllByText(/ \*$/).map((title) => [title.props.children].flat().join("")),
-    ).toEqual(["Name on your card *", "Height *", "Languages *"]);
-    expect(screen.queryByText(/^Your card needs/)).toBeNull();
+    await show(<SectionScreen section="education" />);
+    await waitFor(() => expect(screen.getByText("Education level *")).toBeTruthy());
+    expect(screen.getAllByText(/ \*$/)).toHaveLength(1);
     expect(screen.getByText(`* ${NEEDED}`).props.accessibilityLabel).toBe(NEEDED);
+  });
+
+  it.each([
+    ["name", "Name"],
+    ["height", "Height"],
+    ["languages", "Languages"],
+    ["bio", "About me"],
+    ["zodiac", "Star sign"],
+  ])(
+    "names the %s in its title alone, whose row on the list has its star (#912)",
+    async (section, title) => {
+      fakeApi();
+      await show(<SectionScreen section={section} />);
+      await waitFor(() => expect(screen.getByRole("heading", { name: title })).toBeTruthy());
+      expect(screen.getAllByText(title)).toHaveLength(1);
+      expect(screen.queryByText(/ \*$/)).toBeNull();
+      expect(screen.queryByText(`* ${NEEDED}`)).toBeNull();
+    },
+  );
+
+  it("asks the politics by the question itself, which its title does not say (#912)", async () => {
+    fakeApi();
+    await show(<SectionScreen section="politics" />);
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Politics" })).toBeTruthy());
+    expect(screen.getByText("Parties you could vote for")).toBeTruthy();
   });
 
   it("says under the questions how many to answer and how far one is, with no star over them (#891)", async () => {
@@ -275,36 +295,27 @@ describe("SectionScreen", () => {
     expectPinnedHeader("Lifestyle", "Back to your profile");
   });
 
-  it("sends an unknown section to the list", async () => {
-    fakeApi();
-    await show(<SectionScreen section="nonsense" />);
-    expect(router.replace).toHaveBeenCalledWith("/profile");
-  });
+  // The basics, the relationship and the beliefs were sections until #912.
+  it.each(["nonsense", "basics", "relationship", "beliefs"])(
+    "sends an address that is no section to the list: %s",
+    async (section) => {
+      fakeApi();
+      await show(<SectionScreen section={section} />);
+      expect(router.replace).toHaveBeenCalledWith("/profile");
+    },
+  );
 
-  it("asks the beliefs with no note on the sensitive-answers consent: Settings is the one place for it (#239)", async () => {
+  it("asks the politics with no note on the sensitive-answers consent: Settings is the one place for it (#239)", async () => {
     fakeApi();
-    await show(<SectionScreen section="beliefs" />);
+    await show(<SectionScreen section="politics" />);
     await waitFor(() => expect(screen.getByText("Parties you could vote for")).toBeTruthy());
     expect(screen.queryByText(/sensitive-answers consent/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
   });
 
-  it("does not offer the identity label to everyone: only once it was given, to change it", async () => {
-    fakeApi();
-    await show(<SectionScreen section="basics" />);
-    await waitFor(() => expect(screen.getByText("Languages *")).toBeTruthy());
-    expect(screen.queryByText("Agender")).toBeNull();
-  });
-
-  it("shows the identity label a non-binary person gave in onboarding", async () => {
-    fakeApi({ profile: stored({ identityLabel: "agender" }) });
-    await show(<SectionScreen section="basics" />);
-    await waitFor(() => expect(screen.getByText("Agender")).toBeTruthy());
-  });
-
   it("leaves without a word or a request when nothing changed", async () => {
     const { puts } = fakeApi();
-    await show(<SectionScreen section="relationship" />);
+    await show(<SectionScreen section="monogamy" />);
     await waitFor(() => expect(screen.getByText("Relationship structure")).toBeTruthy());
     const event = await leave();
     expect(event.preventDefault).not.toHaveBeenCalled();
@@ -314,11 +325,9 @@ describe("SectionScreen", () => {
 
   it("saves the whole document once on leaving with an edit, and never holds the leaving", async () => {
     const { puts } = fakeApi({ profile: stored({ smoking: "never" }) });
-    const view = await show(<SectionScreen section="basics" />);
+    const view = await show(<SectionScreen section="name" />);
     await waitFor(() => expect(screen.getByLabelText("Name on your card")).toBeTruthy());
     await type(screen.getByLabelText("Name on your card"), " Aino K ");
-    await press(option("Finnish"));
-    await press(option("English"));
     // Held, the native swipe on iOS went back, forth and back again (#238).
     const event = await leaveAndGo(view);
     expect(event.preventDefault).not.toHaveBeenCalled();
@@ -326,7 +335,7 @@ describe("SectionScreen", () => {
     // The rest of the document goes with it: a section saves the whole profile.
     expect(puts[0]).toMatchObject({
       displayName: "Aino K",
-      fields: { smoking: "never", languages: ["fi", "en"] },
+      fields: { smoking: "never" },
     });
     expect(router.push).not.toHaveBeenCalled();
     expect(navigation.dispatch).not.toHaveBeenCalled();
@@ -476,7 +485,7 @@ describe("SectionScreen", () => {
 
   it("saves once however often the stack reports the leaving", async () => {
     const { puts } = fakeApi();
-    await show(<SectionScreen section="basics" />);
+    await show(<SectionScreen section="name" />);
     await waitFor(() => expect(screen.getByLabelText("Name on your card")).toBeTruthy());
     await type(screen.getByLabelText("Name on your card"), "Aino K");
     await leave();
@@ -486,15 +495,15 @@ describe("SectionScreen", () => {
 
   it("brings a refused section back with the draft and the reason, and asks before leaving without saving", async () => {
     const { puts } = fakeApi({ saveStatus: 400, saveCode: "text_contact_details" });
-    const view = await show(<SectionScreen section="basics" />);
+    const view = await show(<SectionScreen section="name" />);
     await waitFor(() => expect(screen.getByLabelText("Name on your card")).toBeTruthy());
     await type(screen.getByLabelText("Name on your card"), "aino@example.com");
     await leaveAndGo(view);
     expect(puts).toHaveLength(1);
-    expect(router.push).toHaveBeenCalledWith("/profile/section/basics");
+    expect(router.push).toHaveBeenCalledWith("/profile/section/name");
 
     // The stack opens the section again: what was typed is there, and why it was refused.
-    await show(<SectionScreen section="basics" />);
+    await show(<SectionScreen section="name" />);
     await waitFor(() => expect(screen.getByText("Leave without saving?")).toBeTruthy());
     expect(screen.getByLabelText("Name on your card").props.value).toBe("aino@example.com");
     expect(screen.getAllByText(/Remove any e-mail addresses, links/).length).toBeGreaterThan(0);
@@ -513,8 +522,8 @@ describe("SectionScreen", () => {
 
   it("says contact details under the field as they are typed, before anything is saved", async () => {
     const { puts } = fakeApi();
-    await show(<SectionScreen section="basics" />);
-    await waitFor(() => expect(screen.getByLabelText("Name on your card")).toBeTruthy());
+    await show(<SectionScreen section="bio" />);
+    await waitFor(() => expect(screen.getByLabelText("About you")).toBeTruthy());
     const why = () => screen.queryAllByText(/Remove any e-mail addresses, links/);
     await type(screen.getByLabelText("About you"), "See www.example.com");
     expect(why()).toHaveLength(1);
@@ -526,26 +535,24 @@ describe("SectionScreen", () => {
 
   it("says at the top a refusal that no field of the section shows", async () => {
     fakeApi({ saveStatus: 400, saveCode: "text_contact_details" });
-    const view = await show(<SectionScreen section="basics" />);
+    const view = await show(<SectionScreen section="name" />);
     await waitFor(() => expect(screen.getByLabelText("Name on your card")).toBeTruthy());
     await type(screen.getByLabelText("Name on your card"), "Aino K");
     await leaveAndGo(view);
-    await show(<SectionScreen section="basics" />);
+    await show(<SectionScreen section="name" />);
     await waitFor(() => expect(screen.getByText("Leave without saving?")).toBeTruthy());
     await press(screen.getByRole("button", { name: "Keep editing" }));
     expect(screen.getByText(/Remove any e-mail addresses, links/)).toBeTruthy();
-    expect(screen.getByLabelText("Name on your card").props.accessibilityHint).not.toMatch(
-      /Remove any/,
-    );
+    expect(screen.getByLabelText("Name on your card").props.accessibilityHint).toBeUndefined();
   });
 
   it("says why in the question itself", async () => {
     fakeApi({ saveStatus: 400, saveCode: "text_contact_details" });
-    const view = await show(<SectionScreen section="basics" />);
+    const view = await show(<SectionScreen section="name" />);
     await waitFor(() => expect(screen.getByLabelText("Name on your card")).toBeTruthy());
     await type(screen.getByLabelText("Name on your card"), "aino@example.com");
     await leaveAndGo(view);
-    await show(<SectionScreen section="basics" />);
+    await show(<SectionScreen section="name" />);
     await waitFor(() => expect(screen.getByText("Leave without saving?")).toBeTruthy());
     // On the screen and in the dialog: the screen's own line stays once the dialog has gone.
     expect(screen.getAllByText(/Remove any e-mail addresses, links/)).toHaveLength(2);
@@ -553,11 +560,11 @@ describe("SectionScreen", () => {
 
   it("lets a refused draft go on the word, with no save on the way out", async () => {
     const { puts } = fakeApi({ saveStatus: 400, saveCode: "text_contact_details" });
-    const view = await show(<SectionScreen section="basics" />);
+    const view = await show(<SectionScreen section="name" />);
     await waitFor(() => expect(screen.getByLabelText("Name on your card")).toBeTruthy());
     await type(screen.getByLabelText("Name on your card"), "aino@example.com");
     await leaveAndGo(view);
-    await show(<SectionScreen section="basics" />);
+    await show(<SectionScreen section="name" />);
     await waitFor(() => expect(screen.getByText("Leave without saving?")).toBeTruthy());
     await press(screen.getByRole("button", { name: "Leave without saving" }));
     expect(router.back).toHaveBeenCalledTimes(1);
@@ -581,11 +588,11 @@ describe("SectionScreen", () => {
       return json({ profile: document, completeness: { complete: false, missing }, home: null });
     }) as unknown as typeof fetch;
 
-    const basics = await show(<SectionScreen section="basics" />);
+    const name = await show(<SectionScreen section="name" />);
     await waitFor(() => expect(screen.getByLabelText("Name on your card")).toBeTruthy());
     await type(screen.getByLabelText("Name on your card"), "aino@example.com");
-    await leaveAndGo(basics);
-    expect(router.push).toHaveBeenCalledWith("/profile/section/basics");
+    await leaveAndGo(name);
+    expect(router.push).toHaveBeenCalledWith("/profile/section/name");
 
     // Meanwhile another section is changed and saved.
     const intent = await show(<SectionScreen section="intent" />);
@@ -597,7 +604,7 @@ describe("SectionScreen", () => {
     expect(document.fields).toEqual({ smoking: "never", intent: "casual" });
 
     // The refused section, back, fixed and left last, saves its own change and undoes none.
-    const again = await show(<SectionScreen section="basics" />);
+    const again = await show(<SectionScreen section="name" />);
     await waitFor(() => expect(screen.getByText("Leave without saving?")).toBeTruthy());
     await press(screen.getByRole("button", { name: "Keep editing" }));
     await type(screen.getByLabelText("Name on your card"), "Aino K");
@@ -610,7 +617,7 @@ describe("SectionScreen", () => {
 
   it("opens nothing again when the session ended while the save was on its way", async () => {
     fakeApi({ saveStatus: 401, saveCode: "unauthenticated" });
-    const view = await show(<SectionScreen section="basics" />);
+    const view = await show(<SectionScreen section="name" />);
     await waitFor(() => expect(screen.getByLabelText("Name on your card")).toBeTruthy());
     await type(screen.getByLabelText("Name on your card"), "Aino K");
     await act(async () => {
@@ -620,43 +627,40 @@ describe("SectionScreen", () => {
     expect(router.push).not.toHaveBeenCalled();
     // And nothing is held for the next time the section opens.
     fakeApi();
-    await show(<SectionScreen section="basics" />);
+    await show(<SectionScreen section="name" />);
     await waitFor(() => expect(screen.getByLabelText("Name on your card")).toBeTruthy());
     expect(screen.queryByText("Leave without saving?")).toBeNull();
   });
 
-  describe("the basics, with what they explained gone (#581)", () => {
+  describe("the words asked for, with what they explained gone (#581)", () => {
     it("has the name's label and no hint: the field stops at its length by itself", async () => {
       fakeApi();
-      await show(<SectionScreen section="basics" />);
+      await show(<SectionScreen section="name" />);
       await waitFor(() => expect(screen.getByLabelText("Name on your card")).toBeTruthy());
-      // The label with the star of what the card needs (#616), and no line on the length.
-      expect(screen.getByText("Name on your card *")).toBeTruthy();
+      // The label, which says where the name is seen, and no line on the length.
+      expect(screen.getByText("Name on your card")).toBeTruthy();
       expect(screen.getByLabelText("Name on your card").props.maxLength).toBe(20);
-      // An example in each empty box (#863).
+      // An example in the empty box (#863).
       expect(screen.getByLabelText("Name on your card").props.placeholder).toBe(
         "First name or nickname",
       );
-      expect(screen.getByLabelText("About you").props.placeholder).toBe("A few words about you");
       expect(screen.queryByText(/How you want to be called/)).toBeNull();
     });
 
     it("asks for a few words about oneself in a field alone: no ready line to take instead, and no hint (the maintainer, 28/12/2026)", async () => {
       fakeApi();
-      await show(<SectionScreen section="basics" />);
+      await show(<SectionScreen section="bio" />);
       await waitFor(() => expect(screen.getByLabelText("About you")).toBeTruthy());
+      expect(screen.getByLabelText("About you").props.placeholder).toBe("A few words about you");
       expect(screen.queryByText(/count as a bio/)).toBeNull();
       expect(screen.queryByRole("radio")).toBeNull();
       expect(hasCutText(screen.toJSON() as HostNode)).toBe(false);
     });
 
-    it("keeps the height behind its row, where a finger on its way down the page would turn it", async () => {
+    it("has the height's wheel in sight on a page of its own, as onboarding has it (#912)", async () => {
       const { puts } = fakeApi({ profile: stored({ height: 171 }) });
-      const view = await show(<SectionScreen section="basics" />);
-      const row = await screen.findByRole("button", { name: "Height" });
-      expect(screen.queryByRole("adjustable")).toBeNull();
-      expect(row.props.accessibilityHint).toBe(`${NEEDED}, 171\u00a0cm`);
-      await press(row);
+      const view = await show(<SectionScreen section="height" />);
+      await screen.findByRole("adjustable", { name: "Height" });
       await act(async () => {
         fireEvent(screen.getByRole("adjustable", { name: "Height" }), "accessibilityAction", {
           nativeEvent: { actionName: "increment" },
@@ -712,7 +716,7 @@ describe("SectionScreen", () => {
 
   it("counts the bio's letters under its field for the eye alone, as they are typed", async () => {
     fakeApi({ profile: { ...stored({}), bio: "Long walks." } });
-    await show(<SectionScreen section="basics" />);
+    await show(<SectionScreen section="bio" />);
     await waitFor(() => expect(screen.getByLabelText("About you")).toBeTruthy());
     const count = (words: string) => screen.getByText(words, { includeHiddenElements: true });
     expect(count("11 / 500")).toBeTruthy();
@@ -727,7 +731,7 @@ describe("SectionScreen", () => {
 
   it("saves an emptied bio as none", async () => {
     const { puts } = fakeApi({ profile: { ...stored({}), bio: "Long walks." } });
-    await show(<SectionScreen section="basics" />);
+    await show(<SectionScreen section="bio" />);
     await waitFor(() => expect(screen.getByLabelText("About you")).toBeTruthy());
     await type(screen.getByLabelText("About you"), "");
     await leave();
@@ -754,11 +758,11 @@ describe("SectionScreen", () => {
 
   it("names a refusal for the sensitive answers, and gives any other the generic line", async () => {
     fakeApi({ saveStatus: 403, saveCode: "consent_required" });
-    const view = await show(<SectionScreen section="beliefs" />);
+    const view = await show(<SectionScreen section="politics" />);
     await waitFor(() => expect(screen.getByText("Parties you could vote for")).toBeTruthy());
     await press(option("National Coalition Party"));
     await leaveAndGo(view);
-    await show(<SectionScreen section="beliefs" />);
+    await show(<SectionScreen section="politics" />);
     await waitFor(() =>
       expect(
         screen.getAllByText("This field needs your explicit consent first.").length,
@@ -837,11 +841,11 @@ describe("SectionScreen", () => {
       }
     });
 
-    it("leaves the lead to itself: the section it left keeps its own way back and has none", async () => {
+    it("leaves the lead to itself: the relationship structure has its own way back and none of it", async () => {
       fakeApi();
-      await show(<SectionScreen section="relationship" />);
+      await show(<SectionScreen section="monogamy" />);
       await waitFor(() => expect(screen.getByText("Relationship structure")).toBeTruthy());
-      expectPinnedHeader("Relationship and kids", "Back to your profile");
+      expectPinnedHeader("Relationship structure", "Back to your profile");
       expect(screen.queryByText(LEAD)).toBeNull();
       expect(screen.queryByRole("button", { name: BACK })).toBeNull();
       // Nor is the answer asked here any more: one answer, one door.
@@ -901,14 +905,14 @@ describe("SectionScreen", () => {
   });
 
   describe("opened for one answer, from the deal-breakers' Answer it (#542)", () => {
-    const TITLE = "Relationship and kids";
+    const TITLE = "Relationship structure";
     const ARROW = "Back to your deal-breakers";
     const ready = () =>
       waitFor(() => expect(screen.getByText("Relationship structure")).toBeTruthy());
 
     it("says its arrow goes back to the deal-breakers, and goes back", async () => {
       fakeApi();
-      await show(<SectionScreen section="relationship" once />);
+      await show(<SectionScreen section="monogamy" once />);
       await ready();
       expectPinnedHeader(TITLE, ARROW);
       expect(screen.queryByRole("button", { name: "Back to your profile" })).toBeNull();
@@ -923,7 +927,7 @@ describe("SectionScreen", () => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
       try {
         fakeApi();
-        await show(<SectionScreen section="relationship" once />);
+        await show(<SectionScreen section="monogamy" once />);
         await waitFor(() => expect(screen.getByRole("button", { name: arrow })).toBeTruthy());
       } finally {
         (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
@@ -932,18 +936,18 @@ describe("SectionScreen", () => {
 
     it("comes back at the path that says once when a change is refused, so the arrow still says it", async () => {
       fakeApi({ saveStatus: 422 });
-      const view = await show(<SectionScreen section="relationship" once />);
+      const view = await show(<SectionScreen section="monogamy" once />);
       await ready();
       await press(option("Monogamous"));
       await leaveAndGo(view);
       expect(router.push).toHaveBeenCalledTimes(1);
       expect(router.push).toHaveBeenCalledWith({
         pathname: "/profile/section/[id]",
-        params: { id: "relationship", once: "1" },
+        params: { id: "monogamy", once: "1" },
       });
 
       // The stack opens that path, and the route hands `once` on (routes.test.tsx).
-      await show(<SectionScreen section="relationship" once />);
+      await show(<SectionScreen section="monogamy" once />);
       await waitFor(() => expect(screen.getByText("Leave without saving?")).toBeTruthy());
       await press(screen.getByRole("button", { name: "Keep editing" }));
       expectPinnedHeader(TITLE, ARROW);

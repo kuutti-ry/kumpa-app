@@ -1,65 +1,46 @@
 import {
+  PAGE_FIELDS,
   PHOTOS_FOR_COMPLETENESS,
+  PROFILE_PARTS,
   PROMPTS_FOR_COMPLETENESS,
   type ProfileFieldKey,
+  type ProfilePage,
+  type ProfilePart,
 } from "@kuutti/schema";
 import type { HeldAnswers } from "../held-answers";
 
-/**
- * The walk before the bank in its four parts (#863, ADR-010 §23; the
- * maintainer, 28/12/2026): about oneself and whom one looks for, which a card
- * is not shown without, but for the structure of the relationship; seven
- * screens nobody has to answer; and what others see, read and hear, the last
- * of these (ADR-086) theirs to pass too.
- */
-const PARTS = {
-  about: ["name", "gender", "height", "home", "education", "languages"],
-  seek: ["seeks", "ages", "intent", "monogamy"],
-  more: ["religion", "politics", "lifestyle", "kids", "work", "hobbies", "zodiac"],
-  words: ["photos", "prompts", "voice", "bio"],
-} as const;
-
-type Part = keyof typeof PARTS;
 /**
  * The identity label shares the gender's number and is asked after a
  * non-binary gender only (ADR-019 §1); the offer to go on to what can be left
  * out stands before the third part and has no number.
  */
-export type WalkStep = (typeof PARTS)[Part][number] | "identityLabel" | "offer";
+export type WalkStep = ProfilePage | "identityLabel" | "offer";
 
+/**
+ * The walk before the bank in its four parts (#863, ADR-010 §23; the
+ * maintainer, 28/12/2026), the profile's own (`PROFILE_PARTS`): about oneself
+ * and whom one looks for, which a card is not shown without, but for the
+ * structure of the relationship; seven screens nobody has to answer; and what
+ * others see, read and hear, the last of these (ADR-086) theirs to pass too.
+ */
 const ORDER: readonly WalkStep[] = [
-  "name",
-  "gender",
-  "identityLabel",
-  "height",
-  "home",
-  "education",
-  "languages",
-  ...PARTS.seek,
+  ...PROFILE_PARTS.about.flatMap((page): WalkStep[] =>
+    page === "gender" ? [page, "identityLabel"] : [page],
+  ),
+  ...PROFILE_PARTS.seek,
   "offer",
-  ...PARTS.more,
-  ...PARTS.words,
+  ...PROFILE_PARTS.more,
+  ...PROFILE_PARTS.words,
 ];
 
 /** The profile's answers a screen asks, in the order it asks them. */
 export const STEP_FIELDS: Partial<Record<WalkStep, readonly ProfileFieldKey[]>> = {
+  ...PAGE_FIELDS,
   identityLabel: ["identityLabel"],
-  intent: ["intent"],
-  monogamy: ["monogamy"],
-  height: ["height"],
-  religion: ["religion"],
-  politics: ["politics"],
-  lifestyle: ["smoking", "nicotine", "drinking", "drugsAttitude", "exercise", "pets"],
-  kids: ["hasKids", "wantsKids"],
-  education: ["education", "university", "guild"],
-  work: ["status", "field", "hideFromField", "occupationTitle"],
-  languages: ["languages"],
-  hobbies: ["hobbies"],
-  zodiac: ["zodiac"],
 };
 
 /** What "Not now" at the offer passes: everything nobody has to answer from there on. */
-const PASSED: ReadonlySet<WalkStep> = new Set<WalkStep>([...PARTS.more, "voice", "bio"]);
+const PASSED: ReadonlySet<WalkStep> = new Set<WalkStep>([...PROFILE_PARTS.more, "voice", "bio"]);
 
 /** The screens a person may leave with "Ask me later". */
 export const OPTIONAL_STEPS: ReadonlySet<WalkStep> = new Set<WalkStep>(["monogamy", ...PASSED]);
@@ -155,10 +136,10 @@ export function startOf(held: HeldAnswers | null): WalkStep {
 export function counterOf(
   step: WalkStep,
   skipped: boolean,
-): { kind: Part; step: number; total: number } | null {
+): { kind: ProfilePart; step: number; total: number } | null {
   const counted = step === "identityLabel" ? "gender" : step;
-  for (const kind of Object.keys(PARTS) as Part[]) {
-    const steps = (PARTS[kind] as readonly WalkStep[]).filter((one) =>
+  for (const kind of Object.keys(PROFILE_PARTS) as ProfilePart[]) {
+    const steps = (PROFILE_PARTS[kind] as readonly WalkStep[]).filter((one) =>
       onTheWay(one, { gender: null, skipped }),
     );
     const at = steps.indexOf(counted);

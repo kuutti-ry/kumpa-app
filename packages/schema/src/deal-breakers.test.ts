@@ -8,6 +8,7 @@ import {
   DealBreakersUpdate,
   dealBreakerOptions,
   StoredDealBreaker,
+  startsWithUnknown,
 } from "./deal-breakers.ts";
 import { DISTANCE_FILTER_BANDS } from "./distance.ts";
 import { DEAL_BREAKER_FIELDS, PROFILE_FIELD_KEYS, PROFILE_FIELDS } from "./profile-fields.ts";
@@ -56,7 +57,12 @@ describe("what a deal-breaker may accept", () => {
   });
 
   it("is a number's relations to the holder's own answer (#508)", () => {
-    expect(dealBreakerOptions("height")).toEqual(["taller", "at_least_mine", "shorter"]);
+    expect(dealBreakerOptions("height")).toEqual([
+      "taller",
+      "at_least_mine",
+      "at_most_mine",
+      "shorter",
+    ]);
   });
 
   it("is a band up to around on the distance, never far, which filters nobody", () => {
@@ -70,6 +76,14 @@ describe("what a deal-breaker may accept", () => {
     }
     expect(dealBreakerOptions("occupationTitle")).toEqual([]);
     expect(dealBreakerOptions("hideFromField")).toEqual([]);
+  });
+});
+
+describe("a new deal-breaker's word on who did not answer", () => {
+  it("lets them through on every field but smoking, where silence may mean smoking (#861)", () => {
+    expect(DealBreakerField.options.filter((field) => !startsWithUnknown(field))).toEqual([
+      "smoking",
+    ]);
   });
 });
 

@@ -1,4 +1,10 @@
-import { DISTANCE_BANDS, type LikeAnchor, type ProfileCard } from "@kuutti/schema";
+import {
+  CARD_FIELD_KEYS,
+  DISTANCE_BANDS,
+  type LikeAnchor,
+  PROFILE_FIELDS,
+  type ProfileCard,
+} from "@kuutti/schema";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { Image } from "expo-image";
 import { useLocales } from "expo-localization";
@@ -593,7 +599,7 @@ describe("ProfileCardView", () => {
         "Centre Party",
         "Non-religious",
       ]);
-      // The profile's own section titles, as headings, each answer heard with its question.
+      // The card's own four headings, each answer heard with its question.
       for (const title of ["Work and education", "Lifestyle", "Hobbies", "Beliefs"]) {
         expect(screen.getByRole("heading", { name: title })).toBeTruthy();
       }
@@ -633,6 +639,23 @@ describe("ProfileCardView", () => {
       expect(pressables(screen.toJSON() as HostNode).flatMap((node) => a11yProblems(node))).toEqual(
         [],
       );
+    });
+
+    it("has every answer a card carries once, the word for one's gender in the line under the name (#912)", async () => {
+      const fields = Object.fromEntries(
+        CARD_FIELD_KEYS.map((key) => {
+          const spec = PROFILE_FIELDS[key];
+          if (spec.kind === "number") return [key, spec.min];
+          if (spec.kind === "text") return [key, "Architect"];
+          const first = "options" in spec ? spec.options[0] : true;
+          return [key, spec.kind === "multi" ? [first] : first];
+        }),
+      ) as ProfileCard["fields"];
+      await renderWithTheme(<ProfileCardView card={{ ...bare, gender: "non_binary", fields }} />);
+      const drawn = screen
+        .getAllByTestId(/^chip-/)
+        .map((chip) => String(chip.props.testID).replace(/^chip-|\..*$/g, ""));
+      expect(drawn.sort()).toEqual(CARD_FIELD_KEYS.filter((key) => key !== "identityLabel").sort());
     });
 
     it("puts the person's words after the key facts on a card with one photo or none, the first prompt, the bio and the other prompts", async () => {

@@ -97,7 +97,7 @@ export function SeekScreen() {
       <ScrollView contentContainerClassName="flex-grow gap-6 p-[20px]" alwaysBounceVertical={false}>
         <Text>{t("profile.seek.explain")}</Text>
         {/* Each answer is the row's state: drawn under the title, heard once, as
-            its value. Whom and the ages are what a card needs, starred (#616). */}
+            its value. All three are what a card needs, starred (#616, #912). */}
         <RowGroup
           rows={[
             {
@@ -121,6 +121,7 @@ export function SeekScreen() {
               title: t("onboarding.intent.title"),
               summary: here,
               value: here,
+              needed: t("profile.needed.hint"),
               onPress: open(sectionPath(INTENT_SECTION)),
             },
           ]}

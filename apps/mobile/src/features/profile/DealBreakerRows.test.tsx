@@ -179,7 +179,7 @@ describe("DealBreakerRows", () => {
     it("opens the question itself where the row says Share yours first, and the distance asks none (#581)", async () => {
       await show(held(), {});
       expect(await pressed()).toEqual([
-        { pathname: "/profile/section/[id]", params: { id: "relationship", once: "1" } },
+        { pathname: "/profile/section/[id]", params: { id: "monogamy", once: "1" } },
         later("hasKids"),
         later("wantsKids"),
         later("smoking"),
@@ -267,7 +267,7 @@ describe("ownAnswerPath", () => {
     });
     expect(ownAnswerPath("monogamy")).toEqual({
       pathname: "/profile/section/[id]",
-      params: { id: "relationship", once: "1" },
+      params: { id: "monogamy", once: "1" },
     });
   });
 });

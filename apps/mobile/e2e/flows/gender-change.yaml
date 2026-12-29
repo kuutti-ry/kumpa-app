@@ -1,6 +1,6 @@
-# The person's own gender after sign-up (#552): a row of its own beside the
-# home, the stored answer chosen, a change kept by going back. Non-binary offers
-# a word for it, which Basics then holds. A change cannot be undone for 30 days,
+# The person's own gender after sign-up (#552): a row of its own under the
+# name, the stored answer chosen, a change kept by going back. Non-binary offers
+# a word for it, which stays on the same screen (#912). A change cannot be undone for 30 days,
 # so the flow ends inside the limit, with the date said on arrival and another
 # gender staying unchosen: one run per `pnpm demo:reset`. Jussi is a man, and no
 # other flow reads that. What a change away from non-binary takes is the API's
@@ -14,7 +14,7 @@ name: The gender changes on its own screen, offers a word after non-binary, and 
       PERSONA: Jussi Lehtonen
 - openLink: fi.kumpa://profile
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
+    visible: "(Name|Nimi|Namn)(, .*)?"
     timeout: 15000
 - waitForAnimationToEnd
 - tapOn: "(Gender|Sukupuoli|Kön)(, .*)?"
@@ -40,19 +40,7 @@ name: The gender changes on its own screen, offers a word after non-binary, and 
 - assertVisible: "✓ Genderqueer"
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
-    timeout: 15000
-- waitForAnimationToEnd
-
-# The word is the profile's now: Basics holds it, where it can be changed. A
-# section of several fields.
-- tapOn: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
-- extendedWaitUntil:
-    visible: "✓ Genderqueer"
-    timeout: 15000
-- tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
-- extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
+    visible: "(Name|Nimi|Namn)(, .*)?"
     timeout: 15000
 - waitForAnimationToEnd
 
@@ -64,7 +52,19 @@ name: The gender changes on its own screen, offers a word after non-binary, and 
     timeout: 15000
 - waitForAnimationToEnd
 - assertVisible: "✓ Non-binary|✓ Muunsukupuolinen|✓ Icke-binär"
-- assertNotVisible: "Would you like to describe your gender in more detail\\?|Haluatko kuvailla sukupuoltasi tarkemmin\\?|Vill du beskriva din könsidentitet med ett ord\\?"
 - tapOn: "Woman|Nainen|Kvinna"
 - assertVisible: "✓ Non-binary|✓ Muunsukupuolinen|✓ Icke-binär"
 - assertVisible: "You changed this recently\\..*|Muutit tätä äskettäin\\..*|Du ändrade ditt svar nyligen\\..*"
+
+# The word given is on this screen too, where it can be changed or left off the
+# card whatever the limit says (#912).
+- scrollUntilVisible:
+    element: "✓ Genderqueer"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- scrollUntilVisible:
+    element: "Show on my card: Identity|Näytä kortillani: Identiteetti|Visa på mitt kort: Identitet"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000

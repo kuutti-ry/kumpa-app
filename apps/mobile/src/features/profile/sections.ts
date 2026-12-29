@@ -1,55 +1,62 @@
 import type { PlainMessageKey } from "@kuutti/i18n";
-import { FIELDS_FOR_COMPLETENESS, type ProfileFieldKey } from "@kuutti/schema";
-
-/** What a section edits: a field of the registry, or one of the document's own parts. */
-export type SectionItem = ProfileFieldKey | "displayName" | "bio" | "prompts";
+import {
+  FIELDS_FOR_COMPLETENESS,
+  PAGE_FIELDS,
+  type ProfileFieldKey,
+  type ProfilePage,
+} from "@kuutti/schema";
 
 /**
- * The profile in sections (#227): a list on `/profile`, each section its own
- * screen that saves on leaving. Every field of the registry is in exactly one
- * section (the test holds it), so a new field cannot be left off the profile.
- * What one is here for is a section of its own, opened from What you seek
- * (#542): one answer, one door, so the profile's list leaves it out.
+ * What a section edits: a field of the registry, or one of the document's own
+ * parts. The identity label is the gender screen's (#552, #912).
  */
-export const PROFILE_SECTIONS = [
-  { id: "basics", items: ["displayName", "identityLabel", "bio", "height", "languages"] },
-  { id: "prompts", items: ["prompts"] },
-  { id: "intent", items: ["intent"] },
-  { id: "relationship", items: ["monogamy", "hasKids", "wantsKids"] },
-  {
-    id: "work",
-    items: [
-      "education",
-      "status",
-      "field",
-      "hideFromField",
-      "occupationTitle",
-      "university",
-      "guild",
-    ],
-  },
-  {
-    id: "lifestyle",
-    items: ["smoking", "nicotine", "drinking", "drugsAttitude", "exercise", "pets"],
-  },
-  { id: "hobbies", items: ["hobbies"] },
-  { id: "beliefs", items: ["politics", "religion", "zodiac"] },
-] as const satisfies ReadonlyArray<{ id: string; items: readonly SectionItem[] }>;
+export type SectionItem =
+  | Exclude<ProfileFieldKey, "identityLabel">
+  | "displayName"
+  | "bio"
+  | "prompts";
 
-export type SectionId = (typeof PROFILE_SECTIONS)[number]["id"];
-export type ProfileSection = { id: SectionId; items: readonly SectionItem[] };
+/**
+ * The profile in sections (#227): each its own screen that saves on leaving,
+ * one for each page of onboarding and asking what that page asks (#912; the
+ * maintainer, 29/12/2026), but for the pages that have a screen of another
+ * kind. Every field of the registry but the identity label is in exactly one
+ * section (the test holds it), so a new field cannot be left off the profile.
+ */
+export type SectionId = Exclude<
+  ProfilePage,
+  "gender" | "home" | "seeks" | "ages" | "photos" | "voice"
+>;
 
-/** What a card is not shown without, starred where it is edited: the name, and the fields that count (#863). */
-export const isNeeded = (item: SectionItem): boolean =>
-  item === "displayName" || (FIELDS_FOR_COMPLETENESS as readonly SectionItem[]).includes(item);
+const ITEMS: Readonly<Record<SectionId, readonly SectionItem[]>> = {
+  ...PAGE_FIELDS,
+  name: ["displayName"],
+  prompts: ["prompts"],
+  bio: ["bio"],
+};
 
-/** The section What you seek opens, and the only one the profile's list has no row for. */
+export const SECTION_IDS = Object.keys(ITEMS) as readonly SectionId[];
+
+export const sectionItems = (id: SectionId): readonly SectionItem[] => ITEMS[id];
+
+/** Whether an address names a section: an old or a typed one may not. */
+export const isSection = (id: string): id is SectionId =>
+  (SECTION_IDS as readonly string[]).includes(id);
+
+/** The section that holds an item; every item is in exactly one (the test holds it). */
+export function sectionOf(item: SectionItem | ProfileFieldKey): SectionId {
+  const id = SECTION_IDS.find((section) => (ITEMS[section] as readonly string[]).includes(item));
+  if (!id) throw new Error(`no section holds ${item}`);
+  return id;
+}
+
+const NEEDED: readonly SectionItem[] = ["displayName", ...FIELDS_FOR_COMPLETENESS, "prompts"];
+
+/** What a card is not shown without (#863): starred on its row of the profile's list, and on a page that asks more beside it. */
+export const isNeeded = (item: SectionItem): boolean => NEEDED.includes(item);
+
+/** What one is here for: What you seek opens it, one door, so the profile's list has no row for it (#542). */
 export const INTENT_SECTION = "intent" satisfies SectionId;
-
-/** The sections with a row on the profile's list. */
-export const LISTED_SECTIONS: readonly ProfileSection[] = PROFILE_SECTIONS.filter(
-  (section) => section.id !== INTENT_SECTION,
-);
 
 export const sectionPath = (id: SectionId) => `/profile/section/${id}` as const;
 
@@ -57,25 +64,33 @@ export const sectionPath = (id: SectionId) => `/profile/section/${id}` as const;
 export const sectionAnswerPath = (id: SectionId) =>
   ({ pathname: "/profile/section/[id]", params: { id, once: "1" } }) as const;
 
-export function findSection(id: string): ProfileSection | undefined {
-  return PROFILE_SECTIONS.find((section) => section.id === id);
-}
+/** A section's title: its row on the profile's list, and its screen's heading; What you seek asks onboarding's own question. */
+export const SECTION_TITLES: Readonly<Record<SectionId, PlainMessageKey>> = {
+  name: "profile.section.name.title",
+  height: "profile.field.height",
+  education: "onboarding.about.education",
+  languages: "profile.field.languages",
+  intent: "onboarding.intent.title",
+  monogamy: "profile.field.monogamy",
+  religion: "profile.field.religion",
+  politics: "profile.section.politics.title",
+  lifestyle: "onboarding.about.lifestyle",
+  kids: "onboarding.about.kids",
+  work: "onboarding.about.work",
+  hobbies: "profile.field.hobbies",
+  zodiac: "profile.field.zodiac",
+  prompts: "profile.section.prompts.title",
+  bio: "profile.section.bio.title",
+};
 
-/** The section that holds an item; every item is in exactly one (the test holds it). */
-export function sectionOf(item: SectionItem): SectionId {
-  const section = PROFILE_SECTIONS.find((s) => (s.items as readonly SectionItem[]).includes(item));
-  if (!section) throw new Error(`no section holds ${item}`);
-  return section.id;
-}
-
-/** A section's title; What you seek names what one is here for by onboarding's own question. */
-export const sectionTitleKey = (id: SectionId): PlainMessageKey =>
-  id === INTENT_SECTION
-    ? "onboarding.intent.title"
-    : (`profile.section.${id}.title` as PlainMessageKey);
 /**
  * What a section's row says to a screen reader beyond its title: what it holds
- * (#581). Never drawn. The prompts have none: their title and count say it.
+ * (#581). Never drawn. One that asks what its title says has none.
  */
-export const sectionHintKey = (id: SectionId): PlainMessageKey | undefined =>
-  id === "prompts" ? undefined : (`profile.section.${id}.summary` as PlainMessageKey);
+export const SECTION_HINTS: Readonly<Partial<Record<SectionId, PlainMessageKey>>> = {
+  education: "profile.section.education.summary",
+  politics: "profile.field.politics",
+  lifestyle: "profile.section.lifestyle.summary",
+  work: "profile.section.work.summary",
+  hobbies: "profile.section.hobbies.summary",
+};

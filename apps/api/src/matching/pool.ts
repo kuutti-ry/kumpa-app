@@ -80,6 +80,7 @@ export function bandBetween(a: PoolHome, b: PoolHome): DistanceBand {
 const RELATIONS: Readonly<Record<string, (theirs: number, own: number) => boolean>> = {
   taller: (theirs, own) => theirs > own,
   at_least_mine: (theirs, own) => theirs >= own,
+  at_most_mine: (theirs, own) => theirs <= own,
   shorter: (theirs, own) => theirs < own,
 };
 

@@ -12,8 +12,9 @@ import { GENDER_PATH, GenderScreen } from "./GenderScreen";
 
 // The person's own gender after sign-up (#552): the three genders from the
 // stored answer as whole-width rows (#581), saved on leaving, the limit said up
-// front and the date while it runs, and the identity label offered while
-// non-binary is chosen with none stored, and taken away by a change from non-binary.
+// front and the date while it runs, and the identity label chosen, changed, kept
+// off the card or taken back while non-binary is chosen, and taken away by a
+// change from non-binary.
 
 const { __navigation: navigation, __router: router } = jest.requireMock("expo-router") as {
   __navigation: { emit: (name: string, event: unknown) => void };
@@ -512,7 +513,8 @@ describe("GenderScreen", () => {
 
   describe("the identity label", () => {
     const WORD = "Would you like to describe your gender in more detail?";
-    const SHOWN = "The word is shown on your card and never used for matching.";
+    const EXPLAINED = "The word is never used for matching.";
+    const cardBox = () => screen.getByRole("checkbox", { name: "Show on my card: Identity" });
 
     it("is whole-width rows too, radios in a group of their own named by its heading, every one labelled (#581)", async () => {
       fakeApi({ gender: "non_binary" });
@@ -540,7 +542,7 @@ describe("GenderScreen", () => {
       const view = await show();
       await choose("Non-binary");
       expect(screen.getByText(WORD)).toBeTruthy();
-      expect(screen.getByText(SHOWN)).toBeTruthy();
+      expect(screen.getByText(EXPLAINED)).toBeTruthy();
       await choose("Genderfluid");
       expect(selected("Genderfluid")).toBe(true);
       await leaveAndGo(view);
@@ -568,11 +570,40 @@ describe("GenderScreen", () => {
       expect(writes.map((w) => w.path)).toEqual(["/profile"]);
     });
 
-    it("is not offered to somebody who has one: Basics is its door", async () => {
-      fakeApi({ gender: "non_binary", label: "genderfluid" });
-      await show();
-      expect(screen.queryByText(WORD)).toBeNull();
+    it("stands chosen for somebody who has one, and is changed here, its one door (#912)", async () => {
+      const { writes } = fakeApi({ gender: "non_binary", label: "genderfluid" });
+      const view = await show();
+      expect(selected("Genderfluid")).toBe(true);
       expect(screen.queryByText(LABEL_GOES)).toBeNull();
+      await choose("Agender");
+      expect(selected("Genderfluid")).toBe(false);
+      await leaveAndGo(view);
+      expect(writes).toEqual([
+        {
+          path: "/profile",
+          body: expect.objectContaining({ fields: { intent: "casual", identityLabel: "agender" } }),
+        },
+      ]);
+    });
+
+    it("is taken back by pressing it again, and the gender stays (#912)", async () => {
+      const { writes, server } = fakeApi({ gender: "non_binary", label: "genderfluid" });
+      const view = await show();
+      await choose("Genderfluid");
+      expect(selected("Genderfluid")).toBe(false);
+      await leaveAndGo(view);
+      expect(writes.map((w) => w.path)).toEqual(["/profile"]);
+      expect(writes[0]?.body.fields).toEqual({ intent: "casual" });
+      expect(server.gender).toBe("non_binary");
+    });
+
+    it("saves nothing when the stored word was pressed twice", async () => {
+      const { writes } = fakeApi({ gender: "non_binary", label: "genderfluid" });
+      const view = await show();
+      await choose("Agender");
+      await choose("Genderfluid");
+      await leaveAndGo(view);
+      expect(writes).toEqual([]);
     });
 
     it("says beforehand that a change away from non-binary takes it, and leaves that to the API", async () => {
@@ -603,12 +634,38 @@ describe("GenderScreen", () => {
       expect(screen.queryByText(LABEL_GOES)).toBeNull();
     });
 
-    it("says where a stored hide keeps the word off the card, in place of saying it shows", async () => {
-      fakeApi({ gender: "non_binary", hidden: ["identityLabel"] });
-      await show();
-      expect(screen.getByText(WORD)).toBeTruthy();
-      expect(screen.getByText("Hidden from your card.")).toBeTruthy();
-      expect(screen.queryByText(SHOWN)).toBeNull();
+    it("has the card's own box, as every answer has: unticked, the word is saved and stays off the card (#912)", async () => {
+      const { writes } = fakeApi({ gender: "non_binary" });
+      const view = await show();
+      await choose("Agender");
+      expect(cardBox().props.accessibilityState?.checked).toBe(true);
+      await press(cardBox());
+      expect(cardBox().props.accessibilityState?.checked).toBe(false);
+      await leaveAndGo(view);
+      expect(writes).toEqual([
+        {
+          path: "/profile",
+          body: expect.objectContaining({
+            fields: { intent: "casual", identityLabel: "agender" },
+            hiddenFields: ["identityLabel"],
+          }),
+        },
+      ]);
+    });
+
+    it("shows a stored hide as the box unticked, and saves it ticked again", async () => {
+      const { writes } = fakeApi({
+        gender: "non_binary",
+        label: "agender",
+        hidden: ["identityLabel"],
+      });
+      const view = await show();
+      expect(cardBox().props.accessibilityState?.checked).toBe(false);
+      await press(cardBox());
+      await leaveAndGo(view);
+      expect(writes).toEqual([
+        { path: "/profile", body: expect.objectContaining({ hiddenFields: [] }) },
+      ]);
     });
 
     it("does not send a word left behind for another gender", async () => {

@@ -53,6 +53,9 @@ Feature: The filters, hard both ways, and the soft preferences that only order
       | at_least_mine | without | 171     | in     |
       | at_least_mine | without | 170     | in     |
       | at_least_mine | without | 169     | not in |
+      | at_most_mine  | without | 171     | not in |
+      | at_most_mine  | without | 170     | in     |
+      | at_most_mine  | without | 169     | in     |
       | shorter       | without | 169     | in     |
       | shorter       | without | 170     | not in |
       | shorter       | without | 171     | not in |

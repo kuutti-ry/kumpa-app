@@ -156,10 +156,11 @@ describe("the language's choices", () => {
     await waitFor(() => expect(store.get("kuutti.preference.locale")).toBeUndefined());
   });
 
-  it("lists Stadi under its own name, with no flag, and keeps the choice (#521)", async () => {
+  it("lists Stadi under its own name, with Finland's flag, and keeps the choice (#521, #861)", async () => {
     deviceLanguage("fi-FI", "en-US");
     await renderWithTheme(<LanguageChoices />);
     noProblems();
+    expect(screen.getByText("🇫🇮 Stadi")).toBeTruthy();
     await fireEvent.press(screen.getByRole("radio", { name: "Stadi" }));
     await waitFor(() => expect(store.get("kuutti.preference.locale")).toBe("fi-x-stadi"));
     // Settings' own words here have no slang, so they stay Finnish.

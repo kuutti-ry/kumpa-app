@@ -27,7 +27,7 @@ name: A party and a star sign saved on their screens show on the card, and clear
     timeout: 60000
 - tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
-    visible: "Religion|Uskonto"
+    visible: "Other nicotine|Muu nikotiini|Annat nikotin"
     timeout: 15000
 
 # The corgi, between Virgo and Libra.
@@ -86,7 +86,7 @@ name: A party and a star sign saved on their screens show on the card, and clear
     timeout: 60000
 - tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
-    visible: "Religion|Uskonto"
+    visible: "Other nicotine|Muu nikotiini|Annat nikotin"
     timeout: 15000
 - openLink: fi.kumpa://profile/later/zodiac
 - extendedWaitUntil:

@@ -396,10 +396,15 @@ export const PROFILE_FIELDS = {
   }),
   hobbies: multi(HOBBIES, { role: "info", preferenceAbout: "none" }),
   /** Centimetres. A deal-breaker on it is one relation to the holder's own height (#508); everyone is having none. */
-  height: integer(HEIGHT_MIN_CM, HEIGHT_MAX_CM, ["taller", "at_least_mine", "shorter"], {
-    role: "info",
-    preferenceAbout: "deal_breaker",
-  }),
+  height: integer(
+    HEIGHT_MIN_CM,
+    HEIGHT_MAX_CM,
+    ["taller", "at_least_mine", "at_most_mine", "shorter"],
+    {
+      role: "info",
+      preferenceAbout: "deal_breaker",
+    },
+  ),
   exercise: single(["never", "sometimes", "weekly", "daily"], {
     role: "info",
     preferenceAbout: "none",
@@ -535,31 +540,46 @@ export const HiddenField = z
 export type HiddenField = z.infer<typeof HiddenField>;
 
 /**
- * The optional fields as the screens after onboarding ask them, one per
- * screen with "Ask me later", in the field sheet's order (#148, TD-16).
- * Intent and the identity label are onboarding's; a companion field shares
- * its screen with the one it belongs to. The school and the guild ride with
- * the education (#677): most people have neither on the list, so they are
- * never a question of their own or a gap in a profile.
+ * What a person fills in, a page each, in onboarding's four parts and order
+ * (#863, ADR-010 §23; the maintainer, 28/12/2026): about oneself, whom one
+ * looks for, more about oneself, and what others see, read and hear. Written
+ * once: onboarding asks the pages so, the profile's list has them under the
+ * same four headings (#912), and the later questions follow.
  */
-export const LATER_FIELD_ORDER: readonly ProfileFieldKey[] = [
-  "hasKids",
-  "wantsKids",
-  "smoking",
-  "languages",
-  "education",
-  "drinking",
-  "drugsAttitude",
-  "hobbies",
-  "height",
-  "exercise",
-  "pets",
-  "status",
-  "field",
-  "politics",
-  "religion",
-  "zodiac",
-];
+export const PROFILE_PARTS = {
+  about: ["name", "gender", "height", "home", "education", "languages"],
+  seek: ["seeks", "ages", "intent", "monogamy"],
+  more: ["religion", "politics", "lifestyle", "kids", "work", "hobbies", "zodiac"],
+  words: ["photos", "prompts", "voice", "bio"],
+} as const;
+export type ProfilePart = keyof typeof PROFILE_PARTS;
+export type ProfilePage = (typeof PROFILE_PARTS)[ProfilePart][number];
+
+/**
+ * The fields a page asks, in the order it asks them; a page of something else
+ * (the name, the home, the photos) has none here. The identity label is on no
+ * page: the gender leads to it (ADR-019 §1).
+ */
+export const PAGE_FIELDS = {
+  height: ["height"],
+  education: ["education", "university", "guild"],
+  languages: ["languages"],
+  intent: ["intent"],
+  monogamy: ["monogamy"],
+  religion: ["religion"],
+  politics: ["politics"],
+  lifestyle: ["smoking", "nicotine", "drinking", "drugsAttitude", "exercise", "pets"],
+  kids: ["hasKids", "wantsKids"],
+  work: ["status", "field", "hideFromField", "occupationTitle"],
+  hobbies: ["hobbies"],
+  zodiac: ["zodiac"],
+} as const satisfies Partial<Record<ProfilePage, readonly ProfileFieldKey[]>>;
+
+/**
+ * What shares a later screen with the field it belongs to. The school and the
+ * guild ride with the education (#677): most people have neither on the list,
+ * so they are never a question of their own or a gap in a profile.
+ */
 export const LATER_COMPANIONS: Readonly<
   Partial<Record<ProfileFieldKey, readonly ProfileFieldKey[]>>
 > = {
@@ -567,6 +587,21 @@ export const LATER_COMPANIONS: Readonly<
   education: ["university", "guild"],
   field: ["hideFromField", "occupationTitle"],
 };
+
+/**
+ * The fields as the screens after onboarding ask them, one per screen with
+ * "Ask me later" (#148, TD-16), in onboarding's order (#912; the maintainer,
+ * 29/12/2026): those about oneself that a card needs, then those nobody has
+ * to answer. What one looks for has its own screens.
+ */
+export const LATER_FIELD_ORDER: readonly ProfileFieldKey[] = [
+  ...PROFILE_PARTS.about,
+  ...PROFILE_PARTS.more,
+]
+  .flatMap((page): readonly ProfileFieldKey[] =>
+    page in PAGE_FIELDS ? PAGE_FIELDS[page as keyof typeof PAGE_FIELDS] : [],
+  )
+  .filter((field) => !Object.values(LATER_COMPANIONS).some((with_) => with_.includes(field)));
 
 /** The fields a deal-breaker may be set on (#149), always one the person answered themselves. */
 export const DEAL_BREAKER_FIELDS = PROFILE_FIELD_KEYS.filter(

@@ -1,4 +1,4 @@
-import { formatHeight, voiceQuestion } from "@kuutti/i18n";
+import { formatHeight, type PlainMessageKey, voiceQuestion } from "@kuutti/i18n";
 import {
   CARD_FIELD_KEYS,
   DEAL_BREAKER_FIELDS,
@@ -35,7 +35,6 @@ import { DECORATIVE, hitSlopFor, MINIMUM_TARGET, TOUCH_TARGET, UNSPOKEN } from "
 import { FIELD_ICONS, HOBBY_GROUP_ICONS } from "./fieldIcons";
 import { OptionGlyph, optionGlyph } from "./glyphs";
 import { fieldLabelKey, genderKey, guildWords, optionKey, placeName, promptKey } from "./keys";
-import { PROFILE_SECTIONS, type SectionItem, sectionTitleKey } from "./sections";
 
 /** The card's own accessibility action, by name; its label is the heard one. */
 const SAFETY_ACTION = "blockOrReport";
@@ -84,20 +83,31 @@ export type Picking = {
 /** A part's tap: picked, or taken back when it was the one. */
 type PartPress = { picked: boolean; onPress: () => void };
 
-const isCardField = (item: SectionItem): item is ProfileFieldKey =>
-  (CARD_FIELD_KEYS as readonly string[]).includes(item);
-
 /**
- * The rest of a card's answers, at its end, under the profile's own sections
- * and in their order (#644), the one the person fills them in: the key facts
- * stand above, and the identity label in the header.
+ * The rest of a card's answers, at its end, under four headings of the card's
+ * own (#644): the key facts stand above, and the identity label in the header.
+ * The profile's list has a row for each page of onboarding (#912), which over
+ * two or three chips each would be more headings than answers.
  */
-const WHOLE_SECTIONS = PROFILE_SECTIONS.map((section) => ({
-  id: section.id,
-  fields: (section.items as readonly SectionItem[])
-    .filter(isCardField)
-    .filter((key) => !KEY_FACTS.includes(key) && key !== "identityLabel"),
-})).filter((section) => section.fields.length > 0);
+const REST: readonly { id: string; title: PlainMessageKey; fields: readonly ProfileFieldKey[] }[] =
+  [
+    {
+      id: "work",
+      title: "profile.card.work",
+      fields: ["status", "field", "occupationTitle", "university", "guild"],
+    },
+    {
+      id: "lifestyle",
+      title: "onboarding.about.lifestyle",
+      fields: ["nicotine", "exercise", "pets"],
+    },
+    { id: "hobbies", title: "profile.field.hobbies", fields: ["hobbies"] },
+    {
+      id: "beliefs",
+      title: "profile.card.beliefs",
+      fields: ["politics", "religion", "zodiac"],
+    },
+  ];
 
 /** Each hobby's group, whose icon stands before the hobby on its chip. */
 const HOBBY_GROUP_OF: ReadonlyMap<string, HobbyGroup> = new Map(
@@ -133,8 +143,7 @@ type Unheard = Omit<Chip, "heard">;
  * facts as chips; then each further photo with the next of the person's own
  * words after it, the first prompt, the voice answer (ADR-086 §2), the bio, the
  * other prompts (the field sheet's Hinge takeaway, ADR-009 §7); whatever is left of either after the
- * other ran out; and last the rest of the answers under the profile's own
- * section titles. Nothing is folded away and nothing is tapped through: the
+ * other ran out; and last the rest of the answers under four headings. Nothing is folded away and nothing is tapped through: the
  * card is read by scrolling, and a new card starts at its top.
  *
  * A chip is an answer in the person's own words with the field's icon before
@@ -274,9 +283,10 @@ export function ProfileCardView({
     });
   };
   const keyChips = heardAll(KEY_FACTS.flatMap(chipsOf));
-  const sections = WHOLE_SECTIONS.map((section) => ({
-    id: section.id,
-    chips: heardAll(section.fields.flatMap(chipsOf)),
+  const sections = REST.map(({ id, title, fields }) => ({
+    id,
+    title,
+    chips: heardAll(fields.flatMap(chipsOf)),
   })).filter((section) => section.chips.length > 0);
   const { bio } = card;
   const panel = "gap-2 rounded-[16px] border-2 border-solid border-stroke bg-card p-[14px]";
@@ -361,7 +371,7 @@ export function ProfileCardView({
   const rest = sections.map((section) => (
     <View key={section.id} className="gap-2">
       <Text variant="small" role="heading">
-        {t(sectionTitleKey(section.id))}
+        {t(section.title)}
       </Text>
       <Chips chips={section.chips} press={press} />
     </View>

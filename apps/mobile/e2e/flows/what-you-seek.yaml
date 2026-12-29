@@ -21,7 +21,7 @@ name: What you seek lists whom, the ages, why and the deal-breakers, and each ch
       PERSONA: Ritva Lahtinen
 - openLink: fi.kumpa://profile
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
+    visible: "(Name|Nimi|Namn)(, .*)?"
     timeout: 15000
 - waitForAnimationToEnd
 - scrollUntilVisible:
@@ -233,11 +233,16 @@ name: What you seek lists whom, the ages, why and the deal-breakers, and each ch
 # link, since Back from this list now leads to Settings, where the flow came from.
 - openLink: fi.kumpa://profile
 - extendedWaitUntil:
-    visible: "(The basics|Perustiedot|Grunduppgifter)(, .*)?"
+    visible: "(Name|Nimi|Namn)(, .*)?"
     timeout: 15000
 - waitForAnimationToEnd
-- tapOn: "(Relationship and kids|Parisuhde ja lapset|Relation och barn)(, .*)?"
+- scrollUntilVisible:
+    element: "(Relationship structure|Suhteen muoto|Relationsform)(, .*)?"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- tapOn: "(Relationship structure|Suhteen muoto|Relationsform)(, .*)?"
 - extendedWaitUntil:
-    visible: "Relationship structure|Suhteen muoto|Relationsform"
+    visible: "(✓ )?(Non-monogamous|Ei-monogaminen|Icke-monogam)"
     timeout: 15000
 - assertNotVisible: "Something long-term|Jotain pitkäaikaista|Något långvarigt"

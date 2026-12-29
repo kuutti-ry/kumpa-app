@@ -1,4 +1,5 @@
 import {
+  type CompletenessItem,
   PHOTOS_FOR_COMPLETENESS,
   PROFILE_FIELDS,
   PROMPTS_FOR_COMPLETENESS,
@@ -6,7 +7,7 @@ import {
   type ProfileFieldKey,
   type ProfileUpdate,
 } from "@kuutti/schema";
-import type { ProfileSection, SectionItem } from "./sections";
+import type { SectionItem } from "./sections";
 
 /** How much of one part of the profile is answered (#239); done when every part counted is. */
 export type Progress = { answered: number; total: number };
@@ -42,8 +43,7 @@ export function promptsProgress(prompts: ProfileUpdate["prompts"]): Progress {
 
 /**
  * What one item of a section adds to its progress: an answer that counts
- * (countsAsAnswer), other nicotine among them (#239). Not the identity label,
- * which the section shows only once it is given.
+ * (countsAsAnswer), other nicotine among them (#239).
  */
 function itemProgress(item: SectionItem, profile: ProfileUpdate): Progress {
   switch (item) {
@@ -59,8 +59,6 @@ function itemProgress(item: SectionItem, profile: ProfileUpdate): Progress {
         total: PROMPTS_FOR_COMPLETENESS,
       };
     }
-    case "identityLabel":
-      return { answered: 0, total: 0 };
     default:
       if (!countsAsAnswer(item)) return { answered: 0, total: 0 };
       return { answered: profile.fields[item] === undefined ? 0 : 1, total: 1 };
@@ -73,8 +71,8 @@ function itemProgress(item: SectionItem, profile: ProfileUpdate): Progress {
  * Most fields are optional (ADR-019), so this is no task list: the row says how
  * far the section is filled, and a check mark once it is.
  */
-export function sectionProgress(section: ProfileSection, profile: ProfileUpdate): Progress {
-  return section.items.reduce<Progress>(
+export function sectionProgress(items: readonly SectionItem[], profile: ProfileUpdate): Progress {
+  return items.reduce<Progress>(
     (sum, item) => {
       const one = itemProgress(item, profile);
       return { answered: sum.answered + one.answered, total: sum.total + one.total };
@@ -82,6 +80,23 @@ export function sectionProgress(section: ProfileSection, profile: ProfileUpdate)
     { answered: 0, total: 0 },
   );
 }
+
+/**
+ * What you seek's progress (#912): whom, the ages and what one is here for,
+ * the three a card needs. The first two are no part of the profile's document,
+ * whose answer says what is missing of them.
+ */
+export const seekProgress = (
+  missing: readonly CompletenessItem[],
+  fields: ProfileUpdate["fields"],
+): Progress => ({
+  answered: [
+    !missing.includes("seeks"),
+    !missing.includes("age_window"),
+    fields.intent !== undefined,
+  ].filter(Boolean).length,
+  total: 3,
+});
 
 /** The photos' progress: approved photos of the ones a card needs, done once it has them. */
 export const photoProgress = (approved: number): Progress => ({

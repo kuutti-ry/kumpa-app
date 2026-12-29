@@ -642,6 +642,9 @@ describe("deal-breakers", () => {
       ["at_least_mine", "without", 171, "in"],
       ["at_least_mine", "without", 170, "in"],
       ["at_least_mine", "without", 169, "not in"],
+      ["at_most_mine", "without", 171, "not in"],
+      ["at_most_mine", "without", 170, "in"],
+      ["at_most_mine", "without", 169, "in"],
       ["shorter", "without", 169, "in"],
       ["shorter", "without", 170, "not in"],
       ["shorter", "without", 171, "not in"],
@@ -710,7 +713,7 @@ describe("deal-breakers", () => {
     expect(inEachOthersPool(other, again)).toBe(false);
   });
 
-  it("reads the three relations of any two heights as one comparison (#508)", () => {
+  it("reads the four relations of any two heights as one comparison (#508, #861)", () => {
     const relation = (accept: string) => ({
       field: "height" as const,
       accept: [accept],
@@ -718,6 +721,7 @@ describe("deal-breakers", () => {
     });
     const taller = relation("taller");
     const mine = relation("at_least_mine");
+    const mineOrLess = relation("at_most_mine");
     const shorter = relation("shorter");
     fc.assert(
       fc.property(heightArb, heightArb, (theirs, own) => {
@@ -727,6 +731,9 @@ describe("deal-breakers", () => {
         expect(accepts(mine, theirs, own)).toBe(!accepts(shorter, theirs, own));
         // And it is taller, or the very same number.
         expect(accepts(mine, theirs, own)).toBe(accepts(taller, theirs, own) || theirs === own);
+        // My height or shorter mirrors it: seen from the other side, it is my height or taller.
+        expect(accepts(mineOrLess, theirs, own)).toBe(accepts(mine, own, theirs));
+        expect(accepts(mineOrLess, theirs, own)).toBe(!accepts(taller, theirs, own));
       }),
     );
   });
