@@ -21,13 +21,9 @@ name: A phone number in the bio is refused on leaving with the reason, and the s
 # Typed into the bio where the tap puts the cursor: a number anywhere in it is refused.
 - tapOn: "Arkkitehti, joka piirtää.*"
 - inputText: " Soita minulle 040 123 4567, niin sovitaan retki Nuuksioon. "
-# The keyboard closes with a tap on the field's label, which is no button (the
-# screen lets such a tap close it): hideKeyboard taps what lies below the
-# field on iOS, and on Android it left the keyboard up in CI. The field itself
-# carries the same words as its name, hence above its text.
-- tapOn:
-    text: "About you|Sinusta|Om dig"
-    above: "Arkkitehti, joka piirtää.*"
+# The keyboard stays: the page asks one thing, so the field has no label drawn to
+# tap (#912), the refusal scrolls into what is left of the page, and the arrow is
+# above both.
 # Said already, under the field, with nothing saved yet.
 - scrollUntilVisible:
     element: "Remove any e-mail addresses.*|Poista tekstistä sähköpostiosoite.*|Ta bort e-postadresser.*"
