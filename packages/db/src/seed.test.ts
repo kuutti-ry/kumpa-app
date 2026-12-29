@@ -70,6 +70,8 @@ describe("seed", () => {
           email_code_attempts: 3,
           email_codes_per_day: 5,
           inactivity_mail_days: 90,
+          // #911: the version before, the maintainer's of 29/12/2026.
+          earlier_consent_days: 30,
           // #107: the invitations, the reward the maintainer's of 22/10/2026.
           invitation_reward: { inviterFish: 1, friendFish: 1 },
           invitations_open: 5,

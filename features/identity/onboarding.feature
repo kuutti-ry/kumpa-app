@@ -28,9 +28,32 @@ Feature: Onboarding and consents
   §15). Onboarding's welcome step is the fallback for consents missing after
   the sign-in, and asks only what did not land.
 
-  Scenario: A consent counts only for the current version of its wording
+  When the terms or the privacy notice change, the version before goes on
+  counting for matching_config earlier_consent_days (30), so that nobody is
+  asked for a text the app on their phone cannot get yet; which versions do is
+  a list in the code (#911, ADR-010 §25; the maintainer, 29/12/2026). The
+  sensitive answers' consent has no such days.
+
+  Scenario: A consent for a version that no longer counts is refused
     Given the terms have a current consent version
-    When the account sends a consent for an older version
+    When the account sends a consent for an older version that no longer counts
+    Then the answer is 409 agreement_outdated and no consent row is written
+
+  Scenario: The privacy notice's version before counts until its days are over
+    Given the account agreed to the current terms and to the privacy notice's version before
+    When its days are not over
+    Then nothing asks for the privacy notice, and the status names the version agreed to
+    When its days are over
+    Then the privacy notice is asked for in its newest version
+
+  Scenario: An app with the version before takes nothing from a newer consent
+    Given the account agreed to the privacy notice's newest version
+    When a phone with an older app sends the version before
+    Then no consent row is written and the newest stands
+
+  Scenario: The sensitive answers' consent counts in its current wording alone
+    Given the days of the version before are not over
+    When the account sends the sensitive answers' consent for an older version
     Then the answer is 409 agreement_outdated and no consent row is written
 
   Scenario: The same consent is recorded once

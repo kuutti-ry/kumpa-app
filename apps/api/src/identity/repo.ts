@@ -1363,14 +1363,15 @@ export async function activeConsents(db: Queryable, accountId: string): Promise<
 export const CONSENT_CHURN_PER_DAY = 10;
 
 /**
- * One row per consent given: the same kind and version, still active, is
- * not written twice; a withdrawn special-category consent given again is a new row.
+ * One row per consent given: none while one of `unlessHeld`, the version itself
+ * and any newer that counts, is still active (ADR-010 §25); a withdrawn
+ * special-category consent given again is a new row.
  * A tombstone takes none (#51).
  */
 export async function recordConsent(
   db: Queryable,
   accountId: string,
-  input: { kind: string; version: string; locale: string },
+  input: { kind: string; version: string; unlessHeld: readonly string[]; locale: string },
   at: Date,
 ): Promise<"recorded" | "already" | "no_account" | "too_many"> {
   return transaction(db, async (tx) => {
@@ -1386,8 +1387,9 @@ export async function recordConsent(
       `INSERT INTO consent (account_id, kind, version, locale_shown, given_at)
        SELECT $1, $2, $3, $4, $5
        WHERE NOT EXISTS (SELECT 1 FROM consent
-                         WHERE account_id = $1 AND kind = $2 AND version = $3 AND withdrawn_at IS NULL)`,
-      [accountId, input.kind, input.version, input.locale, at],
+                         WHERE account_id = $1 AND kind = $2 AND version = ANY($6::text[])
+                           AND withdrawn_at IS NULL)`,
+      [accountId, input.kind, input.version, input.locale, at, input.unlessHeld],
     );
     return result.rowCount === 1 ? "recorded" : "already";
   });

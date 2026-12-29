@@ -162,6 +162,13 @@
       "when": 1798462182746,
       "tag": "0022_hidden_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798543206389,
+      "tag": "0023_earlier_consent_days",
+      "breakpoints": true
     }
   ]
 }
