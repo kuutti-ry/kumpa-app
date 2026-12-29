@@ -11,6 +11,7 @@ import { apiBaseUrl, codeOf } from "@/lib/api";
 import { useT } from "@/lib/locale";
 import {
   isCurrentSession,
+  loginMark,
   markLoginStarted,
   sessionGeneration,
   takeLoginStarted,
@@ -33,7 +34,7 @@ import {
   consentHeld,
   dropHeldAnswers,
   dropUnboundConsent,
-  forgetPhotos,
+  forgetPhoto,
   type HeldAnswers,
   heldAnswersNow,
   holdAnswers,
@@ -44,7 +45,7 @@ import {
 } from "./held-answers";
 import { Intro } from "./Intro";
 import { bundledVersion, consentLocale } from "./onboarding/client";
-import { saveHeldAnswers } from "./onboarding/save-held";
+import { expectHeldAnswers, forgetStrayPhotos, saveHeldAnswers } from "./onboarding/save-held";
 import { ReviewersWayIn } from "./review/ReviewersWayIn";
 import { ReviewLock } from "./review/ReviewLock";
 import { ReviewNotice } from "./review/ReviewNotice";
@@ -61,7 +62,23 @@ import { Walk } from "./walk/Walk";
  */
 export type SignInParams = { code?: string; error?: string; until?: string; reason?: string };
 
-type Failure = { code: string; until?: string; reason?: string };
+/** `stray`: the link answered no login of this phone's, so it has ended nothing here. */
+type Failure = { code: string; until?: string; reason?: string; stray?: true };
+
+/**
+ * What a refusal's link comes to. Anybody can write one, so it is this phone's
+ * only while a login it started is under way; any other says that alone, as a
+ * code nobody here asked for does (#899). Somebody who was longer at the bank
+ * than an attempt lives did ask: the API's word that it ran out keeps its
+ * title, and ends nothing either.
+ */
+function refusalOf(failure: Failure): Failure {
+  const login = loginMark();
+  if (login === "under-way") return failure;
+  const code =
+    login === "late" && failure.code === "auth_state_mismatch" ? failure.code : "unexpected_link";
+  return { code, stray: true };
+}
 
 type Phase = { kind: "idle" } | { kind: "exchanging" } | ({ kind: "error" } & Failure);
 
@@ -130,7 +147,8 @@ const LASTING_REFUSALS: ReadonlySet<string> = new Set([
  * closed when that link arrives; a person who closes it themselves is on this
  * screen as they left it, with nothing said.
  * Only a code for a login this device started is exchanged, and never over a
- * session that exists: a link someone else minted is refused (login CSRF).
+ * session that exists: a link someone else minted is refused (login CSRF),
+ * and a refusal is taken for this phone's only while such a login is under way.
  * The code is bound to this phone too: the start carries the SHA-256 of a
  * verifier kept with the mark, and the exchange sends the verifier, so a code
  * another app reads off the link is refused without it (ADR-027).
@@ -152,7 +170,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
   const router = useRouter();
   const tap = useHapticTap();
   const [phase, setPhase] = useState<Phase>(() =>
-    error ? { kind: "error", code: error, until, reason } : { kind: "idle" },
+    error ? { kind: "error", ...refusalOf({ code: error, until, reason }) } : { kind: "idle" },
   );
   // A code is exchanged once, however often the screen re-renders with it.
   const exchanged = useRef<string | null>(null);
@@ -171,7 +189,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
   // Known as the screen opens, so that it never waits to draw (#867). A
   // refusal that lasts removes them (below), so there is nothing to read.
   const [held, setHeld] = useState<HeldAnswers | null>(() =>
-    error !== undefined && LASTING_REFUSALS.has(error) ? null : heldAnswersNow(),
+    phase.kind === "error" && LASTING_REFUSALS.has(phase.code) ? null : heldAnswersNow(),
   );
   // The consent for sensitive answers given on the terms' screen, where the run no longer had it.
   const [consentAgain, setConsentAgain] = useState(false);
@@ -190,7 +208,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
   useEffect(() => {
     const { back, held: answers } = opened.current;
     if (back && answers?.attempt !== undefined) setPath("new");
-    if (!back && answers === null) forgetPhotos();
+    if (!back && answers === null) forgetStrayPhotos();
   }, []);
   // The store can lose the answers under this screen: their thirty days run
   // out, or the bank's screen over it removes them at a refusal that lasts, or
@@ -243,11 +261,15 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
   // answer, which the first state alone would miss.
   // A refusal also ends the acceptances held for that attempt (#418), and
   // one that lasts the answers too (#681): another try only repeats it. After
-  // any other, the consent may go with the next try.
+  // any other, the consent may go with the next try. A link that answers no
+  // login of this phone's ends nothing: the acceptances, the consent, the
+  // answers and the photos stay as they were (#899).
   useEffect(() => {
     if (!error) return;
-    setPhase({ kind: "error", code: error, until, reason });
+    const refusal = refusalOf({ code: error, until, reason });
+    setPhase({ kind: "error", ...refusal });
     setStage("identify");
+    if (refusal.stray) return;
     dropAgreements();
     if (LASTING_REFUSALS.has(error)) {
       void dropHeldAnswers();
@@ -257,6 +279,17 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
       setHeld(heldAnswersNow());
     }
   }, [error, until, reason]);
+
+  // A sign-in can end after its screen has gone: with a swipe back once the
+  // session is there, or with a sign-out. Whoever is at the phone is elsewhere
+  // by then, and is not sent home from there (#898).
+  const up = useRef(true);
+  useEffect(() => {
+    up.current = true;
+    return () => {
+      up.current = false;
+    };
+  }, []);
 
   const status = session.status;
   useEffect(() => {
@@ -268,11 +301,12 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     void (async () => {
       const verifier = await takeLoginStarted();
       if (!verifier || status === "signed-in") {
-        setPhase({ kind: "error", code: "unexpected_link" });
+        setPhase({ kind: "error", code: "unexpected_link", stray: true });
         return;
       }
       const attempt = challengeOf(verifier);
       reclaim(attempt);
+      const bringsNothing = expectHeldAnswers();
       try {
         await signIn(code, verifier);
         const owner = sessionGeneration();
@@ -280,13 +314,20 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
         // a sign-out: by then the next person's could be held there (#880).
         const agreements = takeAgreements(attempt);
         const answers = await takeHeldAnswers(attempt);
-        // Before the status is read: home reads it only once it has the focus,
-        // which the replace below gives it, so onboarding finds these saved.
-        if (agreements && isCurrentSession(owner)) await recordAgreements(agreements);
-        if (isCurrentSession(owner)) await saveHeldAnswers(answers);
+        if (isCurrentSession(owner)) {
+          // Before the status is read: home reads it only once it has the focus,
+          // which the replace below gives it, so onboarding finds these saved.
+          await saveHeldAnswers(answers, agreements ? recordAgreements(agreements) : undefined);
+        } else {
+          // Signed out before the phone had said what it holds: these photos
+          // are nobody's to send, each by its name, beside the next person's.
+          bringsNothing();
+          for (const photo of answers?.photos ?? []) forgetPhoto(photo);
+        }
         // "Signing you in…" stands until the next screen takes over, home or the first open step (#581).
-        router.replace("/");
+        if (up.current) router.replace("/");
       } catch (failure: unknown) {
+        bringsNothing();
         // Another link can have the screen by now, with its code or its refusal,
         // and another attempt what is held (#870): a late failure ends its own.
         setPhase((shown) =>
@@ -301,13 +342,18 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     })();
   }, [code, status, signIn, router]);
 
+  // Under a link that answered no login of this phone's, nothing says whose the
+  // answers held here are, nor that whoever tapped it has an account: a next
+  // try from there would drop them or save them as this person's. Its ways on
+  // lead to the first screen, which asks (#899).
+  const stray = phase.kind === "error" && phase.stray === true;
   const back = () => {
     if (stage === "review") {
       // The screen whose lock led there, as it was left: a refusal on the bank's screen stands.
       setStage(reviewFrom);
       return;
     }
-    if (stage === "identify") setStage(path === "new" ? "terms" : "intro");
+    if (stage === "identify") setStage(path === "new" && !stray ? "terms" : "intro");
     else if (stage === "terms" && path === "new") setStage("questions");
     else setStage("intro");
     // A switch turned on at the terms and left there is no consent: the next visit asks with it off.
@@ -547,7 +593,15 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
         ) : (
           // Never past the terms: a refusal shown on a phone that has not
           // accepted them goes back to them first (`open`).
-          <StepFoot onward={{ label: buttonText, onPress: () => void open() }} />
+          <StepFoot
+            onward={{
+              label: buttonText,
+              onPress: () => {
+                if (stray && held !== null) back();
+                else void open();
+              },
+            }}
+          />
         )
       }
     >

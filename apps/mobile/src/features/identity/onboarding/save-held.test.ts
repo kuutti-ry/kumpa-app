@@ -1,11 +1,17 @@
 import { CONSENT_VERSIONS } from "@kuutti/i18n";
 import { waitFor } from "@testing-library/react-native";
 import { Directory, Paths } from "expo-file-system";
-import { clearSession, saveSession } from "@/lib/session";
+import { clearSession, saveSession, sessionGeneration } from "@/lib/session";
 import { deferred } from "@/test/deferred";
 import type { HeldAnswers } from "../held-answers";
 import {
   answersWaiting,
+  expectHeldAnswers,
+  forgetHeldPhotos,
+  forgetStrayPhotos,
+  heldPhotosWait,
+  onBrought,
+  returnHeldPhotos,
   saveHeldAnswers,
   saveWaitingAnswers,
   takeArrival,
@@ -773,6 +779,199 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       const later = serve();
       await saveWaitingAnswers();
       expect(sent(later, "PUT /profile")).toMatchObject({ displayName: "Eino" });
+    });
+  });
+
+  // A person who swipes back while "Signing you in…" stands opens onboarding
+  // before the sign-in has handed over what it brought. Its clean-up took the
+  // photos then, and they had to be picked again (#898).
+  describe("the photos on their way from a sign-in", () => {
+    /** The two photos as files of the app's own, in the folder a removal takes whole. */
+    const onThePhone = () => {
+      new Directory(Paths.cache, "kumpa-held-photos").create({ idempotent: true });
+      for (const photo of PHOTOS) files.set(photo.uri, "resized");
+    };
+    const kept = () => files.size === PHOTOS.length;
+
+    it("removes files left behind when no sign-in is bringing any", () => {
+      onThePhone();
+      forgetStrayPhotos();
+      expect(files.size).toBe(0);
+    });
+
+    it("leaves them alone from before the sign-in's first request until it brings nothing after all", () => {
+      onThePhone();
+      const bringsNothing = expectHeldAnswers();
+      forgetStrayPhotos();
+      expect(kept()).toBe(true);
+      bringsNothing();
+      forgetStrayPhotos();
+      expect(files.size).toBe(0);
+    });
+
+    it("leaves them alone for the latest sign-in when one before it ends", () => {
+      onThePhone();
+      const first = expectHeldAnswers();
+      const latest = expectHeldAnswers();
+      first();
+      forgetStrayPhotos();
+      expect(kept()).toBe(true);
+      latest();
+      forgetStrayPhotos();
+      expect(files.size).toBe(0);
+    });
+
+    it("leaves them alone once handed over, while they go up too, until they are done with", async () => {
+      onThePhone();
+      serve();
+      expectHeldAnswers();
+      await saveHeldAnswers(ALL);
+      expect(heldPhotosWait()).toBe(true);
+      forgetStrayPhotos();
+      expect(kept()).toBe(true);
+      // Onboarding has them: they wait for nobody any more, and their files still do.
+      expect(takeHeldPhotos()).toEqual(PHOTOS);
+      expect(heldPhotosWait()).toBe(false);
+      forgetStrayPhotos();
+      expect(kept()).toBe(true);
+      forgetHeldPhotos();
+      expect(files.size).toBe(0);
+      // And what is left behind after that is nobody's.
+      onThePhone();
+      forgetStrayPhotos();
+      expect(files.size).toBe(0);
+    });
+
+    it("gives the photos handed back to the next screen, and tells one already open", async () => {
+      onThePhone();
+      serve();
+      await saveHeldAnswers(ALL);
+      takeHeldPhotos();
+      const look = jest.fn();
+      const stop = onBrought(look);
+      returnHeldPhotos(sessionGeneration(), []);
+      expect(look).not.toHaveBeenCalled();
+      expect(heldPhotosWait()).toBe(false);
+      returnHeldPhotos(sessionGeneration(), PHOTOS.slice(1));
+      expect(look).toHaveBeenCalledTimes(1);
+      expect(takeHeldPhotos()).toEqual(PHOTOS.slice(1));
+      stop();
+    });
+
+    it("gives photos handed back to nobody once their session is over", async () => {
+      serve();
+      await saveHeldAnswers(ALL);
+      takeHeldPhotos();
+      const theirs = sessionGeneration();
+      await saveSession(sessionOf("b"));
+      returnHeldPhotos(theirs, PHOTOS);
+      expect(heldPhotosWait()).toBe(false);
+      expect(takeHeldPhotos()).toEqual([]);
+    });
+
+    it("never puts one person's photos handed back late among the next person's", async () => {
+      serve();
+      await saveHeldAnswers(ALL);
+      takeHeldPhotos();
+      const theirs = sessionGeneration();
+      await saveSession(sessionOf("b"));
+      const next = PHOTOS.slice(0, 1).map((photo) => ({ ...photo, uri: "file:///next.jpg" }));
+      await saveHeldAnswers({ ...ALL, photos: next });
+      returnHeldPhotos(theirs, PHOTOS);
+      expect(takeHeldPhotos()).toEqual(next);
+      // Nor once the next person's own are on their way up.
+      returnHeldPhotos(theirs, PHOTOS);
+      expect(heldPhotosWait()).toBe(false);
+    });
+
+    it("removes what a sign-in brought once its session is over", async () => {
+      onThePhone();
+      serve();
+      await saveHeldAnswers(ALL);
+      await clearSession();
+      expect(heldPhotosWait()).toBe(false);
+      forgetStrayPhotos();
+      expect(files.size).toBe(0);
+    });
+
+    it("removes files left behind after a sign-in that held nothing", async () => {
+      expectHeldAnswers();
+      await saveHeldAnswers(null);
+      expect(heldPhotosWait()).toBe(false);
+      onThePhone();
+      forgetStrayPhotos();
+      expect(files.size).toBe(0);
+    });
+
+    it("hands everything over before the acceptances are in, and saves the answers after them", async () => {
+      const agreed = deferred<void>();
+      const calls = serve();
+      const saving = saveHeldAnswers(ALL, agreed.promise);
+      expect(heldPhotosWait()).toBe(true);
+      expect(answersWaiting()).toBe(true);
+      expect(takeArrival()).toBe(true);
+      expect(calls).toEqual([]);
+      agreed.resolve();
+      await saving;
+      expect(lines(calls)[0]).toBe("GET /onboarding");
+      expect(lines(calls)).toContain("PUT /profile");
+      expect(answersWaiting()).toBe(false);
+    });
+
+    it("saves nothing when the session ends while the acceptances are on their way", async () => {
+      const agreed = deferred<void>();
+      const calls = serve();
+      const saving = saveHeldAnswers(ALL, agreed.promise);
+      await saveSession(sessionOf("b"));
+      agreed.resolve();
+      await saving;
+      expect(calls).toEqual([]);
+    });
+
+    it("tells a screen already open twice: that they are here, and that the answers are saved", async () => {
+      const agreed = deferred<void>();
+      const calls = serve();
+      const told: [boolean, number][] = [];
+      const stop = onBrought(() => told.push([heldPhotosWait(), calls.length]));
+      const saving = saveHeldAnswers(ALL, agreed.promise);
+      expect(told).toEqual([[true, 0]]);
+      agreed.resolve();
+      await saving;
+      expect(told).toEqual([
+        [true, 0],
+        [true, calls.length],
+      ]);
+      expect(calls.length).toBeGreaterThan(0);
+      stop();
+      await saveHeldAnswers(null);
+      expect(told).toHaveLength(2);
+    });
+
+    it("tells the next person's screen nothing of a save that ends under their session", async () => {
+      const calls = serve();
+      const go = holdTheAnswerTo("GET /onboarding");
+      const saving = saveHeldAnswers(ALL);
+      await waitFor(() => expect(lines(calls)).toEqual(["GET /onboarding"]));
+      await saveSession(sessionOf("b"));
+      const look = jest.fn();
+      const stop = onBrought(look);
+      go();
+      await saving;
+      expect(look).not.toHaveBeenCalled();
+      stop();
+    });
+
+    it("leaves the files of an account that has its photos to onboarding, when that is sending them", async () => {
+      onThePhone();
+      const calls = serve({ photos: true });
+      const go = holdTheAnswerTo("GET /onboarding");
+      const saving = saveHeldAnswers(ALL);
+      await waitFor(() => expect(lines(calls)).toEqual(["GET /onboarding"]));
+      // The first two went up while the status was read: that is why none is missing.
+      expect(takeHeldPhotos()).toEqual(PHOTOS);
+      go();
+      await saving;
+      expect(kept()).toBe(true);
     });
   });
 });

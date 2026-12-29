@@ -6,12 +6,18 @@ import * as SecureStore from "expo-secure-store";
 import { useEffect } from "react";
 import { AppState, BackHandler, Platform, View } from "react-native";
 import { writePreference } from "@/lib/preferences";
-import { clearSession, currentSession, markLoginStarted, saveSession } from "@/lib/session";
+import {
+  clearSession,
+  currentSession,
+  markLoginStarted,
+  saveSession,
+  takeLoginStarted,
+} from "@/lib/session";
 import { a11yProblems, type HostNode, pressables, visit } from "@/test/a11y";
 import { deferred } from "@/test/deferred";
 import { renderWithTheme, underProviders } from "@/test/render";
-import { FakeXhr } from "@/test/xhr";
-import { dropAgreements } from "./agreements";
+import { FakeXhr, partsOf } from "@/test/xhr";
+import { dropAgreements, heldAgreements } from "./agreements";
 import {
   consentHeld,
   dropHeldAnswers,
@@ -21,7 +27,8 @@ import {
   keepPhoto,
   readHeldAnswers,
 } from "./held-answers";
-import { takeHeldPhotos } from "./onboarding/save-held";
+import { OnboardingScreen } from "./onboarding/OnboardingScreen";
+import { saveHeldAnswers, takeHeldPhotos } from "./onboarding/save-held";
 import { SignInScreen } from "./SignInScreen";
 import { useSession } from "./session";
 
@@ -54,6 +61,9 @@ const PRIVACY = String(CONSENT_VERSIONS.privacy);
 const SPECIAL = String(CONSENT_VERSIONS.special_category);
 
 const CODE = "c".repeat(43);
+let logins = 0;
+/** A login this phone started, whose answer is still out: without one a refusal is a link somebody wrote (#899). */
+const aLogin = () => markLoginStarted(String(++logins).padStart(64, "0"));
 const token = (seed: string) => (seed + "x".repeat(43)).slice(0, 43);
 const tokens = {
   sessionId: "6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b",
@@ -425,6 +435,7 @@ beforeEach(async () => {
   router.replace.mockReset();
   router.setParams.mockReset();
   await clearSession();
+  await takeLoginStarted();
   store.delete(AGREED);
   // The questions in the order of their list, and not shuffled: the walk names those it picks.
   await writePreference(
@@ -433,7 +444,7 @@ beforeEach(async () => {
   );
   await dropHeldAnswers();
   files.clear();
-  takeHeldPhotos();
+  await saveHeldAnswers(null);
   FakeXhr.install();
   library.mockReset().mockResolvedValue({ canceled: true, assets: null });
   dropAgreements();
@@ -952,6 +963,8 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     await press("Continue where you left off");
     await press("Agree and continue");
     await heading("Identification");
+    // An earlier login of this phone's still has its answer to come.
+    await aLogin();
     // The button's second read of the answers, as the keychain gave it before the removal, waits its turn.
     const [asked, turn] = [deferred<void>(), deferred<void>()];
     const read = SecureStore.getItemAsync as jest.Mock;
@@ -1547,6 +1560,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
   it("keeps no photo on a phone that opens with nothing held, and leaves one alone as the bank comes back", async () => {
     // Left by an app the system ended between the bank and the upload.
     await twoPhotos();
+    await aLogin();
     const view = await renderWithTheme(<SignInScreen error="auth_cancelled" />);
     await screen.findByText("Nothing was saved.");
     expect(files.size).toBe(2);
@@ -1707,6 +1721,131 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       expect(calls.map((call) => call.line)).toEqual(["POST /auth/exchange"]);
     });
 
+    // The person is signed in from the exchange on, so a swipe back from
+    // "Signing you in…" leads through home to onboarding, before the sign-in
+    // has handed over what the phone held. The photos were deleted there (#898).
+    describe("onboarding opened while the first acceptance is still without an answer", () => {
+      const TAKEN = {
+        status: 201,
+        body: JSON.stringify({
+          id: "0b7c9d1e-2f3a-4b5c-8d6e-7f8091a2b3c5",
+          blurhash: "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
+          width: 1600,
+          height: 1200,
+          state: "pending",
+          rejectionReason: null,
+          appealable: false,
+          position: 0,
+          createdAt: "2026-11-19T10:00:00.000Z",
+          caption: null,
+          hidden: false,
+        }),
+      };
+      const wentUp = () =>
+        FakeXhr.sent.map((request) => [
+          request.headers.authorization,
+          partsOf(request).find((part) => typeof part.uri === "string")?.uri,
+        ]);
+      const photosOf = (answers: Record<string, unknown> | null) =>
+        ((answers?.photos ?? []) as { uri: string }[]).map((photo) => photo.uri);
+
+      it("keeps the person's photos, and sends them to their account once it is in", async () => {
+        const { calls } = serve();
+        const go = holdTheAnswerTo("POST /consents terms");
+        await answeredInThisRun();
+        const photos = photosOf(held());
+        FakeXhr.answers = [TAKEN];
+        const view = await renderWithTheme(<SignInScreen />);
+        await press("Continue where you left off");
+        await toTheBrowser();
+        await view.rerender(underProviders(<SignInScreen code={CODE} />));
+        await waitFor(() => expect(calls.at(-1)?.line).toBe("POST /consents terms"));
+        await view.unmount();
+        await renderWithTheme(<OnboardingScreen />);
+        await waitFor(() => expect(calls.map((call) => call.line)).toContain("GET /onboarding"));
+        await act(async () => new Promise<void>((done) => setImmediate(done)));
+        expect([...files.keys()]).toEqual(photos);
+        expect(FakeXhr.sent).toEqual([]);
+
+        await go();
+        await waitFor(() => expect(FakeXhr.sent).toHaveLength(2));
+        await waitFor(() => expect(files.size).toBe(0));
+        expect(wentUp()).toEqual(photos.map((uri) => [`Bearer ${tokens.accessToken}`, uri]));
+        // The answers went too, and the screen that has gone changes nothing for the one that is up.
+        expect(calls.map((call) => call.line)).toContain("PUT /profile");
+        expect(router.replace).not.toHaveBeenCalledWith("/");
+      });
+
+      it("sends the next person theirs alone, and none of the first's", async () => {
+        const { calls, go } = await signingIn("POST /consents terms");
+        const theFirsts = [...files.keys()];
+        expect(theFirsts).toHaveLength(2);
+        await screen.unmount();
+        // Signed out, and somebody else has come in with two photos of their own.
+        await clearSession();
+        const theirs = await twoPhotos();
+        await saveSession(NEXT);
+        await saveHeldAnswers({ photos: theirs, at: Date.now() });
+        FakeXhr.answers = [TAKEN];
+        await renderWithTheme(<OnboardingScreen />);
+        await go();
+        // Their terms, which the API of this test counts for one account alone.
+        if (screen.queryByRole("heading", { name: TERMS_TITLE })) await press("Agree and continue");
+        await waitFor(() => expect(FakeXhr.sent).toHaveLength(2));
+        await waitFor(() => expect(files.size).toBe(0));
+        expect(wentUp()).toEqual(theirs.map(({ uri }) => [`Bearer ${NEXT.accessToken}`, uri]));
+        expect(calls.filter((call) => call.line === "PUT /profile")).toEqual([]);
+        expect(router.replace).not.toHaveBeenCalledWith("/");
+      });
+    });
+
+    it("keeps photos on their way on a first screen that opens with nothing held, until a sign-out", async () => {
+      const { go } = await signingIn("POST /consents terms");
+      await waitFor(() => expect(store.has(HELD)).toBe(false));
+      await screen.unmount();
+      const first = await renderWithTheme(<SignInScreen />);
+      await screen.findByRole("button", { name: "Get started" });
+      expect(files.size).toBe(2);
+      await first.unmount();
+      await act(() => clearSession());
+      await renderWithTheme(<SignInScreen />);
+      await screen.findByRole("button", { name: "Get started" });
+      expect(files.size).toBe(0);
+      await go();
+    });
+
+    it("removes the photos of a sign-in that ended before the keychain had answered, and leaves the next person's", async () => {
+      serve();
+      await answeredInThisRun();
+      const view = await renderWithTheme(<SignInScreen />);
+      await press("Continue where you left off");
+      await toTheBrowser();
+      // The keychain's own answer, given only once the session is over.
+      const turn = deferred<void>();
+      const get = SecureStore.getItemAsync as jest.Mock;
+      const read = get.getMockImplementation() as (key: string) => Promise<string | null>;
+      let asked = false;
+      get.mockImplementation(async (key: string) => {
+        const then = await read(key);
+        if (key === HELD && !asked) {
+          asked = true;
+          await turn.promise;
+        }
+        return then;
+      });
+      putBack.push(() => get.mockImplementation(read));
+      await view.rerender(underProviders(<SignInScreen code={CODE} />));
+      await waitFor(() => expect(asked).toBe(true));
+      // Somebody opens onboarding meanwhile: whose the photos are is not known yet.
+      expect(files.size).toBe(2);
+      await act(() => clearSession());
+      const theirs = await twoPhotos();
+      expect(files.size).toBe(4);
+      await act(async () => turn.resolve());
+      await waitFor(() => expect(files.size).toBe(2));
+      expect([...files.keys()]).toEqual(theirs.map((photo) => photo.uri));
+    });
+
     it("takes its answers off the phone at once, and none of the next person's", async () => {
       const { go } = await signingIn("POST /consents terms");
       await waitFor(() => expect(store.has(HELD)).toBe(false));
@@ -1826,6 +1965,180 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     );
   });
 
+  // Anybody can write such a link, and a tap on it opened this screen: it took
+  // the answers and the photos of somebody still on the questions (#899).
+  describe("a refusal's link with no bank login of this phone's under way", () => {
+    const NOT_REQUESTED = "This sign-in link was not requested from this phone.";
+    /** What the phone holds for a newcomer: the answers, the photos, and in memory the acceptances. */
+    const all = () => [held(), files.size, heldAgreements()] as const;
+
+    it("A refusal's link nobody here asked for changes nothing", async () => {
+      const first = await renderWithTheme(<SignInScreen />);
+      await walkTheQuestions();
+      await press("Agree and continue");
+      await heading("Identification");
+      const before = all();
+      expect(before).toEqual([
+        expect.objectContaining({ name: "Aino", postalCode: "00530" }),
+        2,
+        expect.objectContaining({ terms: TERMS, privacy: PRIVACY }),
+      ]);
+      await first.unmount();
+      // The link opens a screen of its own (`/auth`).
+      const link = await renderWithTheme(<SignInScreen error="auth_banned" reason="harassment" />);
+      expect(await screen.findByText(NOT_REQUESTED)).toBeTruthy();
+      // Nor is it taken for the word of anybody at Kumpa.
+      expect(screen.queryByText("This person may not use Kumpa.")).toBeNull();
+      expect(screen.queryByText("Why: Harassment.")).toBeNull();
+      expect(all()).toEqual(before);
+      // Its ways on lead to the first screen, which still offers to go on.
+      await press("Try again");
+      expect(
+        await screen.findByRole("button", { name: "Continue where you left off" }),
+      ).toBeTruthy();
+      expect(all()).toEqual(before);
+      // Nor is the consent for the sensitive answers gone: the bank opens with it, and all is saved.
+      await link.unmount();
+      const { order } = serve();
+      const view = await renderWithTheme(<SignInScreen />);
+      await press("Continue where you left off");
+      await heading(TERMS_TITLE);
+      expect(screen.queryByLabelText(CONSENT)).toBeNull();
+      await toTheBrowser();
+      await view.rerender(underProviders(<SignInScreen code={CODE} />));
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      expect(order.slice(-SAVED.length - 1, -1)).toEqual(SAVED);
+    });
+
+    it.each([
+      ["auth_under_18"],
+      ["auth_banned"],
+      ["auth_suspended"],
+      ["auth_cooldown"],
+      ["auth_cancelled"],
+      ["auth_state_mismatch"],
+      ["something_else"],
+    ])("keeps the answers and the photos on the screen that gets one, %s", async (error) => {
+      await answeredInThisRun();
+      const view = await renderWithTheme(<SignInScreen />);
+      await press("Continue where you left off");
+      await heading(TERMS_TITLE);
+      const before = all();
+      await view.rerender(underProviders(<SignInScreen error={error} />));
+      expect(await screen.findByText(NOT_REQUESTED)).toBeTruthy();
+      await act(async () => new Promise<void>((done) => setImmediate(done)));
+      expect(all()).toEqual(before);
+      expect(files.size).toBe(2);
+    });
+
+    it.each([
+      ["Back", "a refusal", { error: "auth_under_18" }],
+      ["Try again", "a refusal", { error: "auth_under_18" }],
+      ["Back", "a code", { code: CODE }],
+      ["Try again", "a code", { code: CODE }],
+    ])(
+      "leads from it by %s to the first screen, whoever's the answers of an older login are: %s's link",
+      async (way, _what, link) => {
+        // Tied to a login cancelled some days ago, perhaps another person's.
+        store.set(HELD, JSON.stringify({ ...WALKED, at: Date.now(), attempt: "a".repeat(43) }));
+        const before = store.get(HELD);
+        await renderWithTheme(<SignInScreen {...link} />);
+        expect(await screen.findByText(NOT_REQUESTED)).toBeTruthy();
+        await press(way);
+        expect(
+          await screen.findByRole("button", { name: "Continue where you left off" }),
+        ).toBeTruthy();
+        expect(screen.getByRole("button", { name: "I already have an account" })).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Start over" })).toBeTruthy();
+        expect(store.get(HELD)).toBe(before);
+      },
+    );
+
+    it("opens the bank from it on a phone that holds nothing and has recorded the terms", async () => {
+      await writePreference("agreedVersions", JSON.stringify({ terms: TERMS, privacy: PRIVACY }));
+      await renderWithTheme(<SignInScreen error="auth_cancelled" />);
+      expect(await screen.findByText(NOT_REQUESTED)).toBeTruthy();
+      await press("Try again");
+      await waitFor(() => expect(sheet).toHaveBeenCalledTimes(1));
+    });
+
+    it("keeps them when the login it could have answered was started more than ten minutes ago", async () => {
+      await answeredInThisRun();
+      await markLoginStarted("e".repeat(64), Date.now() - 11 * 60 * 1000);
+      await renderWithTheme(<SignInScreen error="auth_under_18" />);
+      expect(await screen.findByText(NOT_REQUESTED)).toBeTruthy();
+      expect(held()).toMatchObject({ name: "Aino" });
+      expect(files.size).toBe(2);
+    });
+
+    it("does not tell somebody who was longer at the bank than a login lives that they never asked", async () => {
+      await answeredInThisRun();
+      const before = all();
+      await markLoginStarted("e".repeat(64), Date.now() - 11 * 60 * 1000);
+      await renderWithTheme(<SignInScreen error="auth_state_mismatch" />);
+      // The title alone, as for any attempt that ran out (#581), and nothing ended.
+      expect(await screen.findByText("Couldn’t sign in")).toBeTruthy();
+      expect(screen.queryByText(NOT_REQUESTED)).toBeNull();
+      expect(all()).toEqual(before);
+      await press("Try again");
+      expect(
+        await screen.findByRole("button", { name: "Continue where you left off" }),
+      ).toBeTruthy();
+    });
+
+    it("ends nothing of a sign-in whose code is with the API, which saves what it brought", async () => {
+      const answer = deferred<Response>();
+      const { order } = serve({ exchange: () => answer.promise });
+      const view = await renderWithTheme(<SignInScreen />);
+      await walkTheQuestions();
+      await toTheBrowser();
+      await view.rerender(underProviders(<SignInScreen code={CODE} />));
+      await waitFor(() => expect(order).toEqual(["POST /auth/exchange"]));
+      await view.rerender(underProviders(<SignInScreen error="auth_under_18" />));
+      expect(await screen.findByText(NOT_REQUESTED)).toBeTruthy();
+      await act(async () => answer.resolve(json(tokens)));
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      expect(order).toEqual([
+        "POST /auth/exchange",
+        "POST /consents terms",
+        "POST /consents privacy",
+        ...SAVED,
+        "replace /",
+      ]);
+      expect(takeHeldPhotos()).toHaveLength(2);
+      expect(files.size).toBe(2);
+    });
+  });
+
+  it("signs in with the login's own code after a refusal somebody wrote came first", async () => {
+    // While the bank is open a link of a refusal cannot be told from the login's own answer.
+    await writePreference("agreedVersions", JSON.stringify({ terms: TERMS, privacy: PRIVACY }));
+    const { order } = serve();
+    const view = await renderWithTheme(<SignInScreen />);
+    await press("I already have an account");
+    await press("Sign in with your bank");
+    await waitFor(() => expect(sheet).toHaveBeenCalledTimes(1));
+    await view.rerender(underProviders(<SignInScreen error="auth_cancelled" />));
+    expect(await screen.findByText("Nothing was saved.")).toBeTruthy();
+    await view.rerender(underProviders(<SignInScreen code={CODE} />));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    expect(order).toEqual(["POST /auth/exchange", "replace /"]);
+  });
+
+  it("still ends what is held at a refusal that lasts after another refusal came first", async () => {
+    // The first may be an older attempt's, or a link somebody wrote while the bank was open.
+    const view = await renderWithTheme(<SignInScreen />);
+    await walkTheQuestions();
+    await toTheBrowser();
+    await view.rerender(underProviders(<SignInScreen error="auth_cancelled" />));
+    expect(await screen.findByText("Nothing was saved.")).toBeTruthy();
+    expect(store.has(HELD)).toBe(true);
+    await view.rerender(underProviders(<SignInScreen error="auth_under_18" />));
+    expect(await screen.findByText(/Kumpa is for adults/)).toBeTruthy();
+    await waitFor(() => expect(store.has(HELD)).toBe(false));
+    expect(files.size).toBe(0);
+  });
+
   it("removes the held answers at a refusal that lasts on the screen that opened the bank", async () => {
     const view = await renderWithTheme(<SignInScreen />);
     await walkTheQuestions();
@@ -1872,6 +2185,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       }, [status, signOut]);
       return status === "signed-out" ? <SignInScreen error="auth_cancelled" /> : null;
     }
+    await aLogin();
     await renderWithTheme(<AfterTheLock />);
     expect(await screen.findByText("Nothing was saved.")).toBeTruthy();
     await press("Try again");
@@ -1926,9 +2240,17 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     await toTheBrowser();
     await view.rerender(underProviders(<SignInScreen code={CODE} />));
     await waitFor(() => expect(order).toEqual(["POST /auth/exchange"]));
-    // Another link takes the screen, and with it the consent is free for the next try, which starts.
+    // Another link takes the screen, and its way on leads to the first one (#899). The consent is
+    // still with the attempt under way, so before the next one starts it is asked anew.
     await view.rerender(underProviders(<SignInScreen error="auth_cancelled" />));
     await press("Try again");
+    await press("Continue where you left off");
+    await heading(TERMS_TITLE);
+    await press("Agree and continue");
+    await press("Sign in with your bank");
+    await heading(TERMS_TITLE);
+    expect(consentOn()).toBe(false);
+    await fireEvent.press(consent());
     await toTheBrowser();
     await act(async () =>
       late.resolve(json({ error: { code: "auth_code_used", message: "x", requestId: "r" } }, 401)),

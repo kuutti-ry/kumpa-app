@@ -12,21 +12,56 @@ import { forgetPhotos, type HeldAnswers, type HeldPhoto } from "../held-answers"
 import { fetchOnboarding, giveConsent } from "./client";
 
 /**
- * What a sign-in brought from the phone, in memory for onboarding, and whose
+ * What a sign-in brings from the phone, in memory for onboarding, and whose
  * session brought it: the answers that could not be saved yet (the terms did
- * not land, or the account could not be read), the photos for onboarding to
- * upload, and that it brought any. They are one person's, and nothing of them
+ * not land, or the account could not be read), the photos until onboarding has
+ * them up, and that it brought any. They are one person's, and nothing of them
  * is given to another session (#880).
  */
 let brought: {
   owner: number;
   waiting: HeldAnswers | null;
   photos: HeldPhoto[];
+  /** Onboarding has the photos and is sending them. */
+  taken: boolean;
   arrived: boolean;
 } | null = null;
 
 /** That, while the session that brought it is the current one. */
 const own = () => (brought !== null && isCurrentSession(brought.owner) ? brought : null);
+
+/** The sign-in under way that has not handed over yet what the phone holds: it may bring photos. */
+let coming: object | null = null;
+
+const watching = new Set<() => void>();
+const tell = () => {
+  for (const look of watching) look();
+};
+
+/**
+ * Calls `look` when a sign-in hands over what it brought, and again once it has
+ * saved what it could: the person can swipe back while "Signing you in…"
+ * stands, and an onboarding opened then has looked too early (#898).
+ */
+export function onBrought(look: () => void): () => void {
+  watching.add(look);
+  return () => void watching.delete(look);
+}
+
+/**
+ * A sign-in is about to ask for its session: from here until it has handed over
+ * what the phone holds, photos may be on their way, and the clean-up leaves the
+ * files alone (#898). Called before its first request, since the session is
+ * there before the phone has said what it holds. Gives back the call that ends
+ * this for a sign-in that brings nothing; one that came later is left as it is.
+ */
+export function expectHeldAnswers(): () => void {
+  const mine = {};
+  coming = mine;
+  return () => {
+    if (coming === mine) coming = null;
+  };
+}
 
 /**
  * Whether the sign-in that just ended brought answers from the phone, once:
@@ -40,17 +75,53 @@ export function takeArrival(): boolean {
   return was;
 }
 
+/** Whether photos picked before the bank wait for onboarding to take them. */
+export function heldPhotosWait(): boolean {
+  const mine = own();
+  return mine !== null && !mine.taken && mine.photos.length > 0;
+}
+
 /**
- * The photos the person picked before the bank, once: onboarding uploads them
- * through the API (rule 4). They are in memory from the exchange on, so an
- * app closed before they are up asks for photos again.
+ * The photos the person picked before the bank, once, as they go up: onboarding
+ * uploads them through the API (rule 4). They are in memory from the exchange
+ * on, so an app closed before they are up asks for photos again. Their files
+ * stay until `forgetHeldPhotos`.
  */
 export function takeHeldPhotos(): HeldPhoto[] {
   const mine = own();
-  if (mine === null) return [];
-  const taken = mine.photos;
-  mine.photos = [];
-  return taken;
+  if (mine === null || mine.taken) return [];
+  mine.taken = true;
+  return mine.photos;
+}
+
+/**
+ * Photos the API did not take, from an onboarding that is closed: the next one
+ * sends them again, or one open already (#898). `owner` is the session they
+ * were sent in: a screen can close late, once somebody else is signed in, and
+ * one person's photos are never put among another's (#880).
+ */
+export function returnHeldPhotos(owner: number, photos: HeldPhoto[]): void {
+  const mine = own();
+  if (mine === null || mine.owner !== owner || photos.length === 0) return;
+  mine.photos = photos;
+  mine.taken = false;
+  tell();
+}
+
+/** The photos are up, given up on or not needed: their files go. */
+export function forgetHeldPhotos(): void {
+  const mine = own();
+  if (mine !== null) mine.photos = [];
+  forgetPhotos();
+}
+
+/**
+ * The clean-up as a screen opens: files left by an app the system ended on its
+ * way from the bank go. Not while a sign-in may still bring photos, nor before
+ * those it brought are up (#898).
+ */
+export function forgetStrayPhotos(): void {
+  if (coming === null && (own()?.photos.length ?? 0) === 0) forgetPhotos();
 }
 
 /** The changes without the words a person typed, the name apart: what the plain-text rule reads. */
@@ -78,16 +149,28 @@ const withoutWords = ({ bio: _b, prompts: _q, ...rest }: ProfileChanges) => ({
  * photos wait in memory for onboarding to upload. Never throws: the sign-in
  * is done whatever this finds. The answers are one person's: once the session
  * this began in is over, nothing more of them is sent, and what was saved or
- * waits in memory is given to nobody else (#880).
+ * waits in memory is given to nobody else (#880). `agreed` is the acceptances
+ * on their way to the account: the answers are handed over at once and saved
+ * after them, so that an onboarding opened meanwhile finds them (#898).
  */
-export async function saveHeldAnswers(held: HeldAnswers | null): Promise<void> {
+export async function saveHeldAnswers(
+  held: HeldAnswers | null,
+  agreed?: Promise<void>,
+): Promise<void> {
+  const owner = sessionGeneration();
   brought = {
-    owner: sessionGeneration(),
+    owner,
     waiting: held,
     photos: held?.photos ?? [],
+    taken: false,
     arrived: held !== null,
   };
+  coming = null;
+  tell();
+  if (agreed) await agreed;
+  if (!isCurrentSession(owner)) return;
   await saveWaitingAnswers();
+  if (isCurrentSession(owner)) tell();
 }
 
 /** Whether answers from the phone still wait for a save: the terms were not in, or the status could not be read. */
@@ -141,12 +224,10 @@ export async function saveWaitingAnswers(): Promise<void> {
   const missing = new Set(status.missing);
   // An account that has its photos takes none, as with every other answer,
   // and onboarding, which uploads them, may never open for it: they go here,
-  // unless the session ended while the account was read: the files may be the
-  // next person's by now.
-  if (!missing.has("photos") && mine.photos.length > 0 && isCurrentSession(owner)) {
-    mine.photos = [];
-    forgetPhotos();
-  }
+  // unless onboarding has them, whose own first ones may be why none is missing,
+  // or the session ended while the account was read: the files may be the next
+  // person's by now.
+  if (!missing.has("photos") && heldPhotosWait() && isCurrentSession(owner)) forgetHeldPhotos();
   const freshGender = status.gender === null && held.gender !== undefined;
   if (freshGender && held.gender) {
     const gender = held.gender;
