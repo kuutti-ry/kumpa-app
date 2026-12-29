@@ -406,7 +406,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST https://api.staging.kumpa.fi/re
 
 `403` with a password held, `404` with none. The lock itself is the other check: on a build that names the test environment, the password of that store's notes turns the phone (`docs/runbooks/store-review.md`).
 
-**What breaks meanwhile:** nothing for members. A reviewer who holds only the old value is refused once it is dropped, which is why the forms change first.
+**What breaks meanwhile:** nothing for members. A reviewer who reads the old value in the form is refused from the restart until the form has the new one, which is why this waits until that store reviews nothing.
 
 **If it leaked:** anybody with the released app can turn their own phone to the test environment and meet invented people, as anybody with a staging build can. Replace it by the steps above. To close the way in at once, delete the parameter and redeploy: the route answers 404 and the phone says that the test environment cannot be opened now.
 
