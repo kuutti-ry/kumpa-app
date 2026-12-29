@@ -24,8 +24,8 @@ locals {
   staging_topics     = "arn:aws:sns:*:${local.account_id}:${local.staging}-alerts*"
   staging_ec2        = "arn:aws:ec2:${var.region}:${local.account_id}"
 
-  # Every host of staging in both zones, and the validation records under them.
-  staging_hosts = [for z in [aws_route53_zone.main, aws_route53_zone.kumpa] : "*.staging.${z.name}"]
+  # Every host of staging, and the validation records under them.
+  staging_hosts = ["*.staging.${aws_route53_zone.kumpa.name}"]
 
   # What carries neither a name in its ARN nor a tag, by id. One that staging
   # replaces gets a new id, which is a red `apply staging` until it is here.
@@ -344,7 +344,7 @@ data "aws_iam_policy_document" "ci_apply_staging_write" {
   statement {
     sid       = "OwnRecords"
     actions   = ["route53:ChangeResourceRecordSets"]
-    resources = [aws_route53_zone.main.arn, aws_route53_zone.kumpa.arn]
+    resources = [aws_route53_zone.kumpa.arn]
 
     condition {
       test     = "ForAllValues:StringLike"
@@ -471,15 +471,15 @@ data "aws_iam_policy_document" "boundary_staging" {
   statement {
     sid     = "MailAsNoreply"
     actions = ["ses:SendEmail"]
-    resources = concat(
-      [for z in [aws_route53_zone.main, aws_route53_zone.kumpa] : "arn:aws:ses:${var.region}:${local.account_id}:identity/${z.name}"],
-      [aws_sesv2_configuration_set.mail["staging"].arn],
-    )
+    resources = [
+      "arn:aws:ses:${var.region}:${local.account_id}:identity/${aws_route53_zone.kumpa.name}",
+      aws_sesv2_configuration_set.mail["staging"].arn,
+    ]
 
     condition {
       test     = "StringEquals"
       variable = "ses:FromAddress"
-      values   = [for z in [aws_route53_zone.main, aws_route53_zone.kumpa] : "noreply@${z.name}"]
+      values   = ["noreply@${aws_route53_zone.kumpa.name}"]
     }
   }
 
@@ -507,7 +507,7 @@ data "aws_iam_policy_document" "boundary_staging" {
     }
   }
 
-  # What takes no resource: the checks of photos and of voice answers, and the Session Manager agent.
+  # What takes no resource: the photo checks, and the Session Manager agent.
   statement {
     sid = "DetectAndAgent"
     actions = [
@@ -538,7 +538,6 @@ data "aws_iam_policy_document" "boundary_staging" {
       "ec2messages:GetEndpoint",
       "ec2messages:GetMessages",
       "ec2messages:SendReply",
-      "transcribe:StartStreamTranscription",
     ]
     resources = ["*"]
   }

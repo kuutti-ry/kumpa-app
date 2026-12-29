@@ -33,9 +33,9 @@ resource "aws_organizations_organization" "this" {
 
 # AWS may use what its AI services are sent to improve them unless the
 # organisation opts out (ADR-006 §1): Rekognition is sent every photo's card and
-# every photo of a conversation, Transcribe every voice answer (ADR-086 §3). One
-# policy for every service it covers, now and later, at the root, so it holds for
-# every account, this management account included (#691).
+# every photo of a conversation. One policy for every service it covers, now and
+# later, at the root, so it holds for every account, this management account
+# included (#691).
 resource "aws_organizations_policy" "ai_services_opt_out" {
   name        = "${var.project}-ai-services-opt-out"
   description = "No AI service the opt-out covers may use this organisation's content to improve itself (ADR-006, #691)"

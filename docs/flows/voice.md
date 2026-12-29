@@ -67,7 +67,7 @@ flowchart TB
 
 1. In onboarding the page comes after the questions answered in writing ([Onboarding](onboarding.md), step 33), for whoever took the offer to tell more, with "Ask me later" at the top. On the profile it is the row "Voice answer" under "Questions", which says the question answered, or "Not recorded"; its page says whether the recording is in review, on the card or not accepted.
 2. "Let them hear you": "Pick a question and record up to 30 seconds." Seven questions, each a row with a circle, since one is answered; "Show other questions" brings seven others in their place, in an order this phone draws once and keeps. The first seven are the designers'. A question answered in writing is not among them. Under them the recorder: a round button, the time and what to do next.
-3. The person picks one. Until then the recorder says "Pick a question first" and does nothing. Picking another later keeps a recording already made.
+3. The person picks one, and the page moves so that the recorder is in view. Until then the recorder says "Pick a question first" and does nothing. Picking another later keeps a recording already made.
 4. The person taps the button, and taps it again to stop.
 5. The first time, the phone asks for the microphone; the app never asks before this press. No: 6. Yes: 7.
 6. "Kumpa can’t use the microphone. Allow it in the phone’s settings and try again.", with a button that opens the settings. A microphone another app holds says so too, and the press can be made again.
