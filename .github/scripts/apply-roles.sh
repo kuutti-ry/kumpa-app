@@ -119,6 +119,7 @@ ci-apply-staging|refuse|route53:ChangeResourceRecordSets|$zone|$names=api.kumpa.
 ci-apply-staging|refuse|route53:ChangeResourceRecordSets|$zone|$names=api.staging.kumpa.fi,api.kumpa.fi
 ci-apply-staging|refuse|route53:ChangeResourceRecordSets|$zone|$names=kumpa.fi,_acme-challenge.api.kumpa.fi
 ci-apply-staging|refuse|route53:ChangeResourceRecordSets|$old_zone|$names=api.staging.kuutti.app,
+ci-apply-staging|refuse|route53:ChangeResourceRecordSets|$old_zone|$names=kuutti.app,_dmarc.kuutti.app
 ci-apply-staging|refuse|route53:DeleteHostedZone route53:ChangeTagsForResource|$zone|
 ci-apply-staging|refuse|route53:DeleteHostedZone route53:ChangeTagsForResource|$old_zone|
 ci-apply-staging|refuse|acm:DeleteCertificate acm:AddTagsToCertificate acm:ExportCertificate|arn:aws:acm:$global:certificate/0|$prod

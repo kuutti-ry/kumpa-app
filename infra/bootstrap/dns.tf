@@ -171,9 +171,9 @@ resource "aws_route53_record" "github_org_verification" {
 # distributions', and Let's Encrypt, since the boxes serve api, dokploy and
 # origin.api under kumpa.fi with a certificate for each (#703, ADR-072).
 #
-# SES sends as kumpa.fi too, through an identity of its own (mail.tf): its
+# SES sends as kumpa.fi too, through its identity (mail.tf): its
 # Easy DKIM signs as d=kumpa.fi, which aligns under adkim=s, and its envelope,
-# mail.kumpa.fi, has its own SPF, as kuutti.app's does.
+# mail.kumpa.fi, has its own SPF.
 # ---------------------------------------------------------------------------
 
 import {
