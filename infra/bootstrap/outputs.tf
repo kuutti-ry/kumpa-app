@@ -66,6 +66,6 @@ output "kunpa_name_servers" {
 }
 
 output "ses_identity_arn" {
-  description = "The SES identity of the project domain (#385, ADR-043 §5). Each environment's instance role may send through it from noreply@ alone (modules/compute, SesSendAsNoreply)."
-  value       = aws_sesv2_email_identity.main.arn
+  description = "The SES identity Kumpa's mail leaves through, kumpa.fi (#385, ADR-043 §5, ADR-072 §7). Each environment's instance role may send through it from noreply@ alone (modules/compute, SesSendAsNoreply)."
+  value       = aws_sesv2_email_identity.kumpa.arn
 }

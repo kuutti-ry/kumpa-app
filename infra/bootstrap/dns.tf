@@ -27,21 +27,16 @@ resource "aws_route53_zone" "main" {
 }
 
 # ---------------------------------------------------------------------------
-# Domain-wide policy records. Two services send as kuutti.app, and one of them
-# receives (#450, ADR-043 §5):
+# Domain-wide policy records. One service sends and receives as kuutti.app
+# (#450, ADR-043 §5); SES did until its identity retired (ADR-072 §8):
 # - Google Workspace holds the association's mailbox, admin@kuutti.app, which
 #   every alarm mails (ALERT_EMAIL). It receives through the root's MX. It
 #   sends with the sender's own address in the envelope, so the root's SPF
 #   names Google, and it signs as d=kuutti.app with the key at
 #   google._domainkey.
-# - SES sent Kuutti's own mail as noreply@kuutti.app until 24/12/2026, and
-#   the identity stays until the name retires (mail.tf, #385, ADR-072). Its
-#   envelope sender is mail.kuutti.app, whose own SPF names SES, so the root's
-#   SPF need not, and Easy DKIM signs as d=kuutti.app.
-# The reject DMARC holds for both: each signature aligns under adkim=s, and
-# Google's envelope also aligns under aspf=s, while SES's, checked for
-# mail.kuutti.app, does not and need not. Mail that neither signed fails
-# DMARC, and receivers that honour it reject it, which is what stops the
+# The reject DMARC holds for it: the signature aligns under adkim=s, and the
+# envelope under aspf=s. Mail that Google did not sign fails DMARC, and
+# receivers that honour it reject it, which is what stops the
 # domain being spoofed. The one exception is mail that leaves Google's servers
 # with a kuutti.app envelope: it passes on SPF alone, so that part rests on
 # Google refusing such an envelope to its other customers. The SPF ends in ~all, Google's advice, rather than
@@ -54,9 +49,9 @@ resource "aws_route53_zone" "main" {
 # an import block. In Route 53 a name has one TXT set, so Google's
 # verification shares the root's with the SPF.
 #
-# CAA limits who may issue certificates for the domain to the two issuers in
-# use: ACM (Amplify Hosting, later CloudFront) and Let's Encrypt (Traefik on
-# the boxes). An issuer that refuses a request against it may report it to
+# CAA limits who may issue certificates for the domain to the one issuer in
+# use, ACM, for Amplify Hosting: no box serves a name here any more, so Let's
+# Encrypt left the list (ADR-072 §8). An issuer that refuses a request against it may report it to
 # the mailbox (iodef). No issuewild, so issue governs wildcards too (RFC
 # 8659): Amplify's ACM certificate for *.kuutti.app renews under the
 # amazon.com entries; an issuewild here would have to admit ACM as well.
@@ -72,7 +67,6 @@ resource "aws_route53_record" "caa" {
     "0 issue \"amazontrust.com\"",
     "0 issue \"awstrust.com\"",
     "0 issue \"amazonaws.com\"",
-    "0 issue \"letsencrypt.org\"",
     "0 iodef \"mailto:admin@${var.domain}\"",
   ]
 }
@@ -173,10 +167,9 @@ resource "aws_route53_record" "github_org_verification" {
 # anyone send as it with only a soft fail. Google's envelope carries the
 # sender's own address, so its mail aligns under aspf=s, and its signature
 # as d=kumpa.fi aligns under adkim=s, which carries a forwarded message that
-# breaks SPF. The CAA names the issuers kuutti.app's does: ACM for Amplify's
-# certificate and the distributions', and Let's Encrypt since the boxes serve
-# api, dokploy and origin.api under kumpa.fi as well, with a certificate from
-# Traefik for each (#703, ADR-072).
+# breaks SPF. The CAA names ACM, for Amplify's certificate and the
+# distributions', and Let's Encrypt, since the boxes serve api, dokploy and
+# origin.api under kumpa.fi with a certificate for each (#703, ADR-072).
 #
 # SES sends as kumpa.fi too, through an identity of its own (mail.tf): its
 # Easy DKIM signs as d=kumpa.fi, which aligns under adkim=s, and its envelope,

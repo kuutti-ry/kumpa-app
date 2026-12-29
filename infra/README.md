@@ -449,8 +449,8 @@ A later migration that touches `audit_log` or one of its two functions would fai
 
 Kumpa sends through SES in eu-central-1 as `Kumpa <noreply@kumpa.fi>` (ADR-072 §7). The address is an alias at the association's Google Workspace, so a reply reaches a person. See ADR-043 and ADR-084 for who gets which message (#385, #196).
 
-- **Domains.** `bootstrap/mail.tf` declares the identities `kumpa.fi` and `kuutti.app`. SES holds the 2048-bit Easy DKIM keys. Each zone has three DKIM CNAMEs, its own `mail.<domain>` MAIL FROM with MX to `feedback-smtp.eu-central-1.amazonses.com` and SPF `v=spf1 include:amazonses.com -all`. SES refuses to send if the MX fails. DKIM aligns with the From domain under the strict DMARC policy in `bootstrap/dns.tf`. Google Workspace keeps the root MX and SPF. Nothing may send through the identity `kuutti.app` any more (ADR-072 §8): it and its records go with a bootstrap apply of their own.
-- **Permissions.** `modules/compute` grants `ses:SendEmail` on these domains and the environment's configuration set. `SesSendAsNoreply` limits `ses:FromAddress` to `noreply@kumpa.fi`. On staging every recipient must also match `MAIL_TESTERS` (ADR-043 §6). Both environments share the account and its suppression list. AWS granted production access on 2026-12-24 at 50,000 messages a day and 14 a second.
+- **Domains.** `bootstrap/mail.tf` declares the identity `kumpa.fi`. SES holds the 2048-bit Easy DKIM keys. The zone has three DKIM CNAMEs, the MAIL FROM `mail.kumpa.fi` with MX to `feedback-smtp.eu-central-1.amazonses.com` and SPF `v=spf1 include:amazonses.com -all`. SES refuses to send if the MX fails. DKIM aligns with the From domain under the strict DMARC policy in `bootstrap/dns.tf`. Google Workspace keeps the root MX and SPF. The identity `kuutti.app` went with its records after the retirement (ADR-072 §8).
+- **Permissions.** `modules/compute` grants `ses:SendEmail` on this domain and the environment's configuration set. `SesSendAsNoreply` limits `ses:FromAddress` to `noreply@kumpa.fi`. On staging every recipient must also match `MAIL_TESTERS` (ADR-043 §6). Both environments share the account and its suppression list. AWS granted production access on 2026-12-24 at 50,000 messages a day and 14 a second.
 - **Feedback.** `bootstrap/mail-feedback.tf` creates a configuration set, an EventBridge rule and an encrypted SQS queue named `kuutti-<env>-mail` for each of `staging` and `prod`. The [SES destination](https://docs.aws.amazon.com/ses/latest/dg/event-publishing-add-event-destination-eventbridge.html) publishes bounces and complaints to the shared default bus. Its events can contain addresses and headers, including unsubscribe secrets. Keep its rules and targets in the bootstrap, beyond staging's apply role. Never archive or log these events.
 - **Parameters.** Under `/kuutti/<env>/`, the environment writes `mail=ses` and the bootstrap writes `mail-feedback-queue-url` after the target is ready. The API reads them at boot as `MAIL` and `MAIL_FEEDBACK_QUEUE_URL`. A deployed API missing either sends nothing. A code request then answers 503 `mail_unavailable`.
 
@@ -463,13 +463,11 @@ Kumpa sends through SES in eu-central-1 as `Kumpa <noreply@kumpa.fi>` (ADR-072 �
    tofu apply
    ```
 
-2. Check both identities. Each must return `True SUCCESS SUCCESS`.
+2. Check the identity. It must return `True SUCCESS SUCCESS`.
 
    ```sh
-   for domain in kumpa.fi kuutti.app; do
-     aws sesv2 get-email-identity --email-identity "$domain" \
-       --query '[VerifiedForSendingStatus, DkimAttributes.Status, MailFromAttributes.MailFromDomainStatus]' --output text
-   done
+   aws sesv2 get-email-identity --email-identity kumpa.fi \
+     --query '[VerifiedForSendingStatus, DkimAttributes.Status, MailFromAttributes.MailFromDomainStatus]' --output text
    ```
 
 3. Apply the environment's instance permissions and alarms before relying on mail there. Staging applies on merge. Production needs its infrastructure apply before deploying this API, including when using the deploy button. The Infra OIDC check simulates the live permissions and will fail until the bootstrap and staging's role have both changed. Run it again after both applies. Restart an API that booted before its queue parameter existed.
@@ -725,7 +723,8 @@ Production switched on 2026-12-24 (#823) and staging on 2026-12-28. Mail in both
    done
    ```
 
-7. **Telia** takes the two old callbacks off its clients (`docs/vendors/telia.md`); then one sign-in in each environment.
+7. **Telia** takes the two old callbacks off its clients (`docs/vendors/telia.md`); then one sign-in in each environment. Done on 2026-12-29, staging's sign-in with it.
+8. **The bootstrap** gives up the old sender's identity and staging's rights under the old name, by hand (`infra/bootstrap`), before the merge of the change that takes them out: the Infra OIDC check asks the live roles.
 
 **The way back** is the change reverted, with its `moved` blocks turned round, from the new address to the old. A plain revert drops them, and the plan then deletes the live `kumpa.fi` records and makes them again in no order. A plan that destroys an A or AAAA record under `kumpa.fi` is a stop. The names, their certificates and records are made again in some fifteen minutes, and on staging the distribution's old origin comes first, as in step 1. The bank's return stays on `kumpa.fi` throughout.
 

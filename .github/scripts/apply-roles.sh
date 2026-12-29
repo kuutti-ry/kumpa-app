@@ -46,7 +46,8 @@ ec2=arn:aws:ec2:$here
 cf=arn:aws:cloudfront::$account
 role=arn:aws:iam::$account:role/kuutti/kuutti
 policy=arn:aws:iam::$account:policy/kuutti/kuutti
-zone=arn:aws:route53:::hostedzone/Z004088624ZDOS9GD322O
+zone=arn:aws:route53:::hostedzone/Z009772612PD4XK4EUJKZ # kumpa.fi, every host's
+old_zone=arn:aws:route53:::hostedzone/Z004088624ZDOS9GD322O # kuutti.app: the website and the Workspace
 names=route53:ChangeResourceRecordSetsNormalizedRecordNames
 staging=aws:ResourceTag/Environment=staging
 prod=aws:ResourceTag/Environment=prod
@@ -74,7 +75,7 @@ ci-apply-staging|allow|cloudfront:UpdateResponseHeadersPolicy|$cf:response-heade
 ci-apply-staging|allow|cloudfront:UpdateCachePolicy|$cf:cache-policy/bd5ed15f-2820-4d56-b412-880cdd5a9173|
 ci-apply-staging|allow|cloudfront:UpdateOriginRequestPolicy|$cf:origin-request-policy/2c0e0ca6-1333-4dac-a0dc-5fb81fdf5488|
 ci-apply-staging|allow|route53:UpdateHealthCheck route53:ChangeTagsForResource|arn:aws:route53:::healthcheck/b07485ec-37f1-4dbe-9637-40709a71d054|
-ci-apply-staging|allow|route53:ChangeResourceRecordSets|$zone|$names=api.staging.kuutti.app,_0.admin.staging.kuutti.app
+ci-apply-staging|allow|route53:ChangeResourceRecordSets|$zone|$names=api.staging.kumpa.fi,_0.admin.staging.kumpa.fi
 ci-apply-staging|allow|ec2:AuthorizeSecurityGroupIngress ec2:AuthorizeSecurityGroupEgress ec2:RevokeSecurityGroupIngress ec2:RevokeSecurityGroupEgress ec2:ModifySecurityGroupRules|$ec2:security-group/sg-0|$staging
 ci-apply-staging|allow|ec2:AuthorizeSecurityGroupIngress ec2:AuthorizeSecurityGroupEgress|$ec2:security-group-rule/sgr-0|
 ci-apply-staging|allow|ec2:CreateSubnet ec2:ModifyVpcAttribute|$ec2:vpc/vpc-0|$staging
@@ -114,10 +115,12 @@ ci-apply-staging|refuse|cloudfront:UpdateResponseHeadersPolicy|$cf:response-head
 ci-apply-staging|refuse|cloudfront:UpdateCachePolicy|$cf:cache-policy/0|
 ci-apply-staging|refuse|cloudfront:UpdateOriginRequestPolicy|$cf:origin-request-policy/0|
 ci-apply-staging|refuse|route53:UpdateHealthCheck route53:ChangeTagsForResource|arn:aws:route53:::healthcheck/b071668c-99e7-4c73-9e7c-8d18c0eaead4|
-ci-apply-staging|refuse|route53:ChangeResourceRecordSets|$zone|$names=api.kuutti.app,
-ci-apply-staging|refuse|route53:ChangeResourceRecordSets|$zone|$names=api.staging.kuutti.app,api.kumpa.fi
-ci-apply-staging|refuse|route53:ChangeResourceRecordSets|$zone|$names=kuutti.app,_acme-challenge.api.kuutti.app
+ci-apply-staging|refuse|route53:ChangeResourceRecordSets|$zone|$names=api.kumpa.fi,
+ci-apply-staging|refuse|route53:ChangeResourceRecordSets|$zone|$names=api.staging.kumpa.fi,api.kumpa.fi
+ci-apply-staging|refuse|route53:ChangeResourceRecordSets|$zone|$names=kumpa.fi,_acme-challenge.api.kumpa.fi
+ci-apply-staging|refuse|route53:ChangeResourceRecordSets|$old_zone|$names=api.staging.kuutti.app,
 ci-apply-staging|refuse|route53:DeleteHostedZone route53:ChangeTagsForResource|$zone|
+ci-apply-staging|refuse|route53:DeleteHostedZone route53:ChangeTagsForResource|$old_zone|
 ci-apply-staging|refuse|acm:DeleteCertificate acm:AddTagsToCertificate acm:ExportCertificate|arn:aws:acm:$global:certificate/0|$prod
 ci-apply-staging|refuse|ec2:AuthorizeSecurityGroupIngress ec2:AuthorizeSecurityGroupEgress ec2:RevokeSecurityGroupIngress ec2:RevokeSecurityGroupEgress ec2:ModifySecurityGroupRules ec2:DeleteSecurityGroup|$ec2:security-group/sg-0|$prod
 ci-apply-staging|refuse|ec2:CreateSubnet ec2:ModifyVpcAttribute|$ec2:vpc/vpc-0|$prod
@@ -213,6 +216,7 @@ boundary-staging|refuse|logs:PutLogEvents logs:CreateLogStream|$logs/prod/api:lo
 boundary-staging|refuse|logs:GetLogEvents logs:FilterLogEvents logs:PutMetricFilter|$logs/prod/api:*|
 boundary-staging|refuse|cloudwatch:PutMetricData|*|cloudwatch:namespace=Kuutti/prod/box
 boundary-staging|refuse|ses:SendEmail|arn:aws:ses:$here:identity/kumpa.fi|ses:FromAddress=hello@kumpa.fi
+boundary-staging|refuse|ses:SendEmail|arn:aws:ses:$here:identity/kuutti.app|ses:FromAddress=noreply@kuutti.app
 boundary-staging|refuse|ses:SendEmail|$config-prod-mail|ses:FromAddress=noreply@kumpa.fi ses:Recipients=nobody@kuutti.app,
 boundary-staging|refuse|sqs:ReceiveMessage sqs:DeleteMessage sqs:SendMessage|$queue-prod-mail|
 boundary-staging|refuse|sqs:SendMessage sqs:SetQueueAttributes|$queue-staging-mail|
