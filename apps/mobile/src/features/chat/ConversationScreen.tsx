@@ -4,6 +4,7 @@ import {
   type ConversationContacts,
   type ConversationDetail,
   type LikedPart,
+  type LikedVoice,
   MESSAGES_PAGE_DEFAULT,
   messageLength,
 } from "@kuutti/schema";
@@ -722,13 +723,15 @@ export function ConversationScreen({ id }: { id: string }) {
  * message and no message itself: in words, and a photo with a small copy of
  * it, each line heard as its words alone. A part gone from its card since is
  * left out by the API, and so is everything once the conversation has ended.
+ * The voice answer comes under a key of its own (`voiceAnchors`, ADR-086), for
+ * the apps built before it.
  */
-function LikedParts({ anchors }: { anchors: NonNullable<ConversationDetail["anchors"]> }) {
+function LikedParts({ detail }: { detail: ConversationDetail }) {
   const { t } = useT();
   const lines = (
     [
-      ["mine", "chat.anchor.mine", anchors.mine],
-      ["theirs", "chat.anchor.theirs", anchors.theirs],
+      ["mine", "chat.anchor.mine", detail.anchors?.mine ?? detail.voiceAnchors?.mine],
+      ["theirs", "chat.anchor.theirs", detail.anchors?.theirs ?? detail.voiceAnchors?.theirs],
     ] as const
   ).flatMap(([side, said, part]) =>
     part ? [{ side, part, words: partWords(t, said, part) }] : [],
@@ -746,7 +749,15 @@ function LikedParts({ anchors }: { anchors: NonNullable<ConversationDetail["anch
   );
 }
 
-function LikedLine({ side, part, words }: { side: string; part: LikedPart; words: string }) {
+function LikedLine({
+  side,
+  part,
+  words,
+}: {
+  side: string;
+  part: LikedPart | LikedVoice;
+  words: string;
+}) {
   return (
     <View
       accessible
@@ -824,7 +835,7 @@ function Conversation({
         </Button>
       )}
       {/* At the very start, once nothing earlier is left to read (#463). */}
-      {!more && detail.anchors && <LikedParts anchors={detail.anchors} />}
+      {!more && <LikedParts detail={detail} />}
       {messages.map((message, i) => (
         <Fragment key={message.id}>
           {dayOf(locale, message.createdAt) !==

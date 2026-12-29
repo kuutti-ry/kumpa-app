@@ -2202,6 +2202,510 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/voice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's voice answer
+         * @description Null when there is none: it is never asked for. Never a link; that has its route.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The recording's question, length and state. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VoiceAnswerResponse"];
+                    };
+                };
+                /** @description unauthenticated, session_expired or session_revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        /**
+         * Answer a question aloud
+         * @description Multipart: the question and one WAV of 16-bit mono samples at 16 kHz, one to thirty seconds. The API keeps the samples alone, under a header it writes, and nothing of the file that was sent. It takes the place of the recording before it. Nobody else hears it until the check or a person approves it.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": components["schemas"]["VoiceUploadRequest"];
+                };
+            };
+            responses: {
+                /** @description Stored, pending the check. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VoiceAnswer"];
+                    };
+                };
+                /** @description Validation failed (no recording, or not a question of the list). */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description unauthenticated, session_expired or session_revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description not_found: the account was erased meanwhile. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description payload_too_large: over what thirty seconds take. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description voice_unsupported: not a WAV of 16-bit mono samples at 16 kHz. */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description voice_too_short or voice_too_long. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description media_unavailable: no object storage is configured here. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Remove the voice answer */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Gone, along with its file. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description unauthenticated, session_expired or session_revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description There was none. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description media_unavailable: no object storage is configured here. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/voice/{id}/url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A signed link to a voice answer
+         * @description The caller's own in any state, or an approved one on a card the caller was shown. Valid for fifteen minutes; every one is logged against the caller. The app asks when the person presses play, never before.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["VoiceId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The link and when it stops working. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VoiceUrlResponse"];
+                    };
+                };
+                /** @description Validation failed. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description unauthenticated, session_expired or session_revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Not a recording this account may hear. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description media_unavailable: no object storage is configured here. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/voices/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Voice answers waiting for a person
+         * @description Oldest first, with what the check was not sure of. Never what it heard: nothing of that is kept.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The queue. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VoiceReviewQueue"];
+                    };
+                };
+                /** @description Validation failed. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description unauthenticated, session_expired or session_revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description admin_forbidden: the role does not allow this. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/voices/{id}/url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A signed link to a voice answer, for review
+         * @description Any recording, any state. Every link is an audit_log row naming the member of staff.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["VoiceId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The link and when it stops working. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VoiceUrlResponse"];
+                    };
+                };
+                /** @description Validation failed. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description unauthenticated, session_expired or session_revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description admin_forbidden: the role does not allow this. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No such recording: removed, or replaced by another. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description media_unavailable: no object storage is configured here. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/voices/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or reject a queued voice answer, or take an approved one down
+         * @description approve lets others hear it; reject and take_down keep it from everybody but its owner, who is told the reason in words and may record another. Each is taken once, on the state it is for. Nothing is deleted. Written to audit_log.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["schemas"]["VoiceId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VoiceDecisionRequest"];
+                };
+            };
+            responses: {
+                /** @description The recording's new state. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VoiceDecisionResponse"];
+                    };
+                };
+                /** @description Validation failed (a rejection without a reason, for example). */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description unauthenticated, session_expired or session_revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description admin_forbidden: the role does not allow this. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No such recording: removed, or replaced by another. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description voice_not_queued: approve or reject on one not waiting for a decision. voice_not_approved: take_down on one that is not approved. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/profile": {
         parameters: {
             query?: never;
@@ -5604,7 +6108,7 @@ export interface paths {
         };
         /**
          * What waits for the moderators
-         * @description Per queue (reports not decided that the reader is no party to, the automatic shadow bans nobody has confirmed or reversed but the reader's own, photos waiting for a person, feedback not handled), how many wait and since when the oldest; the API's clock; matching_config moderation_response_hours, past which the oldest is late, and auto_shadow_ban_review_hours, the automatic bans' own. And the association's measure (#83): how many told Kuutti they found somebody, by reason, over the last thirty Finnish days and in all, from a count that names nobody. Moderators and admins.
+         * @description Per queue (reports not decided that the reader is no party to, the automatic shadow bans nobody has confirmed or reversed but the reader's own, photos and voice answers waiting for a person, feedback not handled), how many wait and since when the oldest; the API's clock; matching_config moderation_response_hours, past which the oldest is late, and auto_shadow_ban_review_hours, the automatic bans' own. And the association's measure (#83): how many told Kuutti they found somebody, by reason, over the last thirty Finnish days and in all, from a count that names nobody. Moderators and admins.
          */
         get: {
             parameters: {
@@ -5944,6 +6448,92 @@ export interface paths {
                     };
                 };
                 /** @description not_found: no such report, a party's, one that points at no photo, or a photo removed since, answered alike. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description media_unavailable: no object storage is configured here. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/reports/{id}/voice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A signed link to the voice answer a card's report points at
+         * @description For fifteen minutes (ADR-086). Every issuance is a voice.listen row about the report, written before the link is signed. Moderators and admins.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The signed link. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VoiceUrlResponse"];
+                    };
+                };
+                /** @description Validation failed. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description unauthenticated, session_expired or session_revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description admin_forbidden: the role does not allow this. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description not_found: no such report, a party's, one that points at no voice answer, or one removed or replaced since, answered alike. */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -7764,6 +8354,13 @@ export interface components {
                 /** Format: date-time */
                 at: string;
             }[];
+            voice: components["schemas"]["ExportedVoice"];
+            voiceAccessLog: {
+                /** Format: uuid */
+                voiceId: string;
+                /** Format: date-time */
+                at: string;
+            }[];
             cardsShown: {
                 /** Format: uuid */
                 photoId: string;
@@ -7972,6 +8569,34 @@ export interface components {
          * @enum {string}
          */
         PhotoVariant: "thumb" | "card" | "full";
+        ExportedVoice: {
+            id: components["schemas"]["VoiceId"];
+            question: components["schemas"]["VoiceQuestionKey"];
+            /** @description How long the recording is, in milliseconds. */
+            durationMs: number;
+            state: components["schemas"]["VoiceState"];
+            /**
+             * @description Set when state is rejected: the reason the owner is told.
+             * @enum {string|null}
+             */
+            rejectionReason: "contact_details" | "hateful" | "sexual" | "threatening" | "someone_else" | "nothing_heard" | "other" | "not_reviewed" | null;
+            /** Format: date-time */
+            createdAt: string;
+            questionInWords: string;
+            stateInWords: string;
+            /** @description True when a person decided, false when the automatic check or the night did. */
+            decidedByStaff: boolean;
+            /** Format: date-time */
+            decidedAt: string | null;
+            /** @description Where the recording lies inside the zip, or null when Kuutti no longer has it. */
+            file: string | null;
+        } | null;
+        /** Format: uuid */
+        VoiceId: string;
+        /** @enum {string} */
+        VoiceQuestionKey: "sunday" | "proud_of" | "argue_about" | "unpopular_opinion" | "teach_me" | "first_date" | "never_again" | "overrated" | "hidden_talent" | "last_laugh" | "three_things" | "ask_me" | "mornings" | "bad_day" | "cancelled_plans" | "rainy_day" | "no_shame" | "odd_habit" | "fridge" | "late_snack" | "signature_dish" | "pizza" | "cook_for_you" | "best_lunch" | "ice_cream" | "midsummer" | "sauna_rules" | "november" | "first_snow" | "summer_day" | "forest" | "cabin" | "home_town" | "show_you" | "home_word" | "as_a_child" | "smell" | "at_school" | "summer_job" | "learned_late" | "family_story" | "childrens_show" | "style_mistake" | "karaoke" | "film_again" | "book" | "headphones" | "game" | "learning_now" | "year_off" | "rabbit_hole" | "fact" | "can_fix" | "friends_ask" | "collect" | "made_by_hand" | "leave_tomorrow" | "trip_went_wrong" | "never_travel_without" | "train_ride" | "look_up_to" | "friends_say" | "matters_most" | "advice" | "changed_mind" | "bravest" | "get_along" | "kindest" | "feel_at_home" | "moved_me" | "when_wrong" | "together" | "looking_for" | "good_sign" | "show_i_care" | "write_if" | "free_date" | "meet_again" | "fall_for" | "ordinary_tuesday" | "question_for_you" | "two_truths" | "convince_me" | "too_seriously" | "time_machine" | "dinner_with" | "boat_name" | "memoirs" | "laugh_now" | "favourite_word" | "joke" | "underrated" | "annoys_me" | "phone_away" | "houseplants" | "animal_in_my_life" | "shout_at_tv" | "ten_years" | "never_but" | "bus_seat" | "my_dialect" | "song_in_head" | "worst_joke";
+        /** @enum {string} */
+        VoiceState: "pending" | "approved" | "queued" | "rejected";
         ExportedPhotoCheck: {
             /** @description What this part is, in the request's language. */
             about: string;
@@ -8127,7 +8752,7 @@ export interface components {
             inWords: string;
         } | null;
         /** @enum {string} */
-        LikeAnchorKind: "photo" | "prompt" | "bio" | "shared";
+        LikeAnchorKind: "photo" | "prompt" | "bio" | "shared" | "voice";
         /** @enum {string} */
         SharedField: "hobbies" | "languages" | "university" | "guild";
         StoredContact: {
@@ -8662,6 +9287,75 @@ export interface components {
         };
         /** @enum {string} */
         ModeratorRejectionReason: "nudity" | "no_person" | "several_people" | "minor" | "violence" | "contact_details" | "other";
+        VoiceAnswerResponse: {
+            voice: components["schemas"]["VoiceAnswer"];
+        };
+        VoiceAnswer: {
+            id: components["schemas"]["VoiceId"];
+            question: components["schemas"]["VoiceQuestionKey"];
+            /** @description How long the recording is, in milliseconds. */
+            durationMs: number;
+            state: components["schemas"]["VoiceState"];
+            /**
+             * @description Set when state is rejected: the reason the owner is told.
+             * @enum {string|null}
+             */
+            rejectionReason: "contact_details" | "hateful" | "sexual" | "threatening" | "someone_else" | "nothing_heard" | "other" | "not_reviewed" | null;
+            /** Format: date-time */
+            createdAt: string;
+        } | null;
+        VoiceUploadRequest: {
+            question: components["schemas"]["VoiceQuestionKey"];
+            /**
+             * Format: binary
+             * @description A WAV of PCM samples: one channel, 16 bits, 16 kHz, one to thirty seconds. Anything else is refused.
+             */
+            recording: string;
+        };
+        VoiceUrlResponse: {
+            /** Format: uri */
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        VoiceReviewQueue: {
+            items: components["schemas"]["VoiceReviewItem"][];
+            total: number;
+        };
+        VoiceReviewItem: {
+            voiceId: components["schemas"]["VoiceId"];
+            /** Format: uuid */
+            accountId: string;
+            question: components["schemas"]["VoiceQuestionKey"];
+            /** @description How long the recording is, in milliseconds. */
+            durationMs: number;
+            /** Format: date-time */
+            createdAt: string;
+            doubts: components["schemas"]["VoiceDoubt"][];
+        };
+        /** @enum {string} */
+        VoiceDoubt: "contact_details" | "word" | "nothing_heard" | "language" | "unclear" | "not_checked";
+        VoiceDecisionResponse: {
+            voiceId: components["schemas"]["VoiceId"];
+            state: components["schemas"]["VoiceState"];
+            rejectionReason: components["schemas"]["VoiceRejectionReason"];
+        };
+        /** @enum {string|null} */
+        VoiceRejectionReason: "contact_details" | "hateful" | "sexual" | "threatening" | "someone_else" | "nothing_heard" | "other" | "not_reviewed" | null;
+        VoiceDecisionRequest: {
+            /** @enum {string} */
+            decision: "approve";
+        } | {
+            /** @enum {string} */
+            decision: "reject";
+            reason: components["schemas"]["ModeratorVoiceReason"];
+        } | {
+            /** @enum {string} */
+            decision: "take_down";
+            reason: components["schemas"]["ModeratorVoiceReason"];
+        };
+        /** @enum {string} */
+        ModeratorVoiceReason: "contact_details" | "hateful" | "sexual" | "threatening" | "someone_else" | "nothing_heard" | "other";
         ProfileResponse: {
             profile: components["schemas"]["ProfileDocument"];
             completeness: components["schemas"]["Completeness"];
@@ -8708,6 +9402,7 @@ export interface components {
             fields: components["schemas"]["ProfileFields"];
             bio: string | null;
             prompts: components["schemas"]["PromptAnswer"][];
+            voice?: components["schemas"]["CardVoice"];
             shared: {
                 hobbies: string[];
                 languages: string[];
@@ -8723,6 +9418,13 @@ export interface components {
             caption?: components["schemas"]["PhotoCaption"];
             description?: components["schemas"]["PhotoDescription"];
         };
+        /** @default null */
+        CardVoice: {
+            id: components["schemas"]["VoiceId"];
+            question: components["schemas"]["VoiceQuestionKey"];
+            /** @description How long the recording is, in milliseconds. */
+            durationMs: number;
+        } | null;
         OnboardingStatus: {
             /** @enum {string} */
             state: "registered" | "active" | "paused" | "shadow_banned" | "suspended" | "banned" | "deleted";
@@ -8818,6 +9520,11 @@ export interface components {
              * @description The one photo of the card the report is about (#476). Kept only for a photo of that person the reporter was shown; any other is left out, and the answer is the same.
              */
             photoId?: string;
+            /**
+             * Format: uuid
+             * @description The voice answer of the card, when the report is about it (ADR-086). Kept only for the recording of that person the reporter was shown, and only where no photo is named; any other is left out, and the answer is the same.
+             */
+            voiceId?: string;
         };
         ConversationReportRequest: {
             reason: components["schemas"]["SanctionReason"];
@@ -9020,6 +9727,10 @@ export interface components {
                 mine: components["schemas"]["LikedPart"];
                 theirs: components["schemas"]["LikedPart"];
             };
+            voiceAnchors?: {
+                mine: components["schemas"]["LikedVoice"];
+                theirs: components["schemas"]["LikedVoice"];
+            };
         };
         ConversationContacts: {
             mine: {
@@ -9048,6 +9759,11 @@ export interface components {
             kind: "shared";
             field: components["schemas"]["SharedField"];
             option: string;
+        } | null;
+        LikedVoice: {
+            /** @enum {string} */
+            kind: "voice";
+            question: components["schemas"]["VoiceQuestionKey"];
         } | null;
         MessagePage: {
             messages: components["schemas"]["ChatMessage"][];
@@ -9233,7 +9949,7 @@ export interface components {
         };
         OverviewQueue: {
             /** @enum {string} */
-            queue: "reports" | "automatic_bans" | "photos" | "feedback";
+            queue: "reports" | "automatic_bans" | "photos" | "voices" | "feedback";
             waiting: number;
             /** Format: date-time */
             oldestSince: string | null;
@@ -9299,6 +10015,7 @@ export interface components {
             /** @default null */
             lineSeq: number | null;
             pointedPhoto?: components["schemas"]["ReportPointedPhoto"];
+            pointedVoice?: components["schemas"]["ReportPointedVoice"];
             actable: components["schemas"]["ReportActable"][];
         };
         ReportCopyLine: {
@@ -9322,6 +10039,17 @@ export interface components {
             id: components["schemas"]["PhotoId"];
             state: components["schemas"]["PhotoState"];
             approvedPhotos: number;
+        } | null;
+        /** @default null */
+        ReportPointedVoice: {
+            /** @enum {boolean} */
+            removed: true;
+        } | {
+            /** @enum {boolean} */
+            removed: false;
+            id: components["schemas"]["VoiceId"];
+            question: components["schemas"]["VoiceQuestionKey"];
+            state: components["schemas"]["VoiceState"];
         } | null;
         ReportActable: {
             /** Format: uuid */
@@ -9379,6 +10107,7 @@ export interface components {
                 fields: components["schemas"]["ProfileFields"];
             } | null;
             photos: components["schemas"]["AdminAccountPhoto"][];
+            voice?: components["schemas"]["AdminAccountVoice"];
             feedback: {
                 /** Format: date-time */
                 at: string;
@@ -9400,6 +10129,16 @@ export interface components {
             /** Format: date-time */
             uploadedAt: string;
         };
+        /** @default null */
+        AdminAccountVoice: {
+            id: components["schemas"]["VoiceId"];
+            question: components["schemas"]["VoiceQuestionKey"];
+            durationMs: number;
+            state: components["schemas"]["VoiceState"];
+            rejectionReason: components["schemas"]["VoiceRejectionReason"];
+            /** Format: date-time */
+            createdAt: string;
+        } | null;
         AdminAuditRow: {
             /** Format: date-time */
             at: string;
@@ -9520,6 +10259,7 @@ export interface components {
             relaxedField?: components["schemas"]["DealBreakerField"];
             notAnswered?: components["schemas"]["DealBreakerField"][];
             likedYour?: components["schemas"]["LikedPart"];
+            likedYourVoice?: components["schemas"]["LikedVoice"];
         };
         QueueDecisionAnswer: {
             match: {
@@ -9555,6 +10295,10 @@ export interface components {
             kind: "shared";
             field: components["schemas"]["SharedField"];
             option: string;
+        } | {
+            /** @enum {string} */
+            kind: "voice";
+            voiceId: components["schemas"]["VoiceId"];
         };
         RelaxationsResponse: {
             short: boolean;

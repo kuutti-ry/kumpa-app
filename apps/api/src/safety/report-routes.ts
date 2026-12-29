@@ -192,6 +192,7 @@ export function reportRoutes(deps: Deps, guard: MiddlewareHandler<AppEnv>) {
       reason: body.reason,
       note: body.note ?? null,
       photoId: body.photoId ?? null,
+      voiceId: body.voiceId ?? null,
       at,
       since: day.start,
       limit,

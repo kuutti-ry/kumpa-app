@@ -100,9 +100,9 @@ export async function deleteOrphanedObjects(
  */
 export const ORPHAN_GRACE_MS = 24 * 60 * 60 * 1000;
 
-/** `media/<content key>/<variant>.webp`, as `objectKey` writes it: the content key, or null for a key of another shape. */
+/** `media/<content key>/<variant>.webp`, as `objectKey` writes it, or `…/voice.wav` (ADR-086): the content key, or null for a key of another shape. */
 const contentKeyOf = (key: string): string | null =>
-  /^media\/([^/]+)\/(?:thumb|card|full)\.webp$/.exec(key)?.[1] ?? null;
+  /^media\/([^/]+)\/(?:(?:thumb|card|full)\.webp|voice\.wav)$/.exec(key)?.[1] ?? null;
 
 /** What the night's sweep counts; never a key. */
 type OrphanSweep = {
@@ -110,7 +110,7 @@ type OrphanSweep = {
   objects: number;
   /** Of the variant shape and a day old or more: the ones asked about. */
   aged: number;
-  /** The content keys among them that no photo row names. */
+  /** The content keys among them that no photo and no voice answer names. */
   orphaned: number;
   /** Their objects, deleted. */
   deleted: number;
@@ -120,7 +120,7 @@ type OrphanSweep = {
 
 /**
  * The night's sweep (#636, ADR-007): every object under `media/` that is a day
- * old or more and whose content key no photo row names is deleted. It takes
+ * old or more and whose content key no photo and no voice answer names is deleted. It takes
  * what `deleteOrphanedObjects` and the upload's failure path miss: a delete
  * that failed after its rows were gone, a crash between an upload's puts and
  * its row. One listing of the prefix, one query of the aged keys against the

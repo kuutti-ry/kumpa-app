@@ -605,6 +605,7 @@ describe("profile routes", () => {
       "place",
       "prompts",
       "shared",
+      "voice",
     ]);
   });
 

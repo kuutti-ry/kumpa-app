@@ -2,6 +2,7 @@ import { z } from "zod";
 import { PhotoId } from "./media.ts";
 import { CardPhoto, ProfileCard } from "./profile.ts";
 import { PromptKey } from "./prompts.ts";
+import { VoiceId, VoiceQuestionKey } from "./voice.ts";
 
 // The anchored like (#463, ADR-077): a like, a fish too, may name the one part
 // of the card it is for. It is a reference to the card the queue built for
@@ -11,9 +12,9 @@ import { PromptKey } from "./prompts.ts";
 // conversation, each drawn from the profile as it stands at the read; a part
 // that has gone since is left out. Nothing counts which parts draw likes.
 
-/** What a part of a card is: a photo, an answered prompt, the bio or its ready line, a "you too" item. Mirrors the database's like_anchor_kind. */
+/** What a part of a card is: a photo, an answered prompt, the bio, a "you too" item, the voice answer (ADR-086). Mirrors the database's like_anchor_kind. */
 export const LikeAnchorKind = z
-  .enum(["photo", "prompt", "bio", "shared"])
+  .enum(["photo", "prompt", "bio", "shared", "voice"])
   .meta({ id: "LikeAnchorKind" });
 export type LikeAnchorKind = z.infer<typeof LikeAnchorKind>;
 
@@ -27,7 +28,8 @@ const SHARED_OPTION_MAX = 80;
 /**
  * The part a like names, as the phone sends it: a photo of the card by its id,
  * an answered prompt by its key, the bio (a ready line counts as one, the
- * maintainer, 26/11/2026), or one option of the card's `shared`. The API checks
+ * maintainer, 26/11/2026), one option of the card's `shared`, or the voice
+ * answer by its id, so that another recording is another part. The API checks
  * it against the card it builds for that place.
  */
 export const LikeAnchor = z
@@ -42,6 +44,7 @@ export const LikeAnchor = z
         option: z.string().min(1).max(SHARED_OPTION_MAX),
       })
       .strict(),
+    z.object({ kind: z.literal("voice"), voiceId: VoiceId }).strict(),
   ])
   .meta({ id: "LikeAnchor" });
 export type LikeAnchor = z.infer<typeof LikeAnchor>;
@@ -68,6 +71,18 @@ export const LikedPart = z
   ])
   .meta({ id: "LikedPart" });
 export type LikedPart = z.infer<typeof LikedPart>;
+
+/**
+ * The voice answer as the part a like named (ADR-086), by the question it
+ * answers. It goes under a key of its own beside a `LikedPart` and is no kind
+ * of it, since an app built before it fails on a kind it does not know and
+ * leaves out a key it does not (ADR-082).
+ */
+export const LikedVoice = z
+  .object({ kind: z.literal("voice"), question: VoiceQuestionKey })
+  .strict()
+  .meta({ id: "LikedVoice" });
+export type LikedVoice = z.infer<typeof LikedVoice>;
 
 /**
  * The part the person's own like named, in their export (ADR-007 §4), in keys and

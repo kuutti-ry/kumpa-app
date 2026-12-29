@@ -1,4 +1,4 @@
-import { formatDateTime } from "@kuutti/i18n";
+import { formatDateTime, voiceQuestion } from "@kuutti/i18n";
 import { useT } from "@kuutti/i18n/react";
 import {
   AdminAccount,
@@ -6,6 +6,7 @@ import {
   PHOTOS_FOR_COMPLETENESS,
   type SanctionEntry,
   SanctionList,
+  type VoiceAnswer,
 } from "@kuutti/schema";
 import { Image, Search } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
@@ -29,11 +30,12 @@ import {
 import { api } from "../../lib/api.ts";
 import { ScreenTitle } from "../../lib/screen-title.tsx";
 import { short } from "../../lib/utils.ts";
+import { Listen } from "../media/index.ts";
 import { AuditDetail } from "./audit-detail.tsx";
 import { usePhotoOnRequest } from "./photo-on-request.ts";
 import { Sanctions } from "./Sanctions.tsx";
 import { useStatusFocus } from "./status-focus.ts";
-import { TakeDown } from "./TakeDown.tsx";
+import { TakeDown, TakeDownVoice } from "./TakeDown.tsx";
 
 // A person's page in the panel (#306): one account by its id, never a
 // search. Every open is an audit row on the API's side (account.view), so
@@ -179,6 +181,9 @@ function AccountContents({ id }: { id: string }) {
     await refresh();
   }, [refresh, t]);
 
+  const [voiceDone, setVoiceDone] = useState("");
+  const voiceStatus = useStatusFocus(voiceDone);
+
   const title = t("admin.account.title", { account: short(id) });
   if (state.kind !== "ready") {
     return (
@@ -307,6 +312,27 @@ function AccountContents({ id }: { id: string }) {
         </CardContent>
       </Card>
       <Card>
+        <CardContent>
+          <CardTitle>{t("admin.account.voiceTitle")}</CardTitle>
+          <p ref={voiceStatus} role="status" tabIndex={-1} className="font-medium empty:sr-only">
+            {voiceDone}
+          </p>
+          {page.voice ? (
+            <PersonVoice
+              key={page.voice.id}
+              voice={page.voice}
+              onTakeDownOpen={() => setVoiceDone("")}
+              onTakenDown={async () => {
+                setVoiceDone(t("admin.takeDown.done"));
+                await refresh();
+              }}
+            />
+          ) : (
+            <p className="text-muted-foreground">{t("admin.account.none")}</p>
+          )}
+        </CardContent>
+      </Card>
+      <Card>
         <CardContent className="gap-4">
           <CardTitle>{t("admin.account.sanctionsTitle")}</CardTitle>
           <Sanctions accountId={page.id} items={sanctions} onChanged={refresh} />
@@ -372,6 +398,46 @@ function AccountContents({ id }: { id: string }) {
         </CardContent>
       </Card>
     </section>
+  );
+}
+
+/** The voice answer (ADR-086 §4), played only when asked, each time a `voice.listen` row; an approved one with its take-down. */
+function PersonVoice({
+  voice,
+  onTakeDownOpen,
+  onTakenDown,
+}: {
+  voice: VoiceAnswer;
+  onTakeDownOpen: () => void;
+  onTakenDown: () => Promise<void>;
+}) {
+  const { t, locale } = useT();
+  const line = useId();
+  return (
+    <div className="flex flex-col gap-3">
+      <div id={line}>
+        <p>{voiceQuestion(t, voice.question)}</p>
+        <p className="text-muted-foreground">
+          {voice.state}
+          {voice.rejectionReason && ` · ${voice.rejectionReason}`}
+          {` · ${t("admin.voices.length", { seconds: Math.round(voice.durationMs / 1000) })}`}
+          {` · ${formatDateTime(locale, new Date(voice.createdAt))}`}
+        </p>
+      </div>
+      <Listen
+        question={voice.question}
+        describedBy={line}
+        request={() => api.GET("/admin/voices/{id}/url", { params: { path: { id: voice.id } } })}
+      />
+      {voice.state === "approved" && (
+        <TakeDownVoice
+          voiceId={voice.id}
+          describedBy={line}
+          onOpen={onTakeDownOpen}
+          onDone={onTakenDown}
+        />
+      )}
+    </div>
   );
 }
 

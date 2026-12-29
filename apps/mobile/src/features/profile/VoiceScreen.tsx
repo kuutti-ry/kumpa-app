@@ -1,0 +1,256 @@
+import { type PlainMessageKey, voiceQuestion } from "@kuutti/i18n";
+import {
+  VOICE_MAX_SECONDS,
+  type VoiceAnswer,
+  type VoiceQuestionKey,
+  type VoiceRejectionReason,
+} from "@kuutti/schema";
+import Check from "lucide-react-native/icons/check";
+import CircleX from "lucide-react-native/icons/circle-x";
+import Hourglass from "lucide-react-native/icons/hourglass";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ScrollView, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { LoadFailedScreen, LoadingScreen } from "@/components/LoadFailed";
+import { Notice, sayAloud } from "@/components/Notice";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
+import { Text } from "@/components/ui/text";
+import {
+  fetchVoice,
+  forgetRecording,
+  type Recording,
+  removeVoice,
+  saveVoice,
+  VoicePlayer,
+  VoiceRecorder,
+} from "@/features/media";
+import { codeOf } from "@/lib/api";
+import { useT } from "@/lib/locale";
+import { useHapticTap } from "@/theme/haptics";
+import { ConfirmLeaveDialog, useConfirmLeave } from "./ConfirmLeave";
+import { fetchProfile } from "./client";
+
+export const VOICE_PATH = "/profile/voice" as const;
+
+/** A recording that was refused says why, in words from a list, as a photo does. */
+const REJECTED_TEXT: Record<VoiceRejectionReason, PlainMessageKey> = {
+  contact_details: "voice.rejected.contact_details",
+  hateful: "voice.rejected.hateful",
+  sexual: "voice.rejected.sexual",
+  threatening: "voice.rejected.threatening",
+  someone_else: "voice.rejected.someone_else",
+  nothing_heard: "voice.rejected.nothing_heard",
+  other: "voice.rejected.other",
+  not_reviewed: "voice.rejected.not_reviewed",
+};
+
+/** The API's refusals of a recording that say what to do about it; anything else is asked for again. */
+const REFUSED_TEXT: ReadonlyMap<string, PlainMessageKey> = new Map([
+  ["voice_too_short", "errors.voice_too_short"],
+  ["voice_too_long", "errors.voice_too_long"],
+  ["voice_unsupported", "errors.voice_unsupported"],
+]);
+
+type State =
+  | { status: "loading" }
+  | { status: "error"; error: unknown }
+  | {
+      status: "ready";
+      voice: VoiceAnswer | null;
+      /** The questions answered in writing, which are not offered here. */
+      taken: readonly string[];
+    };
+
+/**
+ * The profile's voice answer (ADR-086): the recording others hear, or will
+ * once it is approved, with the way to make another and to take it away; or,
+ * with none, the questions and the recorder as onboarding has them. One is
+ * recorded over nothing until it is saved: the one others hear stays, and
+ * leaving with one that is not saved is asked about first.
+ */
+export function VoiceScreen() {
+  const { t } = useT();
+  const tap = useHapticTap();
+  const [state, setState] = useState<State>({ status: "loading" });
+  /** The questions and the recorder are open over a recording that is up. */
+  const [again, setAgain] = useState(false);
+  const [question, setQuestion] = useState<VoiceQuestionKey | null>(null);
+  const [recording, setRecording] = useState<Recording | null>(null);
+  const [listening, setListening] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [refusal, setRefusal] = useState<PlainMessageKey | null>(null);
+
+  const load = useCallback(async () => {
+    setState({ status: "loading" });
+    try {
+      const [voice, { profile }] = await Promise.all([fetchVoice(), fetchProfile()]);
+      const taken = (profile?.prompts ?? []).map((prompt) => prompt.key);
+      setState({ status: "ready", voice, taken });
+    } catch (error) {
+      setState({ status: "error", error });
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  /** The recording on the screen and its file: another one, or none, takes its place. */
+  const file = useRef<Recording | null>(null);
+  const change = useCallback((next: Recording | null) => {
+    if (file.current) forgetRecording(file.current);
+    file.current = next;
+    setRecording(next);
+  }, []);
+  useEffect(
+    () => () => {
+      if (file.current) forgetRecording(file.current);
+    },
+    [],
+  );
+  const leaving = useConfirmLeave(recording !== null || listening, () => change(null));
+
+  if (state.status === "loading") return <LoadingScreen />;
+  if (state.status === "error") {
+    return <LoadFailedScreen error={state.error} onRetry={() => void load()} />;
+  }
+  const { voice, taken } = state;
+  const shown = again ? null : voice;
+
+  const press = async (work: () => Promise<void>) => {
+    tap();
+    setBusy(true);
+    setRefusal(null);
+    try {
+      await work();
+    } catch (error) {
+      setRefusal(REFUSED_TEXT.get(codeOf(error) ?? "") ?? "load.failed.press");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const save = (said: Recording, asked: VoiceQuestionKey) =>
+    press(async () => {
+      sayAloud(t("voice.saving"));
+      const saved = await saveVoice({ ...said, question: asked });
+      setState({ ...state, voice: saved });
+      change(null);
+      setAgain(false);
+      sayAloud(t("voice.saved"));
+    });
+  const remove = () =>
+    press(async () => {
+      await removeVoice();
+      setState({ ...state, voice: null });
+      setQuestion(null);
+    });
+
+  return (
+    <SafeAreaView className="flex-1 bg-background">
+      <ScreenHeader title={t("voice.row")} backLabel={t("profile.section.back")} />
+      <ScrollView
+        contentContainerClassName="flex-grow gap-[14px] p-[20px]"
+        alwaysBounceVertical={false}
+      >
+        {shown ? (
+          <>
+            <View className="gap-[10px] rounded-[16px] border-2 border-solid border-stroke bg-card p-[14px]">
+              <Text variant="question">{voiceQuestion(t, shown.question)}</Text>
+              <VoicePlayer
+                key={shown.id}
+                id={shown.id}
+                durationMs={shown.durationMs}
+                question={voiceQuestion(t, shown.question)}
+              />
+              <Standing voice={shown} />
+            </View>
+            {refusal !== null && <Notice refused words={t(refusal)} />}
+            <Button
+              variant="outline"
+              disabled={busy}
+              onPress={() => {
+                tap();
+                setQuestion(shown.question);
+                setRefusal(null);
+                setAgain(true);
+              }}
+            >
+              {t("voice.again")}
+            </Button>
+            <Button
+              variant="link"
+              disabled={busy}
+              onPress={() => {
+                tap();
+                setRemoving(true);
+              }}
+            >
+              {t("voice.remove")}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Text variant="muted" className="text-option">
+              {t("voice.explain", { seconds: VOICE_MAX_SECONDS })}
+            </Text>
+            <VoiceRecorder
+              question={question}
+              recording={recording}
+              // The one being recorded again is offered whatever was written since.
+              taken={taken.filter((key) => key !== question)}
+              onQuestion={setQuestion}
+              onRecording={change}
+              onBusy={setListening}
+            />
+            {refusal !== null && <Notice refused words={t(refusal)} />}
+            <Button
+              size="lg"
+              disabled={busy || listening || recording === null || question === null}
+              onPress={() => {
+                if (recording && question) void save(recording, question);
+              }}
+            >
+              {t(busy ? "voice.saving" : "voice.save")}
+            </Button>
+          </>
+        )}
+      </ScrollView>
+      <ConfirmDialog
+        open={removing}
+        closeLabel={t("photos.dialog.close")}
+        title={t("voice.remove.title")}
+        body={t("voice.remove.body")}
+        cancel={t("photos.remove.cancel")}
+        confirm={t("voice.remove.confirm")}
+        onCancel={() => setRemoving(false)}
+        onConfirm={() => {
+          setRemoving(false);
+          void remove();
+        }}
+      />
+      <ConfirmLeaveDialog {...leaving} />
+    </SafeAreaView>
+  );
+}
+
+/** Whether others hear it: a tick, an hourglass or a cross, and the words beside it, which say it all. */
+function Standing({ voice: { state, rejectionReason } }: { voice: VoiceAnswer }) {
+  const { t } = useT();
+  const [icon, words] =
+    state === "approved"
+      ? ([Check, "voice.state.approved"] as const)
+      : state === "rejected"
+        ? ([CircleX, REJECTED_TEXT[rejectionReason ?? "other"]] as const)
+        : ([Hourglass, "voice.state.pending"] as const);
+  return (
+    <View className="flex-row items-start gap-[8px]">
+      <Icon as={icon} size={18} className="mt-[2px]" />
+      <Text className="shrink" accessibilityLiveRegion="polite">
+        {t(words)}
+      </Text>
+    </View>
+  );
+}

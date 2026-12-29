@@ -20,6 +20,7 @@ import { ProfileDocument } from "./profile.ts";
 import { ExportAbout, ExportedBlocks, ExportedReports } from "./report.ts";
 import { ExportedInvitations } from "./rewards.ts";
 import { ExportedSanction } from "./sanction.ts";
+import { ExportedVoice } from "./voice.ts";
 
 /**
  * The account's own lifecycle (#51, TD-7): deletion per the erasure table and
@@ -200,6 +201,10 @@ export const AccountExport = z
     photoAccessLog: z
       .array(z.object({ photoId: z.uuid(), variant: PhotoVariant, at: z.iso.datetime() }))
       .max(1000),
+    /** The person's voice answer (ADR-086), its file in the zip; null when there is none. */
+    voice: ExportedVoice.nullable(),
+    /** Every link the person was given to a voice answer, their own and those they listened to on cards, newest first, at most 1000. */
+    voiceAccessLog: z.array(z.object({ voiceId: z.uuid(), at: z.iso.datetime() })).max(1000),
     /** The cards served to the person (ADR-008): each card's photo and the last day it came round, newest first, at most 1000. */
     cardsShown: z.array(z.object({ photoId: z.uuid(), at: z.iso.datetime() })).max(1000),
     /** The photo check's notes and the closer look (#253). */

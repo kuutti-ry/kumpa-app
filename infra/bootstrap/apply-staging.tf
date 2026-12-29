@@ -507,7 +507,7 @@ data "aws_iam_policy_document" "boundary_staging" {
     }
   }
 
-  # What takes no resource: the photo checks, and the Session Manager agent.
+  # What takes no resource: the checks of photos and of voice answers, and the Session Manager agent.
   statement {
     sid = "DetectAndAgent"
     actions = [
@@ -538,6 +538,7 @@ data "aws_iam_policy_document" "boundary_staging" {
       "ec2messages:GetEndpoint",
       "ec2messages:GetMessages",
       "ec2messages:SendReply",
+      "transcribe:StartStreamTranscription",
     ]
     resources = ["*"]
   }

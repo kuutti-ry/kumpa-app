@@ -505,7 +505,10 @@ export async function withLikedYour(
         await parts(db, { viewerAccountId: entry.card.accountId, subjectAccountId: accountId }),
         anchor,
       );
-      return part ? { ...entry, likedYour: part } : entry;
+      if (!part) return entry;
+      return part.kind === "voice"
+        ? { ...entry, likedYourVoice: part }
+        : { ...entry, likedYour: part };
     }),
   );
 }

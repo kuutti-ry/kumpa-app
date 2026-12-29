@@ -1,12 +1,19 @@
 import { type PreferencesUpdate, SPECIAL_CATEGORY_FIELDS } from "@kuutti/schema";
 import {
+  fetchVoice,
+  forgetRecording,
+  forgetRecordings,
+  type RecordedAnswer,
+  saveVoice,
+} from "@/features/media";
+import {
   type ProfileChanges,
   saveGender,
   saveHome,
   savePreferences,
   saveWhereMissing,
 } from "@/features/profile";
-import { codeOf } from "@/lib/api";
+import { codeOf, statusOf } from "@/lib/api";
 import { isCurrentSession, sessionGeneration } from "@/lib/session";
 import { forgetPhotos, type HeldAnswers, type HeldPhoto } from "../held-answers";
 import { fetchOnboarding, giveConsent } from "./client";
@@ -15,8 +22,9 @@ import { fetchOnboarding, giveConsent } from "./client";
  * What a sign-in brings from the phone, in memory for onboarding, and whose
  * session brought it: the answers that could not be saved yet (the terms did
  * not land, or the account could not be read), the photos until onboarding has
- * them up, and that it brought any. They are one person's, and nothing of them
- * is given to another session (#880).
+ * them up, the voice answer until it is up (ADR-086), and that it brought any.
+ * They are one person's, and nothing of them is given to another session
+ * (#880).
  */
 let brought: {
   owner: number;
@@ -24,6 +32,9 @@ let brought: {
   photos: HeldPhoto[];
   /** Onboarding has the photos and is sending them. */
   taken: boolean;
+  voice: RecordedAnswer | null;
+  /** Its upload is under way. */
+  voiceGoing: boolean;
   arrived: boolean;
 } | null = null;
 
@@ -117,11 +128,44 @@ export function forgetHeldPhotos(): void {
 
 /**
  * The clean-up as a screen opens: files left by an app the system ended on its
- * way from the bank go. Not while a sign-in may still bring photos, nor before
- * those it brought are up (#898).
+ * way from the bank go. Not while a sign-in may still bring photos or a
+ * recording, nor before those it brought are up (#898).
  */
-export function forgetStrayPhotos(): void {
-  if (coming === null && (own()?.photos.length ?? 0) === 0) forgetPhotos();
+export function forgetStrayFiles(): void {
+  if (coming !== null) return;
+  const mine = own();
+  if ((mine?.photos.length ?? 0) === 0) forgetPhotos();
+  if ((mine?.voice ?? null) === null) forgetRecordings();
+}
+
+/** Whether the API read a recording and would not have it: another try would end the same. */
+const refused = (error: unknown): boolean => [400, 413, 415, 422].includes(statusOf(error) ?? 0);
+
+/**
+ * The voice answer brought from before the bank, up through the API (rule 4)
+ * once the terms are the account's, behind whatever the person is reading: it
+ * is optional, so nothing waits for it. An account that has one keeps its own,
+ * as with every other answer. What does not get through is tried again when
+ * the photos are up.
+ * shortcut: two tries and no word about a recording that failed both, which
+ * the profile then lists as not recorded; a step of its own beside the photos'
+ * upload if that turns out to happen.
+ */
+export async function sendHeldVoice(): Promise<void> {
+  const mine = own();
+  if (mine === null || mine.voice === null || mine.voiceGoing || mine.waiting !== null) return;
+  const { owner, voice } = mine;
+  mine.voiceGoing = true;
+  try {
+    const has = (await fetchVoice()) !== null;
+    if (!has && isCurrentSession(owner)) await saveVoice(voice);
+  } catch (error) {
+    mine.voiceGoing = false;
+    // Kept for the next call: no network, or an API that could not take it now.
+    if (!refused(error) && isCurrentSession(owner)) return;
+  }
+  mine.voice = null;
+  forgetRecording(voice);
 }
 
 /** The changes without the words a person typed, the name apart: what the plain-text rule reads. */
@@ -146,7 +190,8 @@ const withoutWords = ({ bio: _b, prompts: _q, ...rest }: ProfileChanges) => ({
  * did not land keeps the answers in memory for onboarding's welcome step to
  * save once it has (`saveWaitingAnswers`). Each save stands alone, and one
  * that fails is left to onboarding, which asks what is still missing. The
- * photos wait in memory for onboarding to upload. Never throws: the sign-in
+ * photos wait in memory for onboarding to upload, and the voice answer goes up
+ * by itself (`sendHeldVoice`). Never throws: the sign-in
  * is done whatever this finds. The answers are one person's: once the session
  * this began in is over, nothing more of them is sent, and what was saved or
  * waits in memory is given to nobody else (#880). `agreed` is the acceptances
@@ -163,6 +208,8 @@ export async function saveHeldAnswers(
     waiting: held,
     photos: held?.photos ?? [],
     taken: false,
+    voice: held?.voice ?? null,
+    voiceGoing: false,
     arrived: held !== null,
   };
   coming = null;
@@ -268,4 +315,5 @@ export async function saveWaitingAnswers(): Promise<void> {
     const { postalCode, showArea } = held;
     await tried(() => saveHome({ postalCode, ...(showArea ? { showArea } : {}) }));
   }
+  void sendHeldVoice();
 }

@@ -11,10 +11,14 @@ import type {
   ReportMessageSide,
   ReportOutcome,
   ReportPointedPhoto,
+  ReportPointedVoice,
   ReportQueueQuery,
   ReportSource,
   SanctionKind,
   SanctionReason,
+  VoiceId,
+  VoiceQuestionKey,
+  VoiceState,
 } from "@kuutti/schema";
 import { AppError } from "../lib/errors.ts";
 import { recordAudit } from "./audit.ts";
@@ -178,6 +182,10 @@ type PointerRow = {
   photo_id: string | null;
   photo_state: PhotoState | null;
   approved_photos: number;
+  voice_pointed: boolean;
+  voice_id: string | null;
+  voice_question: VoiceQuestionKey | null;
+  voice_state: VoiceState | null;
 };
 
 /** A card's pointed photo as the panel reads it (#476): none, removed since, or held with what a take-down needs. */
@@ -189,6 +197,20 @@ function pointedPhotoOf(row: PointerRow): ReportPointedPhoto | null {
     id: row.photo_id as PhotoId,
     state: row.photo_state,
     approvedPhotos: row.approved_photos,
+  };
+}
+
+/** A card's pointed voice answer in the same way (ADR-086): removed since, or replaced by another. */
+function pointedVoiceOf(row: PointerRow): ReportPointedVoice | null {
+  if (!row.voice_pointed) return null;
+  if (row.voice_id === null || row.voice_question === null || row.voice_state === null) {
+    return { removed: true };
+  }
+  return {
+    removed: false,
+    id: row.voice_id as VoiceId,
+    question: row.voice_question,
+    state: row.voice_state,
   };
 }
 
@@ -212,8 +234,10 @@ export async function openReport(
             r.line_seq, r.photo_pointed, p.id AS photo_id, p.state AS photo_state,
             (SELECT count(*)::int FROM photo q
               WHERE q.account_id = r.reported_account_id AND q.purpose = 'profile'
-                AND q.state = 'approved' AND (NOT q.hidden OR q.id = r.photo_id)) AS approved_photos
+                AND q.state = 'approved' AND (NOT q.hidden OR q.id = r.photo_id)) AS approved_photos,
+            r.voice_pointed, v.id AS voice_id, v.question AS voice_question, v.state AS voice_state
        FROM report r LEFT JOIN photo p ON p.id = r.photo_id
+            LEFT JOIN voice_answer v ON v.id = r.voice_id
       WHERE r.id = $2 AND ${visible("r")}`,
     [staffIdentityId, id],
   );
@@ -260,6 +284,7 @@ export async function openReport(
     copy,
     lineSeq: row.line_seq,
     pointedPhoto: pointedPhotoOf(row),
+    pointedVoice: pointedVoiceOf(row),
     actable: actable.rows.map(
       (s): ReportActable => ({
         id: s.id,
@@ -303,6 +328,21 @@ export async function pointedPhotoKeyOf(
   );
   const row = rows[0];
   return row ? { photoId: row.id, key: row.key } : null;
+}
+
+/** The voice answer a card's report points at (ADR-086), in the same way. */
+export async function pointedVoiceKeyOf(
+  db: Queryable,
+  staffIdentityId: string,
+  id: string,
+): Promise<{ voiceId: string; key: string } | null> {
+  const { rows } = await db.query<{ id: string; key: string }>(
+    `${MINE} SELECT v.id, v.key FROM report r JOIN voice_answer v ON v.id = r.voice_id
+      WHERE r.id = $2 AND ${visible("r")}`,
+    [staffIdentityId, id],
+  );
+  const row = rows[0];
+  return row ? { voiceId: row.id, key: row.key } : null;
 }
 
 export const notFound = () => new AppError(404, "not_found", "No such report");

@@ -1,4 +1,4 @@
-import { formatDateTime, type PlainMessageKey } from "@kuutti/i18n";
+import { formatDateTime, type PlainMessageKey, voiceQuestion } from "@kuutti/i18n";
 import { useT } from "@kuutti/i18n/react";
 import {
   PHOTOS_FOR_COMPLETENESS,
@@ -8,6 +8,7 @@ import {
   type ReportDecisionRequest,
   ReportDetail,
   type ReportPointedPhoto,
+  type ReportPointedVoice,
   type Sanction,
   type SanctionKind,
 } from "@kuutti/schema";
@@ -23,11 +24,12 @@ import { api } from "../../lib/api.ts";
 import { Dialog } from "../../lib/dialog.tsx";
 import { ScreenTitle } from "../../lib/screen-title.tsx";
 import { short } from "../../lib/utils.ts";
+import { Listen } from "../media/index.ts";
 import { usePhotoOnRequest } from "./photo-on-request.ts";
 import { OUTCOME, REASON, SOURCE } from "./report-words.ts";
 import { KIND_WORDS, SanctionActions } from "./Sanctions.tsx";
 import { useStatusFocus } from "./status-focus.ts";
-import { TakeDown } from "./TakeDown.tsx";
+import { TakeDown, TakeDownVoice } from "./TakeDown.tsx";
 import { outcomeOf, type Refusals, useSend } from "./use-send.ts";
 
 // One report, worked to a decision (#312, TD-5, ADR-030 §6, §12): its facts,
@@ -304,6 +306,19 @@ function ReportBody({ opened }: { opened: ReportDetail }) {
               <p className="text-muted-foreground italic">{t("admin.report.photoRemoved")}</p>
             ) : (
               <PointedPhoto reportId={report.id} photo={report.pointedPhoto} />
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {report.pointedVoice && (
+        <Card className="lg:col-span-2">
+          <CardContent>
+            <CardTitle>{t("admin.report.voiceTitle")}</CardTitle>
+            {report.pointedVoice.removed ? (
+              <p className="text-muted-foreground italic">{t("admin.report.voiceRemoved")}</p>
+            ) : (
+              <PointedVoice reportId={report.id} voice={report.pointedVoice} />
             )}
           </CardContent>
         </Card>
@@ -622,6 +637,48 @@ function PointedPhoto({
           photoId={photo.id}
           describedBy={line}
           leavesTooFew={photo.approvedPhotos <= PHOTOS_FOR_COMPLETENESS}
+          onOpen={() => setDone("")}
+          onDone={async (answer) => {
+            setState(answer.state);
+            setDone(t("admin.takeDown.done"));
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** The voice answer a card's report points at (ADR-086 §4), by the pointed photo's rules. */
+function PointedVoice({
+  reportId,
+  voice,
+}: {
+  reportId: string;
+  voice: Extract<ReportPointedVoice, { removed: false }>;
+}) {
+  const { t } = useT();
+  const line = useId();
+  const [state, setState] = useState(voice.state);
+  const [done, setDone] = useState("");
+  const status = useStatusFocus(done);
+  return (
+    <div className="flex flex-col gap-3">
+      <p ref={status} role="status" tabIndex={-1} className="font-medium empty:sr-only">
+        {done}
+      </p>
+      <div id={line}>
+        <p>{voiceQuestion(t, voice.question)}</p>
+        <p className="text-muted-foreground">{state}</p>
+      </div>
+      <Listen
+        question={voice.question}
+        describedBy={line}
+        request={() => api.GET("/admin/reports/{id}/voice", { params: { path: { id: reportId } } })}
+      />
+      {state === "approved" && (
+        <TakeDownVoice
+          voiceId={voice.id}
+          describedBy={line}
           onOpen={() => setDone("")}
           onDone={async (answer) => {
             setState(answer.state);

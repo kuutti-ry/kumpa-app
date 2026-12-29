@@ -198,7 +198,7 @@ api-staging|allow|sqs:ReceiveMessage sqs:DeleteMessage|$queue-staging-mail|
 api-staging|allow|logs:CreateLogStream logs:PutLogEvents|$logs/staging/api:log-stream:0|
 api-staging|allow|logs:CreateLogStream logs:PutLogEvents|$logs/ssm-sessions:log-stream:0|
 api-staging|allow|cloudwatch:PutMetricData|*|cloudwatch:namespace=Kuutti/staging/box
-api-staging|allow|rekognition:DetectModerationLabels rekognition:DetectFaces rekognition:DetectLabels logs:DescribeLogGroups ssm:UpdateInstanceInformation ssmmessages:CreateControlChannel ssmmessages:CreateDataChannel ssmmessages:OpenControlChannel ssmmessages:OpenDataChannel ec2messages:GetMessages ec2messages:AcknowledgeMessage ec2messages:SendReply|*|
+api-staging|allow|rekognition:DetectModerationLabels rekognition:DetectFaces rekognition:DetectLabels transcribe:StartStreamTranscription logs:DescribeLogGroups ssm:UpdateInstanceInformation ssmmessages:CreateControlChannel ssmmessages:CreateDataChannel ssmmessages:OpenControlChannel ssmmessages:OpenDataChannel ec2messages:GetMessages ec2messages:AcknowledgeMessage ec2messages:SendReply|*|
 
 # The boundary by itself, under a policy that allows everything: staging's apply
 # role writes the box's policies, so only this holds the box.

@@ -1,7 +1,7 @@
 import type { Queryable } from "@kuutti/db";
 import type { AdminAccount, AdminAuditRow } from "@kuutti/schema";
 import { accountForStaff } from "../identity/index.ts";
-import { listPhotos } from "../media/index.ts";
+import { findAccountVoiceForStaff, listPhotos } from "../media/index.ts";
 import { ageInYears, exportProfile, fieldsOnCard } from "../profile/index.ts";
 import { listFeedbackOfAccount } from "./feedback.ts";
 
@@ -14,7 +14,7 @@ import { listFeedbackOfAccount } from "./feedback.ts";
 const iso = (at: Date | null) => (at ? at.toISOString() : null);
 
 /**
- * What staff did or saw about the person or one of their photos, newest
+ * What staff did or saw about the person, one of their photos or their voice answer, newest
  * first, one page of the audit log at most (#309): the rest is the audit
  * viewer's, filtered by the subject.
  */
@@ -30,6 +30,7 @@ async function auditAbout(db: Queryable, accountId: string): Promise<AdminAuditR
     `SELECT at, actor_identity_id, action, subject_type, subject_id, detail FROM audit_log
      WHERE (subject_type = 'account' AND subject_id = $1)
         OR (subject_type = 'photo' AND subject_id IN (SELECT id FROM photo WHERE account_id = $1))
+        OR (subject_type = 'voice' AND subject_id IN (SELECT id FROM voice_answer WHERE account_id = $1))
      ORDER BY at DESC, id DESC LIMIT 50`,
     [accountId],
   );
@@ -43,7 +44,10 @@ async function auditAbout(db: Queryable, accountId: string): Promise<AdminAuditR
   }));
 }
 
-type Sections = Pick<AdminAccount, "age" | "gender" | "profile" | "photos" | "feedback" | "audit">;
+type Sections = Pick<
+  AdminAccount,
+  "age" | "gender" | "profile" | "photos" | "voice" | "feedback" | "audit"
+>;
 
 /** Every section empty: an erased account's page, and the base of every other. */
 const empty = (): Sections => ({
@@ -51,6 +55,7 @@ const empty = (): Sections => ({
   gender: null,
   profile: null,
   photos: [],
+  voice: null,
   feedback: [],
   audit: [],
 });
@@ -96,6 +101,7 @@ export async function accountPage(
   // One after another: the caller's transaction is one connection.
   const profile = await exportProfile(db, accountId);
   const photos = await listPhotos(db, accountId);
+  const voice = await findAccountVoiceForStaff(db, accountId);
   const feedback = await listFeedbackOfAccount(db, accountId, 100);
   const audit = await auditAbout(db, accountId);
   return {
@@ -115,6 +121,7 @@ export async function accountPage(
           fields: fieldsOnCard(profile),
         }
       : null,
+    voice,
     photos: photos.slice(0, 50).map((p) => ({
       id: p.id,
       state: p.state,

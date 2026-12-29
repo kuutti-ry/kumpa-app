@@ -8,6 +8,7 @@ import { captureLogger, jsonHeaders, testConfig } from "./harness.ts";
 import { testMediaDeps } from "./media.ts";
 import { people } from "./people.ts";
 import { rolledBack } from "./rolled-back.ts";
+import { voiceIn } from "./voice.ts";
 
 // Rule 6, ADR-031 and ADR-006: a real session, real rows, and the same route
 // with the right caller as its control. A 400, 500 or missing route is a
@@ -134,10 +135,37 @@ describe("route ownership attacks against another person's photos", () => {
   }
 });
 
+describe("route ownership attacks against another person's voice answer", () => {
+  const run = (owner: boolean, method: "GET" | "DELETE") =>
+    rolledBack(async (db) => {
+      const [subject, outsider] = await people(db, 2, { complete: true });
+      if (!subject || !outsider) throw new Error("voice people not written");
+      const voiceId = await voiceIn(db, subject, "approved");
+      const caller = await signInAs(db, owner ? subject : outsider);
+      const { logger } = await captureLogger();
+      const { deps: media } = testMediaDeps();
+      const app = createApp({ db, logger, media, config: testConfig(), now: () => AT });
+      const path = method === "GET" ? `/voice/${voiceId}/url` : "/voice";
+      const response = await app.request(path, { method, headers: caller.headers });
+      return admitted(response, method === "GET" ? 200 : 204);
+    });
+  for (const [method, what] of [
+    ["GET", "hear a voice answer whose card they were never shown"],
+    ["DELETE", "remove somebody else's voice answer"],
+  ] as const) {
+    attack(`a stranger can ${what}`, {
+      attempt: () => run(false, method),
+      control: () => run(true, method),
+      succeeds: (seen) => expect(seen).toBe(true),
+    });
+  }
+});
+
 // Every member of staff is a moderator or an admin, so only an admins' route
 // has a member of staff to keep out.
 const staffCases = [
   { path: "/admin/photos/queue", role: "moderator", intruders: ["product"] },
+  { path: "/admin/voices/queue", role: "moderator", intruders: ["product"] },
   { path: "/admin/reports", role: "moderator", intruders: ["product"] },
   { path: "/admin/overview", role: "moderator", intruders: ["product"] },
   { path: "/admin/staff", role: "admin", intruders: ["product", "moderator"] },

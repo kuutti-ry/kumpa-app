@@ -194,7 +194,7 @@ const REGISTER: Record<string, Entry> = {
     erasure: "stays",
     why: "Twelve months from filing, whoever of the two is erased (ADR-030 §8).",
     stays:
-      "conversation_id created_at decided_at decided_by id line_seq note outcome photo_id photo_pointed reason reported_account_id reporter_account_id sanction_id source",
+      "conversation_id created_at decided_at decided_by id line_seq note outcome photo_id photo_pointed reason reported_account_id reporter_account_id sanction_id source voice_id voice_pointed",
     exported: ["reports"],
   },
   report_message: {
@@ -221,6 +221,9 @@ const REGISTER: Record<string, Entry> = {
       not: "The secret of the one-click unsubscribe in their own emails (#196): as a session's token, it is not repeated.",
     },
   },
+  // The recording's file goes after the commit (deleteErasedVoice, ADR-086 §5).
+  voice_access: { erasure: "goes", by: "eraseVoiceOfAccount", exported: ["voiceAccessLog"] },
+  voice_answer: { erasure: "goes", by: "eraseVoiceOfAccount", exported: ["voice"] },
   pond_counter: {
     erasure: "nobody",
     why: "The counts of everybody, one row, no history (ADR-013).",
@@ -235,6 +238,8 @@ const NOT_ERASERS = [
   "photosHeldByReports",
   // The files of the rows erasePhotosOfAccount took.
   "deleteOrphanedObjects",
+  // The file of the row eraseVoiceOfAccount took.
+  "deleteErasedVoice",
 ];
 
 /** The document's own lines, which no table feeds. */

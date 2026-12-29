@@ -9,12 +9,20 @@ import {
   PROMPTS_FOR_COMPLETENESS,
   type ProfileFields,
   type PromptAnswer,
+  VOICE_MAX_SECONDS,
+  type VoiceQuestionKey,
 } from "@kuutti/schema";
 import { useEffect, useRef, useState } from "react";
 import { AppState, BackHandler, Platform, type ScrollView } from "react-native";
 import { CardNote } from "@/components/CardNote";
 import { StepFoot, StepFrame } from "@/components/step-frame";
-import { PickedPhotos } from "@/features/media";
+import {
+  forgetRecordings,
+  PickedPhotos,
+  type RecordedAnswer,
+  type Recording,
+  VoiceRecorder,
+} from "@/features/media";
 import {
   AgeWindowPicker,
   BioEditor,
@@ -71,6 +79,14 @@ const wordsOf = (held: HeldAnswers | null): Words => ({
   prompts: held?.prompts ?? [],
 });
 
+/** One question answered aloud (ADR-086), as its screen edits it: the question picked, and what was said. */
+type Spoken = { question: VoiceQuestionKey | null; recording: Recording | null };
+
+const spokenOf = (voice: RecordedAnswer | undefined): Spoken => ({
+  question: voice?.question ?? null,
+  recording: voice === undefined ? null : { uri: voice.uri, durationMs: voice.durationMs },
+});
+
 const homeOf = (held: HeldAnswers | null): HomeAnswer | null =>
   held?.postalCode === undefined
     ? null
@@ -94,6 +110,7 @@ const TITLES: Partial<Record<WalkStep, PlainMessageKey>> = {
   work: "onboarding.about.work",
   photos: "onboarding.photos.title",
   prompts: "profile.section.prompts.title",
+  voice: "voice.title",
   bio: "profile.bio.label",
 };
 
@@ -122,6 +139,7 @@ const NOTES: Partial<Record<WalkStep, "always" | "nobody" | "words">> = {
   ages: "nobody",
   photos: "always",
   prompts: "words",
+  voice: "words",
   bio: "words",
 };
 
@@ -130,7 +148,8 @@ const NOTES: Partial<Record<WalkStep, "always" | "nobody" | "words">> = {
  * ADR-010 §23; in the order of the maintainer's word of 28/12/2026): about
  * oneself; whom one looks for; the offer to tell more and, behind it, seven
  * screens nobody has to answer; then two photos, three of the hundred
- * questions and, for whoever wants, a few words more. None needs the server:
+ * questions and, for whoever wants, one answered aloud (ADR-086) and a few
+ * words more. None needs the server:
  * the postal list and what a card shows of a home are on the phone, and the
  * photos are checked and resized there. Each screen's answers are
  * held on the phone as its button leaves it (`holdAnswers`), with the screen
@@ -171,7 +190,10 @@ export function Walk({
   const draft = step === "height" ? { ...written, fields: withHeight(written.fields) } : written;
   const update = (patch: Partial<Words>) => setDraft((now) => ({ ...now, ...patch }));
   const prompts = usePrompts(draft.prompts, (next) => update({ prompts: next }));
+  const [spoken, setSpoken] = useState<Spoken>(() => spokenOf(held?.voice));
   const [busy, setBusy] = useState(false);
+  /** The microphone is open: the ways on wait for it to close. */
+  const [listening, setListening] = useState(false);
   /** A photo is dragged to its place: the page under it stands still. */
   const [dragging, setDragging] = useState(false);
   const way = { gender, skipped };
@@ -179,11 +201,17 @@ export function Walk({
   /** The list of questions stands over the cards of those picked: a page of its own. */
   const picking = step === "prompts" && prompts.over;
 
+  /** What this screen changed and did not hold goes: another screen's button would hold it unasked. */
+  const unchanged = () => {
+    setDraft(wordsOf(held));
+    if (step !== "voice") return;
+    setSpoken(spokenOf(held?.voice));
+    forgetRecordings(held?.voice?.uri);
+  };
   const back = () => {
     const before = stepBefore(step, way);
-    // What this screen changed and did not hold stays here: another screen's
-    // button would hold it unasked, a text the plain-text rule refused too.
-    setDraft(wordsOf(held));
+    // A text the plain-text rule refused is among it.
+    unchanged();
     if (before) setStep(before);
     else onBack();
   };
@@ -255,7 +283,7 @@ export function Walk({
   });
   /** Leaves the screen as it was held: "Ask me later". */
   const later = () => {
-    setDraft(wordsOf(held));
+    unchanged();
     void hold({}, after);
   };
 
@@ -267,7 +295,9 @@ export function Walk({
   const counter = counterOf(step, skipped);
   const optional = OPTIONAL_STEPS.has(step);
   const title = TITLES[step];
-  const explain = EXPLAINS[step];
+  const line = EXPLAINS[step];
+  const explain =
+    step === "voice" ? t("voice.explain", { seconds: VOICE_MAX_SECONDS }) : line && t(line);
   const [only] = fields;
   const alone = fields.length === 1 ? only : undefined;
   const noted = NOTES[step];
@@ -332,6 +362,15 @@ export function Walk({
           .map((prompt) => ({ ...prompt, answer: prompt.answer.trim() }))
           .filter((prompt) => prompt.answer.length > 0);
         void hold({ prompts: written }, after);
+      },
+    },
+    voice: {
+      ready: !listening,
+      go: () => {
+        const { question, recording } = spoken;
+        const said = question && recording ? { ...recording, question } : undefined;
+        // A recording made anew leaves the one held before without an answer.
+        void hold({ voice: said }, after).then(() => forgetRecordings(said?.uri));
       },
     },
     bio: {
@@ -411,12 +450,12 @@ export function Walk({
               },
             }
           : optional
-            ? { label: t("profile.later.skip"), disabled: busy, onPress: later }
+            ? { label: t("profile.later.skip"), disabled: busy || listening, onPress: later }
             : undefined
       }
       corner={step === "prompts" && prompts.open ? prompts.corner : undefined}
       title={t(title ?? fieldLabelKey(only ?? "intent"))}
-      explain={explain && t(explain)}
+      explain={explain}
       note={
         alone ? (
           <CardLine field={alone} draft={draft} update={update} />
@@ -504,6 +543,17 @@ export function Walk({
       )}
 
       {step === "prompts" && (prompts.open ? prompts.choices : prompts.cards)}
+
+      {step === "voice" && (
+        <VoiceRecorder
+          question={spoken.question}
+          recording={spoken.recording}
+          taken={draft.prompts.map((prompt) => prompt.key)}
+          onQuestion={(question) => setSpoken((now) => ({ ...now, question }))}
+          onRecording={(recording) => setSpoken((now) => ({ ...now, recording }))}
+          onBusy={setListening}
+        />
+      )}
 
       {step === "bio" && <BioEditor untitled draft={draft} update={update} />}
     </StepFrame>

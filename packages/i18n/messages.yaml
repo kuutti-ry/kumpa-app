@@ -3695,6 +3695,24 @@ errors.photo_not_hideable:
   fi: "Vähintään kahden kuvan on oltava näkyvissä. Lisää uusi kuva ennen kuin piilotat tämän."
   sv: "Minst två foton måste synas. Lägg till ett nytt innan du döljer det här."
 
+errors.voice_unsupported:
+  en: "This recording can’t be used. Record it again."
+  description: "Voice answer upload (415) (ADR-086): not the sound the app records."
+  fi: "Tätä äänitystä ei voi käyttää. Äänitä uudelleen."
+  sv: "Den här inspelningen kan inte användas. Spela in på nytt."
+
+errors.voice_too_short:
+  en: "The recording is too short."
+  description: "Voice answer upload (422) (ADR-086): under a second."
+  fi: "Äänitys on liian lyhyt."
+  sv: "Inspelningen är för kort."
+
+errors.voice_too_long:
+  en: "The recording is too long."
+  description: "Voice answer upload (422) (ADR-086): over the thirty seconds."
+  fi: "Äänitys on liian pitkä."
+  sv: "Inspelningen är för lång."
+
 errors.prompts_too_few:
   en: "Your profile needs at least three answers. Change a question instead of removing it."
   description: "Saving a profile (409): it had three answered questions or more and the change leaves fewer (#891). The app shows it too, over the questions."
@@ -5429,6 +5447,246 @@ photos.zoom.labelCaption:
   fi: "Kuva {position, number} / {total, number}, täysikokoinen. {caption}"
   sv: "Foto {position, number} av {total, number}, i full storlek. {caption}"
 
+voice.title:
+  en: "Let them hear you"
+  description: "Heading of the page where one question is answered aloud (ADR-086), in onboarding and in the profile. The designers' words."
+  fi: "Anna äänesi kuulua"
+  sv: "Låt din röst höras"
+
+voice.explain:
+  en: "Pick a question and record up to {seconds, number} seconds."
+  description: "Under the heading of the voice answer (ADR-086). The designers' words."
+  fi: "Valitse kysymys ja äänitä enintään {seconds, number} sekuntia."
+  sv: "Välj en fråga och spela in högst {seconds, number} sekunder."
+
+voice.pickFirst:
+  en: "Pick a question first"
+  description: "Under the record button of the voice answer (ADR-086) while no question is picked and the button waits."
+  fi: "Valitse ensin kysymys"
+  sv: "Välj en fråga först"
+
+voice.tapToRecord:
+  en: "Tap to record"
+  description: "Under the record button (ADR-086), once a question is picked. The designers' words."
+  fi: "Äänitä napauttamalla"
+  sv: "Tryck för att spela in"
+
+voice.recording:
+  en: "Recording. Tap to stop."
+  description: "Under the same button while it records (ADR-086); also said to a screen reader as the recording begins."
+  fi: "Äänitetään. Lopeta napauttamalla."
+  sv: "Spelar in. Tryck för att stoppa."
+
+voice.recorded:
+  en: "Recorded. Tap to listen."
+  description: "Under the same button once a recording is made (ADR-086): it plays it. Also said to a screen reader as the recording ends, by the person or at the limit."
+  fi: "Äänitetty. Kuuntele napauttamalla."
+  sv: "Inspelat. Tryck för att lyssna."
+
+voice.record:
+  en: "Record"
+  description: "What a screen reader calls the round button that begins the recording (ADR-086)."
+  fi: "Äänitä"
+  sv: "Spela in"
+
+voice.stop:
+  en: "Stop recording"
+  description: "What a screen reader calls the same button while it records (ADR-086)."
+  fi: "Lopeta äänitys"
+  sv: "Stoppa inspelningen"
+
+voice.play:
+  en: "Play: {question}"
+  description: "What a screen reader calls the round button that plays a voice answer (ADR-086), one's own or on somebody's card. {question} is the question in the reader's language."
+  fi: "Kuuntele: {question}"
+  sv: "Spela upp: {question}"
+
+voice.pause:
+  en: "Pause"
+  description: "What a screen reader calls the same button while the voice answer plays (ADR-086)."
+  fi: "Tauko"
+  sv: "Pausa"
+
+voice.time:
+  en: "{at} / {total}"
+  description: "The clock beside the record button (ADR-086): how far it is and how long it can get or is, each as minutes and seconds such as 0:07."
+  fi: "{at} / {total}"
+  sv: "{at} / {total}"
+
+voice.timeHeard:
+  en: "{at, number} of {total, plural, one {# second} other {# seconds}}"
+  description: "What a screen reader says for the clock of a voice answer (ADR-086)."
+  fi: "{at, number} / {total, plural, one {# sekunti} other {# sekuntia}}"
+  sv: "{at, number} av {total, plural, one {# sekund} other {# sekunder}}"
+
+voice.again:
+  en: "Record again"
+  description: "Link under a recording that is made (ADR-086): drops it and shows the record button. On the profile's page the one others hear stays until the new one is saved."
+  fi: "Äänitä uudelleen"
+  sv: "Spela in på nytt"
+
+voice.save:
+  en: "Save"
+  description: "Button of the profile's voice answer page (ADR-086): sends the recording that was just made."
+  fi: "Tallenna"
+  sv: "Spara"
+
+voice.saving:
+  en: "Saving…"
+  description: "The profile's voice answer page (ADR-086), while the recording is on its way."
+  fi: "Tallennetaan…"
+  sv: "Sparar…"
+
+voice.saved:
+  en: "Saved. Others can hear it once it’s approved."
+  description: "The profile's voice answer page (ADR-086), said once the recording is in."
+  fi: "Tallennettu. Muut voivat kuunnella sen, kun se on hyväksytty."
+  sv: "Sparat. Andra kan lyssna på det när det är godkänt."
+
+voice.state.pending:
+  en: "In review. Others can’t hear it yet."
+  description: "The profile's voice answer page (ADR-086), beside the hourglass on a recording waiting for the check or for a person, both alike."
+  fi: "Tarkistuksessa. Muut eivät vielä kuule sitä."
+  sv: "Under granskning. Andra hör det inte än."
+
+voice.state.approved:
+  en: "On your card"
+  description: "The profile's voice answer page (ADR-086), on a recording others can hear."
+  fi: "Kortissasi"
+  sv: "På ditt kort"
+
+voice.none:
+  en: "Not recorded"
+  description: "The profile's row that opens the voice answer page (ADR-086), while there is none."
+  fi: "Ei äänitetty"
+  sv: "Inte inspelat"
+
+voice.row:
+  en: "Voice answer"
+  description: "The profile's row that opens the voice answer page (ADR-086); also the name of the part of a card."
+  fi: "Äänivastaus"
+  sv: "Röstsvar"
+
+voice.remove:
+  en: "Remove"
+  description: "The profile's voice answer page (ADR-086): the button that asks to remove the recording."
+  fi: "Poista"
+  sv: "Ta bort"
+
+voice.remove.title:
+  en: "Remove your voice answer?"
+  description: "Heading of the confirmation before a voice answer is removed (ADR-086)."
+  fi: "Poistetaanko äänivastauksesi?"
+  sv: "Ta bort ditt röstsvar?"
+
+voice.remove.body:
+  en: "It disappears from your card at once and cannot be brought back."
+  description: "Text of the confirmation before a voice answer is removed (ADR-086)."
+  fi: "Se poistuu kortistasi heti, eikä sitä voi palauttaa."
+  sv: "Det försvinner direkt från ditt kort. Du kan inte ångra det."
+
+voice.remove.confirm:
+  en: "Remove voice answer"
+  description: "The confirming button before a voice answer is removed (ADR-086)."
+  fi: "Poista äänivastaus"
+  sv: "Ta bort röstsvaret"
+
+voice.rejected.contact_details:
+  en: "Not accepted. Leave out phone numbers, addresses and usernames."
+  description: "Under a voice answer that was refused (ADR-086): contact details are said in it."
+  fi: "Ei hyväksytty. Jätä pois puhelinnumerot, osoitteet ja käyttäjätunnukset."
+  sv: "Inte godkänt. Lämna bort telefonnummer, adresser och användarnamn."
+
+voice.rejected.hateful:
+  en: "Not accepted. Hateful speech cannot be used on Kumpa."
+  description: "Under a voice answer that was refused (ADR-086): hateful speech."
+  fi: "Ei hyväksytty. Vihapuhetta ei voi käyttää Kumpassa."
+  sv: "Inte godkänt. Hatiskt tal kan inte användas på Kumpa."
+
+voice.rejected.sexual:
+  en: "Not accepted. Sexual content cannot be used on Kumpa."
+  description: "Under a voice answer that was refused (ADR-086): sexual content."
+  fi: "Ei hyväksytty. Seksuaalista sisältöä ei voi käyttää Kumpassa."
+  sv: "Inte godkänt. Sexuellt innehåll kan inte användas på Kumpa."
+
+voice.rejected.threatening:
+  en: "Not accepted. Threats cannot be used on Kumpa."
+  description: "Under a voice answer that was refused (ADR-086): a threat."
+  fi: "Ei hyväksytty. Uhkauksia ei voi käyttää Kumpassa."
+  sv: "Inte godkänt. Hot kan inte användas på Kumpa."
+
+voice.rejected.someone_else:
+  en: "Not accepted. Only your own voice should be heard."
+  description: "Under a voice answer that was refused (ADR-086): another person's voice, or a recording of music or a broadcast."
+  fi: "Ei hyväksytty. Äänityksessä pitää kuulua vain oma äänesi."
+  sv: "Inte godkänt. Bara din egen röst ska höras."
+
+voice.rejected.nothing_heard:
+  en: "Not accepted. We couldn’t hear an answer. Try recording again."
+  description: "Under a voice answer that was refused (ADR-086): silence or noise."
+  fi: "Ei hyväksytty. Vastausta ei kuulunut. Kokeile äänittää uudelleen."
+  sv: "Inte godkänt. Det hördes inget svar. Prova att spela in på nytt."
+
+voice.rejected.other:
+  en: "Not accepted. Try recording another answer."
+  description: "Under a voice answer that was refused (ADR-086) for a reason outside the list."
+  fi: "Ei hyväksytty. Kokeile äänittää toinen vastaus."
+  sv: "Inte godkänt. Prova att spela in ett annat svar."
+
+voice.rejected.not_reviewed:
+  en: "Nobody had time to listen to this. You can record it again."
+  description: "Under a voice answer the night refused (ADR-086) because no moderator listened to it in time: nothing was wrong with it."
+  fi: "Äänitystä ei ehditty tarkistaa ajoissa. Voit äänittää sen uudelleen."
+  sv: "Ingen hann lyssna i tid. Du kan spela in det på nytt."
+
+voice.error.permission:
+  en: "Kumpa can’t use the microphone. Allow it in the phone’s settings and try again."
+  description: "Under the record button (ADR-086): the phone's permission for the microphone was refused."
+  fi: "Kumpa ei voi käyttää mikrofonia. Salli se puhelimen asetuksissa ja yritä uudelleen."
+  sv: "Kumpa kan inte använda mikrofonen. Tillåt det i telefonens inställningar och försök igen."
+
+voice.error.microphone:
+  en: "The microphone didn’t start. Another app may be using it. Try again."
+  description: "Under the record button (ADR-086): the phone would not begin the recording, during a call for example."
+  fi: "Mikrofoni ei käynnistynyt. Toinen sovellus saattaa käyttää sitä. Yritä uudelleen."
+  sv: "Mikrofonen startade inte. En annan app kanske använder den. Försök igen."
+
+voice.error.cannot:
+  en: "You can’t record here."
+  description: "Under the record button (ADR-086) where nothing records: the web target a developer runs."
+  fi: "Täällä ei voi äänittää."
+  sv: "Det går inte att spela in här."
+
+voice.error.tooShort:
+  en: "That was too short. Try again."
+  description: "Under the record button (ADR-086): the recording was stopped within a second."
+  fi: "Äänitys jäi liian lyhyeksi. Yritä uudelleen."
+  sv: "Inspelningen blev för kort. Försök igen."
+
+voice.error.play:
+  en: "This didn’t play. Try again."
+  description: "Under a voice answer (ADR-086), one's own or on a card: it did not load or play."
+  fi: "Toisto ei onnistunut. Yritä uudelleen."
+  sv: "Det gick inte att spela upp. Försök igen."
+
+profile.voice.question.my_dialect:
+  en: "A word in my dialect"
+  description: "A question only the voice answer has (ADR-086); the person answers it aloud."
+  fi: "Sana omalla murteellani"
+  sv: "Ett ord på min dialekt"
+
+profile.voice.question.song_in_head:
+  en: "The song stuck in my head"
+  description: "A question only the voice answer has (ADR-086); the person hums or says it aloud."
+  fi: "Biisi, joka soi päässäni"
+  sv: "Låten jag har på hjärnan"
+
+profile.voice.question.worst_joke:
+  en: "My worst joke"
+  description: "A question only the voice answer has (ADR-086); the person tells it aloud."
+  fi: "Huonoin vitsini"
+  sv: "Mitt sämsta skämt"
+
 # --- The automatic photo description (#296, ADR-006 §3): what the photo check sees, ---
 # --- one key per part of the closed list of PhotoDescription (packages/schema).   ---
 # --- describePhoto (src/describe.ts) joins the parts into sentences: people and   ---
@@ -6247,6 +6505,94 @@ admin.queue.decisionFailed:
   en: The decision was not saved. Refresh and try again.
   description: Admin panel, a decision request failed.
 
+admin.voices.title:
+  en: "Voice answers"
+  description: "Admin panel, the voice answers' queue (ADR-086), the screen's heading."
+
+admin.voices.recorded:
+  en: "Recorded {time}"
+  description: "Admin panel, the voice answers' queue (ADR-086), when the recording was sent; {time} is a date and a time."
+
+admin.voices.length:
+  en: "{seconds, plural, one {# second} other {# seconds}}"
+  description: "Admin panel, the voice answers' queue (ADR-086), how long the recording is."
+
+admin.voices.listen:
+  en: "Listen"
+  description: "Admin panel, the voice answers' queue (ADR-086): the button that fetches the recording and plays it; each press is a line in the audit log. Also on a person's page and beside a report's voice answer."
+
+admin.voices.player:
+  en: "The voice answer to: {question}"
+  description: "Admin panel, the voice answers' queue (ADR-086), the name of the player to a screen reader; {question} is the question in words."
+
+admin.voices.listenFailed:
+  en: "The recording could not be loaded."
+  description: "Admin panel, the voice answers' queue (ADR-086), under the listen button when the link or the file failed."
+
+admin.voices.listenFirst:
+  en: "Listen to it before you approve it."
+  description: "Admin panel, the voice answers' queue (ADR-086), beside the approve button, which waits until the recording has been played."
+
+admin.voices.doubts:
+  en: "Why it waits for a person"
+  description: "Admin panel, the voice answers' queue (ADR-086), the heading over what the automatic check was not sure of."
+
+admin.voices.doubt.contact_details:
+  en: "May say how to reach somebody: a number, an address or a service"
+  description: "Admin panel, the voice answers' queue (ADR-086), what the check was not sure of."
+
+admin.voices.doubt.word:
+  en: "May say a word from the list"
+  description: "Admin panel, the voice answers' queue (ADR-086), what the check was not sure of: a slur, a threat or a sexual word."
+
+admin.voices.doubt.nothing_heard:
+  en: "No words heard"
+  description: "Admin panel, the voice answers' queue (ADR-086), what the check was not sure of: silence, music or noise."
+
+admin.voices.doubt.language:
+  en: "Not sure it is Finnish, Swedish or English"
+  description: "Admin panel, the voice answers' queue (ADR-086), what the check was not sure of."
+
+admin.voices.doubt.unclear:
+  en: "Part of it not clear, or without words"
+  description: "Admin panel, the voice answers' queue (ADR-086), what the check was not sure of: a passage it did not understand, or a long stretch of silence, music or noise."
+
+admin.voices.doubt.not_checked:
+  en: "The automatic check did not run"
+  description: "Admin panel, the voice answers' queue (ADR-086), what the check was not sure of: it failed, was off, or the person's checks for the day were used."
+
+admin.voices.reason.contact_details:
+  en: "Contact details"
+  description: "Admin panel, the voice answers' queue (ADR-086), a reason to refuse a recording; its owner reads the reason in their own language."
+
+admin.voices.reason.hateful:
+  en: "Hateful or degrading"
+  description: "Admin panel, the voice answers' queue (ADR-086), a reason to refuse a recording."
+
+admin.voices.reason.sexual:
+  en: "Sexual content"
+  description: "Admin panel, the voice answers' queue (ADR-086), a reason to refuse a recording."
+
+admin.voices.reason.threatening:
+  en: "Threat or violence"
+  description: "Admin panel, the voice answers' queue (ADR-086), a reason to refuse a recording."
+
+admin.voices.reason.someone_else:
+  en: "Not the person's own voice"
+  description: "Admin panel, the voice answers' queue (ADR-086), a reason to refuse a recording: another person, a recording of a recording, a made-up voice."
+
+admin.voices.reason.nothing_heard:
+  en: "Nothing to hear"
+  description: "Admin panel, the voice answers' queue (ADR-086), a reason to refuse a recording."
+
+admin.voices.reason.other:
+  en: "Other"
+  description: "Admin panel, the voice answers' queue (ADR-086), a reason to refuse a recording."
+
+admin.voices.confirmReject:
+  en: "Reject this recording"
+  description: "Admin panel, the voice answers' queue (ADR-086), the button that sends a refusal with its reason."
+
 admin.nav.config:
   en: "Tunables"
   description: "Admin panel, the menu entry of the tunables, admins only (#304)."
@@ -6378,6 +6724,10 @@ admin.overview.queue.automaticBans:
 admin.overview.queue.photos:
   en: "Photos"
   description: "Admin panel, the photo queue's name on the front page, a link to it (#303). The same name as its menu entry and its heading (#581)."
+
+admin.overview.queue.voices:
+  en: "Voice answers"
+  description: "Admin panel, the overview's line for the voice answers' queue (ADR-086)."
 
 admin.overview.queue.feedback:
   en: "Feedback"
@@ -6667,6 +7017,14 @@ admin.report.pointedImage:
   en: "The photo the reporter pointed at: {state}"
   description: "Admin panel, one report's page: the alt text of the photo a card's report points at (#476), once a moderator asked to see it. {state} is the photo's state as the panel shows it: approved, rejected and so on."
 
+admin.report.voiceTitle:
+  en: "The voice answer the report is about"
+  description: "Admin panel, a report's page: the heading over the voice answer a card's report points at (ADR-086)."
+
+admin.report.voiceRemoved:
+  en: "Voice answer removed"
+  description: "Admin panel, a report's page: the voice answer it points at has been removed or replaced by its owner (ADR-086)."
+
 admin.report.decisionTitle:
   en: "Decision"
   description: "Admin panel, one report's page (#312): the heading of the decision, its actions while the report waits."
@@ -6859,6 +7217,10 @@ admin.account.photoHidden:
   en: "hidden by its owner"
   description: "Admin panel, a person's page, in the line of a photo: approved, and kept back by its owner, so that nobody but them and staff sees it."
 
+admin.account.voiceTitle:
+  en: "Voice answer"
+  description: "Admin panel, a person's page: the heading over their voice answer (ADR-086)."
+
 admin.takeDown.action:
   en: "Take down…"
   description: "Admin panel, the button beside an approved photo that opens the take-down's confirm step (#477): on a person's page, and beside the photo a card's report points at (#476)."
@@ -6894,6 +7256,22 @@ admin.takeDown.error.not_found:
 admin.takeDown.error.failed:
   en: "The take-down may not have been saved. Reload the page to see where it stands before trying again."
   description: "Admin panel, the take-down's step (#477): the request failed, or its answer was lost or not understood, so the panel cannot tell whether it went through."
+
+admin.takeDown.voice.title:
+  en: "Take down this voice answer"
+  description: "Admin panel, the take-down's step for a voice answer (ADR-086): its heading."
+
+admin.takeDown.voice.effect:
+  en: "Nobody else hears it any more. The person sees why and can record a new one, which is checked again."
+  description: "Admin panel, the take-down's step for a voice answer (ADR-086): what it does."
+
+admin.takeDown.voice.error.voice_not_approved:
+  en: "The voice answer is no longer approved: it was taken down or replaced meanwhile. Reload the page to see it as it is."
+  description: "Admin panel, the take-down's step for a voice answer (ADR-086): refused, it was not approved any more."
+
+admin.takeDown.voice.error.not_found:
+  en: "The voice answer is gone: the person removed it or recorded another."
+  description: "Admin panel, the take-down's step for a voice answer (ADR-086): refused, there is no such recording now."
 
 admin.account.sanctionsTitle:
   en: "Sanctions"
@@ -7535,6 +7913,10 @@ admin.nav.photos:
   en: Photos
   description: "Admin panel, the menu entry of the photo review queue (#302)."
 
+admin.nav.voices:
+  en: "Voice answers"
+  description: "Admin panel, the menu's link to the voice answers that wait for a person to listen (ADR-086)."
+
 admin.nav.feedback:
   en: Feedback
   description: "Admin panel, the menu entry of the feedback people sent from the app (#302)."
@@ -7751,6 +8133,12 @@ account.export.anchor.photo:
   fi: "Tykkäsit kuvasta"
   sv: "Gillade en bild"
 
+account.export.anchor.voice:
+  en: "Liked their voice answer"
+  description: "Inside the downloaded data file (ADR-086), the part of the other person's card the reader's own like named: their voice answer."
+  fi: "Tykkäsit äänivastauksesta"
+  sv: "Gillade röstsvaret"
+
 account.export.anchor.prompt:
   en: "Liked their answer to: {prompt}"
   description: "Inside the downloaded data file (#463), the part the reader's own like named: the other person's answer to a prompt. {prompt} is the prompt's question in the reader's language, never the answer."
@@ -7768,6 +8156,30 @@ account.export.anchor.shared:
   description: "Inside the downloaded data file (#463), the part the reader's own like named: an answer both people gave, such as a hobby or a language. {option} is the answer in words, which the reader gave too."
   fi: "Tykkäsit teille yhteisestä asiasta: {option}"
   sv: "Gillade det ni har gemensamt: {option}"
+
+account.export.voice.state.pending:
+  en: "Being checked"
+  description: "Inside the downloaded data file (ADR-086): the state of the person's voice answer, not checked yet."
+  fi: "Tarkistettavana"
+  sv: "Granskas"
+
+account.export.voice.state.queued:
+  en: "Waiting for a moderator"
+  description: "Inside the downloaded data file (ADR-086): the state of the person's voice answer, a person is to listen to it."
+  fi: "Odottaa moderaattoria"
+  sv: "Väntar på en moderator"
+
+account.export.voice.state.approved:
+  en: "Approved"
+  description: "Inside the downloaded data file (ADR-086): others can hear the person's voice answer."
+  fi: "Hyväksytty"
+  sv: "Godkänt"
+
+account.export.voice.state.rejected:
+  en: "Not accepted"
+  description: "Inside the downloaded data file (ADR-086): the person's voice answer was refused."
+  fi: "Ei hyväksytty"
+  sv: "Inte godkänt"
 
 account.export.star.about:
   en: "These dates show when you added each person currently on your Later list. Their names are omitted."
@@ -8442,6 +8854,12 @@ queue.likedYour.photo:
   fi: "Tykkäsi kuvastasi"
   sv: "Gillade din bild"
 
+queue.likedYour.voice:
+  en: "Liked your voice answer"
+  description: "On a liked-you or flower card of the queue (ADR-086): this person's like named the reader's voice answer."
+  fi: "Tykkäsi äänivastauksestasi"
+  sv: "Gillade ditt röstsvar"
+
 queue.likedYour.prompt:
   en: "Liked your answer to: {prompt}"
   description: "On a liked-you or flower card of the queue (#463): this person's like named the reader's answer to a prompt. {prompt} is the prompt's question in the reader's language."
@@ -8465,6 +8883,12 @@ queue.anchor.photo:
   description: "Floating above Like and the flower while the reader has picked one of the card's photos (#463): the like or flower they send names that photo. Tap the photo again, or Clear, to name nothing."
   fi: "Tykkäät kuvasta"
   sv: "Du gillar bilden"
+
+queue.anchor.voice:
+  en: "Liking their voice answer"
+  description: "Floating above Like and the flower while the reader has picked the card's voice answer (ADR-086)."
+  fi: "Tykkäät äänivastauksesta"
+  sv: "Du gillar röstsvaret"
 
 queue.anchor.prompt:
   en: "Liking their answer to: {prompt}"
@@ -8721,6 +9145,12 @@ chat.anchor.mine.photo:
   fi: "Tykkäsit kuvasta"
   sv: "Du gillade bilden"
 
+chat.anchor.mine.voice:
+  en: "You liked their voice answer"
+  description: "Above the first message of a conversation (ADR-086): the reader's like named the other person's voice answer."
+  fi: "Tykkäsit äänivastauksesta"
+  sv: "Du gillade röstsvaret"
+
 chat.anchor.mine.prompt:
   en: "You liked their answer to: {prompt}"
   description: "Above the first message of a conversation (#463): the reader's like named the other person's answer to a prompt. {prompt} is the prompt's question."
@@ -8744,6 +9174,12 @@ chat.anchor.theirs.photo:
   description: "Above the first message of a conversation (#463): the part of the reader's own card the other person's like named, with that photo of the reader's small beside it. Not a message."
   fi: "Hän tykkäsi kuvastasi"
   sv: "Hen gillade din bild"
+
+chat.anchor.theirs.voice:
+  en: "They liked your voice answer"
+  description: "Above the first message of a conversation (ADR-086): the other person's like named the reader's voice answer."
+  fi: "Hän tykkäsi äänivastauksestasi"
+  sv: "Hen gillade ditt röstsvar"
 
 chat.anchor.theirs.prompt:
   en: "They liked your answer to: {prompt}"
@@ -10195,6 +10631,24 @@ safety.report.photo.none:
   description: "The report step of somebody else's card (#476), the first option under safety.report.photo.question and the one chosen until the person picks one of the card's photos: the report is about the person, not about one photo. A radio button, short."
   fi: "Ei tiettyä kuvaa"
   sv: "Inget visst foto"
+
+safety.report.part.question:
+  en: "Is your report about something on the card?"
+  description: "The report step of a card that has a voice answer (ADR-086), in the place of safety.report.photo.question: the heading over an optional choice of the card's photos and its voice answer."
+  fi: "Koskeeko ilmoitus jotakin kortin kohtaa?"
+  sv: "Gäller anmälan något på kortet?"
+
+safety.report.part.none:
+  en: "Nothing specific"
+  description: "The first option under safety.report.part.question (ADR-086), chosen until the person picks another."
+  fi: "Ei mitään tiettyä"
+  sv: "Inget särskilt"
+
+safety.report.part.voice:
+  en: "The voice answer"
+  description: "An option under safety.report.part.question (ADR-086): the report is about the card's voice answer."
+  fi: "Äänivastausta"
+  sv: "Röstsvaret"
 
 safety.report.noteLabel:
   en: "Anything the moderators should know (optional, up to {max, number} characters)"

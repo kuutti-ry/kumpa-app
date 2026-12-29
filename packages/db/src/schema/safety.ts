@@ -15,6 +15,7 @@ import {
 import { conversation, messageKind } from "./chat.ts";
 import { account, identity } from "./identity.ts";
 import { photo } from "./media.ts";
+import { voiceAnswer } from "./voice.ts";
 
 /**
  * The audit log (TD-5, security checklist "immutable audit table", #49):
@@ -227,7 +228,8 @@ export const block = pgTable(
  * copy (`line_seq`), a card's at a photo of the card the reporter was shown
  * (`photo_id`, which goes null with the photo, so it holds nothing;
  * `photo_pointed` keeps that one was named, so the moderator reads the
- * photo as removed rather than as never pointed at).
+ * photo as removed rather than as never pointed at), or at the card's voice
+ * answer in the same way (`voice_id`, `voice_pointed`; ADR-086), never both.
  */
 export const reportSource = pgEnum("report_source", ["card", "conversation"]);
 export const reportOutcome = pgEnum("report_outcome", ["dismissed", "acted"]);
@@ -260,6 +262,9 @@ export const report = pgTable(
     lineSeq: integer("line_seq"),
     photoId: uuid("photo_id").references(() => photo.id, { onDelete: "set null" }),
     photoPointed: boolean("photo_pointed").notNull().default(false),
+    // The pointer at the card's voice answer (ADR-086), as the photo's.
+    voiceId: uuid("voice_id").references(() => voiceAnswer.id, { onDelete: "set null" }),
+    voicePointed: boolean("voice_pointed").notNull().default(false),
   },
   (table) => [
     // The day's count and the export: the reporter's rows by time.
@@ -272,6 +277,7 @@ export const report = pgTable(
       .where(sql`${table.decidedAt} IS NULL`),
     // The SET NULL on every photo deletion looks reports up by photo; without this it scans.
     index("report_photo_idx").on(table.photoId).where(sql`${table.photoId} IS NOT NULL`),
+    index("report_voice_idx").on(table.voiceId).where(sql`${table.voiceId} IS NOT NULL`),
     check("report_not_self_check", sql`${table.reporterAccountId} <> ${table.reportedAccountId}`),
     check(
       "report_note_check",
@@ -298,6 +304,11 @@ export const report = pgTable(
       "report_photo_check",
       sql`(NOT ${table.photoPointed} OR ${table.source} = 'card')
         AND (${table.photoId} IS NULL OR ${table.photoPointed})`,
+    ),
+    check(
+      "report_voice_check",
+      sql`(NOT ${table.voicePointed} OR (${table.source} = 'card' AND NOT ${table.photoPointed}))
+        AND (${table.voiceId} IS NULL OR ${table.voicePointed})`,
     ),
   ],
 );

@@ -17,7 +17,9 @@ import {
 } from "../test/harness.ts";
 import { testMediaDeps } from "../test/media.ts";
 import { recorder } from "../test/recorder.ts";
+import { voiceIn } from "../test/voice.ts";
 import { accountPage } from "./accounts.ts";
+import { recordAudit } from "./audit.ts";
 import { applySanction, liftSanction } from "./sanctions.ts";
 
 // A person's page in the panel (#306): GET /admin/accounts/{id} through the
@@ -298,7 +300,19 @@ async function seededPerson(ctx: TestContext, api: Api, moderator: Staff) {
     at: at(-HOUR),
   });
   expect((await viewCard(api, moderator.headers, rejected.id)).status).toBe(200);
+  const voice = await voiceIn(ctx.client, person.accountId, "approved", {
+    question: "song_in_head",
+    at: at(-28 * DAY),
+  });
+  await recordAudit(ctx.client, {
+    actorIdentityId: moderator.identityId,
+    action: "voice.listen",
+    subjectType: "voice",
+    subjectId: voice,
+    detail: { state: "approved" },
+  });
   return {
+    voice,
     person,
     bug,
     hetuHmac,
@@ -354,6 +368,14 @@ describe("GET /admin/accounts/{id}", () => {
           hidden: false,
         },
       ],
+      voice: {
+        id: s.voice,
+        question: "song_in_head",
+        durationMs: 12_000,
+        state: "approved",
+        rejectionReason: null,
+        createdAt: iso(-28 * DAY),
+      },
       feedback: [
         { at: iso(-2 * DAY), kind: "idea", text: IDEA_TEXT, handledAt: null },
         { at: iso(-3 * DAY), kind: "bug", text: BUG_TEXT, handledAt: T.toISOString() },
@@ -393,6 +415,7 @@ describe("GET /admin/accounts/{id}", () => {
         reason: "misrepresentation",
       }),
       row(moderator, "photo.view", "photo", s.rejected.id, { variant: "card", state: "rejected" }),
+      row(moderator, "voice.listen", "voice", s.voice, { state: "approved" }),
       // This open's own row: written before the page was read.
       row(admin, "account.view", "account", id, null),
     ];
@@ -623,6 +646,7 @@ describe("GET /admin/accounts/{id}", () => {
       gender: null,
       profile: null,
       photos: [],
+      voice: null,
       feedback: [],
       audit: [
         {
@@ -766,6 +790,7 @@ describe("GET /admin/accounts/{id}", () => {
       gender: null,
       profile: null,
       photos: [],
+      voice: null,
       feedback: [],
       // The rows exist, the sanction's and this look's; a tombstone shows none of them.
       audit: [],

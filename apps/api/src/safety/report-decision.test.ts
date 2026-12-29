@@ -6,11 +6,12 @@ import {
   ReportDecision,
   ReportDetail,
   ReportQueue,
+  VoiceUrlResponse,
 } from "@kuutti/schema";
 import { vi } from "vitest";
 import { type App, createApp } from "../app.ts";
 import { eraseAccount } from "../identity/index.ts";
-import { type MediaDeps, objectKey } from "../media/index.ts";
+import { type MediaDeps, objectKey, voiceObjectKey } from "../media/index.ts";
 import { type SignedIn, signedInAccount, staffSession } from "../test/account.ts";
 import { errorCode } from "../test/answers.ts";
 import { cardShown } from "../test/cards.ts";
@@ -28,6 +29,7 @@ import { testMediaDeps } from "../test/media.ts";
 import { pidOf, waitsFor, watched, withTwoConnections } from "../test/races.ts";
 import { recorder } from "../test/recorder.ts";
 import { accountOf, reportIn, signedInPeople } from "../test/reports.ts";
+import { voiceIn } from "../test/voice.ts";
 import { decideReport } from "./report-queue.ts";
 import { listReportsOfAccount } from "./reports.ts";
 import { applySanction } from "./sanctions.ts";
@@ -669,6 +671,57 @@ describe("GET /admin/reports/{id}/photo", () => {
         detail: { variant: "card" },
       })),
     );
+  });
+
+  test("a report's voice answer is listened to on request, each time an audit row about the report, until it is replaced (ADR-086)", async ({
+    ctx,
+    app,
+  }) => {
+    const moderator = await staffSession(ctx.client);
+    const [a, b] = await signedInPeople(ctx.client, 2);
+    if (!a || !b) throw new Error("people not written");
+    await cardShown(ctx.client, a.accountId, b.accountId);
+    const voiceId = await voiceIn(ctx.client, b.accountId, "approved", { question: "worst_joke" });
+    const filed = await ctx.app.request("/reports", {
+      method: "POST",
+      headers: { ...a.headers, "content-type": "application/json" },
+      body: JSON.stringify({ accountId: b.accountId, reason: "harassment", voiceId }),
+    });
+    expect(filed.status).toBe(204);
+    const { rows } = await ctx.client.query<{ id: string }>("SELECT id FROM report");
+    const id = rows[0]?.id ?? "";
+    const listen = (report: string) =>
+      app.request(`/admin/reports/${report}/voice`, { headers: moderator.headers });
+
+    expect(await opened(app, moderator.headers, id)).toMatchObject({
+      pointedPhoto: null,
+      pointedVoice: { removed: false, id: voiceId, question: "worst_joke", state: "approved" },
+    });
+    const answer = await listen(id);
+    expect(answer.status).toBe(200);
+    const link = VoiceUrlResponse.parse(await answer.json());
+    expect(new URL(link.url).pathname).toBe(`/${voiceObjectKey("0".repeat(64))}`);
+    expect(link.expiresAt).toBe(new Date(T.getTime() + 15 * 60 * 1000).toISOString());
+    expect(await auditOf(ctx.client, "voice.listen")).toEqual([
+      {
+        actor_identity_id: moderator.identityId,
+        action: "voice.listen",
+        subject_type: "report",
+        subject_id: id,
+        detail: null,
+      },
+    ]);
+
+    await ctx.client.query("DELETE FROM voice_answer WHERE id = $1", [voiceId]);
+    expect((await opened(app, moderator.headers, id)).pointedVoice).toEqual({ removed: true });
+    const { id: card } = await cardReport(ctx);
+    expect((await opened(app, moderator.headers, card)).pointedVoice).toBeNull();
+    for (const report of [id, card, UNKNOWN]) {
+      const refused = await listen(report);
+      expect([refused.status, await errorCode(refused)]).toEqual([404, "not_found"]);
+    }
+    expect((await listen("nope")).status).toBe(400);
+    expect(await auditOf(ctx.client, "voice.listen")).toHaveLength(1);
   });
 
   test("A pointed photo deleted since reads removed for the moderator", async ({ ctx, app }) => {

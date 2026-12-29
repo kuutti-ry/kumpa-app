@@ -1,4 +1,4 @@
-import type { Gender } from "@kuutti/schema";
+import { voiceQuestion } from "@kuutti/i18n";
 import { useFocusEffect, useRouter } from "expo-router";
 import Eye from "lucide-react-native/icons/eye";
 import { useCallback, useRef, useState } from "react";
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
-import { listPhotos, type PhotosInSight, photosInSight } from "@/features/media";
+import { fetchVoice, listPhotos, photosInSight } from "@/features/media";
 import { useT } from "@/lib/locale";
 import { useHapticTap } from "@/theme/haptics";
 import { fetchOwnGender } from "./client";
@@ -24,6 +24,7 @@ import { isDone, type Progress, photoProgress, sectionProgress } from "./progres
 import { LISTED_SECTIONS, sectionHintKey, sectionPath, sectionTitleKey } from "./sections";
 import { SEEK_PATH } from "./seek/SeekScreen";
 import { useProfile } from "./useProfile";
+import { VOICE_PATH } from "./VoiceScreen";
 
 /** A row of the profile's list with how far its part is filled: the mark drawn, the words heard. */
 function filled(
@@ -41,37 +42,24 @@ function filled(
 }
 
 /**
- * The photos others see, for the photos row's mark, and whether those in review
- * would make them enough; null until known, and when the list could not be
- * read: the row then shows no mark, the photos screen says what failed. Read
- * again whenever the list is back in front.
+ * What a row reads of its own, beside the profile; undefined until known, and
+ * when it could not be read: the row then shows its title alone, and its screen
+ * says what failed. Read again whenever the list is back in front.
  */
-function usePhotosInSight(): [PhotosInSight | null, () => void] {
-  const [photos, setPhotos] = useState<PhotosInSight | null>(null);
+function useRowRead<Value>(fetch: () => Promise<Value>): [Value | undefined, () => void] {
+  const [value, setValue] = useState<Value>();
   const read = useCallback(() => {
-    listPhotos().then(
-      (list) => setPhotos(photosInSight(list.photos)),
-      () => setPhotos(null),
+    fetch().then(
+      (now) => setValue(() => now),
+      () => setValue(undefined),
     );
-  }, []);
-  return [photos, read];
+  }, [fetch]);
+  return [value, read];
 }
 
-/**
- * The gender, for its row; null until known, and when it could not be read:
- * the row then shows its title alone, and its screen says what failed. Read
- * again whenever the list is back in front.
- */
-function useOwnGenderRow(): [Gender | null, () => void] {
-  const [gender, setGender] = useState<Gender | null>(null);
-  const read = useCallback(() => {
-    fetchOwnGender().then(
-      (own) => setGender(own.gender),
-      () => setGender(null),
-    );
-  }, []);
-  return [gender, read];
-}
+/** The photos others see, for the photos row's mark, and whether those in review would make them enough. */
+const readInSight = async () => photosInSight((await listPhotos()).photos);
+const readGender = async () => (await fetchOwnGender()).gender;
 
 /**
  * The profile as a list (#227, ADR-009, ADR-019): the eye at the top that
@@ -79,7 +67,8 @@ function useOwnGenderRow(): [Gender | null, () => void] {
  * while something is missing, #239), then the
  * profile's parts, each with how far it is filled: the photos, the home
  * (ADR-061) and the gender (#552), which are never unfilled and carry their
- * answer instead, the sections (each its own screen that saves on leaving,
+ * answer instead, as the voice answer does, which nobody is asked for (ADR-086),
+ * the sections (each its own screen that saves on leaving,
  * and what it holds heard as the row's hint, never drawn, #581), What you seek
  * (#542) and, while a later question is unanswered, the later screens (#148). Nothing is
  * edited here, so there is nothing to save; the list reads the profile and
@@ -91,17 +80,22 @@ export function ProfileScreen() {
   const tap = useHapticTap();
   const profile = useProfile();
   const { reload } = profile;
-  const [inSight, readPhotos] = usePhotosInSight();
-  const [gender, readGender] = useOwnGenderRow();
+  const [inSight, readPhotosRow] = useRowRead(readInSight);
+  const [gender, readGenderRow] = useRowRead(readGender);
+  const [voice, readVoiceRow] = useRowRead(fetchVoice);
+  const readRows = useCallback(() => {
+    readPhotosRow();
+    readGenderRow();
+    readVoiceRow();
+  }, [readPhotosRow, readGenderRow, readVoiceRow]);
   // The first focus is the mount, which the hook reads already.
   const shown = useRef(false);
   useFocusEffect(
     useCallback(() => {
       if (shown.current) void reload();
       shown.current = true;
-      readPhotos();
-      readGender();
-    }, [reload, readPhotos, readGender]),
+      readRows();
+    }, [reload, readRows]),
   );
   const open = (path: Parameters<typeof router.push>[0]) => () => {
     tap();
@@ -115,8 +109,7 @@ export function ProfileScreen() {
       <LoadFailedScreen
         error={profile.error}
         onRetry={() => {
-          readPhotos();
-          readGender();
+          readRows();
           void profile.reload();
         }}
       />
@@ -124,9 +117,20 @@ export function ProfileScreen() {
   }
 
   const later = laterProgress(profile.saved.fields);
-  const photos = inSight === null ? undefined : photoProgress(inSight.approved);
+  const photos = inSight && photoProgress(inSight.approved);
   const missing = profile.completeness?.complete === false ? profile.completeness.missing : [];
   const genderWord = gender ? t(genderKey(gender)) : undefined;
+  const voiceRow: Row = {
+    key: "voice",
+    title: t("voice.row"),
+    summary:
+      voice === undefined
+        ? undefined
+        : voice === null
+          ? t("voice.none")
+          : voiceQuestion(t, voice.question),
+    onPress: open(VOICE_PATH),
+  };
 
   return (
     <SafeAreaView className="flex-1 bg-background">
@@ -182,9 +186,9 @@ export function ProfileScreen() {
               value: genderWord,
               onPress: open(GENDER_PATH),
             },
-            ...LISTED_SECTIONS.map((section) => {
+            ...LISTED_SECTIONS.flatMap((section) => {
               const hint = sectionHintKey(section.id);
-              return filled(
+              const row = filled(
                 t,
                 {
                   key: section.id,
@@ -196,6 +200,8 @@ export function ProfileScreen() {
                 },
                 sectionProgress(section, profile.saved),
               );
+              // The question answered aloud stands behind those answered in writing.
+              return section.id === "prompts" ? [row, voiceRow] : [row];
             }),
           ]}
         />

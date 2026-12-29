@@ -37,7 +37,11 @@ export function variantKeys(contentKey: string): string[] {
   return PHOTO_VARIANTS.map((variant) => objectKey(contentKey, variant));
 }
 
+/** media/<content address>/voice.wav: the object path of a voice answer (ADR-086). */
+export const voiceObjectKey = (contentKey: string): string => `media/${contentKey}/voice.wav`;
+
 export const WEBP = "image/webp";
+export const WAV = "audio/wav";
 
 export function s3MediaStore(client: S3Client, bucket: string): MediaStore {
   return {

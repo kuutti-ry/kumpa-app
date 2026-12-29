@@ -3,17 +3,19 @@ import { waitFor } from "@testing-library/react-native";
 import { Directory, Paths } from "expo-file-system";
 import { clearSession, saveSession, sessionGeneration } from "@/lib/session";
 import { deferred } from "@/test/deferred";
+import { FakeXhr, partsOf } from "@/test/xhr";
 import type { HeldAnswers } from "../held-answers";
 import {
   answersWaiting,
   expectHeldAnswers,
   forgetHeldPhotos,
-  forgetStrayPhotos,
+  forgetStrayFiles,
   heldPhotosWait,
   onBrought,
   returnHeldPhotos,
   saveHeldAnswers,
   saveWaitingAnswers,
+  sendHeldVoice,
   takeArrival,
   takeHeldPhotos,
 } from "./save-held";
@@ -795,17 +797,17 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
 
     it("removes files left behind when no sign-in is bringing any", () => {
       onThePhone();
-      forgetStrayPhotos();
+      forgetStrayFiles();
       expect(files.size).toBe(0);
     });
 
     it("leaves them alone from before the sign-in's first request until it brings nothing after all", () => {
       onThePhone();
       const bringsNothing = expectHeldAnswers();
-      forgetStrayPhotos();
+      forgetStrayFiles();
       expect(kept()).toBe(true);
       bringsNothing();
-      forgetStrayPhotos();
+      forgetStrayFiles();
       expect(files.size).toBe(0);
     });
 
@@ -814,10 +816,10 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       const first = expectHeldAnswers();
       const latest = expectHeldAnswers();
       first();
-      forgetStrayPhotos();
+      forgetStrayFiles();
       expect(kept()).toBe(true);
       latest();
-      forgetStrayPhotos();
+      forgetStrayFiles();
       expect(files.size).toBe(0);
     });
 
@@ -827,18 +829,18 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       expectHeldAnswers();
       await saveHeldAnswers(ALL);
       expect(heldPhotosWait()).toBe(true);
-      forgetStrayPhotos();
+      forgetStrayFiles();
       expect(kept()).toBe(true);
       // Onboarding has them: they wait for nobody any more, and their files still do.
       expect(takeHeldPhotos()).toEqual(PHOTOS);
       expect(heldPhotosWait()).toBe(false);
-      forgetStrayPhotos();
+      forgetStrayFiles();
       expect(kept()).toBe(true);
       forgetHeldPhotos();
       expect(files.size).toBe(0);
       // And what is left behind after that is nobody's.
       onThePhone();
-      forgetStrayPhotos();
+      forgetStrayFiles();
       expect(files.size).toBe(0);
     });
 
@@ -890,7 +892,7 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       await saveHeldAnswers(ALL);
       await clearSession();
       expect(heldPhotosWait()).toBe(false);
-      forgetStrayPhotos();
+      forgetStrayFiles();
       expect(files.size).toBe(0);
     });
 
@@ -899,7 +901,7 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       await saveHeldAnswers(null);
       expect(heldPhotosWait()).toBe(false);
       onThePhone();
-      forgetStrayPhotos();
+      forgetStrayFiles();
       expect(files.size).toBe(0);
     });
 
@@ -973,5 +975,148 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       await saving;
       expect(kept()).toBe(true);
     });
+  });
+});
+
+// The question answered aloud before the bank (ADR-086 §2): up by itself once
+// the terms are the account's, behind whatever the person is reading.
+describe("the voice answer brought from before the bank", () => {
+  const SAID = {
+    uri: "file:///cache/kumpa-voice/1-1.wav",
+    question: "worst_joke",
+    durationMs: 4200,
+  } as const;
+  const stored = {
+    id: "0b1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a01",
+    question: "worst_joke",
+    durationMs: 4200,
+    state: "pending",
+    rejectionReason: null,
+    createdAt: "2026-12-29T12:00:00.000Z",
+  };
+  const up = { status: 200, body: JSON.stringify(stored) };
+  const turned = (status: number, code = "x") => ({
+    status,
+    body: JSON.stringify({ error: { code, message: "x", requestId: "r" } }),
+  });
+  /** The account's own answer as `GET /voice` gives it, each call in turn, the last one for good. */
+  const has =
+    (...answers: (object | null | "down")[]) =>
+    (line: string) => {
+      if (line !== "GET /voice") return false;
+      const voice = answers.length > 1 ? answers.shift() : answers[0];
+      return voice === "down" ? refused() : json({ voice: voice ?? null });
+    };
+  /** A turn of the clock: the upload stands on timers of its own. */
+  const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 20));
+  const RealXhr = globalThis.XMLHttpRequest;
+  const RealFormData = globalThis.FormData;
+  beforeEach(() => {
+    FakeXhr.install();
+    files.set(SAID.uri, "sound");
+    new Directory(Paths.cache, "kumpa-voice").create({ idempotent: true });
+  });
+  afterAll(() => {
+    globalThis.XMLHttpRequest = RealXhr;
+    globalThis.FormData = RealFormData;
+  });
+
+  it("goes up once, after the other answers, and its file goes", async () => {
+    FakeXhr.answers = [up];
+    const calls = serve({}, has(null));
+    await saveHeldAnswers({ ...ALL, voice: SAID });
+    await settle();
+    expect(lines(calls).at(-1)).toBe("GET /voice");
+    expect(partsOf(FakeXhr.sent[0])).toEqual([
+      expect.objectContaining({ string: "worst_joke" }),
+      expect.objectContaining({ uri: SAID.uri }),
+    ]);
+    expect(files.has(SAID.uri)).toBe(false);
+    await sendHeldVoice();
+    expect(FakeXhr.sent).toHaveLength(1);
+  });
+
+  it("leaves an account's own as it is, and drops the one brought", async () => {
+    serve({}, has(stored));
+    await saveHeldAnswers({ ...ALL, voice: SAID });
+    await settle();
+    expect(FakeXhr.sent).toEqual([]);
+    expect(files.has(SAID.uri)).toBe(false);
+  });
+
+  it("waits for the terms, and is still there once they are the account's", async () => {
+    FakeXhr.answers = [up];
+    const calls = serve({ terms: null }, has(null));
+    await saveHeldAnswers({ ...ALL, voice: SAID });
+    await sendHeldVoice();
+    expect(lines(calls)).not.toContain("GET /voice");
+    // The clean-up as a screen opens leaves what waits.
+    forgetStrayFiles();
+    expect(files.has(SAID.uri)).toBe(true);
+    serve({}, has(null));
+    await saveWaitingAnswers();
+    await settle();
+    expect(FakeXhr.sent).toHaveLength(1);
+  });
+
+  it.each<[string, () => ReturnType<typeof has>, { status: number; body: string }[]]>([
+    ["the account could not be read", () => has("down", null), [up]],
+    ["the store was down", () => has(null), [turned(503), up]],
+  ])("is kept when %s, and goes up on the second try", async (_, answers, uploads) => {
+    FakeXhr.answers = uploads;
+    serve({}, answers());
+    await saveHeldAnswers({ ...ALL, voice: SAID });
+    await settle();
+    expect(files.has(SAID.uri)).toBe(true);
+    const before = FakeXhr.sent.length;
+    await sendHeldVoice();
+    expect(FakeXhr.sent).toHaveLength(before + 1);
+    expect(files.has(SAID.uri)).toBe(false);
+  });
+
+  it.each([400, 413, 415, 422])(
+    "is given up on when the API would not have it: %i",
+    async (status) => {
+      FakeXhr.answers = [turned(status)];
+      serve({}, has(null));
+      await saveHeldAnswers({ ...ALL, voice: SAID });
+      await settle();
+      expect(files.has(SAID.uri)).toBe(false);
+      await sendHeldVoice();
+      expect(FakeXhr.sent).toHaveLength(1);
+    },
+  );
+
+  it("is sent once when it is asked for twice at a time", async () => {
+    FakeXhr.answers = [up];
+    serve({}, has(null));
+    await saveHeldAnswers({ ...ALL, voice: SAID });
+    await sendHeldVoice();
+    await settle();
+    expect(FakeXhr.sent).toHaveLength(1);
+  });
+
+  it.each<[string, () => Promise<void>]>([
+    ["somebody else has signed in", () => saveSession(sessionOf("b"))],
+    ["the person has signed out", () => clearSession()],
+  ])("goes to nobody once %s, and its file goes", async (_, change) => {
+    const calls = serve({}, has(null));
+    const go = holdTheAnswerTo("GET /voice");
+    await saveHeldAnswers({ ...ALL, voice: SAID });
+    await waitFor(() => expect(lines(calls)).toContain("GET /voice"));
+    await change();
+    go();
+    await settle();
+    expect(FakeXhr.sent).toEqual([]);
+    expect(files.has(SAID.uri)).toBe(false);
+  });
+
+  it("goes with the clean-up as a screen opens where no sign-in brings it", async () => {
+    const over = expectHeldAnswers();
+    forgetStrayFiles();
+    expect(files.has(SAID.uri)).toBe(true);
+    over();
+    forgetStrayFiles();
+    expect(files.has(SAID.uri)).toBe(false);
   });
 });

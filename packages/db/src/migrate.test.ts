@@ -1146,6 +1146,8 @@ describe("migrate", () => {
           "session",
           "star",
           "unsubscribe_token",
+          "voice_access",
+          "voice_answer",
         ]);
       } finally {
         await pool.end();

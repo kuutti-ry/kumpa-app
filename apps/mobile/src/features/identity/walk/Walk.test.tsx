@@ -8,6 +8,7 @@ import { useState } from "react";
 import { AppState, BackHandler, Platform } from "react-native";
 import { writePreference } from "@/lib/preferences";
 import { a11yProblems, type HostNode, pressables, scrolls, visit } from "@/test/a11y";
+import { fakeAudio } from "@/test/audio";
 import { deferred } from "@/test/deferred";
 import { renderWithTheme } from "@/test/render";
 import {
@@ -129,10 +130,10 @@ const NEEDED: Partial<HeldAnswers> = {
  */
 async function openAt(step: WalkStep, more: Partial<HeldAnswers> = {}) {
   const photos =
-    step === "prompts" || step === "bio"
+    step === "prompts" || step === "voice" || step === "bio"
       ? await Promise.all([1, 2].map((n) => keepPhoto(taken(n))))
       : undefined;
-  const prompts = step === "bio" ? THREE : undefined;
+  const prompts = step === "voice" || step === "bio" ? THREE : undefined;
   const start = await holdAnswers({ ...NEEDED, photos, prompts, ...more, step });
   return renderWithTheme(<Harness start={start} />);
 }
@@ -150,6 +151,16 @@ function appStates() {
     });
 }
 
+const { __audio } = fakeAudio();
+/** The question picked answered aloud, for this many seconds. */
+async function record(seconds: number) {
+  await press("Record");
+  await screen.findByRole("button", { name: "Stop recording" });
+  await act(async () => __audio.hear(new Array(seconds * 16_000).fill(900)));
+  await press("Stop recording");
+  await screen.findByText("Recorded. Tap to listen.");
+}
+
 const fetchMock = jest.fn();
 const xhr = jest.fn();
 const RealXhr = globalThis.XMLHttpRequest;
@@ -157,6 +168,7 @@ beforeEach(async () => {
   await dropHeldAnswers();
   store.clear();
   files.clear();
+  __audio.reset();
   for (const mock of [onDone, onBack, fetchMock, xhr]) mock.mockReset();
   library.mockReset().mockResolvedValue({ canceled: true, assets: null });
   globalThis.fetch = fetchMock as unknown as typeof fetch;
@@ -201,6 +213,7 @@ describe("what a card shows of an answer, said where it is given (#863)", () => 
     ["zodiac", "Show on my card"],
     ["photos", "Always on your card"],
     ["prompts", "On your card"],
+    ["voice", "On your card"],
     ["bio", "On your card"],
   ] as const)(
     "stands over the button of a screen that asks one thing, where no list hides it: %s",
@@ -360,7 +373,7 @@ describe("the walk before the bank (#863, ADR-010 §23)", () => {
     }
 
     await title("Two photos of you");
-    expect(screen.getByText("Photos and words 1 of 3")).toBeTruthy();
+    expect(screen.getByText("Photos and words 1 of 4")).toBeTruthy();
     expect(held()).toMatchObject({ fields: { religion: "agnostic" }, step: "photos" });
     expect(disabled("Continue")).toBe(true);
     choose(1, 2);
@@ -370,7 +383,7 @@ describe("the walk before the bank (#863, ADR-010 §23)", () => {
     await press("Continue");
 
     await title("Questions");
-    expect(screen.getByText("Photos and words 2 of 3")).toBeTruthy();
+    expect(screen.getByText("Photos and words 2 of 4")).toBeTruthy();
     expect(disabled("Continue")).toBe(true);
     noProblems();
     await addQuestion("My ideal Sunday", " Rye bread ");
@@ -380,15 +393,24 @@ describe("the walk before the bank (#863, ADR-010 §23)", () => {
     noProblems();
     await press("Continue");
 
+    await title("Let them hear you");
+    expect(screen.getByText("Photos and words 3 of 4")).toBeTruthy();
+    expect(held()).toMatchObject({ prompts: THREE, step: "voice" });
+    await fireEvent.press(row("My worst joke"));
+    await record(2);
+    noProblems();
+    await press("Continue");
+
     await title("About you");
-    expect(screen.getByText("Photos and words 3 of 3")).toBeTruthy();
-    expect(held()).toMatchObject({ prompts: THREE });
+    expect(screen.getByText("Photos and words 4 of 4")).toBeTruthy();
+    expect(held()).toMatchObject({ voice: { question: "worst_joke", durationMs: 2000 } });
     await fireEvent.changeText(screen.getByLabelText("About you"), " I bake. ");
     noProblems();
     await press("Continue");
 
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
     const photos = held().photos as { uri: string }[];
+    const voice = held().voice as { uri: string };
     expect(held()).toEqual({
       name: "Aino",
       gender: "woman",
@@ -405,19 +427,29 @@ describe("the walk before the bank (#863, ADR-010 §23)", () => {
         religion: "agnostic",
       },
       prompts: THREE,
+      voice,
       bio: "I bake.",
       photos,
       // Walked to its end: the terms are the screen to go on from.
       step: "terms",
       at: expect.any(Number),
     });
-    // The photos are files of the app's own, and the store holds only where they lie.
+    // The photos and the recording are files of the app's own, and the store holds only where they lie.
     expect(photos).toHaveLength(2);
-    expect([...files.keys()].sort()).toEqual(photos.map((photo) => photo.uri).sort());
+    expect([...files.keys()].sort()).toEqual([...photos, voice].map(({ uri }) => uri).sort());
     expect((await readHeldAnswers())?.specialCategory).toEqual(CONSENT);
     // No answer in a log: a name, whom one seeks, a home or the words.
     const logged = JSON.stringify(logs.flatMap((log) => log.mock.calls));
-    for (const word of ["Aino", "00530", "agnostic", "Rye bread", "I bake", "kumpa-held-photos"]) {
+    for (const word of [
+      "Aino",
+      "00530",
+      "agnostic",
+      "Rye bread",
+      "I bake",
+      "kumpa-held-photos",
+      "kumpa-voice",
+      "worst_joke",
+    ]) {
       expect(logged).not.toContain(word);
     }
     // Every screen of the walk in one test: under three seconds alone, and over Jest's five
@@ -789,7 +821,7 @@ describe("a text with a way to reach the person", () => {
     await fireEvent.changeText(screen.getByLabelText("About you"), "a@example.org");
     expect(screen.getByText(REFUSED)).toBeTruthy();
     await press("Back");
-    await title("Questions");
+    await title("Let them hear you");
     expect(screen.queryByText(REFUSED)).toBeNull();
   });
 
@@ -1070,7 +1102,7 @@ describe("one's own words", () => {
     // The count stands over the button, where no list hides it.
     expect(scrolls(screen.getByText("3 of 3 answered"))).toBe(false);
     await press("Continue");
-    await title("About you");
+    await title("Let them hear you");
     expect(held().prompts).toEqual([
       { key: "sunday", answer: "Rye bread" },
       { key: "teach_me", answer: "Chess" },
@@ -1092,7 +1124,7 @@ describe("one's own words", () => {
     expect(screen.getByText("6 of 6 answered")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add a question" })).toBeNull();
     await press("Continue");
-    await title("About you");
+    await title("Let them hear you");
     expect((held().prompts as { key: PromptKey }[]).map((prompt) => prompt.key)).toEqual([
       "sunday",
       "teach_me",
@@ -1129,7 +1161,7 @@ describe("one's own words", () => {
     await title("Questions");
     expect(answer("A bad day is saved by").props.value).toBe("Chess");
     await press("Continue");
-    await title("About you");
+    await title("Let them hear you");
     expect((held().prompts as { key: PromptKey }[]).map((prompt) => prompt.key)).toEqual([
       "sunday",
       "bad_day",
@@ -1143,6 +1175,96 @@ describe("one's own words", () => {
     await press("Continue");
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
     expect(held()).not.toHaveProperty("bio");
+  });
+});
+
+describe("the question answered aloud (ADR-086)", () => {
+  const voiceFiles = () => [...files.keys()].filter((uri) => uri.includes("kumpa-voice"));
+
+  it("holds nothing where nothing was recorded, a question picked or not", async () => {
+    await openAt("voice");
+    expect(screen.getByText("Pick a question and record up to 30 seconds.")).toBeTruthy();
+    // Those answered in writing are not asked again.
+    expect(screen.queryByRole("radio", { name: "My ideal Sunday" })).toBeNull();
+    await fireEvent.press(row("My worst joke"));
+    await press("Continue");
+    await title("About you");
+    expect(held()).not.toHaveProperty("voice");
+  });
+
+  it("waits with its ways on while the microphone is open", async () => {
+    await openAt("voice");
+    await fireEvent.press(row("My worst joke"));
+    await press("Record");
+    await screen.findByRole("button", { name: "Stop recording" });
+    expect(disabled("Continue")).toBe(true);
+    expect(disabled("Ask me later")).toBe(true);
+    await act(async () => __audio.hear(new Array(32_000).fill(900)));
+    await press("Stop recording");
+    await screen.findByText("Recorded. Tap to listen.");
+    expect(disabled("Continue")).toBe(false);
+    expect(disabled("Ask me later")).toBe(false);
+  });
+
+  it("shows the one held again, and holds the new one alone in its place", async () => {
+    await openAt("voice");
+    await fireEvent.press(row("My worst joke"));
+    await record(2);
+    await press("Continue");
+    await title("About you");
+    const [first] = voiceFiles();
+    await press("Back");
+    await title("Let them hear you");
+    expect(row("My worst joke").props.accessibilityState?.checked).toBe(true);
+    expect(screen.getByText("0:00 / 0:02")).toBeTruthy();
+
+    await press("Record again");
+    await fireEvent.press(row("A word in my dialect"));
+    await record(3);
+    await press("Continue");
+    await title("About you");
+    await waitFor(() => expect(voiceFiles()).toHaveLength(1));
+    expect(held().voice).toEqual({
+      uri: voiceFiles()[0],
+      question: "my_dialect",
+      durationMs: 3000,
+    });
+    expect(voiceFiles()[0]).not.toBe(first);
+  });
+
+  it.each(["Ask me later", "Back"])(
+    "%s leaves it as it was held, and no other recording",
+    async (way) => {
+      await openAt("voice");
+      await fireEvent.press(row("My worst joke"));
+      await record(2);
+      await press("Continue");
+      await title("About you");
+      const before = held().voice;
+      await press("Back");
+      await title("Let them hear you");
+      await press("Record again");
+      await record(4);
+      expect(voiceFiles()).toHaveLength(2);
+      await press(way);
+      await title(way === "Back" ? "Questions" : "About you");
+      expect(held().voice).toEqual(before);
+      expect(voiceFiles()).toEqual([(before as { uri: string }).uri]);
+    },
+  );
+
+  it("is taken back by going on with none", async () => {
+    await openAt("voice");
+    await fireEvent.press(row("My worst joke"));
+    await record(2);
+    await press("Continue");
+    await title("About you");
+    await press("Back");
+    await press("Record again");
+    await press("Continue");
+    await title("About you");
+    expect(held()).not.toHaveProperty("voice");
+    await waitFor(() => expect(voiceFiles()).toEqual([]));
   });
 });
 

@@ -38,11 +38,17 @@ export const queueDecision = pgEnum("queue_decision", ["like", "pass", "skip"]);
 
 /**
  * The part of a card a like names (#463, ADR-077): a photo by its id, an
- * answered prompt by its key, the bio, or a "you too" item by its field and
- * option. A reference, never a copy of anybody's words. A closed list, mirrored
+ * answered prompt by its key, the bio, a "you too" item by its field and
+ * option, or the voice answer by its id (ADR-086). A reference, never a copy of anybody's words. A closed list, mirrored
  * in packages/schema.
  */
-export const likeAnchorKind = pgEnum("like_anchor_kind", ["photo", "prompt", "bio", "shared"]);
+export const likeAnchorKind = pgEnum("like_anchor_kind", [
+  "photo",
+  "prompt",
+  "bio",
+  "shared",
+  "voice",
+]);
 
 /** How far a card's person lives (ADR-061 §5); never kilometres. A closed list, mirrored in packages/schema. */
 export const distanceBand = pgEnum("distance_band", ["nearby", "close", "around", "far"]);

@@ -1076,3 +1076,58 @@ describe("the photo a card's report points at", () => {
     expect(within(photoCard()).getByRole("button", { name: "Take down…" })).toBeInTheDocument();
   });
 });
+
+// The voice answer a card's report points at (ADR-086 §4), by the pointed photo's rules.
+describe("the voice answer a card's report points at", () => {
+  const VOICE = "0b1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3aee";
+  const pointed = { removed: false, id: VOICE, question: "worst_joke", state: "approved" };
+  const reported = (pointedVoice: unknown) =>
+    theReport(detail({ source: "card", copy: null, pointedVoice }));
+  const card = () =>
+    screen.getByRole("heading", { level: 3, name: "The voice answer the report is about" })
+      .parentElement as HTMLElement;
+
+  it("is fetched through the report's own route when asked, and taken down without reading the report again", async () => {
+    const calls = fetchMock([
+      reported(pointed),
+      on("GET", `${REPORT}/voice`, () =>
+        json({ url: "https://media.test/v.wav", expiresAt: "2030-01-01T00:00:00.000Z" }),
+      ),
+      on("POST", `/admin/voices/${VOICE}/decision`, () =>
+        json({ voiceId: VOICE, state: "rejected", rejectionReason: "hateful" }),
+      ),
+    ]);
+    show();
+    await loaded();
+    expect(asked(calls)).toEqual([`GET ${REPORT}`]);
+    fireEvent.click(within(card()).getByRole("button", { name: "Listen" }));
+    expect(
+      await within(card()).findByLabelText("The voice answer to: My worst joke"),
+    ).toHaveAttribute("src", "https://media.test/v.wav");
+    const dialog = press(within(card()).getByRole("button", { name: "Take down…" }));
+    fireEvent.change(within(dialog).getByRole("combobox"), { target: { value: "hateful" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Take down" }));
+    const line = await within(card()).findByText("Taken down.");
+    await waitFor(() => expect(line).toHaveFocus());
+    expect(card()).toHaveTextContent("rejected");
+    expect(within(card()).queryByRole("button", { name: "Take down…" })).toBeNull();
+    expect(asked(calls)).toEqual([
+      `GET ${REPORT}`,
+      `GET ${REPORT}/voice`,
+      `POST /admin/voices/${VOICE}/decision`,
+    ]);
+  });
+
+  it("says Voice answer removed for one that is gone, and shows nothing where none is pointed at", async () => {
+    fetchMock([reported({ removed: true })]);
+    show();
+    await loaded();
+    expect(card()).toHaveTextContent("Voice answer removed");
+    expect(within(card()).queryByRole("button")).toBeNull();
+    cleanup();
+    fetchMock([reported(null)]);
+    show();
+    await loaded();
+    expect(screen.queryByText("The voice answer the report is about")).toBeNull();
+  });
+});

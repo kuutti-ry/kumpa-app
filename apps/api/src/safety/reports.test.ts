@@ -21,6 +21,7 @@ import {
   test,
 } from "../test/harness.ts";
 import { type PeopleOptions, people } from "../test/people.ts";
+import { voiceIn } from "../test/voice.ts";
 import { pruneReports, REPORT_RETENTION_DAYS, recordReport } from "./reports.ts";
 
 // features/safety/reports.feature (#84, ADR-030): the route, the reasons, the
@@ -145,6 +146,43 @@ describe("a report from a card that points at one photo (#476)", () => {
     ]);
     expect(await blockedBetween(ctx, viewer.accountId, b)).toBe(true);
     expect(first).not.toBe(second);
+  });
+
+  test("a card's report keeps the voice answer it points at, and none that is not on that card (ADR-086)", async ({
+    ctx,
+  }) => {
+    const { viewer, subjects } = await viewerOf(ctx, 3);
+    const [b, c, d] = subjects as [string, string, string];
+    const photo = await cardShown(ctx.client, viewer.accountId, d);
+    const voices = {
+      b: await voiceIn(ctx.client, b, "approved"),
+      d: await voiceIn(ctx.client, d, "approved"),
+    };
+    const kept = async (accountId: string, pointer: object) => {
+      const answer = await report(ctx, viewer.headers, { accountId, reason: "other", ...pointer });
+      expect(answer.status).toBe(204);
+      const { rows } = await ctx.client.query(
+        `SELECT photo_id, photo_pointed, voice_id, voice_pointed FROM report
+          WHERE reporter_account_id = $1 AND reported_account_id = $2`,
+        [viewer.accountId, accountId],
+      );
+      return rows[0];
+    };
+    const none = { photo_id: null, photo_pointed: false, voice_id: null, voice_pointed: false };
+    expect(await kept(b, { voiceId: voices.b })).toEqual({
+      ...none,
+      voice_id: voices.b,
+      voice_pointed: true,
+    });
+    // Somebody else's voice answer: the report is filed and points at nothing.
+    expect(await kept(c, { voiceId: voices.b })).toEqual(none);
+    // One pointer a report: the photo stands where both are named.
+    expect(await kept(d, { photoId: photo, voiceId: voices.d })).toEqual({
+      ...none,
+      photo_id: photo,
+      photo_pointed: true,
+    });
+    expect(JSON.stringify(ctx.logs())).not.toContain(voices.b);
   });
 
   test("the photo a card's report points at reaches no log line, and the reporter's export does not carry it", async ({
@@ -327,6 +365,7 @@ describe("how many, and how often", () => {
               reason: "other",
               note: null,
               photoId: null,
+              voiceId: null,
               at,
               since: new Date(at.getTime() - 3_600_000),
               limit: 3,
@@ -504,6 +543,7 @@ describe("the report route's edges", () => {
       reason: "other",
       note: NOTE,
       photoId: null,
+      voiceId: null,
       at,
       since: dayWindow(at).start,
       limit: 5,

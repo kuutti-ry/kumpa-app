@@ -11,7 +11,7 @@ test("a moderator signs in at the bank and sees what waits", async ({ page }) =>
   // Each queue says how many wait and since when, whatever the other flows have decided already.
   const main = page.getByRole("main");
   const queues = main.getByRole("listitem");
-  const names = ["Reports", "Automatic shadow bans", "Photos", "Feedback"];
+  const names = ["Reports", "Automatic shadow bans", "Photos", "Voice answers", "Feedback"];
   for (const queue of names) {
     await expect(queues.filter({ has: page.getByRole("link", { name: queue }) })).toHaveText(
       new RegExp(`^${queue} (\\d+ waits?\\. Oldest: .+|nothing waits\\.)$`),

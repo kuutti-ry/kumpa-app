@@ -69,7 +69,8 @@ const Env = z.object({
   IMAGE_CONCURRENCY: z.coerce.number().int().min(1).max(64).optional(),
   // Photo moderation (#49, ADR-006): rekognition through the instance role on
   // AWS (the SSM parameter `moderation`), queue everywhere else, which sends
-  // every photo to a person and approves nothing by itself.
+  // every photo to a person and approves nothing by itself. The voice answers'
+  // check follows the same switch (ADR-086 §3): Transcribe or a person.
   MODERATION: z.enum(["rekognition", "queue"]).default("queue"),
   // Mail (#385, ADR-043): ses through the instance role on AWS (the SSM
   // parameter `mail`); log on a developer's machine and in tests, which writes

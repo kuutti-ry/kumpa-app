@@ -3295,6 +3295,35 @@ describe("what the two likes named (#463, ADR-077)", () => {
     expect(calls.some((call) => call.path.startsWith("/photos/"))).toBe(false);
   });
 
+  // Under a key of its own, for the apps built before it (ADR-086): beside the other's part, or alone.
+  it.each([
+    [
+      "beside a part of the other's",
+      {
+        anchors: { mine: { kind: "bio" }, theirs: null },
+        voiceAnchors: { mine: null, theirs: { kind: "voice", question: "worst_joke" } },
+      },
+      ["You liked their bio", "They liked your voice answer"],
+    ],
+    [
+      "alone",
+      {
+        anchors: { mine: null, theirs: null },
+        voiceAnchors: { mine: { kind: "voice", question: "worst_joke" }, theirs: null },
+      },
+      ["You liked their voice answer"],
+    ],
+  ] as const)("says a liked voice answer %s", async (_, parts, words) => {
+    conversation(detail(parts), [[message(1, "theirs", "Moi", DAY_1)]]);
+    await renderWithTheme(<ConversationScreen id={ID} />);
+    await screen.findByLabelText(`Sanna, ${timeOf("en", DAY_1)}, Moi`);
+    const said = ["liked-part-mine", "liked-part-theirs"].flatMap(
+      (part) => screen.queryByTestId(part)?.props.accessibilityLabel ?? [],
+    );
+    expect(said).toEqual(words);
+    noProblems();
+  });
+
   it.each([
     ["no part on either side", { mine: null, theirs: null }],
     ["an API that names none", undefined],
