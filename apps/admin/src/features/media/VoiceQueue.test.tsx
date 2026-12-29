@@ -72,7 +72,7 @@ describe("the voice answers' queue", () => {
     expect(
       screen.getByText("May say how to reach somebody: a number, an address or a service"),
     ).toBeInTheDocument();
-    expect(screen.getByText("Words not heard clearly")).toBeInTheDocument();
+    expect(screen.getByText("Part of it not clear, or without words")).toBeInTheDocument();
     expect(screen.getByText("The automatic check did not run")).toBeInTheDocument();
     expect(screen.getByText(/^7 /)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Account a11c1c4e" })).toHaveAttribute(
@@ -99,6 +99,7 @@ describe("the voice answers' queue", () => {
     const audio = await player();
     expect(audio).toHaveAttribute("src", LINK);
     expect(audio).toHaveAttribute("controls");
+    expect(audio).toHaveAttribute("controlslist", "nodownload");
     await waitFor(() => expect(audio).toHaveFocus());
     // Fetched, and not yet heard.
     expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();

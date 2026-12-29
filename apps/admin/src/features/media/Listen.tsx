@@ -34,6 +34,8 @@ export function Listen({
         // Every browser lets the player take the focus; said, so that it is in the page's order too.
         tabIndex={0}
         controls
+        // A person's voice is listened to here and saved nowhere.
+        controlsList="nodownload"
         autoPlay
         src={url}
         aria-label={t("admin.voices.player", { question: voiceQuestion(t, question) })}
