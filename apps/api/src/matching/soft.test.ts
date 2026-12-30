@@ -1,5 +1,5 @@
 import { PROFILE_FIELD_KEYS, PROFILE_FIELDS, type ProfileFields } from "@kuutti/schema";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { readersOf, withoutComments } from "../test/sources.ts";
 import { softMatches } from "./soft.ts";
@@ -56,8 +56,8 @@ const softArb = fc.record(
 ) as fc.Arbitrary<ProfileFields>;
 
 describe("the soft count, for any two people", () => {
-  it("is the same from either side, and at most the soft fields both answered", () => {
-    fc.assert(
+  it("is the same from either side, and at most the soft fields both answered", async () => {
+    await fc.assert(
       fc.property(softArb, softArb, (a, b) => {
         const both = SOFT.filter((key) => a[key] !== undefined && b[key] !== undefined).length;
         expect(softMatches(a, b)).toBe(softMatches(b, a));
@@ -67,11 +67,11 @@ describe("the soft count, for any two people", () => {
     );
   });
 
-  it("counts every soft field of the registry, and nothing else", () => {
+  it("counts every soft field of the registry, and nothing else", async () => {
     // The fields are the registry's (`preferenceAbout`), each a single choice whose order is its steps.
     expect(SOFT).toEqual(["education", "drinking", "drugsAttitude"]);
     for (const key of SOFT) expect(PROFILE_FIELDS[key].kind).toBe("single");
-    fc.assert(
+    await fc.assert(
       fc.property(softArb, (a) => {
         // A person is similar to themselves on each soft field they answered, and on nothing else.
         expect(softMatches(a, a)).toBe(SOFT.filter((key) => a[key] !== undefined).length);
@@ -79,8 +79,8 @@ describe("the soft count, for any two people", () => {
     );
   });
 
-  it("is nothing for a person who answered none of them", () => {
-    fc.assert(
+  it("is nothing for a person who answered none of them", async () => {
+    await fc.assert(
       fc.property(softArb, (a) => {
         expect(softMatches({}, a)).toBe(0);
         expect(softMatches({ smoking: "never", intent: "casual" }, a)).toBe(0);

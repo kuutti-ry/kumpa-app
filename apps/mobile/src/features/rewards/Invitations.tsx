@@ -24,13 +24,7 @@ import { useInvitations } from "./useInvitations";
 import { rewardParams } from "./words";
 
 type Notice =
-  | "made"
-  | "makeFailed"
-  | "full"
-  | "notYet"
-  | "withdrawn"
-  | "withdrawFailed"
-  | "shareFailed";
+  "made" | "makeFailed" | "full" | "notYet" | "withdrawn" | "withdrawFailed" | "shareFailed";
 
 const NOTICE: Readonly<Record<Notice, PlainMessageKey>> = {
   made: "settings.invite.made",

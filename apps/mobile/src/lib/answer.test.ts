@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { QueueDecisionAnswer, ServerFrame, StarList } from "@kuutti/schema";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { readAnswer, readAnswerSafely } from "./answer";
 
 // A build on a phone is older than the API it talks to (#745): a key the API
@@ -103,7 +103,7 @@ describe("readAnswer", () => {
     expect(readAnswerSafely(contract as typeof StarList, sent).success).toBe(false);
   });
 
-  it("reads an answer with keys added anywhere in it as the answer without them", () => {
+  it("reads an answer with keys added anywhere in it as the answer without them", async () => {
     // Every object in the answer, by its path, for a newer API to add a key to.
     const objects = (value: unknown, path: PropertyKey[] = []): PropertyKey[][] =>
       typeof value !== "object" || value === null
@@ -135,7 +135,7 @@ describe("readAnswer", () => {
         .filter((key) => !known.has(key) && key !== "__proto__"),
       extra: fc.jsonValue(),
     });
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(addition, { minLength: 1, maxLength: 6 }), (additions) => {
         const sent = additions.reduce<unknown>(
           (value, { at, key, extra }) => added(value, places[at] ?? [], key, extra),

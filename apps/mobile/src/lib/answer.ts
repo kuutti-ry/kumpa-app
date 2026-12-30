@@ -10,8 +10,7 @@ type Issue = { code: string; path: readonly PropertyKey[]; keys?: readonly strin
 
 /** What a contract's `safeParse` answers. */
 type Parsed<T> =
-  | { success: true; data: T }
-  | { success: false; error: Error & { issues: readonly Issue[] } };
+  { success: true; data: T } | { success: false; error: Error & { issues: readonly Issue[] } };
 
 /** A contract of `@kuutti/schema`, as far as this reader needs one. */
 type Contract<T> = { safeParse(data: unknown): Parsed<T> };

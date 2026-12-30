@@ -38,6 +38,7 @@ export async function firstMessageCounts(
   db: Queryable,
   input: { accountId: string; conversationId: string; firstSince: Date; sameSince: Date },
 ): Promise<{ first: Counted; same: Counted }> {
+  // biome-ignore lint/complexity/useMathMinMax: these are dates, and Math.min would give a number.
   const since = input.firstSince < input.sameSince ? input.firstSince : input.sameSince;
   const openers = await openersSince(db, input.accountId, since);
   const own = openers.find((opener) => opener.conversationId === input.conversationId);

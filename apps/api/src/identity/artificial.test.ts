@@ -1,5 +1,5 @@
 import { checkCharacter, generateHetu, parseHetu } from "@kuutti-ry/tunnistus-oidc/hetu";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { type TestContext, test } from "../test/harness.ts";
 import {
@@ -45,8 +45,8 @@ const artificialArb = fc
   });
 
 describe("deriveArtificialIdentity", () => {
-  it("refuses every code whose individual number a person could have, before deriving anything", () => {
-    fc.assert(
+  it("refuses every code whose individual number a person could have, before deriving anything", async () => {
+    await fc.assert(
       fc.property(personalArb, (hetu) => {
         const parsed = parseHetu(hetu);
         expect(parsed).not.toBeNull();
@@ -57,8 +57,8 @@ describe("deriveArtificialIdentity", () => {
     );
   });
 
-  it("derives an artificial code exactly as the callback derives everybody's", () => {
-    fc.assert(
+  it("derives an artificial code exactly as the callback derives everybody's", async () => {
+    await fc.assert(
       fc.property(artificialArb, (hetu) => {
         expect(deriveArtificialIdentity(hetu, key, AT)).toEqual(deriveIdentity(hetu, key, AT));
       }),
@@ -66,8 +66,8 @@ describe("deriveArtificialIdentity", () => {
     );
   });
 
-  it("refuses an invalid code by the check it fails, never naming the code", () => {
-    fc.assert(
+  it("refuses an invalid code by the check it fails, never naming the code", async () => {
+    await fc.assert(
       fc.property(artificialArb, (hetu) => {
         // Every other check character makes the code invalid.
         const wrong = `${hetu.slice(0, 10)}${hetu[10] === "0" ? "1" : "0"}`;

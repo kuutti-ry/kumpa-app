@@ -6,7 +6,7 @@ import {
   PROFILE_FIELDS,
   type ProfileFields,
 } from "@kuutti/schema";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { addDays } from "../lib/finnish-day.ts";
 import { bandBetween, inEachOthersPool, type PoolHome, type PoolPerson } from "./pool.ts";
@@ -358,8 +358,8 @@ const crowdArb = fc
   .chain((n) => fc.tuple(...Array.from({ length: n }, (_, i) => personArb(`p${i}`))));
 
 describe("the order, for any people", () => {
-  it("holds only people in each other's pool, both ways, kept apart by no field, never the owner (rule 7)", () => {
-    fc.assert(
+  it("holds only people in each other's pool, both ways, kept apart by no field, never the owner (rule 7)", async () => {
+    await fc.assert(
       fc.property(
         personArb("owner"),
         crowdArb,
@@ -379,8 +379,8 @@ describe("the order, for any people", () => {
     );
   });
 
-  it("is everybody who may be shown, up to the size: nobody who may be is left out for a worse one", () => {
-    fc.assert(
+  it("is everybody who may be shown, up to the size: nobody who may be is left out for a worse one", async () => {
+    await fc.assert(
       fc.property(
         personArb("owner"),
         crowdArb,
@@ -407,8 +407,8 @@ describe("the order, for any people", () => {
     );
   });
 
-  it("puts first only people in each other's pool, both ways, in the order given (rule 7)", () => {
-    fc.assert(
+  it("puts first only people in each other's pool, both ways, in the order given (rule 7)", async () => {
+    await fc.assert(
       fc.property(personArb("owner"), crowdArb, (owner, crowd) => {
         const places = likedYouPlaces(owner, crowd);
         for (const candidate of places) {
@@ -423,16 +423,16 @@ describe("the order, for any people", () => {
     );
   });
 
-  it("asks the same of the two whichever of them is asked (rule 7)", () => {
-    fc.assert(
+  it("asks the same of the two whichever of them is asked (rule 7)", async () => {
+    await fc.assert(
       fc.property(personArb("a"), personArb("b"), (a, b) => {
         expect(mayMeet(a, b)).toBe(mayMeet(b, a));
       }),
     );
   });
 
-  it("is the same whatever order the people come in", () => {
-    fc.assert(
+  it("is the same whatever order the people come in", async () => {
+    await fc.assert(
       fc.property(personArb("owner"), crowdArb, (owner, crowd) => {
         const once = ids(queueOrder(owner, crowd, { day: DAY, size: 10 }));
         expect(ids(queueOrder(owner, [...crowd].reverse(), { day: DAY, size: 10 }))).toEqual(once);
@@ -451,8 +451,8 @@ describe("the order, for any homes (ADR-061 §6)", () => {
       -softMatches(owner.person.fields, candidate.person.fields),
     ] as const;
 
-  it("never puts a further band ahead of a nearer one, nor within a band fewer matches ahead of more", () => {
-    fc.assert(
+  it("never puts a further band ahead of a nearer one, nor within a band fewer matches ahead of more", async () => {
+    await fc.assert(
       fc.property(
         personArb("owner"),
         crowdArb,
@@ -523,13 +523,13 @@ describe("the order people come back in (#99, ADR-042 §1, ADR-062 §2)", () => 
     expect(first.sort()).toEqual(["x", "y", "z"]);
   });
 
-  it("for any people keeps the groups, and within a group the one shown longest ago first", () => {
+  it("for any people keeps the groups, and within a group the one shown longest ago first", async () => {
     const groups: Return[] = ["skipped", "passed", "liked", "ended"];
     const shown = fc.record({
       from: fc.constantFrom(...groups),
       days: fc.integer({ min: 0, max: 400 }),
     });
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(shown, { maxLength: 30 }), (rows) => {
         const others = rows.map(({ from, days }, i) => back(`p${i}`, addDays(DAY, -days), from));
         const order = comingBackOrder(owner, others, { day: DAY, size: others.length });

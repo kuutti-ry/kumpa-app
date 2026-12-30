@@ -36,11 +36,6 @@ const METAFILE = join(API, "dist", "metafile-esm.json");
 const OUTPUT = join(API, "dist", "THIRD_PARTY_NOTICES");
 export const LIBVIPS = join(API, "notices", "libvips.json");
 
-const HONO = {
-  copyright: ["Copyright (c) 2022 - present, Yusuke Wada and Hono contributors"],
-  like: "@hono/node-server",
-  from: "https://github.com/honojs/middleware/blob/a8e2af4d857aa7fabf290cdf6f67307678e50409/LICENSE",
-};
 // The repository's root licence; @aws-sdk/core ships it byte for byte, its
 // appendix naming Amazon.
 const AWS = {
@@ -64,8 +59,6 @@ export const UPSTREAM: Readonly<Record<string, readonly Upstream[]>> = {
   "@aws-sdk/credential-provider-http": [AWS],
   "@aws-sdk/credential-provider-login": [AWS],
   "@aws-sdk/nested-clients": [AWS],
-  "@hono/zod-openapi": [HONO],
-  "@hono/zod-validator": [HONO],
   "@sentry/server-runtime-injection": [{ file: "build/THIRD-PARTY-LICENSES.txt" }],
   blurhash: [
     {

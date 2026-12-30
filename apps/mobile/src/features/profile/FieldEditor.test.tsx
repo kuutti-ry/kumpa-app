@@ -10,7 +10,7 @@ import {
 } from "@kuutti/schema";
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { useState } from "react";
 import { AccessibilityInfo, StyleSheet } from "react-native";
 import { Ink } from "@/components/ui/ink";
@@ -994,11 +994,11 @@ describe("withoutStrayGuilds (#677)", () => {
     expect(after.university).toEqual(before.university);
   });
 
-  it("leaves, of any schools and any guilds, what an update takes: the guilds of the schools named, in their order", () => {
+  it("leaves, of any schools and any guilds, what an update takes: the guilds of the schools named, in their order", async () => {
     // The school of a guild read off its id, not through the lookup the function itself asks.
     const schoolOf = (guild: string) =>
       UNIVERSITIES.find((school) => guild.startsWith(`${school}_`));
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.shuffledSubarray([...UNIVERSITIES], { maxLength: 4 }),
         fc.shuffledSubarray([...GUILD_OPTIONS], { maxLength: 8 }),

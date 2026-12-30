@@ -1,5 +1,5 @@
 import { type DealBreaker, GENDERS } from "@kuutti/schema";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect } from "vitest";
 import { attack } from "../test/attack.ts";
 import { findViolation } from "../test/property-attack.ts";

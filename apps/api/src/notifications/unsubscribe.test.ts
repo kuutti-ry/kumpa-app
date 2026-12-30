@@ -1,5 +1,5 @@
 import { NotificationChoices } from "@kuutti/schema";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { type App, createApp } from "../app.ts";
 import { eraseAccount } from "../identity/index.ts";
@@ -235,7 +235,7 @@ describe("POST /mail/unsubscribe/:token", () => {
     const { app } = await appOf(ctx);
     const who = await signedInAccount(ctx.client);
     await fc.assert(
-      fc.asyncProperty(fc.uint8Array({ minLength: 32, maxLength: 32 }), async (bytes) => {
+      fc.property(fc.uint8Array({ minLength: 32, maxLength: 32 }), async (bytes) => {
         const token = Buffer.from(bytes).toString("base64url");
         await holdAs(ctx, who, token);
         expect((await click(app, token)).status).toBe(200);
@@ -243,7 +243,7 @@ describe("POST /mail/unsubscribe/:token", () => {
       { seed: 196, numRuns: 40 },
     );
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.stringMatching(/^[A-Za-z0-9_-]{1,96}$/).filter((token) => token.length !== 43),
         async (token) => {
           await holdAs(ctx, who, token);

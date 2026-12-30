@@ -11,7 +11,7 @@ import {
   publishCounts,
   type SeeksBands,
 } from "@kuutti/schema";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { it } from "vitest";
 import { createApp } from "../app.ts";
 import { versionsInForce } from "../identity/index.ts";
@@ -485,14 +485,14 @@ describe("the rules over any counts (#581)", () => {
     return Math.max(rose, fell);
   };
 
-  it("publishCounts says the number exactly from a k at or over the floor, and never what the contract would refuse", () => {
+  it("publishCounts says the number exactly from a k at or over the floor, and never what the contract would refuse", async () => {
     // The whole column's range, and often about k itself.
     const kAndCount = anyK.chain((k) =>
       fc
         .oneof(around(Math.max(k, 0), 0), fc.integer({ min: 0, max: 2 ** 31 - 1 }))
         .map((finished) => ({ k, finished })),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(kAndCount, ({ k, finished }) => {
         const said = publishCounts({ finished, ...NO_BANDS }, k);
         expect(said).toBe(k >= POND_COUNTER_K_MIN && finished >= k ? finished : null);
@@ -502,13 +502,13 @@ describe("the rules over any counts (#581)", () => {
     );
   });
 
-  it("publishCounts fails closed on a k that is not whole and on a count that cannot be", () => {
+  it("publishCounts fails closed on a k that is not whole and on a count that cannot be", async () => {
     // Over the floor and under the count too, where only its being a fraction refuses it.
     const notWhole = fc.oneof(
       fc.double({ min: 10, max: 70, noInteger: true }),
       fc.double({ noInteger: true }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(
         notWhole,
         fc.integer({ min: -1000, max: -1 }),
@@ -523,8 +523,8 @@ describe("the rules over any counts (#581)", () => {
     );
   });
 
-  it("moveFigures takes today's figures at once when none stand, or when those that stand were never said", () => {
-    fc.assert(
+  it("moveFigures takes today's figures at once when none stand, or when those that stand were never said", async () => {
+    await fc.assert(
       fc.property(nights, ({ k, standing, today }) => {
         expect(moveFigures(null, today, k)).toBe(today);
         const never: PondCounterCounts = {
@@ -537,8 +537,8 @@ describe("the rules over any counts (#581)", () => {
     );
   });
 
-  it("moveFigures moves the number by at least k or not at all, and takes it once it has", () => {
-    fc.assert(
+  it("moveFigures moves the number by at least k or not at all, and takes it once it has", async () => {
+    await fc.assert(
       fc.property(nights, ({ k, standing, today }) => {
         fc.pre(standing.finished >= POND_COUNTER_K_MIN);
         const moved = Math.abs(today.finished - standing.finished);
@@ -550,8 +550,8 @@ describe("the rules over any counts (#581)", () => {
     );
   });
 
-  it("moveFigures moves the bands whole, by at least k people or not at all, whatever the number does", () => {
-    fc.assert(
+  it("moveFigures moves the bands whole, by at least k people or not at all, whatever the number does", async () => {
+    await fc.assert(
       fc.property(nights, ({ k, standing, today }) => {
         fc.pre(standing.finished >= POND_COUNTER_K_MIN);
         const far = peopleBehind(standing, today) >= stepOf(k);
@@ -561,8 +561,8 @@ describe("the rules over any counts (#581)", () => {
     );
   });
 
-  it("moveFigures never lets what is said move by fewer than k people, and repeats it for the same count", () => {
-    fc.assert(
+  it("moveFigures never lets what is said move by fewer than k people, and repeats it for the same count", async () => {
+    await fc.assert(
       fc.property(nights, ({ k, standing, today }) => {
         fc.pre(k >= POND_COUNTER_K_MIN);
         const next = moveFigures(standing, today, k);

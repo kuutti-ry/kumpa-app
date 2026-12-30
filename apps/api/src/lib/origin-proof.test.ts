@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { originProofOf } from "./origin-proof.ts";
 
@@ -36,9 +36,9 @@ describe("the proof of Kuutti's distribution (ADR-066)", () => {
     expect(proof(`${SECRET}${NEXT}`)).toBe("wrong");
   });
 
-  it("finds any string but a secret wrong, whatever its length or characters", () => {
+  it("finds any string but a secret wrong, whatever its length or characters", async () => {
     const proof = originProofOf([SECRET, NEXT]);
-    fc.assert(
+    await fc.assert(
       fc.property(fc.string({ minLength: 1, maxLength: 200, unit: "grapheme" }), (header) => {
         fc.pre(header !== SECRET && header !== NEXT);
         return proof(header) === "wrong";

@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from "@testing-library/react-native";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { useState } from "react";
 import { StyleSheet } from "react-native";
 import { a11yProblems, type HostNode } from "@/test/a11y";
@@ -37,8 +37,8 @@ describe("valueAt", () => {
     expect(valueAt(100, width, 18, 99)).toBe(18);
   });
 
-  it("is a whole number of the scale for any point, and never falls as the point moves right", () => {
-    fc.assert(
+  it("is a whole number of the scale for any point, and never falls as the point moves right", async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: -500, max: 1500 }),
         fc.integer({ min: 0, max: 500 }),

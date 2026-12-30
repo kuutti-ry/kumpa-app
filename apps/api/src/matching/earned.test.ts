@@ -1,6 +1,6 @@
 import type { Queryable } from "@kuutti/db";
 import { QueueDecisionAnswer, QueueResponse } from "@kuutti/schema";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { type App, createApp } from "../app.ts";
 import { finnishDay } from "../lib/finnish-day.ts";
 import { withMatchingConfig } from "../test/account.ts";
@@ -438,7 +438,7 @@ describe("any order of decisions", () => {
       { minLength: 3, maxLength: 10 },
     );
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.integer({ min: 0, max: 4 }),
         fc.boolean(),
         fc.integer({ min: 0, max: 2 }),

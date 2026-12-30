@@ -1,5 +1,5 @@
 import { VOICE_BYTES_PER_SECOND, VOICE_HEADER_BYTES, VOICE_MAX_BYTES } from "@kuutti/schema";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { recording, samples } from "../test/voice.ts";
 import { processVoice, VoiceFileError, wavOf } from "./voice-file.ts";
@@ -144,14 +144,14 @@ describe("what is no recording of the app's", () => {
     );
   });
 
-  it("any bytes are taken or refused in words, never an error of another kind", () => {
+  it("any bytes are taken or refused in words, never an error of another kind", async () => {
     const start = fc.constantFrom(
       text("RIFF"),
       riff(),
       riff(format()),
       join(riff(format()), text("data")),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(start, fc.uint8Array({ maxLength: 400 }), (head, tail) => {
         expect(["taken", "unsupported", "too_short", "too_long"]).toContain(
           refusal(join(head, tail)),

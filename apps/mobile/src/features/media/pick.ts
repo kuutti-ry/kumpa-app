@@ -13,9 +13,7 @@ export type PickedPhoto = { uri: string; width: number; height: number; mimeType
 type PickedAsset = { uri: string; width: number; height: number };
 
 export type PickOutcome =
-  | { kind: "picked"; assets: PickedAsset[] }
-  | { kind: "cancelled" }
-  | { kind: "denied" };
+  { kind: "picked"; assets: PickedAsset[] } | { kind: "cancelled" } | { kind: "denied" };
 
 /**
  * Deletes one of the app's own copies of a picked photo (#884): the picker

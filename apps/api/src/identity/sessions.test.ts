@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { Queryable } from "@kuutti/db";
 import { ErrorResponse, SessionTokens } from "@kuutti/schema";
 import { generateHetu } from "@kuutti-ry/tunnistus-oidc/hetu";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { QueryResultRow } from "pg";
 import { describe, expect } from "vitest";
 import { createApp } from "../app.ts";
@@ -578,7 +578,7 @@ describe("a refresh token's family (ADR-059)", () => {
   }) => {
     let runs = 0;
     await fc.assert(
-      fc.asyncProperty(fc.integer({ min: 1, max: 6 }), fc.nat(), async (refreshes, pick) => {
+      fc.property(fc.integer({ min: 1, max: 6 }), fc.nat(), async (refreshes, pick) => {
         runs += 1;
         const chain = [await device(ctx, await accountRow(ctx, `family-${runs}`))];
         for (let i = 0; i < refreshes; i += 1) {

@@ -12,7 +12,7 @@ import {
   type ProfileFieldKey,
   type ProfileFields,
 } from "@kuutti/schema";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { pausedOf } from "./deal-breakers.ts";
 import {
@@ -401,16 +401,16 @@ const withSoft = (person: PoolPerson, soft: Record<string, unknown>): PoolPerson
 };
 
 describe("the pool, for any two people", () => {
-  it("is the same asked from either side", () => {
-    fc.assert(
+  it("is the same asked from either side", async () => {
+    await fc.assert(
       fc.property(personArb, personArb, (a, b) => {
         expect(inEachOthersPool(a, b)).toBe(inEachOthersPool(b, a));
       }),
     );
   });
 
-  it("never holds somebody a hard filter excludes, in either direction (rule 7)", () => {
-    fc.assert(
+  it("never holds somebody a hard filter excludes, in either direction (rule 7)", async () => {
+    await fc.assert(
       fc.property(personArb, personArb, (a, b) => {
         if (!inEachOthersPool(a, b)) return;
         for (const [viewer, candidate] of [
@@ -445,8 +445,8 @@ describe("the pool, for any two people", () => {
     );
   });
 
-  it("lets a dance partner meet a dance partner and nobody else, asked from either side (#175)", () => {
-    fc.assert(
+  it("lets a dance partner meet a dance partner and nobody else, asked from either side (#175)", async () => {
+    await fc.assert(
       fc.property(personArb, personArb, (a, b) => {
         const dancer = { ...a, intent: "dance_partner" as const };
         expect(inEachOthersPool(dancer, b)).toBe(inEachOthersPool(b, dancer));
@@ -457,8 +457,8 @@ describe("the pool, for any two people", () => {
     );
   });
 
-  it("leaves out two people a block stands between, whoever set it, asked from either side (#84)", () => {
-    fc.assert(
+  it("leaves out two people a block stands between, whoever set it, asked from either side (#84)", async () => {
+    await fc.assert(
       fc.property(personArb, personArb, (a, b) => {
         if (a.blocks.has(b.identityId) || b.blocks.has(a.identityId)) {
           expect(inEachOthersPool(a, b)).toBe(false);
@@ -468,8 +468,8 @@ describe("the pool, for any two people", () => {
     );
   });
 
-  it("leaves out two people a deal-breaker of either excludes, asked from either side (#87)", () => {
-    fc.assert(
+  it("leaves out two people a deal-breaker of either excludes, asked from either side (#87)", async () => {
+    await fc.assert(
       fc.property(personArb, personArb, (a, b) => {
         const excludes = (holder: PoolPerson, other: PoolPerson) =>
           holder.dealBreakers.some(
@@ -483,8 +483,8 @@ describe("the pool, for any two people", () => {
     );
   });
 
-  it("is the same with a paused deal-breaker as without it (#87)", () => {
-    fc.assert(
+  it("is the same with a paused deal-breaker as without it (#87)", async () => {
+    await fc.assert(
       fc.property(fc.oneof(pairArb, fc.tuple(personArb, personArb)), ([a, b]) => {
         const live = a.dealBreakers.filter((d) => !pausedOf(d.field, a.fields));
         expect(inEachOthersPool({ ...a, dealBreakers: live }, b)).toBe(inEachOthersPool(a, b));
@@ -493,8 +493,8 @@ describe("the pool, for any two people", () => {
     );
   });
 
-  it("Soft preferences never take anybody out of a pool, nor bring anybody into one", () => {
-    fc.assert(
+  it("Soft preferences never take anybody out of a pool, nor bring anybody into one", async () => {
+    await fc.assert(
       fc.property(
         fc.oneof(pairArb, fc.tuple(personArb, personArb)),
         answersArb(SOFT_FIELDS),
@@ -519,8 +519,8 @@ describe("the pool, for any two people", () => {
     expect(inEachOthersPool(far(out, lowest), far(a, lowest))).toBe(false);
   });
 
-  it("holds everybody who passes both ways: nobody is left out for anything else", () => {
-    fc.assert(
+  it("holds everybody who passes both ways: nobody is left out for anything else", async () => {
+    await fc.assert(
       fc.property(personArb, personArb, (a, b) => {
         expect(inEachOthersPool(a, b)).toBe(passesFiltersOf(a, b) && passesFiltersOf(b, a));
       }),
@@ -551,8 +551,8 @@ describe("the band of two homes (ADR-061 §5)", () => {
     expect(kmBetween(here, here)).toBe(0);
   });
 
-  it("is the same asked from either side, for any two homes", () => {
-    fc.assert(
+  it("is the same asked from either side, for any two homes", async () => {
+    await fc.assert(
       fc.property(homeArb, homeArb, (a, b) => {
         expect(kmBetween(a, b)).toBe(kmBetween(b, a));
         expect(bandBetween(a, b)).toBe(bandBetween(b, a));
@@ -680,7 +680,7 @@ describe("deal-breakers", () => {
     dealBreakers: [{ field: "height", accept: [relation], includeUnknown: false }],
   });
 
-  it("Two height deal-breakers are each asked from their holder's own height", () => {
+  it("Two height deal-breakers are each asked from their holder's own height", async () => {
     const [first, second] = pair();
     if (!first || !second) throw new Error("no pair");
     const shorter = asking(first, 165, "taller");
@@ -688,7 +688,7 @@ describe("deal-breakers", () => {
     expect(inEachOthersPool(shorter, taller)).toBe(true);
     expect(inEachOthersPool(taller, shorter)).toBe(true);
     // Whatever the heights, one of two who both ask for somebody taller is refused.
-    fc.assert(
+    await fc.assert(
       fc.property(heightArb, heightArb, (a, b) => {
         expect(inEachOthersPool(asking(first, a, "taller"), asking(second, b, "taller"))).toBe(
           false,
@@ -713,7 +713,7 @@ describe("deal-breakers", () => {
     expect(inEachOthersPool(other, again)).toBe(false);
   });
 
-  it("reads the four relations of any two heights as one comparison (#508, #861)", () => {
+  it("reads the four relations of any two heights as one comparison (#508, #861)", async () => {
     const relation = (accept: string) => ({
       field: "height" as const,
       accept: [accept],
@@ -723,7 +723,7 @@ describe("deal-breakers", () => {
     const mine = relation("at_least_mine");
     const mineOrLess = relation("at_most_mine");
     const shorter = relation("shorter");
-    fc.assert(
+    await fc.assert(
       fc.property(heightArb, heightArb, (theirs, own) => {
         // Taller seen from one side is shorter seen from the other.
         expect(accepts(taller, theirs, own)).toBe(accepts(shorter, own, theirs));
@@ -875,14 +875,14 @@ describe("a deal-breaker on distance", () => {
     expect(inEachOthersPool(theirs, wider)).toBe(false);
   });
 
-  it("holds for any two homes, any edges and any two filters, the same from either side (rule 7)", () => {
+  it("holds for any two homes, any edges and any two filters, the same from either side (rule 7)", async () => {
     const edgesArb = fc.record({
       // The panel holds an edge to being a number, so they may stand in any order.
       nearby: fc.integer({ min: 0, max: 120 }),
       close: fc.integer({ min: 0, max: 120 }),
       around: fc.integer({ min: 0, max: 120 }),
     });
-    fc.assert(
+    await fc.assert(
       fc.property(
         homeArb,
         homeArb,
@@ -922,8 +922,8 @@ describe("a person's deal-breakers relaxed for the day (#99, ADR-042 §3)", () =
     kind: fc.constantFrom("unanswered" as const, "aside" as const),
   });
 
-  it("never lets in somebody whose own filters exclude the person, and never leaves out anybody", () => {
-    fc.assert(
+  it("never lets in somebody whose own filters exclude the person, and never leaves out anybody", async () => {
+    await fc.assert(
       fc.property(pairArb, fc.array(relaxationArb, { maxLength: 3 }), ([a, b], relaxations) => {
         const wider = relaxedBy(a, relaxations);
         // The other side's filters still hold: whoever passes is somebody who lets the person through.
@@ -935,8 +935,8 @@ describe("a person's deal-breakers relaxed for the day (#99, ADR-042 §3)", () =
     );
   });
 
-  it("changes nothing of the person but their deal-breakers", () => {
-    fc.assert(
+  it("changes nothing of the person but their deal-breakers", async () => {
+    await fc.assert(
       fc.property(personArb, fc.array(relaxationArb, { maxLength: 3 }), (a, relaxations) => {
         const { dealBreakers: _relaxed, ...rest } = relaxedBy(a, relaxations);
         const { dealBreakers: _stored, ...before } = a;

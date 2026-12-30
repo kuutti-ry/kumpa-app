@@ -1,6 +1,6 @@
 import type { StarredPerson } from "@kuutti/schema";
 import * as SecureStore from "expo-secure-store";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import {
   arrange,
   choose,
@@ -113,7 +113,7 @@ describe("what the phone holds", () => {
     ).toEqual({ id: "d", lo: 0, hi: 2 });
   });
 
-  it("reads whatever the phone holds as an order it can use, and never throws", () => {
+  it("reads whatever the phone holds as an order it can use, and never throws", async () => {
     const shaped = fc.record({
       order: fc.oneof(fc.array(fc.string({ maxLength: 4 }), { maxLength: 6 }), fc.jsonValue()),
       placing: fc.oneof(
@@ -121,7 +121,7 @@ describe("what the phone holds", () => {
         fc.jsonValue(),
       ),
     });
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.oneof(
           fc.string(),
@@ -254,8 +254,8 @@ describe("the list as it shows", () => {
     ]);
   });
 
-  it("shows everybody on the list once, whatever the phone holds", () => {
-    fc.assert(
+  it("shows everybody on the list once, whatever the phone holds", async () => {
+    await fc.assert(
       fc.property(
         fc.uniqueArray(fc.constantFrom("a", "b", "c", "d", "e", "f"), { maxLength: 6 }),
         fc.uniqueArray(fc.constantFrom("a", "b", "c", "d", "x", "y"), { maxLength: 6 }),
@@ -278,8 +278,8 @@ describe("a whole Kumpa", () => {
       fc.tuple(fc.constant(list), fc.shuffledSubarray(list, { minLength: list.length })),
     );
 
-  it("puts any list in the order the picks give it, in no more picks than halving takes", () => {
-    fc.assert(
+  it("puts any list in the order the picks give it, in no more picks than halving takes", async () => {
+    await fc.assert(
       fc.property(ranked, ([list, wanted]) => {
         const { state, picks } = run(list, (id) => wanted.indexOf(id));
         expect(state).toEqual({ order: wanted, placing: null });
@@ -289,8 +289,8 @@ describe("a whole Kumpa", () => {
     );
   });
 
-  it("goes on where it stopped, from what the phone held, and ends the same", () => {
-    fc.assert(
+  it("goes on where it stopped, from what the phone held, and ends the same", async () => {
+    await fc.assert(
       fc.property(ranked, fc.nat({ max: 200 }), ([list, wanted], stop) => {
         const rank = (id: string) => wanted.indexOf(id);
         const whole = run(list, rank);

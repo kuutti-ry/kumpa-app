@@ -11,10 +11,7 @@ export type ListPage<T> = { items: T[]; total: number };
 
 /** Ready: the page as parsed, with whatever else it carries (the report queue's clock, #311). */
 export type ListState<P extends ListPage<unknown>> =
-  | { kind: "loading" }
-  | { kind: "error" }
-  | { kind: "forbidden" }
-  | ({ kind: "ready" } & P);
+  { kind: "loading" } | { kind: "error" } | { kind: "forbidden" } | ({ kind: "ready" } & P);
 
 export type ListSource<P extends ListPage<unknown>> = {
   /** One request through the generated client; it resolves with the answer or rejects on the network. */

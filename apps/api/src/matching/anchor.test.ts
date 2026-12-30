@@ -9,7 +9,7 @@ import {
   type SharedField,
   type VoiceId,
 } from "@kuutti/schema";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   anchorColumns,
@@ -79,8 +79,8 @@ const row = ([anchor_kind, anchor_ref, anchor_field]: ReturnType<typeof anchorCo
 });
 
 describe("the three columns", () => {
-  it("hold any anchor and give it back as it was", () => {
-    fc.assert(
+  it("hold any anchor and give it back as it was", async () => {
+    await fc.assert(
       fc.property(anAnchor, (anchor) => {
         expect(anchorOf(row(anchorColumns(anchor)))).toEqual(anchor);
       }),
@@ -92,8 +92,8 @@ describe("the three columns", () => {
     expect(anchorOf(row([null, null, null]))).toBeNull();
   });
 
-  it("keep a reference only where the kind has one, and a field only for a shared item", () => {
-    fc.assert(
+  it("keep a reference only where the kind has one, and a field only for a shared item", async () => {
+    await fc.assert(
       fc.property(anAnchor, (anchor) => {
         const [kind, ref, field] = anchorColumns(anchor);
         expect(kind).toBe(anchor.kind);
@@ -105,13 +105,13 @@ describe("the three columns", () => {
 });
 
 describe("the same part", () => {
-  it("is the same anchor, and none is the same as none", () => {
-    fc.assert(fc.property(anAnchor, (anchor) => sameAnchor(anchor, { ...anchor })));
+  it("is the same anchor, and none is the same as none", async () => {
+    await fc.assert(fc.property(anAnchor, (anchor) => sameAnchor(anchor, { ...anchor })));
     expect(sameAnchor(null, null)).toBe(true);
   });
 
-  it("is never another part, nor none", () => {
-    fc.assert(
+  it("is never another part, nor none", async () => {
+    await fc.assert(
       fc.property(anAnchor, anAnchor, (a, b) => {
         fc.pre(JSON.stringify(a) !== JSON.stringify(b));
         expect(sameAnchor(a, b)).toBe(false);
@@ -177,8 +177,8 @@ describe("the part on a card", () => {
     expect(partOn({ ...PARTS, voice: null }, anchor)).toBeNull();
   });
 
-  it("is nothing with no card or no anchor", () => {
-    fc.assert(fc.property(anAnchor, (anchor) => partOn(null, anchor) === null));
+  it("is nothing with no card or no anchor", async () => {
+    await fc.assert(fc.property(anAnchor, (anchor) => partOn(null, anchor) === null));
     expect(partOn(PARTS, null)).toBeNull();
   });
 });
@@ -233,8 +233,8 @@ describe("the part in the export's words", () => {
     });
   });
 
-  it("says every kind in each language, never a photo's id or a recording's", () => {
-    fc.assert(
+  it("says every kind in each language, never a photo's id or a recording's", async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom<"en" | "fi" | "sv">("en", "fi", "sv"),
         aListedAnchor,

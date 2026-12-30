@@ -16,8 +16,7 @@ export const HOME_REGION: Region = "FI";
 export const NEAR_REGIONS: readonly Region[] = ["FI", "SE", "EE", "NO"];
 
 export type PhoneRead =
-  | { e164: string; region: Region }
-  | { refused: "short" | "long" | "invalid" };
+  { e164: string; region: Region } | { refused: "short" | "long" | "invalid" };
 
 // shortcut: libphonenumber-js/min validates by a number's length and first
 // digits, not every range a country has given out; /max metadata, about
