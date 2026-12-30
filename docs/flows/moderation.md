@@ -97,7 +97,7 @@ flowchart TB
 13. The API sends the browser back to the panel with a one-time code in the part of the address that no server sees.
 14. The panel puts back the page the sign-in started from and exchanges the code, once, within its short life. A code already used or out of time, or one whose role was taken away or whose standing changed meanwhile, is refused, and the panel says why as in 8 or 12. A network failure also returns to 8, so another bank sign-in can be started.
 15. The API reads the role again and opens a staff session of the fixed hours the code sets: one token, no refresh. This session is the "Last sign-in" the staff list shows (step 92). The header says "Signed in as" and the role, with "Sign out"; it does not say when the session ends. The panel keeps the session in its browser tab, so a closed tab signs out of the panel. On reopening the page in that tab, it checks the session before showing any staff screen; a check or exchange that cannot finish returns to Sign in.
-16. The panel shows the front page and the menu. A moderator's menu: "Overview", "Reports", "Automatic shadow bans", "Photos", "Voice answers", "Feedback", "A person". An admin's adds "Matching", "Announcements", "Tunables", "Audit log" and "Staff". A screen the role does not open answers at its address with its heading and "Your role does not allow this.", asking the API for nothing, and the API refuses it anyway, whatever the panel shows.
+16. The panel shows the front page and the menu. A moderator's menu: "Overview"; under "Moderation", "Reports", "Photos", "Voice answers", "Automatic shadow bans" and "Feedback"; then "Search". An admin's adds "Administration", with "Matching", "Announcements", "Tunables", "Audit log" and "Staff". Both groups are open at first and close by their heading, and moving to a screen opens its group; on a narrow window the menu is one row of every screen, without headings. A screen the role does not open answers at its address with its heading and "Your role does not allow this.", asking the API for nothing, and the API refuses it anyway, whatever the panel shows.
 17. At every request the API reads the session, the role and the identity's standing again. The session's hours over, the role taken away, or the identity banned or suspended: 18. Otherwise: 19.
 18. The panel goes back to Sign in from whatever screen was open and says "Your session has ended. Sign in again." There is no renewal and no warning before: a new bank login is the way back, and a note being typed at that moment is lost. "Sign out" ends the session too, and the panel shows Sign in without the message. The end.
 19. The moderator works the reports (part 2), the sanctions (part 3), the automatic shadow bans (part 4) and the other screens (part 5).
@@ -345,7 +345,7 @@ flowchart TB
   subgraph moderator["A moderator"]
     s74(["Chooses a screen from the menu"])
     s79["Chooses Mark as handled"]
-    s81["Pastes an account id at A person, or follows a link to a person's page"]
+    s81["Pastes an account id at Search, or follows a link to a person's page"]
     s86["An admin writes a new value and why the change, then Review the change"]
   end
   subgraph admin["The admin panel"]
@@ -367,7 +367,7 @@ flowchart TB
   s75 -->|"Feedback"| s78
   s78 --> s79
   s79 --> s80
-  s75 -->|"A person"| s81
+  s75 -->|"Search"| s81
   s81 --> s82
   s82 --> s83
   s75 -->|"Matching, admins only"| s84
@@ -384,13 +384,13 @@ flowchart TB
 ### Steps
 
 74. The moderator chooses a screen from the menu.
-75. Which screen? Overview: 76. Photos: 77. Feedback: 78. A person: 81. For an admin: Matching: 84, Announcements: 85, Tunables: 86, Audit log: 91, Staff: 92. Reports and Automatic shadow bans are parts 2 and 4.
+75. Which screen? Overview: 76. Photos: 77. Feedback: 78. Search: 81. For an admin: Matching: 84, Announcements: 85, Tunables: 86, Audit log: 91, Staff: 92. Reports and Automatic shadow bans are parts 2 and 4.
 76. "Overview", the front page: a card for each of "Reports", "Automatic shadow bans", "Photos", "Voice answers" and "Feedback", each linked to its screen, saying how many wait and how long the oldest has waited ("Oldest:"), or "nothing waits.", by the API's clock, with "Late" and the response time in hours past `moderation_response_hours` (the automatic bans past `auto_shadow_ban_review_hours`); reports the reader is a party to and automatic bans on their own identity are not counted. Below, "Told Kumpa they found someone": how many, by reason ("On Kumpa", "Elsewhere", "Another reason"), over the last days the code counts and "In all", naming nobody ([Found them](found-them.md)). "Refresh" reads it again. The end.
 77. "Photos", the photo queue, is [Photos](photos.md#part-6-the-photo-queue)'s, and "Voice answers" [the voice answer](voice.md#part-2-somebody-listens-first)'s. The end.
 78. "Feedback": what people sent from the app and nobody has handled, how many wait, a bug first and praise last, oldest first within a kind ("Bug", "Idea", "Complaint", "Praise"), each with its text, the app's version, the platform, the language and the time, and "Account" with the sender's id, which links to the person's page ([Settings, consents and feedback](settings-and-feedback.md)).
 79. The moderator chooses "Mark as handled" on a row.
 80. The API records it handled, by whom and when, with an audit row; marking it a second time is refused. The row says "Handled.", and the focus moves there, including when another moderator handled it first; an unrecognized refusal says "Marking did not work." The end.
-81. "A person": the "Account id", pasted from a report, a photo, an automatic ban or a feedback row, then "Open the page"; there is no search by name or anything else, and what is not an id is "This is not an account id." Reports, automatic bans, photos in review and feedback rows link to the page as well, by their "Account" and its id.
+81. "Search": the "Account id", pasted from a report, a photo, an automatic ban or a feedback row, then "Open the page"; there is no search by name or anything else, and what is not an id is "This is not an account id." Reports, automatic bans, photos in review and feedback rows link to the page as well, by their "Account" and its id.
 82. The API writes the look to the audit log first, then answers. An id of no account: "No account has this id."
 83. The page, "Account" and its id, shows under "State" the account's state and since when, its "Standing", until when, and when it "Registered"; "As the card shows them": the name, the age, the gender, the bio and the answers as others see them; "Photos", each with its state, whether the person hides it and when it was uploaded, shown only on "Show photo", each look an audit row, and beside an approved one "Take down…" ([Photos](photos.md#part-7-taking-down-an-approved-photo)); "Voice answer", where there is one, heard only on "Listen" and taken down the same way; "Sanctions", with the actions and the list (part 3); "Feedback sent"; and "What staff did and saw" about them, the newest first, up to a limit. Never the keyed code, the bank's references or the e-mail. The account appears while its separate sanctions history loads. A deleted account shows its deletion date and nothing else. A response for a page left behind cannot replace the account or report now open. The end.
 84. "Matching", an admin's: the one switch that opens or closes matching for everybody, in [People on Kumpa](people-on-kuutti.md#part-2-an-admin-opens-or-closes-matching). The end.
@@ -461,3 +461,4 @@ flowchart TB
 - 2026-12-25 (#196) Sanction mail skips suppressed addresses.
 - 2026-12-25 (#192): a staff role given, changed or taken away is an audit row, written with the role, with who did it by their own word; the Audit log says it in words. The roles given before have none.
 - 2026-12-29 (the designers' "Let them hear you"): "Voice answers", a queue of its own in the menu and on the front page; a person's page and a card's report play one on request and can take an approved one down.
+- 2026-12-30 (#929): the menu in two groups, "Moderation" and "Administration", which open and close; "A person" is called "Search" and still takes an account id alone.
