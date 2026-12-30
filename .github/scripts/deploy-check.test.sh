@@ -251,6 +251,13 @@ check "API only is opt-in and skips the install, EAS Update, source maps and pan
    grep -Fxq "      api_only: \${{ inputs.api_only }}" "$button" &&
    grep -Eq "needs.failover.result == .success. && !inputs.api_only" "$deploy" &&
    [ "$(grep -c "^        if: .*vars.EAS_ENABLED.* && !inputs.api_only$" "$deploy")" -eq 3 ]'
+# Production's update goes out one way: through Expo until its root is in the
+# repository, and from then on signed, from our own bucket (ADR-088 §6).
+check "a signed update takes the place of the EAS Update, and is left out of an API-only run too" \
+  '[ "$(grep -c "^        if: .*needs.target.outputs.signed != .true.* && !inputs.api_only$" "$deploy")" -eq 3 ] &&
+   grep -Fq "&& !inputs.api_only && needs.target.outputs.signed != '"'true'"') ||" "$deploy" &&
+   grep -Fxq "    if: needs.target.outputs.signed == '"'true'"' && vars.EAS_ENABLED == '"'true'"' && !inputs.api_only" "$deploy" &&
+   grep -Fq "needs.export.result == '"'success'"' &&" "$deploy"'
 
 if [ "$failed" -gt 0 ]; then
   echo "$failed failed"

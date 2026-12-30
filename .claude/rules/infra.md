@@ -53,7 +53,7 @@ One AWS account, everything in eu-central-1. Vendor list: AWS, Expo/EAS, GitHub,
 
 ## Deploy
 
-- Every merge to `main` deploys staging. Production is a release tag `vX.Y.Z` deployed from the same image. EAS Update channels `staging` and `production` follow the same promotion.
+- Every merge to `main` deploys staging. Production is a release tag `vX.Y.Z` deployed from the same image. EAS Update channels `staging` and `production` follow the same promotion; with the root certificate in the repository production's update goes, signed, to our own bucket instead (`modules/updates`, ADR-088). The key that signs is held by two jobs that install nothing, `deploy.yml`'s `update` and `updates-rollback.yml`'s (`check-workflow-permissions.py`).
 - Between tags production takes a commit of `main` by the deploy button (`deploy-button.yml`, ADR-049 §7): started by a person the workflow names, approved by `prod`'s reviewer, only a commit staging ran and only the image attested from `main` at it. It is not a release and runs no release gate. Never a Dokploy key made for a deploy from a laptop; `dokploy-deploy.sh` by hand is for a recovery in which GitHub cannot deploy.
 - No pull-request previews (ADR-070): a pull request's image is built and smoke-tested, never pushed; nothing of a pull request runs on the staging box, in the RDS instance, on EAS or in the panel's bucket before it merges. A deploy of an unmerged branch needs a record of its own first.
 - Hotfix: branch from the last tag, PR, tag, merge back.

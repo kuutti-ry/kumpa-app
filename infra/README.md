@@ -9,7 +9,7 @@ Commands below use `tofu`. Terraform is command-compatible if you have it instea
 | path | contents | when |
 |---|---|---|
 | `bootstrap/` | state bucket, GitHub OIDC provider, CI roles, budget and billing alarm, the hosted zones of the project domain, of `kumpa.fi` and of its misspelling `kunpa.fi` (#726), the SES identity of `kumpa.fi` (#385, ADR-043; #703, ADR-072) | once, before anything else |
-| `modules/` | `network`, `compute`, `data` (#7); `observability` (#11); `media` (#48, ADR-005: live on staging since 2026-10-09, production's switched on by #25, live from its cutover below); `admin` (#313, ADR-025: the moderation panel's host, composed by staging; production with #25) | as the work needs them |
+| `modules/` | `network`, `compute`, `data` (#7); `observability` (#11); `media` (#48, ADR-005: live on staging since 2026-10-09, production's switched on by #25, live from its cutover below); `admin` (#313, ADR-025: the moderation panel's host, composed by staging; production with #25); `updates` (#906, ADR-088: production's signed app updates) | as the work needs them |
 | `envs/staging`, `envs/prod` | one composition per environment: the modules plus the non-secret parameters | #7 |
 | `github/` | repository settings, branch protection, environments | not adopted; `gh api` below until the GitHub provider question is settled |
 
@@ -309,6 +309,7 @@ The same in `infra/envs/prod`. Applies run through CI (#8): plans on every pull 
 |---|---|---|---|
 | `infra.yml` | pull requests and `main` touching `infra/**` | `kuutti-ci-plan` | `fmt` for everything, `validate` and `plan` for `envs/staging` and `envs/prod`; each plan is a sticky comment on the pull request; on `main` it then applies `envs/staging` from the `staging` environment with `kuutti-ci-apply-staging` |
 | `infra-prod.yml` | `v*` tags, or manually on `main` | `kuutti-ci-apply` | applies `envs/prod` after the `prod` reviewer approves. Manual runs allow a reviewed API step (#741) or creation of the two mail alarms (#196) |
+| `updates-rollback.yml` | by hand on `main` | `kuutti-ci-apply`, behind `prod`'s reviewer | brings production's app back to an earlier signed update (ADR-088 §7, `docs/runbooks/incident.md`) |
 | `infra-oidc.yml` | changes under `infra/**` | `kuutti-ci-plan` | proves the plan role still cannot decrypt a SecureString, nor make any read `ci_plan_deny_data` denies, and that the apply roles may do what `apply-roles.sh` says (Verify, above) |
 | `eas-build.yml` | `main` (fingerprint changed), `v*` tags, by hand | none (GitHub environment `staging` or `prod`) | native builds on EAS: `development` when the fingerprint of `main` differs from the last development build's, `production` on a tag, `preview` and `staging` by hand; links on the pinned builds issue (`apps/mobile/README.md`) |
 | `build.yml` | every push and pull request | none | builds the API image on arm64 and smoke-tests it, in a job that may write nothing; a second job, for `main` and tags alone, holds `packages: write` and pushes that image by its digest as `ghcr.io/kuutti-ry/kuutti-api:<sha>` and `:main` (a pull request's image is built and tested, never pushed, ADR-070; its push is rehearsed against a registry on the runner), and on a tag, after the release gate's own job, retags `main`'s image as `:vX.Y.Z`, by its digest and only on its attestation from `main` at the tag's commit (Build provenance); then it calls `deploy.yml` with the image by its digest (Dokploy, `/health`, then the EAS Update to the environment's channel, #10), `admin-deploy.yml` and, for tags, `release.yml` |
@@ -622,6 +623,48 @@ The first origin is answered with itself, the other two are refused.
 3. **Saiga**, as in step 4 above, with production's bucket and address.
 
 Done when that run's checks are green: the headers, a deep path, `licenses.txt` and the API's CORS. Production has had bank identification configured since 2026-12-24 (#25, ADR-072 §7).
+
+### App updates (#906, ADR-088)
+
+Production's app takes its JavaScript updates from `updates.kumpa.fi`, signed: `modules/updates`, composed by production alone, is a private bucket, a CloudFront distribution with a function that finds the update for a phone's build, the certificate, the alias and one alarm. The deploy signs and uploads (`deploy.yml`, the jobs `export` and `update`), and `updates-rollback.yml` brings an earlier one back. Until the root certificate is in the repository none of it is used, and production's updates go through Expo as before.
+
+**Switching it on,** once, by the maintainer, in this order:
+
+1. **The apply.** The next `v*` tag's `infra-prod.yml` creates the module's resources. Expect the plan to add and to change nothing.
+2. **GitHub's variables,** the first two from its outputs (`pnpm aws:login` first). The export takes what goes into the app from this environment and nothing from Expo's account (ADR-088 §4), so the last two repeat what EAS's `production` has as `EXPO_PUBLIC_REVIEW_API_URL` and `EXPO_PUBLIC_SENTRY_DSN`. Neither is a secret: both are in every installed app.
+
+   ```sh
+   cd infra/envs/prod
+   tofu init -lockfile=readonly
+   gh variable set UPDATES_URL --env prod --body "$(tofu output -raw updates_url)"
+   gh variable set UPDATES_BUCKET --env prod --body "$(tofu output -raw updates_bucket)"
+   cd ../../../apps/mobile
+   pnpm exec eas env:list --environment production
+   gh variable set REVIEW_API_URL --env prod --body "<EXPO_PUBLIC_REVIEW_API_URL>"
+   gh variable set APP_SENTRY_DSN --env prod --body "<EXPO_PUBLIC_SENTRY_DSN>"
+   ```
+
+   `API_URL` is there already. From the switch on, a change to one of the three in EAS's `production` is made here too, or the next update takes it back.
+
+3. **The keys,** with the offline medium mounted. The root is made once and for good; make its second copy before anything uses it (`docs/runbooks/custody.md`):
+
+   ```sh
+   infra/scripts/updates-keys.sh root /Volumes/<offline-medium>
+   infra/scripts/updates-keys.sh signer /Volumes/<offline-medium> --put
+   ```
+
+4. **The switch.** Copy the root's certificate, which is public, into the repository as `apps/mobile/updates-root.crt` and merge it in a pull request. Then give EAS the address. A production build refuses to be made with one of the two and not the other, and from that commit on a production deploy publishes to the bucket and no longer to Expo.
+
+   ```sh
+   cd apps/mobile
+   pnpm exec eas env:create --environment production --name UPDATES_URL --value https://updates.kumpa.fi/manifest --visibility plaintext
+   ```
+
+5. **New production builds** for both stores, and a deploy of the same commit. The builds before them never hear of the bucket.
+
+Done when the deploy's `update` job is green, its last two steps having asked for the update as a phone does and read the signer's date, and a phone with the new build shows the update.
+
+Cost: the bucket keeps every update, about 7 MB each for the two bundles, with the pictures and typefaces stored once, and the distribution sends the changed files alone. With 5,000 people it stays inside CloudFront's free tier; the alarm is 0.10 USD a month.
 
 ### Observability (#11)
 
