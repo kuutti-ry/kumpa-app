@@ -168,7 +168,8 @@ const staffCases = [
   { path: "/admin/voices/queue", role: "moderator", intruders: ["product"] },
   { path: "/admin/reports", role: "moderator", intruders: ["product"] },
   { path: "/admin/overview", role: "moderator", intruders: ["product"] },
-  { path: "/admin/staff", role: "admin", intruders: ["product", "moderator"] },
+  { path: "/admin/staff", role: "moderator", intruders: ["product"] },
+  { path: "/admin/audit", role: "admin", intruders: ["product", "moderator"] },
 ] as const;
 describe("route role attacks against staff-only reads", () => {
   for (const row of staffCases) {

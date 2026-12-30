@@ -7677,6 +7677,42 @@ admin.staff.refresh:
   en: "Refresh"
   description: "Admin panel, the button that reloads the staff list (#310)."
 
+admin.staff.col.nickname:
+  en: "Nickname"
+  description: "Admin panel, staff table column, and the label of the field that sets it (#929): what staff call one of their own, in the panel only."
+
+admin.staff.col.account:
+  en: "Account id"
+  description: "Admin panel, staff table column (#929): the member of staff's own account, a link to its page."
+
+admin.staff.you:
+  en: "You"
+  description: "Admin panel, the staff table (#929): marks the row of the member of staff who reads it."
+
+admin.staff.edit:
+  en: "Edit"
+  description: "Admin panel, the staff table (#929): the button that opens the nickname for editing."
+
+admin.staff.editOf:
+  en: "Edit nickname: {who}"
+  description: "Admin panel, the staff table (#929): the Edit button's name for a screen reader, and the title of the step it opens. {who} is the nickname, or the first characters of the account id when there is none."
+
+admin.staff.save:
+  en: "Save"
+  description: "Admin panel, the step that sets a nickname of staff (#929): the button that saves it; an empty field clears it."
+
+admin.staff.cancel:
+  en: "Cancel"
+  description: "Admin panel, the step that sets a nickname of staff (#929): closes it, changing nothing."
+
+admin.staff.error.not_found:
+  en: "This person is no longer on staff, or has no account."
+  description: "Admin panel, setting a nickname of staff (#929): the role or the account went meanwhile."
+
+admin.staff.error.failed:
+  en: "Could not be saved. Try again."
+  description: "Admin panel, setting a nickname of staff (#929): any other failure."
+
 admin.staff.col.identity:
   en: "Identity"
   description: "Admin panel, staff table column (#310)."

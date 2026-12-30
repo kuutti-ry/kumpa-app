@@ -1149,6 +1149,7 @@ describe("migrate", () => {
           "reward",
           "sanction",
           "session",
+          "staff_nickname",
           "star",
           "unsubscribe_token",
           "voice_access",

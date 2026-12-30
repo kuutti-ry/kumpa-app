@@ -381,7 +381,7 @@ export function createApp(deps: Deps) {
   app.route("/", reportAdminRoutes(deps, moderators));
   app.route("/", accountAdminRoutes(deps, moderators));
   app.route("/", auditAdminRoutes(deps, admins));
-  app.route("/", staffAdminRoutes(deps, admins));
+  app.route("/", staffAdminRoutes(deps, moderators));
   app.route("/", pondAdminRoutes(deps, admins));
   // Announcements to everybody (#573, ADR-068): an admin writes, another approves.
   app.route("/", announcementAdminRoutes(deps, admins, push));

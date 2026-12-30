@@ -95,6 +95,8 @@ describe("the tables", () => {
       "reward",
       "sanction",
       "session",
+      // What staff call one of their own (#929), deleted at erasure and with the role.
+      "staff_nickname",
       // One person's private mark on another (#575, ADR-064).
       "star",
       // The secret of the one-click unsubscribe in announcement emails (#196, ADR-068 §5).
@@ -211,7 +213,7 @@ describe("the foreign keys", () => {
     }),
   );
 
-  it("cascade only from a photo to what describes it, from a conversation to its people and messages, from a report to its copy, from a sanction, an invitation or an announcement to its notice, from an invitation to what it earned, and from a session to its push token; identity and account rows are never deleted from under anything (TD-7)", () => {
+  it("cascade only from a photo to what describes it, from a conversation to its people and messages, from a report to its copy, from a sanction, an invitation or an announcement to its notice, from an invitation to what it earned, from a session to its push token, and from a staff role to its nickname; identity and account rows are never deleted from under anything (TD-7)", () => {
     expect(references.filter((reference) => reference.endsWith(" cascade")).sort()).toEqual([
       "card_shown.photo_id -> photo.id cascade",
       // A conversation goes only once nobody is left to keep it for (#348, ADR-031 §5),
@@ -235,6 +237,8 @@ describe("the foreign keys", () => {
       "report_message.report_id -> report.id cascade",
       // The units an invitation earned go with it (#107, ADR-044).
       "reward.invitation_id -> invitation.id cascade",
+      // What staff call one of their own goes with the role (#929).
+      "staff_nickname.identity_id -> moderator_roles.identity_id cascade",
     ]);
   });
 

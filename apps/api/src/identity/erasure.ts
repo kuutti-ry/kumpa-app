@@ -45,12 +45,14 @@ import {
   deleteFeedbackOfAccount,
   deletePhotoCheckNotesOfAccount,
   deleteSanctionsOfAccount,
+  eraseStaffNicknameOf,
   listBlocksOfAccount,
   listFeedbackOfAccount,
   listPhotoCheckNotes,
   listReportsOfAccount,
   listSanctionsOfAccount,
   photosHeldByReports,
+  staffNicknameOf,
 } from "../safety/index.ts";
 import { currentConsent, exportConsents } from "./onboarding.ts";
 import { recordDeletion } from "./registration.ts";
@@ -229,6 +231,10 @@ export async function eraseAccount(deps: ErasureDeps, accountId: string): Promis
     }
     const deletion = recordDeletion({ deletionCount: identity.deletionCount }, at);
     await repo.recordIdentityDeletion(tx, identity.identityId, deletion);
+    // A member of staff's role stays on the identity; what they were called goes (#929). After the
+    // identity's row, as the command that takes a role away holds it before the nickname: the other
+    // way round, each would wait for the other. Not in the summary.
+    await eraseStaffNicknameOf(tx, accountId);
     return {
       sessions,
       pushTokens,
@@ -370,6 +376,7 @@ export async function exportAccount(
     queue,
     stars,
     invitations,
+    staffNickname,
   ] = await Promise.all([
     exportHome(deps.db, accountId, locale),
     readPreferences(deps.db, accountId),
@@ -399,6 +406,7 @@ export async function exportAccount(
     exportQueue(deps.db, accountId, EXPORT_HISTORY_LIMIT),
     exportStars(deps.db, accountId),
     exportInvitations(deps.db, accountId),
+    staffNicknameOf(deps.db, accountId),
   ]);
   const document: AccountExport = {
     exportedAt: deps.now().toISOString(),
@@ -531,6 +539,8 @@ export async function exportAccount(
     },
     // The invitations made and the one used, and the units (#107, ADR-044 §10); never a code or whom.
     invitations,
+    // What Kuutti's staff call the person, if they are on staff (#929).
+    staffNickname,
   };
   return { document, files: [...photos.files, ...(spoken.file ? [spoken.file] : [])] };
 }
