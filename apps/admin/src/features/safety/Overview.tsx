@@ -1,6 +1,6 @@
 import type { PlainMessageKey } from "@kuutti/i18n";
 import { useT } from "@kuutti/i18n/react";
-import { AdminOverview, type FoundReason, type OverviewQueue } from "@kuutti/schema";
+import { AdminOverview, type FoundReason } from "@kuutti/schema";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Alert } from "../../components/ui/alert.tsx";
@@ -19,21 +19,17 @@ import { api } from "../../lib/api.ts";
 import { RefreshButton } from "../../lib/refresh-button.tsx";
 import { ScreenTitle } from "../../lib/screen-title.tsx";
 import { Late } from "./late.tsx";
+import { NotifyMe } from "./NotifyMe.tsx";
+import { useLatestLook } from "./queue-watch.tsx";
+import { QUEUES } from "./queues.ts";
 
 // The panel's front page (#303): what waits in each queue and how long the
 // oldest has, measured by the API's clock, with the response time the
 // association promises (#299), or for the automatic shadow bans the review
 // time of their own (#105): past it the line says "Late" in words and weight,
-// never by colour alone. Counts of queues only; nothing about a person.
+// never by colour alone. Counts of queues only; nothing about a person. It
+// follows the panel's own looks while it is open (#929), without a word.
 // English only (TD-17).
-
-const QUEUES: Record<OverviewQueue["queue"], { label: PlainMessageKey; path: string }> = {
-  reports: { label: "admin.overview.queue.reports", path: "/reports" },
-  automatic_bans: { label: "admin.overview.queue.automaticBans", path: "/automatic-bans" },
-  photos: { label: "admin.overview.queue.photos", path: "/photos" },
-  voices: { label: "admin.overview.queue.voices", path: "/voices" },
-  feedback: { label: "admin.overview.queue.feedback", path: "/feedback" },
-};
 
 /** "Löysin hänet"'s reasons, the first the association's measure of success (#83). */
 const FOUND_REASONS: ReadonlyArray<{ reason: FoundReason; label: PlainMessageKey }> = [
@@ -75,11 +71,25 @@ export function Overview() {
     void load();
   }, [load]);
 
+  // The panel's last look is shown until a load has a newer answer, and a later one in its place.
+  const look = useLatestLook();
+  useEffect(() => {
+    if (!look) return;
+    setState((shown) =>
+      shown.kind === "ready" && shown.overview.now >= look.now
+        ? shown
+        : { kind: "ready", overview: look },
+    );
+  }, [look]);
+
   return (
     <section aria-labelledby="overview-title" className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ScreenTitle id="overview-title">{t("admin.overview.title")}</ScreenTitle>
-        <RefreshButton onClick={() => void load()}>{t("admin.overview.refresh")}</RefreshButton>
+        <div className="flex flex-wrap items-center gap-3">
+          <NotifyMe />
+          <RefreshButton onClick={() => void load()}>{t("admin.overview.refresh")}</RefreshButton>
+        </div>
       </div>
       {state.kind === "loading" && <Loading>{t("load.loading")}</Loading>}
       {state.kind === "error" && <Alert>{t("admin.loadFailed")}</Alert>}

@@ -277,7 +277,8 @@ describe("a photo in a message", () => {
     ];
     expect(await states()).toEqual(queued);
     // Nobody's queue: neither the list nor its count holds them.
-    expect((await queueSummary(ctx.client, { since: NOON, lateBefore: NOON })).waiting).toBe(0);
+    const marks = { since: NOON, lateBefore: NOON, after: NOON, until: NOON };
+    expect((await queueSummary(ctx.client, marks)).waiting).toBe(0);
     // Nor the panel's: its queue lists neither and counts neither, and its
     // photo routes know no message photo, so no member of staff sees one or
     // decides on it.

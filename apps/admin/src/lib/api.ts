@@ -51,9 +51,10 @@ const routeOf = new WeakMap<Request, string>();
 // BrowserRouter stores its visit key in history; a return to the same path
 // must not inherit an outstanding request from an earlier visit.
 const visit = () => `${window.location.pathname}:${window.history.state?.key ?? ""}`;
+const carriesToken = (request: Request) =>
+  request.headers.get("authorization") === `Bearer ${tokenSource()}`;
 const bearer: Middleware = {
   async onRequest({ request }) {
-    routeOf.set(request, visit());
     const token = tokenSource();
     if (token) request.headers.set("authorization", `Bearer ${token}`);
     return request;
@@ -61,15 +62,22 @@ const bearer: Middleware = {
   // A session the API no longer honours (revoked, expired) ends wherever it
   // is found out, so every screen goes back to the sign-in instead of saying
   // that its own request failed (#250).
-  // A role the route does not admit is said once, in the shell, rather than
-  // as each screen's own failure (#302); the screen still gets the answer.
   async onResponse({ request, response }) {
-    if (request.headers.get("authorization") === `Bearer ${tokenSource()}`) {
-      if (response.status === 401) onUnauthorized();
-      else if (routeOf.get(request) === visit()) {
-        if (response.status === 403) onRoleAnswer(false);
-        else if (response.ok) onRoleAnswer(true);
-      }
+    if (response.status === 401 && carriesToken(request)) onUnauthorized();
+    return response;
+  },
+};
+// A role the route does not admit is said once, in the shell, rather than
+// as each screen's own failure (#302); the screen still gets the answer.
+const role: Middleware = {
+  async onRequest({ request }) {
+    routeOf.set(request, visit());
+    return request;
+  },
+  async onResponse({ request, response }) {
+    if (carriesToken(request) && routeOf.get(request) === visit()) {
+      if (response.status === 403) onRoleAnswer(false);
+      else if (response.ok) onRoleAnswer(true);
     }
     return response;
   },
@@ -81,12 +89,22 @@ const bearer: Middleware = {
  * the client has no base: the session provider then never sends a request,
  * and the panel says it cannot sign in, rather than talking to anything else.
  */
-export const api = createClient<ApiPaths>({
-  baseUrl: API_URL ?? "",
-  // Resolve fetch at call time: tests stub it after this module loads.
-  fetch: (request) => globalThis.fetch(request),
-});
-api.use(bearer);
+const client = () =>
+  createClient<ApiPaths>({
+    baseUrl: API_URL ?? "",
+    // Resolve fetch at call time: tests stub it after this module loads.
+    fetch: (request) => globalThis.fetch(request),
+  });
+export const api = client();
+api.use(bearer, role);
+
+/**
+ * For what the panel asks by itself, on whatever screen it is (#929): a dead
+ * session still ends, but the answer says nothing of the screen's own request,
+ * so it neither shows nor takes back that the role is refused there.
+ */
+export const backgroundApi = client();
+backgroundApi.use(bearer);
 
 /** The one error shape every route answers with, as an exception the screens can read. */
 export function failed(response: Response, error: unknown, what: string): ApiError {

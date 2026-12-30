@@ -66,6 +66,8 @@ export const OverviewQueue = z
     waiting: z.int().min(0),
     /** How many of those came in the last twenty-four hours (#929). */
     added: z.int().min(0),
+    /** How many of those joined the queue since the look the request names (#929); absent where it names none. */
+    fresh: z.int().min(0).optional(),
     /** When the oldest began to wait: its filing or upload, or for a photo its owner's appeal; null when nothing waits. */
     oldestSince: z.iso.datetime().nullable(),
   })
@@ -76,6 +78,25 @@ export type OverviewQueue = z.infer<typeof OverviewQueue>;
 const FoundThemCounts = z
   .object({ here: z.int().min(0), elsewhere: z.int().min(0), other: z.int().min(0) })
   .strict();
+
+/**
+ * A moment a request names (the audit log's window, a look at the front page): from 1970 on, as no row is older and
+ * the database knows no year 0; at most thirty characters, as the database
+ * refuses a value longer than its field (a fraction of 130 digits, say).
+ */
+const instant = z.iso
+  .datetime()
+  .max(30)
+  .refine((value) => Date.parse(value) >= 0, "From 1970 on");
+
+/** What the front page is asked (#303). */
+export const AdminOverviewQuery = z
+  .object({
+    /** The `now` of the answer before, for an open panel that asks again (#929). */
+    since: instant.optional(),
+  })
+  .meta({ id: "AdminOverviewQuery" });
+export type AdminOverviewQuery = z.infer<typeof AdminOverviewQuery>;
 
 /** The front page (#303): every queue, the API's clock to measure ages by, and the response time promised. */
 export const AdminOverview = z
@@ -101,16 +122,6 @@ export const AdminOverview = z
   })
   .meta({ id: "AdminOverview" });
 export type AdminOverview = z.infer<typeof AdminOverview>;
-
-/**
- * A moment of the audit log's window: from 1970 on, as no row is older and
- * the database knows no year 0; at most thirty characters, as the database
- * refuses a value longer than its field (a fraction of 130 digits, say).
- */
-const instant = z.iso
-  .datetime()
-  .max(30)
-  .refine((value) => Date.parse(value) >= 0, "From 1970 on");
 
 /** The audit log's reader (#309): filters, and the keyset cursor of the page before. */
 export const AuditQuery = z

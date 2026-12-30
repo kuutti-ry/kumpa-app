@@ -1,7 +1,7 @@
 import type { Queryable } from "@kuutti/db";
 import { AdminOverview } from "@kuutti/schema";
 import { type App, createApp } from "../app.ts";
-import { signedInAccount, staffSession } from "../test/account.ts";
+import { type SignedIn, signedInAccount, staffSession } from "../test/account.ts";
 import { errorCode } from "../test/answers.ts";
 import { STOPPED_CLOCK as T } from "../test/global-setup.ts";
 import {
@@ -12,14 +12,15 @@ import {
   type TestContext,
   testConfig,
 } from "../test/harness.ts";
-import { auditRows } from "../test/reports.ts";
+import { accountOf, auditRows, reportIn, signedInPeople } from "../test/reports.ts";
 import { voiceIn } from "../test/voice.ts";
 import { MODERATION_RESPONSE_HOURS_KEY } from "./queues.ts";
 
 // The panel's front page (#303): the figures read back exactly as the queues
 // hold them, reports by their filing (#311), photos by the later of upload
-// and appeal, feedback by its sending, and of each how many came in the last day; the API's clock and the promised response time ride along; the
-// moderators' guard in each of its variants; and no audit row, since the page
+// and appeal, feedback by its sending, and of each how many came in the last
+// day and since an open panel last asked (#929); the API's clock and the
+// promised response time ride along; the moderators' guard in each of its variants; and no audit row, since the page
 // shows counts of queues and nothing about a person. Rows are written straight
 // into the test's transaction in the states moderation leaves them in.
 
@@ -369,6 +370,162 @@ describe("GET /admin/overview", () => {
       { queue: "feedback", waiting: 1, added: 1, oldestSince: "2026-10-16T07:00:00.000Z" },
     ]);
     expect(await auditRows(ctx)).toEqual(before);
+  });
+});
+
+/** What a panel left open is told of (#929, ADR-089 §8): what joined a queue since it last asked. */
+describe("GET /admin/overview with the time of the look before", () => {
+  // Two minutes before the clock; each look answers for up to ten seconds before itself.
+  const SINCE = "2026-10-16T08:58:00.000Z";
+  const inside = "2026-10-16T08:59:00.000Z";
+  const longAgo = "2026-10-16T01:00:00.000Z";
+
+  const again = (app: App, headers: Headers, since: string) =>
+    app.request(`/admin/overview?${new URLSearchParams({ since })}`, { headers });
+  const fresh = async (app: App, headers: Headers, since = SINCE) => {
+    const response = await again(app, headers, since);
+    expect(response.status).toBe(200);
+    const { queues } = AdminOverview.parse(await response.json());
+    return Object.fromEntries(queues.map((q) => [q.queue, q.fresh]));
+  };
+  const NONE = { reports: 0, automatic_bans: 0, photos: 0, voices: 0, feedback: 0 };
+
+  test("each queue says how many joined it, a photo and a recording from their check on", async ({
+    ctx,
+    app,
+  }) => {
+    const staff = await staffSession(ctx.client);
+    const [owner, other, speaker, quiet] = (await signedInPeople(ctx.client, 4)) as [
+      SignedIn,
+      SignedIn,
+      SignedIn,
+      SignedIn,
+    ];
+    expect(await fresh(app, staff.headers)).toEqual(NONE);
+
+    // Uploaded hours ago and sent to a person now, appealed now, and one that waited already.
+    const checked = await photoIn(ctx, owner.accountId, "queued", longAgo, {
+      decision: "queued",
+      appealed: null,
+    });
+    await ctx.client.query("UPDATE photo_review SET checked_at = $2 WHERE photo_id = $1", [
+      checked,
+      inside,
+    ]);
+    await photoIn(ctx, owner.accountId, "queued", longAgo, {
+      decision: "queued",
+      appealed: inside,
+    });
+    await photoIn(ctx, other.accountId, "queued", longAgo, { decision: "queued", appealed: null });
+    // Nobody waits for one the check approved or has not looked at yet.
+    await photoIn(ctx, other.accountId, "approved", inside);
+    await photoIn(ctx, other.accountId, "pending", inside);
+    // Without a check at all, from the upload.
+    await photoIn(ctx, other.accountId, "queued", inside);
+
+    await voiceIn(ctx.client, speaker.accountId, "queued", { at: new Date(longAgo) });
+    await ctx.client.query("UPDATE voice_answer SET checked_at = $2 WHERE account_id = $1", [
+      speaker.accountId,
+      inside,
+    ]);
+    await voiceIn(ctx.client, quiet.accountId, "queued", { at: new Date(longAgo) });
+
+    await feedbackIn(ctx, owner.accountId, longAgo);
+    await feedbackIn(ctx, owner.accountId, inside);
+    await reportIn(ctx.client, speaker.accountId, owner.accountId, longAgo);
+    await reportIn(ctx.client, quiet.accountId, owner.accountId, inside);
+    await ctx.client.query(
+      `INSERT INTO sanction (identity_id, account_id, kind, reason, note, created_at,
+                             rule, rule_count, rule_first_at)
+       SELECT identity_id, id, 'shadow_ban', 'other', 'By the rule.', $2, 'first_messages', 20, $2
+         FROM account WHERE id = $1`,
+      [owner.accountId, inside],
+    );
+    expect(await fresh(app, staff.headers)).toEqual({
+      reports: 1,
+      automatic_bans: 1,
+      photos: 3,
+      voices: 1,
+      feedback: 1,
+    });
+  });
+
+  test("looks one after another tell of each item once, whenever it came", async ({ ctx }) => {
+    const staff = await staffSession(ctx.client);
+    const { accountId } = await signedInAccount(ctx.client);
+    // On, just before and just after what each look answers up to.
+    for (const second of ["49.999", "50.000", "50.001", "58.000", "59.999"]) {
+      await feedbackIn(ctx, accountId, `2026-10-16T08:59:${second}Z`);
+    }
+    const told = [];
+    let since = SINCE;
+    for (const at of ["09:00:00", "09:02:00", "09:04:00"]) {
+      const app = await appOn(ctx.client, () => new Date(`2026-10-16T${at}.000Z`));
+      told.push((await fresh(app, staff.headers, since)).feedback);
+      since = (await read(app, staff.headers)).now;
+    }
+    expect(told).toEqual([2, 3, 0]);
+  });
+
+  test("one handled and one new between two looks is one new, though as many wait", async ({
+    ctx,
+    app,
+  }) => {
+    const staff = await staffSession(ctx.client);
+    const { accountId } = await signedInAccount(ctx.client);
+    await feedbackIn(ctx, accountId, longAgo, { at: inside, by: staff.identityId });
+    await feedbackIn(ctx, accountId, inside);
+    expect(await fresh(app, staff.headers)).toEqual({ ...NONE, feedback: 1 });
+    // And one that came and was handled in between is nothing to tell of.
+    await ctx.client.query("UPDATE feedback SET handled_at = $1, handled_by = $2", [
+      inside,
+      staff.identityId,
+    ]);
+    expect(await fresh(app, staff.headers)).toEqual(NONE);
+  });
+
+  test("nobody is told of a report they are a party to, nor of an automatic ban of their own", async ({
+    ctx,
+    app,
+  }) => {
+    const staff = await staffSession(ctx.client);
+    const colleague = await staffSession(ctx.client);
+    const reporter = await signedInAccount(ctx.client);
+    const own = await accountOf(ctx.client, staff.identityId);
+    await reportIn(ctx.client, reporter.accountId, own, inside);
+    await ctx.client.query(
+      `INSERT INTO sanction (identity_id, account_id, kind, reason, note, created_at,
+                             rule, rule_count, rule_first_at)
+       VALUES ($1, $2, 'shadow_ban', 'other', 'By the rule.', $3, 'first_messages', 20, $3)`,
+      [staff.identityId, own, inside],
+    );
+    expect(await fresh(app, staff.headers)).toEqual(NONE);
+    expect(await fresh(app, colleague.headers)).toEqual({
+      ...NONE,
+      reports: 1,
+      automatic_bans: 1,
+    });
+  });
+
+  test("a look dated ahead of the API's clock finds nothing new", async ({ ctx, app }) => {
+    const staff = await staffSession(ctx.client);
+    const { accountId } = await signedInAccount(ctx.client);
+    await feedbackIn(ctx, accountId, inside);
+    expect(await fresh(app, staff.headers, "2026-10-16T09:30:00.000Z")).toEqual(NONE);
+  });
+
+  test.for([
+    ["empty", ""],
+    ["no time", "yesterday"],
+    ["a day alone", "2026-10-16"],
+    ["without a zone", "2026-10-16T08:58:00.000"],
+    ["before 1970", "1969-12-31T23:59:59.000Z"],
+    ["longer than the database reads", `2026-10-16T08:58:00.${"0".repeat(40)}Z`],
+  ] as const)("a time that is %s is refused with 400", async ([, since], { ctx, app }) => {
+    const staff = await staffSession(ctx.client);
+    const response = await again(app, staff.headers, since);
+    expect(response.status).toBe(400);
+    expect(await errorCode(response)).toBe("validation_failed");
   });
 });
 

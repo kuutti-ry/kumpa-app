@@ -1,12 +1,12 @@
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
-import { AdminOverview } from "@kuutti/schema";
+import { AdminOverview, AdminOverviewQuery } from "@kuutti/schema";
 import type { MiddlewareHandler } from "hono";
 import type { Deps } from "../app.ts";
 import { foundThemCounts } from "../identity/index.ts";
 import { staffOf } from "../lib/admin-middleware.ts";
 import type { AppEnv } from "../lib/env.ts";
 import { finnishDay } from "../lib/finnish-day.ts";
-import { bearer, json, staffErrors } from "../lib/openapi.ts";
+import { bearer, errorContent, json, staffErrors } from "../lib/openapi.ts";
 import { queuesOf } from "./queues.ts";
 
 // The panel's front page (#303): every queue's count and the age of its
@@ -28,13 +28,15 @@ const overviewRoute = createRoute({
   path: "/admin/overview",
   summary: "What waits for the moderators",
   description:
-    "Per queue (reports not decided that the reader is no party to, the automatic shadow bans nobody has confirmed or reversed but the reader's own, photos and voice answers waiting for a person, feedback not handled), how many wait, how many of those came in the last twenty-four hours, and since when the oldest; the API's clock; matching_config moderation_response_hours, past which the oldest is late, and auto_shadow_ban_review_hours, the automatic bans' own. And the association's measure (#83): how many told Kuutti they found somebody, by reason, over the last thirty Finnish days and in all, from a count that names nobody. Moderators and admins.",
+    "Per queue (reports not decided that the reader is no party to, the automatic shadow bans nobody has confirmed or reversed but the reader's own, photos and voice answers waiting for a person, feedback not handled), how many wait, how many of those came in the last twenty-four hours, and since when the oldest; with since, the now of an earlier answer, also how many joined the queue after it, for a panel left open to tell of; the API's clock; matching_config moderation_response_hours, past which the oldest is late, and auto_shadow_ban_review_hours, the automatic bans' own. And the association's measure (#83): how many told Kuutti they found somebody, by reason, over the last thirty Finnish days and in all, from a count that names nobody. Moderators and admins.",
   ...bearer,
+  request: { query: AdminOverviewQuery },
   responses: {
     200: {
       description: "The queues.",
       ...json(AdminOverview),
     },
+    400: errorContent("Validation failed."),
     ...staffErrors,
   },
 });
@@ -46,9 +48,10 @@ export function overviewAdminRoutes(deps: Deps, requireModerator: MiddlewareHand
 
   app.openapi(overviewRoute, async (c) => {
     const staff = staffOf(c);
+    const { since } = c.req.valid("query");
     const at = now();
     const [{ responseHours, reviewHours, queues }, recent, allTime] = await Promise.all([
-      queuesOf(deps.db, staff.identityId, at),
+      queuesOf(deps.db, staff.identityId, at, since ? new Date(since) : at),
       foundThemCounts(deps.db, { today: finnishDay(at), days: FOUND_THEM_RECENT_DAYS }),
       foundThemCounts(deps.db),
     ]);
@@ -57,10 +60,11 @@ export function overviewAdminRoutes(deps: Deps, requireModerator: MiddlewareHand
         now: at.toISOString(),
         responseHours,
         reviewHours,
-        queues: queues.map(({ queue, waiting, added, oldestSince }) => ({
+        queues: queues.map(({ queue, waiting, added, fresh, oldestSince }) => ({
           queue,
           waiting,
           added,
+          ...(since ? { fresh } : {}),
           oldestSince: oldestSince?.toISOString() ?? null,
         })),
         foundThem: { days: FOUND_THEM_RECENT_DAYS, recent, allTime },

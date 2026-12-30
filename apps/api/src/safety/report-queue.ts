@@ -23,6 +23,7 @@ import type {
 import { AppError } from "../lib/errors.ts";
 import {
   type Marks,
+  marksOf,
   type Waiting,
   type WaitingRow,
   waitingColumns,
@@ -130,9 +131,9 @@ export async function reportSummary(
   marks: Marks,
 ): Promise<Waiting> {
   const { rows } = await db.query<WaitingRow>(
-    `${MINE} SELECT ${waitingColumns("r.created_at", "$2", "$3")} FROM report r
+    `${MINE} SELECT ${waitingColumns("r.created_at", "r.created_at", "$2", "$3", "$4", "$5")} FROM report r
       WHERE r.decided_at IS NULL AND ${visible("r")}`,
-    [staffIdentityId, marks.since, marks.lateBefore],
+    [staffIdentityId, ...marksOf(marks)],
   );
   return waitingOf(rows);
 }

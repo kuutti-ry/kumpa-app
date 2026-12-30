@@ -2,7 +2,7 @@ import type { Queryable } from "@kuutti/db";
 import type { OverviewQueue } from "@kuutti/schema";
 import { DAY_MS, HOUR_MS } from "../lib/finnish-day.ts";
 import { matchingConfigNumbers } from "../lib/matching-config.ts";
-import type { Marks, Waiting } from "../lib/waiting.ts";
+import { type Marks, SETTLE_MS, type Waiting } from "../lib/waiting.ts";
 import { queueSummary, voiceQueueSummary } from "../media/index.ts";
 import { AUTO_SHADOW_BAN_REVIEW_HOURS_KEY, automaticBanSummary } from "./automatic.ts";
 import { feedbackSummary } from "./feedback.ts";
@@ -25,9 +25,16 @@ export type Queues = {
  * the morning's mail both read it here, so the two never disagree. The counts
  * are the reader's own: a report they are a party to and an automatic ban of
  * their own are in none (ADR-030 §6, ADR-033). Each queue says how many came
- * in the last twenty-four hours.
+ * in the last twenty-four hours, and how many joined it since `lookedAt`, when
+ * an open panel last asked: up to ten seconds ago, so that the looks after one
+ * another leave nothing out and tell of nothing twice.
  */
-export async function queuesOf(db: Queryable, staffIdentityId: string, at: Date): Promise<Queues> {
+export async function queuesOf(
+  db: Queryable,
+  staffIdentityId: string,
+  at: Date,
+  lookedAt = at,
+): Promise<Queues> {
   const {
     [MODERATION_RESPONSE_HOURS_KEY]: responseHours,
     [AUTO_SHADOW_BAN_REVIEW_HOURS_KEY]: reviewHours,
@@ -39,6 +46,8 @@ export async function queuesOf(db: Queryable, staffIdentityId: string, at: Date)
   const past = (hours: number): Marks => ({
     since,
     lateBefore: new Date(at.getTime() - hours * HOUR_MS),
+    after: new Date(lookedAt.getTime() - SETTLE_MS),
+    until: new Date(at.getTime() - SETTLE_MS),
   });
   const answer = past(responseHours);
   const [reports, automatic, photos, voices, feedback] = await Promise.all([

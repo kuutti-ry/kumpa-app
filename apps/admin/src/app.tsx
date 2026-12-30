@@ -35,6 +35,7 @@ import {
   ConfigList,
   FeedbackList,
   Overview,
+  QueueWatch,
   ReportPage,
   ReportQueue,
   StaffList,
@@ -238,7 +239,9 @@ export function App() {
             {session.status === "signed-in" && (
               // The role reaches the screens, for an action only some roles see (#308).
               <StaffRole.Provider value={session.session.role}>
-                <Screens screens={screens} />
+                <QueueWatch>
+                  <Screens screens={screens} />
+                </QueueWatch>
               </StaffRole.Provider>
             )}
           </main>

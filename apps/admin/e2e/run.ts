@@ -187,6 +187,8 @@ async function main(argv: string[]): Promise<number> {
       ...process.env,
       E2E_PANEL_URL: panel,
       E2E_PERSON_ACCOUNT: cast.personAccount,
+      E2E_API_URL: api,
+      E2E_WRITER_TOKEN: cast.writerToken,
     });
   } catch (error) {
     console.error(`e2e:admin: ${(error as Error).message}`);
@@ -341,7 +343,7 @@ class Stack {
    * Mikael's sign-in just now, in a database nobody else signs in to. The flows' own sign-in
    * then shows the role is his.
    */
-  async cast(api: string): Promise<{ personAccount: string }> {
+  async cast(api: string): Promise<{ personAccount: string; writerToken: string }> {
     console.log("e2e:admin: a moderator, a report and a person to sanction");
     const context: BankContext = {
       api,
@@ -400,7 +402,8 @@ class Stack {
     const read = QueueResponse.parse(await call(context, iida, "GET", "/queue/today"));
     const riikka = read.entries?.find((entry) => entry.card.displayName === "Riikka");
     if (!riikka) throw new Error("Iida's queue has no Riikka: did the stories run?");
-    return { personAccount: riikka.card.accountId };
+    // Iida writes in while a flow has the panel open (#929).
+    return { personAccount: riikka.card.accountId, writerToken: iida };
   }
 
   /** A voice answer through the API's own route, as the phone sends one: 16 kHz, mono, 16 bits. */

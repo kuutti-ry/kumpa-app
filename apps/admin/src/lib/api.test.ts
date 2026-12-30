@@ -3,6 +3,7 @@ import {
   ApiError,
   api,
   apiUrl,
+  backgroundApi,
   failed,
   setRoleAnswerHandler,
   setTokenSource,
@@ -137,6 +138,36 @@ describe("what an answer says about the role", () => {
     }
     expect(answers).toEqual([false, true]);
     expect(ended).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the client of what the panel asks by itself (#929)", () => {
+  it("carries the token and ends a dead session, and says nothing about the role", async () => {
+    let status = 200;
+    const seen: Request[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (request: Request) => {
+        seen.push(request);
+        return json({}, status);
+      }),
+    );
+    const answers: boolean[] = [];
+    const ended = vi.fn();
+    setRoleAnswerHandler((allowed) => answers.push(allowed));
+    setUnauthorizedHandler(ended);
+    setTokenSource(() => "t".repeat(43));
+    await backgroundApi.GET("/admin/overview");
+    status = 403;
+    await backgroundApi.GET("/admin/overview");
+    expect(ended).not.toHaveBeenCalled();
+    status = 401;
+    await backgroundApi.GET("/admin/overview");
+    expect(ended).toHaveBeenCalledTimes(1);
+    expect(answers).toEqual([]);
+    expect(seen.map((r) => r.headers.get("authorization"))).toEqual(
+      Array(3).fill(`Bearer ${"t".repeat(43)}`),
+    );
   });
 });
 

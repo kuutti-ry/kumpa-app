@@ -8,6 +8,7 @@ import type { Logger } from "../lib/logger.ts";
 import { type Mailer, MailFailed, type MailMessage } from "../lib/mail.ts";
 import { isMailSuppressed } from "../lib/mail-suppression.ts";
 import { asHour, matchingConfigNumber, matchingConfigNumbers } from "../lib/matching-config.ts";
+import { SETTLE_MS } from "../lib/waiting.ts";
 import { queueSummary, voiceQueueSummary } from "../media/index.ts";
 import { MODERATION_RESPONSE_HOURS_KEY, type Queue, type Queues, queuesOf } from "./queues.ts";
 import { reportsFiled } from "./report-queue.ts";
@@ -26,12 +27,6 @@ const REJECT_DAYS_KEY = "photo_queue_reject_days";
 
 const TICK_MS = 60_000;
 const MINUTE_MS = 60_000;
-/**
- * A report carries the instant its request began and is seen once it commits:
- * one is told of only this long after, so that none slips behind the mark.
- */
-const SETTLE_MS = 10_000;
-
 export type StaffMailDeps = {
   db: Queryable;
   logger: Logger;
@@ -87,7 +82,8 @@ async function summaryFor(
   );
   // The night rejects what has waited rejectDays (#376), 0 switching that off:
   // what came before this is rejected within the days the warning looks ahead.
-  const marks = { since: at, lateBefore: new Date(at.getTime() - (rejectDays - days) * DAY_MS) };
+  const lateBefore = new Date(at.getTime() - (rejectDays - days) * DAY_MS);
+  const marks = { since: at, lateBefore, after: at, until: at };
   const rejects = rejectDays > 0 && days > 0;
   const soon: Partial<Record<Queue["queue"], number>> = rejects
     ? {
