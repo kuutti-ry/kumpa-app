@@ -21,8 +21,8 @@ updates:
       github-actions:
         patterns: ["*"]
 
-  # The pnpm workspace. Minor and patch bumps arrive as one pull request a
-  # month; majors come alone so they get read.
+  # The pnpm workspace. Minor and patch bumps arrive as two pull requests a
+  # month, by the groups below; majors come alone so they get read.
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
@@ -30,6 +30,22 @@ updates:
     cooldown:
       default-days: 7
     groups:
+      # What can move the phone app's native side, which orphans the builds in
+      # the stores from updates over the air: a person merges these, and the
+      # rest merges itself (ADR-087, .github/scripts/merge-dependabot.sh, whose
+      # `native` names the same packages). A package goes to the first group
+      # that fits.
+      phone-native:
+        patterns:
+          - "expo"
+          - "expo-*"
+          - "@expo/*"
+          - "jest-expo"
+          - "react-native"
+          - "react-native-*"
+          - "@react-native*"
+          - "@sentry/react-native"
+        update-types: ["minor", "patch"]
       minor-and-patch:
         update-types: ["minor", "patch"]
     ignore:

@@ -214,8 +214,32 @@ signs "never beside an install" deploy.yml "$prod" 'run: corepack enable && pnpm
 signs "nor beside another script of Node's" deploy.yml "$prod" 'run: node scripts/places.ts' "$(beside node)"
 signs "nor beside an action of this repository, whose steps are not read" deploy.yml "$prod" 'uses: ./.github/actions/pnpm' "$(beside ./.github/actions/pnpm)"
 
+# The token of the App that passes main's review (ADR-087). mints <what>
+# <allowed | refused> <the workflow's file> <triggers>.
+mints() {
+  rm -rf "$work/.github/workflows" "$work/.github/actions"
+  mkdir -p "$work/.github/workflows"
+  local want code=0 out
+  printf 'name: stand-in\non: %s\npermissions:\n  contents: read\njobs:\n  a:\n    runs-on: ubuntu-latest\n    permissions:\n      id-token: write\n    steps:\n      - uses: actions/create-github-app-token@%040d\n' \
+    "$4" 0 >"$work/.github/workflows/$3"
+  out=$(python3 "$work/.github/scripts/check-workflow-permissions.py" 2>&1) || code=$?
+  if [ "$2" = allowed ]; then want="0 workflow invariants hold across 1 workflows"; else
+    want="1 $3/a: asks for an App's token; only dependabot-merge.yml does, by its schedule or by hand (ADR-087)"
+  fi
+  if [ "$code $out" = "$want" ]; then
+    echo "ok - $1"
+  else
+    echo "not ok - $1"
+    printf '    %s\n' "$code $out" "wanted: $want"
+    failed=$((failed + 1))
+  fi
+}
+mints "the App's token in dependabot-merge.yml, by schedule or by hand" allowed dependabot-merge.yml '[schedule, workflow_dispatch]'
+mints "the App's token there, in a workflow a pull request starts" refused dependabot-merge.yml '[schedule, pull_request]'
+mints "the App's token in another workflow" refused other.yml '[schedule]'
+
 if [ "$failed" -gt 0 ]; then
   echo "$failed failed"
   exit 1
 fi
-echo "what the workflow invariants say of Saiga, of the registry and of the updates' key holds"
+echo "what the workflow invariants say of Saiga, of the registry, of the updates' key and of the App holds"

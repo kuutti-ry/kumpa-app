@@ -1,0 +1,74 @@
+name: Dependabot merge
+
+# Merges Dependabot's minor and patch updates once their checks are green, in
+# this repository and the website's (ADR-087); merge-dependabot.sh decides, one
+# pull request a repository a run. By hand it says what it would do, unless
+# dry_run is unticked.
+#
+# It merges as a GitHub App of the association's and not as GITHUB_TOKEN, which
+# may not pass the review main asks for, change a workflow's file, or start
+# main's own workflows with its merge. No key of the App's is stored: GitHub
+# gives its token to the OIDC identity of this file on main and to no other
+# (the App's workload federation policy, infra/README.md). The variable
+# DEPENDABOT_MERGE_CLIENT_ID switches it on.
+
+on:
+  schedule:
+    # Working days, 08:41 to 17:41 in Helsinki's winter: a merge deploys
+    # staging or publishes the website, so while somebody is there to see it.
+    - cron: "41 6-15/3 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Say what would be merged, and merge nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependabot-merge
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    name: merge in ${{ matrix.repository }}
+    if: github.ref == 'refs/heads/main' && vars.DEPENDABOT_MERGE_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The ruleset of main names the checks.
+          - repository: kumpa-app
+            checks: ""
+          # The website's main has no ruleset, so they are named here.
+          - repository: kumpa-app-site
+            checks: typecheck, lint, test, site, audit, workflows, DCO sign-off, TruffleHog
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: The App's token, for this repository alone
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.DEPENDABOT_MERGE_CLIENT_ID }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ matrix.repository }}
+          permission-checks: read
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+      - name: Merge the oldest green minor or patch update
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPOSITORY: ${{ github.repository_owner }}/${{ matrix.repository }}
+          CHECKS: ${{ matrix.checks }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+        run: .github/scripts/merge-dependabot.sh

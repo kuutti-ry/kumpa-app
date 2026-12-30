@@ -379,8 +379,8 @@ jobs:
     # Static checks of the workflows themselves: zizmor for injection,
     # permissions and pinning, and the #8 invariants script; then the plan
     # role's probes, against an aws that answers from a file, and the deploy
-    # button's check, a release's reuse of main's image and the image's push,
-    # against a gh and a docker that do.
+    # button's check, the merge of Dependabot's updates, a release's reuse of
+    # main's image and the image's push, against a gh and a docker that do.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -394,7 +394,7 @@ jobs:
           pip install --quiet --require-hashes -r .github/requirements.txt
           zizmor --no-progress --min-severity medium --min-confidence medium .github/workflows
           python .github/scripts/check-workflow-permissions.py
-      - name: what the invariants say of the typeface and of the registry, against stand-in workflows
+      - name: what the invariants say of the typeface, the registry and the App, against stand-in workflows
         run: .github/scripts/check-workflow-permissions.test.sh
       - name: what the plan role's probes decide, against a stand-in aws
         run: .github/scripts/plan-role-denies.test.sh
@@ -402,6 +402,8 @@ jobs:
         run: .github/scripts/apply-roles.test.sh
       - name: what the deploy button's check decides, against a stand-in gh
         run: .github/scripts/deploy-check.test.sh
+      - name: what merges of Dependabot's by itself and what waits, against a stand-in gh
+        run: .github/scripts/merge-dependabot.test.sh
       - name: what a release's reuse of main's image decides, against a stand-in docker and gh
         run: .github/scripts/reuse-main-image.test.sh
       - name: what the image's push names and its registry starts, against a stand-in docker

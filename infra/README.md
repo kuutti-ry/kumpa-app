@@ -169,6 +169,18 @@ JSON
 
 The rules above are the live ones as of 2026-09-26: fourteen checks, `i18n` (#13) and `licenses` (#16) among them; one approving review since the `contributors` team got write (2026-09-25), and one more for changes no person is attributed to, such as a pull request Copilot's coding agent wrote (`require_extra_approval_for_unattributed_changes`); approvals are dismissed when new commits arrive; squash merges only. `dependency review` runs on every pull request without being required. The ruleset on GitHub is the source of truth (`gh api repos/kuutti-ry/kumpa-app/rulesets/23053522`), and a PUT replaces all of it, `bypass_actors` included: the snippet carries the live value, repository role 5 (admin) bypassing always, which only an admin token can read back, so compare before a PUT. `required_review_thread_resolution` is off, although #8 item 7 asked for it: with a bot reviewing pull requests (Copilot did, until 2026-09-29), an unresolved bot thread would block every merge until someone clicked; turning it on is a one-line change here and in the live rule, the maintainer's call. A change to the ruleset updates this snippet, `CLAUDE.md` (Git) and `CONTRIBUTING.md` in the same pull request.
 
+### Dependabot's merges (ADR-087), maintainer only
+
+`dependabot-merge.yml` merges Dependabot's green minor and patch updates here and on the website as a GitHub App, and is skipped until the App exists. Once the workflow is on `main`:
+
+1. Organisation settings, Developer settings, GitHub Apps, New GitHub App. Name `kumpa-dependabot-merge`, homepage the repository, no webhook, only on this account. Repository permissions: Checks read; Contents, Pull requests and Workflows read and write. No event.
+2. In the App's Credentials, Workload federation, New policy: repository `kuutti-ry/kumpa-app`, workflow file `.github/workflows/dependabot-merge.yml`, branch `main`, the events `schedule` and `workflow_dispatch`. One policy and no wider one: it is all that decides who may be the App. Generate no private key; if GitHub made one, keep no copy.
+3. Install App, on `kumpa-app` and `kumpa-app-site` alone.
+4. In the ruleset Protect main, Bypass list, add the App with **For pull requests only**. By click and not with the snippet above, whose PUT replaces the whole rule.
+5. `gh variable set DEPENDABOT_MERGE_CLIENT_ID --repo kuutti-ry/kumpa-app --body <the App's client ID>`, then `gh workflow run dependabot-merge.yml --repo kuutti-ry/kumpa-app` says what it would merge, and the same with `-f dry_run=false` merges. The first real run is also the proof of two things GitHub's documentation leaves open: that a token given by workload federation reaches the website's repository, and that the ruleset lets the App's merge pass. Either one failing turns the run red and merges nothing.
+
+To stop it, delete the variable. An App that is no longer wanted also leaves the ruleset's bypass list.
+
 ### Hardening settings (#16), maintainer only
 
 Settings of the repository and the organisation exist only on GitHub, so the commands live here; `export.yml` copies the results out weekly. An agent never runs these (CLAUDE.md, Git).

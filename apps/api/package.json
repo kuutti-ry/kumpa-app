@@ -1,6 +1,6 @@
 {
   "name": "@kuutti/api",
-  "version": "0.165.1",
+  "version": "0.165.2",
   "private": true,
   "type": "module",
   "description": "Hono on Node. One process: HTTP routes, WebSockets, nightly jobs.",
