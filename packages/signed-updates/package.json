@@ -1,0 +1,22 @@
+{
+  "name": "@kuutti/signed-updates",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Production's app updates, signed by us and served as files (ADR-087): builds and signs an update from Expo's export, publishes an earlier one again, and asks for one as a phone does. Node's own modules only: the job that holds the signing key installs nothing.",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@vitest/coverage-v8": "catalog:",
+    "fast-check": "^4.11.0",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

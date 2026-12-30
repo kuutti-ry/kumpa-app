@@ -59,6 +59,16 @@ output "admin_distribution_id" {
   value       = module.admin.distribution_id
 }
 
+output "updates_url" {
+  description = "GitHub environment variable UPDATES_URL, in the environment prod, and UPDATES_URL in EAS's environment production: where the store's app asks for updates (#906, ADR-087 §6)."
+  value       = module.updates.url
+}
+
+output "updates_bucket" {
+  description = "GitHub environment variable UPDATES_BUCKET, in the environment prod: where the deploy puts them (ADR-087 §4)."
+  value       = module.updates.bucket
+}
+
 output "alerts_topic_arn" {
   description = "Alarm notifications (#11); the email subscription is confirmed from the mailbox."
   value       = module.observability.alerts_topic_arn

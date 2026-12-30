@@ -146,6 +146,20 @@ module "observability" {
   edge_web_acl_metric_name = var.media_enabled ? module.media[0].edge_web_acl_metric_name : null
 }
 
+# Where the store's app gets its updates, signed by CI (#906, ADR-087).
+module "updates" {
+  source = "../../modules/updates"
+  providers = {
+    aws           = aws
+    aws.us_east_1 = aws.us_east_1
+  }
+
+  environment      = local.environment
+  zone_id          = data.aws_route53_zone.main.zone_id
+  updates_fqdn     = "updates.${var.domain}"
+  alerts_topic_arn = module.observability.alerts_us_east_1_topic_arn
+}
+
 # Non-secret configuration the API reads at boot from /kuutti/prod/ (TD-19).
 # Each key becomes the upper-cased environment variable (db-host -> DB_HOST).
 # Secrets are never resources (ADR-001): db-app-password comes from

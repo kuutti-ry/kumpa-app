@@ -1,5 +1,6 @@
 import { execSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
@@ -45,10 +46,60 @@ function commit(): string {
   }
 }
 
+/**
+ * Where the store's build asks for its updates, and the root certificate it
+ * holds them to (ADR-087 §6). The address is in every installed production
+ * app, so it never changes without a new store build.
+ */
+const PRODUCTION_UPDATES = "https://updates.kumpa.fi/manifest";
+const UPDATES_ROOT = "./updates-root.crt";
+
+/**
+ * Production's updates are signed and ours; staging's and development's are
+ * Expo's, as app.json has them. Two things switch the settings on, both
+ * needed: the root in the repository, and UPDATES_URL, which only EAS's
+ * environment `production` has, and which its builds and the export of their
+ * update both read, so the two have one runtime version. A build of the
+ * profile `production` that the variable did not reach stops here: it would
+ * be a store build that takes anybody's unsigned update from Expo.
+ */
+function signedUpdates(config: Partial<ExpoConfig>): Partial<ExpoConfig> {
+  const root = join(__dirname, UPDATES_ROOT);
+  if (!existsSync(root)) return {};
+  const url = process.env.UPDATES_URL;
+  if (process.env.EAS_BUILD_PROFILE === "production" && url !== PRODUCTION_UPDATES) {
+    throw new Error(
+      `UPDATES_URL is ${url ? `"${url}"` : "not set"}: a production build needs ${PRODUCTION_UPDATES} from EAS's environment production (ADR-087 §6)`,
+    );
+  }
+  if (!url) return {};
+  return {
+    updates: {
+      ...config.updates,
+      url,
+      codeSigningCertificate: UPDATES_ROOT,
+      codeSigningMetadata: { keyid: "signer", alg: "rsa-v1_5-sha256" },
+      // EAS names the channel only in builds that ask Expo; the app knows by
+      // it that it is the store's (src/lib/environment.ts).
+      requestHeaders: { "expo-channel-name": "production" },
+    },
+    plugins: [
+      ...(config.plugins ?? []),
+      // The fingerprint has the path of the root and not what is in it. An app
+      // with another root takes other updates, so its hash goes in as well.
+      [
+        "./plugins/withSignerCertificate.js",
+        { root: createHash("sha256").update(readFileSync(root)).digest("hex") },
+      ],
+    ],
+  };
+}
+
 export default ({ config }: ConfigContext): ExpoConfig => {
   const strings = nativeStrings();
   return {
     ...(config as ExpoConfig),
+    ...signedUpdates(config),
     ios: { ...config.ios, infoPlist: { ...config.ios?.infoPlist, ...strings.en?.ios } },
     locales: Object.fromEntries(
       Object.entries(strings).map(([locale, platforms]) => [locale, { ios: platforms.ios ?? {} }]),
