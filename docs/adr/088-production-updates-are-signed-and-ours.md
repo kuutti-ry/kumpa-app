@@ -1,6 +1,6 @@
 # ADR-088: Production's app updates are signed, and served from our own storage
 
-- Status: proposed (#906, built as written here on the maintainer's word of 2026-12-30 in chat, and tried on an iPhone simulator and an Android emulator; none of it is switched on before the root certificate is in the repository, §6; what waits on the maintainer is under Open, and accepting it is the maintainer's)
+- Status: accepted 2026-12-30 (#906, the maintainer's word "Accept ADR-088" in chat, asked with `updates.kumpa.fi` as the permanent address; built as written here, and tried on an iPhone simulator and an Android emulator; none of it is switched on before the root certificate is in the repository, §6; what waits on the maintainer is under Open)
 - Date: 2026-12-29
 - Follows: TD-2 (EAS as the update channel, departed from here for production's updates alone), TD-4 (one vendor, one account), ADR-004 (§4, whose signing this is), ADR-001 (OpenTofu, and CI's roles), ADR-005 (the photos' distribution, not shared), ADR-025 (a static bucket behind CloudFront, uploaded by a deploy), ADR-049 §7 (the deploy button), ADR-052 (Saiga never in a public file), ADR-081 (reviewer mode), CLAUDE.md (Decisions); issues #906, #905 and #25
 
@@ -108,10 +108,8 @@ Left out on purpose: an update that sends phones back to the JavaScript they wer
 
 ## Open, the maintainer's
 
-1. **Accepting this record.**
-2. **The address.** `updates.kumpa.fi` is the proposal. It can't change later without a new store build.
-3. **Where the root key is kept, and where its second copy is.** Losing the only copy costs a new store build.
-4. **When to switch it on.** Committing the root before the next production builds (#905, section 5) lets the same builds carry it. After them, it takes one more build for each store.
+1. **Where the root key is kept, and where its second copy is.** Losing the only copy costs a new store build.
+2. **When to switch it on.** Committing the root before the next production builds (#905, section 5) lets the same builds carry it. After them, it takes one more build for each store.
 
 ## Alternatives considered
 
@@ -127,3 +125,4 @@ Left out on purpose: an update that sends phones back to the JavaScript they wer
 
 - 2026-12-29: #906 opened with the costs and a proposed design. A reading of the library's code added the root and the signer. Drafted the same day, and the maintainer released ADR-004 §4's hold on the store release.
 - 2026-12-30: built, on the maintainer's word in chat ("just do 906"). What the building changed from the draft: the root certificate in the repository is the switch (§6), the signer's certificate travels with its key and is not in the repository (§2), the 60 days turn a deploy red after the update is out and stop none (§4), and the distribution may not read `history/` (§3). The trial above, the same day, took the phones' own caches out of the path (§3). A security review of the finished change took Expo's account out of the export, gave the artifact a folder of its own (§4), made a build with half of the switch stop (§6) and held a rollback to the name it was asked for (§7).
+- 2026-12-30, later: accepted by the maintainer in chat, the address with it. Once a store build carries it, it can't change without another.
