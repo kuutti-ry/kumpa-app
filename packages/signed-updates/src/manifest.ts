@@ -29,9 +29,9 @@ export type Manifest = {
 };
 
 /** What an update is called in the bucket and by the person who goes back to it. */
-export const UPDATE_NAME = /^\d{8}T\d{6}Z-\d+\.\d+\.\d+-[0-9a-f]{7}$/;
+const UPDATE_NAME = /^\d{8}T\d{6}Z-\d+\.\d+\.\d+-[0-9a-f]{7}$/;
 /** `runtimeVersion` follows the fingerprint: SHA-1 in hexadecimal. It names a file, so nothing else passes. */
-export const RUNTIME = /^[0-9a-f]{40}$/;
+const RUNTIME = /^[0-9a-f]{40}$/;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 /** SHA-256 in base64url, 43 characters and no padding. */
 const HASH = /^[A-Za-z0-9_-]{43}$/;
