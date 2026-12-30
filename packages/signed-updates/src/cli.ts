@@ -5,7 +5,7 @@ import { daysLeft, openSigner } from "./signature.ts";
 import { signAgain, signExport } from "./update.ts";
 
 /**
- * What the workflows run (ADR-087 §4 and §7), with Node alone:
+ * What the workflows run (ADR-088 §4 and §7), with Node alone:
  *
  *   node packages/signed-updates/src/main.ts sign  --from <export> --out <folder> --address <url> --root <crt>
  *   node packages/signed-updates/src/main.ts again --from <history/name> --out <folder> --address <url> --root <crt>

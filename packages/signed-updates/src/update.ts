@@ -22,7 +22,7 @@ import { MULTIPART_TYPE } from "./multipart.ts";
 import type { Signer } from "./signature.ts";
 
 /**
- * Writes an update as the files the bucket holds (ADR-087 §3), for
+ * Writes an update as the files the bucket holds (ADR-088 §3), for
  * .github/scripts/updates-upload.sh to put there:
  *
  *   assets/<hash>.<ext>                 pictures and typefaces, as they are
@@ -152,7 +152,7 @@ export function signExport(from: string, out: string, signing: Signing): Written
 }
 
 /**
- * A rollback (ADR-087 §7): the update whose signed files are in `from`, under a
+ * A rollback (ADR-088 §7): the update whose signed files are in `from`, under a
  * new id and a new time, since phones only move to a newer one. Its own
  * signature is checked first, so what somebody else put among the bucket's
  * history is never signed. Its files are in the bucket already.

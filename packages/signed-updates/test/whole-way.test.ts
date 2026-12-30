@@ -8,7 +8,7 @@ import type { Manifest } from "../src/manifest.ts";
 import { askForOut, askForUpdate, fetchFiles } from "../src/phone.ts";
 import { openSigner } from "../src/signature.ts";
 import { signAgain, signExport } from "../src/update.ts";
-import { BUCKET, type Edge, edgeFunction, serve, upload } from "./edge.ts";
+import { BUCKET, type Edge, edgeFunction, fetchEarlier, serve, upload } from "./edge.ts";
 import { app, RUNTIMES, writeExport } from "./export.ts";
 import { type Keys, realKeys, temporary } from "./keys.ts";
 
@@ -87,12 +87,12 @@ describe("an update that was published", () => {
     const headers = (path: string) =>
       JSON.parse(readFileSync(join(store, BUCKET, `${path}.headers`), "utf8"));
     expect(headers(`manifest/ios/${RUNTIMES.ios}`)).toEqual({
-      "cache-control": "public, max-age=60",
+      "cache-control": "public, max-age=0, s-maxage=60",
       "content-type": "multipart/mixed; boundary=kumpa-update",
     });
     const { launchAsset } = await manifestIn(join(dir, "out"));
     expect(headers(new URL(launchAsset.url).pathname)).toEqual({
-      "cache-control": "public, max-age=31536000, immutable",
+      "cache-control": "public, max-age=0, s-maxage=86400",
       "content-type": "application/javascript",
       "content-encoding": "gzip",
     });
@@ -107,7 +107,8 @@ describe("an update that was published", () => {
 
     // What updates-rollback.yml does: the bucket's history is the source.
     const again = join(dir, "again");
-    const history = join(store, BUCKET, "history", first.name);
+    const history = join(dir, "earlier");
+    fetchEarlier(first.name, history, store);
     const at = new Date(Date.now() + 1000);
     const { name } = signAgain(history, again, keys.root, signing(address, at));
     upload(again, store);
@@ -272,6 +273,33 @@ describe("the upload", () => {
     mkdirSync(join(dir, "out"));
     expect(() => upload(join(dir, "out"), store, "")).toThrow("UPDATES_BUCKET must be set");
   });
+});
+
+describe("the fetch of an earlier update", () => {
+  const said = (name: string) => {
+    try {
+      return fetchEarlier(name, join(dir, "earlier"), store);
+    } catch (error) {
+      return (error as { stdout: string }).stdout;
+    }
+  };
+
+  it("names the ones there are, when it is asked for one the bucket has not", () => {
+    const { name } = publish("http://127.0.0.1:1/manifest");
+    expect(said("20250101T000000Z-0.1.0-0000000").trim().split("\n")).toEqual([
+      "::error::the bucket has no update 20250101T000000Z-0.1.0-0000000; the newest it has:",
+      name,
+    ]);
+  });
+
+  it.each(["", "../manifest/ios", "20250101T000000Z-0.1.0-0000000/ios", "$(id)"])(
+    'refuses "%s", which names none, before it asks',
+    (name) => {
+      // No bucket yet, so the stand-in would fail another way.
+      expect(said(name)).toContain(name ? "::error::not an update's name" : "");
+      expect(() => fetchEarlier(name, join(dir, "earlier"), store)).toThrow();
+    },
+  );
 });
 
 describe("the command line", () => {

@@ -10,7 +10,8 @@
 # guard, are let through. Then what it says of the right to write the
 # registry and of the right to attest (#25): held by no job a pull request
 # can start, and by no job that installs or runs a dependency of the
-# checkout. Run by the workflows job of ci.yml.
+# checkout. Then what it says of the key that signs the app's updates
+# (ADR-088 §4). Run by the workflows job of ci.yml.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
@@ -172,8 +173,49 @@ holds "a script whose neighbour's neighbour installs, and that names itself" "$(
 holds "a script that names the installing one in a comment alone" allowed "$both" "$on_push" packages 'run: .github/scripts/harmless.sh'
 rm "$work/.github/scripts/copies.sh" "$work/.github/scripts/installs.sh" "$work/.github/scripts/calls.sh" "$work/.github/scripts/twice.sh" "$work/.github/scripts/harmless.sh"
 
+# signs <what> <file> <environment line> <step> <answer|allowed>: a job with
+# the key of the app's updates in one step, and one step more.
+signs() {
+  rm -rf "$work/.github/workflows"
+  mkdir -p "$work/.github/workflows"
+  local code=0 out want="1 $5"
+  [ "$5" = allowed ] && want="0 workflow invariants hold across 1 workflows"
+  cat >"$work/.github/workflows/$2" <<YAML
+name: stand-in
+on: push
+permissions:
+  contents: read
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    $3
+    steps:
+      - run: node packages/signed-updates/src/main.ts sign --from export
+        env:
+          UPDATES_SIGNER: \${{ secrets.UPDATES_SIGNER }}
+      - $4
+YAML
+  out=$(python3 "$work/.github/scripts/check-workflow-permissions.py" 2>&1) || code=$?
+  if [ "$code $out" = "$want" ]; then
+    echo "ok - the updates' key: $1"
+  else
+    echo "not ok - the updates' key: $1"
+    printf '  want: %s\n  got:  %s\n' "$want" "$code $out"
+    failed=$((failed + 1))
+  fi
+}
+beside() { echo "deploy.yml/a: holds the key of the app's updates and runs $1; beside it only packages/signed-updates runs"; }
+prod="environment: prod"
+signs "beside the package that signs, and nothing else" deploy.yml "$prod" 'run: node packages/signed-updates/src/main.ts days' allowed
+signs "in the rollback too" updates-rollback.yml "$prod" 'run: ls' allowed
+signs "in no other workflow" build.yml "$prod" 'run: ls' "build.yml/a: the key of the app's updates belongs only in deploy.yml and updates-rollback.yml"
+signs "never outside an environment" deploy.yml "timeout-minutes: 5" 'run: ls' "deploy.yml/a: holds the key of the app's updates outside an environment"
+signs "never beside an install" deploy.yml "$prod" 'run: corepack enable && pnpm install' "$(beside "corepack, pnpm")"
+signs "nor beside another script of Node's" deploy.yml "$prod" 'run: node scripts/places.ts' "$(beside node)"
+signs "nor beside an action of this repository, whose steps are not read" deploy.yml "$prod" 'uses: ./.github/actions/pnpm' "$(beside ./.github/actions/pnpm)"
+
 if [ "$failed" -gt 0 ]; then
   echo "$failed failed"
   exit 1
 fi
-echo "what the workflow invariants say of Saiga and of the registry holds"
+echo "what the workflow invariants say of Saiga, of the registry and of the updates' key holds"

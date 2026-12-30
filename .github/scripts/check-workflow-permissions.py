@@ -16,6 +16,10 @@
   setup-node, and no action of this repository's own, whose steps are not
   read here. It reads commands by their names and is no sandbox: what the
   job that pushes runs is pinned line by line in reuse-main-image.test.sh;
+- the key that signs production's app updates (UPDATES_SIGNER, ADR-088 §4)
+  in deploy.yml and updates-rollback.yml alone, in a job of the environment
+  that installs nothing and runs no Node but packages/signed-updates, which
+  has no dependency: what runs beside the key could sign an update of its own;
 - actions: write in no job: its one use, cancelling the preview runs that
   waited for a reviewer, went with the previews (ADR-070), and the scope
   also re-runs and deletes runs, starts and disables workflows, approves the
@@ -84,6 +88,8 @@ def conjuncts(condition: object) -> list[str]:
 # What installs or runs a dependency of the checkout, as a word of a command,
 # whatever path stands before it.
 INSTALLS = re.compile(r"(?<![\w.-])(pnpm|npm|npx|yarn|corepack|node)(?![\w./-])")
+# The one thing Node runs beside the key that signs app updates (ADR-088 §4).
+SIGNS = "node packages/signed-updates/src/main.ts "
 SCRIPTS = ROOT.parent / "scripts"
 SCRIPT = re.compile(r"\.github/scripts/([\w.-]+)")
 
@@ -168,6 +174,15 @@ for path in WORKFLOWS:
                 uses = str(step.get("uses", ""))
                 if uses.startswith("./") or uses.startswith("actions/setup-node@"):
                     problems.append(f"{name}/{job_id}: holds {held} and uses {uses.split('@')[0]}; {INSTALLS_NOTHING}")
+        if "UPDATES_SIGNER" in yaml.safe_dump(job):
+            if name not in ("deploy.yml", "updates-rollback.yml"):
+                problems.append(f"{name}/{job_id}: the key of the app's updates belongs only in deploy.yml and updates-rollback.yml")
+            if not job.get("environment"):
+                problems.append(f"{name}/{job_id}: holds the key of the app's updates outside an environment")
+            ran = sorted(set(INSTALLS.findall(commands(text).replace(SIGNS, ""))))
+            ran += [str(step["uses"]) for step in job.get("steps", []) or [] if str(step.get("uses", "")).startswith("./")]
+            if ran:
+                problems.append(f"{name}/{job_id}: holds the key of the app's updates and runs {', '.join(ran)}; beside it only packages/signed-updates runs")
         # Two actions use the job's OIDC token themselves (#16): Scorecard to
         # publish its result, attest-build-provenance to sign the attestation.
         attests = name == "build.yml" and any(

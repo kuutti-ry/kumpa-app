@@ -10,7 +10,7 @@ Staging holds no real person (ADR-018 §1), and production has nobody until the 
 
 | level | what it is | examples | how fast |
 |---|---|---|---|
-| S1 | Personal data of real people exposed or likely exposed; somebody else holds a key, a token or an account of ours; something we did not publish reaches installed apps | a copy of the production database outside AWS; the hetu HMAC key out of SSM; `EXPO_TOKEN` exposed, from any environment, since it can publish to `production` (ADR-004); a GitHub owner account taken over (a `v*` tag deploys production); the AWS account in other hands | Start at once, whatever else waits. The GDPR clock may be running (below). Call the second person and tell the chair. |
+| S1 | Personal data of real people exposed or likely exposed; somebody else holds a key, a token or an account of ours; something we did not publish reaches installed apps | a copy of the production database outside AWS; the hetu HMAC key out of SSM; `EXPO_TOKEN` exposed, from any environment, since it can publish to `production` (ADR-004) and start store builds; the key of the app's updates (ADR-088); a GitHub owner account taken over (a `v*` tag deploys production); the AWS account in other hands | Start at once, whatever else waits. The GDPR clock may be running (below). Call the second person and tell the chair. |
 | S2 | Production down or broken for people, no data at risk; staging down when a demo is due | `kuutti-prod-api-unreachable`; sign-in failing for everybody; a bad update on the `production` channel that breaks the app | The same day. |
 | S3 | Staging broken, nobody's data at risk | `kuutti-staging-api-unreachable` with no demo due; one `api-5xx` burst; a budget mail | The next working session. |
 
@@ -93,7 +93,22 @@ Or stop and start the `api` application in Dokploy. A deploy brings it back, so 
 
 ### The update path
 
-A JavaScript update reaches installed apps without a store review, and updates are not code-signed (ADR-004). If a bad or foreign update is on a channel, first ask whether `EXPO_TOKEN` may be out: an update nobody merged, a run nobody started, a token seen somewhere. Every copy of the token can publish to any channel and re-point any channel (ADR-004 §2). `EAS_ENABLED` gates only `deploy.yml` and `eas-build.yml`; any copy outside GitHub still works.
+A JavaScript update reaches installed apps without a store review. There are two paths, and which one a phone is on depends on its build.
+
+**Production's builds that carry our root** (ADR-088; none before `apps/mobile/updates-root.crt` is in the repository) take updates from `updates.kumpa.fi`, signed by our key. To take a bad one back:
+
+1. Start [`updates-rollback.yml`](../../.github/workflows/updates-rollback.yml) from `main` with the name of the last good update, and approve it in `prod`. The name is in the summary of the deploy that published it; given a name the bucket does not have, the run lists the newest it does. The run is green once a phone on each platform would be given it. Phones take it at their next start and show it at the one after.
+
+   ```sh
+   gh workflow run updates-rollback.yml -f update=<name>
+   ```
+
+2. Compare the runtime versions the run prints with those of the bad update. An update reaches only the native builds it was made for. If they differ, no earlier update fits the new build, and the way back is a fix on `main` and a deploy.
+3. `gh variable set EAS_ENABLED --body false` keeps the next deploy from publishing the bad code again. Set it back to `true` with the fix.
+
+If the update is not one of ours, or the signer may be out (S1): roll back first, since it is what the phones hear next. Then a new signer (`rotation.md`, section 21), and read who wrote to the bucket: CloudTrail does not log single objects, so compare `aws s3api list-objects-v2` of `manifest/` and `history/` with the deploys' runs, and ask whether the role `kuutti-ci-apply` or an administrator's login was used by somebody else.
+
+**Staging, and production's builds without the root,** take them from Expo, where updates are not code-signed (ADR-004). If a bad or foreign update is on a channel, first ask whether `EXPO_TOKEN` may be out: an update nobody merged, a run nobody started, a token seen somewhere. Every copy of the token can publish to any channel and re-point any channel (ADR-004 §2). `EAS_ENABLED` gates only `deploy.yml` and `eas-build.yml`; any copy outside GitHub still works.
 
 If the token may be out (`rotation.md`, section 10):
 
@@ -119,6 +134,8 @@ Every rotation is in `rotation.md`. What an exposure means:
 | `/kuutti/<env>/cloudfront-signing-key` | Anyone holding it can sign photo URLs. Rotate: a second public key, the switch, the removal (`rotation.md`, section 7). |
 | `/kuutti/<env>/db-app-password` | The database admits port 5432 from the box's security group only (`infra/modules/network`), so the password alone opens nothing from outside. Rotate (`rotation.md`, section 1). |
 | `EXPO_TOKEN` | S1 from any environment: it can publish to `production` (ADR-004). Revoke it first: The update path, above, and `rotation.md`, section 10. Through EAS it also reaches Google Play, the Play key and the upload key (ADR-057 §3), and App Store Connect with the App Store Connect key and the Apple team's distribution certificate (ADR-063 §3), which section 10 replaces too. |
+| `UPDATES_SIGNER`, the key of production's app updates | S1. Alone it changes nothing on a phone: an update has to be in our bucket too. With that, it runs any code in production's app. Phones accept it until it expires, whatever we do. A new signer, then the bucket: The update path, above, and `rotation.md`, section 21. |
+| the root key of the app's updates | S1. It issues signers, so it is the row above without an end. Nothing but new builds in both stores ends it (`rotation.md`, section 21). |
 | `DOKPLOY_TOKEN` | The `staging` and `prod` copies deploy the API. Rotate (`rotation.md`, section 9). |
 | `SENTRY_AUTH_TOKEN` | Uploads source maps (`project:releases`, `org:read`). Rotate (`rotation.md`, section 11). |
 | `FONTS_TOKEN` | Reads `kumpa-app-fonts` alone: Saiga's files, which are licensed to Kuutti only. Revoke it (`rotation.md`, section 13); whether Spoke is told is the maintainer's call (ADR-052). |

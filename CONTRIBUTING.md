@@ -80,7 +80,7 @@ git tag -a v0.1.0 -m "v0.1.0"
 git push origin v0.1.0
 ```
 
-The tag retags the image `main` already built for that commit, so production runs the bytes staging ran; applies the production infrastructure and deploys behind the `prod` environment's approval, then publishes the EAS Update to the `production` channel; starts the production builds on EAS, whose links are on the project's builds page (https://expo.dev/accounts/kuutti/projects/kuutti/builds); and drafts the release notes from the commits since the previous tag. Hotfix: branch from the last tag, pull request, tag, merge back (TD-2).
+The tag retags the image `main` already built for that commit, so production runs the bytes staging ran; applies the production infrastructure and deploys behind the `prod` environment's approval, then publishes the app's update, to EAS's `production` channel or, once the root certificate is in the repository, signed to our own bucket (ADR-088); starts the production builds on EAS, whose links are on the project's builds page (https://expo.dev/accounts/kuutti/projects/kuutti/builds); and drafts the release notes from the commits since the previous tag. Hotfix: branch from the last tag, pull request, tag, merge back (TD-2).
 
 ## Issues
 

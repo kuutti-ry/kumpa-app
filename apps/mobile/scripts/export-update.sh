@@ -2,7 +2,7 @@
 # Exports the app's JavaScript for both phones, as `eas update` does, and
 # beside it what signing has to know and cannot work out without the app's
 # dependencies: the public configuration, which the update carries, and each
-# platform's runtime version (ADR-087 §4). deploy.yml runs it for production,
+# platform's runtime version (ADR-088 §4). deploy.yml runs it for production,
 # inside EAS's environment of that name; the trial runs it by hand.
 #
 #   apps/mobile/scripts/export-update.sh <folder>

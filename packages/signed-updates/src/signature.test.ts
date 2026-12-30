@@ -86,7 +86,7 @@ describe("a signature", () => {
     const update = signed(ours);
     expect(() => verifySignature(update, later(395))).not.toThrow();
     expect(() => verifySignature(update, later(397))).toThrow("the signer is valid from");
-    expect(() => verifySignature(update, later(-2))).toThrow("the root is valid until");
+    expect(() => verifySignature(update, later(-2))).toThrow("the root is valid from");
   });
 });
 

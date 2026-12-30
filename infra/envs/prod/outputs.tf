@@ -60,12 +60,12 @@ output "admin_distribution_id" {
 }
 
 output "updates_url" {
-  description = "GitHub environment variable UPDATES_URL, in the environment prod, and UPDATES_URL in EAS's environment production: where the store's app asks for updates (#906, ADR-087 §6)."
+  description = "GitHub environment variable UPDATES_URL, in the environment prod, and UPDATES_URL in EAS's environment production: where the store's app asks for updates (#906, ADR-088 §6)."
   value       = module.updates.url
 }
 
 output "updates_bucket" {
-  description = "GitHub environment variable UPDATES_BUCKET, in the environment prod: where the deploy puts them (ADR-087 §4)."
+  description = "GitHub environment variable UPDATES_BUCKET, in the environment prod: where the deploy puts them (ADR-088 §4)."
   value       = module.updates.bucket
 }
 

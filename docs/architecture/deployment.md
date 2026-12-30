@@ -11,7 +11,7 @@ infra/scripts/db-app-role.sh
 .github/workflows/demo-reset.yml
 -->
 
-This view shows where Kuutti runs on a developer's machine, on staging, in production and on the website. Part 5 shows production after the server handover (#741). Contributors and reviewers can compare the deployed services with `infra/`, the workflows and the compose file on `main`. Dashed outlines mark planned changes and name their issues. Staging runs Dokploy. Part 7 shows how production replaces its API server. The view draws ADR-001, ADR-005, ADR-008, ADR-014, ADR-018, ADR-025, ADR-043, ADR-046, ADR-048, ADR-049, ADR-054, ADR-066, ADR-067, ADR-070, ADR-072, ADR-078, ADR-079 and ADR-084.
+This view shows where Kuutti runs on a developer's machine, on staging, in production and on the website. Part 5 shows production after the server handover (#741). Contributors and reviewers can compare the deployed services with `infra/`, the workflows and the compose file on `main`. Dashed outlines mark planned changes and name their issues. Staging runs Dokploy. Part 7 shows how production replaces its API server. The view draws ADR-001, ADR-005, ADR-008, ADR-014, ADR-018, ADR-025, ADR-043, ADR-046, ADR-048, ADR-049, ADR-054, ADR-066, ADR-067, ADR-070, ADR-072, ADR-078, ADR-079, ADR-084 and ADR-088.
 
 ## Part 1: a developer's machine
 
@@ -225,7 +225,7 @@ A pull request deploys nothing before it merges (ADR-070, #705): no copy of the 
 ```mermaid
 flowchart TB
   accTitle: Deployment, part 5: production
-  accDescr: api.kumpa.fi is an alias of the API's CloudFront distribution, which serves signed photos from a private bucket and reaches Caddy on the production server by its origin name. Caddy serves the API. The old Dokploy server and its records are gone. The API uses Telia's production client and returns staff to admin.kumpa.fi. CloudFront serves the panel. RDS has a primary in eu-central-1a and a standby in eu-central-1b.
+  accDescr: api.kumpa.fi is an alias of the API's CloudFront distribution, which serves signed photos from a private bucket and reaches Caddy on the production server by its origin name. Caddy serves the API. The old Dokploy server and its records are gone. The API uses Telia's production client and returns staff to admin.kumpa.fi. CloudFront serves the panel. RDS has a primary in eu-central-1a and a standby in eu-central-1b. Planned: a distribution and a bucket of their own for the app's signed updates, on updates.kumpa.fi.
   subgraph prodenv["Production after the handover (ADR-079)"]
     n49["Route 53: api.kumpa.fi is the distribution's, origin.api.kumpa.fi is the Elastic IP"]
     n50["VPC with two public and two private subnets, no NAT, 443 from CloudFront alone, 80 open to anyone"]
@@ -237,6 +237,7 @@ flowchart TB
     n56["The admin panel: S3 kuutti-admin-prod, CloudFront on admin.kumpa.fi"]
     n70["Key value store kuutti-prod-origin-proof populated on 2026-12-24"]
     n55["The API's distribution with its web ACL, and the private photo bucket kuutti-media-prod (#25)"]
+    n81["The app's signed updates: S3 kuutti-updates-prod, CloudFront on updates.kumpa.fi (#906)"]:::planned
   end
   n49 -->|"The API's name"| n55
   n49 -->|"origin names"| n51
@@ -249,6 +250,7 @@ flowchart TB
   n70 -->|"read at the edge"| n55
   n55 -->|"443, with the origin proof"| n51
   n51 -->|"writes and removes photos"| n55
+  classDef planned stroke-dasharray: 5 5
 ```
 
 ### Steps
@@ -263,6 +265,7 @@ flowchart TB
 56. CloudFront serves the panel from `kuutti-admin-prod-<account>` on `admin.kumpa.fi` (ADR-025), with A and AAAA aliases and an ACM certificate in us-east-1. The build calls `https://api.kumpa.fi`, the only origin its CSP allows for connections. The API answers preflight requests from the panel's origin (step 53). The deploy button ran `admin-deploy.yml` after approval in `prod` on 2026-12-25 ([Delivery](delivery.md), part 6). Saiga's faces are in `fonts/`, uploaded by hand (ADR-052).
 73. On 2026-12-25 AWS completed the conversion to Multi-AZ. It reported the secondary in `eu-central-1b` and no pending settings. [Time recovery](../runbooks/incident.md#recovery-trials-for-741) through the same endpoint during the approved failover trial.
 70. The maintainer [set the origin proof](https://github.com/kuutti-ry/kumpa-app/issues/25#issuecomment-8039064076) in both `kuutti-prod-origin-proof` and the SSM parameter `origin-secret` on 2026-12-24 (ADR-066). The distribution sends it on every request to the API, which read its own copy at boot: `/health` reports `originProof` as `valid` and `trustedProxy` as `cloudfront`.
+81. Planned, in code and not applied (#906, ADR-088): the private bucket `kuutti-updates-prod-<account>`, versioned, and a distribution of its own on `updates.kumpa.fi`, with its certificate and records. It serves the app's signed updates to production's phones and nothing else, so an update can still go out while the API is down. A CloudFront Function answers `/manifest` with the file for the phone's platform and runtime version. The distribution may not read `history/`, where the earlier updates are kept for a rollback. Its alarm `kuutti-prod-updates-errors` lives in us-east-1. Staging has none of it: its phones take Expo's updates.
 
 The `infra-prod.yml` workflow applies the full production plan from a `v*` tag after approval in `prod` (ADR-049). Protected runs from `main` can apply individual API steps, the two mail feedback alarms or the Dokploy DNS cleanup ([Delivery](delivery.md), steps 34 and 62). The [mail alarm apply](https://github.com/kuutti-ry/kumpa-app/actions/runs/51913332819/job/160503441994) completed the [sender rollout](https://github.com/kuutti-ry/kumpa-app/issues/196#issuecomment-8087308626) without changing DNS.
 
@@ -338,7 +341,7 @@ flowchart TB
 ## Where it lives
 
 - Local: [docker-compose.yml](../../docker-compose.yml), [scripts/dev-env.ts](../../scripts/dev-env.ts), [services/mock-idp](../../services/mock-idp), [apps/admin/src/lib/api.ts](../../apps/admin/src/lib/api.ts)
-- Staging and production: [infra/envs/staging](../../infra/envs/staging) and [infra/envs/prod](../../infra/envs/prod) (`main.tf`, `dns.tf`, `variables.tf`); the modules [network](../../infra/modules/network), [compute](../../infra/modules/compute) (with its first-boot script and the vendored Dokploy installer), [data](../../infra/modules/data), [media](../../infra/modules/media), [admin](../../infra/modules/admin), [observability](../../infra/modules/observability); [infra/bootstrap](../../infra/bootstrap) (the state bucket, the zones, the SES identities, the CI roles); [infra/scripts/dokploy-setup.sh](../../infra/scripts/dokploy-setup.sh), [db-app-role.sh](../../infra/scripts/db-app-role.sh)
+- Staging and production: [infra/envs/staging](../../infra/envs/staging) and [infra/envs/prod](../../infra/envs/prod) (`main.tf`, `dns.tf`, `variables.tf`); the modules [network](../../infra/modules/network), [compute](../../infra/modules/compute) (with its first-boot script and the vendored Dokploy installer), [data](../../infra/modules/data), [media](../../infra/modules/media), [admin](../../infra/modules/admin), [updates](../../infra/modules/updates), [observability](../../infra/modules/observability); [infra/bootstrap](../../infra/bootstrap) (the state bucket, the zones, the SES identities, the CI roles); [infra/scripts/dokploy-setup.sh](../../infra/scripts/dokploy-setup.sh), [db-app-role.sh](../../infra/scripts/db-app-role.sh)
 - The demo's reset: [.github/workflows/demo-reset.yml](../../.github/workflows/demo-reset.yml), the document in [compute](../../infra/modules/compute) and its right in [bootstrap](../../infra/bootstrap) (ADR-018 §8)
 - The manual: [infra/README.md](../../infra/README.md) (Environments, Media, Mail, Admin panel, Observability, Backups and rebuilding the box, Secrets, The website), [docs/runbooks/incident.md](../runbooks/incident.md)
 - ADRs: [ADR-001](../adr/001-infrastructure-as-code.md) (OpenTofu; Dokploy's configuration as the manual island), [ADR-005](../adr/005-media-pipeline-and-delivery.md) (the distribution, §7 the ingress switch), [ADR-008](../adr/008-exposure-budget-and-client-address.md) §5 (the trusted proxy), [ADR-014](../adr/014-demo-mode.md) (the mock bank), [ADR-018](../adr/018-staging-is-the-demo.md) (staging holds no real person; §8 the reset from a workflow), [ADR-020](../adr/020-end-to-end-flows-with-maestro.md) (the flows on the local environment), [ADR-025](../adr/025-admin-host.md) (the panel's host), [ADR-043](../adr/043-email-confirmation.md) §5 and §6 (SES and staging's testers), [ADR-046](../adr/046-box-headroom.md) (swap and the memory alarm), [ADR-048](../adr/048-dokploy-owner-first.md) (nothing public before Dokploy's owner), [ADR-049](../adr/049-production-before-the-first-release.md) (production before the first release), [ADR-054](../adr/054-backup-write-only.md) (the box writes its backup and never reads it), [ADR-066](../adr/066-the-box-knows-kuuttis-distribution.md) (the proof of Kuutti's distribution), [ADR-067](../adr/067-the-edge-refuses-an-address-that-floods.md) (the edge's rate rule), [ADR-070](../adr/070-no-pull-request-previews.md) (no pull-request previews), [ADR-072](../adr/072-two-names-then-kumpa-alone.md) (two names, then `kumpa.fi` alone), [ADR-084](../adr/084-mail-suppression-and-inactivity.md) (mail suppression and the opt-in reminder)

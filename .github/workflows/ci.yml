@@ -71,6 +71,10 @@ jobs:
       # for aws: each environment's names and callbacks, the kids, the refusals.
       - name: telia-keys writes what Telia is sent and refuses what it should
         run: infra/scripts/telia-keys.sh --self-test
+      # The two keys of production's app updates over throwaway folders and a
+      # stand-in for gh (ADR-088): what is made, what is put where, the refusals.
+      - name: updates-keys makes a root and a signer and refuses what it should
+        run: infra/scripts/updates-keys.sh --self-test
       # The AWS sign-in over a throwaway config and a stand-in for aws: it signs in
       # when any level is refused, though another still answers (#192).
       - name: aws-login signs in when any level has expired

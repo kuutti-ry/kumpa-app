@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Makes the two keys of production's app updates (ADR-087 §2) on the offline
+# Makes the two keys of production's app updates (ADR-088 §2) on the offline
 # medium: the root, whose certificate is built into the app and whose private
 # key only ever issues signers, and the signer, which CI signs updates with.
 # Nothing secret is printed or passed on a command line.
@@ -47,7 +47,7 @@ if [ "${1:-}" = "--self-test" ]; then
   root="$tmp/medium/kuutti-updates-root"
   [ "$(mode "$root.pem")" = 600 ] || fail "the root's key has mode $(mode "$root.pem")"
   ! grep -q PRIVATE "$root.crt" || fail "the root's certificate file holds its key"
-  # What both phones ask of a root and of a signer (ADR-087, Context).
+  # What both phones ask of a root and of a signer (ADR-088, Context).
   for want in "CA:TRUE, pathlen:0" "Certificate Sign" "Public-Key: (4096 bit)" "sha256WithRSAEncryption"; do
     grep -qF "$want" <<<"$(says "$root.crt")" || fail "the root is not $want"
   done
@@ -135,7 +135,7 @@ key() { openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out "$1" 2
 
 if [ "$what" = root ]; then
   if [ -e "$root.pem" ] || [ -e "$root.crt" ]; then
-    echo "$root exists: another root is another store build for everybody (ADR-087 §2)" >&2
+    echo "$root exists: another root is another store build for everybody (ADR-088 §2)" >&2
     exit 3
   fi
   key "$work/root.pem"

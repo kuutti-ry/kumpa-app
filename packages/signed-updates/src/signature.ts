@@ -1,7 +1,7 @@
 import { createPrivateKey, sign, verify, X509Certificate } from "node:crypto";
 
 /**
- * The two certificates of ADR-087 §2 and the one signature `expo-updates`
+ * The two certificates of ADR-088 §2 and the one signature `expo-updates`
  * knows, RSA with SHA-256. The app holds the root; the signer's certificate
  * travels with each update. What is refused here is what a phone refuses.
  */
@@ -35,7 +35,9 @@ function trusted(root: string, signer: string, now: Date): X509Certificate {
     throw new Error("the signer is not a code-signing certificate");
   }
   if (leaf.publicKey.asymmetricKeyType !== "rsa") throw new Error("the signer's key is not RSA");
-  if (!within(top, now)) throw new Error(`the root is valid until ${top.validTo}`);
+  if (!within(top, now)) {
+    throw new Error(`the root is valid from ${top.validFrom} to ${top.validTo}`);
+  }
   if (!within(leaf, now)) {
     throw new Error(`the signer is valid from ${leaf.validFrom} to ${leaf.validTo}`);
   }

@@ -48,7 +48,7 @@ function commit(): string {
 
 /**
  * Where the store's build asks for its updates, and the root certificate it
- * holds them to (ADR-087 §6). The address is in every installed production
+ * holds them to (ADR-088 §6). The address is in every installed production
  * app, so it never changes without a new store build.
  */
 const PRODUCTION_UPDATES = "https://updates.kumpa.fi/manifest";
@@ -69,7 +69,7 @@ function signedUpdates(config: Partial<ExpoConfig>): Partial<ExpoConfig> {
   const url = process.env.UPDATES_URL;
   if (process.env.EAS_BUILD_PROFILE === "production" && url !== PRODUCTION_UPDATES) {
     throw new Error(
-      `UPDATES_URL is ${url ? `"${url}"` : "not set"}: a production build needs ${PRODUCTION_UPDATES} from EAS's environment production (ADR-087 §6)`,
+      `UPDATES_URL is ${url ? `"${url}"` : "not set"}: a production build needs ${PRODUCTION_UPDATES} from EAS's environment production (ADR-088 §6)`,
     );
   }
   if (!url) return {};

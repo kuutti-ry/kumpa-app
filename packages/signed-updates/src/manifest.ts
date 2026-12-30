@@ -74,7 +74,7 @@ export function checked(value: unknown, address: string): Manifest {
   }
   must(UPDATE_NAME.test(String(at(value, "metadata", "update"))), "has no name");
   // The app reads its version, its commit and the project id of its push token
-  // from here: without them pushes would stop at the first update (ADR-087 §5).
+  // from here: without them pushes would stop at the first update (ADR-088 §5).
   const app = at(value, "extra", "expoClient");
   const project = at(value, "extra", "eas", "projectId");
   must(isText(project) && project === at(app, "extra", "eas", "projectId"), "has no project id");

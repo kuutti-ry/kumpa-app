@@ -15,7 +15,7 @@ const { join } = require("node:path");
 const { promisify } = require("node:util");
 
 // Production's app takes signed updates from our own address, and every other
-// build takes Expo's as before (ADR-087 §6). The root in the repository is one
+// build takes Expo's as before (ADR-088 §6). The root in the repository is one
 // half of the switch, so the tests build a project of their own around a root
 // of theirs: this app's files by links, and the certificate beside them. Each
 // build is a process of its own: Jest's process.env is a copy, which the

@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Production's app updates, signed by us and served as files (ADR-087): builds and signs an update from Expo's export, publishes an earlier one again, and asks for one as a phone does. Node's own modules only: the job that holds the signing key installs nothing.",
+  "description": "Production's app updates, signed by us and served as files (ADR-088): builds and signs an update from Expo's export, publishes an earlier one again, and asks for one as a phone does. Node's own modules only: the job that holds the signing key installs nothing.",
   "engines": {
     "node": ">=22.18"
   },

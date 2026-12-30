@@ -1,5 +1,5 @@
 // Where a phone asks for an update, https://updates.<domain>/manifest, is one
-// address for every build (ADR-087 §3). What the phone is and which native
+// address for every build (ADR-088 §3). What the phone is and which native
 // build it has are in two headers; this function names the file for them, so
 // the bucket needs no service in front of it. The two values become a path, so
 // only the two platforms and a fingerprint pass. The path is rewritten before

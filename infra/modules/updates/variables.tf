@@ -4,12 +4,12 @@ variable "project" {
 }
 
 variable "environment" {
-  description = "Production alone: staging's and development's builds take Expo's updates (ADR-087 §1)."
+  description = "Production alone: staging's and development's builds take Expo's updates (ADR-088 §1)."
   type        = string
 
   validation {
     condition     = var.environment == "prod"
-    error_message = "only production serves its own updates (ADR-087 §1)."
+    error_message = "only production serves its own updates (ADR-088 §1)."
   }
 }
 
@@ -19,7 +19,7 @@ variable "zone_id" {
 }
 
 variable "updates_fqdn" {
-  description = "The name phones ask for updates, updates.<domain>. It is built into every production app (apps/mobile/app.config.ts), so it answers for as long as one is installed (ADR-087, Consequences)."
+  description = "The name phones ask for updates, updates.<domain>. It is built into every production app (apps/mobile/app.config.ts), so it answers for as long as one is installed (ADR-088, Consequences)."
   type        = string
 }
 

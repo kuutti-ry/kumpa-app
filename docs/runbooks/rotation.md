@@ -46,6 +46,7 @@ There is no rotation calendar. Rotate when a value may have been seen by someone
 | the Google Play service account's JSON key; Play's upload key, EAS's keystore of `fi.kumpa` | EAS's credentials of `fi.kumpa`, no other copy. Never GitHub | EAS Submit and EAS builds, for any holder of `EXPO_TOKEN`; the `staging` and `production` profiles' `--auto-submit` (ADR-057) | the maintainer (Google Cloud, expo.dev, Play Console) | 14 |
 | the App Store Connect API key of the association's Apple team; its APNs key | EAS's credentials of the team and of `fi.kumpa`, no other copy. Never GitHub | EAS Submit, for any holder of `EXPO_TOKEN`, through the `staging` and `production` profiles' `--auto-submit` (ADR-063); Expo's push service (ADR-055) | the maintainer, as the team's Account Holder (App Store Connect, the developer site, expo.dev) | 15 |
 | the FCM key: the JSON key of the service account `expo-push` of the Firebase project `kumpa-app` | EAS's credentials of `fi.kumpa`, no other copy. Never GitHub | Expo's push service, for Android phones (ADR-055) | the maintainer (Google Cloud, expo.dev) | 20 |
+| the keys of production's app updates: the root and the signer (ADR-088) | the root: the offline medium and its second copy, nowhere else. The signer: the secret `UPDATES_SIGNER` of the GitHub environment `prod`, and the medium | the root: `updates-keys.sh`. The signer: `deploy.yml`'s update job and `updates-rollback.yml` | the maintainer | 21 |
 
 ## 1. Database application password
 
@@ -235,7 +236,7 @@ The Dokploy admin password and its two-factor authentication are changed in the 
 
 ## 10. Expo robot token
 
-`EXPO_TOKEN` is the authority to publish updates to every channel, `production` included, because updates are not code-signed (ADR-004). It exists in the environments `staging` and `prod`, never at repository level (security checklist). Revoking the old token at Expo ends those copies too. The environments `preview` and `preview-cleanup` are deleted, which revoked nothing. The token made with `preview-cleanup` was revoked at Expo on 2026-11-18. Since 2026-12-26 (#192) each environment holds a token of its own, `github staging 2026-12-26` and `github prod 2026-12-26` by their notes on expo.dev, so one is replaced or revoked without the other. Both are the robot's, with its whole authority: either publishes to every channel. The one token both environments held until then was revoked that day. What `preview` held could no longer be read: if it was that token, every branch could read it until 2026-11-16, and its revocation ended such a copy (ADR-070, Open, 5).
+`EXPO_TOKEN` is the authority to publish updates to every channel, `production` included, because Expo's updates are not code-signed (ADR-004). Production builds that carry the root of section 21 do not listen to Expo's channels, so there it publishes to nobody (ADR-088). It exists in the environments `staging` and `prod`, never at repository level (security checklist). Revoking the old token at Expo ends those copies too. The environments `preview` and `preview-cleanup` are deleted, which revoked nothing. The token made with `preview-cleanup` was revoked at Expo on 2026-11-18. Since 2026-12-26 (#192) each environment holds a token of its own, `github staging 2026-12-26` and `github prod 2026-12-26` by their notes on expo.dev, so one is replaced or revoked without the other. Both are the robot's, with its whole authority: either publishes to every channel. The one token both environments held until then was revoked that day. What `preview` held could no longer be read: if it was that token, every branch could read it until 2026-11-16, and its revocation ended such a copy (ADR-070, Open, 5).
 
 **Steps.** On expo.dev, as the organisation's owner or Admin, create a new access token for the robot user `ci` (Developer role; `apps/mobile/README.md`, Setting up EAS), one for each environment you replace, its note naming the environment and the day. Then, each prompt with its own token:
 
@@ -271,8 +272,8 @@ Personal Sentry tokens made for settings work are revoked when the work is done 
 
 ## 12. GitHub: secrets, variables, AWS access
 
-- **Environment secrets** are the three above: `DOKPLOY_TOKEN`, `EXPO_TOKEN`, `SENTRY_AUTH_TOKEN`. `FONTS_TOKEN` is EAS's alone (13). The workflows read no other secret and none at repository or organisation level. Setting one needs admin rights on the repository (the organisation's owners).
-- **Variables** are not secrets: role ARNs, the state bucket, URLs, ids and switches (`AWS_REGION`, `TF_STATE_BUCKET`, `AWS_PLAN_ROLE_ARN`, `AWS_APPLY_ROLE_ARN` (the repository's is production's, the environment `staging` has its own, ADR-083), `AWS_PERMISSIONS_BOUNDARY_ARN`, `AWS_EXPORT_ROLE_ARN`, `ALERT_EMAIL`, `STAGING_ENABLED`, `EAS_ENABLED`, `EAS_PLATFORMS`, `EAS_BUILDS_ISSUE`, `DOKPLOY_URL`, `DOKPLOY_APPLICATION_ID`, `DOKPLOY_ENVIRONMENT_ID`, `API_URL`, `ADMIN_URL`, `ADMIN_BUCKET`, `ADMIN_DISTRIBUTION_ID`, `ADMIN_API_URL`). Nothing to rotate; a wrong one is set again with `gh variable set` from the commands in `infra/README.md`.
+- **Environment secrets** are the three above, `DOKPLOY_TOKEN`, `EXPO_TOKEN` and `SENTRY_AUTH_TOKEN`, and `prod`'s `UPDATES_SIGNER` (21). `FONTS_TOKEN` is EAS's alone (13). The workflows read no other secret and none at repository or organisation level. Setting one needs admin rights on the repository (the organisation's owners).
+- **Variables** are not secrets: role ARNs, the state bucket, URLs, ids and switches (`AWS_REGION`, `TF_STATE_BUCKET`, `AWS_PLAN_ROLE_ARN`, `AWS_APPLY_ROLE_ARN` (the repository's is production's, the environment `staging` has its own, ADR-083), `AWS_PERMISSIONS_BOUNDARY_ARN`, `AWS_EXPORT_ROLE_ARN`, `ALERT_EMAIL`, `STAGING_ENABLED`, `EAS_ENABLED`, `EAS_PLATFORMS`, `EAS_BUILDS_ISSUE`, `DOKPLOY_URL`, `DOKPLOY_APPLICATION_ID`, `DOKPLOY_ENVIRONMENT_ID`, `API_URL`, `ADMIN_URL`, `ADMIN_BUCKET`, `ADMIN_DISTRIBUTION_ID`, `ADMIN_API_URL`, `UPDATES_URL`, `UPDATES_BUCKET`). Nothing to rotate; a wrong one is set again with `gh variable set` from the commands in `infra/README.md`.
 - **AWS access from CI** is OIDC only: the roles trust this repository's numeric ids and an environment or branch, and no AWS key exists anywhere in GitHub (`infra/README.md`, After bootstrap). Nothing to rotate. `GITHUB_TOKEN` lives for one run.
 - **Owners' own tokens and second factors** follow `SECURITY.md`, Maintainer accounts.
 
@@ -451,6 +452,28 @@ aws logs tail /kuutti/<env>/api --since 15m | grep -E '"msg":"push( not sent)?"'
 **What breaks meanwhile:** between the old key's deletion and the new one's upload no push reaches an Android phone, and none is sent again (ADR-055, Open 4). Upload first, delete last.
 
 **If it leaked:** delete the key in Google Cloud first. With a phone's registration token, which Expo and Google hold and the project does not list, it sends that phone a notification that reads as Kumpa's. It reads nothing: the project holds no data and none of Firebase's other products.
+
+## 21. The keys of the app's updates (ADR-088)
+
+Production's app takes only updates signed by a **signer** that the **root** it was built with has issued. The root's private key is on the offline medium and its second copy, nowhere else. The signer, key and certificate in one, is the secret `UPDATES_SIGNER` of the GitHub environment `prod` and stays on the medium too.
+
+**Who:** the maintainer, with the medium at hand and `gh` signed in as an admin of the repository.
+
+**A new signer,** once a year. A production deploy's last step turns red when fewer than 60 days are left; the update itself is out by then. After the last day phones take no update until this is done, and go on running what they have.
+
+```sh
+infra/scripts/updates-keys.sh signer /Volumes/<offline-medium> --put
+```
+
+It issues a signer for 13 months, puts it in `prod` in the place of the old one, and leaves a copy on the medium. No pull request and no new build.
+
+**Check.** `gh secret list --env prod` shows the new date. The next production deploy is green to its last step, "Is the signer good for another sixty days?".
+
+**What breaks meanwhile:** nothing. Phones that already have an update keep it.
+
+**If the signer leaked:** issue a new one the same day, as above. The old one stays good for phones until its own last day, because the app never asks whether a certificate was revoked. So the bucket is what stands between the leak and the phones: read who wrote to it (`incident.md`, The update path), and publish the right update again if something foreign is there. If somebody holds both the signer and a way into the bucket, treat the root as leaked.
+
+**If the root leaked, or was lost:** make another on a new folder of the medium (`updates-keys.sh root`), issue a signer from it, and replace `apps/mobile/updates-root.crt` in a pull request. Every installed app keeps the old root until its person installs a new store build, so this means new builds in both stores. After a loss there is time until the running signer's last day. After a leak there is none.
 
 ## When someone with write access leaves
 

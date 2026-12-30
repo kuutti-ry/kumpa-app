@@ -146,7 +146,7 @@ module "observability" {
   edge_web_acl_metric_name = var.media_enabled ? module.media[0].edge_web_acl_metric_name : null
 }
 
-# Where the store's app gets its updates, signed by CI (#906, ADR-087).
+# Where the store's app gets its updates, signed by CI (#906, ADR-088).
 module "updates" {
   source = "../../modules/updates"
   providers = {

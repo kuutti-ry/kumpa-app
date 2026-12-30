@@ -1,4 +1,4 @@
-# Production's app updates (#906, ADR-087): a private bucket CI writes signed
+# Production's app updates (#906, ADR-088): a private bucket CI writes signed
 # updates into, and one CloudFront distribution of its own in front, at
 # updates.<domain>. Not the photos' distribution (ADR-005): these files are
 # public, and the photos' are behind signed links and a rate rule. Nothing
@@ -105,7 +105,7 @@ data "aws_cloudfront_cache_policy" "caching_optimized" {
 # object says, so a deploy and a rollback reach every phone within it.
 resource "aws_cloudfront_cache_policy" "manifest" {
   name        = "${local.name}-updates-manifest"
-  comment     = "The newest signed update, for a minute (ADR-087)"
+  comment     = "The newest signed update, for a minute (ADR-088)"
   min_ttl     = 0
   default_ttl = 60
   max_ttl     = 60
@@ -124,10 +124,10 @@ resource "aws_cloudfront_cache_policy" "manifest" {
 }
 
 # Without the protocol's version the phones refuse the answer, and S3 has no
-# way to say it (ADR-087 §3).
+# way to say it (ADR-088 §3).
 resource "aws_cloudfront_response_headers_policy" "updates" {
   name    = "${local.name}-updates"
-  comment = "What the Expo Updates protocol asks of an answer (ADR-087)"
+  comment = "What the Expo Updates protocol asks of an answer (ADR-088)"
 
   custom_headers_config {
     items {
@@ -161,7 +161,7 @@ resource "aws_cloudfront_response_headers_policy" "updates" {
 # rest of the way in packages/signed-updates.
 resource "aws_cloudfront_function" "manifest" {
   name    = "${local.name}-updates-manifest"
-  comment = "Finds the signed update for a platform and a runtime version (ADR-087)"
+  comment = "Finds the signed update for a platform and a runtime version (ADR-088)"
   runtime = "cloudfront-js-2.0"
   publish = true
   code    = file("${path.module}/manifest.js")
@@ -217,7 +217,7 @@ resource "aws_acm_certificate_validation" "updates" {
 resource "aws_cloudfront_distribution" "this" {
   enabled         = true
   is_ipv6_enabled = true
-  comment         = "${local.name}: the app's signed updates (ADR-087)"
+  comment         = "${local.name}: the app's signed updates (ADR-088)"
   http_version    = "http2and3"
   # Europe and North America, as the API's distribution (modules/media).
   price_class = "PriceClass_100"
@@ -327,7 +327,7 @@ resource "aws_cloudwatch_metric_alarm" "errors" {
   provider = aws.us_east_1
 
   alarm_name          = "${local.name}-updates-errors"
-  alarm_description   = "More than one in twenty requests for the app's updates failed for 15 minutes (#906, ADR-087). First steps: docs/runbooks/alerts.md."
+  alarm_description   = "More than one in twenty requests for the app's updates failed for 15 minutes (#906, ADR-088). First steps: docs/runbooks/alerts.md."
   namespace           = "AWS/CloudFront"
   metric_name         = "5xxErrorRate"
   dimensions          = { DistributionId = aws_cloudfront_distribution.this.id, Region = "Global" }

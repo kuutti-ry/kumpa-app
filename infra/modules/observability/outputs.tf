@@ -4,7 +4,7 @@ output "alerts_topic_arn" {
 }
 
 output "alerts_us_east_1_topic_arn" {
-  description = "The same mailbox from us-east-1, where CloudFront's and Route 53's metrics are: modules/updates' alarm mails through it (ADR-087)."
+  description = "The same mailbox from us-east-1, where CloudFront's and Route 53's metrics are: modules/updates' alarm mails through it (ADR-088)."
   value       = aws_sns_topic.alerts_us_east_1.arn
 }
 

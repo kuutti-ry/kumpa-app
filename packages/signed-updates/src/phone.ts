@@ -6,7 +6,7 @@ import { type Asset, type Manifest, open, type Platform } from "./manifest.ts";
 /**
  * Asks for an update as an installed app does, headers and all, and holds the
  * answer to what the app would: the signature, the certificate that came with
- * it, and the hash of every file. Run after each upload (ADR-087 §4).
+ * it, and the hash of every file. Run after each upload (ADR-088 §4).
  */
 const HEADERS = {
   accept: "multipart/mixed,application/expo+json,application/json",
