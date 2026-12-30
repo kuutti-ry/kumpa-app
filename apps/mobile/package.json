@@ -32,7 +32,7 @@
     "@expo/metro-runtime": "~57.0.19",
     "@formatjs/intl-displaynames": "8.0.4",
     "@formatjs/intl-locale": "5.5.1",
-    "@formatjs/intl-pluralrules": "6.3.16",
+    "@formatjs/intl-pluralrules": "8.0.0",
     "@kuutti/i18n": "workspace:*",
     "@kuutti/schema": "workspace:*",
     "@noble/hashes": "2.4.0",
