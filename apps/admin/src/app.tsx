@@ -183,7 +183,7 @@ const SCREENS: readonly Screen[] = [
     label: "admin.nav.staff",
     icon: UsersRound,
     group: "administration",
-    roles: ["admin"],
+    roles: ["moderator", "admin"],
     element: <StaffList />,
   },
 ];

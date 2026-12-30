@@ -150,6 +150,11 @@ const REGISTER: Record<string, Entry> = {
     stays: "body client_id conversation_id created_at id kind photo_id seq side",
     exported: ["conversations"],
   },
+  staff_nickname: {
+    erasure: "goes",
+    by: "eraseStaffNicknameOf",
+    exported: ["staffNickname"],
+  },
   moderator_roles: {
     erasure: "stays",
     why: "A member of staff's role, on the identity.",

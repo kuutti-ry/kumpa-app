@@ -45,12 +45,14 @@ import {
   deleteFeedbackOfAccount,
   deletePhotoCheckNotesOfAccount,
   deleteSanctionsOfAccount,
+  eraseStaffNicknameOf,
   listBlocksOfAccount,
   listFeedbackOfAccount,
   listPhotoCheckNotes,
   listReportsOfAccount,
   listSanctionsOfAccount,
   photosHeldByReports,
+  staffNicknameOf,
 } from "../safety/index.ts";
 import { currentConsent, exportConsents } from "./onboarding.ts";
 import { recordDeletion } from "./registration.ts";
@@ -214,6 +216,8 @@ export async function eraseAccount(deps: ErasureDeps, accountId: string): Promis
     // tombstone nulls the address and its confirmation. Not in the summary.
     await repo.deleteEmailRows(tx, accountId);
     const feedback = await deleteFeedbackOfAccount(tx, accountId);
+    // A member of staff's role stays on the identity; what they were called goes (#929). Not in the summary.
+    await eraseStaffNicknameOf(tx, accountId);
     // Before the sanctions go: what a shadow ban withheld is known by it (ADR-031 §5).
     const chat = await eraseConversationsOf({ db: tx, now: () => at }, accountId);
     // Before the sanctions: a warning's notice points at its warning (#176).
@@ -370,6 +374,7 @@ export async function exportAccount(
     queue,
     stars,
     invitations,
+    staffNickname,
   ] = await Promise.all([
     exportHome(deps.db, accountId, locale),
     readPreferences(deps.db, accountId),
@@ -399,6 +404,7 @@ export async function exportAccount(
     exportQueue(deps.db, accountId, EXPORT_HISTORY_LIMIT),
     exportStars(deps.db, accountId),
     exportInvitations(deps.db, accountId),
+    staffNicknameOf(deps.db, accountId),
   ]);
   const document: AccountExport = {
     exportedAt: deps.now().toISOString(),
@@ -531,6 +537,8 @@ export async function exportAccount(
     },
     // The invitations made and the one used, and the units (#107, ADR-044 §10); never a code or whom.
     invitations,
+    // What Kuutti's staff call the person, if they are on staff (#929).
+    staffNickname,
   };
   return { document, files: [...photos.files, ...(spoken.file ? [spoken.file] : [])] };
 }

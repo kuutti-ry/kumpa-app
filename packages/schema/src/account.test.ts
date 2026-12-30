@@ -329,6 +329,8 @@ function anExport(): Record<string, unknown> {
       used: null,
       rewards: [{ kind: "fish", earnedAt: at, spentAt: null }],
     },
+    // Somebody on staff, whom the others gave a nickname (#929).
+    staffNickname: "Aino",
   };
 }
 
@@ -358,6 +360,15 @@ describe("the account export", () => {
 
   it("refuses an export without the invitations, a part every export carries (#107)", () => {
     const { invitations: _invitations, ...without } = anExport();
+    expect(codes(AccountExport, without)).toEqual(["invalid_type"]);
+  });
+
+  it("says what staff call the person, or null, and refuses an export that says neither (#929)", () => {
+    expect(AccountExport.parse(anExport()).staffNickname).toBe("Aino");
+    const without = anExport();
+    without.staffNickname = null;
+    expect(AccountExport.parse(without).staffNickname).toBeNull();
+    delete without.staffNickname;
     expect(codes(AccountExport, without)).toEqual(["invalid_type"]);
   });
 

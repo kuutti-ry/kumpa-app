@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AccountState } from "./account-state.ts";
+import { STAFF_NICKNAME_MAX } from "./admin.ts";
 import { CONVERSATIONS_MAX, ExportedConversation } from "./chat.ts";
 import { StoredContact } from "./contact.ts";
 import { DEAL_BREAKERS_CAP, StoredDealBreaker } from "./deal-breakers.ts";
@@ -231,6 +232,8 @@ export const AccountExport = z
     stars: ExportedStars,
     /** The invitations the person made and the one they joined with, and what these earned them (#107, ADR-044 §10); never a code and never the other person. */
     invitations: ExportedInvitations,
+    /** What Kuutti's staff call the person in the panel (#929), for somebody on staff who was given a nickname; null for everybody else. */
+    staffNickname: z.string().max(STAFF_NICKNAME_MAX).nullable(),
   })
   .meta({ id: "AccountExport" });
 export type AccountExport = z.infer<typeof AccountExport>;

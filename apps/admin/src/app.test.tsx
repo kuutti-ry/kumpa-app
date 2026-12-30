@@ -253,6 +253,7 @@ describe("App", () => {
       "Automatic shadow bans",
       "Feedback",
       "Search",
+      "Staff",
     ]);
     expect(within(menu).getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/");
     expect(within(menu).getByRole("link", { name: "Overview" })).toHaveAttribute(
@@ -331,13 +332,14 @@ describe("App", () => {
     }
   });
 
-  it("shows a moderator the queues' group and no Administration (#929)", async () => {
+  it("shows a moderator the queues' group, and the staff list alone under Administration (#929)", async () => {
     window.sessionStorage.setItem("kuutti.admin.session", JSON.stringify(staff));
     renderApp(staffApi("moderator"));
     expect(menuShape(await screen.findByRole("navigation", { name: "Screens" }))).toEqual([
       "Overview",
       { Moderation: ["Reports", "Photos", "Voice answers", "Automatic shadow bans", "Feedback"] },
       "Search",
+      { Administration: ["Staff"] },
     ]);
   });
 
@@ -591,6 +593,7 @@ describe("App", () => {
       "Automatic shadow bans",
       "Feedback",
       "Search",
+      "Staff",
     ]);
     expect(within(menu).queryByRole("link", { name: "Tunables" })).toBeNull();
     expect(screen.queryByText("Loading…")).toBeNull();
@@ -600,6 +603,21 @@ describe("App", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "Feedback" })).toBeInTheDocument();
     expect(calls).toContain("GET /admin/feedback");
     expect(calls).not.toContain("GET /admin/config");
+  });
+
+  it("opens the staff list to a moderator too (#929)", async () => {
+    window.sessionStorage.setItem("kuutti.admin.session", JSON.stringify(staff));
+    const calls: string[] = [];
+    renderApp(
+      staffApi("moderator", calls, {
+        answers: { "GET /admin/staff": () => json({ items: [] }) },
+      }),
+    );
+    const menu = await screen.findByRole("navigation", { name: "Screens" });
+    fireEvent.click(within(menu).getByRole("link", { name: "Staff" }));
+    expect(await screen.findByRole("table", { name: "Staff" })).toBeInTheDocument();
+    expect(calls).toContain("GET /admin/staff");
+    expect(screen.queryByText("Your role does not allow this.")).toBeNull();
   });
 
   it("offers an admin the audit log and the staff in the menu, each screen asking for its own when opened (#309, #310)", async () => {
@@ -652,11 +670,10 @@ describe("App", () => {
 
   it.each([
     ["/audit", "Audit log"],
-    ["/staff", "Staff"],
     ["/matching", "Matching"],
     ["/announcements", "Announcements"],
   ])(
-    "shows a moderator no audit log, staff, matching switch or announcements in the menu, and at %s says the role does not allow it, asking nothing (#309, #310, #500, #573)",
+    "shows a moderator no audit log, matching switch or announcements in the menu, and at %s says the role does not allow it, asking nothing (#309, #500, #573)",
     async (address, title) => {
       window.sessionStorage.setItem("kuutti.admin.session", JSON.stringify(staff));
       window.history.replaceState(null, "", address);
@@ -680,9 +697,9 @@ describe("App", () => {
         "Automatic shadow bans",
         "Feedback",
         "Search",
+        "Staff",
       ]);
       expect(within(menu).queryByRole("link", { name: "Audit log" })).toBeNull();
-      expect(within(menu).queryByRole("link", { name: "Staff" })).toBeNull();
       expect(within(menu).queryByRole("link", { name: "Matching" })).toBeNull();
       expect(within(menu).queryByRole("link", { name: "Announcements" })).toBeNull();
       expect(screen.queryByRole("form", { name: "Filters" })).toBeNull();
@@ -695,7 +712,6 @@ describe("App", () => {
       ).toBeInTheDocument();
       expect(calls).toContain("GET /admin/feedback");
       expect(calls).not.toContain("GET /admin/audit");
-      expect(calls).not.toContain("GET /admin/staff");
     },
   );
 
@@ -749,6 +765,7 @@ describe("App", () => {
       "Automatic shadow bans",
       "Feedback",
       "Search",
+      "Staff",
     ]);
     expect(screen.queryByText("Nothing at this address")).toBeNull();
     expect(calls).toContain(`GET /admin/accounts/${accountId}`);
@@ -813,6 +830,7 @@ describe("App", () => {
       "Automatic shadow bans",
       "Feedback",
       "Search",
+      "Staff",
     ]);
     expect(calls.filter((call) => call.includes("/admin/reports"))).toEqual([
       `GET /admin/reports/${reportId}`,

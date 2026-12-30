@@ -38,6 +38,8 @@ const AUDIT_ACTIONS = [
   "announcement.write",
   "announcement.approve",
   "announcement.delete",
+  // What staff call one of their own set or cleared (#929): `detail` says which, never the words.
+  "staff.nickname",
   // Not here, since no code of the API may write one: a staff role given,
   // changed or taken away (`STAFF_ROLE_ACTIONS`, #192, ADR-006 §5), whose row
   // the maintainer's command line writes (packages/db/src/cli/moderator.ts).

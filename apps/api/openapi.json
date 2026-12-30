@@ -374,6 +374,11 @@
           },
           "invitations": {
             "$ref": "#/components/schemas/ExportedInvitations"
+          },
+          "staffNickname": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 40
           }
         },
         "required": [
@@ -402,7 +407,8 @@
           "notifications",
           "queue",
           "stars",
-          "invitations"
+          "invitations",
+          "staffNickname"
         ]
       },
       "Gender": {
@@ -7926,12 +7932,45 @@
       "StaffMember": {
         "type": "object",
         "properties": {
-          "identityId": {
+          "accountId": {
             "type": "string",
+            "nullable": true,
             "format": "uuid"
           },
           "role": {
             "$ref": "#/components/schemas/ModeratorRole"
+          },
+          "nickname": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 40
+          },
+          "self": {
+            "type": "boolean"
+          },
+          "nameable": {
+            "type": "boolean"
+          },
+          "record": {
+            "$ref": "#/components/schemas/StaffRecord"
+          }
+        },
+        "required": [
+          "accountId",
+          "role",
+          "nickname",
+          "self",
+          "nameable",
+          "record"
+        ]
+      },
+      "StaffRecord": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "identityId": {
+            "type": "string",
+            "format": "uuid"
           },
           "grantedAt": {
             "type": "string",
@@ -7949,11 +7988,25 @@
         },
         "required": [
           "identityId",
-          "role",
           "grantedAt",
           "grantedBy",
           "lastSignInAt"
         ]
+      },
+      "StaffNickname": {
+        "type": "object",
+        "properties": {
+          "nickname": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "nickname"
+        ],
+        "additionalProperties": false
       },
       "MatchingSwitchState": {
         "type": "object",
@@ -15147,7 +15200,7 @@
     "/admin/staff": {
       "get": {
         "summary": "Who holds a role",
-        "description": "Every member of staff by identity id: the role, when and by whom it was granted, the last sign-in to the panel. Granting and revoking stay the maintainer's tool. Admins only.",
+        "description": "Every member of staff: the account id (null with no account now), the role, the nickname, and whether the reader may set it. For an admin also the record: the identity id, when and by whom the role was granted, the last sign-in to the panel. Granting and revoking stay the maintainer's tool.",
         "security": [
           {
             "session": []
@@ -15176,6 +15229,90 @@
           },
           "403": {
             "description": "admin_forbidden: the role does not allow this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/staff/{id}/nickname": {
+      "post": {
+        "summary": "Set or clear a nickname of staff",
+        "description": "By account id. Everyone sets their own and that of anybody at their level or below: a moderator a moderator's, an admin everybody's. Null clears it. Written to audit_log without the words; what changes nothing writes nothing.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffNickname"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The nickname as kept.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffNickname"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated, session_expired or session_revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "admin_forbidden: the role does not allow this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No member of staff has that account.",
             "content": {
               "application/json": {
                 "schema": {

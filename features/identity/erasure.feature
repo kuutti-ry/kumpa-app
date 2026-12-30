@@ -99,6 +99,13 @@ Feature: Account deletion per the erasure table
     When "A" deletes the account
     Then no card shown to "A" remains, "B"'s photo stays, and the rows about "A"'s photo went with it
 
+  Scenario: What staff call a moderator is in the export and goes with their own account
+    Given "A" is also a moderator, whom the other staff call "Aino" in the panel
+    When "A" exports the account
+    Then the export says "Aino", and nobody else's export does
+    When "A" deletes the account
+    Then the nickname is gone
+
   Scenario: A moderator's role and panel session survive the erasure of their own account
     Given "A" is also a moderator with a panel session
     When "A" deletes the account

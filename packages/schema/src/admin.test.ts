@@ -14,7 +14,9 @@ import {
   PhotoReviewItem,
   PhotoReviewQueue,
   PhotoReviewQueueQuery,
+  STAFF_NICKNAME_MAX,
   STAFF_ROLE_ACTIONS,
+  StaffNickname,
   StaffRoleChange,
 } from "./admin.ts";
 
@@ -240,6 +242,35 @@ describe("the audit log's rows about a staff role (#192)", () => {
     ["no detail", null, false],
   ])("read %s: %s", (_, detail, ok) => {
     expect(StaffRoleChange.safeParse(detail).success).toBe(ok);
+  });
+});
+
+describe("a nickname of staff (#929)", () => {
+  it.each([
+    ["one character", "A", "A"],
+    ["the longest", "å".repeat(STAFF_NICKNAME_MAX), "å".repeat(STAFF_NICKNAME_MAX)],
+    [
+      "the longest with spaces around it",
+      ` ${"a".repeat(STAFF_NICKNAME_MAX)} `,
+      "a".repeat(STAFF_NICKNAME_MAX),
+    ],
+    ["words, an emoji and a hyphen", "Anna-Liisa 🐟", "Anna-Liisa 🐟"],
+    ["none", null, null],
+  ])("takes %s", (_, nickname, kept) => {
+    expect(StaffNickname.parse({ nickname })).toEqual({ nickname: kept });
+  });
+
+  it.each([
+    ["an empty one", { nickname: "" }, "too_small"],
+    ["spaces alone", { nickname: " \t " }, "too_small"],
+    ["one character too many", { nickname: "a".repeat(STAFF_NICKNAME_MAX + 1) }, "too_big"],
+    ["two lines", { nickname: "a\nb" }, "custom"],
+    ["a NUL", { nickname: "a\u0000b" }, "custom"],
+    ["a number", { nickname: 7 }, "invalid_type"],
+    ["nothing said", {}, "invalid_type"],
+    ["a role beside it", { nickname: "A", role: "admin" }, "unrecognized_keys"],
+  ])("refuses %s", (_, body, code) => {
+    expect(codes(StaffNickname, body)).toEqual([code]);
   });
 });
 

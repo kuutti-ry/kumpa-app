@@ -9,7 +9,6 @@ for (const [path, heading] of [
   ["/announcements", "Announcements"],
   ["/config", "Tunables"],
   ["/audit", "Audit log"],
-  ["/staff", "Staff"],
 ] as const) {
   test(`an admin's screen at ${path} is refused to a moderator without asking the API`, async ({
     page,

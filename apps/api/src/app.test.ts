@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { AUDIT_PAGE_SIZE } from "@kuutti/schema";
+import { AUDIT_PAGE_SIZE, StaffNickname } from "@kuutti/schema";
 import type { MiddlewareHandler } from "hono";
 import { describe, expect, it } from "vitest";
 import { createApp, PUBLIC_ROUTES } from "./app.ts";
@@ -138,9 +138,14 @@ const STAFF_ROLES: { what: string; roles: string[]; keys: string[] }[] = [
     keys: ["GET /admin/config", "POST /admin/config/:key"],
   },
   {
-    what: "the audit log and the staff list to the admin role (#309, #310)",
+    what: "the audit log to the admin role (#309)",
     roles: ADMINS,
-    keys: ["GET /admin/audit", "GET /admin/staff"],
+    keys: ["GET /admin/audit"],
+  },
+  {
+    what: "the staff list and its nicknames to moderators and admins (#310, #929)",
+    roles: MODERATORS,
+    keys: ["GET /admin/staff", "POST /admin/staff/:id/nickname"],
   },
 ];
 
@@ -397,15 +402,24 @@ const roleRoutes = (routes: GuardedRoute[]) =>
 /**
  * Granting and revoking a role stay the maintainer's tool (#310, ADR-006 §5:
  * "written by the maintainer, never by a route"). What the route table and the
- * contract can hold: one route names staff, and it only reads; nothing a
- * request sends names a role; and no source of the API writes moderator_roles.
+ * contract can hold: two routes name staff, one that reads and one that takes
+ * a nickname and nothing else (#929); nothing a request sends names a role; and no source of the API writes moderator_roles.
  * Not checkable from here: a write assembled at run time, or one through
  * another package's code (packages/db's CLI writes the table, and no API
  * source may import it).
  */
 describe("no route grants or revokes a role", () => {
-  it("one route names staff or a role, and it is a GET", async () => {
-    expect(roleRoutes(guardedRoutes(await bareApp()))).toEqual(["GET /admin/staff"]);
+  it("two routes name staff or a role: the list, and a nickname's", async () => {
+    expect(roleRoutes(guardedRoutes(await bareApp()))).toEqual([
+      "GET /admin/staff",
+      "POST /admin/staff/:id/nickname",
+    ]);
+    const { op } =
+      operations(await contract()).find(({ key }) => key === "POST /admin/staff/{id}/nickname") ??
+      {};
+    const { schema } = op?.requestBody?.content?.["application/json"] ?? {};
+    expect(schema).toEqual({ $ref: "#/components/schemas/StaffNickname" });
+    expect(Object.keys(StaffNickname.shape)).toEqual(["nickname"]);
   });
 
   it("would catch a route that grants or revokes", async () => {
@@ -414,6 +428,7 @@ describe("no route grants or revokes a role", () => {
     app.delete("/admin/roles/:id", (c) => c.json({ ok: true }));
     expect(roleRoutes(guardedRoutes(app))).toEqual([
       "GET /admin/staff",
+      "POST /admin/staff/:id/nickname",
       "POST /admin/staff/:id",
       "DELETE /admin/roles/:id",
     ]);
