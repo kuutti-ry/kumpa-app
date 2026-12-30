@@ -7,6 +7,13 @@ import {
   type FeedbackPlatform,
 } from "@kuutti/schema";
 import { advisoryLock } from "../lib/db.ts";
+import {
+  type Marks,
+  type Waiting,
+  type WaitingRow,
+  waitingColumns,
+  waitingOf,
+} from "../lib/waiting.ts";
 
 /**
  * Feedback from inside the app (#171, ADR-023, features/safety/feedback.feature):
@@ -119,13 +126,12 @@ export async function listUnhandledFeedback(
 }
 
 /** What waits in the feedback for the front page (#303): how many, and since when the oldest. */
-export async function feedbackSummary(
-  db: Queryable,
-): Promise<{ waiting: number; oldestSince: Date | null }> {
-  const { rows } = await db.query<{ n: number; oldest: Date | null }>(
-    "SELECT count(*)::int AS n, min(created_at) AS oldest FROM feedback WHERE handled_at IS NULL",
+export async function feedbackSummary(db: Queryable, marks: Marks): Promise<Waiting> {
+  const { rows } = await db.query<WaitingRow>(
+    `SELECT ${waitingColumns("created_at", "$1", "$2")} FROM feedback WHERE handled_at IS NULL`,
+    [marks.since, marks.lateBefore],
   );
-  return { waiting: rows[0]?.n ?? 0, oldestSince: rows[0]?.oldest ?? null };
+  return waitingOf(rows);
 }
 
 export async function findFeedback(db: Queryable, id: string): Promise<FeedbackItem | null> {

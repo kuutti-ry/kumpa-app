@@ -840,6 +840,7 @@ describe("the moderators' review", () => {
     expect(front.queues.find((q) => q.queue === "automatic_bans")).toEqual({
       queue: "automatic_bans",
       waiting: 1,
+      added: 0,
       oldestSince: ago(169 * HOUR).toISOString(),
     });
     expect((await sanctionsOf(ctx.client, b.accountId))[0]?.lifted_at).toBeNull();

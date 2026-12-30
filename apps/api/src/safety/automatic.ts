@@ -5,6 +5,13 @@ import { lockAccountForSanction } from "../identity/index.ts";
 import { DAY_MS, HOUR_MS } from "../lib/finnish-day.ts";
 import type { Logger } from "../lib/logger.ts";
 import { matchingConfigNumbers } from "../lib/matching-config.ts";
+import {
+  type Marks,
+  type Waiting,
+  type WaitingRow,
+  waitingColumns,
+  waitingOf,
+} from "../lib/waiting.ts";
 import { cardsServedSince, othersPhotoFetchesSince } from "../media/index.ts";
 import { reportersSince } from "./reports.ts";
 import { applySanction } from "./sanctions.ts";
@@ -378,14 +385,15 @@ export async function listAutomaticBans(
     rule_count: number;
     rule_first_at: Date;
     created_at: Date;
+    total: number;
   }>(
-    `SELECT s.id, s.account_id, s.rule, s.rule_count, s.rule_first_at, s.created_at
+    `SELECT s.id, s.account_id, s.rule, s.rule_count, s.rule_first_at, s.created_at,
+            (count(*) OVER ())::int AS total
        FROM sanction s WHERE ${WAITING}
       ORDER BY s.created_at, s.id
       LIMIT ${PAGE}`,
     [staffIdentityId],
   );
-  const { waiting } = await automaticBanSummary(db, staffIdentityId);
   return {
     items: rows.map((row) => ({
       id: row.id,
@@ -395,7 +403,8 @@ export async function listAutomaticBans(
       firstAt: row.rule_first_at.toISOString(),
       createdAt: row.created_at.toISOString(),
     })),
-    total: waiting,
+    // How many wait in all, past the page too.
+    total: rows[0]?.total ?? 0,
   };
 }
 
@@ -403,10 +412,11 @@ export async function listAutomaticBans(
 export async function automaticBanSummary(
   db: Queryable,
   staffIdentityId: string,
-): Promise<{ waiting: number; oldestSince: Date | null }> {
-  const { rows } = await db.query<{ n: number; oldest: Date | null }>(
-    `SELECT count(*)::int AS n, min(s.created_at) AS oldest FROM sanction s WHERE ${WAITING}`,
-    [staffIdentityId],
+  marks: Marks,
+): Promise<Waiting> {
+  const { rows } = await db.query<WaitingRow>(
+    `SELECT ${waitingColumns("s.created_at", "$2", "$3")} FROM sanction s WHERE ${WAITING}`,
+    [staffIdentityId, marks.since, marks.lateBefore],
   );
-  return { waiting: rows[0]?.n ?? 0, oldestSince: rows[0]?.oldest ?? null };
+  return waitingOf(rows);
 }

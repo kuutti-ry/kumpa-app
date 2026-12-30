@@ -59,11 +59,13 @@ export const AdminSession = z
   .meta({ id: "AdminSession" });
 export type AdminSession = z.infer<typeof AdminSession>;
 
-/** One queue on the panel's front page (#303): how many wait, and since when the oldest. */
+/** One queue on the panel's front page (#303): how many wait, how many are new, and since when the oldest. */
 export const OverviewQueue = z
   .object({
     queue: z.enum(["reports", "automatic_bans", "photos", "voices", "feedback"]),
     waiting: z.int().min(0),
+    /** How many of those came in the last twenty-four hours (#929). */
+    added: z.int().min(0),
     /** When the oldest began to wait: its filing or upload, or for a photo its owner's appeal; null when nothing waits. */
     oldestSince: z.iso.datetime().nullable(),
   })

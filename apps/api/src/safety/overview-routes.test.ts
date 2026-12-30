@@ -14,11 +14,11 @@ import {
 } from "../test/harness.ts";
 import { auditRows } from "../test/reports.ts";
 import { voiceIn } from "../test/voice.ts";
-import { MODERATION_RESPONSE_HOURS_KEY } from "./overview-routes.ts";
+import { MODERATION_RESPONSE_HOURS_KEY } from "./queues.ts";
 
 // The panel's front page (#303): the figures read back exactly as the queues
 // hold them, reports by their filing (#311), photos by the later of upload
-// and appeal, feedback by its sending; the API's clock and the promised response time ride along; the
+// and appeal, feedback by its sending, and of each how many came in the last day; the API's clock and the promised response time ride along; the
 // moderators' guard in each of its variants; and no audit row, since the page
 // shows counts of queues and nothing about a person. Rows are written straight
 // into the test's transaction in the states moderation leaves them in.
@@ -143,11 +143,12 @@ describe("GET /admin/overview", () => {
       responseHours: 24,
       reviewHours: 168,
       queues: [
-        { queue: "reports", waiting: 0, oldestSince: null },
-        { queue: "automatic_bans", waiting: 0, oldestSince: null },
-        { queue: "photos", waiting: 2, oldestSince: "2026-10-15T20:00:00.000Z" },
-        { queue: "voices", waiting: 2, oldestSince: "2026-10-14T09:00:00.000Z" },
-        { queue: "feedback", waiting: 1, oldestSince: "2026-10-15T12:34:56.789Z" },
+        { queue: "reports", waiting: 0, added: 0, oldestSince: null },
+        { queue: "automatic_bans", waiting: 0, added: 0, oldestSince: null },
+        { queue: "photos", waiting: 2, added: 2, oldestSince: "2026-10-15T20:00:00.000Z" },
+        // One came twenty-four hours ago to the millisecond: not new any more.
+        { queue: "voices", waiting: 2, added: 0, oldestSince: "2026-10-14T09:00:00.000Z" },
+        { queue: "feedback", waiting: 1, added: 1, oldestSince: "2026-10-15T12:34:56.789Z" },
       ],
       foundThem: {
         days: 30,
@@ -180,6 +181,7 @@ describe("GET /admin/overview", () => {
     expect((await read(app, staff.headers)).queues[0]).toEqual({
       queue: "reports",
       waiting: 2,
+      added: 1,
       oldestSince: "2026-10-15T07:30:00.000Z",
     });
   });
@@ -203,11 +205,11 @@ describe("GET /admin/overview", () => {
     await feedbackIn(ctx, owner.accountId, "2026-10-13T00:00:00.000Z");
 
     expect((await read(app, staff.headers)).queues).toEqual([
-      { queue: "reports", waiting: 0, oldestSince: null },
-      { queue: "automatic_bans", waiting: 0, oldestSince: null },
-      { queue: "photos", waiting: 3, oldestSince: "2026-10-13T10:15:00.000Z" },
-      { queue: "voices", waiting: 0, oldestSince: null },
-      { queue: "feedback", waiting: 3, oldestSince: "2026-10-11T00:00:00.001Z" },
+      { queue: "reports", waiting: 0, added: 0, oldestSince: null },
+      { queue: "automatic_bans", waiting: 0, added: 0, oldestSince: null },
+      { queue: "photos", waiting: 3, added: 0, oldestSince: "2026-10-13T10:15:00.000Z" },
+      { queue: "voices", waiting: 0, added: 0, oldestSince: null },
+      { queue: "feedback", waiting: 3, added: 1, oldestSince: "2026-10-11T00:00:00.001Z" },
     ]);
   });
 
@@ -218,11 +220,11 @@ describe("GET /admin/overview", () => {
       responseHours: 24,
       reviewHours: 168,
       queues: [
-        { queue: "reports", waiting: 0, oldestSince: null },
-        { queue: "automatic_bans", waiting: 0, oldestSince: null },
-        { queue: "photos", waiting: 0, oldestSince: null },
-        { queue: "voices", waiting: 0, oldestSince: null },
-        { queue: "feedback", waiting: 0, oldestSince: null },
+        { queue: "reports", waiting: 0, added: 0, oldestSince: null },
+        { queue: "automatic_bans", waiting: 0, added: 0, oldestSince: null },
+        { queue: "photos", waiting: 0, added: 0, oldestSince: null },
+        { queue: "voices", waiting: 0, added: 0, oldestSince: null },
+        { queue: "feedback", waiting: 0, added: 0, oldestSince: null },
       ],
       foundThem: {
         days: 30,
@@ -277,11 +279,11 @@ describe("GET /admin/overview", () => {
     const owner = await signedInAccount(ctx.client);
     await nothingWaiting(ctx, owner.accountId, staff.identityId);
     expect((await read(app, staff.headers)).queues).toEqual([
-      { queue: "reports", waiting: 0, oldestSince: null },
-      { queue: "automatic_bans", waiting: 0, oldestSince: null },
-      { queue: "photos", waiting: 0, oldestSince: null },
-      { queue: "voices", waiting: 0, oldestSince: null },
-      { queue: "feedback", waiting: 0, oldestSince: null },
+      { queue: "reports", waiting: 0, added: 0, oldestSince: null },
+      { queue: "automatic_bans", waiting: 0, added: 0, oldestSince: null },
+      { queue: "photos", waiting: 0, added: 0, oldestSince: null },
+      { queue: "voices", waiting: 0, added: 0, oldestSince: null },
+      { queue: "feedback", waiting: 0, added: 0, oldestSince: null },
     ]);
   });
 
@@ -360,11 +362,11 @@ describe("GET /admin/overview", () => {
     }
     expect(answers[0]).toEqual(answers[1]);
     expect(answers[0]?.queues).toEqual([
-      { queue: "reports", waiting: 0, oldestSince: null },
-      { queue: "automatic_bans", waiting: 0, oldestSince: null },
-      { queue: "photos", waiting: 1, oldestSince: "2026-10-16T06:00:00.000Z" },
-      { queue: "voices", waiting: 0, oldestSince: null },
-      { queue: "feedback", waiting: 1, oldestSince: "2026-10-16T07:00:00.000Z" },
+      { queue: "reports", waiting: 0, added: 0, oldestSince: null },
+      { queue: "automatic_bans", waiting: 0, added: 0, oldestSince: null },
+      { queue: "photos", waiting: 1, added: 1, oldestSince: "2026-10-16T06:00:00.000Z" },
+      { queue: "voices", waiting: 0, added: 0, oldestSince: null },
+      { queue: "feedback", waiting: 1, added: 1, oldestSince: "2026-10-16T07:00:00.000Z" },
     ]);
     expect(await auditRows(ctx)).toEqual(before);
   });

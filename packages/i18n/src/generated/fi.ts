@@ -262,7 +262,7 @@ export const fi: Readonly<Record<string, string>> = {
   "errors.voice_unsupported": "Tätä äänitystä ei voi käyttää. Äänitä uudelleen.",
   "errors.your_turn_limit": "Useassa keskustelussa on sinun vuorosi. Vastaa ensin yhdessä niistä tai lopeta yksi keskustelu.",
   "feedback.another": "Lähetä lisää",
-  "feedback.explain": "Vain moderaattorit näkevät, miltä tililtä palaute tuli. Palautteesta ei lähetetä sähköpostia.",
+  "feedback.explain": "Vain moderaattorit näkevät, miltä tililtä palaute tuli. Et saa palautteesta sähköpostia.",
   "feedback.kind.bug": "Vika",
   "feedback.kind.complaint": "Valitus",
   "feedback.kind.idea": "Idea",

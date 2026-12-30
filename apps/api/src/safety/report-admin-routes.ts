@@ -19,7 +19,7 @@ import { matchingConfigNumber } from "../lib/matching-config.ts";
 import { bearer, errorContent, json, staffErrors } from "../lib/openapi.ts";
 import { mediaUnavailable, signedPhotoUrl, signedVoiceUrl } from "../media/index.ts";
 import { recordAudit } from "./audit.ts";
-import { MODERATION_RESPONSE_HOURS_KEY } from "./overview-routes.ts";
+import { MODERATION_RESPONSE_HOURS_KEY } from "./queues.ts";
 import {
   copyPhotoOf,
   decideReport,

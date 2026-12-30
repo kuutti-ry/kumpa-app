@@ -97,11 +97,16 @@ export function mailerFor(config: Config, logger: Logger, maxAttempts = 2): Mail
     }
     // The send runs inside the transaction that holds the account's row and a
     // pool connection (identity/email.ts), so a hanging SES is cut short:
-    // at most two tries of five seconds, then 503 and the rollback.
+    // at most two tries of five seconds, then 503 and the rollback. Without
+    // `throwOnRequestTimeout` the SDK only warns, and waits for ever.
     const client = new SESv2Client({
       region: config.S3_REGION,
       maxAttempts,
-      requestHandler: { connectionTimeout: 2_000, requestTimeout: 5_000 },
+      requestHandler: {
+        connectionTimeout: 2_000,
+        requestTimeout: 5_000,
+        throwOnRequestTimeout: true,
+      },
     });
     return sesMailer(client, config.MAIL_FROM, configurationSet);
   }

@@ -109,6 +109,12 @@ export const MATCHING_CONFIG_V1 = {
   push_quiet_from_hour: 22,
   push_quiet_to_hour: 8,
   moderation_response_hours: 24, // #303, #299: the hours the association promises to answer within
+  // #929 (ADR-089): the hour in Helsinki from which the day's summary goes to
+  // staff; the least minutes between two mails to one person about new reports;
+  // the days before the night rejects a photo or a recording that the summary says so.
+  staff_mail_hour: 8,
+  staff_report_mail_minutes: 60,
+  staff_reject_warning_days: 3,
   // #84 (ADR-030 §4): reports a person may file per Finnish
   // day, counted from report in the statement that writes the row; the sixth
   // is refused in words, and nothing is written, the block included.

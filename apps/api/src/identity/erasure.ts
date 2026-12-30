@@ -45,6 +45,7 @@ import {
   deleteFeedbackOfAccount,
   deletePhotoCheckNotesOfAccount,
   deleteSanctionsOfAccount,
+  eraseStaffMailOf,
   eraseStaffNicknameOf,
   listBlocksOfAccount,
   listFeedbackOfAccount,
@@ -52,6 +53,7 @@ import {
   listReportsOfAccount,
   listSanctionsOfAccount,
   photosHeldByReports,
+  staffMailOf,
   staffNicknameOf,
 } from "../safety/index.ts";
 import { currentConsent, exportConsents } from "./onboarding.ts";
@@ -231,10 +233,11 @@ export async function eraseAccount(deps: ErasureDeps, accountId: string): Promis
     }
     const deletion = recordDeletion({ deletionCount: identity.deletionCount }, at);
     await repo.recordIdentityDeletion(tx, identity.identityId, deletion);
-    // A member of staff's role stays on the identity; what they were called goes (#929). After the
-    // identity's row, as the command that takes a role away holds it before the nickname: the other
-    // way round, each would wait for the other. Not in the summary.
+    // A member of staff's role stays on the identity; what they were called and where the
+    // panel's mail reached them go (#929). After the identity's row, as the command that takes a role
+    // away holds it before either: the other way round, each would wait for the other. Not in the summary.
     await eraseStaffNicknameOf(tx, accountId);
+    await eraseStaffMailOf(tx, accountId);
     return {
       sessions,
       pushTokens,
@@ -377,6 +380,7 @@ export async function exportAccount(
     stars,
     invitations,
     staffNickname,
+    staffMail,
   ] = await Promise.all([
     exportHome(deps.db, accountId, locale),
     readPreferences(deps.db, accountId),
@@ -407,6 +411,7 @@ export async function exportAccount(
     exportStars(deps.db, accountId),
     exportInvitations(deps.db, accountId),
     staffNicknameOf(deps.db, accountId),
+    staffMailOf(deps.db, accountId),
   ]);
   const document: AccountExport = {
     exportedAt: deps.now().toISOString(),
@@ -539,8 +544,9 @@ export async function exportAccount(
     },
     // The invitations made and the one used, and the units (#107, ADR-044 §10); never a code or whom.
     invitations,
-    // What Kuutti's staff call the person, if they are on staff (#929).
+    // What Kuutti's staff call the person, and where the panel's mail goes, if they are on staff (#929).
     staffNickname,
+    staffMail,
   };
   return { document, files: [...photos.files, ...(spoken.file ? [spoken.file] : [])] };
 }

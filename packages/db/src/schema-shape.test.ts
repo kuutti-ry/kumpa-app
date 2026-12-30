@@ -95,6 +95,8 @@ describe("the tables", () => {
       "reward",
       "sanction",
       "session",
+      // Where a member of staff gets the panel's mail (#929, ADR-089), deleted at erasure and with the role.
+      "staff_mail",
       // What staff call one of their own (#929), deleted at erasure and with the role.
       "staff_nickname",
       // One person's private mark on another (#575, ADR-064).
@@ -213,7 +215,7 @@ describe("the foreign keys", () => {
     }),
   );
 
-  it("cascade only from a photo to what describes it, from a conversation to its people and messages, from a report to its copy, from a sanction, an invitation or an announcement to its notice, from an invitation to what it earned, from a session to its push token, and from a staff role to its nickname; identity and account rows are never deleted from under anything (TD-7)", () => {
+  it("cascade only from a photo to what describes it, from a conversation to its people and messages, from a report to its copy, from a sanction, an invitation or an announcement to its notice, from an invitation to what it earned, from a session to its push token, and from a staff role to its mail address and its nickname; identity and account rows are never deleted from under anything (TD-7)", () => {
     expect(references.filter((reference) => reference.endsWith(" cascade")).sort()).toEqual([
       "card_shown.photo_id -> photo.id cascade",
       // A conversation goes only once nobody is left to keep it for (#348, ADR-031 §5),
@@ -237,7 +239,8 @@ describe("the foreign keys", () => {
       "report_message.report_id -> report.id cascade",
       // The units an invitation earned go with it (#107, ADR-044).
       "reward.invitation_id -> invitation.id cascade",
-      // What staff call one of their own goes with the role (#929).
+      // Where a member of staff gets mail, and what the others call them, go with the role (#929).
+      "staff_mail.identity_id -> moderator_roles.identity_id cascade",
       "staff_nickname.identity_id -> moderator_roles.identity_id cascade",
     ]);
   });

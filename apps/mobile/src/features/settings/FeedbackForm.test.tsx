@@ -79,7 +79,7 @@ describe("the feedback form, under its row in Settings (#511)", () => {
     // Who sees it cannot be seen, and that there is no reply channel (#581).
     expect(
       screen.getByText(
-        "Only moderators can see which account sent this feedback. No e-mail is sent.",
+        "Only moderators can see which account sent this feedback. You get no e-mail about it.",
       ),
     ).toBeTruthy();
     // The field's name is in sight too, not only for a screen reader.

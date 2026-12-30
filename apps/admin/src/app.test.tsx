@@ -45,8 +45,8 @@ const overview = {
   responseHours: 24,
   reviewHours: 48,
   queues: [
-    { queue: "photos", waiting: 0, oldestSince: null },
-    { queue: "feedback", waiting: 0, oldestSince: null },
+    { queue: "photos", waiting: 0, added: 0, oldestSince: null },
+    { queue: "feedback", waiting: 0, added: 0, oldestSince: null },
   ],
   // Nobody has told Kuutti they found someone yet (#83).
   foundThem: {
@@ -402,7 +402,7 @@ describe("App", () => {
 
   it("calls each screen by one name: in the menu, as its heading, in the page's title and on the front page (#581)", async () => {
     window.sessionStorage.setItem("kuutti.admin.session", JSON.stringify(staff));
-    const waiting = { waiting: 1, oldestSince: "2026-09-25T10:00:00.000Z" };
+    const waiting = { waiting: 1, added: 0, oldestSince: "2026-09-25T10:00:00.000Z" };
     renderApp(
       staffApi("moderator", [], {
         answers: {

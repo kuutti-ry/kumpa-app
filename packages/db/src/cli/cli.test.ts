@@ -176,8 +176,11 @@ describe("pnpm --filter @kuutti/db moderator", () => {
   };
   const moderator = (args: string[], appEnv?: string) =>
     run("moderator", args, { DATABASE_URL: url, APP_ENV: appEnv });
-  const grant = (n: number, role: string) =>
-    moderator(["grant", hmac(n), role, "--by", "Maintainer", ...as]);
+  const granting = (n: number, role: string) => [
+    ...["grant", hmac(n), role, "--by", "Maintainer"],
+    ...as,
+  ];
+  const grant = (n: number, role: string) => moderator(granting(n, role));
   const revoke = (n: number) => moderator(["revoke", hmac(n), ...as]);
   /** The audit rows, oldest first, as they stand in the table. */
   const audited = async () =>
@@ -191,7 +194,7 @@ describe("pnpm --filter @kuutti/db moderator", () => {
       .rows;
 
   const USAGE =
-    "usage: moderator grant <hetu_hmac> <moderator|admin> --by <name> --as <your identity id> | revoke <hetu_hmac> --as <your identity id> | list | recent";
+    "usage: moderator grant <hetu_hmac> <moderator|admin> --by <name> --as <your identity id> [--mail <address>] | revoke <hetu_hmac> --as <your identity id> | list | recent";
 
   it("refuses to start without DATABASE_URL", async () => {
     expect(await run("moderator", ["list"], {})).toMatchObject({
@@ -332,6 +335,78 @@ describe("pnpm --filter @kuutti/db moderator", () => {
     expect(await nicknames()).toEqual(["Bertta"]);
   });
 
+  const mails = async () =>
+    (await pool.query("SELECT identity_id, address, reports_told_at FROM staff_mail ORDER BY 2"))
+      .rows;
+
+  it("keeps the address given with a role, through a change of role, until the role goes, and never prints it (#929)", async () => {
+    const id = await identity(1);
+    expect(await moderator([...granting(1, "moderator"), "--mail", "aino@example.test"])).toEqual({
+      code: 0,
+      out: ["granted moderator, and the panel's mail goes to the address given"],
+      err: [],
+    });
+    const given = [{ identity_id: id, address: "aino@example.test", reports_told_at: null }];
+    expect(await mails()).toEqual(given);
+    // Another role without the flag keeps it, and the list says nothing is missing.
+    expect((await grant(1, "admin")).out).toEqual(["granted admin"]);
+    expect(await mails()).toEqual(given);
+    const listed = await moderator(["list"]);
+    expect(listed.out).toEqual([expect.stringMatching(/^admin .* by Maintainer$/)]);
+    expect((await moderator(["revoke", hmac(1), ...as])).code).toBe(0);
+    expect(await mails()).toEqual([]);
+  });
+
+  it("gives an address to somebody who has the role already, and writes no audit row for it", async () => {
+    await identity(1);
+    await grant(1, "admin");
+    const before = [await roles(), await audited()];
+    expect((await moderator([...granting(1, "admin"), "--mail=a@example.test"])).out).toEqual([
+      "already admin, and the panel's mail goes to the address given",
+    ]);
+    expect(await mails()).toMatchObject([{ address: "a@example.test" }]);
+    expect([await roles(), await audited()]).toEqual(before);
+  });
+
+  it("starts a changed address anew, so that it is told of no report from before, and the same one again not", async () => {
+    await identity(1);
+    await moderator([...granting(1, "admin"), "--mail", "a@example.test"]);
+    await pool.query(
+      `UPDATE staff_mail SET given_at = '2026-10-01T00:00:00Z', summary_on = '2026-10-16',
+                             reports_told_at = '2026-10-15T00:00:00Z'`,
+    );
+    const marks = async () =>
+      (
+        await pool.query(
+          `SELECT address, given_at > '2026-10-01T00:00:00Z' AS anew, summary_on::text, reports_told_at
+             FROM staff_mail`,
+        )
+      ).rows;
+    await moderator([...granting(1, "admin"), "--mail", "a@example.test"]);
+    const reports_told_at = new Date("2026-10-15T00:00:00Z");
+    expect(await marks()).toEqual([
+      { address: "a@example.test", anew: false, summary_on: "2026-10-16", reports_told_at },
+    ]);
+    await moderator([...granting(1, "admin"), "--mail", "b@example.test"]);
+    expect(await marks()).toEqual([
+      { address: "b@example.test", anew: true, summary_on: null, reports_told_at: null },
+    ]);
+  });
+
+  it.each([
+    ["no address", ["grant", "HMAC", "admin", "--by", "Maintainer", "--mail", "aino"]],
+    ["one given with revoke", ["revoke", "HMAC", "--mail", "aino@example.test"]],
+  ])("refuses --mail with %s, and changes nothing", async (_, args) => {
+    await identity(1);
+    await grant(1, "moderator");
+    const before = await roles();
+    expect(
+      await moderator([...args.map((arg) => (arg === "HMAC" ? hmac(1) : arg)), ...as]),
+    ).toEqual({ code: 2, out: [], err: ["--mail is an e-mail address, given with grant"] });
+    expect(await roles()).toEqual(before);
+    expect(await mails()).toEqual([]);
+  });
+
   it("grants a role to an identity in good standing, and changes it when granted again", async () => {
     const id = await identity(1);
     expect(await grant(1, "moderator")).toEqual({
@@ -348,7 +423,9 @@ describe("pnpm --filter @kuutti/db moderator", () => {
     const listed = await moderator(["list"]);
     expect(listed.out).toEqual([
       expect.stringMatching(
-        new RegExp(`^admin {6}${hmac(1)} identity ${id} granted \\S+Z by Maintainer$`),
+        new RegExp(
+          `^admin {6}${hmac(1)} identity ${id} granted \\S+Z by Maintainer \\(no --mail\\)$`,
+        ),
       ),
     ]);
   });

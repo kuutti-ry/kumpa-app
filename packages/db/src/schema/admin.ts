@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { check, date, index, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { identity } from "./identity.ts";
 
 /**
@@ -39,6 +39,31 @@ export const staffNickname = pgTable(
   (table) => [
     check("staff_nickname_length_check", sql`length(${table.nickname}) BETWEEN 1 AND 40`),
   ],
+);
+
+/**
+ * Where a member of staff gets the panel's mail (#929, ADR-089): the
+ * morning's summary and a word of a new report. The address is given with the
+ * role by the same command and goes with it, so this hangs on the role too;
+ * erasure takes it while the role stays. The two marks are written before a
+ * mail leaves, so two copies of the API never send one twice.
+ */
+export const staffMail = pgTable(
+  "staff_mail",
+  {
+    identityId: uuid("identity_id")
+      .primaryKey()
+      .references(() => moderatorRoles.identityId, { onDelete: "cascade" }),
+    address: text("address").notNull(),
+    // When the address was given: a report from before it is the summary's to tell.
+    givenAt: timestamp("given_at", { withTimezone: true }).notNull().defaultNow(),
+    // The Finnish day of the last summary, also of one with nothing to say.
+    summaryOn: date("summary_on", { mode: "string" }),
+    // Up to when this person has been told of new reports.
+    reportsToldAt: timestamp("reports_told_at", { withTimezone: true }),
+  },
+  // EMAIL_MAX of packages/schema, as account.email is held.
+  (table) => [check("staff_mail_address_check", sql`length(${table.address}) BETWEEN 3 AND 254`)],
 );
 
 /**

@@ -21,6 +21,13 @@ import type {
   VoiceState,
 } from "@kuutti/schema";
 import { AppError } from "../lib/errors.ts";
+import {
+  type Marks,
+  type Waiting,
+  type WaitingRow,
+  waitingColumns,
+  waitingOf,
+} from "../lib/waiting.ts";
 import { recordAudit } from "./audit.ts";
 
 // The panel's report queue (#311, TD-5) and one report opened and decided
@@ -120,13 +127,30 @@ export async function listReports(
 export async function reportSummary(
   db: Queryable,
   staffIdentityId: string,
-): Promise<{ waiting: number; oldestSince: Date | null }> {
-  const { rows } = await db.query<{ n: number; oldest: Date | null }>(
-    `${MINE} SELECT count(*)::int AS n, min(r.created_at) AS oldest FROM report r
+  marks: Marks,
+): Promise<Waiting> {
+  const { rows } = await db.query<WaitingRow>(
+    `${MINE} SELECT ${waitingColumns("r.created_at", "$2", "$3")} FROM report r
       WHERE r.decided_at IS NULL AND ${visible("r")}`,
-    [staffIdentityId],
+    [staffIdentityId, marks.since, marks.lateBefore],
   );
-  return { waiting: rows[0]?.n ?? 0, oldestSince: rows[0]?.oldest ?? null };
+  return waitingOf(rows);
+}
+
+/** For the mail to staff (#929): the reports filed in a span and undecided, and all that wait, as the reader may see them. */
+export async function reportsFiled(
+  db: Queryable,
+  staffIdentityId: string,
+  span: { after: Date; until: Date },
+): Promise<{ filed: number; waiting: number }> {
+  const { rows } = await db.query<{ filed: number; waiting: number }>(
+    `${MINE} SELECT (count(*) FILTER (WHERE r.created_at > $2 AND r.created_at <= $3))::int AS filed,
+                    count(*)::int AS waiting
+       FROM report r WHERE r.decided_at IS NULL AND ${visible("r")}`,
+    [staffIdentityId, span.after, span.until],
+  );
+  const [row] = rows as [{ filed: number; waiting: number }];
+  return row;
 }
 
 /**

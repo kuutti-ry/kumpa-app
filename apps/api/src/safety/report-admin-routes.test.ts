@@ -238,6 +238,7 @@ describe("GET /admin/reports", () => {
     expect(reports).toEqual({
       queue: "reports",
       waiting: 1,
+      added: 1,
       oldestSince: "2026-10-15T11:00:00.000Z",
     });
 

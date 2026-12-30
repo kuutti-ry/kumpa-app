@@ -9,6 +9,7 @@ import { createLogger } from "./lib/logger.ts";
 import { startMailFeedback } from "./lib/mail-feedback.ts";
 import { flushSentry } from "./lib/sentry.ts";
 import { buildInfo } from "./lib/version.ts";
+import { watchStaffMail } from "./safety/index.ts";
 
 async function main(): Promise<void> {
   let config: Config;
@@ -33,13 +34,14 @@ async function main(): Promise<void> {
 
   // Everything from the configuration to the app, the pool and the jobs is
   // boot.ts, where the tests run it; this file is the process around it.
-  const { app, pool, jobs, live, push } = await boot({ config, logger });
+  const { app, pool, jobs, live, push, staffMail } = await boot({ config, logger });
   // The chat's sockets (#349): upgrades on the same server, a frame bounded
   // before it is parsed, and the committed changes from Postgres's channel.
   const wss = createSocketServer();
   let listener: ReturnType<typeof startChatListener> | undefined;
   let stopNightly: (() => void) | undefined;
   let stopLegalVersions: (() => void) | undefined;
+  let stopStaffMail: (() => Promise<void>) | undefined;
   let stopFeedback: ReturnType<typeof startMailFeedback>;
   let draining = false;
   const election = await startFailover({
@@ -51,6 +53,7 @@ async function main(): Promise<void> {
       stopFeedback = startMailFeedback(config, pool, logger);
       stopNightly = scheduleNightly(jobs, logger, config.databaseUrl);
       stopLegalVersions = watchLegalVersions({ db: pool, logger });
+      stopStaffMail = staffMail && watchStaffMail(staffMail);
     },
     lost() {
       // No drain after losing leadership. Leave no requests, jobs or
@@ -110,6 +113,8 @@ async function main(): Promise<void> {
     stopNightly?.();
     stopLegalVersions?.();
     logger.info({ signal }, "shutting down");
+    // Told now, waited for below: no look begins while the requests drain.
+    const staffMailed = stopStaffMail?.();
     live.closeAll(1012, "restarting");
     setTimeout(() => {
       for (const client of wss.clients) client.terminate();
@@ -118,6 +123,7 @@ async function main(): Promise<void> {
       // The pushes the last requests started (#102), at most five seconds of Expo's each, before the pool goes.
       push
         .settled()
+        .then(() => staffMailed)
         .then(() => stopFeedback?.())
         .then(() => listener?.stop())
         .then(() => pool.end())
