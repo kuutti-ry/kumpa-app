@@ -22,7 +22,7 @@ const overview = (waiting: number, oldest = at(-2 * HOUR)) => ({
   now: NOW,
   responseHours: 24,
   reviewHours: 48,
-  queues: [{ queue: "photos", waiting, oldestSince: oldest }],
+  queues: [{ queue: "photos", waiting, added: 0, oldestSince: oldest }],
   foundThem: { days: 30, recent: none, allTime: none },
 });
 const failure = (status: number, code: string) =>

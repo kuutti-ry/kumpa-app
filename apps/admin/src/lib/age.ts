@@ -1,3 +1,4 @@
+import { waitedFor } from "@kuutti/i18n";
 import { useT } from "@kuutti/i18n/react";
 import { useCallback } from "react";
 
@@ -16,12 +17,7 @@ export function isLate(since: string, now: string, responseHours: number): boole
 export function useAge(): (since: string, now: string) => string {
   const { t } = useT();
   return useCallback(
-    (since: string, now: string) => {
-      const hours = Math.floor((Date.parse(now) - Date.parse(since)) / HOUR_MS);
-      if (hours < 1) return t("admin.age.lessThanHour");
-      if (hours < 48) return t("admin.age.hours", { hours });
-      return t("admin.age.days", { days: Math.floor(hours / 24) });
-    },
+    (since: string, now: string) => waitedFor(t, Date.parse(now) - Date.parse(since)),
     [t],
   );
 }

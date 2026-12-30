@@ -123,6 +123,19 @@ export type ExportedPhotoCheck = z.infer<typeof ExportedPhotoCheck>;
 /** The API's version string: `0.16.0-37a837c`, or the tag of a release (CLAUDE.md Git). */
 export const EXPORTED_BY_MAX = 100;
 
+/** Where a member of staff gets the panel's mail, and what the last ones covered (#929, ADR-089). */
+export const ExportedStaffMail = z
+  .object({
+    address: z.string().max(EMAIL_MAX),
+    givenAt: z.iso.datetime(),
+    /** The Finnish day of the last morning's summary, one with nothing to say included. */
+    lastSummaryOn: z.iso.date().nullable(),
+    /** Up to when the person has been told of new reports. */
+    toldOfReportsUntil: z.iso.datetime().nullable(),
+  })
+  .meta({ id: "ExportedStaffMail" });
+export type ExportedStaffMail = z.infer<typeof ExportedStaffMail>;
+
 /**
  * Everything Kuutti holds about the person, as of now. What it does not hold
  * is as telling as what it does: no name, no date of birth beyond year and
@@ -234,6 +247,8 @@ export const AccountExport = z
     invitations: ExportedInvitations,
     /** What Kuutti's staff call the person in the panel (#929), for somebody on staff who was given a nickname; null for everybody else. */
     staffNickname: z.string().max(STAFF_NICKNAME_MAX).nullable(),
+    /** Where a member of staff gets the panel's mail (#929, ADR-089); null for everybody else. */
+    staffMail: ExportedStaffMail.nullable(),
   })
   .meta({ id: "AccountExport" });
 export type AccountExport = z.infer<typeof AccountExport>;

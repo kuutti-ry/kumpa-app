@@ -8,7 +8,7 @@
  * maintainer against a database they can reach:
  *
  *   pnpm --filter @kuutti/db moderator -- recent
- *   pnpm --filter @kuutti/db moderator -- grant <hetu_hmac> moderator --by "<your name>" --as <your identity id>
+ *   pnpm --filter @kuutti/db moderator -- grant <hetu_hmac> moderator --by "<your name>" --as <your identity id> --mail <address>
  *   pnpm --filter @kuutti/db moderator -- revoke <hetu_hmac> --as <your identity id>
  *   pnpm --filter @kuutti/db moderator -- list
  *
@@ -19,9 +19,18 @@
  * screen does; the first admin of a database names themselves. A run that
  * changes no role writes no row.
  *
+ * `--mail` is where the person gets the panel's mail (#929, ADR-089): given with
+ * the role, or later by the same grant again, which then changes the address
+ * alone, and gone when the role is taken away. No output repeats it.
+ *
  * Refuses production unless --env production is given on purpose.
  */
-import { ModeratorRole, type STAFF_ROLE_ACTIONS, type StaffRoleChange } from "@kuutti/schema";
+import {
+  AccountEmail,
+  ModeratorRole,
+  type STAFF_ROLE_ACTIONS,
+  type StaffRoleChange,
+} from "@kuutti/schema";
 import { createPool, transaction } from "../pool.ts";
 import { argumentsOf } from "./arguments.ts";
 
@@ -29,12 +38,12 @@ import { argumentsOf } from "./arguments.ts";
 const GRANTOR_MAX = 200;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const USAGE =
-  "usage: moderator grant <hetu_hmac> <moderator|admin> --by <name> --as <your identity id> | revoke <hetu_hmac> --as <your identity id> | list | recent";
+  "usage: moderator grant <hetu_hmac> <moderator|admin> --by <name> --as <your identity id> [--mail <address>] | revoke <hetu_hmac> --as <your identity id> | list | recent";
 
 async function main(): Promise<number> {
   let parsed: ReturnType<typeof argumentsOf>;
   try {
-    parsed = argumentsOf(process.argv.slice(2), ["--env", "--by", "--as"]);
+    parsed = argumentsOf(process.argv.slice(2), ["--env", "--by", "--as", "--mail"]);
   } catch (error) {
     console.error((error as Error).message);
     return 2;
@@ -93,12 +102,15 @@ async function main(): Promise<number> {
         role: string;
         granted_at: Date;
         granted_by: string;
+        mail: boolean;
       }>(
-        `SELECT m.identity_id, i.hetu_hmac, m.role, m.granted_at, m.granted_by FROM moderator_roles m JOIN identity i ON i.id = m.identity_id ORDER BY m.granted_at`,
+        `SELECT m.identity_id, i.hetu_hmac, m.role, m.granted_at, m.granted_by,
+                EXISTS (SELECT 1 FROM staff_mail s WHERE s.identity_id = m.identity_id) AS mail
+           FROM moderator_roles m JOIN identity i ON i.id = m.identity_id ORDER BY m.granted_at`,
       );
       for (const r of rows)
         console.log(
-          `${r.role.padEnd(10)} ${r.hetu_hmac} identity ${r.identity_id} granted ${r.granted_at.toISOString()} by ${r.granted_by}`,
+          `${r.role.padEnd(10)} ${r.hetu_hmac} identity ${r.identity_id} granted ${r.granted_at.toISOString()} by ${r.granted_by}${r.mail ? "" : " (no --mail)"}`,
         );
       if (rows.length === 0) console.log("no staff roles");
       return 0;
@@ -117,6 +129,14 @@ async function main(): Promise<number> {
     // The staff list's contract holds the name to 200 characters (#310).
     if (by && by.length > GRANTOR_MAX) {
       console.error(`--by is a name of at most ${GRANTOR_MAX} characters`);
+      return 2;
+    }
+    const mail = arg("--mail");
+    if (
+      mail !== undefined &&
+      (command !== "grant" || !AccountEmail.safeParse({ email: mail }).success)
+    ) {
+      console.error("--mail is an e-mail address, given with grant");
       return 2;
     }
     const actor = arg("--as");
@@ -164,8 +184,21 @@ async function main(): Promise<number> {
           [found.id],
         );
       }
-      // Nothing changes, so nothing is written: the role keeps who granted it and when.
-      if (from === to) return { code: 0, said: to ? `already ${to}` : "no role to revoke" };
+      // Where the panel's mail goes, once the role it hangs on stands. A new
+      // address starts anew: reports from before it are the summary's to tell.
+      const address = async () => {
+        if (!mail) return "";
+        await tx.query(
+          `INSERT INTO staff_mail (identity_id, address) VALUES ($1, $2)
+           ON CONFLICT (identity_id) DO UPDATE SET address = EXCLUDED.address, given_at = now()`,
+          [found.id, mail],
+        );
+        return ", and the panel's mail goes to the address given";
+      };
+      // The role does not change, so it keeps who granted it and when.
+      if (from === to) {
+        return { code: 0, said: to ? `already ${to}${await address()}` : "no role to revoke" };
+      }
       const action: (typeof STAFF_ROLE_ACTIONS)[number] = !to
         ? "role.revoke"
         : from
@@ -183,7 +216,7 @@ async function main(): Promise<number> {
            ON CONFLICT (identity_id) DO UPDATE SET role = EXCLUDED.role, granted_by = EXCLUDED.granted_by, granted_at = now()`,
           [found.id, to, by],
         );
-        return { code: 0, said: `granted ${to}` };
+        return { code: 0, said: `granted ${to}${await address()}` };
       }
       await tx.query("DELETE FROM moderator_roles WHERE identity_id = $1", [found.id]);
       return { code: 0, said: "revoked" };

@@ -12,6 +12,13 @@ import type {
   PhotoVariant,
 } from "@kuutti/schema";
 import { advisoryLock } from "../lib/db.ts";
+import {
+  type Marks,
+  type Waiting,
+  type WaitingRow,
+  waitingColumns,
+  waitingOf,
+} from "../lib/waiting.ts";
 
 // Raw parameterised SQL for the same reason as identity/repo.ts: Deps.db is
 // the Queryable seam the test harness hands a rolled-back transaction through.
@@ -807,15 +814,14 @@ export async function listQueue(db: Queryable, limit: number): Promise<PhotoRevi
  * What waits in the photo queue for the front page (#303): how many, and
  * since when the oldest, from its owner's appeal if it came back that way.
  */
-export async function queueSummary(
-  db: Queryable,
-): Promise<{ waiting: number; oldestSince: Date | null }> {
-  const { rows } = await db.query<{ n: number; oldest: Date | null }>(
-    `SELECT count(*)::int AS n, min(coalesce(r.appealed_at, p.created_at)) AS oldest
+export async function queueSummary(db: Queryable, marks: Marks): Promise<Waiting> {
+  const { rows } = await db.query<WaitingRow>(
+    `SELECT ${waitingColumns("coalesce(r.appealed_at, p.created_at)", "$1", "$2")}
      FROM photo p LEFT JOIN photo_review r ON r.photo_id = p.id
      WHERE p.purpose = 'profile' AND p.state = 'queued'`,
+    [marks.since, marks.lateBefore],
   );
-  return { waiting: rows[0]?.n ?? 0, oldestSince: rows[0]?.oldest ?? null };
+  return waitingOf(rows);
 }
 
 export async function countQueue(db: Queryable): Promise<number> {

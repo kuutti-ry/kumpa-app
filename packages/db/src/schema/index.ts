@@ -4,6 +4,7 @@ export {
   adminSession,
   moderatorRole,
   moderatorRoles,
+  staffMail,
   staffNickname,
 } from "./admin.ts";
 export { type AuthRequest, authRequest } from "./auth-request.ts";

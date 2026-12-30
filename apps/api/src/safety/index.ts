@@ -47,4 +47,11 @@ export {
 } from "./sanctions.ts";
 // The staff list and its nicknames (#310, #929): the routes, and the halves erasure and the export call.
 export { eraseStaffNicknameOf, staffNicknameOf } from "./staff.ts";
+// The panel's mail to staff (#929, ADR-089): the minute's look, and the halves erasure and the export call.
+export {
+  eraseStaffMailOf,
+  type StaffMailDeps,
+  staffMailOf,
+  watchStaffMail,
+} from "./staff-mail.ts";
 export { staffAdminRoutes } from "./staff-routes.ts";

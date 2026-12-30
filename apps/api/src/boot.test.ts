@@ -231,6 +231,12 @@ describe("boot", () => {
     expect(off.jobs.map((entry) => entry.name)).not.toContain("inactivity-mail");
   });
 
+  it("hands out the mail to staff with the panel's address, and none where mail is off (#929)", async () => {
+    const on = await booted({ ADMIN_APP_URL: "https://admin.example.test" });
+    expect(on.staffMail).toMatchObject({ db: on.pool, panel: "https://admin.example.test" });
+    expect((await booted({ MAIL: "off" })).staffMail).toBeUndefined();
+  });
+
   it("arms the nightly jobs, each of which runs against the database it was given", async () => {
     const { jobs } = await booted();
     expect(jobs.map((j) => j.name)).toEqual([

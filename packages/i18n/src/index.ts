@@ -49,3 +49,4 @@ export {
 } from "./locales.ts";
 export { sanctionStatement } from "./sanction.ts";
 export { voiceQuestion } from "./voice.ts";
+export { waitedFor } from "./waited.ts";

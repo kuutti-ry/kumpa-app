@@ -32,8 +32,8 @@ const overview = {
   responseHours: 24,
   reviewHours: 48,
   queues: [
-    { queue: "photos", waiting: 0, oldestSince: null },
-    { queue: "feedback", waiting: 0, oldestSince: null },
+    { queue: "photos", waiting: 0, added: 0, oldestSince: null },
+    { queue: "feedback", waiting: 0, added: 0, oldestSince: null },
   ],
   foundThem: {
     days: 30,

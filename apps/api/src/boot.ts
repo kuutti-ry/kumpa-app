@@ -38,6 +38,7 @@ import {
   pruneAuditLog,
   prunePhotoCheckNotes,
   pruneReports,
+  type StaffMailDeps,
 } from "./safety/index.ts";
 
 export type BootOptions = {
@@ -56,6 +57,8 @@ export type Booted = {
   live: Live;
   /** The pushes in flight, which index.ts's shutdown waits for (#102). */
   push: Push;
+  /** The panel's mail to staff (#929), which index.ts looks after every minute; none where MAIL is off. */
+  staffMail?: StaffMailDeps;
 };
 
 /**
@@ -314,5 +317,14 @@ export async function boot({
     logger.error({ job: "pond-counter", err }, "first pond counter failed"),
   );
 
-  return { app, pool, jobs, live, push };
+  return {
+    app,
+    pool,
+    jobs,
+    live,
+    push,
+    ...(mailer
+      ? { staffMail: { db: pool, logger, mailer, now, panel: config.ADMIN_APP_URL } }
+      : {}),
+  };
 }

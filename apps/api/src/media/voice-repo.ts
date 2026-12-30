@@ -12,6 +12,13 @@ import type {
   VoiceState,
 } from "@kuutti/schema";
 import { advisoryLock, holdAccount } from "../lib/db.ts";
+import {
+  type Marks,
+  type Waiting,
+  type WaitingRow,
+  waitingColumns,
+  waitingOf,
+} from "../lib/waiting.ts";
 import { ACCESS_RETENTION_DAYS } from "./repo.ts";
 
 // The voice answer's SQL (ADR-086), as media/repo.ts keeps the photos': what a
@@ -224,13 +231,12 @@ export async function listVoiceQueue(
 }
 
 /** The front page's line: how many wait, and since when the oldest. */
-export async function voiceQueueSummary(
-  db: Queryable,
-): Promise<{ waiting: number; oldestSince: Date | null }> {
-  const { rows } = await db.query<{ n: number; oldest: Date | null }>(
-    "SELECT count(*)::int AS n, min(created_at) AS oldest FROM voice_answer WHERE state = 'queued'",
+export async function voiceQueueSummary(db: Queryable, marks: Marks): Promise<Waiting> {
+  const { rows } = await db.query<WaitingRow>(
+    `SELECT ${waitingColumns("created_at", "$1", "$2")} FROM voice_answer WHERE state = 'queued'`,
+    [marks.since, marks.lateBefore],
   );
-  return { waiting: rows[0]?.n ?? 0, oldestSince: rows[0]?.oldest ?? null };
+  return waitingOf(rows);
 }
 
 /** One recording as staff reads it, any account's. */

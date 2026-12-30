@@ -85,6 +85,10 @@ describe("seed", () => {
           push_quiet_from_hour: 22,
           push_quiet_to_hour: 8,
           moderation_response_hours: 24,
+          // #929: the mail to staff, the maintainer's of 30/12/2026.
+          staff_mail_hour: 8,
+          staff_report_mail_minutes: 60,
+          staff_reject_warning_days: 3,
           reports_per_day: 5,
           report_after_close_days: 30,
           // #105: the automatic shadow bans, the maintainer's of 19/10/2026.

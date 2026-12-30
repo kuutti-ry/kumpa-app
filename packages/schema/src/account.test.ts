@@ -331,6 +331,13 @@ function anExport(): Record<string, unknown> {
     },
     // Somebody on staff, whom the others gave a nickname (#929).
     staffNickname: "Aino",
+    // Where the panel's mail reaches them (#929, ADR-089).
+    staffMail: {
+      address: "aino@example.test",
+      givenAt: at,
+      lastSummaryOn: "2026-10-16",
+      toldOfReportsUntil: null,
+    },
   };
 }
 
@@ -369,6 +376,15 @@ describe("the account export", () => {
     without.staffNickname = null;
     expect(AccountExport.parse(without).staffNickname).toBeNull();
     delete without.staffNickname;
+    expect(codes(AccountExport, without)).toEqual(["invalid_type"]);
+  });
+
+  it("says where the panel's mail reaches somebody on staff, or null, and refuses an export that says neither (#929)", () => {
+    expect(AccountExport.parse(anExport()).staffMail?.address).toBe("aino@example.test");
+    const without = anExport();
+    without.staffMail = null;
+    expect(AccountExport.parse(without).staffMail).toBeNull();
+    delete without.staffMail;
     expect(codes(AccountExport, without)).toEqual(["invalid_type"]);
   });
 

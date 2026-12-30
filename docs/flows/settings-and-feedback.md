@@ -155,7 +155,7 @@ flowchart TB
     s31["Chooses a kind, writes a few lines, chooses Send"]
   end
   subgraph app["The app"]
-    s30["Says the moderators see whose it is and nobody is mailed; asks What is it about? and Your feedback"]
+    s30["Says the moderators see whose it is and the sender gets no e-mail; asks What is it about? and Your feedback"]
     s32["Sends the kind and the words, with the app's version, the platform and the language"]
     s34(["Keeps the draft and says You’ve reached today’s limit. Try again after midnight."])
     s36(["Says Thank you, with Send more"])
@@ -180,7 +180,7 @@ flowchart TB
 ### Steps
 
 29. The person opens "Give feedback" in Settings, there while they are signed in (where it sits: see Open).
-30. The app says "Only moderators can see which account sent this feedback. No e-mail is sent." and asks "What is it about?": "A bug", "An idea", "A complaint" or "Praise", each with a circle before it, the chosen one filled and ticked, never told by colour alone. Below it, the field "Your feedback". "Send" stays disabled until a kind is chosen and something is written. Words typed and not sent mark the row "Not saved", and leaving Settings then asks first.
+30. The app says "Only moderators can see which account sent this feedback. You get no e-mail about it." and asks "What is it about?": "A bug", "An idea", "A complaint" or "Praise", each with a circle before it, the chosen one filled and ticked, never told by colour alone. Below it, the field "Your feedback". "Send" stays disabled until a kind is chosen and something is written. Words typed and not sent mark the row "Not saved", and leaving Settings then asks first.
 31. The person chooses a kind, writes a few lines, up to a length the contract sets, and chooses "Send", which says "Sending…".
 32. The app sends the kind and the words, trimmed, with the app's version, the platform (iOS, Android, or web for the preview) and the language it shows, which it reads by itself. If sending fails for any reason but the day's cap, it says "That didn’t work. Try again." and keeps the kind and the words.
 33. The API counts the person's feedback of the Finnish day, in the same statement that would store the new one. Fewer than `feedback_per_day`: 35. Otherwise: 34.
@@ -244,3 +244,4 @@ flowchart TB
 - 2026-12-27 (#802): the languages, the themes and what feedback is about have a circle before each, as the profile's options have.
 - 2026-12-29 (#911): Terms of use and Privacy link to the newest text on the website, with no version in the app; and "Sensitive answers" has the button "Update the app" where its text says to.
 - 2026-12-29 (#922): whom one seeks and its consent, once taken back, can be given again on the profile's "What you seek" as well as in onboarding.
+- 2026-12-30 (#929): the line over the feedback form says that the sender gets no e-mail about it, where it said that no e-mail is sent: the moderators are mailed how much waits, and never what it says.

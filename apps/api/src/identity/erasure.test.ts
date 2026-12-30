@@ -991,6 +991,47 @@ describe("account erasure and export: what the verification of 08/10 found (#51)
     ]);
   });
 
+  test("Where a moderator gets the panel's mail is in the export and goes with their own account", async ({
+    ctx,
+  }) => {
+    const { app } = await appWith(ctx, { media: false });
+    const a = await signedInAccount(ctx.client, "a");
+    const b = await signedInAccount(ctx.client, "b");
+    const c = await signedInAccount(ctx.client, "c");
+    await ctx.client.query(
+      `INSERT INTO moderator_roles (identity_id, role, granted_by)
+       SELECT identity_id, 'moderator', 'test' FROM account WHERE id = ANY($1)`,
+      [[a.accountId, c.accountId]],
+    );
+    await ctx.client.query(
+      `INSERT INTO staff_mail (identity_id, address, given_at, summary_on, reports_told_at)
+       SELECT identity_id, 'aino@example.test', '2026-10-01T08:00:00Z'::timestamptz,
+              '2026-10-16'::date, '2026-10-15T21:30:00Z'::timestamptz FROM account WHERE id = $1
+       UNION ALL
+       SELECT identity_id, 'cecilia@example.test', '2026-10-02T08:00:00Z', NULL, NULL
+         FROM account WHERE id = $2`,
+      [a.accountId, c.accountId],
+    );
+    expect((await exportOf(app, a.headers)).staffMail).toEqual({
+      address: "aino@example.test",
+      givenAt: "2026-10-01T08:00:00.000Z",
+      lastSummaryOn: "2026-10-16",
+      toldOfReportsUntil: "2026-10-15T21:30:00.000Z",
+    });
+    // One given and not used yet; and nobody else's file says any.
+    expect((await exportOf(app, c.headers)).staffMail).toEqual({
+      address: "cecilia@example.test",
+      givenAt: "2026-10-02T08:00:00.000Z",
+      lastSummaryOn: null,
+      toldOfReportsUntil: null,
+    });
+    expect((await exportOf(app, b.headers)).staffMail).toBeNull();
+    expect((await del(app, a.headers)).status).toBe(204);
+    expect((await ctx.client.query("SELECT address FROM staff_mail")).rows).toEqual([
+      { address: "cecilia@example.test" },
+    ]);
+  });
+
   test("The export carries the identity's standing, the refused attempts, the cooldown, the state change and each device's user agent", async ({
     ctx,
   }) => {

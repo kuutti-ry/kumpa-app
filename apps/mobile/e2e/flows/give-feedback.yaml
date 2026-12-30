@@ -16,7 +16,7 @@ name: Feedback sent from Settings is thanked, the kind chosen in words
     env:
       ROW: "Give feedback|Anna palautetta|Ge respons"
       INSIDE: "What is it about\\?|Mistä on kyse\\?|Vad gäller det\\?"
-- assertVisible: "Only moderators can see which account sent this feedback\\. No e-mail is sent\\.|Vain moderaattorit näkevät, miltä tililtä palaute tuli\\. Palautteesta ei lähetetä sähköpostia\\.|Bara moderatorerna kan se att responsen kommer från ditt konto\\. Ingen får e-post\\."
+- assertVisible: "Only moderators can see which account sent this feedback\\. You get no e-mail about it\\.|Vain moderaattorit näkevät, miltä tililtä palaute tuli\\. Et saa palautteesta sähköpostia\\.|Bara moderatorerna kan se att responsen kommer från ditt konto\\. Du får ingen e-post om den\\."
 # The kind is a radio button whose label ticks it in words, never a colour alone.
 - tapOn: "An idea|Idea|En idé"
 - assertVisible: "✓ An idea|✓ Idea|✓ En idé"

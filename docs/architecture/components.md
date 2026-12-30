@@ -81,7 +81,7 @@ flowchart TB
 ```mermaid
 flowchart TB
   accTitle: Components, part 2: inside the API's one process
-  accDescr: One Node process serves HTTP and the chat's WebSocket on the same server. Only the serving process runs the nightly timer, polls SQS for mail feedback and reads the versions of the legal texts from the website. Requests pass the app-wide middleware, then a guard, then a slice's route. The socket's upgrade passes the same middleware, then authenticates by its first frame and registers with the live hub. The slices, the hub and the jobs reach PostgreSQL through one pool. The chat's triggers notify on commit, and one pooled connection listens and hands each notification to the hub. Two dashed arrows show the proposed PostgreSQL locks for the right to serve and for the nightly batch.
+  accDescr: One Node process serves HTTP and the chat's WebSocket on the same server. Only the serving process runs the nightly timer, looks every minute whether staff are due a mail, polls SQS for mail feedback and reads the versions of the legal texts from the website. Requests pass the app-wide middleware, then a guard, then a slice's route. The socket's upgrade passes the same middleware, then authenticates by its first frame and registers with the live hub. The slices, the hub and the jobs reach PostgreSQL through one pool. The chat's triggers notify on commit, and one pooled connection listens and hands each notification to the hub. Two dashed arrows show the proposed PostgreSQL locks for the right to serve and for the nightly batch.
   subgraph process["The API's one process"]
     c13["The server: serve() from @hono/node-server on PORT"]
     c14["Boot: error reporting, the bank's discovery, the pool, migrations, media, mail, push, the app and the jobs"]
@@ -96,6 +96,7 @@ flowchart TB
     c23["lib/: configuration, logger, Sentry, S3, SSM, mail, SQS polling, push, limits, errors, the session check"]
     c24["The pool of database connections"]
     c35["The legal texts' watch: the website's versions of the terms and the privacy notice, every five minutes"]
+    c36["The mail to staff: every minute, whether a morning's mail or word of a report is due"]
   end
   c25[("PostgreSQL: the tables, and the chat's triggers that notify on commit")]
   c13 -->|"loads configuration and starts mail feedback when serving"| c23
@@ -113,6 +114,8 @@ flowchart TB
   c13 -->|"arms"| c21
   c13 -->|"starts when serving"| c35
   c35 -->|"writes a version not seen before"| c24
+  c13 -->|"starts when serving, where mail is on"| c36
+  c36 -->|"counts what waits, claims the mail, then sends it through lib/"| c24
   c21 -.->|"planned #741, try the nightly lock for this batch"| c25
   c21 -->|"runs"| c22
   c22 --> c24
@@ -142,9 +145,10 @@ flowchart TB
 24. **The pool**: `DB_POOL_MAX` connections, one of them held by the chat listener (20).
 25. **PostgreSQL**: the tables, and the chat's triggers, which send a notification when their transaction commits and none when it rolls back. Its notifications go to the listener (20).
 
-One more, numbered after part 4's since it came later:
+Two more, numbered after part 4's since they came later:
 
 - 35. **The legal texts' watch** (`identity/legal-versions.ts`, #911, ADR-010 §26) reads `https://kumpa.fi/legal/versions.json` as the process starts to serve and every five minutes, and writes a version of the terms or the privacy notice it has not seen into `legal_text`, through the pool (24). The version written last is the one everybody is asked to agree to. When the website cannot be read it logs a warning, and the last versions stand. No request waits for it.
+- 36. **The mail to staff** (`safety/staff-mail.ts`, #929, ADR-089) looks a minute after the last look ended whether anybody on staff is due the morning's mail or word of a report. It claims a mail in the database (24) before sending it through `lib/`'s mailer (23), so a second process sends none twice. On SIGTERM no look begins, and the pool closes once the one under way has ended. Where `MAIL` is off it is not started.
 
 ## Part 3: the slices, and which app holds which
 
@@ -220,7 +224,7 @@ flowchart LR
 - The generated client: `apps/api/scripts/openapi.ts`, `apps/api/openapi.json`, `.github/workflows/ci.yml` (the drift check)
 - The web target: `scripts/dev-env.ts` (Metro on 8081 serves it), `apps/mobile/package.json` (`web`)
 - Specs: `features/identity`, `features/media`, `features/pond`, `features/matching`, `features/chat`, `features/safety`, `features/notifications`
-- ADRs: [ADR-003](../adr/003-types-across-the-client-server-boundary.md) (the generated client), [ADR-014](../adr/014-demo-mode.md) (the mock bank and the demo tools), [ADR-017](../adr/017-tunnistus-oidc-package.md) §6 (the kit's own repository), [ADR-021](../adr/021-tests-at-every-level.md) (the levels the packages carry), [ADR-026](../adr/026-limits-per-person-and-sign-in-doors.md) (the limiters), [ADR-031](../adr/031-chat.md) §9 (the socket in the process), [ADR-070](../adr/070-no-pull-request-previews.md) (the web target is local only), [ADR-079](../adr/079-the-box-replaces-itself.md) (proposed recovery and nightly locks), [ADR-084](../adr/084-mail-suppression-and-inactivity.md) (mail suppression and the opt-in reminder)
+- ADRs: [ADR-003](../adr/003-types-across-the-client-server-boundary.md) (the generated client), [ADR-014](../adr/014-demo-mode.md) (the mock bank and the demo tools), [ADR-017](../adr/017-tunnistus-oidc-package.md) §6 (the kit's own repository), [ADR-021](../adr/021-tests-at-every-level.md) (the levels the packages carry), [ADR-026](../adr/026-limits-per-person-and-sign-in-doors.md) (the limiters), [ADR-031](../adr/031-chat.md) §9 (the socket in the process), [ADR-089](../adr/089-telling-the-moderators.md) (the mail to staff), [ADR-070](../adr/070-no-pull-request-previews.md) (the web target is local only), [ADR-079](../adr/079-the-box-replaces-itself.md) (proposed recovery and nightly locks), [ADR-084](../adr/084-mail-suppression-and-inactivity.md) (mail suppression and the opt-in reminder)
 - Issues: #1 and #2 (the slices and their boundary), #44 (the kit to npm), #196 (mail feedback and the reminder), #349 (the socket), #416 (the notices package), #741 (automatic replacement)
 
 ## Open

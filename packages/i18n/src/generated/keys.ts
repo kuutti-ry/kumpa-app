@@ -253,6 +253,17 @@ export type MessageParams = {
   "admin.late": { "hours": string };
   "admin.licenses.link": Record<never, never>;
   "admin.loadFailed": Record<never, never>;
+  "admin.mail.reports.body": { "waiting": number; "limit": string };
+  "admin.mail.reports.subject": { "added": number };
+  "admin.mail.summary.automaticBans": { "waiting": number };
+  "admin.mail.summary.feedback": { "waiting": number };
+  "admin.mail.summary.oneLate": { "age": string; "rule": string; "limit": string };
+  "admin.mail.summary.photos": { "waiting": number };
+  "admin.mail.summary.rejectSoon": { "soon": number; "days": number };
+  "admin.mail.summary.reports": { "waiting": number };
+  "admin.mail.summary.someLate": { "late": number; "age": string; "rule": string; "limit": string };
+  "admin.mail.summary.subject": { "waiting": number; "late": number };
+  "admin.mail.summary.voices": { "waiting": number };
   "admin.matching.apply.close": Record<never, never>;
   "admin.matching.apply.open": Record<never, never>;
   "admin.matching.cancel": Record<never, never>;
@@ -299,7 +310,7 @@ export type MessageParams = {
   "admin.overview.queue.voices": Record<never, never>;
   "admin.overview.refresh": Record<never, never>;
   "admin.overview.title": Record<never, never>;
-  "admin.overview.waiting": { "waiting": number; "age": string };
+  "admin.overview.waiting": { "waiting": number; "added": number; "age": string };
   "admin.queue.account": { "account": string };
   "admin.queue.appealed": Record<never, never>;
   "admin.queue.approve": Record<never, never>;

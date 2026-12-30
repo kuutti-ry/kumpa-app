@@ -106,6 +106,7 @@ export function Overview() {
                           ? t("admin.overview.none")
                           : t("admin.overview.waiting", {
                               waiting: q.waiting,
+                              added: q.added,
                               age: ageOf(q.oldestSince, now),
                             })}
                       </p>

@@ -262,7 +262,7 @@ export const sv: Readonly<Record<string, string>> = {
   "errors.voice_unsupported": "Den här inspelningen kan inte användas. Spela in på nytt.",
   "errors.your_turn_limit": "Du har samtal som väntar på svar. Svara i ett av dem eller avsluta ett samtal först.",
   "feedback.another": "Skicka mer",
-  "feedback.explain": "Bara moderatorerna kan se att responsen kommer från ditt konto. Ingen får e-post.",
+  "feedback.explain": "Bara moderatorerna kan se att responsen kommer från ditt konto. Du får ingen e-post om den.",
   "feedback.kind.bug": "En bugg",
   "feedback.kind.complaint": "Ett klagomål",
   "feedback.kind.idea": "En idé",

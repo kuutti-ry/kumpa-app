@@ -22,9 +22,15 @@ const before = (ms: number) => new Date(Date.parse(NOW) - ms).toISOString();
 type Queue = {
   queue: "reports" | "automatic_bans" | "photos" | "voices" | "feedback";
   waiting: number;
+  added: number;
   oldestSince: string | null;
 };
-const empty = (queue: Queue["queue"]): Queue => ({ queue, waiting: 0, oldestSince: null });
+const empty = (queue: Queue["queue"]): Queue => ({
+  queue,
+  waiting: 0,
+  added: 0,
+  oldestSince: null,
+});
 /** The front page's answer; the automatic bans' review time (#105) apart from the response time. */
 const noneFound = { here: 0, elsewhere: 0, other: 0 };
 const overview = (
@@ -117,9 +123,9 @@ describe("the front page", () => {
     release(
       json(
         overview([
-          { queue: "feedback", waiting: 1, oldestSince: before(2 * HOUR) },
-          { queue: "photos", waiting: 3, oldestSince: before(5 * HOUR) },
-          { queue: "voices", waiting: 2, oldestSince: before(HOUR) },
+          { queue: "feedback", waiting: 1, added: 0, oldestSince: before(2 * HOUR) },
+          { queue: "photos", waiting: 3, added: 2, oldestSince: before(5 * HOUR) },
+          { queue: "voices", waiting: 2, added: 1, oldestSince: before(HOUR) },
         ]),
       ),
     );
@@ -127,8 +133,8 @@ describe("the front page", () => {
     expect(screen.queryByText("Loading…")).toBeNull();
     expect(lines.map((line) => line.textContent)).toEqual([
       "Feedback 1 waits. Oldest: 2 hours",
-      "Photos 3 wait. Oldest: 5 hours",
-      "Voice answers 2 wait. Oldest: 1 hour",
+      "Photos 3 wait (+2). Oldest: 5 hours",
+      "Voice answers 2 wait (+1). Oldest: 1 hour",
     ]);
     expect(within(lines[2] as HTMLElement).getByRole("link")).toHaveAttribute("href", "/voices");
     expect(calls).toHaveLength(1);
@@ -144,10 +150,10 @@ describe("the front page", () => {
     fetchMock([
       answer(
         overview([
-          { queue: "reports", waiting: 1, oldestSince: before(HOUR) },
-          { queue: "automatic_bans", waiting: 3, oldestSince: before(HOUR) },
-          { queue: "photos", waiting: 2, oldestSince: before(HOUR) },
-          { queue: "feedback", waiting: 4, oldestSince: before(HOUR) },
+          { queue: "reports", waiting: 1, added: 0, oldestSince: before(HOUR) },
+          { queue: "automatic_bans", waiting: 3, added: 0, oldestSince: before(HOUR) },
+          { queue: "photos", waiting: 2, added: 0, oldestSince: before(HOUR) },
+          { queue: "feedback", waiting: 4, added: 0, oldestSince: before(HOUR) },
         ]),
       ),
     ]);
@@ -162,7 +168,10 @@ describe("the front page", () => {
   it("makes every link a 44 pt target the keyboard reaches, an empty queue's too", async () => {
     fetchMock([
       answer(
-        overview([{ queue: "photos", waiting: 1, oldestSince: before(HOUR) }, empty("feedback")]),
+        overview([
+          { queue: "photos", waiting: 1, added: 0, oldestSince: before(HOUR) },
+          empty("feedback"),
+        ]),
       ),
     ]);
     show();
@@ -180,7 +189,10 @@ describe("the front page", () => {
   it("says nothing waits after an empty queue, and only there", async () => {
     fetchMock([
       answer(
-        overview([empty("photos"), { queue: "feedback", waiting: 2, oldestSince: before(HOUR) }]),
+        overview([
+          empty("photos"),
+          { queue: "feedback", waiting: 2, added: 0, oldestSince: before(HOUR) },
+        ]),
       ),
     ]);
     show();
@@ -228,7 +240,9 @@ describe("the front page", () => {
     ])("says %s after %d ms", async (age, ms) => {
       // A response time no age here reaches: "Late" stays out of the line.
       fetchMock([
-        answer(overview([{ queue: "photos", waiting: 1, oldestSince: before(ms) }], 10_000)),
+        answer(
+          overview([{ queue: "photos", waiting: 1, added: 0, oldestSince: before(ms) }], 10_000),
+        ),
       ]);
       show();
       expect(await lineOf("Photos")).toHaveTextContent(
@@ -241,7 +255,7 @@ describe("the front page", () => {
       fetchMock([
         answer(
           overview(
-            [{ queue: "feedback", waiting: 1, oldestSince: "2020-01-01T09:00:00.000Z" }],
+            [{ queue: "feedback", waiting: 1, added: 0, oldestSince: "2020-01-01T09:00:00.000Z" }],
             24,
             past,
           ),
@@ -258,8 +272,8 @@ describe("the front page", () => {
       fetchMock([
         answer(
           overview([
-            { queue: "photos", waiting: 1, oldestSince: before(24 * HOUR - 1) },
-            { queue: "feedback", waiting: 1, oldestSince: before(24 * HOUR) },
+            { queue: "photos", waiting: 1, added: 0, oldestSince: before(24 * HOUR - 1) },
+            { queue: "feedback", waiting: 1, added: 0, oldestSince: before(24 * HOUR) },
           ]),
         ),
       ]);
@@ -274,8 +288,8 @@ describe("the front page", () => {
       fetchMock([
         answer(
           overview([
-            { queue: "photos", waiting: 2, oldestSince: before(24 * HOUR + 1) },
-            { queue: "feedback", waiting: 1, oldestSince: before(HOUR) },
+            { queue: "photos", waiting: 2, added: 0, oldestSince: before(24 * HOUR + 1) },
+            { queue: "feedback", waiting: 1, added: 0, oldestSince: before(HOUR) },
           ]),
         ),
       ]);
@@ -295,8 +309,8 @@ describe("the front page", () => {
         answer(
           overview(
             [
-              { queue: "photos", waiting: 1, oldestSince: before(36 * HOUR) },
-              { queue: "feedback", waiting: 1, oldestSince: before(9 * 24 * HOUR) },
+              { queue: "photos", waiting: 1, added: 0, oldestSince: before(36 * HOUR) },
+              { queue: "feedback", waiting: 1, added: 0, oldestSince: before(9 * 24 * HOUR) },
             ],
             36,
           ),
@@ -315,9 +329,9 @@ describe("the front page", () => {
         answer(
           overview(
             [
-              { queue: "reports", waiting: 1, oldestSince: before(24 * HOUR + 1) },
-              { queue: "automatic_bans", waiting: 2, oldestSince: before(48 * HOUR) },
-              { queue: "photos", waiting: 1, oldestSince: before(24 * HOUR) },
+              { queue: "reports", waiting: 1, added: 0, oldestSince: before(24 * HOUR + 1) },
+              { queue: "automatic_bans", waiting: 2, added: 0, oldestSince: before(48 * HOUR) },
+              { queue: "photos", waiting: 1, added: 0, oldestSince: before(24 * HOUR) },
             ],
             24,
             NOW,
@@ -340,8 +354,8 @@ describe("the front page", () => {
         answer(
           overview(
             [
-              { queue: "automatic_bans", waiting: 1, oldestSince: before(12 * HOUR + 1) },
-              { queue: "photos", waiting: 1, oldestSince: before(12 * HOUR + 1) },
+              { queue: "automatic_bans", waiting: 1, added: 0, oldestSince: before(12 * HOUR + 1) },
+              { queue: "photos", waiting: 1, added: 0, oldestSince: before(12 * HOUR + 1) },
             ],
             24,
             NOW,
@@ -409,7 +423,7 @@ describe("the front page", () => {
       answer({
         now: NOW,
         responseHours: 24,
-        queues: [{ queue: "reports", waiting: -1, oldestSince: null }],
+        queues: [{ queue: "reports", waiting: -1, added: 0, oldestSince: null }],
       }),
     ]);
     show();
@@ -451,7 +465,7 @@ describe("the front page", () => {
       () =>
         json(
           overview([
-            { queue: "photos", waiting: 5, oldestSince: before(30 * HOUR) },
+            { queue: "photos", waiting: 5, added: 0, oldestSince: before(30 * HOUR) },
             empty("feedback"),
           ]),
         ),
