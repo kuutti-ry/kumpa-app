@@ -174,4 +174,40 @@ done
 GH_DOWN="pr merge" one "$patch"
 check "a merge GitHub refuses turns the run red" '[ "$code" -ne 0 ] && ! grep -q "#7 merged" "$work/out"'
 
+# dependabot.yml's groups against the script's `native`, for every package the
+# workspace asks for. Dependabot takes the group whose pattern names a package
+# most closely, and one without patterns goes before a wildcard: two of Expo's
+# and React Native's came in the month's group that way and held it (#937).
+code=0
+NATIVE=$(sed -n 's/^ *def native: test("\(.*\)");$/\1/p' "$here/merge-dependabot.sh") \
+  python3 - "$here/../.." >"$work/out" 2>&1 <<'PY' || code=$?
+import fnmatch, json, os, pathlib, re, sys
+import yaml
+
+root = pathlib.Path(sys.argv[1])
+updates = yaml.safe_load((root / ".github/dependabot.yml").read_text())["updates"]
+groups = next(u for u in updates if u["package-ecosystem"] == "npm")["groups"]
+
+
+def closeness(group, name):  # dependabot-core's PatternSpecificityCalculator
+    if "patterns" not in group:
+        return 500
+    fits = [p for p in group["patterns"] if fnmatch.fnmatchcase(name, p)]
+    return max((1000 if p == name else 1 if p == "*" else 100 for p in fits), default=0)
+
+
+names = set()
+for file in [root / "package.json", *root.glob("apps/*/package.json"), *root.glob("packages/*/package.json")]:
+    package = json.loads(file.read_text())
+    names |= {**package.get("dependencies", {}), **package.get("devDependencies", {})}.keys()
+wrong = []
+for name in sorted(names):
+    group = max(groups, key=lambda g: closeness(groups[g], name))
+    if (group == "phone-native") != bool(re.search(os.environ["NATIVE"], name)):
+        wrong.append(f"{name} comes in {group}")
+print("\n".join(wrong))
+sys.exit(bool(wrong))
+PY
+check "Dependabot groups apart what the script holds for a person" '[ "$code" -eq 0 ]'
+
 [ "$failed" -eq 0 ] || { echo "$failed failed"; exit 1; }

@@ -33,8 +33,7 @@ updates:
       # What can move the phone app's native side, which orphans the builds in
       # the stores from updates over the air: a person merges these, and the
       # rest merges itself (ADR-087, .github/scripts/merge-dependabot.sh, whose
-      # `native` names the same packages). A package goes to the first group
-      # that fits.
+      # `native` names the same packages).
       phone-native:
         patterns:
           - "expo"
@@ -46,7 +45,11 @@ updates:
           - "@react-native*"
           - "@sentry/react-native"
         update-types: ["minor", "patch"]
+      # The rest. The "*" is what leaves the packages above to their group:
+      # Dependabot takes the closest pattern, and a group without any goes
+      # before a wildcard (merge-dependabot.test.sh holds it).
       minor-and-patch:
+        patterns: ["*"]
         update-types: ["minor", "patch"]
     ignore:
       # The Expo SDK pins these, patch included (`npx expo install --check`
