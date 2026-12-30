@@ -145,10 +145,15 @@ export const StaffNickname = z
     nickname: z
       .string()
       .trim()
-      .min(1)
       .max(STAFF_NICKNAME_MAX)
-      // One line of text: a control character is no part of a name, and the database refuses a NUL.
-      .refine((value) => !/\p{Cc}/u.test(value), "No control characters")
+      // One line that reads as it is written: no control character (the database refuses a NUL),
+      // line separator or mark that turns the text around, and something to see.
+      .refine(
+        (value) =>
+          !/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/u.test(value) &&
+          /[\p{L}\p{N}\p{P}\p{S}]/u.test(value),
+        "One line of visible text",
+      )
       .nullable(),
   })
   .strict()

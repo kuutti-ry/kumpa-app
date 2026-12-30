@@ -255,17 +255,21 @@ describe("a nickname of staff (#929)", () => {
       "a".repeat(STAFF_NICKNAME_MAX),
     ],
     ["words, an emoji and a hyphen", "Anna-Liisa 🐟", "Anna-Liisa 🐟"],
+    ["an emoji joined of several, alone", "👩‍⚕️", "👩‍⚕️"],
     ["none", null, null],
   ])("takes %s", (_, nickname, kept) => {
     expect(StaffNickname.parse({ nickname })).toEqual({ nickname: kept });
   });
 
   it.each([
-    ["an empty one", { nickname: "" }, "too_small"],
-    ["spaces alone", { nickname: " \t " }, "too_small"],
+    ["an empty one", { nickname: "" }, "custom"],
+    ["spaces alone", { nickname: " \t " }, "custom"],
     ["one character too many", { nickname: "a".repeat(STAFF_NICKNAME_MAX + 1) }, "too_big"],
     ["two lines", { nickname: "a\nb" }, "custom"],
     ["a NUL", { nickname: "a\u0000b" }, "custom"],
+    ["a line separator", { nickname: "a\u2028b" }, "custom"],
+    ["a character nobody sees, alone", { nickname: "\u200b" }, "custom"],
+    ["text turned around", { nickname: "a\u202eb" }, "custom"],
     ["a number", { nickname: 7 }, "invalid_type"],
     ["nothing said", {}, "invalid_type"],
     ["a role beside it", { nickname: "A", role: "admin" }, "unrecognized_keys"],

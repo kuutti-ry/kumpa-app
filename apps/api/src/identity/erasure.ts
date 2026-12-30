@@ -216,8 +216,6 @@ export async function eraseAccount(deps: ErasureDeps, accountId: string): Promis
     // tombstone nulls the address and its confirmation. Not in the summary.
     await repo.deleteEmailRows(tx, accountId);
     const feedback = await deleteFeedbackOfAccount(tx, accountId);
-    // A member of staff's role stays on the identity; what they were called goes (#929). Not in the summary.
-    await eraseStaffNicknameOf(tx, accountId);
     // Before the sanctions go: what a shadow ban withheld is known by it (ADR-031 §5).
     const chat = await eraseConversationsOf({ db: tx, now: () => at }, accountId);
     // Before the sanctions: a warning's notice points at its warning (#176).
@@ -233,6 +231,10 @@ export async function eraseAccount(deps: ErasureDeps, accountId: string): Promis
     }
     const deletion = recordDeletion({ deletionCount: identity.deletionCount }, at);
     await repo.recordIdentityDeletion(tx, identity.identityId, deletion);
+    // A member of staff's role stays on the identity; what they were called goes (#929). After the
+    // identity's row, as the command that takes a role away holds it before the nickname: the other
+    // way round, each would wait for the other. Not in the summary.
+    await eraseStaffNicknameOf(tx, accountId);
     return {
       sessions,
       pushTokens,

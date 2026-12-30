@@ -417,15 +417,16 @@ describe("POST /admin/staff/{id}/nickname (#929)", () => {
     }
     // Saying again what stands changes nothing, so it writes nothing.
     const rows = (await auditRows(ctx)).slice(before);
-    expect(rows).toHaveLength(2);
-    for (const [index, nickname] of ["set", "cleared"].entries()) {
-      expect(rows[index]).toMatchObject({
+    // One transaction gives both the same time, so which was first is not in them.
+    expect(rows.map((row) => row.detail.nickname).sort()).toEqual(["cleared", "set"]);
+    for (const row of rows) {
+      expect(row).toMatchObject({
         actor_identity_id: admin.identityId,
         action: "staff.nickname",
         subject_type: "identity",
         subject_id: member.identityId,
-        detail: { nickname },
       });
+      expect(Object.keys(row.detail)).toEqual(["nickname"]);
     }
     expect(JSON.stringify(rows)).not.toContain("Secretname");
     expect(lines().filter((l) => l.msg === "staff nickname set")).toMatchObject([
@@ -474,6 +475,7 @@ describe("POST /admin/staff/{id}/nickname (#929)", () => {
       { nickname: "x".repeat(STAFF_NICKNAME_MAX + 1) },
       { nickname: "a\nb" },
       { nickname: "a\u0000b" },
+      { nickname: "\u200b" },
       { nickname: 7 },
       {},
       { nickname: "X", role: "admin" },

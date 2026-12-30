@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { eraseAccount } from "../identity/index.ts";
 import { signedInAccount } from "../test/account.ts";
 import { captureLogger } from "../test/harness.ts";
-import { pidOf, waitsFor, watched, withTwoConnections } from "../test/races.ts";
+import { pidOf, type Watched, waitsFor, watched, withTwoConnections } from "../test/races.ts";
 import { lockStaffMember, setStaffNickname } from "./staff.ts";
 
 // A nickname of staff (#929) against what takes it away: the erasure of their
@@ -68,6 +68,43 @@ describe.each(TAKEN_AWAY)("a nickname set against %s", (_, takeAway) => {
       expect(await locked.outcome).toBeNull();
       await setting.query("ROLLBACK");
       expect(await left()).toEqual([]);
+    });
+  });
+});
+
+describe("the erasure of an account whose role is taken away meanwhile", () => {
+  it("waits for the command, and neither ends the other (40P01)", async () => {
+    await withTwoConnections("kuutti-929-revoke", async (pool, erasing, revoking) => {
+      const member = await memberOfStaff(pool);
+      await setStaffNickname(pool, member.identityId, "Aino");
+      const { logger } = await captureLogger();
+      const erasingPid = await pidOf(erasing);
+      const revokingPid = await pidOf(revoking);
+      await erasing.query("BEGIN");
+      await revoking.query("BEGIN");
+      // The command holds the identity from its first statement (packages/db/src/cli/moderator.ts),
+      // and its DELETE of the role takes the nickname along by the foreign key.
+      await revoking.query("SELECT 1 FROM identity WHERE id = $1 FOR NO KEY UPDATE", [
+        member.identityId,
+      ]);
+      const erasure: Watched<null> = watched(
+        eraseAccount({ db: erasing, logger, now: () => new Date() }, member.accountId).then(
+          () => null,
+        ),
+      );
+      expect(await waitsFor(pool, erasingPid, revokingPid, erasure.settled)).toBe(true);
+      const revoked = watched(
+        revoking
+          .query("DELETE FROM moderator_roles WHERE identity_id = $1", [member.identityId])
+          .then(() => null),
+      );
+      expect(await waitsFor(pool, revokingPid, erasingPid, revoked.settled)).toBe(false);
+      expect(await revoked.outcome).toBeNull();
+      await revoking.query("COMMIT");
+      expect(await erasure.outcome).toBeNull();
+      await erasing.query("COMMIT");
+      expect((await pool.query("SELECT 1 FROM staff_nickname")).rowCount).toBe(0);
+      expect((await pool.query("SELECT 1 FROM moderator_roles")).rowCount).toBe(0);
     });
   });
 });
