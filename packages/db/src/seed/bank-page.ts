@@ -142,7 +142,6 @@ ${buttons}
       #group-names { margin-top: 12px; }
       .names { gap: 6px; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
       .names button[data-persona] { min-height: 44px; padding: 8px 12px; font-weight: 600; }
-      button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
       .name { display: block; font-weight: 600; }
       .note { display: block; color: var(--soft); font-size: 0.9375rem; }
       .bank { display: block; color: var(--soft); font-size: 0.875rem; }
@@ -150,6 +149,7 @@ ${buttons}
       input, textarea { font: inherit; color: inherit; width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
       textarea { font-family: ui-monospace, monospace; font-size: 0.875rem; min-height: 14rem; }
       button[type="submit"] { min-height: 48px; padding: 10px 20px; margin-top: 12px; font-weight: 600; }
+      button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
     </style>
   </head>
   <body>

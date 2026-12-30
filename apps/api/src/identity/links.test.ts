@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect } from "vitest";
 import { createApp } from "../app.ts";
 import { captureLogger, test, testConfig } from "../test/harness.ts";
@@ -226,7 +226,7 @@ describe("the return a browser kept", () => {
       fc.stringMatching(/^[A-Za-z0-9_-]{43}$/),
     );
     await fc.assert(
-      fc.asyncProperty(sent, async (code) => {
+      fc.property(sent, async (code) => {
         const res = await app.request(`/auth/return?code=${encodeURIComponent(code)}`);
         expect(res.status).toBe(302);
         expect(res.headers.get("location")).toBe(

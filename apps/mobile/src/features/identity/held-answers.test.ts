@@ -1,7 +1,7 @@
 import { otherGuildOf, PROFILE_FIELDS, PROMPTS_MAX } from "@kuutti/schema";
 import { Directory, File } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { Platform } from "react-native";
 import { deferred } from "@/test/deferred";
 import {
@@ -320,7 +320,7 @@ describe("held answers (#863, ADR-010 §23)", () => {
       .map(([answers, others]) => ({ ...others, ...answers }));
     let kept = 0;
     await fc.assert(
-      fc.asyncProperty(fc.oneof(fc.jsonValue(), shaped, withOthers), async (value) => {
+      fc.property(fc.oneof(fc.jsonValue(), shaped, withOthers), async (value) => {
         keep(value);
         // The read that does not wait says the same, and leaves the store as it is.
         const now = heldAnswersNow(NOW);

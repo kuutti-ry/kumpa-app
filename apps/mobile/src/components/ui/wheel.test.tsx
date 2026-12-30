@@ -1,5 +1,5 @@
 import { fireEvent, screen } from "@testing-library/react-native";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { useState } from "react";
 import { Dimensions, Platform, ScrollView, StyleSheet, Text } from "react-native";
 import { a11yProblems, type HostNode } from "@/test/a11y";
@@ -76,9 +76,9 @@ describe("rowAt", () => {
     expect(rowAt(offset, 48, 10)).toBe(row);
   });
 
-  it("is a row of the wheel for any turn, and never falls as it turns on", () => {
+  it("is a row of the wheel for any turn, and never falls as it turns on", async () => {
     const offset = fc.integer({ min: -2_000, max: 20_000 });
-    fc.assert(
+    await fc.assert(
       fc.property(offset, offset, (one, other) => {
         const [less, more] = one < other ? [one, other] : [other, one];
         const [first, second] = [rowAt(less, 48, 171), rowAt(more, 48, 171)];

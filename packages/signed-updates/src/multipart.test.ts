@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { MULTIPART_TYPE, type Part, readMultipart, writeMultipart } from "./multipart.ts";
 
@@ -38,9 +38,9 @@ describe("the multipart file", () => {
     expect(MULTIPART_TYPE).toBe("multipart/mixed; boundary=kumpa-update");
   });
 
-  it("gives back every body it was given, unchanged", () => {
+  it("gives back every body it was given, unchanged", async () => {
     const body = fc.string({ unit: "binary" }).filter((it) => !it.includes("--kumpa-update"));
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(body, { minLength: 1, maxLength: 4 }), (bodies) => {
         const parts = bodies.map(
           (each, n): Part => ({

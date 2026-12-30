@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { X509Certificate } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { beforeAll, describe, expect, it } from "vitest";
 import { certificate, ELLIPTIC, type Keys, realKeys, temporary } from "../test/keys.ts";
 import { daysLeft, openSigner, verifySignature } from "./signature.ts";
@@ -53,9 +53,9 @@ describe("a signature", () => {
     }
   });
 
-  it("is refused once any character of the manifest is another", () => {
+  it("is refused once any character of the manifest is another", async () => {
     const update = signed(ours, "the manifest of an update");
-    fc.assert(
+    await fc.assert(
       fc.property(fc.nat(update.body.length - 1), fc.string({ maxLength: 2 }), (index, put) => {
         fc.pre(put !== update.body[index]);
         const body = update.body.slice(0, index) + put + update.body.slice(index + 1);

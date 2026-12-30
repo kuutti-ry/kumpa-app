@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { signInReturnPath } from "./return-link";
 
 // The bank login's return on its verified https link (#184, ADR-074 §2):
@@ -55,10 +55,10 @@ describe("the bank login's return on the verified link", () => {
     expect(signInReturnPath(link)).toBe(link);
   });
 
-  it("gives any host's return the same query on /auth, and never an address of its own making", () => {
+  it("gives any host's return the same query on /auth, and never an address of its own making", async () => {
     const host = fc.stringMatching(/^[a-z0-9][a-z0-9.-]{0,40}(:[0-9]{1,5})?$/);
     const query = fc.stringMatching(/^[A-Za-z0-9_=&%.~+-]{0,80}$/);
-    fc.assert(
+    await fc.assert(
       fc.property(host, query, (name, rest) => {
         expect(signInReturnPath(`https://${name}/auth/return?${rest}`)).toBe(`/auth?${rest}`);
       }),
@@ -69,7 +69,7 @@ describe("the bank login's return on the verified link", () => {
       fc.webUrl({ withQueryParameters: true, withFragments: true }),
       fc.webUrl().map((url) => `${url}/auth/return?code=abc`),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(anything, (link) => {
         const path = signInReturnPath(link);
         // Either untouched, or the sign-in's screen with a query and no host or fragment.

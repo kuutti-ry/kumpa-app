@@ -1,5 +1,5 @@
 import { generateHetu, parseHetu } from "@kuutti-ry/tunnistus-oidc/hetu";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { readersOf, withoutComments } from "../test/sources.ts";
 import { deriveIdentity, hmacKeyFromHex, InvalidHetuError } from "./hetu.ts";
@@ -70,8 +70,8 @@ describe("deriveIdentity", () => {
     ]);
   });
 
-  it("is deterministic, key-dependent, and keeps only the HMAC and the birth month", () => {
-    fc.assert(
+  it("is deterministic, key-dependent, and keeps only the HMAC and the birth month", async () => {
+    await fc.assert(
       fc.property(hetuArb, (hetu) => {
         const a = deriveIdentity(hetu, key, AT);
         const b = deriveIdentity(hetu, key, AT);
@@ -92,8 +92,8 @@ describe("deriveIdentity", () => {
     );
   });
 
-  it("does not care about the case of the century sign", () => {
-    fc.assert(
+  it("does not care about the case of the century sign", async () => {
+    await fc.assert(
       fc.property(hetuArb, (hetu) => {
         expect(deriveIdentity(hetu.toLowerCase(), key, AT).hetuHmac).toBe(
           deriveIdentity(hetu.toUpperCase(), key, AT).hetuHmac,
@@ -103,8 +103,8 @@ describe("deriveIdentity", () => {
     );
   });
 
-  it("does not care about whitespace around the code, as the kit's parser does not (#636)", () => {
-    fc.assert(
+  it("does not care about whitespace around the code, as the kit's parser does not (#636)", async () => {
+    await fc.assert(
       fc.property(
         hetuArb,
         fc.stringMatching(/^[ \t\n]{0,3}$/),
@@ -119,10 +119,10 @@ describe("deriveIdentity", () => {
     );
   });
 
-  it("keeps two codes that differ only in a century sign of the same century apart", () => {
+  it("keeps two codes that differ only in a century sign of the same century apart", async () => {
     // The 2023 reform issues the same date and number again under a new sign:
     // another person, so another hash, born in the same year and month.
-    fc.assert(
+    await fc.assert(
       fc.property(hetuArb, fc.nat(), (hetu, pick) => {
         const sign = hetu[6] ?? "";
         const family = SAME_CENTURY.find((signs) => signs.includes(sign));
@@ -141,8 +141,8 @@ describe("deriveIdentity", () => {
     );
   });
 
-  it("decides adulthood as the parser does, at the given date", () => {
-    fc.assert(
+  it("decides adulthood as the parser does, at the given date", async () => {
+    await fc.assert(
       fc.property(hetuArb, (hetu) => {
         const parsed = parseHetu(hetu);
         if (!parsed) throw new Error("generator produced an invalid code");
@@ -154,8 +154,8 @@ describe("deriveIdentity", () => {
     );
   });
 
-  it("refuses every code with a wrong check character, naming the check and never the code", () => {
-    fc.assert(
+  it("refuses every code with a wrong check character, naming the check and never the code", async () => {
+    await fc.assert(
       fc.property(hetuArb, fc.constantFrom(...CHECK_CHARACTERS), (hetu, check) => {
         fc.pre(check !== hetu[10]);
         const wrong = `${hetu.slice(0, 10)}${check}`;
@@ -187,8 +187,8 @@ describe("deriveIdentity", () => {
 });
 
 describe("hmacKeyFromHex", () => {
-  it("reads any 32 bytes written as hex, in either case, and nothing else", () => {
-    fc.assert(
+  it("reads any 32 bytes written as hex, in either case, and nothing else", async () => {
+    await fc.assert(
       fc.property(fc.uint8Array({ minLength: 32, maxLength: 32 }), (bytes) => {
         const hex = Buffer.from(bytes).toString("hex");
         expect(hmacKeyFromHex(hex).equals(Buffer.from(bytes))).toBe(true);
@@ -196,7 +196,7 @@ describe("hmacKeyFromHex", () => {
       }),
       SEEDED,
     );
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.uint8Array({ minLength: 0, maxLength: 64 }).filter((b) => b.length !== 32),
         (bytes) => {

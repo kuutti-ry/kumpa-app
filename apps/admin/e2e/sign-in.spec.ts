@@ -21,7 +21,7 @@ test("a moderator signs in at the bank and sees what waits", async ({ page }) =>
   const menu = page.getByRole("navigation", { name: "Screens" });
   await expect(menu.getByRole("link", { name: "Tunables" })).toHaveCount(0);
   // One name each (#581): a queue's name leads to a heading of that name, the menu's current entry
-  // says it too, and every queue counts what waits in the same words. A person is the menu's alone.
+  // says it too, and every queue counts what waits in the same words. Search is the menu's alone.
   const arrivesAt = async (name: string) => {
     await expect(page.getByRole("heading", { level: 2, name, exact: true })).toBeFocused();
     await expect(menu.getByRole("link", { name, exact: true })).toHaveAttribute(
@@ -36,8 +36,43 @@ test("a moderator signs in at the bank and sees what waits", async ({ page }) =>
     await menu.getByRole("link", { name: "Overview", exact: true }).click();
     await arrivesAt("Overview");
   }
-  await menu.getByRole("link", { name: "A person", exact: true }).click();
-  await arrivesAt("A person");
+  await menu.getByRole("link", { name: "Search", exact: true }).click();
+  await arrivesAt("Search");
+});
+
+// What only a browser shows of the menu's groups (#929): a closed one takes its entries off a wide
+// screen and out of the keyboard's way, and the narrow row has no headings and hides nothing.
+test("a group of the menu closes and opens, and the narrow row shows every entry", async ({
+  page,
+}) => {
+  await signInAsModerator(page);
+  const menu = page.getByRole("navigation", { name: "Screens" });
+  const heading = menu.getByRole("button", { name: "Moderation" });
+  const reports = menu.getByRole("link", { name: "Reports", exact: true });
+  const search = menu.getByRole("link", { name: "Search", exact: true });
+  await expect(heading).toHaveAttribute("aria-expanded", "true");
+  await expect(reports).toBeVisible();
+  expect((await heading.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+
+  await heading.focus();
+  await page.keyboard.press("Enter");
+  await expect(heading).toHaveAttribute("aria-expanded", "false");
+  await expect(reports).toBeHidden();
+  await page.keyboard.press("Tab");
+  await expect(search).toBeFocused();
+
+  const wide = page.viewportSize();
+  if (!wide) throw new Error("the flows run in a window of a set size");
+  await page.setViewportSize({ width: 320, height: 550 });
+  await expect(heading).toBeHidden();
+  await expect(reports).toBeVisible();
+
+  // Wide again, it is still closed, and a move to one of its screens opens it.
+  await page.setViewportSize(wide);
+  await expect(reports).toBeHidden();
+  await page.getByRole("main").getByRole("link", { name: "Reports", exact: true }).click();
+  await expect(reports).toHaveAttribute("aria-current", "page");
+  await expect(reports).toBeVisible();
 });
 
 test("the bank returns staff to the screen they asked for (#302)", async ({ page }) => {

@@ -3,7 +3,7 @@ import {
   INVITATION_CODE_PATTERN,
   normaliseInvitationCode,
 } from "@kuutti/schema";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { createApp } from "../app.ts";
 import { captureLogger, describe, expect, test, testConfig } from "../test/harness.ts";
 import { hashOf, invitationOf } from "../test/invitations.ts";
@@ -227,7 +227,7 @@ describe("a channel on the one link", () => {
     // a failure's shrinking are more requests than one address's minute allows.
     const { app } = await appWith(ctx, { ...TAGGED, RATE_LIMIT_PER_MINUTE: 10_000 });
     await fc.assert(
-      fc.asyncProperty(fc.stringMatching(CHANNEL_NAME_PATTERN), async (channel) => {
+      fc.property(fc.stringMatching(CHANNEL_NAME_PATTERN), async (channel) => {
         const { location } = await follow(app, `/i?from=${channel}`, UA.android);
         const referrer = new URL(location ?? "").searchParams.get("referrer") ?? "";
         expect(INVITATION_CODE_PATTERN.test(normaliseInvitationCode(referrer))).toBe(false);

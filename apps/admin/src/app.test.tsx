@@ -248,11 +248,11 @@ describe("App", () => {
     expect(links.map((link) => link.textContent)).toEqual([
       "Overview",
       "Reports",
-      "Automatic shadow bans",
       "Photos",
       "Voice answers",
+      "Automatic shadow bans",
       "Feedback",
-      "A person",
+      "Search",
     ]);
     expect(within(menu).getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/");
     expect(within(menu).getByRole("link", { name: "Overview" })).toHaveAttribute(
@@ -295,6 +295,98 @@ describe("App", () => {
     expect(within(menu).getByRole("link", { name: "Photos" })).not.toHaveAttribute("aria-current");
   });
 
+  /** The menu as groups: each heading's words with the entries under it, and the entries that stand alone. */
+  const menuShape = (menu: HTMLElement) => {
+    const [outer] = within(menu).getAllByRole("list") as [HTMLElement, ...HTMLElement[]];
+    return [...outer.children].map((entry) => {
+      const heading = within(entry as HTMLElement).queryByRole("button");
+      if (!heading) return entry.textContent;
+      const list = within(entry as HTMLElement).getByRole("list", {
+        name: heading.textContent ?? "",
+      });
+      expect(heading).toHaveAttribute("aria-controls", list.id);
+      return {
+        [heading.textContent ?? ""]: within(list)
+          .getAllByRole("link")
+          .map((link) => link.textContent),
+      };
+    });
+  };
+
+  it("stands the queues under Moderation and an admin's screens under Administration, both open, the overview and the search on their own (#929)", async () => {
+    window.sessionStorage.setItem(
+      "kuutti.admin.session",
+      JSON.stringify({ ...staff, role: "admin" }),
+    );
+    renderApp(staffApi("admin"));
+    const menu = await screen.findByRole("navigation", { name: "Screens" });
+    expect(menuShape(menu)).toEqual([
+      "Overview",
+      { Moderation: ["Reports", "Photos", "Voice answers", "Automatic shadow bans", "Feedback"] },
+      "Search",
+      { Administration: ["Matching", "Announcements", "Tunables", "Audit log", "Staff"] },
+    ]);
+    for (const heading of within(menu).getAllByRole("button")) {
+      expect(heading).toHaveAttribute("aria-expanded", "true");
+    }
+  });
+
+  it("shows a moderator the queues' group and no Administration (#929)", async () => {
+    window.sessionStorage.setItem("kuutti.admin.session", JSON.stringify(staff));
+    renderApp(staffApi("moderator"));
+    expect(menuShape(await screen.findByRole("navigation", { name: "Screens" }))).toEqual([
+      "Overview",
+      { Moderation: ["Reports", "Photos", "Voice answers", "Automatic shadow bans", "Feedback"] },
+      "Search",
+    ]);
+  });
+
+  it("closes and opens a group by its heading, each by itself (#929)", async () => {
+    window.sessionStorage.setItem(
+      "kuutti.admin.session",
+      JSON.stringify({ ...staff, role: "admin" }),
+    );
+    renderApp(staffApi("admin"));
+    const menu = await screen.findByRole("navigation", { name: "Screens" });
+    const moderation = within(menu).getByRole("button", { name: "Moderation" });
+    const administration = within(menu).getByRole("button", { name: "Administration" });
+    fireEvent.click(moderation);
+    expect(moderation).toHaveAttribute("aria-expanded", "false");
+    expect(administration).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(administration);
+    expect(moderation).toHaveAttribute("aria-expanded", "false");
+    expect(administration).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(moderation);
+    expect(moderation).toHaveAttribute("aria-expanded", "true");
+    expect(administration).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("opens a closed group when the person moves to a screen of it, and leaves the other closed (#929)", async () => {
+    window.sessionStorage.setItem(
+      "kuutti.admin.session",
+      JSON.stringify({ ...staff, role: "admin" }),
+    );
+    renderApp(staffApi("admin"));
+    const menu = await screen.findByRole("navigation", { name: "Screens" });
+    const moderation = within(menu).getByRole("button", { name: "Moderation" });
+    const administration = within(menu).getByRole("button", { name: "Administration" });
+    fireEvent.click(moderation);
+    fireEvent.click(administration);
+    // A screen that stands alone opens neither.
+    fireEvent.click(within(menu).getByRole("link", { name: "Search" }));
+    await screen.findByRole("heading", { level: 2, name: "Search" });
+    expect(moderation).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(within(menu).getByRole("link", { name: "Overview" }));
+    // By the front page's card, not the menu.
+    fireEvent.click(await frontPageLink("Photos"));
+    await screen.findByRole("heading", { level: 2, name: "Photos" });
+    expect(moderation).toHaveAttribute("aria-expanded", "true");
+    expect(administration).toHaveAttribute("aria-expanded", "false");
+    // Closed again on the screen itself, it stays closed until the next move.
+    fireEvent.click(moderation);
+    expect(moderation).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("opens a queue from its line on the front page, its heading taking the focus (#303)", async () => {
     window.sessionStorage.setItem("kuutti.admin.session", JSON.stringify(staff));
     const calls: string[] = [];
@@ -333,7 +425,7 @@ describe("App", () => {
     const queues = ["Reports", "Automatic shadow bans", "Photos", "Voice answers", "Feedback"];
     for (const name of queues) expect(await frontPageLink(name)).toBeInTheDocument();
     const menu = screen.getByRole("navigation", { name: "Screens" });
-    for (const name of [...queues, "A person", "Overview"]) {
+    for (const name of [...queues, "Search", "Overview"]) {
       fireEvent.click(within(menu).getByRole("link", { name }));
       expect(await screen.findByRole("heading", { level: 2, name })).toBeInTheDocument();
       await waitFor(() => expect(document.title).toBe(`${name} · Kumpa admin`));
@@ -368,7 +460,8 @@ describe("App", () => {
     );
     const menu = await screen.findByRole("navigation", { name: "Screens" });
     const link = await within(menu).findByRole("link", { name: "Staff" });
-    const row = within(menu).getByRole("list");
+    // The row is the menu's own list, around the lists of its groups.
+    const [row] = within(menu).getAllByRole("list") as [HTMLElement, ...HTMLElement[]];
     // jsdom lays nothing out: the row is made 320 px wide and its links 960 px long, the staff link 800 px in.
     Object.defineProperty(row, "clientWidth", { configurable: true, value: 320 });
     Object.defineProperty(row, "scrollWidth", { configurable: true, value: 960 });
@@ -379,7 +472,7 @@ describe("App", () => {
     await waitFor(() => expect(row.scrollLeft).toBe(784));
   });
 
-  it("opens the automatic shadow bans from the menu, right after the reports, asking for them only then (#105)", async () => {
+  it("opens the automatic shadow bans from the menu, asking for them only then (#105)", async () => {
     window.sessionStorage.setItem("kuutti.admin.session", JSON.stringify(staff));
     const calls: string[] = [];
     renderApp(
@@ -431,11 +524,11 @@ describe("App", () => {
     ).toEqual([
       "Overview",
       "Reports",
-      "Automatic shadow bans",
       "Photos",
       "Voice answers",
+      "Automatic shadow bans",
       "Feedback",
-      "A person",
+      "Search",
       "Matching",
       "Announcements",
       "Tunables",
@@ -493,11 +586,11 @@ describe("App", () => {
     ).toEqual([
       "Overview",
       "Reports",
-      "Automatic shadow bans",
       "Photos",
       "Voice answers",
+      "Automatic shadow bans",
       "Feedback",
-      "A person",
+      "Search",
     ]);
     expect(within(menu).queryByRole("link", { name: "Tunables" })).toBeNull();
     expect(screen.queryByText("Loading…")).toBeNull();
@@ -582,11 +675,11 @@ describe("App", () => {
       ).toEqual([
         "Overview",
         "Reports",
-        "Automatic shadow bans",
         "Photos",
         "Voice answers",
+        "Automatic shadow bans",
         "Feedback",
-        "A person",
+        "Search",
       ]);
       expect(within(menu).queryByRole("link", { name: "Audit log" })).toBeNull();
       expect(within(menu).queryByRole("link", { name: "Staff" })).toBeNull();
@@ -611,15 +704,15 @@ describe("App", () => {
     const calls: string[] = [];
     renderApp(staffApi("moderator", calls, { answers: accountAnswers }));
     const menu = await screen.findByRole("navigation", { name: "Screens" });
-    fireEvent.click(within(menu).getByRole("link", { name: "A person" }));
-    const lookup = await screen.findByRole("heading", { level: 2, name: "A person" });
+    fireEvent.click(within(menu).getByRole("link", { name: "Search" }));
+    const lookup = await screen.findByRole("heading", { level: 2, name: "Search" });
     expect(window.location.pathname).toBe("/accounts");
     await waitFor(() => expect(lookup).toHaveFocus());
-    expect(within(menu).getByRole("link", { name: "A person" })).toHaveAttribute(
+    expect(within(menu).getByRole("link", { name: "Search" })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    expect(document.title).toBe("A person · Kumpa admin");
+    expect(document.title).toBe("Search · Kumpa admin");
     expect(calls.filter((call) => call.includes("/admin/accounts"))).toEqual([]);
 
     fireEvent.change(screen.getByLabelText("Account id"), { target: { value: accountId } });
@@ -631,7 +724,7 @@ describe("App", () => {
     expect(calls).toContain(`GET /admin/accounts/${accountId}`);
     expect(calls).toContain(`GET /admin/accounts/${accountId}/sanctions`);
     // The page itself is no entry of the menu.
-    expect(within(menu).getAllByRole("link", { name: "A person" })).toHaveLength(1);
+    expect(within(menu).getAllByRole("link", { name: "Search" })).toHaveLength(1);
   });
 
   it("opens a person's page from its own address, outside the menu and without taking the focus (#306)", async () => {
@@ -651,11 +744,11 @@ describe("App", () => {
     ).toEqual([
       "Overview",
       "Reports",
-      "Automatic shadow bans",
       "Photos",
       "Voice answers",
+      "Automatic shadow bans",
       "Feedback",
-      "A person",
+      "Search",
     ]);
     expect(screen.queryByText("Nothing at this address")).toBeNull();
     expect(calls).toContain(`GET /admin/accounts/${accountId}`);
@@ -715,11 +808,11 @@ describe("App", () => {
     ).toEqual([
       "Overview",
       "Reports",
-      "Automatic shadow bans",
       "Photos",
       "Voice answers",
+      "Automatic shadow bans",
       "Feedback",
-      "A person",
+      "Search",
     ]);
     expect(calls.filter((call) => call.includes("/admin/reports"))).toEqual([
       `GET /admin/reports/${reportId}`,

@@ -38,8 +38,7 @@ export const MESSAGE_PHOTO_ATTEMPTS_PER_DAY_KEY = "message_photo_attempts_per_da
 export const PHOTO_MESSAGE_PATH = /^\/conversations\/[^/]+\/photos$/;
 
 type Before =
-  | { kind: "stored"; row: repo.MessageRow; side: repo.Side }
-  | { kind: "send"; perDay: number };
+  { kind: "stored"; row: repo.MessageRow; side: repo.Side } | { kind: "send"; perDay: number };
 
 type Outcome =
   | { kind: "not_found" }

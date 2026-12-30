@@ -1,5 +1,5 @@
 import { VOICE_HEADER_BYTES, VOICE_MAX_BYTES, VOICE_MAX_SECONDS } from "@kuutti/schema";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { soundOf } from "./wav";
 
 // The one file the API takes (ADR-086 §2): its header, its rate, its length and
@@ -78,8 +78,8 @@ describe("soundOf", () => {
     expect(soundOf([], RATE).wav).toHaveLength(VOICE_HEADER_BYTES);
   });
 
-  it("is a file the API can read whatever was heard: its length what the header says, no sample turned over", () => {
-    fc.assert(
+  it("is a file the API can read whatever was heard: its length what the header says, no sample turned over", async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.array(fc.integer({ min: -32_768, max: 32_767 }), { maxLength: 200 }), {
           maxLength: 5,

@@ -8,7 +8,7 @@ import {
   ProfileUpdate,
   UNIVERSITIES,
 } from "@kuutti/schema";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { QueryResultRow } from "pg";
 import { describe, expect, it } from "vitest";
 import { homeRules } from "../pond/index.ts";
@@ -526,9 +526,9 @@ describe("a school and a guild, over any answers (#677)", () => {
   const some = (of: readonly string[], atMost: number) =>
     fc.shuffledSubarray([...of], { maxLength: Math.min(atMost, of.length) });
 
-  it("takes an update whose guilds are all of schools it names, and refuses any other at the guild", () => {
+  it("takes an update whose guilds are all of schools it names, and refuses any other at the guild", async () => {
     const base = { displayName: "Aino", bio: null, prompts: [] };
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.shuffledSubarray([...UNIVERSITIES]).chain((schools) =>
           fc.record({
@@ -563,7 +563,7 @@ describe("a school and a guild, over any answers (#677)", () => {
     );
   });
 
-  it("marks exactly the schools and the listed guilds both named, in the subject's order, and never another guild", () => {
+  it("marks exactly the schools and the listed guilds both named, in the subject's order, and never another guild", async () => {
     const side = (schools: readonly string[], guilds: readonly string[]) =>
       fc
         .record({
@@ -571,7 +571,7 @@ describe("a school and a guild, over any answers (#677)", () => {
           guild: fc.shuffledSubarray([...guilds]),
         })
         .map(({ university, guild }) => answers(university, guild));
-    fc.assert(
+    await fc.assert(
       fc.property(
         // Both sides draw from one short pool: out of 196 guilds, two free draws would never meet.
         fc
@@ -615,8 +615,8 @@ describe("what the card leaves out (#515)", () => {
     }),
   ) as ProfileFields;
 
-  it("keeps every other answer as it is and adds nothing, whatever is hidden", () => {
-    fc.assert(
+  it("keeps every other answer as it is and adds nothing, whatever is hidden", async () => {
+    await fc.assert(
       fc.property(fc.subarray([...CARD_FIELD_KEYS]), (hiddenFields) => {
         const onCard = fieldsOnCard({ fields: answers, hiddenFields });
         expect(Object.keys(onCard).sort()).toEqual(

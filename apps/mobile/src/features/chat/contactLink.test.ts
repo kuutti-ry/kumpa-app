@@ -1,5 +1,5 @@
 import { CONTACT_KINDS, type ContactKind, normaliseContact } from "@kuutti/schema";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { contactLink } from "./contactLink";
 
 // Where a shared contact opens (#473, ADR-031 §11): an address only for a value
@@ -70,7 +70,7 @@ describe("contactLink", () => {
     expect(contactLink(kind, value)).toBeNull();
   });
 
-  it("puts every value in its one form on its kind's own host and path, and nothing more", () => {
+  it("puts every value in its one form on its kind's own host and path, and nothing more", async () => {
     const anyValue = fc.constantFrom(...CONTACT_KINDS).chain((kind) =>
       SHAPED[kind]
         .filter((value) => normaliseContact(kind, value) === value)
@@ -79,7 +79,7 @@ describe("contactLink", () => {
           value,
         })),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(anyValue, ({ kind, value }) => {
         const url = new URL(contactLink(kind, value) as string);
         expect({ protocol: url.protocol, host: url.host, pathname: url.pathname }).toEqual(
@@ -91,7 +91,7 @@ describe("contactLink", () => {
     );
   });
 
-  it("builds nothing from any value its kind would change or refuse", () => {
+  it("builds nothing from any value its kind would change or refuse", async () => {
     const hostile = fc.oneof(
       fc.string({ unit: "binary", maxLength: 80 }),
       fc.webUrl(),
@@ -105,7 +105,7 @@ describe("contactLink", () => {
           ),
         ),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.constantFrom(...CONTACT_KINDS), hostile, (kind, value) => {
         fc.pre(normaliseContact(kind, value) !== value);
         expect(contactLink(kind, value)).toBeNull();

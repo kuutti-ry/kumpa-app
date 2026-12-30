@@ -55,8 +55,7 @@ export type HistoryContext = BankContext & { db: Queryable; assets?: PhotoAssets
 type Locale = PersonaHistory["locale"];
 type HistoryConsentKind = "terms" | "privacy" | "special_category";
 type HistoryLogin =
-  | { accountId: string; outcome: AuthExchangeResponse["outcome"] }
-  | { refused: string };
+  { accountId: string; outcome: AuthExchangeResponse["outcome"] } | { refused: string };
 
 export type HistoryWriter = {
   db: Queryable;

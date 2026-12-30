@@ -1,5 +1,5 @@
 import { INVITATION_CODE_PATTERN } from "@kuutti/schema";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type * as HeldCode from "./held-code";
 
 // A friend's code that came to the phone by itself (#184, ADR-044 §13,
@@ -119,7 +119,7 @@ describe("a link from outside the app", () => {
       });
     const { takeInvitationLink, heldInvitationCode, dropHeldInvitationCode } = start();
     await fc.assert(
-      fc.asyncProperty(spelt, async ({ plain, from }) => {
+      fc.property(spelt, async ({ plain, from }) => {
         await dropHeldInvitationCode();
         expect(takeInvitationLink(from)).toBe("/");
         expect(await heldInvitationCode()).toBe(plain);
@@ -132,7 +132,7 @@ describe("a link from outside the app", () => {
       fc.webUrl({ withQueryParameters: true, withFragments: true }),
     );
     await fc.assert(
-      fc.asyncProperty(anything, async (from) => {
+      fc.property(anything, async (from) => {
         await dropHeldInvitationCode();
         const to = takeInvitationLink(from);
         expect([from, "/"]).toContain(to);

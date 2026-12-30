@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { beforeAll, describe, expect, it } from "vitest";
 import { ADDRESS, app, RUNTIMES } from "../test/export.ts";
 import { type Keys, realKeys } from "../test/keys.ts";
@@ -99,14 +99,14 @@ describe("an update's name", () => {
     expect(updateName(now, app())).toBe("20261230T101112Z-0.166.0-abc1234");
   });
 
-  it("orders updates by their time", () => {
+  it("orders updates by their time", async () => {
     // A name has whole seconds, and a year of four digits.
     const time = fc.date({
       min: new Date("2026-01-01"),
       max: new Date("2099-01-01"),
       noInvalidDate: true,
     });
-    fc.assert(
+    await fc.assert(
       fc.property(time, time, (a, b) => {
         fc.pre(Math.floor(a.getTime() / 1000) < Math.floor(b.getTime() / 1000));
         expect(updateName(a, app()) < updateName(b, app())).toBe(true);

@@ -7178,11 +7178,11 @@ admin.report.error.failed:
   description: "Admin panel, one report's page (#312), the decision: any other failure."
 
 admin.nav.accounts:
-  en: "A person"
-  description: "Admin panel, the menu entry of the way to a person's page by account id (#306)."
+  en: "Search"
+  description: "Admin panel, the menu entry of the way to a person's page by account id (#306), \"A person\" until #929. It searches by nothing else."
 
 admin.account.lookupTitle:
-  en: "A person"
+  en: "Search"
   description: "Admin panel, the heading of the screen that opens a person's page by account id (#306). The same name as its menu entry (#581)."
 
 admin.account.id:
@@ -7952,6 +7952,14 @@ admin.skip:
 admin.nav.label:
   en: Screens
   description: "Admin panel, the accessible name of the menu of screens (#302)."
+
+admin.nav.group.moderation:
+  en: "Moderation"
+  description: "Admin panel, the menu's heading over the queues a moderator works, which opens and closes them (#929)."
+
+admin.nav.group.administration:
+  en: "Administration"
+  description: "Admin panel, the menu's heading over the screens only an admin has, which opens and closes them (#929)."
 
 admin.nav.reports:
   en: Reports

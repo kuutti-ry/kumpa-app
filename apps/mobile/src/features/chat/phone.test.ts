@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { getCountries, getExampleNumber } from "libphonenumber-js/min";
 import examples from "libphonenumber-js/mobile/examples";
 import { codeOf, countries, readPhone, showPhone } from "./phone";
@@ -41,9 +41,9 @@ describe("readPhone", () => {
     expect(readPhone(typed, "FI")).toEqual({ refused });
   });
 
-  it("reads every country's own example number back to itself once shown", () => {
+  it("reads every country's own example number back to itself once shown", async () => {
     const regions = getCountries().filter((region) => getExampleNumber(region, examples));
-    fc.assert(
+    await fc.assert(
       fc.property(fc.constantFrom(...regions), (region) => {
         const e164 = getExampleNumber(region, examples)?.number as string;
         const shown = showPhone(e164);

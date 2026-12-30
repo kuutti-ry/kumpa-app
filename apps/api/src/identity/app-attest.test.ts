@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   AAGUID_DEVELOPMENT,
@@ -509,8 +509,8 @@ describe("whatever bytes arrive", () => {
   const SEEDED = { seed: 20261110 };
   const bytes = fc.uint8Array({ maxLength: 512 }).map((array) => Buffer.from(array));
 
-  it("an attestation of any bytes is refused, and with nothing but a refusal", () => {
-    fc.assert(
+  it("an attestation of any bytes is refused, and with nothing but a refusal", async () => {
+    await fc.assert(
       fc.property(bytes, (attestation) => {
         expect(() => attest(attestation)).toThrow(AttestationError);
       }),
@@ -518,8 +518,8 @@ describe("whatever bytes arrive", () => {
     );
   });
 
-  it("an assertion of any bytes is refused, and with nothing but a refusal", () => {
-    fc.assert(
+  it("an assertion of any bytes is refused, and with nothing but a refusal", async () => {
+    await fc.assert(
       fc.property(bytes, (assertion) => {
         expect(() =>
           verifyAssertion(
@@ -532,9 +532,9 @@ describe("whatever bytes arrive", () => {
     );
   });
 
-  it("a good attestation cut short anywhere is refused", () => {
+  it("a good attestation cut short anywhere is refused", async () => {
     const whole = phone.attest(HASH, { afterKey: appleExtensions(4) });
-    fc.assert(
+    await fc.assert(
       fc.property(fc.nat({ max: whole.length - 1 }), (length) => {
         expect(() => attest(whole.subarray(0, length))).toThrow(AttestationError);
       }),
@@ -542,11 +542,11 @@ describe("whatever bytes arrive", () => {
     );
   });
 
-  it("a good attestation with any bit of its authenticator data flipped is refused", () => {
+  it("a good attestation with any bit of its authenticator data flipped is refused", async () => {
     const whole = phone.attest(HASH, { afterKey: appleExtensions(4) });
     // The authenticator data are the object's last field: 32 + 1 + 4 + 16 + 2 + 32 bytes, the key's 77 and the extensions.
     const length = 87 + 77 + appleExtensions(4).length;
-    fc.assert(
+    await fc.assert(
       fc.property(fc.nat({ max: length * 8 - 1 }), (bit) => {
         const changed = Buffer.from(whole);
         const at = whole.length - length + (bit >> 3);
@@ -557,9 +557,9 @@ describe("whatever bytes arrive", () => {
     );
   });
 
-  it("a good assertion with any bit flipped is refused", () => {
+  it("a good assertion with any bit flipped is refused", async () => {
     const whole = phone.assert(HASH, 1);
-    fc.assert(
+    await fc.assert(
       fc.property(fc.nat({ max: whole.length * 8 - 1 }), (bit) => {
         const changed = Buffer.from(whole);
         changed.writeUInt8(changed.readUInt8(bit >> 3) ^ (1 << (bit & 7)), bit >> 3);

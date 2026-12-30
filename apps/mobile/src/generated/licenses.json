@@ -118,7 +118,7 @@
     },
     {
       "name": "@formatjs/bigdecimal",
-      "version": "0.2.7",
+      "version": "0.2.12",
       "license": "MIT",
       "provider": "formatjs",
       "licences": [
@@ -198,7 +198,7 @@
     },
     {
       "name": "@formatjs/intl-displaynames",
-      "version": "8.0.4",
+      "version": "8.0.7",
       "license": "MIT",
       "provider": "formatjs",
       "licences": [
@@ -214,7 +214,7 @@
     },
     {
       "name": "@formatjs/intl-getcanonicallocales",
-      "version": "3.4.1",
+      "version": "4.0.2",
       "license": "MIT",
       "provider": "formatjs",
       "licences": [
@@ -230,7 +230,7 @@
     },
     {
       "name": "@formatjs/intl-locale",
-      "version": "5.5.1",
+      "version": "5.6.1",
       "license": "MIT",
       "provider": "formatjs",
       "licences": [
@@ -246,23 +246,7 @@
     },
     {
       "name": "@formatjs/intl-localematcher",
-      "version": "0.10.2",
-      "license": "MIT",
-      "provider": "formatjs",
-      "licences": [
-        {
-          "file": "LICENSE.md",
-          "copyright": [
-            "Copyright (c) 2023 FormatJS"
-          ],
-          "text": "bccaa8b6c09f"
-        }
-      ],
-      "notices": []
-    },
-    {
-      "name": "@formatjs/intl-localematcher",
-      "version": "0.9.0",
+      "version": "0.10.4",
       "license": "MIT",
       "provider": "formatjs",
       "licences": [
@@ -278,7 +262,7 @@
     },
     {
       "name": "@formatjs/intl-pluralrules",
-      "version": "6.3.16",
+      "version": "8.0.0",
       "license": "MIT",
       "provider": "formatjs",
       "licences": [
@@ -294,7 +278,7 @@
     },
     {
       "name": "@formatjs/intl-supportedvaluesof",
-      "version": "3.1.1",
+      "version": "3.2.1",
       "license": "MIT",
       "provider": "formatjs",
       "licences": [
@@ -310,7 +294,7 @@
     },
     {
       "name": "@noble/hashes",
-      "version": "2.4.0",
+      "version": "2.5.1",
       "license": "MIT",
       "provider": "noble",
       "licences": [
@@ -1355,7 +1339,7 @@
     },
     {
       "name": "i18next",
-      "version": "27.2.9",
+      "version": "27.2.16",
       "license": "MIT",
       "provider": "Jan Mühlemann",
       "licences": [
@@ -1435,7 +1419,7 @@
     },
     {
       "name": "libphonenumber-js",
-      "version": "1.13.17",
+      "version": "1.13.19",
       "license": "MIT",
       "provider": "catamphetamine",
       "licences": [
@@ -1454,7 +1438,7 @@
     },
     {
       "name": "lucide-react-native",
-      "version": "1.80.0",
+      "version": "1.96.0",
       "license": "ISC",
       "provider": "Eric Fennis",
       "licences": [
@@ -1920,7 +1904,7 @@
     },
     {
       "name": "tailwind-merge",
-      "version": "3.7.1",
+      "version": "3.7.3",
       "license": "MIT",
       "provider": "Dany Castillo",
       "licences": [

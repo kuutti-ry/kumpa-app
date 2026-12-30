@@ -11,12 +11,7 @@ import type { PlainMessageKey, TFunction } from "./instance.ts";
 
 /** The reasons, as the schema's closed list (#106). */
 export type SanctionStatementReason =
-  | "harassment"
-  | "misrepresentation"
-  | "under_age"
-  | "commercial_use"
-  | "scraping"
-  | "other";
+  "harassment" | "misrepresentation" | "under_age" | "commercial_use" | "scraping" | "other";
 
 /** A reason in the words the export gives it (ADR-024 §8). */
 export const SANCTION_REASON_WORDS: Record<SanctionStatementReason, PlainMessageKey> = {

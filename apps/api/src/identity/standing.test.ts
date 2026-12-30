@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Queryable } from "@kuutti/db";
 import { AccountState, type IdentityStanding } from "@kuutti/schema";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import type { QueryResultRow } from "pg";
 import { describe, expect, it } from "vitest";
 import { hashToken } from "../lib/auth-middleware.ts";
@@ -266,8 +266,8 @@ const reachableArb: fc.Arbitrary<AccountStanding> = fc.oneof(
 );
 
 describe("settle, for any run of sanctions", () => {
-  it("settling the settled result again with the same open sanctions changes nothing", () => {
-    fc.assert(
+  it("settling the settled result again with the same open sanctions changes nothing", async () => {
+    await fc.assert(
       fc.property(reachableArb, openArb, (current, open) => {
         const once = settle(current, open);
         expect(settle(strip(once), open)).toEqual(once);
@@ -276,8 +276,8 @@ describe("settle, for any run of sanctions", () => {
     );
   });
 
-  it("with nothing open the account is never suspended, banned or shadow-banned, and the standing is ok", () => {
-    fc.assert(
+  it("with nothing open the account is never suspended, banned or shadow-banned, and the standing is ok", async () => {
+    await fc.assert(
       fc.property(reachableArb, (current) => {
         const settled = settle(current, NOTHING);
         expect(["suspended", "banned", "shadow_banned"]).not.toContain(settled.state);
@@ -290,9 +290,9 @@ describe("settle, for any run of sanctions", () => {
     );
   });
 
-  it("a deleted account's state, paused_from and sanctioned_from never change", () => {
+  it("a deleted account's state, paused_from and sanctioned_from never change", async () => {
     const maybeState = fc.option(stateArb, { nil: null });
-    fc.assert(
+    await fc.assert(
       fc.property(maybeState, maybeState, openArb, (pausedFrom, sanctionedFrom, open) => {
         const settled = settle({ state: "deleted", pausedFrom, sanctionedFrom }, open);
         expect(strip(settled)).toEqual({ state: "deleted", pausedFrom, sanctionedFrom });
@@ -305,8 +305,8 @@ describe("settle, for any run of sanctions", () => {
     );
   });
 
-  it("the standing is banned whenever a ban is open, and so is every live account", () => {
-    fc.assert(
+  it("the standing is banned whenever a ban is open, and so is every live account", async () => {
+    await fc.assert(
       fc.property(reachableArb, openArb, (current, open) => {
         const settled = settle(current, { ...open, ban: true });
         expect(settled.standing).toBe("banned");
@@ -317,8 +317,8 @@ describe("settle, for any run of sanctions", () => {
     );
   });
 
-  it("an open suspension without a ban suspends every live account until the latest end", () => {
-    fc.assert(
+  it("an open suspension without a ban suspends every live account until the latest end", async () => {
+    await fc.assert(
       fc.property(reachableArb, openArb, (current, open) => {
         const ends = open.suspensionEndsAt ?? ENDS;
         const settled = settle(current, { ...open, ban: false, suspensionEndsAt: ends });
@@ -343,13 +343,13 @@ describe("settle, for any run of sanctions", () => {
     }
   });
 
-  it("the base survives any run of sanctions: nothing open returns to it, a shadow ban alone hides it", () => {
+  it("the base survives any run of sanctions: nothing open returns to it, a shadow ban alone hides it", async () => {
     const hidden: Record<string, AccountStanding> = {
       registered: as("registered", null, null),
       active: as("shadow_banned", null, null),
       paused: as("paused", "shadow_banned", null),
     };
-    fc.assert(
+    await fc.assert(
       fc.property(baseArb, fc.array(openArb, { maxLength: 8 }), (base, steps) => {
         const after = through(base, steps);
         expect(strip(settle(after, NOTHING))).toEqual(base);

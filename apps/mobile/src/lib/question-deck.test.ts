@@ -1,5 +1,5 @@
 import { PROMPT_KEYS, PROMPTS_MAX, type PromptKey } from "@kuutti/schema";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { type Deck, deckOf, newDeck, pageOf } from "./question-deck";
 
 // The hundred questions in a phone's own order, ten on the screen at a time
@@ -97,8 +97,8 @@ describe("pageOf", () => {
     );
   });
 
-  it("brings every question not taken once, whichever are taken and whatever the order", () => {
-    fc.assert(
+  it("brings every question not taken once, whichever are taken and whatever the order", async () => {
+    await fc.assert(
       fc.property(
         fc.shuffledSubarray([...straight.order], { minLength: ALL }),
         fc.shuffledSubarray([...PROMPT_KEYS], { maxLength: PROMPTS_MAX }),

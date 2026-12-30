@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   blocksOf,
@@ -112,8 +112,8 @@ describe("who provides a package (#512)", () => {
     expect(providerOf("zod", manifest)).toBeNull();
   });
 
-  it("gives the start of any author's string, up to its address, or nobody", () => {
-    fc.assert(
+  it("gives the start of any author's string, up to its address, or nobody", async () => {
+    await fc.assert(
       fc.property(
         fc.oneof(
           fc.string(),
@@ -211,8 +211,8 @@ describe("the paragraphs of a text", () => {
     expect(blocksOf("\n \n")).toEqual([]);
   });
 
-  it("are read as the old split on blank lines read them", () => {
-    fc.assert(
+  it("are read as the old split on blank lines read them", async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.constantFrom("a", "b c", "", " ", "\t", "  d"), { maxLength: 12 }),
         (lines) => {
@@ -364,7 +364,7 @@ describe("a licence file as its copyright lines and body", () => {
     expect(splitNotice("")).toBeNull();
   });
 
-  it("loses no word but the title's, and keeps their order", () => {
+  it("loses no word but the title's, and keeps their order", async () => {
     const line = fc
       .string({ minLength: 1, maxLength: 40 })
       .map((s) => s.replace(/\s+/g, " ").trim())
@@ -372,7 +372,7 @@ describe("a licence file as its copyright lines and body", () => {
     const bodyLine = line.filter(
       (s) => !/^(copyright|\(c\) |©)/i.test(s) && !/licen[cs]e/i.test(s),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.constantFrom("", "MIT License\n\n", "The ISC License\n"),
         fc.array(

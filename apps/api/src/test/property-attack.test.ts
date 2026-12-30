@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { attackFails } from "../../../../scripts/lib/attack.ts";
 import { findViolation } from "./property-attack.ts";
@@ -6,16 +6,17 @@ import { findViolation } from "./property-attack.ts";
 const SEED = 380;
 
 describe("a seeded property attack (#380)", () => {
-  it("finds and shrinks a violation and repeats it with the same seed", () => {
+  it("finds and shrinks a violation and repeats it with the same seed", async () => {
     const search = () => findViolation(fc.integer({ min: 0, max: 100 }), (n) => n >= 7, SEED);
-    expect(search()).toMatchObject({ found: true, input: 7, seed: SEED });
-    expect(search()).toEqual(search());
+    const found = await search();
+    expect(found).toMatchObject({ found: true, input: 7, seed: SEED });
+    expect(await search()).toEqual(found);
   });
 
-  it("reports a held rule only after the generated inputs were exercised", () => {
+  it("reports a held rule only after the generated inputs were exercised", async () => {
     const seen = new Set<number>();
     expect(
-      findViolation(
+      await findViolation(
         fc.integer({ min: 0, max: 100 }),
         (n) => {
           seen.add(n);
@@ -29,8 +30,8 @@ describe("a seeded property attack (#380)", () => {
 
   it.each([new TypeError("broken fixture"), undefined])(
     "preserves an unexpected thrown value: %s",
-    (error) => {
-      expect(() =>
+    async (error) => {
+      await expect(
         findViolation(
           fc.constant(1),
           () => {
@@ -38,14 +39,14 @@ describe("a seeded property attack (#380)", () => {
           },
           SEED,
         ),
-      ).toThrow(error);
+      ).rejects.toBe(error);
     },
   );
 
-  it("keeps a runtime error fatal even if a shrink later finds a rule violation", () => {
+  it("keeps a runtime error fatal even if a shrink later finds a rule violation", async () => {
     const error = new TypeError("first evaluation failed");
     let calls = 0;
-    expect(() =>
+    await expect(
       findViolation(
         fc.integer({ min: 1, max: 100 }),
         () => {
@@ -54,12 +55,12 @@ describe("a seeded property attack (#380)", () => {
         },
         SEED,
       ),
-    ).toThrow(error);
+    ).rejects.toBe(error);
     expect(calls).toBeGreaterThan(1);
   });
 
-  it("fails when preconditions discard every input instead of calling that a held rule", () => {
-    expect(() =>
+  it("fails when preconditions discard every input instead of calling that a held rule", async () => {
+    await expect(
       findViolation(
         fc.constant(1),
         () => {
@@ -68,7 +69,7 @@ describe("a seeded property attack (#380)", () => {
         },
         SEED,
       ),
-    ).toThrow();
+    ).rejects.toThrow();
   });
 
   it("keeps fixture assertions outside the attack inversion", async () => {

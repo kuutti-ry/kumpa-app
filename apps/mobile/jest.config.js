@@ -31,8 +31,8 @@ module.exports = {
   // test unmocks it to walk its stack (#491). So are css-select 7 and the eight
   // packages it brings, which react-native-svg/css loads and one test alone
   // reaches (src/react-native-svg-css.test.ts, with the override that put them
-  // there).
+  // there). And so is fast-check since 5, with the pure-rand it draws from.
   transformIgnorePatterns: [
-    "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|lucide-react-native|nativewind|react-native-css-interop|@rn-primitives/.*|react-native-reanimated|react-native-worklets|i18next|i18next-icu|react-i18next|intl-messageformat|@formatjs/.*|@noble/.*|standard-navigation|css-select|css-what|domutils|domhandler|dom-serializer|domelementtype|entities|nth-check|boolbase)",
+    "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|lucide-react-native|nativewind|react-native-css-interop|@rn-primitives/.*|react-native-reanimated|react-native-worklets|i18next|i18next-icu|react-i18next|intl-messageformat|@formatjs/.*|@noble/.*|standard-navigation|css-select|css-what|domutils|domhandler|dom-serializer|domelementtype|entities|nth-check|boolbase|fast-check|pure-rand)",
   ],
 };

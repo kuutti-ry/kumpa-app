@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { PLACE_AREA_ROWS, PLACE_MUNICIPALITY_ROWS } from "./places.generated.ts";
 import { areaOf, homeSummary, keptPlace, nameOf, pointOf, shownPlace, townOf } from "./places.ts";
@@ -195,8 +195,8 @@ describe("who stands behind a key", () => {
     expect(keptPlace("00530", 1)).toBe("00530");
   });
 
-  it("holds at every floor, not only at the design's", () => {
-    fc.assert(
+  it("holds at every floor, not only at the design's", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: LARGEST }), (floor) =>
         [...peopleBehind(floor).values()].every((people) => people === 0 || people >= floor),
       ),
@@ -493,8 +493,8 @@ describe("whatever the place and the floor", () => {
     fc.integer({ min: 0, max: LARGEST + 1000 }),
   );
 
-  it("reading what is kept again keeps the same", () => {
-    fc.assert(
+  it("reading what is kept again keeps the same", async () => {
+    await fc.assert(
       fc.property(anyKey, anyFloor, (key, floor) => {
         const kept = keptPlace(key, floor);
         return kept === null || keptPlace(kept, floor) === kept;
@@ -503,8 +503,8 @@ describe("whatever the place and the floor", () => {
     );
   });
 
-  it("a place kept has at least the floor, wherever any municipality does", () => {
-    fc.assert(
+  it("a place kept has at least the floor, wherever any municipality does", async () => {
+    await fc.assert(
       fc.property(anyKey, anyFloor, (key, floor) => {
         const kept = keptPlace(key, floor);
         if (floor > LARGEST) return kept === null;
@@ -514,8 +514,8 @@ describe("whatever the place and the floor", () => {
     );
   });
 
-  it("a raised floor reads a stored key at least as coarse, and a municipality never as an area", () => {
-    fc.assert(
+  it("a raised floor reads a stored key at least as coarse, and a municipality never as an area", async () => {
+    await fc.assert(
       fc.property(anyKey, anyFloor, anyFloor, (key, one, other) => {
         const [low, high] = [Math.min(one, other), Math.max(one, other)];
         const stored = keptPlace(key, low);
@@ -528,15 +528,15 @@ describe("whatever the place and the floor", () => {
     );
   });
 
-  it("a code the list lacks is never kept, nor any other text", () => {
+  it("a code the list lacks is never kept, nor any other text", async () => {
     const known = new Set(areaRows.map((area) => area.code));
-    fc.assert(
+    await fc.assert(
       fc.property(fc.stringMatching(/^\d{5}$/), anyFloor, (code, floor) => {
         return known.has(code) || keptPlace(code, floor) === null;
       }),
       { ...SEEDED, numRuns: 500 },
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.string(), (text) => {
         return /^\d+$/.test(text) || keptPlace(text, FLOOR) === null;
       }),
@@ -544,9 +544,9 @@ describe("whatever the place and the floor", () => {
     );
   });
 
-  it("every place has a point and a town, and a town is large enough or Maarianhamina", () => {
+  it("every place has a point and a town, and a town is large enough or Maarianhamina", async () => {
     const names = new Map(municipalityRows.map((m) => [m.fi, m.inhabitants]));
-    fc.assert(
+    await fc.assert(
       fc.property(anyKey, fc.integer({ min: 1, max: LARGEST + 1000 }), (key, townMin) => {
         const town = townOf(key, townMin);
         return (

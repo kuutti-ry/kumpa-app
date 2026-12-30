@@ -11,10 +11,7 @@ import {
  * parts. The identity label is the gender screen's (#552, #912).
  */
 export type SectionItem =
-  | Exclude<ProfileFieldKey, "identityLabel">
-  | "displayName"
-  | "bio"
-  | "prompts";
+  Exclude<ProfileFieldKey, "identityLabel"> | "displayName" | "bio" | "prompts";
 
 /**
  * The profile in sections (#227): each its own screen that saves on leaving,

@@ -273,6 +273,8 @@ export type MessageParams = {
   "admin.nav.automaticBans": Record<never, never>;
   "admin.nav.config": Record<never, never>;
   "admin.nav.feedback": Record<never, never>;
+  "admin.nav.group.administration": Record<never, never>;
+  "admin.nav.group.moderation": Record<never, never>;
   "admin.nav.label": Record<never, never>;
   "admin.nav.matching": Record<never, never>;
   "admin.nav.overview": Record<never, never>;
