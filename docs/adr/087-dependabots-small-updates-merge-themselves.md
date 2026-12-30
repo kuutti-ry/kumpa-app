@@ -1,6 +1,6 @@
 # ADR-087: Dependabot's small updates merge themselves
 
-- Status: proposed (on the maintainer's request of 2026-12-30 in chat for minor and patch updates that pass to merge by themselves, in this repository and the website's; built as written here and switched off until the App of point 2 exists, which is the maintainer's to make; accepting it is his)
+- Status: accepted 2026-12-30 (#928, the maintainer's word "Fix and accept ADR-087" in chat, after the request of that day for minor and patch updates that pass to merge by themselves, in this repository and the website's; built as written here and switched on that day)
 - Date: 2026-12-30
 - Follows: TD-2 (`main` only through a pull request), ADR-028 §6 (Dependabot never bumps the version), ADR-070 (nothing runs before the merge, staging after it), ADR-083 §1 (every merge applies and deploys staging by itself); issues #609 (no workflow approves), #113 and #116 to #121 (what Dependabot leaves alone)
 
@@ -42,3 +42,5 @@ Dependabot opens a pull request for every update and the maintainer merges each 
 ## History
 
 - 2026-12-30: written with the pull request that adds the workflow.
+- 2026-12-30: the App of point 2 made, its policy, its installation and its place in the ruleset's bypass list with it, and the job switched on. Its first merge was #927, which passed the ruleset and started `main`'s workflows; the same token reads the website's repository, where no update was open to merge.
+- 2026-12-30: accepted. The group of point 4 held one package and not the rest: Dependabot takes a group without patterns before one that names a package by a wildcard, so Expo's and React Native's came with the month's updates and held them (#937). The month's group now names `*`, which goes last, and `merge-dependabot.test.sh` holds the group to the script's list.
