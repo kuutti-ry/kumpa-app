@@ -14,6 +14,7 @@ import type {
 import { advisoryLock, holdAccount } from "../lib/db.ts";
 import {
   type Marks,
+  marksOf,
   type Waiting,
   type WaitingRow,
   waitingColumns,
@@ -233,8 +234,8 @@ export async function listVoiceQueue(
 /** The front page's line: how many wait, and since when the oldest. */
 export async function voiceQueueSummary(db: Queryable, marks: Marks): Promise<Waiting> {
   const { rows } = await db.query<WaitingRow>(
-    `SELECT ${waitingColumns("created_at", "$1", "$2")} FROM voice_answer WHERE state = 'queued'`,
-    [marks.since, marks.lateBefore],
+    `SELECT ${waitingColumns("created_at", "greatest(created_at, checked_at)", "$1", "$2", "$3", "$4")} FROM voice_answer WHERE state = 'queued'`,
+    marksOf(marks),
   );
   return waitingOf(rows);
 }

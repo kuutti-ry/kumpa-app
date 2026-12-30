@@ -13,6 +13,8 @@ export { FeedbackList } from "./FeedbackList.tsx";
 // The front page (#303): what waits and for how long.
 export { Overview } from "./Overview.tsx";
 export { useVoiceOnRequest } from "./photo-on-request.ts";
+// The look at what waits while the panel is open, and its notifications (#929).
+export { LOOK_MS, QueueWatch } from "./queue-watch.tsx";
 // One report worked to a decision (#312).
 export { ReportPage } from "./ReportPage.tsx";
 // The report queue (#311).

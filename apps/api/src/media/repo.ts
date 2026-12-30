@@ -14,6 +14,7 @@ import type {
 import { advisoryLock } from "../lib/db.ts";
 import {
   type Marks,
+  marksOf,
   type Waiting,
   type WaitingRow,
   waitingColumns,
@@ -816,10 +817,10 @@ export async function listQueue(db: Queryable, limit: number): Promise<PhotoRevi
  */
 export async function queueSummary(db: Queryable, marks: Marks): Promise<Waiting> {
   const { rows } = await db.query<WaitingRow>(
-    `SELECT ${waitingColumns("coalesce(r.appealed_at, p.created_at)", "$1", "$2")}
+    `SELECT ${waitingColumns("coalesce(r.appealed_at, p.created_at)", "greatest(p.created_at, r.checked_at, r.appealed_at)", "$1", "$2", "$3", "$4")}
      FROM photo p LEFT JOIN photo_review r ON r.photo_id = p.id
      WHERE p.purpose = 'profile' AND p.state = 'queued'`,
-    [marks.since, marks.lateBefore],
+    marksOf(marks),
   );
   return waitingOf(rows);
 }

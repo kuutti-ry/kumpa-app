@@ -1,6 +1,6 @@
 # ADR-089: Telling the moderators what waits
 
-- Status: proposed 2026-12-30 (#929; built as written here; when a mail goes, how often, that nobody can switch it off and that the address is given with the role are the maintainer's answers of that day; the ten seconds of §4, the three days of §3 and accepting the record are his to confirm)
+- Status: proposed 2026-12-30 (#929; built as written here; when a mail goes, how often, that nobody can switch it off, that the address is given with the role, and that an open panel tells of every queue and looks every two minutes are the maintainer's answers of that day; the ten seconds of §4 and §8, the three days of §3 and accepting the record are his to confirm)
 - Date: 2026-12-30
 - Follows: TD-18 (no mail without a reason), TD-7 (erasure), TD-17 (the panel is English), ADR-006 §5 (staff are identities with a role, granted by a command), ADR-023 (feedback mailed nobody, amended here), ADR-030 §6 (a party to a report learns nothing of it), ADR-043 (how mail leaves), ADR-084 (addresses mail may not go to), CLAUDE.md (every tunable in `matching_config`); issues #929, #299 and #376
 
@@ -26,6 +26,13 @@ A member of staff is an identity with a role. The panel knows no address of thei
 
 7. **The person's own data.** Erasing the member of staff's own account deletes the row, though the role stays (ADR-006 §5), and their export has it: the address, since when, the day of the last summary, and up to when they have been told of reports.
 
+8. **An open panel tells too.** While somebody is signed in and the panel is open in a tab, on whatever screen, it asks for the front page's counts every two minutes. The front page follows the answers without a press. Where the browser may show notifications, one says what joined each queue since the last look, of every queue: "1 new report", "2 new photos to review". Pressing it brings the panel to the front at that queue, or at the front page when there are several.
+   - The browser is asked only when somebody presses "Notify me in this browser" on the front page. Once it says no it asks no more, and the front page says that notifications are blocked in its settings.
+   - The panel sends back the API's own clock from the answer before, and the API counts what joined between the two, each up to ten seconds before, as §4 does. So one item handled and another arrived is one new, and nothing is told of twice. A photo and a recording join when the automatic check hands them to a person, which can be minutes or a night after they were sent.
+   - Counts alone, the reader's own, as in §5: a notification is read over a shoulder.
+   - Tabs of one browser tell one another what they have told of, so two show one notification. Nothing is kept in the browser's lasting storage (ADR-025).
+   - No service worker, which the panel's policy refuses (ADR-025 §3). So nothing comes once the tab is closed, a browser may slow a tab nobody looks at, and phones show none, where the button is not drawn. The looks end with the session's eight hours and do not lengthen it. The promise rests on the mails, which go out either way: the API does not know whether a notification was seen.
+
 ## Consequences
 
 - Migrations 0029 (the table) and 0030 (the three values). Spec: `features/safety/staff-mail.feature`.
@@ -44,8 +51,11 @@ A member of staff is an identity with a role. The panel knows no address of thei
 - **A shared mailbox.** Nobody could be left out of a report they are a party to.
 - **A mail for each report.** Ten reports in ten minutes are ten mails, and the second says nothing new.
 - **A mail when nothing waits.** It would show that the mail works, at the price of a mail nobody reads.
+- **A push through a service worker,** which would reach a closed tab. It could hold the panel's whole origin past the next deploy (ADR-025 §3), and the mail already reaches somebody who is away.
+- **A socket for the panel.** Two minutes are quick enough for a promise of a day.
 - **Sending from the report's own request.** The answer would take longer when a mail goes, or the send would need a queue of its own.
 
 ## History
 
 - 2026-12-30 (#929): written and built.
+- 2026-12-30 (#929): §8, the notifications of an open panel.

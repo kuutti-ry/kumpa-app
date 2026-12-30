@@ -6108,11 +6108,13 @@ export interface paths {
         };
         /**
          * What waits for the moderators
-         * @description Per queue (reports not decided that the reader is no party to, the automatic shadow bans nobody has confirmed or reversed but the reader's own, photos and voice answers waiting for a person, feedback not handled), how many wait, how many of those came in the last twenty-four hours, and since when the oldest; the API's clock; matching_config moderation_response_hours, past which the oldest is late, and auto_shadow_ban_review_hours, the automatic bans' own. And the association's measure (#83): how many told Kuutti they found somebody, by reason, over the last thirty Finnish days and in all, from a count that names nobody. Moderators and admins.
+         * @description Per queue (reports not decided that the reader is no party to, the automatic shadow bans nobody has confirmed or reversed but the reader's own, photos and voice answers waiting for a person, feedback not handled), how many wait, how many of those came in the last twenty-four hours, and since when the oldest; with since, the now of an earlier answer, also how many joined the queue after it, for a panel left open to tell of; the API's clock; matching_config moderation_response_hours, past which the oldest is late, and auto_shadow_ban_review_hours, the automatic bans' own. And the association's measure (#83): how many told Kuutti they found somebody, by reason, over the last thirty Finnish days and in all, from a count that names nobody. Moderators and admins.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    since?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -6126,6 +6128,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["AdminOverview"];
+                    };
+                };
+                /** @description Validation failed. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description unauthenticated, session_expired or session_revoked. */
@@ -10044,6 +10055,7 @@ export interface components {
             queue: "reports" | "automatic_bans" | "photos" | "voices" | "feedback";
             waiting: number;
             added: number;
+            fresh?: number;
             /** Format: date-time */
             oldestSince: string | null;
         };

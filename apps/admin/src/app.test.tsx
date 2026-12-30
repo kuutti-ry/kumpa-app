@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app.tsx";
 import { restoreReturnPath, StaffSessionProvider } from "./features/identity/index.ts";
+import { LOOK_MS } from "./features/safety/index.ts";
 import { i18n } from "./i18n.ts";
 import { apiUrl } from "./source-offer.tsx";
 
@@ -769,7 +770,8 @@ describe("App", () => {
     ]);
     expect(screen.queryByText("Nothing at this address")).toBeNull();
     expect(calls).toContain(`GET /admin/accounts/${accountId}`);
-    expect(calls).not.toContain("GET /admin/overview");
+    // The panel's own look alone (#929): the front page, which asks too, was not opened.
+    expect(calls.filter((call) => call === "GET /admin/overview")).toHaveLength(1);
   });
 
   it.each([
@@ -963,6 +965,59 @@ describe("App", () => {
     expect(screen.getAllByRole("alert")).toHaveLength(1);
   });
 
+  it("a look of the panel's own leaves a refusal said, and ends with the session (#929)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    try {
+      window.sessionStorage.setItem("kuutti.admin.session", JSON.stringify(staff));
+      window.history.replaceState(null, "", "/feedback");
+      const calls: string[] = [];
+      const looks = () => calls.filter((call) => call === "GET /admin/overview").length;
+      renderApp(staffApi("moderator", calls, { answers: { "GET /admin/feedback": refused } }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("Your role does not allow this.");
+      await waitFor(() => expect(looks()).toBe(1));
+      await vi.advanceTimersByTimeAsync(LOOK_MS);
+      await waitFor(() => expect(looks()).toBe(2));
+      expect(screen.getByRole("alert")).toHaveTextContent("Your role does not allow this.");
+      fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+      expect(await screen.findByRole("button", { name: "Sign in with your bank" })).toBeVisible();
+      await vi.advanceTimersByTimeAsync(3 * LOOK_MS);
+      expect(looks()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a look the API answers with a dead session signs the person out, whatever the screen (#929)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    try {
+      window.sessionStorage.setItem("kuutti.admin.session", JSON.stringify(staff));
+      window.history.replaceState(null, "", "/feedback");
+      let over = false;
+      renderApp(
+        staffApi("moderator", [], {
+          answers: {
+            "GET /admin/overview": () =>
+              over
+                ? new Response(
+                    JSON.stringify({
+                      error: { code: "session_expired", message: "x", requestId: "r" },
+                    }),
+                    { status: 401, headers: { "content-type": "application/json" } },
+                  )
+                : json(overview),
+          },
+        }),
+      );
+      expect(await screen.findByRole("heading", { level: 2, name: "Feedback" })).toBeVisible();
+      over = true;
+      await vi.advanceTimersByTimeAsync(LOOK_MS);
+      expect(await screen.findByRole("button", { name: "Sign in with your bank" })).toBeVisible();
+      expect(screen.getByRole("alert")).toHaveTextContent("session has ended");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("after the bank, brings the person back to the screen the sign-in started on (#302)", async () => {
     window.sessionStorage.setItem("kuutti.admin.return", "/feedback");
     window.history.replaceState(null, "", `/#code=${"c".repeat(43)}`);
@@ -977,7 +1032,8 @@ describe("App", () => {
     expect(window.location.hash).toBe("");
     expect(calls).toContain("POST /admin/auth/exchange");
     expect(calls).not.toContain("GET /admin/photos/queue");
-    expect(calls).not.toContain("GET /admin/overview");
+    // The panel's own look alone (#929): the front page, which asks too, was not opened.
+    expect(calls.filter((call) => call === "GET /admin/overview")).toHaveLength(1);
   });
 
   it("offers a skip link to the screen, first on the page (#302)", async () => {

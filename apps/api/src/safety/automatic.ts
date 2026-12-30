@@ -7,6 +7,7 @@ import type { Logger } from "../lib/logger.ts";
 import { matchingConfigNumbers } from "../lib/matching-config.ts";
 import {
   type Marks,
+  marksOf,
   type Waiting,
   type WaitingRow,
   waitingColumns,
@@ -415,8 +416,8 @@ export async function automaticBanSummary(
   marks: Marks,
 ): Promise<Waiting> {
   const { rows } = await db.query<WaitingRow>(
-    `SELECT ${waitingColumns("s.created_at", "$2", "$3")} FROM sanction s WHERE ${WAITING}`,
-    [staffIdentityId, marks.since, marks.lateBefore],
+    `SELECT ${waitingColumns("s.created_at", "s.created_at", "$2", "$3", "$4", "$5")} FROM sanction s WHERE ${WAITING}`,
+    [staffIdentityId, ...marksOf(marks)],
   );
   return waitingOf(rows);
 }

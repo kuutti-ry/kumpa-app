@@ -6793,6 +6793,38 @@ admin.overview.waiting:
   en: "{waiting, plural, one {# waits} other {# wait}}{added, plural, =0 {} one { (+#)} other { (+#)}}. Oldest: {age}"
   description: "Admin panel, after a queue's name on the front page: how many wait, in brackets how many of those came in the last 24 hours (#929), and how long the oldest has, {age} being one of the admin.age texts (#303)."
 
+admin.watch.reports:
+  en: "{fresh, plural, one {# new report} other {# new reports}}"
+  description: "Admin panel, a line of the browser's notification while the panel is open (#929): reports that came since the panel last looked. Counts only."
+
+admin.watch.automaticBans:
+  en: "{fresh, plural, one {# new automatic shadow ban} other {# new automatic shadow bans}}"
+  description: "Admin panel, a line of the browser's notification (#929): shadow bans the automatic rules applied since the panel last looked."
+
+admin.watch.photos:
+  en: "{fresh, plural, one {# new photo to review} other {# new photos to review}}"
+  description: "Admin panel, a line of the browser's notification (#929): photos that joined the queue since the panel last looked."
+
+admin.watch.voices:
+  en: "{fresh, plural, one {# new recording to listen to} other {# new recordings to listen to}}"
+  description: "Admin panel, a line of the browser's notification (#929): voice answers that joined the queue since the panel last looked."
+
+admin.watch.feedback:
+  en: "{fresh, plural, one {# new feedback message} other {# new feedback messages}}"
+  description: "Admin panel, a line of the browser's notification (#929): feedback that came since the panel last looked."
+
+admin.notify.ask:
+  en: "Notify me in this browser"
+  description: "Admin panel, a button on the front page: the browser then asks whether the panel may show notifications (#929). Gone once they are allowed."
+
+admin.notify.on:
+  en: "Notifications are on in this browser."
+  description: "Admin panel, said where the button admin.notify.ask was, once the browser was told to allow them (#929)."
+
+admin.notify.blocked:
+  en: "Notifications are blocked in this browser's settings."
+  description: "Admin panel, on the front page in place of the button admin.notify.ask: the browser was told not to show the panel's notifications and does not ask again (#929)."
+
 admin.mail.summary.subject:
   en: "Kumpa moderation: {waiting, number} waiting{late, plural, =0 {} one {, # late} other {, # late}}"
   description: "Subject of the morning's mail to staff (#929, ADR-089): how many items wait in all queues, and how many of them have waited longer than they should."

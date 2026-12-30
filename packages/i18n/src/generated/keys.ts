@@ -295,6 +295,9 @@ export type MessageParams = {
   "admin.nav.voices": Record<never, never>;
   "admin.notFound.home": Record<never, never>;
   "admin.notFound.title": Record<never, never>;
+  "admin.notify.ask": Record<never, never>;
+  "admin.notify.blocked": Record<never, never>;
+  "admin.notify.on": Record<never, never>;
   "admin.overview.foundThem.allTime": Record<never, never>;
   "admin.overview.foundThem.elsewhere": Record<never, never>;
   "admin.overview.foundThem.here": Record<never, never>;
@@ -534,6 +537,11 @@ export type MessageParams = {
   "admin.voices.reason.threatening": Record<never, never>;
   "admin.voices.recorded": { "time": string };
   "admin.voices.title": Record<never, never>;
+  "admin.watch.automaticBans": { "fresh": number };
+  "admin.watch.feedback": { "fresh": number };
+  "admin.watch.photos": { "fresh": number };
+  "admin.watch.reports": { "fresh": number };
+  "admin.watch.voices": { "fresh": number };
   "chat.actions.open": Record<never, never>;
   "chat.actions.title": Record<never, never>;
   "chat.actions.unmatch": Record<never, never>;
