@@ -154,6 +154,41 @@
       "name": "@img/sharp-libvips-linuxmusl-x64",
       "license": "LGPL-3.0-or-later",
       "reason": "libvips prebuilt for linuxmusl-x64; see @img/sharp-libvips."
+    },
+    {
+      "name": "@img/sharp-libvips-linux-ppc64",
+      "license": "LGPL-3.0-or-later",
+      "reason": "libvips prebuilt for linux-ppc64: in the lockfile, which names every platform, and installed on none of our machines (the maintainer, 30/12/2026); see @img/sharp-libvips."
+    },
+    {
+      "name": "@img/sharp-libvips-linux-riscv64",
+      "license": "LGPL-3.0-or-later",
+      "reason": "libvips prebuilt for linux-riscv64: in the lockfile, which names every platform, and installed on none of our machines (the maintainer, 30/12/2026); see @img/sharp-libvips."
+    },
+    {
+      "name": "@img/sharp-libvips-linux-s390x",
+      "license": "LGPL-3.0-or-later",
+      "reason": "libvips prebuilt for linux-s390x: in the lockfile, which names every platform, and installed on none of our machines (the maintainer, 30/12/2026); see @img/sharp-libvips."
+    },
+    {
+      "name": "@img/sharp-win32-arm64",
+      "license": "Apache-2.0 AND LGPL-3.0-or-later",
+      "reason": "sharp's addon for win32-arm64 with libvips in the same package: in the lockfile, which names every platform, and installed on none of our machines (the maintainer, 30/12/2026); see @img/sharp-libvips."
+    },
+    {
+      "name": "@img/sharp-win32-ia32",
+      "license": "Apache-2.0 AND LGPL-3.0-or-later",
+      "reason": "sharp's addon for win32-ia32 with libvips in the same package: in the lockfile, which names every platform, and installed on none of our machines (the maintainer, 30/12/2026); see @img/sharp-libvips."
+    },
+    {
+      "name": "@img/sharp-win32-x64",
+      "license": "Apache-2.0 AND LGPL-3.0-or-later",
+      "reason": "sharp's addon for win32-x64 with libvips in the same package: in the lockfile, which names every platform, and installed on none of our machines (the maintainer, 30/12/2026); see @img/sharp-libvips."
+    },
+    {
+      "name": "@img/sharp-wasm32",
+      "license": "Apache-2.0 AND LGPL-3.0-or-later AND MIT",
+      "reason": "sharp and libvips as WebAssembly in one package: in the lockfile, which names every platform, and installed on none of our machines (the maintainer, 30/12/2026); see @img/sharp-libvips."
     }
   ],
   "actions": [

@@ -123,10 +123,12 @@ const RULE = "=".repeat(80);
 /**
  * Kuutti's own copy of what could change or vanish of libvips' sources: every
  * patch, and the release of each library under the LGPL its project could
- * delete (#425, ADR-005). One release per sharp-libvips version, made by hand
- * as notices/README.md says.
+ * delete (#425, ADR-005). It is of the sharp-libvips named here, the last one
+ * a copy was made for: a later build shares some of those files and has
+ * others upstream alone, and the notices say so (notices/README.md).
  */
-const SOURCES = "https://github.com/kuutti-ry/kumpa-app/releases/tag/sources-sharp-libvips-";
+const COPIED = "1.3.4";
+const SOURCES = `https://github.com/kuutti-ry/kumpa-app/releases/tag/sources-sharp-libvips-${COPIED}`;
 
 /** A library built into libvips' shared library or into sharp's addon, with the releases and patches its build is made from. */
 type Library = {
@@ -223,10 +225,11 @@ patches named with it, and builds them for this platform; each Rust crate
 built into librsvg is the .crate file named with it. cairo is used under the
 Mozilla Public License 1.1, and the crates under the Mozilla Public License
 2.0 (text ${number(part.mpl2)}) under that licence; their source is at the same places.
-Every patch, and the release of each library under the Lesser General Public
-License that its project hosts on GitHub, is also copied to
-${SOURCES}${part.version},
-in case its own address moves or goes.`;
+Kuutti also keeps a copy of what could vanish of the sources of sharp-libvips
+${COPIED}: every patch, and the release of each library under the Lesser General
+Public License that its project hosts on GitHub. It is at
+${SOURCES},
+and has those of the files named below that both builds are made from.`;
 }
 
 /**
