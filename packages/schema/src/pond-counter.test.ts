@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  AdminHeadcount,
   moveFigures,
   POND_COUNTER_K_MIN,
   type PondCounterCounts,
@@ -9,6 +10,7 @@ import {
   publishCounts,
   saidInStep,
   seeksBand,
+  seeksCounts,
   seeksShares,
 } from "./pond-counter.ts";
 
@@ -303,6 +305,63 @@ describe("seeksShares", () => {
     expect(seeksShares(bands(-30, 20, 50), 10)).toBeNull();
     expect(seeksShares(bands(30.5, 20, 50), 10)).toBeNull();
     expect(seeksShares(bands(Number.NaN, 20, 50), 10)).toBeNull();
+  });
+});
+
+describe("seeksCounts, for the panel's admins (#929)", () => {
+  const bands = (seeksMen: number, seeksEveryone: number, seeksWomen: number) => ({
+    seeksMen,
+    seeksEveryone,
+    seeksWomen,
+  });
+
+  it("says the three as they are, from k up", () => {
+    expect(seeksCounts(bands(12, 10, 14), 10)).toEqual({ women: 14, men: 12, everyone: 10 });
+    expect(seeksCounts(bands(20, 21, 22), 20)).toEqual({ women: 22, men: 20, everyone: 21 });
+  });
+
+  it("says none of them exactly when the bar says none", () => {
+    const cells = [-1, 0, 1, 9, 10, 10.5, 11, 19, 20, Number.NaN];
+    for (const k of [9, 10, 10.5, 20, Number.NaN]) {
+      expect(seeksCounts(null, k)).toBeNull();
+      for (const men of cells) {
+        for (const everyone of cells) {
+          for (const women of cells) {
+            const held = bands(men, everyone, women);
+            expect(seeksCounts(held, k) === null, `${men}, ${everyone}, ${women} at ${k}`).toBe(
+              seeksShares(held, k) === null,
+            );
+          }
+        }
+      }
+    }
+  });
+});
+
+describe("the headcount's answer (#929)", () => {
+  const seeks = { women: 14, men: 12, everyone: 10, day: "2026-10-06" };
+  const valid = { accounts: 40, finished: 36, k: 10, seeks };
+  const accepts = (answer: unknown) => AdminHeadcount.safeParse(answer).success;
+
+  it("carries the totals from none up, and the three with their day or not at all", () => {
+    expect(AdminHeadcount.parse(valid)).toEqual(valid);
+    expect(accepts({ ...valid, accounts: 0, finished: 0, seeks: null })).toBe(true);
+    for (const missing of ["women", "men", "everyone", "day"] as const) {
+      const { [missing]: _, ...rest } = seeks;
+      expect(accepts({ ...valid, seeks: rest }), missing).toBe(false);
+    }
+  });
+
+  it("cannot carry a group below the floor, a threshold below it, or anything else", () => {
+    for (const band of ["women", "men", "everyone"] as const) {
+      expect(accepts({ ...valid, seeks: { ...seeks, [band]: 9 } }), band).toBe(false);
+    }
+    expect(accepts({ ...valid, k: 9 })).toBe(false);
+    expect(accepts({ ...valid, accounts: -1 })).toBe(false);
+    expect(accepts({ ...valid, finished: 1.5 })).toBe(false);
+    expect(accepts({ ...valid, nonBinary: 3 })).toBe(false);
+    expect(accepts({ ...valid, seeks: { ...seeks, nobody: 3 } })).toBe(false);
+    expect(accepts({ ...valid, seeks: { ...seeks, day: "6.10.2026" } })).toBe(false);
   });
 });
 

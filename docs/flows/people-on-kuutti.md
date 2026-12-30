@@ -144,9 +144,12 @@ flowchart TB
 ```mermaid
 flowchart TB
   accTitle: People on Kumpa, part 3: the night's count
-  accDescr: Once a night the counter counts the finished profiles, and in three bands whom those on the current consent seek. The number moves only when it has moved by pond_counter_k or more since it was taken, and the bands move on their own, once pond_counter_k people have come, gone or changed band. Home says what stands the next time it opens.
+  accDescr: Once a night the counter counts the finished profiles, and in three bands whom those on the current consent seek. The number moves only when it has moved by pond_counter_k or more since it was taken, and the bands move on their own, once pond_counter_k people have come, gone or changed band. Home says what stands the next time it opens. An admin reads the three bands in the panel as numbers of people, all three or none.
   subgraph app["The app"]
     s34(["Next time home opens, People on Kumpa says what stands: part 1, step 11"])
+  end
+  subgraph panel["The admin panel"]
+    s35(["An admin's front page says how many people stand in each band, all three or none"])
   end
   subgraph night["The night's jobs"]
     s26(["Once a night, the counter counts"])
@@ -167,7 +170,9 @@ flowchart TB
   s31 -->|"yes"| s32
   s31 -->|"no"| s33
   s32 --> s34
+  s32 --> s35
   s33 --> s34
+  s33 --> s35
 ```
 
 ### Steps
@@ -178,9 +183,10 @@ flowchart TB
 29. The number moves, and carries that day: 31.
 30. The number stands as it was, day and all: one person finishing or leaving changes nothing that is said.
 31. Have at least `pond_counter_k` people come, gone or changed band since the bands were last taken, whether or not the number moved? The bands move on their own, so that a number that moved by `pond_counter_k` while the bands moved by one cannot say what that one person seeks. Yes: 32. No: 33.
-32. The bands move: 34.
-33. The bands stand as they were.
+32. The bands move: 34, and 35 in the panel.
+33. The bands stand as they were: 34, and 35 in the panel.
 34. The next time home opens, "People on Kumpa" says what now stands: part 1, step 11.
+35. The panel's front page says to an admin, and to nobody else, how many people stand in each band, as numbers and not shares, with the day of the last count; only when each holds at least `pond_counter_k`, otherwise "Too few to show yet". Beside them stand the accounts and the finished profiles, counted when the page is read ([Moderation](moderation.md), step 76). Nothing in the app changes by it.
 
 ## Where it lives
 
@@ -188,7 +194,7 @@ flowchart TB
 - API: `GET /gate` and `GET /ponds/counter` in the pond slice's [routes.ts](../../apps/api/src/pond/routes.ts), with [counter.ts](../../apps/api/src/pond/counter.ts) (what may be said, and the session's own shares); who is complete in [pool.ts](../../apps/api/src/jobs/pool.ts), handed to the route in [app.ts](../../apps/api/src/app.ts); `GET /admin/matching` and `POST /admin/matching` in [admin-routes.ts](../../apps/api/src/pond/admin-routes.ts), the turn itself in [repo.ts](../../apps/api/src/pond/repo.ts); the night's count [pond-counter.ts](../../apps/api/src/jobs/pond-counter.ts), run by [nightly.ts](../../apps/api/src/jobs/nightly.ts) in the order [boot.ts](../../apps/api/src/boot.ts) gives; when the number and the bands may be said and move in [packages/schema/src/pond-counter.ts](../../packages/schema/src/pond-counter.ts), the card's three answers in [packages/schema/src/gate.ts](../../packages/schema/src/gate.ts); the pond slice's [README](../../apps/api/src/pond/README.md)
 - Spec: [opening.feature](../../features/pond/opening.feature), [counter.feature](../../features/pond/counter.feature)
 - Maestro: [home.yaml](../../apps/mobile/e2e/flows/home.yaml), [queue.yaml](../../apps/mobile/e2e/flows/queue.yaml) (its start: from the open matching card to the queue), [onboarding.yaml](../../apps/mobile/e2e/flows/onboarding.yaml) (its end: home while the photos wait), [photos-gate-and-hidden-field.yaml](../../apps/mobile/e2e/flows/photos-gate-and-hidden-field.yaml) (its start: the unfinished card, what it lacks and Your profile); the panel's Playwright flow [roles.spec.ts](../../apps/admin/e2e/roles.spec.ts) (who may open Matching)
-- ADRs: [ADR-060](../adr/060-no-waiting-at-the-pond.md) §1 to §4 (the switch, an admin's act, who is complete, the three answers) and §8 (the counter stays); [ADR-061](../adr/061-one-home-no-ponds.md) §8 (one switch for the whole country, and no row for the pond); [ADR-013](../adr/013-waitlist-counter.md) §2 (who counts), §3 to §5 (one number, what may be said, the threshold's floor), §6 and §7 (when it moves, no history), §11 (the card), §12 to §14 (the bar), §18 to §20 (behind the session, no place named, the consent names the bar); [ADR-055](../adr/055-push.md) §9 (the offer once matching is open); [ADR-062](../adr/062-one-queue.md) §14 (See people); [ADR-064](../adr/064-a-star.md) §6 (Starred); [ADR-009](../adr/009-profile-and-card.md) §4 (a finished profile)
+- ADRs: [ADR-060](../adr/060-no-waiting-at-the-pond.md) §1 to §4 (the switch, an admin's act, who is complete, the three answers) and §8 (the counter stays); [ADR-061](../adr/061-one-home-no-ponds.md) §8 (one switch for the whole country, and no row for the pond); [ADR-013](../adr/013-waitlist-counter.md) §2 (who counts), §3 to §5 (one number, what may be said, the threshold's floor), §6 and §7 (when it moves, no history), §11 (the card), §12 to §14 (the bar), §18 to §20 (behind the session, no place named, the consent names the bar), §22 (the admins' headcount); [ADR-055](../adr/055-push.md) §9 (the offer once matching is open); [ADR-062](../adr/062-one-queue.md) §14 (See people); [ADR-064](../adr/064-a-star.md) §6 (Starred); [ADR-009](../adr/009-profile-and-card.md) §4 (a finished profile)
 - Rules: the register's [Pond](../decisions.md#pond), [Profile](../decisions.md#profile) and [Notifications](../decisions.md#notifications) rows
 
 ## History
@@ -223,3 +229,4 @@ flowchart TB
 - 2026-12-29 (#911): somebody who agreed to the version before of the terms or the privacy notice stays complete while it still counts.
 - 2026-12-29 (#911): when a new version of the terms or the privacy notice comes out on the website, nobody is complete until they agree to it, which home asks when it next comes to the front.
 - 2026-12-29 (#922): somebody whose answer or photos did not save after the bank reaches home as well, and the matching card names every answer a card needs, the gender, the home and what one is here for too.
+- 2026-12-30 (#929): the panel's front page says to admins how many people seek women, men and everyone, as numbers, from the same count and under the same threshold; the app says shares, as before.

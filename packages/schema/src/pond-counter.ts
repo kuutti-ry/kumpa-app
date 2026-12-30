@@ -114,6 +114,14 @@ export function publishCounts(counts: PondCounterCounts | null, k: number): numb
   return Number.isInteger(counts.finished) && counts.finished >= k ? counts.finished : null;
 }
 
+/** The three bands when each may be spoken of: whole numbers of at least k people, else none of them. */
+function bandsSaid(bands: SeeksBands | null, k: number): SeeksBands | null {
+  if (!bands || !Number.isInteger(k) || k < POND_COUNTER_K_MIN) return null;
+  const { seeksMen, seeksEveryone, seeksWomen } = bands;
+  const cells = [seeksMen, seeksEveryone, seeksWomen];
+  return cells.some((n) => !Number.isInteger(n) || n < k) ? null : bands;
+}
+
 /**
  * What may be said of a pond's bands (#507, ADR-013 §13): their shares of the
  * three together, in steps of `SEEKS_SHARE_STEP`, adding up to 100, or nothing.
@@ -124,10 +132,10 @@ export function publishCounts(counts: PondCounterCounts | null, k: number): numb
  * of their own here. A k below the floor and bands that cannot be say nothing.
  */
 export function seeksShares(bands: SeeksBands | null, k: number): PondSeeks | null {
-  if (!bands || !Number.isInteger(k) || k < POND_COUNTER_K_MIN) return null;
-  const { seeksMen, seeksEveryone, seeksWomen } = bands;
+  const said = bandsSaid(bands, k);
+  if (!said) return null;
+  const { seeksMen, seeksEveryone, seeksWomen } = said;
   const cells = [seeksMen, seeksEveryone, seeksWomen];
-  if (cells.some((n) => !Number.isInteger(n) || n < k)) return null;
   const all = cells.reduce((sum, n) => sum + n, 0);
   const share = (n: number) =>
     Math.max(SEEKS_SHARE_STEP, Math.round((n * 100) / all / SEEKS_SHARE_STEP) * SEEKS_SHARE_STEP);
@@ -139,6 +147,41 @@ export function seeksShares(bands: SeeksBands | null, k: number): PondSeeks | nu
   if (seeksEveryone === largest) return { men, everyone: 100 - men - women, women };
   if (seeksMen === largest) return { men: 100 - everyone - women, everyone, women };
   return { men, everyone, women: 100 - men - everyone };
+}
+
+/** A band as admins read it: people, never fewer than the floor. */
+const BandCount = z.int().min(POND_COUNTER_K_MIN);
+
+/**
+ * How many people there are and whom they seek, for the panel's admins (#929,
+ * ADR-013 §22). The one place the bands are said as counts and not as shares,
+ * by the maintainer's word of 30/12/2026, and §13's floor holds here too.
+ */
+export const AdminHeadcount = z
+  .object({
+    /** Every account that is not deleted, as it is now. */
+    accounts: z.int().min(0),
+    /** The finished profiles (§2, §3), as they are now. */
+    finished: z.int().min(0),
+    /** The threshold in force, so that the card can say why the three are missing. */
+    k: z.int().min(POND_COUNTER_K_MIN),
+    /** The night's standing bands and the Finnish day it last counted; null until each is at least k. */
+    seeks: z
+      .object({ women: BandCount, men: BandCount, everyone: BandCount, day: z.iso.date() })
+      .strict()
+      .nullable(),
+  })
+  .strict()
+  .meta({ id: "AdminHeadcount" });
+export type AdminHeadcount = z.infer<typeof AdminHeadcount>;
+
+/** The bands as counts, for admins alone: all three, or none where one is below k (ADR-013 §22). */
+export function seeksCounts(
+  bands: SeeksBands | null,
+  k: number,
+): { women: number; men: number; everyone: number } | null {
+  const said = bandsSaid(bands, k);
+  return said && { women: said.seeksWomen, men: said.seeksMen, everyone: said.seeksEveryone };
 }
 
 const sameCounts = (a: PondCounterCounts, b: PondCounterCounts) =>

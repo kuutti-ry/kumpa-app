@@ -6737,6 +6737,42 @@ admin.overview.refresh:
   en: "Refresh"
   description: "Admin panel, the button that reloads the front page (#303)."
 
+admin.overview.people.title:
+  en: "People on Kumpa"
+  description: "Admin panel, front page, admins only: the heading of the card that says how many people there are (#929, ADR-013 §22)."
+
+admin.overview.people.accounts:
+  en: "Accounts"
+  description: "Admin panel, front page: the headcount's row of every account that is not deleted, finished or not (#929)."
+
+admin.overview.people.finished:
+  en: "Finished profiles"
+  description: "Admin panel, front page: the headcount's row of the accounts with a complete profile (#929)."
+
+admin.overview.people.seek:
+  en: "Whom the finished profiles seek"
+  description: "Admin panel, front page: the heading over three rows, Women, Men and Everyone, each a number of people who seek them (#929)."
+
+admin.overview.people.women:
+  en: "Women"
+  description: "Admin panel, front page: how many seek women and not men (#929)."
+
+admin.overview.people.men:
+  en: "Men"
+  description: "Admin panel, front page: how many seek men and not women (#929)."
+
+admin.overview.people.everyone:
+  en: "Everyone"
+  description: "Admin panel, front page: how many seek both women and men (#929)."
+
+admin.overview.people.counted:
+  en: "Last counted: {day}"
+  description: "Admin panel, front page: under the three rows of whom people seek, the day of the night's count they come from, a date such as 30 December 2026 (#929)."
+
+admin.overview.people.tooFew:
+  en: "Too few to show yet: each group needs at least {k, plural, one {# person} other {# people}}."
+  description: "Admin panel, front page: in place of the three rows of whom people seek, while women, men or everyone has fewer than the threshold (#929, ADR-013 §22). {k} is the threshold, 10 or more."
+
 admin.overview.foundThem.title:
   en: "Told Kumpa they found someone"
   description: "Admin panel, front page: the heading of the association's measure (#83, ADR-040), how many said they found somebody, by reason."
