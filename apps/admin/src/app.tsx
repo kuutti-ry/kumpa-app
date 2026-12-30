@@ -2,6 +2,7 @@ import type { PlainMessageKey } from "@kuutti/i18n";
 import { useT } from "@kuutti/i18n/react";
 import type { ModeratorRole } from "@kuutti/schema";
 import {
+  ChevronRight,
   Flag,
   Image,
   LayoutDashboard,
@@ -52,6 +53,14 @@ import { SourceOffer } from "./source-offer.tsx";
 // a header, the menu beside the screen on a wide window and above it on a
 // narrow one, the footer under the screen.
 
+/** The menu's groups (#929): the queues people wait in, and what only an admin runs. */
+type Group = "moderation" | "administration";
+
+const GROUPS: Record<Group, PlainMessageKey> = {
+  moderation: "admin.nav.group.moderation",
+  administration: "admin.nav.group.administration",
+};
+
 type Screen = {
   path: string;
   label: PlainMessageKey;
@@ -60,6 +69,8 @@ type Screen = {
   /** The roles the menu shows it to; the API's own guard is what refuses the rest. */
   roles: readonly ModeratorRole[];
   element: ReactNode;
+  /** The menu's group it stands in; the screens of one stand together in the table. None for one that stands alone. */
+  group?: Group;
   /** False for a screen reached from another, not from the menu (a person's page, #306; a report, #312). */
   inMenu?: false;
 };
@@ -76,6 +87,7 @@ const SCREENS: readonly Screen[] = [
     path: "/reports",
     label: "admin.nav.reports",
     icon: Flag,
+    group: "moderation",
     roles: ["moderator", "admin"],
     element: <ReportQueue />,
   },
@@ -88,16 +100,10 @@ const SCREENS: readonly Screen[] = [
     inMenu: false,
   },
   {
-    path: "/automatic-bans",
-    label: "admin.nav.automaticBans",
-    icon: ShieldAlert,
-    roles: ["moderator", "admin"],
-    element: <AutomaticBans />,
-  },
-  {
     path: "/photos",
     label: "admin.nav.photos",
     icon: Image,
+    group: "moderation",
     roles: ["moderator", "admin"],
     element: <PhotoQueue />,
   },
@@ -105,13 +111,23 @@ const SCREENS: readonly Screen[] = [
     path: "/voices",
     label: "admin.nav.voices",
     icon: Mic,
+    group: "moderation",
     roles: ["moderator", "admin"],
     element: <VoiceQueue />,
+  },
+  {
+    path: "/automatic-bans",
+    label: "admin.nav.automaticBans",
+    icon: ShieldAlert,
+    group: "moderation",
+    roles: ["moderator", "admin"],
+    element: <AutomaticBans />,
   },
   {
     path: "/feedback",
     label: "admin.nav.feedback",
     icon: MessageSquare,
+    group: "moderation",
     roles: ["moderator", "admin"],
     element: <FeedbackList />,
   },
@@ -134,6 +150,7 @@ const SCREENS: readonly Screen[] = [
     path: "/matching",
     label: "admin.nav.matching",
     icon: ToggleRight,
+    group: "administration",
     roles: ["admin"],
     element: <MatchingSwitch />,
   },
@@ -141,6 +158,7 @@ const SCREENS: readonly Screen[] = [
     path: "/announcements",
     label: "admin.nav.announcements",
     icon: Megaphone,
+    group: "administration",
     roles: ["admin"],
     element: <Announcements />,
   },
@@ -148,6 +166,7 @@ const SCREENS: readonly Screen[] = [
     path: "/config",
     label: "admin.nav.config",
     icon: SlidersHorizontal,
+    group: "administration",
     roles: ["admin"],
     element: <ConfigList />,
   },
@@ -155,6 +174,7 @@ const SCREENS: readonly Screen[] = [
     path: "/audit",
     label: "admin.nav.audit",
     icon: ScrollText,
+    group: "administration",
     roles: ["admin"],
     element: <AuditLog />,
   },
@@ -162,6 +182,7 @@ const SCREENS: readonly Screen[] = [
     path: "/staff",
     label: "admin.nav.staff",
     icon: UsersRound,
+    group: "administration",
     roles: ["admin"],
     element: <StaffList />,
   },
@@ -202,7 +223,7 @@ export function App() {
       <div
         className={cn(
           "flex flex-1 flex-col",
-          session.status === "signed-in" && "md:grid md:grid-cols-[15rem_minmax(0,1fr)]",
+          session.status === "signed-in" && "md:grid md:grid-cols-[16rem_minmax(0,1fr)]",
         )}
       >
         {session.status === "signed-in" && <Menu screens={screens} />}
@@ -228,10 +249,22 @@ export function App() {
   );
 }
 
+/** The menu's entries in the table's order, the screens of one group together under it. */
+function sectionsOf(items: readonly Screen[]): { group?: Group; screens: Screen[] }[] {
+  const sections: { group?: Group; screens: Screen[] }[] = [];
+  for (const screen of items) {
+    const last = sections.at(-1);
+    if (screen.group && screen.group === last?.group) last.screens.push(screen);
+    else sections.push({ group: screen.group, screens: [screen] });
+  }
+  return sections;
+}
+
 /**
  * The menu of what the role opens (#302): a row that scrolls on a narrow
- * screen, a column beside the screen on a wide one. The current screen is
- * said by weight and a bar, never by colour alone.
+ * screen, a column beside the screen on a wide one, where its groups open and
+ * close (#929). The current screen is said by weight and a bar, never by
+ * colour alone.
  */
 function Menu({ screens }: { screens: readonly Screen[] }) {
   const { t } = useT();
@@ -249,27 +282,107 @@ function Menu({ screens }: { screens: readonly Screen[] }) {
     list.scrollLeft +=
       current.getBoundingClientRect().left - list.getBoundingClientRect().left - 16;
   }, [pathname, paths]);
+  // Every group is open until it is closed, and moving to a screen opens the one it stands in,
+  // so the menu always shows where the person is.
+  const [closed, setClosed] = useState<readonly Group[]>([]);
+  useEffect(() => {
+    const current = SCREENS.find((screen) => screen.path === pathname)?.group;
+    setClosed((groups) => groups.filter((group) => group !== current));
+  }, [pathname]);
+  const toggle = (group: Group) =>
+    setClosed((groups) =>
+      groups.includes(group) ? groups.filter((other) => other !== group) : [...groups, group],
+    );
   return (
     <nav aria-label={t("admin.nav.label")} className="border-b bg-card md:border-e md:border-b-0">
       <ul
         ref={row}
-        className="flex gap-1 overflow-x-auto px-4 py-2 md:sticky md:top-0 md:flex-col md:overflow-visible md:p-3"
+        className="flex gap-1 overflow-x-auto px-4 py-2 md:sticky md:top-0 md:max-h-dvh md:flex-col md:overflow-y-auto md:p-3"
       >
-        {items.map((screen) => (
-          <li key={screen.path} className="shrink-0">
-            {/* `end`: the front page is the current one only at "/" itself. */}
-            <NavLink
-              to={screen.path}
-              end
-              className="flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium whitespace-nowrap text-muted-foreground md:whitespace-normal no-underline hover:bg-accent hover:text-accent-foreground aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-accent-foreground aria-[current=page]:shadow-[inset_0_-3px_0_var(--primary)] md:aria-[current=page]:shadow-[inset_3px_0_0_var(--primary)] forced-colors:aria-[current=page]:underline"
+        {sectionsOf(items).map(({ group, screens: entries }) =>
+          group ? (
+            <MenuGroup
+              key={group}
+              group={group}
+              open={!closed.includes(group)}
+              onToggle={() => toggle(group)}
             >
-              <screen.icon aria-hidden="true" className="size-4 shrink-0" />
-              {t(screen.label)}
-            </NavLink>
-          </li>
-        ))}
+              {entries.map((screen) => (
+                <MenuEntry key={screen.path} screen={screen} />
+              ))}
+            </MenuGroup>
+          ) : (
+            entries.map((screen) => <MenuEntry key={screen.path} screen={screen} />)
+          ),
+        )}
       </ul>
     </nav>
+  );
+}
+
+/**
+ * A group of the menu (#929). Its heading opens and closes it on a wide
+ * screen; the narrow row has no heading and shows every entry, a closed
+ * group's too, so a list the button hides is hidden by the wide layout alone.
+ */
+function MenuGroup({
+  group,
+  open,
+  onToggle,
+  children,
+}: {
+  group: Group;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useT();
+  const heading = `menu-${group}`;
+  const list = `${heading}-screens`;
+  return (
+    <li className="shrink-0">
+      <button
+        type="button"
+        id={heading}
+        aria-expanded={open}
+        aria-controls={list}
+        onClick={onToggle}
+        className="hidden min-h-11 w-full items-center gap-3 rounded-md px-3 text-start text-sm font-semibold hover:bg-accent hover:text-accent-foreground md:flex"
+      >
+        <ChevronRight
+          aria-hidden="true"
+          className={cn(
+            "size-4 shrink-0 transition-transform motion-reduce:transition-none",
+            open && "rotate-90",
+          )}
+        />
+        {t(GROUPS[group])}
+      </button>
+      <ul
+        id={list}
+        aria-labelledby={heading}
+        className={cn("flex gap-1 md:mt-1 md:flex-col md:ps-3", !open && "md:hidden")}
+      >
+        {children}
+      </ul>
+    </li>
+  );
+}
+
+function MenuEntry({ screen }: { screen: Screen }) {
+  const { t } = useT();
+  return (
+    <li className="shrink-0">
+      {/* `end`: the front page is the current one only at "/" itself. */}
+      <NavLink
+        to={screen.path}
+        end
+        className="flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium whitespace-nowrap text-muted-foreground md:whitespace-normal no-underline hover:bg-accent hover:text-accent-foreground aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-accent-foreground aria-[current=page]:shadow-[inset_0_-3px_0_var(--primary)] md:aria-[current=page]:shadow-[inset_3px_0_0_var(--primary)] forced-colors:aria-[current=page]:underline"
+      >
+        <screen.icon aria-hidden="true" className="size-4 shrink-0" />
+        {t(screen.label)}
+      </NavLink>
+    </li>
   );
 }
 

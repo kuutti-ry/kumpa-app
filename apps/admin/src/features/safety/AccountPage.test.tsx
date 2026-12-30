@@ -219,9 +219,9 @@ describe("the way to a person's page", () => {
   it("refuses what is not an account id, asking nothing, and the words go when the field changes", async () => {
     const calls = fetchMock([]);
     show("/accounts");
-    const heading = screen.getByRole("heading", { level: 2, name: "A person" });
+    const heading = screen.getByRole("heading", { level: 2, name: "Search" });
     // The whole screen: its field and its button say what it takes (#581).
-    expect(heading.closest("section")?.textContent).toBe("A personAccount idOpen the page");
+    expect(heading.closest("section")?.textContent).toBe("SearchAccount idOpen the page");
     const field = screen.getByLabelText("Account id");
     for (const typed of ["", "Aino", `${ID}0`, ID.replace(/-/g, "")]) {
       fireEvent.change(field, { target: { value: typed } });
@@ -231,7 +231,7 @@ describe("the way to a person's page", () => {
     }
     fireEvent.change(field, { target: { value: ID.slice(0, 8) } });
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("heading", { level: 2, name: "A person" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Search" })).toBeInTheDocument();
     expect(calls).toHaveLength(0);
   });
 
