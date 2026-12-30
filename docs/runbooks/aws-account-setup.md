@@ -109,7 +109,7 @@ Everything from here is in `infra/README.md`, Bootstrap, run once: fill `infra/b
 - [ ] Mailbox exists, 2-Step Verification on, credentials in the association's password manager
 - [x] Account `kuutti` on the paid plan, no free-plan banner in Billing; `aws freetier get-account-plan-state --region us-east-1` says `PAID` (verified 2026-09-19: PAID, ACTIVE, sign-up credits 0)
 - [x] Domain registrant verified: `aws route53domains get-contact-reachability-status --region us-east-1 --domain-name kuutti.app` says `DONE` (a `PENDING` domain is suspended 15 days after registration) (verified 2026-09-19: DONE)
-- [x] Root: two MFA devices, zero access keys, sign-in asks for one of them (verified 2026-12-26: two authenticator apps, held by two people)
+- [x] Root: two MFA devices, zero access keys, sign-in asks for one of them (verified 2026-12-26: two authenticator apps, held by two people; a third, held by a third, since 2026-12-30)
 - [ ] Alternate contacts set to the three plus-addresses
 - [ ] Receive CloudWatch Billing Alerts ticked
 - [x] Identity Center in eu-central-1, every user in group `admins`, the group assigned `AdministratorAccess` by hand and, by the bootstrap, `Read` and `Operate`, no level assigned to a user by itself, MFA required every sign-in (verified 2026-12-27)
