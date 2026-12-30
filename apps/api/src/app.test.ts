@@ -123,6 +123,11 @@ const STAFF_ROLES: { what: string; roles: string[]; keys: string[] }[] = [
     keys: ["GET /admin/matching", "POST /admin/matching"],
   },
   {
+    what: "how many people there are and whom they seek to the admin role (#929, ADR-013 §22)",
+    roles: ADMINS,
+    keys: ["GET /admin/headcount"],
+  },
+  {
     what: "the announcements, written, listed, approved by a second admin and deleted as drafts, to the admin role (#573, ADR-068 §2)",
     roles: ADMINS,
     keys: [

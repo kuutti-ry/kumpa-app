@@ -1,6 +1,6 @@
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
 import { transaction } from "@kuutti/db";
-import { MatchingSwitchState } from "@kuutti/schema";
+import { AdminHeadcount, MatchingSwitchState } from "@kuutti/schema";
 import type { MiddlewareHandler } from "hono";
 import type { Deps } from "../app.ts";
 import { staffOf } from "../lib/admin-middleware.ts";
@@ -8,6 +8,7 @@ import type { AppEnv } from "../lib/env.ts";
 import { matchingOpen } from "../lib/matching-config.ts";
 import { bearer, errorContent, json, staffErrors } from "../lib/openapi.ts";
 import { recordAudit } from "../safety/index.ts";
+import { readHeadcount } from "./counter.ts";
 import { turnMatching } from "./repo.ts";
 
 // The switch in the panel (#500, ADR-060 §1, §2): matching opens when an admin
@@ -44,10 +45,30 @@ const turnRoute = createRoute({
   },
 });
 
-export function pondAdminRoutes(deps: Deps, requireAdministrator: MiddlewareHandler<AppEnv>) {
+const headcountRoute = createRoute({
+  method: "get",
+  path: "/admin/headcount",
+  summary: "How many people there are, and whom they seek",
+  description:
+    "The accounts and the finished profiles as they are now, and the night's count of how many finished profiles seek women, men and everyone, null until each of the three is at least k (ADR-013 §22). No split by gender, and nobody is named. Admins only.",
+  ...bearer,
+  responses: {
+    200: { description: "The headcount.", ...json(AdminHeadcount) },
+    ...staffErrors,
+  },
+});
+
+export function pondAdminRoutes(
+  deps: Deps,
+  requireAdministrator: MiddlewareHandler<AppEnv>,
+  finishedNow: () => Promise<number>,
+) {
   const app = new OpenAPIHono<AppEnv>();
-  // One path for both: the guard is set once.
+  // One path for the switch's two: the guard is set once.
   app.use(readRoute.getRoutingPath(), requireAdministrator);
+  app.use(headcountRoute.getRoutingPath(), requireAdministrator);
+
+  app.openapi(headcountRoute, async (c) => c.json(await readHeadcount(deps.db, finishedNow), 200));
 
   app.openapi(readRoute, async (c) => c.json({ open: await matchingOpen(deps.db) }, 200));
 

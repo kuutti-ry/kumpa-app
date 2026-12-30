@@ -7028,6 +7028,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/headcount": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many people there are, and whom they seek
+         * @description The accounts and the finished profiles as they are now, and the night's count of how many finished profiles seek women, men and everyone, null until each of the three is at least k (ADR-013 §22). No split by gender, and nobody is named. Admins only.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The headcount. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminHeadcount"];
+                    };
+                };
+                /** @description unauthenticated, session_expired or session_revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description admin_forbidden: the role does not allow this. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/matching": {
         parameters: {
             query?: never;
@@ -10393,6 +10450,18 @@ export interface components {
         } | null;
         StaffNickname: {
             nickname: string | null;
+        };
+        AdminHeadcount: {
+            accounts: number;
+            finished: number;
+            k: number;
+            seeks: {
+                women: number;
+                men: number;
+                everyone: number;
+                /** Format: date */
+                day: string;
+            } | null;
         };
         MatchingSwitchState: {
             open: boolean;

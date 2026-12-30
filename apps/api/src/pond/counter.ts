@@ -1,11 +1,14 @@
 import type { Queryable } from "@kuutti/db";
 import {
+  type AdminHeadcount,
   type PondCounterCounts,
   type PondCounterResponse,
   pondCounterK,
   publishCounts,
+  seeksCounts,
   seeksShares,
 } from "@kuutti/schema";
+import { finnishDay } from "../lib/finnish-day.ts";
 import { matchingConfigNumber } from "../lib/matching-config.ts";
 
 /**
@@ -35,9 +38,11 @@ type FiguresRow = {
   seeks_men: number;
   seeks_everyone: number;
   seeks_women: number;
+  taken_at: Date;
 };
 
-export type StandingFigures = { day: string; counts: PondCounterCounts };
+/** `day` is the public number's, when it last moved; `countedAt` is the last count, moved or not. */
+export type StandingFigures = { day: string; countedAt: Date; counts: PondCounterCounts };
 
 /**
  * The figures the counter stands on, exact: for the job that moves them and
@@ -46,13 +51,14 @@ export type StandingFigures = { day: string; counts: PondCounterCounts };
 export async function readStandingFigures(db: Queryable): Promise<StandingFigures | null> {
   const { rows } = await db.query<FiguresRow>(
     `SELECT to_char(day, 'YYYY-MM-DD') AS day, finished,
-            seeks_men, seeks_everyone, seeks_women
+            seeks_men, seeks_everyone, seeks_women, taken_at
      FROM pond_counter`,
   );
   const row = rows[0];
   if (!row) return null;
   return {
     day: row.day,
+    countedAt: row.taken_at,
     counts: {
       finished: row.finished,
       seeksMen: row.seeks_men,
@@ -95,5 +101,30 @@ export async function readPondCounter(
     day: finished === null ? null : (figures?.day ?? null),
     finished,
     seeks: hears ? seeksShares(figures?.counts ?? null, k) : null,
+  };
+}
+
+/**
+ * How many people there are, for the panel's admins (#929, ADR-013 §22). The
+ * accounts and the finished profiles are counted now, by `finishedNow`, the
+ * night's own count handed in (rules/layout.md: it reads across slices). Whom
+ * they seek is the night's standing figures and never counted here: read at
+ * will, a count would say what the one person who just finished seeks (§14).
+ */
+export async function readHeadcount(
+  db: Queryable,
+  finishedNow: () => Promise<number>,
+): Promise<AdminHeadcount> {
+  const k = await readPondCounterK(db);
+  const figures = await readStandingFigures(db);
+  const seeks = seeksCounts(figures?.counts ?? null, k);
+  const { rows } = await db.query<{ accounts: number }>(
+    "SELECT count(*)::int AS accounts FROM account WHERE state <> 'deleted'",
+  );
+  return {
+    accounts: rows[0]?.accounts ?? 0,
+    finished: await finishedNow(),
+    k,
+    seeks: seeks && figures && { ...seeks, day: finnishDay(figures.countedAt) },
   };
 }

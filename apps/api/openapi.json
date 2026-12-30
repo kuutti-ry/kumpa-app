@@ -8105,6 +8105,59 @@
         ],
         "additionalProperties": false
       },
+      "AdminHeadcount": {
+        "type": "object",
+        "properties": {
+          "accounts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "finished": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "k": {
+            "type": "integer",
+            "minimum": 10
+          },
+          "seeks": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "women": {
+                "type": "integer",
+                "minimum": 10
+              },
+              "men": {
+                "type": "integer",
+                "minimum": 10
+              },
+              "everyone": {
+                "type": "integer",
+                "minimum": 10
+              },
+              "day": {
+                "type": "string",
+                "format": "date"
+              }
+            },
+            "required": [
+              "women",
+              "men",
+              "everyone",
+              "day"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "accounts",
+          "finished",
+          "k",
+          "seeks"
+        ],
+        "additionalProperties": false
+      },
       "MatchingSwitchState": {
         "type": "object",
         "properties": {
@@ -15505,6 +15558,49 @@
           },
           "404": {
             "description": "No member of staff has that account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/headcount": {
+      "get": {
+        "summary": "How many people there are, and whom they seek",
+        "description": "The accounts and the finished profiles as they are now, and the night's count of how many finished profiles seek women, men and everyone, null until each of the three is at least k (ADR-013 §22). No split by gender, and nobody is named. Admins only.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The headcount.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminHeadcount"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated, session_expired or session_revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "admin_forbidden: the role does not allow this.",
             "content": {
               "application/json": {
                 "schema": {

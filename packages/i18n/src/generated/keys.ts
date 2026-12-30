@@ -308,6 +308,15 @@ export type MessageParams = {
   "admin.overview.foundThem.recent": { "days": number };
   "admin.overview.foundThem.title": Record<never, never>;
   "admin.overview.none": Record<never, never>;
+  "admin.overview.people.accounts": Record<never, never>;
+  "admin.overview.people.counted": { "day": string };
+  "admin.overview.people.everyone": Record<never, never>;
+  "admin.overview.people.finished": Record<never, never>;
+  "admin.overview.people.men": Record<never, never>;
+  "admin.overview.people.seek": Record<never, never>;
+  "admin.overview.people.title": Record<never, never>;
+  "admin.overview.people.tooFew": { "k": number };
+  "admin.overview.people.women": Record<never, never>;
   "admin.overview.queue.automaticBans": Record<never, never>;
   "admin.overview.queue.feedback": Record<never, never>;
   "admin.overview.queue.photos": Record<never, never>;
