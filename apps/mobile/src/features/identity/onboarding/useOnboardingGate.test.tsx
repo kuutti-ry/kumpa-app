@@ -2,6 +2,8 @@ import { act, screen, waitFor } from "@testing-library/react-native";
 import { Text } from "react-native";
 import { clearSession, saveSession } from "@/lib/session";
 import { renderWithTheme } from "@/test/render";
+import { letIn } from "./let-in";
+import { saveHeldAnswers } from "./save-held";
 import { useOnboardingGate } from "./useOnboardingGate";
 
 // The home screen's gate reads the status when the screen is shown and again
@@ -19,7 +21,7 @@ const token = (seed: string) => (seed + "x".repeat(43)).slice(0, 43);
 
 const VERSION = "2026-09-draft-1";
 const status = (missing: string[]) => ({
-  state: "active",
+  state,
   age: 56,
   gender: "man",
   home: null,
@@ -46,18 +48,25 @@ let missing: string[] = [];
 let reads = 0;
 
 let retry: (() => void) | undefined;
+let landed = 0;
+/** The state the API gives the account. */
+let state = "active";
+let sessions = 0;
 function Probe() {
   const gate = useOnboardingGate();
   retry = gate.retry;
+  landed = gate.landed;
   return <Text>{gate.status}</Text>;
 }
 
 beforeEach(async () => {
   router.replace.mockReset();
   missing = [];
+  state = "active";
   reads = 0;
+  sessions += 1;
   await saveSession({
-    sessionId: "6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b",
+    sessionId: `6f1c1c4e-9a8e-4a0b-9c3a-${String(sessions).padStart(12, "0")}`,
     accessToken: token("access"),
     accessExpiresAt: "2030-01-01T00:15:00.000Z",
     refreshToken: `${token("family")}.${token("refresh")}`,
@@ -91,6 +100,84 @@ describe("the home screen's onboarding gate", () => {
     });
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/onboarding"));
     expect(reads).toBe(2);
+  });
+
+  describe("for somebody who came through with an answer missing (#922)", () => {
+    const shown = () =>
+      act(async () => {
+        renderWithTheme(<Probe />);
+        await settle();
+      });
+    const refocused = () =>
+      act(async () => {
+        focus();
+        await settle();
+      });
+
+    it.each([
+      ["an account not active yet", "registered", ["seeks", "home"]],
+      ["an active one", "active", ["photos"]],
+    ])("opens home for %s", async (_, stands, lacks) => {
+      state = stands;
+      missing = lacks;
+      await letIn();
+      await shown();
+      await waitFor(() => expect(screen.getByText("let-in")).toBeTruthy());
+      expect(router.replace).not.toHaveBeenCalled();
+      // And keeps it open while it reads again.
+      await act(async () => {
+        focus();
+      });
+      expect(screen.getByText("let-in")).toBeTruthy();
+    });
+
+    it("Home does not open before the terms and the privacy notice are the account's", async () => {
+      await letIn();
+      missing = ["terms", "photos"];
+      await shown();
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/onboarding"));
+      expect(screen.getByText("incomplete")).toBeTruthy();
+      router.replace.mockClear();
+      missing = ["privacy", "photos"];
+      await refocused();
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/onboarding"));
+      expect(screen.getByText("incomplete")).toBeTruthy();
+    });
+
+    it("sends whoever was not let through to onboarding", async () => {
+      missing = ["photos"];
+      await shown();
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/onboarding"));
+    });
+
+    it("forgets it once nothing is missing, so that a step reopened later is asked", async () => {
+      missing = ["photos"];
+      await letIn();
+      await shown();
+      await waitFor(() => expect(screen.getByText("let-in")).toBeTruthy());
+      missing = [];
+      await refocused();
+      await waitFor(() => expect(screen.getByText("complete")).toBeTruthy());
+      missing = ["seeks"];
+      await refocused();
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/onboarding"));
+    });
+
+    it("reads again, and counts it for home, when an answer that waited on the phone is saved", async () => {
+      missing = ["photos"];
+      await letIn();
+      await shown();
+      await waitFor(() => expect(screen.getByText("let-in")).toBeTruthy());
+      const before = landed;
+      missing = [];
+      // A sign-in's answers handed over tell the same screens that a landed one does.
+      await act(async () => {
+        await saveHeldAnswers(null);
+        await settle();
+      });
+      await waitFor(() => expect(screen.getByText("complete")).toBeTruthy());
+      expect(landed).toBe(before + 1);
+    });
   });
 
   it("keeps what it knew on screen while a re-read is in flight", async () => {

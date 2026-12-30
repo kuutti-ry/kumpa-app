@@ -5,6 +5,7 @@ import {
   OnboardingStatus,
   type WithdrawableConsentKind,
 } from "@kuutti/schema";
+import { inTurn } from "@/features/profile";
 import { readAnswer } from "@/lib/answer";
 import { api, failed } from "@/lib/api";
 
@@ -42,13 +43,19 @@ export async function fetchConsents(): Promise<ConsentsResponse> {
   return readAnswer(ConsentsResponse, data);
 }
 
-/** The special-category consent, which takes the seek answer with it (ADR-019 §4). */
-export async function withdrawConsent(kind: WithdrawableConsentKind): Promise<ConsentsResponse> {
-  const { data, error, response } = await api.DELETE("/consents/{kind}", {
-    params: { path: { kind } },
+/**
+ * The special-category consent, which takes the seek answer with it (ADR-019
+ * §4). In the line of saves: a consent from before the bank that is on its way
+ * (`save-held.ts`) lands before this, never after it (#922).
+ */
+export function withdrawConsent(kind: WithdrawableConsentKind): Promise<ConsentsResponse> {
+  return inTurn(async () => {
+    const { data, error, response } = await api.DELETE("/consents/{kind}", {
+      params: { path: { kind } },
+    });
+    if (!data) throw failed(response, error, "consent withdrawal");
+    return readAnswer(ConsentsResponse, data);
   });
-  if (!data) throw failed(response, error, "consent withdrawal");
-  return readAnswer(ConsentsResponse, data);
 }
 
 async function postConsent(body: ConsentRequest): Promise<ConsentsResponse> {

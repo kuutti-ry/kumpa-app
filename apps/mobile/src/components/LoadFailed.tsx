@@ -45,12 +45,25 @@ export function LoadingScreen() {
   );
 }
 
-/** A whole screen whose first read failed: LoadFailed, centred. */
-export function LoadFailedScreen({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+/** A whole screen whose first read failed: LoadFailed, centred, over the way past it where there is one. */
+export function LoadFailedScreen({
+  error,
+  onRetry,
+  other,
+}: {
+  error: unknown;
+  onRetry: () => void;
+  other?: { label: string; onPress: () => void };
+}) {
   return (
     <SafeAreaView className="flex-1 bg-background">
       <View className="flex-1 items-center justify-center gap-4 p-[20px]">
         <LoadFailed error={error} onRetry={onRetry} />
+        {other && (
+          <Button variant="link" onPress={other.onPress}>
+            {other.label}
+          </Button>
+        )}
       </View>
     </SafeAreaView>
   );

@@ -128,8 +128,10 @@ export function PhotosScreen({
    * Onboarding's step, when this is it: whether the status its Continue asked
    * for is still being read, and that Continue, the way on once two photos
    * count as the API counts them. After the bank no step is numbered (#681).
+   * `onWithout` is the way on without them, once the list could not be read or
+   * a photo did not go up (#922).
    */
-  step?: { reading: boolean; onContinue: () => void };
+  step?: { reading: boolean; onContinue: () => void; onWithout: () => void };
 }) {
   const { t } = useT();
   const router = useRouter();
@@ -142,6 +144,15 @@ export function PhotosScreen({
   const [captioningId, setCaptioningId] = useState<string | null>(null);
 
   const list = photos.list;
+  // Once is enough: the way past the step stands from then on, whatever is tried next.
+  const [trouble, setTrouble] = useState(false);
+  const { notice, status } = photos;
+  const failedNow =
+    status === "error" ||
+    (notice !== null && notice.kind !== "caption_failed" && notice.kind !== "not_hideable");
+  useEffect(() => {
+    if (failedNow) setTrouble(true);
+  }, [failedNow]);
   const captioningIndex = list?.photos.findIndex((photo) => photo.id === captioningId) ?? -1;
   const captioning = captioningIndex >= 0 ? (list?.photos[captioningIndex] ?? null) : null;
   const captionText = (photo: Photo) =>
@@ -449,6 +460,17 @@ export function PhotosScreen({
                   step.onContinue();
                 },
               }}
+              others={
+                trouble && !enough
+                  ? [
+                      {
+                        label: t("onboarding.without"),
+                        disabled: busy || step.reading,
+                        onPress: step.onWithout,
+                      },
+                    ]
+                  : undefined
+              }
             />
           }
         >

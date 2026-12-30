@@ -75,7 +75,7 @@ flowchart TB
 8. The same place now plays the recording, and "Record again" throws it away for another.
 9. "Continue" goes on; "Save" on the profile sends it. Leaving the profile's page with one that is not saved is asked about first.
 10. No account yet, in onboarding before the bank: 11. An account: 12.
-11. The recording lies in a folder of the app's own, in no backup, for the same thirty days as the photos, and goes with them (Onboarding, step 39). Once the bank login has made an account and the terms are on it, it goes up behind whatever the person is reading. One that fails twice is lost, and the profile says "Not recorded".
+11. The recording lies in a folder of the app's own, in no backup, for the same thirty days as the photos, and goes with them (Onboarding, step 39). Once the bank login has made an account and the terms are on it, it goes up behind whatever the person is reading. One that does not get through is tried again by itself while the app runs (Onboarding, step 65), and until it is up the profile says "Not recorded".
 12. The recording and its question go to the API together. A refusal says why, and the recording stays on the screen to be sent again.
 13. The API copies the sound into a file of its own and lets the sent one go, so nothing a phone wrote beside the sound is kept. A new recording takes the place of the old one at once, which nobody hears any more, and whatever a like or a report named of the old one is gone.
 14. The app says "Saved. Others can hear it once it’s approved." On to part 2.
@@ -179,3 +179,4 @@ flowchart TB
 ## History
 
 - 2026-12-29 (the designers' "Let them hear you"): the voice answer: recorded in onboarding or from the profile, checked by a machine and, where it is unsure, by a moderator, and heard on the card on a press.
+- 2026-12-29 (#922): a recording that does not go up after the bank is tried again by itself, and no longer lost after the second try.

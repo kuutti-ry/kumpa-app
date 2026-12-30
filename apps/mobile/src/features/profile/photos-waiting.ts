@@ -1,5 +1,5 @@
-import type { CompletenessItem } from "@kuutti/schema";
 import { listPhotos, photosInSight } from "@/features/media";
+import type { Lack } from "./lacks";
 
 /**
  * Whether the photos a profile lacks are only waiting for their check: enough
@@ -8,7 +8,7 @@ import { listPhotos, photosInSight } from "@/features/media";
  * that cannot be read says no: the line then asks for photos, and the photos
  * screen says what failed.
  */
-export async function photosWaiting(missing: readonly CompletenessItem[]): Promise<boolean> {
+export async function photosWaiting(missing: readonly Lack[]): Promise<boolean> {
   if (!missing.includes("photos")) return false;
   return listPhotos().then(
     ({ photos }) => photosInSight(photos).waiting,

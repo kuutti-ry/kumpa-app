@@ -155,6 +155,11 @@ export async function saveProfile(
     // lock, so a save that began before another gave the third answer is held
     // to it too.
     const stored = await repo.findProfile(tx, accountId);
+    // A profile may be saved before it has a name (#922), and a name once
+    // saved stays: without one a card is shown to nobody.
+    if (stored !== null && stored.displayName.trim() !== "" && update.displayName === "") {
+      throw new AppError(400, "validation_failed", "A name once saved stays");
+    }
     if (
       stored !== null &&
       stored.prompts.length >= PROMPTS_FOR_COMPLETENESS &&

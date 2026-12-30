@@ -44,6 +44,8 @@ const config: KnipConfig = {
       // @expo/app-integrity is in the binary for App Attest (#184, ADR-069) and
       // never imported: src/lib/app-attest.ts finds it by its module's name, so
       // that the same code runs in a build without it.
+      // expo-store-review the same way, for the phone's star dialog (#886):
+      // src/lib/store-rating.ts.
       // decode-uri-component and query-string come under expo-router and are
       // never listed: src/decode-uri-component.test.ts holds the copy the app
       // ships to its patch (GHSA-qr28-fpjm-wq7f, pnpm-workspace.yaml), and goes
@@ -62,6 +64,7 @@ const config: KnipConfig = {
         "@expo/app-integrity",
         "babel-preset-expo",
         "decode-uri-component",
+        "expo-store-review",
         "jest-environment-jsdom",
         "query-string",
         "tar",

@@ -1,10 +1,9 @@
 import { formatDate } from "@kuutti/i18n";
 import {
-  AGE_MAX,
-  AGE_MIN,
   type Gender,
   type InvitationReward,
   type OnboardingStatus,
+  type OnboardingStep,
   PROMPTS_FOR_COMPLETENESS,
   type ProfileFieldKey,
   type ProfileFields,
@@ -26,6 +25,7 @@ import {
   AgeWindowPicker,
   CardLine,
   carriesContact,
+  defaultAgeWindow,
   FieldEditor,
   GenderChips,
   type HomeAnswer,
@@ -47,6 +47,7 @@ import {
 import { fetchInvitations, InvitationStep } from "@/features/rewards";
 import { useT } from "@/lib/locale";
 import { isCurrentSession, sessionGeneration } from "@/lib/session";
+import { within } from "@/lib/within";
 import { UNSPOKEN } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
 import { HARD_SHADOW, useHardShadow } from "@/theme/shadow";
@@ -57,15 +58,17 @@ import { SensitiveConsent } from "../SensitiveConsent";
 import { AcceptLine, TermsOfUse } from "../TermsOfUse";
 import { STEP_FIELDS } from "../walk/steps";
 import { bundledVersion, consentLocale, giveConsent } from "./client";
+import { letIn, wasLetIn } from "./let-in";
 import { OtherOptions } from "./OtherOptions";
 import { ProfileReady } from "./ProfileReady";
 import {
-  answersWaiting,
   forgetHeldPhotos,
   forgetStrayFiles,
+  givenBeforeBank,
   heldPhotosWait,
   onBrought,
   returnHeldPhotos,
+  SAVING_WAIT_MS,
   saveWaitingAnswers,
   sendHeldVoice,
   takeArrival,
@@ -93,6 +96,19 @@ type Step =
   | "stuck"
   | "done";
 
+/** The step of the API's status that each question answers, where their names differ. */
+const ANSWERS: Partial<Record<Step, OnboardingStep>> = { age: "age_window" };
+
+/** The questions the profile's own document answers: none can be drawn or saved while it cannot be read. */
+const OF_THE_PROFILE: readonly OnboardingStep[] = [
+  "name",
+  "height",
+  "education",
+  "languages",
+  "intent",
+  "prompts",
+];
+
 /**
  * The photos picked before the bank on their way up (#863): which one is
  * going, of how many, and those the API did not take, which the person may
@@ -116,6 +132,14 @@ type LocalAnswers = {
   first: boolean;
   /** "Identity verified" has been read and left. */
   verified: boolean;
+  /**
+   * The steps this person is not asked, missing or not (#922): what they had
+   * answered before the bank, which the phone goes on saving by itself, and
+   * what they went on without after it could not be saved.
+   */
+  passed: ReadonlySet<OnboardingStep>;
+  /** Came through before in this session: only the terms and the privacy notice are asked again. */
+  letIn: boolean;
   /** The photos from the phone are still going up, or some did not. */
   uploading: boolean;
   invitation: InvitationOffer;
@@ -141,15 +165,17 @@ type LocalAnswers = {
  * given before the bank did not land or a text has changed since (ADR-010 §15,
  * §26); on a first walk, that the identity is verified, once; a friend's invitation
  * code once, on a first walk, never required (#107); the photos from the phone
- * going up, while they are; then whatever of the questions before the bank did
- * not land, in their order there, each with what the account alone can add
+ * going up, while they are; then the questions nobody answered before the
+ * bank, in their order there, each with what the account alone can add
  * (the ages start around the bank's age), and the photos screen while two are
- * not up.
+ * not up. What was answered and did not save is not asked again (#922): home
+ * opens and says what is missing.
  * A step of the contract this screen has no question for is "stuck".
  */
 function nextStep(status: OnboardingStatus, local: LocalAnswers): Step {
-  const missing = new Set(status.missing);
-  if (missing.has("terms") || missing.has("privacy")) return "welcome";
+  if (status.missing.includes("terms") || status.missing.includes("privacy")) return "welcome";
+  if (local.letIn) return "done";
+  const missing = new Set(status.missing.filter((step) => !local.passed.has(step)));
   if (local.first && !local.verified) return "verified";
   // A walk resumed in another run of the app goes on where it was, and
   // Settings takes the code (ADR-044).
@@ -171,35 +197,30 @@ function nextStep(status: OnboardingStatus, local: LocalAnswers): Step {
   return "done";
 }
 
-/** The age window the steppers start from: the person's own age, five years each way, inside the bounds. */
-export function defaultAgeWindow(age: number): { min: number; max: number } {
-  return {
-    min: Math.min(Math.max(AGE_MIN, age - 5), AGE_MAX),
-    max: Math.max(Math.min(AGE_MAX, age + 5), AGE_MIN),
-  };
-}
-
 /**
  * The first minutes after the bank login (#46, #146, #681, #863, ADR-010):
  * the questions were asked before it and saved as it ended (`save-held.ts`),
  * so a first walk reads that the identity is verified, may type a friend's
- * code, and waits while its photos go up through the API (rule 4). Whatever did not land is asked again here, one
- * question per screen, the question its heading (#581), every answer a
- * button, as it is for somebody who signed in with no answers on the phone;
+ * code, and waits while its photos go up through the API (rule 4). Somebody who
+ * signed in with no answers on the phone is asked them here, one question per
+ * screen, the question its heading (#581), every answer a button. Nothing that
+ * fails to save keeps anybody here (#922): what was answered before the bank is
+ * not asked again, a question whose save fails has "Continue without this", and
+ * home opens either way, once the terms and the privacy notice are in;
  * the terms are asked again as links to the newest texts, the article 9
  * consent stands on the screen that collects whom one seeks, and
  * the photos step is the photos screen itself. The API decides what is still
  * missing; this screen shows the next thing and leaves when nothing is. No
  * step is numbered after the bank. The profile's own draft carries the name
- * and every answer of the profile (#47). A walk that asked a question ends on
- * `ProfileReady`. Whoever does not want to agree finds the ways out behind
- * "Other options" (#911, ADR-010 §26).
+ * and every answer of the profile (#47). A walk that asked a question and left
+ * nothing missing ends on `ProfileReady`. Whoever does not want to agree finds
+ * the ways out behind "Other options" (#911, ADR-010 §26).
  */
 export function OnboardingScreen() {
   const { t, locale } = useT();
   const router = useRouter();
   const tap = useHapticTap();
-  const { state, busy, failed, failedCode, reload, step } = useOnboarding();
+  const { state, busy, failed, failedCode, reload, step, dismiss } = useOnboarding();
   const profile = useProfile();
   const [invitation, setInvitation] = useState<InvitationOffer>("unasked");
   const [invitationReward, setInvitationReward] = useState<InvitationReward | null>(null);
@@ -215,6 +236,13 @@ export function OnboardingScreen() {
   // again (#898). With no photos on their way there are none to keep: files left
   // by an app the system ended on its way here go.
   const photosWait = useSyncExternalStore(onBrought, heldPhotosWait);
+  const given = useSyncExternalStore(onBrought, givenBeforeBank);
+  const [passed, setPassed] = useState<ReadonlySet<OnboardingStep>>(new Set());
+  /** Whether they came through before in this session; null until the phone has said so. */
+  const [through, setThrough] = useState<boolean | null>(null);
+  useEffect(() => {
+    void wasLetIn().then(setThrough);
+  }, []);
   useEffect(() => {
     const look = () => {
       if (takeArrival()) setArrived(true);
@@ -240,34 +268,21 @@ export function OnboardingScreen() {
     !state.onboarding.missing.includes("privacy");
   const agesMissing = state.status === "ready" && state.onboarding.missing.includes("age_window");
   const photosMissing = state.status === "ready" && state.onboarding.missing.includes("photos");
-  // Answers from the phone that the exchange could not save (its read of the
-  // status failed, while the acceptances had landed) are saved here first,
-  // once: with the terms in there is no welcome step to do it, and the walk
-  // would ask everything again and lose the optional answers.
-  const [catchUp, setCatchUp] = useState<"unasked" | "running" | "done">("unasked");
   useEffect(() => {
-    if (!termsIn || first !== null || catchUp === "running") return;
-    if (catchUp === "unasked" && answersWaiting()) {
-      setCatchUp("running");
-      void (async () => {
-        await saveWaitingAnswers();
-        await reload();
-        setCatchUp("done");
-      })();
-      return;
-    }
-    setFirst(arrived || agesMissing);
-  }, [termsIn, first, catchUp, arrived, agesMissing, reload]);
+    if (termsIn && first === null) setFirst(arrived || agesMissing);
+  }, [termsIn, first, arrived, agesMissing]);
   // Known a moment after the terms are. Until then there is no step: one
   // worked out without it would pass "Identity verified", and the photos
   // step, reached that way before the upload starts, would stand (it stands
   // until its Continue) for somebody whose photos then go up.
-  const deciding = termsIn && first === null;
+  const deciding = termsIn && (first === null || through === null);
   const current: Step | null =
     state.status === "ready" && !deciding
       ? nextStep(state.onboarding, {
           first: first === true,
           verified,
+          passed: new Set([...given, ...passed]),
+          letIn: through === true,
           uploading: upload !== null && (upload.running || upload.failed.length > 0),
           invitation,
           labelPending,
@@ -365,6 +380,8 @@ export function OnboardingScreen() {
   // A walk that asked a question ends on a celebration, and home waits for its
   // button. Somebody sent here with nothing missing saw no step, and somebody
   // who only agreed to a new text made no profile now: they go home at once.
+  // So does somebody with something missing, whose profile is not ready: home
+  // opens for them, as this phone remembers (#922), and says what is missing.
   const [walked, setWalked] = useState(false);
   useEffect(() => {
     if (current !== null && current !== "welcome" && current !== "done") setWalked(true);
@@ -372,10 +389,12 @@ export function OnboardingScreen() {
   const still = useReducedMotion();
   const [celebrated, setCelebrated] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const ready = current === "done" && walked && !celebrated;
+  const lacking = state.status === "ready" && state.onboarding.missing.length > 0;
+  const ready = current === "done" && walked && !celebrated && !lacking;
   useEffect(() => {
-    if (current === "done" && !ready) router.replace("/");
-  }, [current, ready, router]);
+    if (current !== "done" || ready) return;
+    void (lacking ? letIn() : Promise.resolve()).then(() => router.replace("/"));
+  }, [current, ready, lacking, router]);
   const prompts = usePrompts(profile.draft.prompts, (next) => profile.update({ prompts: next }));
   // Each step starts at its top: the ScrollView kept the last step's offset,
   // so a new step's title began under the status bar (10/10/2026); so does
@@ -438,33 +457,56 @@ export function OnboardingScreen() {
             ? t("onboarding.failed")
             : profileErrorText(profile.notice, t);
   useSpokenOnIos(failure);
+  // A question whose answer did not save may be left without one, from then on
+  // (#922): the step a save was sent from, since a refusal can come once the
+  // next one stands.
+  const sentFrom = useRef<Step | null>(null);
+  const [tripped, setTripped] = useState<Step | null>(null);
+  useEffect(() => {
+    if (failed || profileFailed) setTripped(sentFrom.current);
+  }, [failed, profileFailed]);
+  /** On from questions without their answers: home says what is missing. */
+  const goWithout = (steps: readonly OnboardingStep[]) => {
+    tap();
+    // What was typed goes too: with it every later save of the profile could be refused.
+    profile.update(profile.saved);
+    dismiss();
+    setLabelPending(false);
+    setSeeksHeld(false);
+    setPhotosHeld(false);
+    setPassed((before) => new Set([...before, ...steps]));
+  };
 
+  const ofTheProfile =
+    current === "identityLabel" || OF_THE_PROFILE.some((asked) => asked === current);
   if (
     state.status === "loading" ||
-    profile.status === "loading" ||
+    (ofTheProfile && profile.status === "loading") ||
     deciding ||
     // The invitation's own heading comes only with the answer that offers it.
     (current === "invitation" && !(invitation === "offered" && invitationReward))
   ) {
     return <LoadingScreen />;
   }
-  if (
-    state.status === "error" ||
-    profile.status === "error" ||
-    current === null ||
-    current === "stuck"
-  ) {
+  if (state.status === "error" || current === null || current === "stuck") {
     return (
       <LoadFailedScreen
         // A status that has no step for this person (`stuck`) is no failed
         // read: it reads as "other".
-        error={
-          state.status === "error" ? state.error : profile.status === "error" ? profile.error : null
-        }
+        error={state.status === "error" ? state.error : null}
         onRetry={() => {
           void reload();
           void profile.reload();
         }}
+      />
+    );
+  }
+  if (ofTheProfile && profile.status === "error") {
+    return (
+      <LoadFailedScreen
+        error={profile.error}
+        onRetry={() => void profile.reload()}
+        other={{ label: t("onboarding.without"), onPress: () => goWithout(OF_THE_PROFILE) }}
       />
     );
   }
@@ -493,6 +535,7 @@ export function OnboardingScreen() {
             // keeps it, and the hold with it, so the next status read moves nobody on.
             if (read && !read.missing.includes("photos")) setPhotosHeld(false);
           },
+          onWithout: () => goWithout(["photos"]),
         }}
       />
     );
@@ -528,9 +571,21 @@ export function OnboardingScreen() {
     disabled: busy || !ready,
     onPress: () => {
       tap();
+      sentFrom.current = current;
       go();
     },
   });
+  /** The way past a question whose answer did not save, or cannot, under the way on. */
+  const without = (cannotSave = false): Way[] =>
+    cannotSave || tripped === current
+      ? [
+          {
+            label: t("onboarding.without"),
+            disabled: busy || profile.saving,
+            onPress: () => goWithout([ANSWERS[current] ?? (current as OnboardingStep)]),
+          },
+        ]
+      : [];
 
   /** A step of the profile's own answers, drawn as the walk draws it: it waits for the first, the rest may be left. */
   const fieldsStep = (
@@ -552,6 +607,7 @@ export function OnboardingScreen() {
               () => void saveProfileStep(),
               !profile.saving && draft.fields[asked] !== undefined,
             )}
+            others={without()}
           />
         }
       >
@@ -596,7 +652,7 @@ export function OnboardingScreen() {
                   () =>
                     void step(async () => {
                       await giveAgreements({ locale: consentLocale(locale) });
-                      await saveWaitingAnswers();
+                      await within(SAVING_WAIT_MS, saveWaitingAnswers());
                     }),
                 ),
                 label: t("signIn.agree.button"),
@@ -619,7 +675,7 @@ export function OnboardingScreen() {
           explain={t("onboarding.verified.body")}
           foot={<StepFoot onward={onward(() => setVerified(true))} />}
         >
-          {/* Said only where it is so: a save that failed is asked again below. */}
+          {/* Said only where it is so: what did not save is said on home. */}
           {arrived && onboarding.missing.every((one) => one === "photos") && (
             <Text variant="muted" className="text-option">
               {t("onboarding.verified.saved")}
@@ -665,7 +721,7 @@ export function OnboardingScreen() {
                   void sendPhotos(upload.failed);
                 },
               }}
-              // The photos screen is next while two are not up, and takes new ones.
+              // Home, which says that photos are missing; the profile takes new ones.
               others={[
                 {
                   label: t("onboarding.continue"),
@@ -700,6 +756,7 @@ export function OnboardingScreen() {
                   draft.displayName.trim().length > 0 &&
                   !carriesContact(draft.displayName),
               )}
+              others={without()}
             />
           }
         >
@@ -725,6 +782,7 @@ export function OnboardingScreen() {
                 setLabelPending(gender === "non_binary");
                 void step(() => saveGender(gender));
               }, gender !== null)}
+              others={without()}
             />
           }
         >
@@ -785,6 +843,7 @@ export function OnboardingScreen() {
                 },
                 home !== null && home.postalCode !== refusedCode,
               )}
+              others={without()}
             />
           }
         >
@@ -816,7 +875,8 @@ export function OnboardingScreen() {
                   }),
                 chosenSeeks.length > 0 && specialConsented,
               )}
-              others={specialOutdated ? [otherOptions] : undefined}
+              // An app whose wording is older cannot send the consent at all.
+              others={[...without(specialOutdated), ...(specialOutdated ? [otherOptions] : [])]}
             />
           }
         >
@@ -829,6 +889,7 @@ export function OnboardingScreen() {
             onChange={(on) => {
               // Recorded as soon as it is given; Settings withdraws it.
               if (on && !specialConsented) {
+                sentFrom.current = current;
                 void step(() =>
                   giveConsent(
                     "special_category",
@@ -851,6 +912,7 @@ export function OnboardingScreen() {
           foot={
             <StepFoot
               onward={onward(() => void step(() => savePreferences({ ageWindow: ages })))}
+              others={without()}
             />
           }
         >
@@ -888,6 +950,7 @@ export function OnboardingScreen() {
                   !carriesContact(...draft.prompts.map((prompt) => prompt.answer)),
               )}
               answered={{ answered, total, needed: true }}
+              others={without()}
             />
           }
         >

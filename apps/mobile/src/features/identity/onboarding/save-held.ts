@@ -1,4 +1,11 @@
-import { type PreferencesUpdate, SPECIAL_CATEGORY_FIELDS } from "@kuutti/schema";
+import {
+  FIELDS_FOR_COMPLETENESS,
+  type OnboardingStatus,
+  type OnboardingStep,
+  PROMPTS_FOR_COMPLETENESS,
+  type PreferencesUpdate,
+  SPECIAL_CATEGORY_FIELDS,
+} from "@kuutti/schema";
 import {
   fetchVoice,
   forgetRecording,
@@ -6,29 +13,33 @@ import {
   type RecordedAnswer,
   saveVoice,
 } from "@/features/media";
-import {
-  type ProfileChanges,
-  saveGender,
-  saveHome,
-  savePreferences,
-  saveWhereMissing,
-} from "@/features/profile";
+import { inTurn, type ProfileChanges, saveWhereMissing } from "@/features/profile";
 import { codeOf, statusOf } from "@/lib/api";
-import { isCurrentSession, sessionGeneration } from "@/lib/session";
+import { isCurrentSession, onSessionChange, sessionGeneration } from "@/lib/session";
 import { forgetPhotos, type HeldAnswers, type HeldPhoto } from "../held-answers";
 import { fetchOnboarding, giveConsent } from "./client";
 
 /**
  * What a sign-in brings from the phone, in memory for onboarding, and whose
- * session brought it: the answers that could not be saved yet (the terms did
- * not land, or the account could not be read), the photos until onboarding has
- * them up, the voice answer until it is up (ADR-086), and that it brought any.
- * They are one person's, and nothing of them is given to another session
- * (#880).
+ * session brought it: the answers that are not saved yet (the terms did not
+ * land, the account could not be read, or a save did not get through), the
+ * photos until onboarding has them up, the voice answer until it is up
+ * (ADR-086), and that it brought any. They are one person's, and nothing of
+ * them is given to another session (#880).
  */
 let brought: {
   owner: number;
   waiting: HeldAnswers | null;
+  /** The consent for sensitive answers, until it is the account's or taken back in Settings. */
+  consent: HeldAnswers["specialCategory"] | null;
+  /** What the person had answered before the bank, which is not asked again (#922). */
+  given: ReadonlySet<OnboardingStep>;
+  /** The terms and the privacy notice were the account's when it was last read: nothing is sent before. */
+  agreed: boolean;
+  /** How many tries in a row saved nothing, which is how long the next one waits. */
+  tries: number;
+  /** Calls off the next try; null while none is set. */
+  callOff: (() => void) | null;
   photos: HeldPhoto[];
   /** Onboarding has the photos and is sending them. */
   taken: boolean;
@@ -86,6 +97,28 @@ export function takeArrival(): boolean {
   return was;
 }
 
+/** The steps the person answered before the bank, saved or not: onboarding asks none of them again (#922). */
+export const givenBeforeBank = (): ReadonlySet<OnboardingStep> => own()?.given ?? NONE;
+const NONE: ReadonlySet<OnboardingStep> = new Set();
+
+/** Which of onboarding's steps the phone's answers give. */
+function stepsGiven(held: HeldAnswers): Set<OnboardingStep> {
+  const fields = held.fields ?? {};
+  const given: Partial<Record<OnboardingStep, boolean>> = {
+    name: (held.name ?? "").trim() !== "",
+    gender: held.gender !== undefined,
+    home: held.postalCode !== undefined,
+    // Whom one seeks is saved under its consent alone, so without it the question is open.
+    seeks: held.seeks !== undefined && held.specialCategory !== undefined,
+    age_window: held.ageWindow !== undefined,
+    intent: fields.intent !== undefined,
+    ...Object.fromEntries(FIELDS_FOR_COMPLETENESS.map((key) => [key, fields[key] !== undefined])),
+    photos: (held.photos?.length ?? 0) > 0 || held.withoutPhotos === true,
+    prompts: (held.prompts?.length ?? 0) >= PROMPTS_FOR_COMPLETENESS,
+  };
+  return new Set((Object.keys(given) as OnboardingStep[]).filter((step) => given[step]));
+}
+
 /** Whether photos picked before the bank wait for onboarding to take them. */
 export function heldPhotosWait(): boolean {
   const mine = own();
@@ -138,22 +171,58 @@ export function forgetStrayFiles(): void {
   if ((mine?.voice ?? null) === null) forgetRecordings();
 }
 
-/** Whether the API read a recording and would not have it: another try would end the same. */
-const refused = (error: unknown): boolean => [400, 413, 415, 422].includes(statusOf(error) ?? 0);
+/**
+ * Whether the API read what was sent and would not have it: another try would
+ * end the same. A 403 is none: a consent taken back on another phone since the
+ * account was read is one, and the next try leaves out what needed it.
+ */
+const refused = (error: unknown): boolean =>
+  [400, 409, 413, 415, 422].includes(statusOf(error) ?? 0);
+
+/**
+ * How long a screen waits for the answers to be saved before it goes on: a
+ * phone's own fetch sets no limit. What is still on its way then lands behind
+ * the next screen, which asks none of it again (#922).
+ */
+export const SAVING_WAIT_MS = 15_000;
+
+/** How long what did not get through waits for its next try: a hiccup is over in seconds, an outage is not. */
+const AGAIN_AFTER_MS = [3_000, 15_000, 60_000, 300_000];
+
+/**
+ * Tries again by itself what did not get through, for as long as the session
+ * it came with lasts (#922). It is in memory alone, so an app closed before it
+ * lands has lost it, and the person fills in what is missing from the profile.
+ */
+function tryAgain(mine: NonNullable<typeof brought>): void {
+  if (mine.callOff !== null) return;
+  const wait = AGAIN_AFTER_MS[Math.min(mine.tries, AGAIN_AFTER_MS.length - 1)];
+  mine.tries += 1;
+  const timer = setTimeout(() => {
+    mine.callOff?.();
+    void saveWaitingAnswers().then(sendHeldVoice);
+  }, wait);
+  const stop = onSessionChange((session) => {
+    if (session === null) mine.callOff?.();
+  });
+  mine.callOff = () => {
+    clearTimeout(timer);
+    stop();
+    mine.callOff = null;
+  };
+}
 
 /**
  * The voice answer brought from before the bank, up through the API (rule 4)
  * once the terms are the account's, behind whatever the person is reading: it
  * is optional, so nothing waits for it. An account that has one keeps its own,
- * as with every other answer. What does not get through is tried again when
- * the photos are up.
- * shortcut: two tries and no word about a recording that failed both, which
- * the profile then lists as not recorded; a step of its own beside the photos'
- * upload if that turns out to happen.
+ * as with every other answer. What does not get through is tried again by
+ * itself, and once the photos are up; the profile lists it as not recorded
+ * until then.
  */
 export async function sendHeldVoice(): Promise<void> {
   const mine = own();
-  if (mine === null || mine.voice === null || mine.voiceGoing || mine.waiting !== null) return;
+  if (mine === null || mine.voice === null || mine.voiceGoing || !mine.agreed) return;
   const { owner, voice } = mine;
   mine.voiceGoing = true;
   try {
@@ -161,8 +230,11 @@ export async function sendHeldVoice(): Promise<void> {
     if (!has && isCurrentSession(owner)) await saveVoice(voice);
   } catch (error) {
     mine.voiceGoing = false;
-    // Kept for the next call: no network, or an API that could not take it now.
-    if (!refused(error) && isCurrentSession(owner)) return;
+    // Kept for the next try: no network, or an API that could not take it now.
+    if (!refused(error) && isCurrentSession(owner)) {
+      tryAgain(mine);
+      return;
+    }
   }
   mine.voice = null;
   forgetRecording(voice);
@@ -189,7 +261,8 @@ const withoutWords = ({ bio: _b, prompts: _q, ...rest }: ProfileChanges) => ({
  * terms and the privacy notice in force are the account's: an acceptance that
  * did not land keeps the answers in memory for onboarding's welcome step to
  * save once it has (`saveWaitingAnswers`). Each save stands alone, and one
- * that fails is left to onboarding, which asks what is still missing. The
+ * that does not get through is kept in memory and tried again by itself: the
+ * person is asked nothing twice, and home opens meanwhile (#922). The
  * photos wait in memory for onboarding to upload, and the voice answer goes up
  * by itself (`sendHeldVoice`). Never throws: the sign-in
  * is done whatever this finds. The answers are one person's: once the session
@@ -203,9 +276,15 @@ export async function saveHeldAnswers(
   agreed?: Promise<void>,
 ): Promise<void> {
   const owner = sessionGeneration();
+  brought?.callOff?.();
   brought = {
     owner,
     waiting: held,
+    consent: held?.specialCategory ?? null,
+    given: held === null ? new Set() : stepsGiven(held),
+    agreed: false,
+    tries: 0,
+    callOff: null,
     photos: held?.photos ?? [],
     taken: false,
     voice: held?.voice ?? null,
@@ -215,55 +294,127 @@ export async function saveHeldAnswers(
   coming = null;
   tell();
   if (agreed) await agreed;
-  if (!isCurrentSession(owner)) return;
-  await saveWaitingAnswers();
-  if (isCurrentSession(owner)) tell();
+  if (isCurrentSession(owner)) await saveWaitingAnswers();
 }
 
-/** Whether answers from the phone still wait for a save: the terms were not in, or the status could not be read. */
+type Saves = Parameters<Parameters<typeof inTurn>[0]>[0];
+
+/** Whether answers from the phone still wait for a save: the terms were not in, or something did not get through. */
 export function answersWaiting(): boolean {
   return (own()?.waiting ?? null) !== null;
 }
 
-/** Saves what `saveHeldAnswers` had to leave waiting, once the terms are the account's. */
+/**
+ * The consent for sensitive answers is taken back in Settings: one that still
+ * waits for its save is not given after that, by a try under way either, and
+ * what needs it goes with it.
+ */
+export function forgetWaitingConsent(): void {
+  const mine = own();
+  if (mine !== null) mine.consent = null;
+}
+
+/**
+ * Saves what of the phone's answers the account lacks, once the terms are its
+ * own, and tells the screens open once anything landed. What did not get through
+ * waits for another try, which this sets; what the API refused for good is
+ * dropped, and home says that it is missing (#922).
+ */
 export async function saveWaitingAnswers(): Promise<void> {
   const mine = own();
   const held = mine?.waiting ?? null;
   if (mine === null || held === null) return;
   // Taken while the saves run, so that a second call does not send them twice.
   mine.waiting = null;
+  mine.callOff?.();
   const { owner } = mine;
-  /** A save that may fail: what did not land, onboarding asks again. */
-  const tried = async <T>(save: () => Promise<T>): Promise<T | null> => {
-    if (!isCurrentSession(owner)) return null;
+  let landed = false;
+  /** What another try may still save. */
+  let left: Partial<HeldAnswers> = {};
+  /** One save. One that did not get through leaves `answers` for the next try, one refused for good leaves nothing. */
+  const tried = async (
+    answers: Partial<HeldAnswers>,
+    save: () => Promise<unknown>,
+  ): Promise<boolean> => {
+    if (!isCurrentSession(owner)) return false;
     try {
-      return await save();
-    } catch {
-      return null;
-    }
-  };
-  /**
-   * The profile's part in one save, since the API takes the document whole. The
-   * phone held every text to the plain-text rule as it was typed; an API whose
-   * rule has grown stricter since the build refuses the save as one, so it goes
-   * once more without the words, which keeps every choice.
-   */
-  const saveProfilePart = async (changes: ProfileChanges): Promise<void> => {
-    if (!isCurrentSession(owner)) return;
-    try {
-      await saveWhereMissing(changes);
+      await save();
+      landed = true;
+      return true;
     } catch (error) {
-      if (codeOf(error) === "text_contact_details") {
-        await tried(() => saveWhereMissing(withoutWords(changes)));
+      if (!refused(error)) {
+        left = { ...left, ...answers, fields: { ...left.fields, ...answers.fields } };
       }
-      // Anything else is left to onboarding, which asks what is still missing.
+      return false;
     }
   };
-  const status = await tried(fetchOnboarding);
-  if (status === null || status.consents.terms === null || status.consents.privacy === null) {
+
+  const { gender, seeks, ageWindow, postalCode, showArea, hiddenFields } = held;
+  const fields: Record<string, unknown> = { ...held.fields };
+  /** The account's own answers, where it has none. */
+  const fillIn = async (status: OnboardingStatus, save: Saves) => {
+    // The label goes with the gender it was offered after (ADR-019 §1), once that
+    // is saved: by this try, or by an earlier one, which then holds no gender.
+    let labelled = gender === undefined ? status.gender : null;
+    if (status.gender === null && gender !== undefined) {
+      const { identityLabel } = held.fields ?? {};
+      const waits = { gender, ...(identityLabel ? { fields: { identityLabel } } : {}) };
+      if (await tried(waits, () => save.gender(gender))) labelled = gender;
+    }
+    if (labelled !== "non_binary") delete fields.identityLabel;
+    const wantsSeeks = status.preferences.seeks === null && seeks !== undefined;
+    const sensitive =
+      wantsSeeks || SPECIAL_CATEGORY_FIELDS.some((key) => fields[key] !== undefined);
+    let consented = status.consents.specialCategory !== null;
+    // Read here and not before: it may have been taken back since this try began.
+    const { consent } = mine;
+    if (!consented && sensitive && consent) {
+      const waits: Partial<HeldAnswers> = wantsSeeks ? { seeks } : {};
+      const answers = Object.fromEntries(
+        SPECIAL_CATEGORY_FIELDS.flatMap((key) =>
+          fields[key] === undefined ? [] : [[key, fields[key]]],
+        ),
+      );
+      if (Object.keys(answers).length > 0) waits.fields = answers;
+      consented = await tried(waits, () =>
+        giveConsent("special_category", consent.version, consent.locale),
+      );
+    }
+    // The account's now: one taken back on another phone after this is not given again.
+    if (consented) mine.consent = null;
+    else for (const key of SPECIAL_CATEGORY_FIELDS) delete fields[key];
+
+    const preferences: PreferencesUpdate = {};
+    if (wantsSeeks && consented) preferences.seeks = seeks;
+    if (status.preferences.ageWindow === null && ageWindow) preferences.ageWindow = ageWindow;
+    if (preferences.seeks || preferences.ageWindow) {
+      await tried(preferences, () => save.preferences(preferences));
+    }
+    if (status.home === null && postalCode) {
+      const home = { postalCode, ...(showArea ? { showArea } : {}) };
+      await tried(home, () => save.home(home));
+    }
+  };
+
+  // Read and filled in as one save, so that an answer the person gives from the
+  // profile meanwhile is either read here or goes after these (#922).
+  const status = await inTurn(async (save) => {
+    const read = await fetchOnboarding();
+    const { terms, privacy } = read.consents;
+    if (terms !== null && privacy !== null) await fillIn(read, save);
+    return read;
+  }).catch(() => null);
+  if (status === null) {
+    mine.waiting = held;
+    if (isCurrentSession(owner)) tryAgain(mine);
+    return;
+  }
+  // Onboarding's welcome step asks for these, and saves the rest once it has them.
+  if (status.consents.terms === null || status.consents.privacy === null) {
     mine.waiting = held;
     return;
   }
+  mine.agreed = true;
   const missing = new Set(status.missing);
   // An account that has its photos takes none, as with every other answer,
   // and onboarding, which uploads them, may never open for it: they go here,
@@ -271,45 +422,43 @@ export async function saveWaitingAnswers(): Promise<void> {
   // or the session ended while the account was read: the files may be the next
   // person's by now.
   if (!missing.has("photos") && heldPhotosWait() && isCurrentSession(owner)) forgetHeldPhotos();
-  const freshGender = status.gender === null && held.gender !== undefined;
-  if (freshGender && held.gender) {
-    const gender = held.gender;
-    await tried(() => saveGender(gender));
-  }
-
-  const fields: Record<string, unknown> = { ...held.fields };
-  // The label goes with the gender it was offered after (ADR-019 §1).
-  if (!(freshGender && held.gender === "non_binary")) delete fields.identityLabel;
-  const wantsSeeks = status.preferences.seeks === null && held.seeks !== undefined;
-  const sensitive = wantsSeeks || SPECIAL_CATEGORY_FIELDS.some((key) => fields[key] !== undefined);
-  let consented = status.consents.specialCategory !== null;
-  if (!consented && sensitive && held.specialCategory) {
-    const { version, locale } = held.specialCategory;
-    consented = (await tried(() => giveConsent("special_category", version, locale))) !== null;
-  }
-  if (!consented) for (const key of SPECIAL_CATEGORY_FIELDS) delete fields[key];
-
-  const preferences: PreferencesUpdate = {};
-  if (wantsSeeks && consented) preferences.seeks = held.seeks;
-  if (status.preferences.ageWindow === null && held.ageWindow) {
-    preferences.ageWindow = held.ageWindow;
-  }
-  if (preferences.seeks || preferences.ageWindow) await tried(() => savePreferences(preferences));
 
   const name = missing.has("name") && held.name?.trim() ? held.name.trim() : undefined;
+  const { bio, prompts } = held;
   const changes: ProfileChanges = {
     ...(name !== undefined ? { displayName: name } : {}),
-    ...(held.bio !== undefined ? { bio: held.bio } : {}),
-    ...(held.prompts !== undefined ? { prompts: held.prompts } : {}),
+    ...(bio !== undefined ? { bio } : {}),
+    ...(prompts !== undefined ? { prompts } : {}),
     fields,
-    hidden: Object.fromEntries((held.hiddenFields ?? []).map((key) => [key, true])),
+    hidden: Object.fromEntries((hiddenFields ?? []).map((key) => [key, true])),
   };
-  const words = held.bio !== undefined || held.prompts !== undefined;
-  if (name !== undefined || words || Object.keys(fields).length > 0) await saveProfilePart(changes);
-
-  if (status.home === null && held.postalCode) {
-    const { postalCode, showArea } = held;
-    await tried(() => saveHome({ postalCode, ...(showArea ? { showArea } : {}) }));
+  const words = bio !== undefined || prompts !== undefined;
+  if (name !== undefined || words || Object.keys(fields).length > 0) {
+    const waiting: Partial<HeldAnswers> = {
+      ...(name !== undefined ? { name } : {}),
+      ...(bio !== undefined ? { bio } : {}),
+      ...(prompts !== undefined ? { prompts } : {}),
+      fields,
+    };
+    // One save, since the API takes the document whole. The phone held every
+    // text to the plain-text rule as it was typed; an API whose rule has grown
+    // stricter since the build refuses the save as one, so it goes once more
+    // without the words, which keeps every choice.
+    await tried(waiting, () =>
+      saveWhereMissing(changes).catch((error: unknown) => {
+        if (codeOf(error) !== "text_contact_details") throw error;
+        if (!isCurrentSession(owner)) throw error;
+        return saveWhereMissing(withoutWords(changes));
+      }),
+    );
   }
+
+  if (Object.keys(left).length > 0 && isCurrentSession(owner)) {
+    // Off the card when they are saved later, as they were to be now.
+    mine.waiting = { ...left, ...(hiddenFields ? { hiddenFields } : {}), at: held.at };
+    if (landed) mine.tries = 0;
+    tryAgain(mine);
+  }
+  if (landed && isCurrentSession(owner)) tell();
   void sendHeldVoice();
 }

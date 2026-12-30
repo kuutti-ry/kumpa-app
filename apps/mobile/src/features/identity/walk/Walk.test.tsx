@@ -40,6 +40,7 @@ const HELD = "kuutti.heldAnswers";
 const CONSENT = { version: String(CONSENT_VERSIONS.special_category), locale: "en" } as const;
 const REFUSED =
   "Remove any e-mail addresses, links, phone numbers or social media handles from your profile. You can share contact details after you match.";
+const WITHOUT = "Continue without this";
 const AGREE = "I agree to Kuutti ry processing these sensitive answers";
 
 const held = (): Record<string, unknown> => JSON.parse(store.get(HELD) ?? "{}");
@@ -1075,14 +1076,64 @@ describe("the photos, before there is an account to send them to", () => {
     expect(disabled("Add a photo")).toBe(false);
   });
 
-  it("leave out one the phone could not keep, and the count says so", async () => {
+  it("leave out one the phone could not keep, and the line under them says so", async () => {
     await openAt("photos");
     jest.spyOn(File.prototype, "copy").mockRejectedValueOnce(new Error("no room"));
     choose(1, 2);
     await press("Add a photo");
     await screen.findByText("1 photo, at most 6");
+    expect(screen.getByText("One of the photos cannot be used.")).toBeTruthy();
     expect(uris()).toHaveLength(1);
     expect(disabled("Continue")).toBe(true);
+    expect(button(WITHOUT)).toBeTruthy();
+  });
+
+  it("Somebody whose photos cannot be opened goes on without them", async () => {
+    const view = await openAt("photos", { prompts: THREE });
+    // Nobody is offered it before something fails.
+    expect(screen.queryByRole("button", { name: WITHOUT })).toBeNull();
+    library.mockRejectedValueOnce(new Error("no access"));
+    await press("Add a photo");
+    await screen.findByText(/could not open your photos/);
+    expect(disabled("Continue")).toBe(true);
+    noProblems();
+    await press(WITHOUT);
+    await title("Questions");
+    expect(held()).toMatchObject({ withoutPhotos: true, step: "prompts" });
+    expect(held()).not.toHaveProperty("photos");
+
+    // The app ended and opened again goes on from there, and never back for the photos.
+    await view.unmount();
+    await renderWithTheme(<Harness start={await readHeldAnswers()} />);
+    await title("Questions");
+    await press("Back");
+    await title("Two photos of you");
+    // Passed once, the way on without them still stands; two photos make it Continue's again.
+    expect(button(WITHOUT)).toBeTruthy();
+    choose(1, 2);
+    await press("Add a photo");
+    await screen.findByText("2 photos, at most 6");
+    expect(screen.queryByRole("button", { name: WITHOUT })).toBeNull();
+    await press("Continue");
+    await title("Questions");
+    expect(held()).not.toHaveProperty("withoutPhotos");
+  });
+
+  it("are not said to be kept when the phone's store refuses them, and the walk can go on without (#922)", async () => {
+    await openAt("photos");
+    const write = SecureStore.setItemAsync as jest.Mock;
+    const real = write.getMockImplementation();
+    write.mockImplementation(async () => {
+      throw new Error("full");
+    });
+    try {
+      choose(1);
+      await press("Add a photo");
+      await screen.findByText("This photo cannot be used.");
+    } finally {
+      write.mockImplementation(real);
+    }
+    expect(button(WITHOUT)).toBeTruthy();
   });
 });
 

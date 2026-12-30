@@ -81,5 +81,8 @@ export function useOnboarding() {
     [reload],
   );
 
-  return { state, busy, failed: failedCode !== null, failedCode, reload, step };
+  /** The refused step is left without its answer (#922): the next one does not open with its refusal. */
+  const dismiss = useCallback(() => setFailedCode(null), []);
+
+  return { state, busy, failed: failedCode !== null, failedCode, reload, step, dismiss };
 }

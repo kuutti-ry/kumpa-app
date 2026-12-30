@@ -497,8 +497,28 @@ describe("ProfileScreen", () => {
     },
   );
 
+  it("says that the gender, the home and what one is here for are missing, once it knows (#922)", async () => {
+    // The API's own count is complete: these three it leaves out, since onboarding asks for them.
+    fakeApi([[]], { document: { fields: {} } as Document, gender: () => null as never });
+    await show(<ProfileScreen />);
+    await waitFor(() => expect(screen.getByText("Before your card can be shown")).toBeTruthy());
+    for (const line of ["Your gender", "Where you live", "What you’re here for"]) {
+      expect(screen.getByText(line)).toBeTruthy();
+    }
+  });
+
+  it("says nothing of a gender that could not be read (#922)", async () => {
+    fakeApi([[]], { gender: "failing" });
+    await show(<ProfileScreen />);
+    await waitFor(() => expect(screen.getByText("Where you live")).toBeTruthy());
+    expect(screen.queryByText("Your gender")).toBeNull();
+  });
+
   it("says nothing about the card once it is complete (#239)", async () => {
-    fakeApi([[]]);
+    fakeApi([[]], {
+      document: { fields: { intent: "casual" } } as Document,
+      home: { town: { fi: "Helsinki", sv: "Helsingfors" }, area: null, showArea: false },
+    });
     await show(<ProfileScreen />);
     await waitFor(() => expect(screen.getByText("Lifestyle")).toBeTruthy());
     expect(screen.queryByText("Before your card can be shown")).toBeNull();

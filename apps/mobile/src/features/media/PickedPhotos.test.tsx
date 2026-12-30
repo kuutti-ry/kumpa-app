@@ -67,6 +67,7 @@ const onRemove = jest.fn();
 const onOrder = jest.fn();
 const onCaption = jest.fn();
 const onDragging = jest.fn();
+const onTrouble = jest.fn();
 /** The photos in a caller's hands, which keeps what it is handed. */
 function Held({ initial, max }: { initial: Kept[]; max: number }) {
   const [photos, setPhotos] = useState(initial);
@@ -75,9 +76,10 @@ function Held({ initial, max }: { initial: Kept[]; max: number }) {
       photos={photos}
       max={max}
       busy={false}
-      onAdd={(more) => {
-        onAdd(more);
-        setPhotos([...photos, ...more]);
+      onAdd={async (more) => {
+        const kept = more.slice(0, onAdd(more) ?? more.length);
+        setPhotos([...photos, ...kept]);
+        return kept.length;
       }}
       onRemove={onRemove}
       onOrder={(next) => {
@@ -91,6 +93,7 @@ function Held({ initial, max }: { initial: Kept[]; max: number }) {
         );
       }}
       onDragging={onDragging}
+      onTrouble={onTrouble}
     />
   );
 }
@@ -104,6 +107,7 @@ beforeEach(() => {
   onOrder.mockReset();
   onCaption.mockReset();
   onDragging.mockReset();
+  onTrouble.mockReset();
   globalThis.fetch = jest.fn(async () => {
     throw new Error("nothing is sent");
   }) as unknown as typeof fetch;
@@ -172,6 +176,7 @@ describe("PickedPhotos: what is drawn", () => {
         onOrder={onOrder}
         onCaption={onCaption}
         onDragging={onDragging}
+        onTrouble={onTrouble}
       />,
     );
     for (const name of [
@@ -242,10 +247,13 @@ describe("PickedPhotos: a pick", () => {
     await press(ADD);
     expect(screen.getByText(DENIED).props.accessibilityLiveRegion).toBe("assertive");
     expect(onAdd).not.toHaveBeenCalled();
+    expect(onTrouble).toHaveBeenCalledTimes(1);
     launch.mockResolvedValueOnce(picked("a"));
     await press(ADD);
     expect(screen.queryByText(DENIED)).toBeNull();
     expect(onAdd).toHaveBeenCalledTimes(1);
+    // A pick that went well is no trouble.
+    expect(onTrouble).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -264,6 +272,7 @@ describe("PickedPhotos: a pick", () => {
       // Nothing usable, nothing handed on.
       expect(onAdd).toHaveBeenCalledTimes(kept > 0 ? 1 : 0);
       expect(images()).toHaveLength(kept);
+      expect(onTrouble).toHaveBeenCalledTimes(1);
     },
   );
 
@@ -364,8 +373,19 @@ describe("PickedPhotos: a pick", () => {
       expect(screen.getByText(said)).toBeTruthy();
       expect(images()).toHaveLength(1);
       expect(off(ADD)).toBe(false);
+      expect(onTrouble).toHaveBeenCalledTimes(1);
     },
   );
+
+  it("counts the one of a pick the caller could not keep, and says it (#922)", async () => {
+    launch.mockResolvedValueOnce(picked("b", "c"));
+    onAdd.mockReturnValueOnce(1);
+    await show([photo("a")]);
+    await press(ADD);
+    expect(images()).toHaveLength(2);
+    expect(screen.getByText("One of the photos cannot be used.")).toBeTruthy();
+    expect(onTrouble).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("PickedPhotos: the captions (#296)", () => {

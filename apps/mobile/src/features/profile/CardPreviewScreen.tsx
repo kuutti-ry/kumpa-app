@@ -10,13 +10,14 @@ import { photoRefusalKey } from "@/features/media";
 import { useT } from "@/lib/locale";
 import { fetchCardPreview } from "./client";
 import { completenessText } from "./keys";
+import { type Lack, readLacks } from "./lacks";
 import { ProfileCardView } from "./ProfileCardView";
 import { photosWaiting } from "./photos-waiting";
 
 type State =
   | { status: "loading" }
   | { status: "error"; error: unknown }
-  | { status: "ready"; preview: CardPreviewResponse; inReview: boolean };
+  | { status: "ready"; preview: CardPreviewResponse; lacks: readonly Lack[]; inReview: boolean };
 
 /**
  * The owner looking at their own card (#47): built the way a queue builds it,
@@ -38,8 +39,10 @@ export function CardPreviewScreen() {
     setState({ status: "loading" });
     fetchCardPreview()
       .then(async (preview) => {
-        const inReview = await photosWaiting(preview.completeness.missing);
-        if (live) setState({ status: "ready", preview, inReview });
+        // The card's own answer leaves out what onboarding alone used to ask (#922).
+        const lacks = await readLacks().catch(() => preview.completeness.missing);
+        const inReview = await photosWaiting(lacks);
+        if (live) setState({ status: "ready", preview, lacks, inReview });
       })
       .catch((error: unknown) => live && setState({ status: "error", error }));
     return () => {
@@ -47,6 +50,7 @@ export function CardPreviewScreen() {
     };
   }, [attempt]);
   const preview = state.status === "ready" ? state.preview : null;
+  const lacks = state.status === "ready" ? state.lacks : [];
 
   return (
     <SafeAreaView className="flex-1 bg-background">
@@ -64,19 +68,17 @@ export function CardPreviewScreen() {
           {state.status === "error" && (
             <LoadFailed error={state.error} onRetry={() => setAttempt((n) => n + 1)} />
           )}
-          {preview && !preview.completeness.complete && (
+          {lacks.length > 0 && (
             <View className="gap-1">
               <Text variant="small">{t("profile.completeness.title")}</Text>
-              {preview.completeness.missing.map((item) => (
+              {lacks.map((item) => (
                 <Text key={item} variant="muted">
                   {completenessText(t, item, state.status === "ready" && state.inReview)}
                 </Text>
               ))}
             </View>
           )}
-          {preview?.card && preview.completeness.complete && (
-            <Text>{t("profile.card.explain")}</Text>
-          )}
+          {preview?.card && lacks.length === 0 && <Text>{t("profile.card.explain")}</Text>}
           {preview?.card && (
             <ProfileCardView
               card={preview.card}

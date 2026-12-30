@@ -697,11 +697,22 @@ describe("GenderScreen", () => {
       await waitFor(() => expect(selected("Woman")).toBe(true));
     });
 
-    it("sends somebody with no gender yet back to Home, whose gate asks", async () => {
-      fakeApi({ gender: null });
-      await show();
-      expect(router.dismissTo).toHaveBeenCalledWith("/");
-      expect(router.replace).not.toHaveBeenCalled();
+    it("opens with nothing chosen for somebody whose gender did not save after the bank, and saves the one chosen (#922)", async () => {
+      const { server } = fakeApi({ gender: null });
+      const view = await show();
+      expect(router.dismissTo).not.toHaveBeenCalled();
+      for (const name of ["Woman", "Man", "Non-binary"]) expect(selected(name)).toBe(false);
+      await choose("Man");
+      await leaveAndGo(view);
+      expect(server.gender).toBe("man");
+    });
+
+    it("saves nothing for somebody with no gender yet who leaves without choosing (#922)", async () => {
+      const { server, writes } = fakeApi({ gender: null });
+      const view = await show();
+      await leaveAndGo(view);
+      expect(writes).toEqual([]);
+      expect(server.gender).toBeNull();
     });
   });
 

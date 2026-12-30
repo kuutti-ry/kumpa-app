@@ -18,6 +18,7 @@ import {
 } from "@kuutti/schema";
 import { readAnswer } from "@/lib/answer";
 import { api, failed, sessionCheck } from "@/lib/api";
+import { sessionGeneration } from "@/lib/session";
 
 // The profile routes as the app calls them (#47), through the typed client;
 // the zod contracts guard the runtime (ADR-003).
@@ -27,7 +28,11 @@ import { api, failed, sessionCheck } from "@/lib/api";
 // it, and every read of the profile waits for the last save: the list, the
 // card and the deal-breakers show what was stored, and two saves never land
 // out of order. Settled either way: a failed save is its screen's to report.
-let lastSave: Promise<unknown> = Promise.resolve();
+// The line is one session's: nobody waits for a request of the person who was
+// signed in before them (#922).
+let line: { owner: number; last: Promise<unknown> } = { owner: 0, last: Promise.resolve() };
+const lastSave = (): Promise<unknown> =>
+  line.owner === sessionGeneration() ? line.last : Promise.resolve();
 
 /**
  * A save in the line: it goes once the one before has settled, taken or not,
@@ -38,13 +43,13 @@ let lastSave: Promise<unknown> = Promise.resolve();
  */
 function inLine<T>(send: (requireOwner: () => void) => Promise<T>): Promise<T> {
   const requireOwner = sessionCheck();
-  const sent = lastSave.then(async () => {
+  const sent = lastSave().then(async () => {
     requireOwner();
     const answer = await send(requireOwner);
     requireOwner();
     return answer;
   });
-  lastSave = sent.catch(() => undefined);
+  line = { owner: sessionGeneration(), last: sent.catch(() => undefined) };
   return sent;
 }
 
@@ -55,7 +60,7 @@ async function readProfile(): Promise<ProfileResponse> {
 }
 
 export async function fetchProfile(): Promise<ProfileResponse> {
-  await lastSave;
+  await lastSave();
   return readProfile();
 }
 
@@ -83,7 +88,7 @@ export function saveProfile(
 }
 
 export async function fetchCardPreview(): Promise<CardPreviewResponse> {
-  await lastSave;
+  await lastSave();
   const { data, error, response } = await api.GET("/profile/card");
   if (!data) throw failed(response, error, "card preview");
   // A description key this build has no words for is left out (#296), as the photo list does.
@@ -98,14 +103,14 @@ export async function fetchCardPreview(): Promise<CardPreviewResponse> {
  * of saves, so that the list and the card read what was stored. The digits go
  * in this body and nowhere else: never a path, a query or a log (§9).
  */
-export function saveHome(update: HomeUpdate): Promise<HomeSummary> {
-  return inLine(async () => {
-    const { data, error, response } = await api.PUT("/account/home", {
-      body: update as unknown as ApiComponents["schemas"]["HomeUpdate"],
-    });
-    if (!data) throw failed(response, error, "home");
-    return readAnswer(HomeSummary, data);
+export const saveHome = (update: HomeUpdate): Promise<HomeSummary> => inLine(() => putHome(update));
+
+async function putHome(update: HomeUpdate): Promise<HomeSummary> {
+  const { data, error, response } = await api.PUT("/account/home", {
+    body: update as unknown as ApiComponents["schemas"]["HomeUpdate"],
   });
+  if (!data) throw failed(response, error, "home");
+  return readAnswer(HomeSummary, data);
 }
 
 // The gender is the account's and no part of the document, and GET /onboarding
@@ -115,40 +120,57 @@ export function saveHome(update: HomeUpdate): Promise<HomeSummary> {
 export type OwnGender = { gender: Gender | null; nextChange: string | null };
 
 export async function fetchOwnGender(): Promise<OwnGender> {
-  await lastSave;
-  const { data, error, response } = await api.GET("/onboarding");
-  if (!data) throw failed(response, error, "onboarding");
-  const { gender, nextChange } = readAnswer(OnboardingStatus, data);
+  const { gender, nextChange } = await fetchStatus();
   return { gender, nextChange: nextChange.gender };
 }
 
-export function saveGender(gender: Gender): Promise<void> {
-  return inLine(async () => {
-    const { error, response } = await api.PUT("/account/gender", { body: { gender } });
-    if (!response.ok) throw failed(response, error, "gender");
-  });
+/** What onboarding knows of the person: read here too, for what they fill in from the profile. */
+export async function fetchStatus(): Promise<OnboardingStatus> {
+  await lastSave();
+  const { data, error, response } = await api.GET("/onboarding");
+  if (!data) throw failed(response, error, "onboarding");
+  return readAnswer(OnboardingStatus, data);
+}
+
+export const saveGender = (gender: Gender): Promise<void> => inLine(() => putGender(gender));
+
+async function putGender(gender: Gender): Promise<void> {
+  const { error, response } = await api.PUT("/account/gender", { body: { gender } });
+  if (!response.ok) throw failed(response, error, "gender");
 }
 
 // What one seeks lives with the profile here (#542): onboarding asks it once,
 // What you seek keeps it. In the line of saves, as a section is: the list reads
 // what a screen stored on leaving.
 export async function fetchPreferences(): Promise<PreferencesResponse> {
-  await lastSave;
+  await lastSave();
   const { data, error, response } = await api.GET("/preferences");
   if (!data) throw failed(response, error, "preferences");
   return readAnswer(PreferencesResponse, data);
 }
 
-export function savePreferences(update: PreferencesUpdate): Promise<PreferencesResponse> {
-  return inLine(async () => {
-    // The generated body type spells the strict object with an index signature the zod type has no room for (ADR-003).
-    const { data, error, response } = await api.PUT("/preferences", {
-      body: update as unknown as ApiComponents["schemas"]["PreferencesUpdate"],
-    });
-    if (!data) throw failed(response, error, "preferences");
-    return readAnswer(PreferencesResponse, data);
+export const savePreferences = (update: PreferencesUpdate): Promise<PreferencesResponse> =>
+  inLine(() => putPreferences(update));
+
+async function putPreferences(update: PreferencesUpdate): Promise<PreferencesResponse> {
+  // The generated body type spells the strict object with an index signature the zod type has no room for (ADR-003).
+  const { data, error, response } = await api.PUT("/preferences", {
+    body: update as unknown as ApiComponents["schemas"]["PreferencesUpdate"],
   });
+  if (!data) throw failed(response, error, "preferences");
+  return readAnswer(PreferencesResponse, data);
 }
+
+const accountSaves = { gender: putGender, preferences: putPreferences, home: putHome };
+
+/**
+ * Several requests as one save in the line (#922): what `work` reads of the
+ * account still holds when it writes, and a save a screen makes meanwhile goes
+ * after it, as the last word. It saves with what it is handed, since a screen's
+ * own save would wait for this one to end.
+ */
+export const inTurn = <T>(work: (save: typeof accountSaves) => Promise<T>): Promise<T> =>
+  inLine(() => work(accountSaves));
 
 // The deal-breakers (#149) live with the preferences on the API and with the
 // profile here: their rows are profile completion as much as a filter.
@@ -160,7 +182,7 @@ async function readDealBreakers(): Promise<DealBreakersResponse> {
 
 export async function fetchDealBreakers(): Promise<DealBreakersResponse> {
   // Which deal-breakers are open depends on the answers a section may still be saving.
-  await lastSave;
+  await lastSave();
   return readDealBreakers();
 }
 

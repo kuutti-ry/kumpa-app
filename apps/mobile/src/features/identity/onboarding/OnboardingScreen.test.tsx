@@ -23,8 +23,8 @@ import { renderWithTheme } from "@/test/render";
 import { FakeXhr, partsOf } from "@/test/xhr";
 import { MAX_FONT_SCALE } from "@/theme/a11y";
 import { type HeldAnswers, keepPhoto } from "../held-answers";
-import { defaultAgeWindow, OnboardingScreen } from "./OnboardingScreen";
-import { expectHeldAnswers, saveHeldAnswers } from "./save-held";
+import { OnboardingScreen } from "./OnboardingScreen";
+import { expectHeldAnswers, saveHeldAnswers, saveWaitingAnswers } from "./save-held";
 
 /** The names of the radio groups on the screen, each a plain view that a role query would leave out. */
 const radioGroups = () =>
@@ -441,6 +441,8 @@ const { __store: store } = jest.requireMock("expo-secure-store") as {
 };
 const { __files: files } = jest.requireMock("expo-file-system") as { __files: Map<string, string> };
 const AGREED = "kuutti.preference.agreedVersions";
+/** The session this phone let home open for with an answer missing (#922). */
+const LET_IN = "kuutti.preference.letIn";
 const TERMS_TITLE = "Accept terms of use";
 const NOT_SAVED = "We couldn’t save your changes. Check your answers and try again.";
 const CONTACT_REFUSED =
@@ -451,12 +453,17 @@ const ACCEPT_LINE =
 
 afterEach(() => jest.restoreAllMocks());
 
+/** Every test has a session of its own: the phone remembers who went home with something missing by it (#922). */
+let sessions = 0;
+
 beforeEach(async () => {
+  sessions += 1;
   router.replace.mockReset();
   router.push.mockReset();
   launch.mockReset();
   FakeXhr.install();
   store.delete(AGREED);
+  store.delete(LET_IN);
   // The questions in the order of their list, and not shuffled: a test names those it picks.
   await writePreference(
     "promptDeck",
@@ -466,7 +473,7 @@ beforeEach(async () => {
   files.clear();
   await saveHeldAnswers(null);
   await saveSession({
-    sessionId: "6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b",
+    sessionId: `6f1c1c4e-9a8e-4a0b-9c3a-${String(sessions).padStart(12, "0")}`,
     accessToken: token("access"),
     accessExpiresAt: "2030-01-01T00:15:00.000Z",
     refreshToken: `${token("family")}.${token("refresh")}`,
@@ -632,9 +639,19 @@ describe("OnboardingScreen", () => {
       photos: number,
       more: Partial<HeldAnswers> = {},
       captions: (PhotoCaption | undefined)[] = [],
+      /** The routes whose saves do not get through until `mend`. */
+      broken: string[] = [],
     ) => {
       const api = fakeApi();
       api.server.consents.push(consented("terms"), consented("privacy"));
+      const answers = globalThis.fetch;
+      const down = new Set(broken);
+      globalThis.fetch = jest.fn(async (input: Request | string, init?: RequestInit) => {
+        const request = input instanceof Request ? input : new Request(input, init);
+        const lost = request.method === "PUT" && down.has(new URL(request.url).pathname);
+        if (lost) throw new TypeError("Network request failed");
+        return answers(request);
+      }) as unknown as typeof fetch;
       const kept = await Promise.all(
         Array.from({ length: photos }, (_, at) =>
           keepPhoto({ ...picked(at + 1), caption: captions[at] }),
@@ -647,7 +664,7 @@ describe("OnboardingScreen", () => {
         at: Date.now(),
       });
       // The API counts a photo it took: the answers of `FakeXhr` say which.
-      return { ...api, kept };
+      return { ...api, kept, mend: () => down.clear() };
     };
     /** The API's answer to a photo it took, the one of this place. */
     const takenAt = (at: number) => ({
@@ -694,8 +711,9 @@ describe("OnboardingScreen", () => {
       });
       expect(screen.queryByText("Identity verified")).toBeNull();
       await view.unmount();
-      // The account comes back later to the step it left open: straight to it.
+      // The account comes back in a later run to the step it left open: straight to it.
       server.profile = { ...(server.profile as Profile), fields: NEEDED };
+      await saveHeldAnswers(null);
       await show(<OnboardingScreen />);
       await waitFor(() => expect(screen.getByText("What are you here for?")).toBeTruthy());
       expect(screen.queryByText("Identity verified")).toBeNull();
@@ -871,10 +889,83 @@ describe("OnboardingScreen", () => {
       expect(sentUris()).toEqual(kept.slice(1).map((photo) => photo.uri));
       expect(screen.getByText("One photo couldn’t be saved.")).toBeTruthy();
       expect(files.size).toBe(3);
-      // On without it: the files go, and the photos screen asks for what is missing.
+      // On without it: the files go, and home opens, which says that a photo is missing (#922).
       await press(onward());
       expect(files.size).toBe(0);
-      await waitFor(() => expect(screen.getByText("Two photos of you")).toBeTruthy());
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      expect(screen.queryByText("Two photos of you")).toBeNull();
+      expect(screen.queryByText("Profile ready!")).toBeNull();
+      expect(store.get(LET_IN)).toBe(currentSession()?.sessionId);
+    });
+
+    describe("an answer that did not save (#922)", () => {
+      const saves = (calls: { method: string; path: string }[]) =>
+        calls.filter((c) => c.method === "PUT" && !c.path.startsWith("/photos"));
+
+      it("An answer that did not save after the bank keeps nobody out", async () => {
+        const { server, calls } = await signedIn(2, {}, [], ["/preferences", "/account/home"]);
+        FakeXhr.answers = [taken];
+        counting(server);
+        expect(server).toMatchObject({ gender: "woman", seeks: null, ageWindow: null, home: null });
+        await show(<OnboardingScreen />);
+        await waitFor(() => expect(screen.getByText("Identity verified")).toBeTruthy());
+        // Not said, since it is not so.
+        expect(screen.queryByText("Your answers are saved.")).toBeNull();
+        const sent = saves(calls).length;
+        await press(onward());
+        // Whom one seeks, the ages and the home are not asked again: home opens, and remembers why.
+        await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+        expect(screen.queryByRole("heading")).toBeNull();
+        expect(store.get(LET_IN)).toBe(currentSession()?.sessionId);
+        expect(saves(calls)).toHaveLength(sent);
+      });
+
+      it("asks what the phone did not bring, and nothing it did", async () => {
+        const { server } = await signedIn(0, { gender: undefined }, [], ["/profile"]);
+        expect(server.profile).toBeNull();
+        await begin();
+        await page("How do you describe yourself?");
+        await press(row("Woman"));
+        await goOn();
+        // The name, the height and the rest were given: the photos were not.
+        await page("Two photos of you");
+      });
+
+      it("asks whom one seeks where the phone brought no consent for it", async () => {
+        await signedIn(2, { specialCategory: undefined }, [], ["/account/home"]);
+        FakeXhr.answers = [taken];
+        await begin();
+        await page("Who are you looking for?");
+      });
+
+      it("ends on Profile ready once what was missing has landed meanwhile", async () => {
+        const { server, calls, mend } = await signedIn(2, {}, [], ["/account/home"]);
+        FakeXhr.answers = [taken];
+        counting(server);
+        await show(<OnboardingScreen />);
+        await waitFor(() => expect(screen.getByText("Identity verified")).toBeTruthy());
+        expect(server.home).toBeNull();
+        mend();
+        // The phone tries again by itself, and the screen hears of it.
+        await act(() => saveWaitingAnswers());
+        await flush();
+        expect(server.home).toEqual(IN_KALLIO);
+        expect(screen.getByText("Your answers are saved.")).toBeTruthy();
+        await press(onward());
+        await waitFor(() => expect(screen.getByText("Profile ready!")).toBeTruthy());
+        // The one that was lost never reached this API.
+        expect(calls.filter((c) => c.path === "/account/home")).toHaveLength(1);
+      });
+
+      it("goes home with no photos where the phone could not open them before the bank", async () => {
+        await signedIn(0, { withoutPhotos: true });
+        await show(<OnboardingScreen />);
+        await waitFor(() => expect(screen.getByText("Identity verified")).toBeTruthy());
+        expect(screen.getByText("Your answers are saved.")).toBeTruthy();
+        await press(onward());
+        await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+        expect(store.get(LET_IN)).toBe(currentSession()?.sessionId);
+      });
     });
 
     it("A caption picked before the bank goes up with its photo", async () => {
@@ -959,8 +1050,8 @@ describe("OnboardingScreen", () => {
       expect(api.server.seeks).toEqual(["man"]);
       expect(sentUris()).toEqual(kept.map((photo) => photo.uri));
       await press(onward());
-      // This API counted neither, so they are asked for, and nothing else is.
-      await waitFor(() => expect(screen.getByText("Two photos of you")).toBeTruthy());
+      // This API counted neither: they were given, so nothing is asked, and home says so (#922).
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
     });
 
     it("sends no photo to an account that has its own, and removes the files", async () => {
@@ -1148,7 +1239,7 @@ describe("OnboardingScreen", () => {
         await press(onward());
         await waitFor(() => expect(screen.getByText("One photo couldn’t be saved.")).toBeTruthy());
         await press(onward());
-        await waitFor(() => expect(screen.getByText("Two photos of you")).toBeTruthy());
+        await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
         await first.unmount();
         FakeXhr.sent = [];
         await show(<OnboardingScreen />);
@@ -1824,6 +1915,33 @@ describe("OnboardingScreen", () => {
       expect(readOnly()).toBe(true);
     });
 
+    it("can be passed once a photo did not go up, and home opens after the rest (#922)", async () => {
+      const { server } = await atPhotos();
+      const without = () => screen.queryByRole("button", { name: "Continue without this" });
+      expect(without()).toBeNull();
+      launch.mockResolvedValueOnce({
+        canceled: false,
+        assets: [{ uri: "file:///a.heic", width: 4032, height: 3024 }],
+      });
+      FakeXhr.answers = [
+        {
+          status: 500,
+          body: JSON.stringify({ error: { code: "internal", message: "x", requestId: "r" } }),
+        },
+      ];
+      await press(screen.getByRole("button", { name: "Add a photo" }));
+      await flush();
+      await waitFor(() => expect(without()).toBeTruthy());
+      checkA11y();
+      await press(without() as NonNullable<ReturnType<typeof without>>);
+      await page("Questions");
+      for (const { key, answer: words } of THREE) await answer(QUESTIONS[key] as string, words);
+      await goOn();
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      expect(server.photos).toBe(0);
+      expect(store.get(LET_IN)).toBe(currentSession()?.sessionId);
+    });
+
     it("says a status that could not be read at Continue, and goes on once it can", async () => {
       const { server } = await atPhotos();
       await addPhoto(server);
@@ -2010,9 +2128,6 @@ describe("OnboardingScreen", () => {
   });
 
   it("keeps the age window inside the bounds and the youngest at most the oldest", async () => {
-    expect(defaultAgeWindow(36)).toEqual({ min: 31, max: 41 });
-    expect(defaultAgeWindow(18)).toEqual({ min: 18, max: 23 });
-    expect(defaultAgeWindow(99)).toEqual({ min: 94, max: 99 });
     const { server } = fakeApi({ age: 18 });
     server.consents.push(consented("terms"), consented("privacy"), consented("special_category"));
     server.profile = profileOf({ fields: { ...NEEDED, intent: "long_term" } });
@@ -2223,12 +2338,16 @@ describe("OnboardingScreen", () => {
   }
 
   /** The API answers one path with a refusal until `ok()` is called. */
-  function failingUntilOk(path: string, status = 500, code = "internal_error") {
+  /** `route` is a path, or one method of it: "PUT /profile". */
+  function failingUntilOk(route: string, status = 500, code = "internal_error") {
+    const [path, method] = route.split(" ").reverse();
     const answers = globalThis.fetch;
     let failing = true;
     globalThis.fetch = jest.fn(async (input: Request | string, init?: RequestInit) => {
       const request = input instanceof Request ? input : new Request(input, init);
-      if (failing && new URL(request.url).pathname === path) {
+      const asked =
+        new URL(request.url).pathname === path && (method ?? request.method) === request.method;
+      if (failing && asked) {
         return json({ error: { code, message: "x", requestId: "r" } }, status);
       }
       return answers(input, init);
@@ -2288,14 +2407,13 @@ describe("OnboardingScreen", () => {
   });
 
   it.each([
-    // Only a status read again after the save knows what is in.
-    ["the first of the answers it lacked", "00530", "Education"],
-    ["the home it lacked", undefined, "Where do you live?"],
+    ["the first question they did not answer", "00530", "Education"],
+    ["the home they did not give", undefined, "Where do you live?"],
   ])(
-    "saves the answers from the phone before it asks anything, when the bank login could not read the status to save them, and goes on from %s",
+    "asks somebody whose answers the bank login could not save %s, and none they gave",
     async (_, postalCode, next) => {
       // The acceptances landed at the exchange and its read of the status failed
-      // once: with the terms in there is no welcome step to save what waits.
+      // once: the answers wait in memory, and the phone saves them by itself (#922).
       const { server } = fakeApi();
       server.consents.push(consented("terms"), consented("privacy"));
       const api = globalThis.fetch;
@@ -2312,11 +2430,13 @@ describe("OnboardingScreen", () => {
         ...(postalCode ? { postalCode } : {}),
         at: Date.now(),
       });
-      expect(server.profile).toBeNull();
       globalThis.fetch = api;
-
       await begin();
-      // Saved by now, the optional answer too.
+      await page(next);
+      expect(server.profile).toBeNull();
+      await act(() => saveWaitingAnswers());
+      await flush();
+      // Saved by now, the optional answer too, and the question stands.
       expect(server.profile).toMatchObject({
         displayName: "Aino",
         fields: { intent: "long_term", height: 172 },
@@ -2327,10 +2447,141 @@ describe("OnboardingScreen", () => {
         ageWindow: { min: 28, max: 40 },
         home: postalCode ? IN_KALLIO : null,
       });
-      await waitFor(() => expect(screen.getByText(next)).toBeTruthy());
-      expect(screen.queryByText("What should we call you?")).toBeNull();
+      asked(next);
     },
   );
+
+  describe("a question that fails to save after the bank (#922)", () => {
+    const WITHOUT = "Continue without this";
+    const way = () => screen.queryByRole("button", { name: WITHOUT });
+
+    it("A question that fails to save after the bank can be passed", async () => {
+      const { server } = fakeApi();
+      server.consents.push(consented("terms"), consented("privacy"));
+      server.profile = profileOf();
+      server.home = IN_KALLIO;
+      const api = failingUntilOk("/account/gender");
+      await begin();
+      await page("How do you describe yourself?");
+      expect(way()).toBeNull();
+      await press(row("Non-binary"));
+      await goOn();
+      expect(screen.getByText("Something did not load. Try again.")).toBeTruthy();
+      checkA11y();
+      api.ok();
+      await press(screen.getByRole("button", { name: WITHOUT }));
+      // The next question, with no refusal of the last and no word for a gender that is not saved.
+      await page("Who are you looking for?");
+      expect(screen.queryByText("Something did not load. Try again.")).toBeNull();
+      expect(way()).toBeNull();
+      expect(server.gender).toBeNull();
+    });
+
+    it("stands until the step goes, though the save is tried again", async () => {
+      const { server } = fakeApi();
+      allAnswered(server);
+      server.home = null;
+      const api = failingUntilOk("/account/home");
+      await show(<OnboardingScreen />);
+      await page("Where do you live?");
+      await type(screen.getByLabelText("Postal code"), "00530");
+      await press(row("Kallio"));
+      await goOn();
+      expect(way()).toBeTruthy();
+      api.ok();
+      await goOn();
+      expect(server.home).toMatchObject({ showArea: true });
+      await page("Profile ready!");
+      expect(store.get(LET_IN)).toBeUndefined();
+    });
+
+    it("goes home from the last one, with no celebration, and remembers it", async () => {
+      const { server } = fakeApi();
+      allAnswered(server);
+      server.profile = profileOf({ fields: { ...NEEDED, intent: "casual" }, prompts: [] });
+      failingUntilOk("PUT /profile");
+      await show(<OnboardingScreen />);
+      await page("Questions");
+      for (const { key, answer: words } of THREE) await answer(QUESTIONS[key] as string, words);
+      await goOn();
+      expect(screen.getByText(NOT_SAVED)).toBeTruthy();
+      checkA11y();
+      await press(screen.getByRole("button", { name: WITHOUT }));
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      expect(screen.queryByText("Profile ready!")).toBeNull();
+      expect(store.get(LET_IN)).toBe(currentSession()?.sessionId);
+    });
+
+    it("sends nothing of an answer left behind with the next one", async () => {
+      const { server, calls } = fakeApi();
+      allAnswered(server);
+      const { languages: _l, education: _e, ...fields } = { ...NEEDED, intent: "casual" };
+      server.profile = profileOf({ fields });
+      const api = failingUntilOk("PUT /profile");
+      await show(<OnboardingScreen />);
+      await page("Education");
+      await press(row("Doctorate"));
+      await goOn();
+      await press(screen.getByRole("button", { name: WITHOUT }));
+      await page("Which languages do you speak?");
+      api.ok();
+      await press(row("Finnish"));
+      await goOn();
+      expect(server.profile?.fields).toEqual({ ...fields, languages: ["fi"] });
+      expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1);
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    });
+
+    it.each([
+      ["en-US", "Continue", WITHOUT],
+      ["fi-FI", "Jatka", "Jatka ilman tätä"],
+      ["sv-FI", "Fortsätt", "Fortsätt utan det här"],
+    ])(
+      "goes past every question of a profile that cannot be read, on a %s phone",
+      async (languageTag, _go, without) => {
+        (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
+        try {
+          const { server } = fakeApi();
+          server.consents.push(consented("terms"), consented("privacy"));
+          failingUntilOk("GET /profile");
+          await begin();
+          // No question of the profile can be drawn, so its failure stands in their place.
+          await waitFor(() => expect(screen.getByRole("button", { name: without })).toBeTruthy());
+          checkA11y();
+          await press(screen.getByRole("button", { name: without }));
+          // The gender is the account's own: it is asked.
+          expect(screen.getAllByRole("radio")).toHaveLength(3);
+        } finally {
+          (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+        }
+      },
+    );
+
+    it("reads the profile again on request, and asks its questions once it can", async () => {
+      const { server } = fakeApi();
+      server.consents.push(consented("terms"), consented("privacy"));
+      const api = failingUntilOk("GET /profile");
+      await begin();
+      await waitFor(() => expect(screen.getByText(FAILED_TO_LOAD)).toBeTruthy());
+      api.ok();
+      await press(screen.getByRole("button", { name: "Try again" }));
+      await flush();
+      await page("What should we call you?");
+    });
+
+    it("goes home right after the terms for somebody it let in before", async () => {
+      const { server } = fakeApi();
+      server.member = true;
+      server.consents.push(consented("privacy"));
+      store.set(LET_IN, String(currentSession()?.sessionId));
+      await show(<OnboardingScreen />);
+      await page(TERMS_TITLE);
+      await press(screen.getByRole("button", { name: AGREE }));
+      await flush();
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      expect(screen.queryByText("Identity verified")).toBeNull();
+    });
+  });
 
   describe("the end of the walk", () => {
     /** Everything answered but whom one seeks, whose Continue ends the walk. */
@@ -3181,5 +3432,8 @@ describe("OnboardingScreen", () => {
     // Back to the step, with what was chosen there still chosen.
     await press(screen.getByRole("button", { name: "Back" }));
     expect(checked("Women")).toBe(true);
+    // And on without it, since this app cannot save it (#922).
+    await press(screen.getByRole("button", { name: "Continue without this" }));
+    await page("What age range?");
   });
 });

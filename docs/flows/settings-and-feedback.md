@@ -141,7 +141,7 @@ flowchart TB
 24. The API records the yes for the version this app carries, in the language of the legal text, English for a Swedish interface and Finnish for Stadi. Turned on again after a withdrawal, it leaves whom the person seeks still to be answered: home asks it, as in step 27.
 25. The API marks the sensitive-answers consent withdrawn and, in the same step, deletes whom the person seeks and the parties and the religion on their profile. The age window, the deal-breakers and the rest of the profile stay. The withdrawn row stays as the proof of what was agreed and when, until the account goes. Then 27.
 26. The switch shows the yes as the API keeps it, and the row's value says On.
-27. The switch and the row say Off. When the person goes back to home, home reads where onboarding stands again and sends them to "Who are you looking for?", with the switch "I agree to Kuutti ry processing these sensitive answers" beside it; Continue waits for both ([Onboarding](onboarding.md#part-4-after-the-bank-the-photos-going-up-anything-still-open-and-profile-ready)). The age window is not asked again. The profile's What you seek sends the person to the same step while the consent is gone ([the profile](profile.md#part-5-what-you-seek)). Whom one seeks may be answered again at once: no wait applies to it.
+27. The switch and the row say Off. When the person goes back to home, home reads where onboarding stands again and sends them to "Who are you looking for?", with the switch "I agree to Kuutti ry processing these sensitive answers" beside it; Continue waits for both ([Onboarding](onboarding.md#part-4-after-the-bank-the-photos-going-up-anything-still-open-and-profile-ready)). The age window is not asked again. The profile's What you seek asks for both as well while the consent is gone ([the profile](profile.md#part-5-what-you-seek)). Whom one seeks may be answered again at once: no wait applies to it.
 28. Until whom they seek is given again with the consent, the person is in nobody's People and has none of their own, since home sends them to onboarding first; the profile stays as it was.
 
 ## Part 3: feedback
@@ -243,3 +243,4 @@ flowchart TB
 - 2026-12-26 (#861): the wrench beside the gear and the "Tech config" screen behind it are gone from every build.
 - 2026-12-27 (#802): the languages, the themes and what feedback is about have a circle before each, as the profile's options have.
 - 2026-12-29 (#911): Terms of use and Privacy link to the newest text on the website, with no version in the app; and "Sensitive answers" has the button "Update the app" where its text says to.
+- 2026-12-29 (#922): whom one seeks and its consent, once taken back, can be given again on the profile's "What you seek" as well as in onboarding.

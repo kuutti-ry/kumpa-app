@@ -1,6 +1,6 @@
 {
   "name": "@kuutti/mobile",
-  "version": "0.163.1",
+  "version": "0.165.0",
   "private": true,
   "main": "expo-router/entry",
   "description": "Expo app. Routes under app/ stay thin; features live under src/features/<slice>/.",
@@ -66,6 +66,7 @@
     "expo-secure-store": "~57.0.4",
     "expo-splash-screen": "~57.0.12",
     "expo-status-bar": "~57.0.1",
+    "expo-store-review": "~57.0.3",
     "expo-system-ui": "~57.0.4",
     "expo-updates": "~57.0.29",
     "expo-web-browser": "~57.0.3",

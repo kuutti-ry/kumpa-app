@@ -122,8 +122,14 @@ describe("the profile update", () => {
   });
 
   it.each([
-    ["an empty name", { displayName: "" }, "too_small"],
-    ["a name of spaces", { displayName: "   " }, "too_small"],
+    ["an empty name", ""],
+    ["a name of spaces", "   "],
+  ])("takes %s as none given yet (#922)", (_, displayName) => {
+    expect(ProfileUpdate.parse({ ...profile, displayName }).displayName).toBe("");
+  });
+
+  it.each([
+    ["no name at all", { displayName: undefined }, "invalid_type"],
     ["an empty bio instead of null", { bio: "  " }, "too_small"],
     ["a field outside the registry", { fields: { starSign: "leo" } }, "unrecognized_keys"],
     [

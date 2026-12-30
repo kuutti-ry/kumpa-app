@@ -1,6 +1,5 @@
 import { type AnyLocale, type PlainMessageKey, realLocale } from "@kuutti/i18n";
 import {
-  type CompletenessItem,
   type DealBreakerField,
   type Gender,
   type GuildOption,
@@ -16,6 +15,7 @@ import {
   type SharedField,
 } from "@kuutti/schema";
 import type { useT } from "@/lib/locale";
+import type { Lack } from "./lacks";
 
 // The registry in packages/schema names fields, options and prompts by key;
 // their texts are messages.yaml entries with the same key. ProfileScreen.test.tsx renders every one of them and fails on a
@@ -111,7 +111,7 @@ export const shownPlaceName = (home: HomeSummary, locale: AnyLocale): string =>
  */
 export function completenessText(
   t: ReturnType<typeof useT>["t"],
-  item: CompletenessItem,
+  item: Lack,
   photosWaiting = false,
 ): string {
   switch (item) {
