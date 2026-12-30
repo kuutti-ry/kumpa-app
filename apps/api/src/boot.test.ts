@@ -1,3 +1,4 @@
+import { SESv2Client } from "@aws-sdk/client-sesv2";
 import { createPool, migrate, type Pool, seed, withTemporaryDatabase } from "@kuutti/db";
 import { ErrorResponse } from "@kuutti/schema";
 import {
@@ -235,6 +236,21 @@ describe("boot", () => {
     const on = await booted({ ADMIN_APP_URL: "https://admin.example.test" });
     expect(on.staffMail).toMatchObject({ db: on.pool, panel: "https://admin.example.test" });
     expect((await booted({ MAIL: "off" })).staffMail).toBeUndefined();
+    // One try alone: the SDK's second could be a second copy (ADR-089 §6).
+    const attempts: number[] = [];
+    const sends = vi.spyOn(SESv2Client.prototype, "send").mockImplementation(async function (
+      this: SESv2Client,
+    ) {
+      attempts.push(await this.config.maxAttempts());
+      return {};
+    } as never);
+    try {
+      const { staffMail } = await booted({ MAIL: "ses" });
+      await staffMail?.mailer.send({ to: "aino@example.test", subject: "a", text: "b" });
+      expect(attempts).toEqual([1]);
+    } finally {
+      sends.mockRestore();
+    }
   });
 
   it("arms the nightly jobs, each of which runs against the database it was given", async () => {

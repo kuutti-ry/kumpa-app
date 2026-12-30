@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { MessageRejected, SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { captureLogger, type LogLine, testConfig } from "../test/harness.ts";
@@ -180,6 +182,41 @@ describe("the mailer the configuration names", () => {
       ["Kuutti Staging <noreply@kuutti.app>", [ADDRESS]],
     ]);
     expect(lines()).toEqual([]);
+  });
+
+  it("gives up on an SES that takes the message and never answers, rather than waiting for ever", async () => {
+    vi.stubEnv("AWS_ACCESS_KEY_ID", "test");
+    vi.stubEnv("AWS_SECRET_ACCESS_KEY", "test");
+    let asked = 0;
+    let taken: () => void;
+    const silent = createServer((request) => {
+      asked += 1;
+      request.resume().on("end", () => taken());
+    });
+    const reached = new Promise<void>((resolve) => {
+      taken = resolve;
+    });
+    await new Promise<void>((resolve) => silent.listen(0, "127.0.0.1", resolve));
+    const { port } = silent.address() as AddressInfo;
+    vi.stubEnv("AWS_ENDPOINT_URL", `http://127.0.0.1:${port}`);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const { logger } = await captureLogger();
+      const send = mailerFor(testConfig({ MAIL: "ses" }), logger, 1)?.send(MESSAGE);
+      const failed = expect(send).rejects.toMatchObject({
+        name: "MailFailed",
+        reason: "TimeoutError",
+      });
+      await reached;
+      await vi.advanceTimersByTimeAsync(5_000);
+      await failed;
+      expect(asked).toBe(1);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+      silent.closeAllConnections();
+      await new Promise((resolve) => silent.close(resolve));
+    }
   });
 
   it("writes to the log when MAIL is log", async () => {

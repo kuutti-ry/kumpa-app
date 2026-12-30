@@ -124,13 +124,15 @@ async function send(
   kind: Kind,
   message: MailMessage,
 ): Promise<boolean> {
-  // Never the address, and never a count: whoever reads the log is not whom it was counted for.
+  // Never the address or a count. A mail that left has no line: beside one's
+  // own absence it would tell a member of staff that a report names them
+  // (ADR-030 §6).
   const line = { staffIdentityId, kind };
-  if (await isMailSuppressed(deps.db, message.to)) {
-    deps.logger.warn(line, "staff mail not sent: the address is suppressed");
-    return false;
-  }
   try {
+    if (await isMailSuppressed(deps.db, message.to)) {
+      deps.logger.warn(line, "staff mail not sent: the address is suppressed");
+      return false;
+    }
     await deps.mailer.send(message);
   } catch (error) {
     const reason =
@@ -140,7 +142,6 @@ async function send(
     deps.logger.warn({ ...line, ...reason }, "staff mail not sent");
     return false;
   }
-  deps.logger.info(line, "staff mailed");
   return true;
 }
 
@@ -214,19 +215,25 @@ async function mailReports(deps: StaffMailDeps, member: Member, at: Date, minute
   });
 }
 
-/** What is due to anybody on staff at this moment; how many mails left. */
-export async function mailStaff(deps: StaffMailDeps): Promise<number> {
+/** What is due to anybody on staff at this moment, until `stopped`; how many mails left. */
+export async function mailStaff(deps: StaffMailDeps, stopped = () => false): Promise<number> {
   const at = deps.now();
   const today = finnishDay(at);
   const { [HOUR_KEY]: hour, [REPORT_MINUTES_KEY]: minutes } = await matchingConfigNumbers(deps.db, [
     HOUR_KEY,
     REPORT_MINUTES_KEY,
   ]);
-  const morning = finnishHour(at) >= asHour(HOUR_KEY, hour);
+  const members = await membersOf(deps.db, today);
   let sent = 0;
-  for (const member of await membersOf(deps.db, today)) {
-    if (morning && member.summaryDue && (await mailSummary(deps, member, at, today))) sent++;
+  // The reports first: an hour that is none, which `asHour` refuses, stops the summary alone.
+  for (const member of members) {
+    if (stopped()) return sent;
     if (await mailReports(deps, member, at, minutes)) sent++;
+  }
+  if (finnishHour(at) < asHour(HOUR_KEY, hour)) return sent;
+  for (const member of members) {
+    if (stopped()) return sent;
+    if (member.summaryDue && (await mailSummary(deps, member, at, today))) sent++;
   }
   return sent;
 }
@@ -235,7 +242,8 @@ export async function mailStaff(deps: StaffMailDeps): Promise<number> {
  * Looks every minute, so a summary missed during a deploy at eight goes a
  * minute later, and a report is told of within a minute without the reporter's
  * request waiting for a mail. A look that fails is logged and the next one
- * comes. The function returned stops it, once a mail on its way has left.
+ * comes. The function returned stops it, once a mail on its way has left; whom
+ * that look had not reached is the next process's.
  */
 export function watchStaffMail(deps: StaffMailDeps): () => Promise<void> {
   let looking: Promise<unknown> = Promise.resolve();
@@ -244,7 +252,7 @@ export function watchStaffMail(deps: StaffMailDeps): () => Promise<void> {
   const arm = () => {
     if (stopped) return;
     timer = setTimeout(() => {
-      looking = mailStaff(deps)
+      looking = mailStaff(deps, () => stopped)
         .catch((err: unknown) => deps.logger.error({ err }, "staff mail failed"))
         .finally(arm);
     }, TICK_MS);

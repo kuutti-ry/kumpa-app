@@ -347,8 +347,8 @@ describe("whom the panel's mail reaches", () => {
     const { look } = await sender(ctx.client);
     const mails = await look(EIGHT);
     expect(mails.map(({ to, subject }) => [to, subject])).toEqual([
-      ["bertta@example.test", "Kumpa moderation: 1 waiting"],
       ["bertta@example.test", "Kumpa moderation: a new report"],
+      ["bertta@example.test", "Kumpa moderation: 1 waiting"],
     ]);
     // Another report reaches both, and the reader's count still leaves their own out.
     await reported(ctx.client, later(2 * HOUR));
@@ -400,7 +400,7 @@ describe("whom the panel's mail reaches", () => {
     ctx,
   }) => {
     const staff = await withAddress(ctx.client, "aino");
-    const colleague = await withAddress(ctx.client, "bertta");
+    await withAddress(ctx.client, "bertta");
     const { accountId } = await signedInAccount(ctx.client);
     await feedbackIn(ctx.client, accountId, ago(HOUR));
     const { look, lines } = await sender(ctx.client, async ({ to }) => {
@@ -408,31 +408,37 @@ describe("whom the panel's mail reaches", () => {
     });
     expect((await look(EIGHT)).map((mail) => mail.to)).toEqual(["bertta@example.test"]);
     expect(await look(later(MINUTE))).toEqual([]);
-    const said = lines().map(({ level, msg, staffIdentityId, kind, reason, status }) => ({
-      ...{ level, msg, staffIdentityId, kind, reason, status },
-    }));
-    expect(said).toHaveLength(2);
-    expect(said).toEqual(
-      expect.arrayContaining([
-        {
-          level: 40,
-          msg: "staff mail not sent",
-          staffIdentityId: staff.identityId,
-          kind: "summary",
-          reason: "Throttling",
-          status: 429,
-        },
-        {
-          level: 30,
-          msg: "staff mailed",
-          staffIdentityId: colleague.identityId,
-          kind: "summary",
-          reason: undefined,
-          status: undefined,
-        },
-      ]),
-    );
+    // One line, of the mail that did not leave: the one that did has none, since what is missing
+    // beside it would tell the reader of the log that a report names them.
+    expect(lines()).toHaveLength(1);
+    expect(lines()).toMatchObject([
+      {
+        level: 40,
+        msg: "staff mail not sent",
+        staffIdentityId: staff.identityId,
+        kind: "summary",
+        reason: "Throttling",
+        status: 429,
+      },
+    ]);
     expect(JSON.stringify(lines())).not.toContain("example.test");
+  });
+
+  test("a database that goes away before the send is logged with whose mail it was", async ({
+    ctx,
+  }) => {
+    const staff = await withAddress(ctx.client, "aino");
+    await reported(ctx.client, ago(HOUR));
+    const { look, lines } = await sender({
+      query: async (text: string, values?: unknown[]) => {
+        if (text.includes("mail_suppression")) throw new Error("connection terminated");
+        return ctx.client.query(text, values);
+      },
+    } as Queryable);
+    expect(await look(ago(MINUTE))).toEqual([]);
+    expect(lines()).toMatchObject([
+      { msg: "staff mail not sent", staffIdentityId: staff.identityId, kind: "reports" },
+    ]);
   });
 
   test("an error of another kind is logged by its name alone", async ({ ctx }) => {
@@ -449,6 +455,40 @@ describe("whom the panel's mail reaches", () => {
 });
 
 describe("the look every minute", () => {
+  test("an hour that is none stops the morning's mail alone", async ({ ctx }) => {
+    await withMatchingConfig(ctx.client, { staff_mail_hour: 24 });
+    await withAddress(ctx.client, "aino");
+    await reported(ctx.client, ago(HOUR));
+    const { deps, sent } = await sender(ctx.client);
+    await expect(mailStaff(deps)).rejects.toThrow("matching_config staff_mail_hour is not an hour");
+    expect(sent.map((mail) => mail.subject)).toEqual(["Kumpa moderation: a new report"]);
+  });
+
+  test.for([
+    ["a report", ago(MINUTE), "Kumpa moderation: a new report"],
+    ["the morning", EIGHT, "Kumpa moderation: 1 waiting"],
+  ] as const)(
+    "told to stop during the mails about %s, it claims nobody else's",
+    async ([, at, subject], { ctx }) => {
+      await withAddress(ctx.client, "aino");
+      await withAddress(ctx.client, "bertta");
+      await reported(ctx.client, ago(HOUR));
+      if (at === EIGHT) {
+        await ctx.client.query("UPDATE staff_mail SET reports_told_at = $1", [ago(MINUTE)]);
+      }
+      let stopped = false;
+      const { deps, sent } = await sender(ctx.client, async () => {
+        stopped = true;
+      });
+      await mailStaff({ ...deps, now: () => at }, () => stopped);
+      expect(sent.map((mail) => mail.subject)).toEqual([subject]);
+      // The other's is still to come, by the process that takes over.
+      await mailStaff({ ...deps, now: () => at });
+      expect(sent.map((mail) => mail.subject)).toEqual([subject, subject]);
+      expect(new Set(sent.map((mail) => mail.to)).size).toBe(2);
+    },
+  );
+
   test("goes on after one that failed, and stops when told", async ({ ctx }) => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {

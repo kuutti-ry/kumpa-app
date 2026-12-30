@@ -185,12 +185,15 @@ async function main(): Promise<number> {
         );
       }
       // Where the panel's mail goes, once the role it hangs on stands. A new
-      // address starts anew: reports from before it are the summary's to tell.
+      // address starts anew: its first summary is tomorrow's, which has the
+      // reports from before it. The same one again changes nothing.
       const address = async () => {
         if (!mail) return "";
         await tx.query(
           `INSERT INTO staff_mail (identity_id, address) VALUES ($1, $2)
-           ON CONFLICT (identity_id) DO UPDATE SET address = EXCLUDED.address, given_at = now()`,
+           ON CONFLICT (identity_id) DO UPDATE
+             SET address = EXCLUDED.address, given_at = now(), summary_on = NULL, reports_told_at = NULL
+             WHERE staff_mail.address <> EXCLUDED.address`,
           [found.id, mail],
         );
         return ", and the panel's mail goes to the address given";
