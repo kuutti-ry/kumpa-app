@@ -1,0 +1,79 @@
+name: Roll the app's update back
+
+# Production's app goes back to an earlier update (#906, ADR-088 §7): the
+# bucket's own signed copy of it is checked, signed again as a new update and
+# published, and phones take it at their next start. For a bad update, or for a
+# good one that has to go out once more. Nothing is built and the API stays
+# where it is (docs/runbooks/incident.md, A bad app update).
+#
+# It reaches the installed builds that the earlier update was made for, by
+# runtime version, and no others: the run names them.
+
+run-name: The app back to ${{ inputs.update }} · ${{ github.triggering_actor }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      update:
+        description: The update's name, from the summary of the deploy that published it (20261230T101112Z-0.166.0-abc1234)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    name: publish ${{ inputs.update }} again
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: prod
+    # One writer at a time, deploy.yml's update job included.
+    concurrency:
+      group: updates-prod
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_ROLE_ARN: ${{ vars.AWS_APPLY_ROLE_ARN }}
+      AWS_ROLE_SESSION_NAME: gha-updates-${{ github.run_id }}
+      UPDATES_URL: ${{ vars.UPDATES_URL }}
+      UPDATES_BUCKET: ${{ vars.UPDATES_BUCKET }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            packages/signed-updates
+            apps/mobile/updates-root.crt
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: .github/scripts/aws-oidc.sh
+      - name: Fetch the update from the bucket's history
+        env:
+          UPDATE: ${{ inputs.update }}
+        run: .github/scripts/updates-fetch.sh "$UPDATE" earlier
+      - name: Sign it as a new one
+        env:
+          UPDATES_SIGNER: ${{ secrets.UPDATES_SIGNER }}
+          UPDATE: ${{ inputs.update }}
+        run: |
+          node packages/signed-updates/src/main.ts again --update "$UPDATE" --from earlier --out signed \
+            --address "$UPDATES_URL" --root apps/mobile/updates-root.crt | tee signed.txt
+      - name: Put it in the bucket
+        run: .github/scripts/updates-upload.sh signed
+      - name: Ask for it as a phone does
+        run: |
+          { echo '### The app'"'"'s update'; echo '```'; cat signed.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          node packages/signed-updates/src/main.ts ask --out signed \
+            --address "$UPDATES_URL" --root apps/mobile/updates-root.crt

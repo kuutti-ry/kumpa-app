@@ -3,11 +3,14 @@ name: Deploy
 # Called by build.yml, and by deploy-button.yml when a person starts a deploy
 # (ADR-049 §7): deploys an already-pushed image to one environment, waits until /health runs that commit (#8), then publishes the same
 # commit's JavaScript as an EAS Update to the environment's channel (#10:
-# staging or production). The GitHub environment supplies DOKPLOY_URL,
-# DOKPLOY_APPLICATION_ID and API_URL as variables and DOKPLOY_TOKEN and
-# EXPO_TOKEN as secrets; prod's environment also carries the reviewer gate,
-# so a prod deploy waits for approval before this runs. EAS_ENABLED
-# (repository variable) switches the update on.
+# staging or production). Once production's root certificate is in the
+# repository, production's update is signed here and served from our own bucket
+# instead (#906, ADR-088): the jobs export and update. The GitHub environment
+# supplies DOKPLOY_URL, DOKPLOY_APPLICATION_ID and API_URL as variables and
+# DOKPLOY_TOKEN and EXPO_TOKEN as secrets, and prod's UPDATES_URL,
+# UPDATES_BUCKET and the secret UPDATES_SIGNER; prod's environment also carries
+# the reviewer gate, so a prod deploy waits for approval before this runs.
+# EAS_ENABLED (repository variable) switches the update on.
 
 on:
   workflow_call:
@@ -51,6 +54,7 @@ jobs:
     outputs:
       phase: ${{ steps.select.outputs.phase }}
       capacity: ${{ steps.select.outputs.capacity }}
+      signed: ${{ steps.signed.outputs.signed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -69,6 +73,14 @@ jobs:
             off|standby|live) echo "phase=$phase" >> "$GITHUB_OUTPUT" ;;
             *) echo "::error::API deployments paused for cutover or invalid phase"; exit 1 ;;
           esac
+      # The root in the repository is the switch (ADR-088 §6): production's
+      # builds from then on take only updates its key vouches for.
+      - id: signed
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          if [[ "$ENVIRONMENT" == prod && -f apps/mobile/updates-root.crt ]]; then signed=true; else signed=false; fi
+          echo "signed=$signed" >> "$GITHUB_OUTPUT"
 
   # No package installs or project actions on the runner holding OIDC.
   failover:
@@ -100,7 +112,7 @@ jobs:
     needs: [target, failover]
     if: >-
       always() && !cancelled() && needs.target.result == 'success' &&
-      ((needs.target.outputs.phase == 'live' && needs.failover.result == 'success' && !inputs.api_only) ||
+      ((needs.target.outputs.phase == 'live' && needs.failover.result == 'success' && !inputs.api_only && needs.target.outputs.signed != 'true') ||
        (needs.target.outputs.phase != 'live' && needs.failover.result == 'skipped'))
     name: deploy ${{ inputs.environment }}
     runs-on: ubuntu-latest
@@ -152,13 +164,14 @@ jobs:
       # staging, prod channel production, each bundle pointed at its own API.
       # Not code-signed: Expo sells update signing with its paid plans only,
       # so what may publish is whatever holds this environment's EXPO_TOKEN
-      # (ADR-004). A native change is a build, not an update: eas-build.yml
+      # (ADR-004). Production's own signed updates are the jobs below
+      # (ADR-088). A native change is a build, not an update: eas-build.yml
       # watches the fingerprint.
       - uses: ./.github/actions/pnpm
-        if: steps.ready.outputs.ready == 'true' && vars.EAS_ENABLED == 'true' && !inputs.api_only
+        if: steps.ready.outputs.ready == 'true' && vars.EAS_ENABLED == 'true' && needs.target.outputs.signed != 'true' && !inputs.api_only
 
       - name: Publish the EAS Update to the ${{ inputs.environment == 'prod' && 'production' || 'staging' }} channel
-        if: steps.ready.outputs.ready == 'true' && vars.EAS_ENABLED == 'true' && !inputs.api_only
+        if: steps.ready.outputs.ready == 'true' && vars.EAS_ENABLED == 'true' && needs.target.outputs.signed != 'true' && !inputs.api_only
         working-directory: apps/mobile
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -189,7 +202,7 @@ jobs:
       # (docs/runbooks/sentry-setup.md, section 4). app.json's plugin block
       # names kuutti-ry since the seal-head icons' native change (#409).
       - name: Upload the update's source maps to Sentry
-        if: steps.ready.outputs.ready == 'true' && vars.EAS_ENABLED == 'true' && !inputs.api_only
+        if: steps.ready.outputs.ready == 'true' && vars.EAS_ENABLED == 'true' && needs.target.outputs.signed != 'true' && !inputs.api_only
         working-directory: apps/mobile
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
@@ -202,3 +215,147 @@ jobs:
             exit 0
           fi
           pnpm exec sentry-expo-upload-sourcemaps dist
+
+  # Production's update, the first half: the app's dependencies run here, so
+  # nothing here can sign or write the bucket (ADR-088 §4). It starts beside
+  # the API's rollout, so that one approval of prod covers both.
+  export:
+    name: export the app's update
+    needs: target
+    if: needs.target.outputs.signed == 'true' && vars.EAS_ENABLED == 'true' && !inputs.api_only
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ inputs.environment }}
+    outputs:
+      sha256: ${{ steps.pack.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm
+
+      # What goes into the bundle comes from this environment, which only the
+      # repository's admins can change, and nothing from Expo's account: whoever
+      # held that could otherwise have us sign another API's address (ADR-088
+      # §4). Each is the same as in EAS's environment production, which the
+      # store's build is made with (infra/README.md, App updates).
+      - name: Export the JavaScript for both phones
+        working-directory: apps/mobile
+        env:
+          UPDATES_URL: ${{ vars.UPDATES_URL }}
+          EXPO_PUBLIC_API_URL: ${{ vars.API_URL }}
+          EXPO_PUBLIC_REVIEW_API_URL: ${{ vars.REVIEW_API_URL }}
+          EXPO_PUBLIC_SENTRY_DSN: ${{ vars.APP_SENTRY_DSN }}
+        run: |
+          : "${UPDATES_URL:?UPDATES_URL must be set in the GitHub environment}"
+          : "${EXPO_PUBLIC_API_URL:?API_URL must be set in the GitHub environment}"
+          : "${EXPO_PUBLIC_REVIEW_API_URL:?REVIEW_API_URL must be set in the GitHub environment}"
+          : "${EXPO_PUBLIC_SENTRY_DSN:?APP_SENTRY_DSN must be set in the GitHub environment}"
+          scripts/export-update.sh "$RUNNER_TEMP/export"
+
+      # As for an EAS Update above: skipped, not failed, without the token.
+      - name: Upload the update's source maps to Sentry
+        working-directory: apps/mobile
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: kuutti-ry
+          SENTRY_PROJECT: mobile
+          SENTRY_URL: https://de.sentry.io/
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ]; then
+            echo "SENTRY_AUTH_TOKEN is not set in this environment; source maps not uploaded"
+            exit 0
+          fi
+          pnpm exec sentry-expo-upload-sourcemaps "$RUNNER_TEMP/export/dist"
+
+      # Any job of a run can replace an artifact, and none can change another
+      # job's answer: the next job signs this file or nothing (as build.yml
+      # hands its image on). Without the source maps, which are Sentry's.
+      - name: Pack it, and answer with its SHA-256
+        id: pack
+        run: |
+          tar -czf "$RUNNER_TEMP/app-export.tgz" --exclude='*.map' -C "$RUNNER_TEMP/export" .
+          echo "sha256=$(sha256sum "$RUNNER_TEMP/app-export.tgz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      # A week: the next job waits for the reviewer. overwrite: a re-run
+      # uploads under the same name in the same run.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-export
+          path: ${{ runner.temp }}/app-export.tgz
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+
+  # The second half: signed with Node alone and put in the bucket. It installs
+  # nothing, so no dependency ever runs beside the key or the AWS role. After
+  # the API, as every update.
+  update:
+    name: sign and publish the app's update
+    needs: [target, failover, deploy, export]
+    if: >-
+      always() && !cancelled() && needs.export.result == 'success' &&
+      ((needs.target.outputs.phase == 'live' && needs.failover.result == 'success') ||
+       (needs.target.outputs.phase != 'live' && needs.deploy.result == 'success'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ inputs.environment }}
+    # One writer at a time, updates-rollback.yml included.
+    concurrency:
+      group: updates-prod
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_ROLE_ARN: ${{ vars.AWS_APPLY_ROLE_ARN }}
+      AWS_ROLE_SESSION_NAME: gha-updates-${{ github.run_id }}
+      UPDATES_URL: ${{ vars.UPDATES_URL }}
+      UPDATES_BUCKET: ${{ vars.UPDATES_BUCKET }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            packages/signed-updates
+            apps/mobile/updates-root.crt
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-export
+          # Never over the checkout: whatever else the artifact holds would then
+          # run beside the key and the AWS role.
+          path: ${{ runner.temp }}/app-export
+      - name: Open it, if it is the file the export job made
+        env:
+          SHA256: ${{ needs.export.outputs.sha256 }}
+        run: |
+          echo "$SHA256  $RUNNER_TEMP/app-export/app-export.tgz" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/export"
+          tar -xzf "$RUNNER_TEMP/app-export/app-export.tgz" -C "$RUNNER_TEMP/export"
+      - name: Sign it
+        env:
+          UPDATES_SIGNER: ${{ secrets.UPDATES_SIGNER }}
+        run: |
+          node packages/signed-updates/src/main.ts sign --from "$RUNNER_TEMP/export" --out signed \
+            --address "$UPDATES_URL" --root apps/mobile/updates-root.crt | tee signed.txt
+      - run: .github/scripts/aws-oidc.sh
+      - name: Put it in the bucket, the manifests last
+        run: .github/scripts/updates-upload.sh signed
+      # The name first: it is what updates-rollback.yml is given.
+      - name: Ask for it as a phone does
+        run: |
+          { echo '### The app'"'"'s update'; echo '```'; cat signed.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          node packages/signed-updates/src/main.ts ask --out signed \
+            --address "$UPDATES_URL" --root apps/mobile/updates-root.crt
+      # Last, so that the update is out: a red run is how the maintainer hears
+      # that the signer is to be renewed, sixty days before phones refuse it.
+      - name: Is the signer good for another sixty days?
+        env:
+          UPDATES_SIGNER: ${{ secrets.UPDATES_SIGNER }}
+        run: node packages/signed-updates/src/main.ts days

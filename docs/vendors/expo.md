@@ -75,4 +75,4 @@ Android's pushes need a Firebase project of the association's own (step 2 below)
 
 ## EAS Build and EAS Update
 
-The app's native builds and its updates: ADR-004 (what guards the update path), `apps/mobile/eas.json`, `docs/architecture/delivery.md`. At every start the app asks Expo's update service whether there is a newer version, which shows Expo the phone's address; the app sends nothing about the account there (the privacy policy, sections 6 and 7).
+The app's native builds and its updates: ADR-004 (what guards the update path), `apps/mobile/eas.json`, `docs/architecture/delivery.md`. At every start the app asks Expo's update service whether there is a newer version, which shows Expo the phone's address; the app sends nothing about the account there (the privacy policy, sections 6 and 7). Production's builds that carry our root certificate ask our own address instead (ADR-088), so Expo no longer sees those phones at a start; the privacy policy's sentence changes with the first such build in the stores.
