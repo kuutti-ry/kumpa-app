@@ -32,9 +32,11 @@ Each text goes under the key `textKey` from `@kuutti/notices` gives it, split wi
 
 ## The copy of what could vanish (#425)
 
-The notices point at each source where its project keeps it, and the image's publisher stays obliged to keep that source reachable while the image is offered (GPL-3.0 6(d), through LGPL-3.0). Most of it sits where releases are kept: download.gnome.org, cairographics.org, static.crates.io, storage.googleapis.com, gitlab. What could change or vanish is copied, once per sharp-libvips version, into a release of this repository, `sources-sharp-libvips-<version>`, which the notices name beside the upstream addresses: every patch (gists, a pull request's diff, a commit's patch), and the release of each library used under the LGPL that its project hosts on GitHub, where the project could delete it. For 1.3.4 that is nine files, 29 MB. The release is never deleted while an image built from that libvips is still offered.
+The notices point at each source where its project keeps it, and the image's publisher stays obliged to keep that source reachable while the image is offered (GPL-3.0 6(d), through LGPL-3.0). Most of it sits where releases are kept: download.gnome.org, cairographics.org, static.crates.io, storage.googleapis.com, gitlab. What could change or vanish can be copied, once per sharp-libvips version, into a release of this repository, `sources-sharp-libvips-<version>`, which the notices name beside the upstream addresses: every patch (gists, a pull request's diff, a commit's patch), and the release of each library used under the LGPL that its project hosts on GitHub, where the project could delete it. For 1.3.4 that is nine files, 29 MB. The release is never deleted while an image built from that libvips is still offered, or one whose notices name it.
 
-After gathering a new version, and before its image is built, make its release as a draft (a release tag is not `v*`, so no workflow starts):
+A new version gets a release only on the maintainer's word. 1.3.5 has none (the maintainer, 30/12/2026, #947): its notices name 1.3.4's (`COPIED` in `scripts/notices/third-party.ts`), which holds the four files both builds are made from (libvips' and glib's patches, mozjpeg's patch, libexif's release). The other four are upstream alone: the releases of libvips 8.18.8, fribidi 1.0.18 and libheif 1.23.7, and libultrahdr's patch. If one of them goes from its address while an image of 1.3.5 is offered, that source is Kuutti's to provide.
+
+To make one, after gathering the version and before its image is built, make the release as a draft (a release tag is not `v*`, so no workflow starts):
 
 ```
 v=$(jq -r .version apps/api/notices/libvips.json)
@@ -58,7 +60,7 @@ gh release create "sources-sharp-libvips-$v" --draft --target main --latest=fals
 
 The loop prints each file with the address it came from; put that table into the draft's notes. A patch from a pull request still open may change after the build fetched it: say in the notes when it was merged, or that it was open.
 
-Look at the draft, its files against the table, then publish it:
+Look at the draft, its files against the table, then publish it, and set `COPIED` to its version:
 
 ```
 gh release edit "sources-sharp-libvips-$v" --draft=false
