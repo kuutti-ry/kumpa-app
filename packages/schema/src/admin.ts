@@ -136,14 +136,57 @@ export type AuditQuery = z.infer<typeof AuditQuery>;
 /** How many audit rows a page holds; no route answers more at once (rules/admin.md: never a bulk export). */
 export const AUDIT_PAGE_SIZE = 50;
 
-/** A member of staff (#310): the role, who granted it and when, the last sign-in to the panel. */
-export const StaffMember = z
+/** As long as a nickname of staff may be; the table's own check says the same. */
+export const STAFF_NICKNAME_MAX = 40;
+
+/** What staff call one of their own in the panel (#929), null for none: what is sent, and what is kept after it. */
+export const StaffNickname = z
+  .object({
+    nickname: z
+      .string()
+      .trim()
+      .max(STAFF_NICKNAME_MAX)
+      // One line that reads as it is written: no control character (the database refuses a NUL),
+      // line separator or mark that turns the text around, and something to see.
+      .refine(
+        (value) =>
+          !/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/u.test(value) &&
+          /[\p{L}\p{N}\p{P}\p{S}]/u.test(value),
+        "One line of visible text",
+      )
+      .nullable(),
+  })
+  .strict()
+  .meta({ id: "StaffNickname" });
+export type StaffNickname = z.infer<typeof StaffNickname>;
+
+/** A member of staff in the panel's path: by their account, the one id every reader of the list is given. */
+export const StaffParams = z.object({ id: z.uuid() }).meta({ id: "StaffParams" });
+
+/** What only an admin reads of a member of staff (#310): the identity, who granted the role and when, the last sign-in to the panel. */
+export const StaffRecord = z
   .object({
     identityId: z.uuid(),
-    role: ModeratorRole,
     grantedAt: z.iso.datetime(),
     grantedBy: z.string().max(200),
     lastSignInAt: z.iso.datetime().nullable(),
+  })
+  .meta({ id: "StaffRecord" });
+export type StaffRecord = z.infer<typeof StaffRecord>;
+
+/** A member of staff (#310, #929), as the reader may see them. */
+export const StaffMember = z
+  .object({
+    /** Null for somebody who has no account now: they have no page, and nobody names them. */
+    accountId: z.uuid().nullable(),
+    role: ModeratorRole,
+    nickname: z.string().max(STAFF_NICKNAME_MAX).nullable(),
+    /** The reader's own row: without names, nothing else says which it is. */
+    self: z.boolean(),
+    /** Whether the reader may set the nickname: their own, and anybody's at their level or below. */
+    nameable: z.boolean(),
+    /** Null for a moderator. */
+    record: StaffRecord.nullable(),
   })
   .meta({ id: "StaffMember" });
 export type StaffMember = z.infer<typeof StaffMember>;

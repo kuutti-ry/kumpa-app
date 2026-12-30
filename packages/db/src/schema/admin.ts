@@ -1,4 +1,5 @@
-import { index, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { check, index, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { identity } from "./identity.ts";
 
 /**
@@ -19,6 +20,26 @@ export const moderatorRoles = pgTable("moderator_roles", {
   // Who granted it, as a name for the audit trail; not an identity reference.
   grantedBy: text("granted_by").notNull(),
 });
+
+/**
+ * What staff call one of their own in the panel (#929, ADR-006 §5). A table of
+ * its own and not a column of the role, so that no code of the API ever writes
+ * `moderator_roles` (app.test.ts holds it). It hangs on the role, so a role
+ * taken away takes it along; erasure takes it while the role stays.
+ */
+export const staffNickname = pgTable(
+  "staff_nickname",
+  {
+    identityId: uuid("identity_id")
+      .primaryKey()
+      .references(() => moderatorRoles.identityId, { onDelete: "cascade" }),
+    nickname: text("nickname").notNull(),
+  },
+  // STAFF_NICKNAME_MAX of packages/schema, which a test keeps equal.
+  (table) => [
+    check("staff_nickname_length_check", sql`length(${table.nickname}) BETWEEN 1 AND 40`),
+  ],
+);
 
 /**
  * A staff session (#49, rules/api.md Identity): a bank login by an identity

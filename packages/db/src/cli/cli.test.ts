@@ -314,6 +314,24 @@ describe("pnpm --filter @kuutti/db moderator", () => {
     expect(rows).toEqual([{ role: "moderator", granted_by: "moderator" }]);
   });
 
+  it("keeps a nickname through a change of role, and takes it with the role (#929)", async () => {
+    const [id, other] = [await identity(1), await identity(2)];
+    await grant(1, "moderator");
+    await grant(2, "moderator");
+    await pool.query(
+      "INSERT INTO staff_nickname (identity_id, nickname) VALUES ($1, 'Aino'), ($2, 'Bertta')",
+      [id, other],
+    );
+    const nicknames = async () =>
+      (
+        await pool.query<{ nickname: string }>("SELECT nickname FROM staff_nickname ORDER BY 1")
+      ).rows.map((row) => row.nickname);
+    expect((await grant(1, "admin")).code).toBe(0);
+    expect(await nicknames()).toEqual(["Aino", "Bertta"]);
+    expect((await moderator(["revoke", hmac(1), ...as])).code).toBe(0);
+    expect(await nicknames()).toEqual(["Bertta"]);
+  });
+
   it("grants a role to an identity in good standing, and changes it when granted again", async () => {
     const id = await identity(1);
     expect(await grant(1, "moderator")).toEqual({

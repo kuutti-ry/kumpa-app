@@ -33,7 +33,8 @@ What each step wrote is in `e2e/.out/setup.log`, the API's log in `e2e/.out/api.
 | `voices.spec.ts` | plays a voice answer, which loads under the host's `media-src` and enables Approve only once it has played; approves it and rejects another for a reason chosen on purpose |
 | `report.spec.ts` | opens Laura's report, finds the photo Laura pointed at first and shows it under the CSP, reads the frozen conversation, reads in a sanction's step that applying one closes the report too and leaves the step, dismisses the report through its confirm step and finds it counted under Decided |
 | `sanctions.spec.ts` | finds Riikka's page by account id, applies a suspension, reads what a second look says lifting does and leaves the step, and lifts it, each through a confirm step; a confirm step by keyboard alone; takes down one of Riikka's approved photos for a reason chosen on purpose, and the page says so |
-| `roles.spec.ts` | an admin's screen (`/matching`, `/config`, `/audit`, `/staff`) answers a moderator with its refusal and asks the API nothing |
+| `roles.spec.ts` | an admin's screen (`/matching`, `/announcements`, `/config`, `/audit`) answers a moderator with its refusal and asks the API nothing |
+| `staff.spec.ts` | a moderator reads the staff by nickname, role and account id, sets their own nickname by keyboard alone, and is offered nobody's above them; an admin reads the grants and the last sign-ins too, and clears it |
 | `announcements.spec.ts` | a writer cannot approve their own announcement; another admin deliberately sends it, with safe initial focus, Cancel/Escape unavailable while sending, and focus on the outcome |
 | `reflow.spec.ts` | the same staff screens at desktop width and 320 px with enlarged text keep their controls inside the page |
 

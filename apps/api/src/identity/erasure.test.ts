@@ -964,6 +964,33 @@ describe("account erasure and export: what the verification of 08/10 found (#51)
     ).toBe(1);
   });
 
+  test("What staff call a moderator is in the export and goes with their own account", async ({
+    ctx,
+  }) => {
+    const { app } = await appWith(ctx, { media: false });
+    const a = await signedInAccount(ctx.client, "a");
+    const b = await signedInAccount(ctx.client, "b");
+    const colleague = await staffSession(ctx.client, "moderator");
+    await ctx.client.query(
+      `INSERT INTO moderator_roles (identity_id, role, granted_by)
+       SELECT identity_id, 'moderator', 'test' FROM account WHERE id = $1`,
+      [a.accountId],
+    );
+    await ctx.client.query(
+      `INSERT INTO staff_nickname (identity_id, nickname)
+       SELECT identity_id, 'Aino' FROM account WHERE id = $1 UNION ALL SELECT $2, 'Bertta'`,
+      [a.accountId, colleague.identityId],
+    );
+    expect((await exportOf(app, a.headers)).staffNickname).toBe("Aino");
+    // Nobody else's file says it, and most people's says nothing.
+    expect((await exportOf(app, b.headers)).staffNickname).toBeNull();
+    expect((await del(app, a.headers)).status).toBe(204);
+    // The colleague's stays, and so does the role (the scenario above).
+    expect((await ctx.client.query("SELECT nickname FROM staff_nickname")).rows).toEqual([
+      { nickname: "Bertta" },
+    ]);
+  });
+
   test("The export carries the identity's standing, the refused attempts, the cooldown, the state change and each device's user agent", async ({
     ctx,
   }) => {

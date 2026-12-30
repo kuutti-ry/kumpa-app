@@ -15,12 +15,13 @@ import { StaffList } from "./StaffList.tsx";
 const ADMIN = "3c9d0f5e-1a2b-4c3d-8e9f-0a1b2c3d4e5f";
 const MODERATOR = "7a2d2d5f-0b9f-4b1c-8d4b-1d9e2f3a4b5c";
 const STAFF = "/admin/staff";
-const member = (identityId: string, role: string) => ({
-  identityId,
+const member = (accountId: string, role: string, nickname: string | null = null) => ({
+  accountId,
   role,
-  grantedAt: "2026-09-25T10:00:00.000Z",
-  grantedBy: "maintainer",
-  lastSignInAt: null,
+  nickname,
+  self: false,
+  nameable: true,
+  record: null,
 });
 const both = () => json({ items: [member(ADMIN, "admin"), member(MODERATOR, "moderator")] });
 const adminOnly = () => json({ items: [member(ADMIN, "admin")] });

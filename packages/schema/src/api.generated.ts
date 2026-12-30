@@ -6811,7 +6811,7 @@ export interface paths {
         };
         /**
          * Who holds a role
-         * @description Every member of staff by identity id: the role, when and by whom it was granted, the last sign-in to the panel. Granting and revoking stay the maintainer's tool. Admins only.
+         * @description Every member of staff: the account id (null with no account now), the role, the nickname, and whether the reader may set it. For an admin also the record: the identity id, when and by whom the role was granted, the last sign-in to the panel. Granting and revoking stay the maintainer's tool.
          */
         get: {
             parameters: {
@@ -6853,6 +6853,87 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/staff/{id}/nickname": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set or clear a nickname of staff
+         * @description By account id. Everyone sets their own and that of anybody at their level or below: a moderator a moderator's, an admin everybody's. Null clears it. Written to audit_log without the words; what changes nothing writes nothing.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StaffNickname"];
+                };
+            };
+            responses: {
+                /** @description The nickname as kept. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StaffNickname"];
+                    };
+                };
+                /** @description Validation failed. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description unauthenticated, session_expired or session_revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description admin_forbidden: the role does not allow this. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No member of staff has that account. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -8382,6 +8463,7 @@ export interface components {
             queue: components["schemas"]["ExportedQueue"];
             stars: components["schemas"]["ExportedStars"];
             invitations: components["schemas"]["ExportedInvitations"];
+            staffNickname: string | null;
         };
         /** @enum {string|null} */
         Gender: "woman" | "man" | "non_binary" | null;
@@ -10177,13 +10259,24 @@ export interface components {
         };
         StaffMember: {
             /** Format: uuid */
-            identityId: string;
+            accountId: string | null;
             role: components["schemas"]["ModeratorRole"];
+            nickname: string | null;
+            self: boolean;
+            nameable: boolean;
+            record: components["schemas"]["StaffRecord"];
+        };
+        StaffRecord: {
+            /** Format: uuid */
+            identityId: string;
             /** Format: date-time */
             grantedAt: string;
             grantedBy: string;
             /** Format: date-time */
             lastSignInAt: string | null;
+        } | null;
+        StaffNickname: {
+            nickname: string | null;
         };
         MatchingSwitchState: {
             open: boolean;

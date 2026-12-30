@@ -186,7 +186,7 @@ describe("a budget per member of staff (ADR-026 §1-3)", () => {
       admin.sessionId,
       LONG_AGO,
     ]);
-    const refused = await get("/admin/staff", admin);
+    const refused = await get("/admin/audit", admin);
     expect(refused.status).toBe(429);
     expect(await errorCode(refused)).toBe("rate_limited");
     expect(await lastUsed(ctx, "admin_session", admin.sessionId)).toBe(LONG_AGO);

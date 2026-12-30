@@ -4,7 +4,7 @@
 // A person's page in the panel (#306).
 export { accountAdminRoutes } from "./account-routes.ts";
 export { auditBoundary, pruneAuditLog, recordAudit } from "./audit.ts";
-// The audit log's reader and the staff list (#309, #310), admins only.
+// The audit log's reader (#309), admins only.
 export { auditAdminRoutes } from "./audit-routes.ts";
 // The automatic shadow bans (#105, ADR-033): the check after a conversation's
 // first message, which app.ts hands the chat's routes; and #86's velocity
@@ -45,4 +45,6 @@ export {
   endSuspensions,
   listSanctionsOfAccount,
 } from "./sanctions.ts";
+// The staff list and its nicknames (#310, #929): the routes, and the halves erasure and the export call.
+export { eraseStaffNicknameOf, staffNicknameOf } from "./staff.ts";
 export { staffAdminRoutes } from "./staff-routes.ts";
