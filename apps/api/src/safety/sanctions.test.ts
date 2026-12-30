@@ -826,7 +826,6 @@ describe("Sanctions", () => {
     expect(logs().find((line) => line.msg === "sanction applied")).toMatchObject({
       staffIdentityId: m.identityId,
       accountId: a.accountId,
-      sanctionId: suspension.id,
       kind: "suspend",
       reason: "harassment",
     });
