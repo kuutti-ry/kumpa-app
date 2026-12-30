@@ -1,33 +1,33 @@
 {
   "package": "@img/sharp-libvips-linux-arm64",
-  "version": "1.3.4",
-  "build": "https://github.com/lovell/sharp-libvips/tree/v1.3.4",
+  "version": "1.3.5",
+  "build": "https://github.com/lovell/sharp-libvips/tree/v1.3.5",
   "versions": {
-    "aom": "3.15.1",
-    "archive": "3.8.9",
+    "aom": "3.15.3",
+    "archive": "3.8.11",
     "cairo": "1.18.6",
     "cgif": "0.5.4",
     "exif": "0.6.26",
-    "expat": "2.8.5",
-    "ffi": "3.8.0",
-    "fontconfig": "2.18.3",
-    "freetype": "2.14.3",
-    "fribidi": "1.0.17",
-    "glib": "2.90.0",
-    "harfbuzz": "14.5.0",
-    "heif": "1.23.5",
+    "expat": "2.11.0",
+    "ffi": "3.8.2",
+    "fontconfig": "2.18.4",
+    "freetype": "2.15.0",
+    "fribidi": "1.0.18",
+    "glib": "2.91.0",
+    "harfbuzz": "15.2.0",
+    "heif": "1.23.7",
     "highway": "1.4.0",
     "imagequant": "2.4.1",
-    "lcms": "2.19.1",
+    "lcms": "2.20",
     "mozjpeg": "0826579",
     "pango": "1.58.2",
     "pixman": "0.46.4",
-    "png": "1.6.58",
+    "png": "1.6.59",
     "proxy-libintl": "0.5",
-    "rsvg": "2.63.2",
+    "rsvg": "2.63.4",
     "tiff": "4.7.2",
     "uhdr": "2.0.2",
-    "vips": "8.18.7",
+    "vips": "8.18.8",
     "webp": "1.6.0",
     "xml2": "2.15.4",
     "zlib-ng": "2.3.3"
@@ -38,10 +38,10 @@
   "libraries": [
     {
       "name": "libvips",
-      "version": "8.18.7",
+      "version": "8.18.8",
       "license": "LGPL-2.1-or-later, used under LGPL-3.0",
       "source": [
-        "https://github.com/libvips/libvips/releases/download/v8.18.7/vips-8.18.7.tar.xz",
+        "https://github.com/libvips/libvips/releases/download/v8.18.8/vips-8.18.8.tar.xz",
         "https://gist.githubusercontent.com/lovell/313a6901e9db1bf285f2a1f1180499e4/raw/3988223c7dfa4d22745d9392034b0117abef1446/libvips-cpp-soversion.patch"
       ],
       "licences": [
@@ -55,19 +55,19 @@
     },
     {
       "name": "aom",
-      "version": "3.15.1",
+      "version": "3.15.3",
       "license": "BSD-2-Clause, with the Alliance for Open Media Patent License 1.0",
-      "source": ["https://storage.googleapis.com/aom-releases/libaom-3.15.1.tar.gz"],
+      "source": ["https://storage.googleapis.com/aom-releases/libaom-3.15.3.tar.gz"],
       "licences": [
         {
           "file": null,
-          "from": "https://aomedia.googlesource.com/aom/+/44d0a57786f432d933ff64b653347c66f4d0fa1d/LICENSE",
+          "from": "https://aomedia.googlesource.com/aom/+/b141d9c45db236335351c8a4b2a14b3ade27c937/LICENSE",
           "copyright": ["Copyright (c) 2016, Alliance for Open Media. All rights reserved."],
           "text": "a047c72689f7"
         },
         {
           "file": null,
-          "from": "https://aomedia.googlesource.com/aom/+/44d0a57786f432d933ff64b653347c66f4d0fa1d/PATENTS",
+          "from": "https://aomedia.googlesource.com/aom/+/b141d9c45db236335351c8a4b2a14b3ade27c937/PATENTS",
           "copyright": [],
           "text": "56d6c0b2f8d4"
         }
@@ -109,15 +109,15 @@
     },
     {
       "name": "expat",
-      "version": "2.8.5",
+      "version": "2.11.0",
       "license": "MIT",
       "source": [
-        "https://github.com/libexpat/libexpat/releases/download/R_2_8_5/expat-2.8.5.tar.xz"
+        "https://github.com/libexpat/libexpat/releases/download/R_2_11_0/expat-2.11.0.tar.xz"
       ],
       "licences": [
         {
           "file": null,
-          "from": "https://raw.githubusercontent.com/libexpat/libexpat/4b3f0b06f39fb5529cead381694f8929901bc273/expat/COPYING",
+          "from": "https://raw.githubusercontent.com/libexpat/libexpat/bbdb35e85b68284cb20ad8876c56e9b80175babb/expat/COPYING",
           "copyright": [
             "Copyright (c) 1998-2000 Thai Open Source Software Center Ltd and Clark Cooper",
             "Copyright (c) 2001-2025 Expat maintainers"
@@ -128,15 +128,15 @@
     },
     {
       "name": "fontconfig",
-      "version": "2.18.3",
+      "version": "2.18.4",
       "license": "HPND-style (fontconfig's own)",
       "source": [
-        "https://gitlab.freedesktop.org/fontconfig/fontconfig/-/archive/2.18.3/fontconfig-2.18.3.tar.gz"
+        "https://gitlab.freedesktop.org/fontconfig/fontconfig/-/archive/2.18.4/fontconfig-2.18.4.tar.gz"
       ],
       "licences": [
         {
           "file": null,
-          "from": "https://gitlab.freedesktop.org/fontconfig/fontconfig/-/raw/0f236723a3c26bd9745e32ba2b3ee21e5f809295/COPYING",
+          "from": "https://gitlab.freedesktop.org/fontconfig/fontconfig/-/raw/fbe1d59967aabb7b05e785c7a86704a1ece8fa6f/COPYING",
           "copyright": [],
           "text": "3c37113ba92b"
         }
@@ -144,19 +144,19 @@
     },
     {
       "name": "freetype",
-      "version": "2.14.3",
+      "version": "2.15.0",
       "license": "FTL OR GPL-2.0-or-later, used under the FTL",
-      "source": ["https://github.com/freetype/freetype/archive/VER-2-14-3.tar.gz"],
+      "source": ["https://github.com/freetype/freetype/archive/VER-2-15-0.tar.gz"],
       "licences": [
         {
           "file": null,
-          "from": "https://raw.githubusercontent.com/freetype/freetype/0a0221a1347e2f1e07c395263540026e9a0aa7c7/LICENSE.TXT",
+          "from": "https://raw.githubusercontent.com/freetype/freetype/37515cf56ba3349656049edbed89ffc6f6466f2d/LICENSE.TXT",
           "copyright": [],
           "text": "ac8c090233f5"
         },
         {
           "file": null,
-          "from": "https://raw.githubusercontent.com/freetype/freetype/0a0221a1347e2f1e07c395263540026e9a0aa7c7/docs/FTL.TXT",
+          "from": "https://raw.githubusercontent.com/freetype/freetype/37515cf56ba3349656049edbed89ffc6f6466f2d/docs/FTL.TXT",
           "copyright": [
             "Portions of this software are copyright © 2026 The FreeType Project (https://freetype.org). All rights reserved."
           ],
@@ -166,10 +166,10 @@
     },
     {
       "name": "fribidi",
-      "version": "1.0.17",
+      "version": "1.0.18",
       "license": "LGPL-2.1-or-later, used under LGPL-3.0",
       "source": [
-        "https://github.com/fribidi/fribidi/releases/download/v1.0.17/fribidi-1.0.17.tar.xz"
+        "https://github.com/fribidi/fribidi/releases/download/v1.0.18/fribidi-1.0.18.tar.xz"
       ],
       "licences": [
         {
@@ -182,10 +182,10 @@
     },
     {
       "name": "glib",
-      "version": "2.90.0",
+      "version": "2.91.0",
       "license": "LGPL-2.1-or-later, used under LGPL-3.0",
       "source": [
-        "https://download.gnome.org/sources/glib/2.90/glib-2.90.0.tar.xz",
+        "https://download.gnome.org/sources/glib/2.91/glib-2.91.0.tar.xz",
         "https://gist.github.com/kleisauke/284d685efa00908da99ea6afbaaf39ae/raw/bdad5489a61c217850631571caf57f5db6ea8b2c/glib-without-gregex.patch"
       ],
       "licences": [
@@ -199,13 +199,13 @@
     },
     {
       "name": "harfbuzz",
-      "version": "14.5.0",
+      "version": "15.2.0",
       "license": "MIT (Old MIT)",
-      "source": ["https://github.com/harfbuzz/harfbuzz/archive/14.5.0.tar.gz"],
+      "source": ["https://github.com/harfbuzz/harfbuzz/archive/15.2.0.tar.gz"],
       "licences": [
         {
           "file": null,
-          "from": "https://raw.githubusercontent.com/harfbuzz/harfbuzz/863d3f7787c6df18d20e4535c5906bf3eb803bd5/COPYING",
+          "from": "https://raw.githubusercontent.com/harfbuzz/harfbuzz/ed51d202cfd0c29372d3ee056eb0dc715688a410/COPYING",
           "copyright": [],
           "text": "d7bfa2d31a11"
         }
@@ -227,15 +227,13 @@
     },
     {
       "name": "lcms2",
-      "version": "2.19.1",
+      "version": "2.20",
       "license": "MIT",
-      "source": [
-        "https://github.com/mm2/Little-CMS/releases/download/lcms2.19.1/lcms2-2.19.1.tar.gz"
-      ],
+      "source": ["https://github.com/mm2/Little-CMS/releases/download/lcms2.20/lcms2-2.20.tar.gz"],
       "licences": [
         {
           "file": null,
-          "from": "https://raw.githubusercontent.com/mm2/Little-CMS/21c582a594fe5279f90c0b93437c398f93bf62b0/LICENSE",
+          "from": "https://raw.githubusercontent.com/mm2/Little-CMS/7717fce0d85447ef3b2df0cca2e99207c15eeecd/LICENSE",
           "copyright": ["Copyright (c) 2023 Marti Maria Saguer"],
           "text": "bccaa8b6c09f"
         }
@@ -243,15 +241,15 @@
     },
     {
       "name": "libarchive",
-      "version": "3.8.9",
+      "version": "3.8.11",
       "license": "BSD-2-Clause",
       "source": [
-        "https://github.com/libarchive/libarchive/releases/download/v3.8.9/libarchive-3.8.9.tar.xz"
+        "https://github.com/libarchive/libarchive/releases/download/v3.8.11/libarchive-3.8.11.tar.xz"
       ],
       "licences": [
         {
           "file": null,
-          "from": "https://raw.githubusercontent.com/libarchive/libarchive/27cbc7827172698143e440801fc0ba39ccb4f1f5/COPYING",
+          "from": "https://raw.githubusercontent.com/libarchive/libarchive/03036ffa409a2aa1c5bbad35be2202641a040fda/COPYING",
           "copyright": [],
           "text": "d039526f4840"
         }
@@ -275,13 +273,13 @@
     },
     {
       "name": "libffi",
-      "version": "3.8.0",
+      "version": "3.8.2",
       "license": "MIT",
-      "source": ["https://github.com/libffi/libffi/releases/download/v3.8.0/libffi-3.8.0.tar.gz"],
+      "source": ["https://github.com/libffi/libffi/releases/download/v3.8.2/libffi-3.8.2.tar.gz"],
       "licences": [
         {
           "file": null,
-          "from": "https://raw.githubusercontent.com/libffi/libffi/12ffd1f9dc56fcea79d2f742f424301ae668d663/LICENSE",
+          "from": "https://raw.githubusercontent.com/libffi/libffi/ddd2fe13ee32da9b41fbcc68e03bf2854b25d1c5/LICENSE",
           "copyright": [],
           "text": "4c9937eab06b"
         }
@@ -289,10 +287,10 @@
     },
     {
       "name": "libheif",
-      "version": "1.23.5",
+      "version": "1.23.7",
       "license": "LGPL-3.0-or-later, used under LGPL-3.0",
       "source": [
-        "https://github.com/strukturag/libheif/releases/download/v1.23.5/libheif-1.23.5.tar.gz"
+        "https://github.com/strukturag/libheif/releases/download/v1.23.7/libheif-1.23.7.tar.gz"
       ],
       "licences": [
         {
@@ -311,7 +309,7 @@
       "licences": [
         {
           "file": null,
-          "from": "https://raw.githubusercontent.com/lovell/libimagequant/ce5fdeb1ccd9db288950faa21fd09c42c0a59bbb/COPYRIGHT",
+          "from": "https://raw.githubusercontent.com/lovell/libimagequant/9c6eca0f62c9fe63650c1f15e527bc94b280f4d2/COPYRIGHT",
           "copyright": [
             "© 1997-2002 by Greg Roelofs; based on an idea by Stefan Schneider.",
             "© 2009-2014 by Kornel Lesiński.",
@@ -323,13 +321,13 @@
     },
     {
       "name": "libnsgif (in libvips)",
-      "version": "8.18.7",
+      "version": "8.18.8",
       "license": "MIT",
-      "source": ["https://github.com/libvips/libvips/releases/download/v8.18.7/vips-8.18.7.tar.xz"],
+      "source": ["https://github.com/libvips/libvips/releases/download/v8.18.8/vips-8.18.8.tar.xz"],
       "licences": [
         {
           "file": null,
-          "from": "https://raw.githubusercontent.com/libvips/libvips/24ad4d042940e6bf99a68871ba886ca8847c9c82/libvips/foreign/libnsgif/COPYING",
+          "from": "https://raw.githubusercontent.com/libvips/libvips/e6a50357a4267357b948f8fd48bc6ec19a29ef0f/libvips/foreign/libnsgif/COPYING",
           "copyright": [
             "Copyright (C) 2004 Richard Wilson",
             "Copyright (C) 2008 Sean Fox",
@@ -341,13 +339,13 @@
     },
     {
       "name": "libpng",
-      "version": "1.6.58",
+      "version": "1.6.59",
       "license": "libpng-2.0",
-      "source": ["https://github.com/pnggroup/libpng/archive/v1.6.58.tar.gz"],
+      "source": ["https://github.com/pnggroup/libpng/archive/v1.6.59.tar.gz"],
       "licences": [
         {
           "file": null,
-          "from": "https://raw.githubusercontent.com/pnggroup/libpng/3061454d980de7d53608f594194cfac722721d2a/LICENSE",
+          "from": "https://raw.githubusercontent.com/pnggroup/libpng/cd952f49f95bb27154ae77dbb103032d95f6e580/LICENSE",
           "copyright": [],
           "text": "ac40cb5cc48e"
         }
@@ -355,12 +353,9 @@
     },
     {
       "name": "librsvg",
-      "version": "2.63.2",
+      "version": "2.63.4",
       "license": "LGPL-2.1-or-later, used under LGPL-3.0",
-      "source": [
-        "https://download.gnome.org/sources/librsvg/2.63/librsvg-2.63.2.tar.xz",
-        "https://github.com/GNOME/librsvg/commit/9106011db93d701728ac2c9da50c9ab2c1bb5dc6.patch"
-      ],
+      "source": ["https://download.gnome.org/sources/librsvg/2.63/librsvg-2.63.4.tar.xz"],
       "licences": [
         {
           "file": null,
@@ -390,7 +385,7 @@
       "license": "MIT AND Apache-2.0, with BSD-3-Clause (modp_b64) and Adobe's gain map notice",
       "source": [
         "https://github.com/google/libultrahdr/archive/v2.0.2.tar.gz",
-        "https://patch-diff.githubusercontent.com/raw/google/libultrahdr/pull/383.patch"
+        "https://github.com/google/libultrahdr/commit/7ffee24f286b40109f73fb32c17d9d8775d6c90b.patch"
       ],
       "licences": [
         {
@@ -524,19 +519,19 @@
     },
     {
       "name": "Rust's standard library (in librsvg)",
-      "version": "1.101.0-nightly 2026-09-26",
+      "version": "1.102.0-nightly 2026-11-27",
       "license": "MIT OR Apache-2.0, used under MIT",
-      "source": ["https://github.com/rust-lang/rust/tree/75a75c3e0a67d3fa3d03982775f5bb0356e7b510"],
+      "source": ["https://github.com/rust-lang/rust/tree/c82ce15637153c025d29abbaff6035a177361788"],
       "licences": [
         {
           "file": null,
-          "from": "https://raw.githubusercontent.com/rust-lang/rust/75a75c3e0a67d3fa3d03982775f5bb0356e7b510/COPYRIGHT",
+          "from": "https://raw.githubusercontent.com/rust-lang/rust/c82ce15637153c025d29abbaff6035a177361788/COPYRIGHT",
           "copyright": [],
           "text": "d5076bfb956c"
         },
         {
           "file": null,
-          "from": "https://raw.githubusercontent.com/rust-lang/rust/75a75c3e0a67d3fa3d03982775f5bb0356e7b510/LICENSE-MIT",
+          "from": "https://raw.githubusercontent.com/rust-lang/rust/c82ce15637153c025d29abbaff6035a177361788/LICENSE-MIT",
           "copyright": ["Copyright (c) The Rust Project Contributors"],
           "text": "bccaa8b6c09f"
         }
@@ -746,13 +741,13 @@
     },
     {
       "name": "crc32fast (Rust crate in librsvg)",
-      "version": "1.5.2",
+      "version": "1.5.3",
       "license": "MIT OR Apache-2.0, used under MIT",
-      "source": ["https://static.crates.io/crates/crc32fast/crc32fast-1.5.2.crate"],
+      "source": ["https://static.crates.io/crates/crc32fast/crc32fast-1.5.3.crate"],
       "licences": [
         {
           "file": null,
-          "from": "https://static.crates.io/crates/crc32fast/crc32fast-1.5.2.crate (LICENSE-MIT)",
+          "from": "https://static.crates.io/crates/crc32fast/crc32fast-1.5.3.crate (LICENSE-MIT)",
           "copyright": ["Copyright (c) 2018 Sam Rijs, Alex Crichton and contributors"],
           "text": "bccaa8b6c09f"
         }
@@ -886,13 +881,13 @@
     },
     {
       "name": "either (Rust crate in librsvg)",
-      "version": "1.18.0",
+      "version": "1.19.0",
       "license": "MIT OR Apache-2.0, used under MIT",
-      "source": ["https://static.crates.io/crates/either/either-1.18.0.crate"],
+      "source": ["https://static.crates.io/crates/either/either-1.19.0.crate"],
       "licences": [
         {
           "file": null,
-          "from": "https://static.crates.io/crates/either/either-1.18.0.crate (LICENSE-MIT)",
+          "from": "https://static.crates.io/crates/either/either-1.19.0.crate (LICENSE-MIT)",
           "copyright": ["Copyright (c) 2015"],
           "text": "bccaa8b6c09f"
         }
@@ -900,25 +895,25 @@
     },
     {
       "name": "encoding_rs (Rust crate in librsvg)",
-      "version": "0.8.41",
+      "version": "0.8.42",
       "license": "(Apache-2.0 OR MIT) AND BSD-3-Clause, used under MIT AND BSD-3-Clause",
-      "source": ["https://static.crates.io/crates/encoding_rs/encoding_rs-0.8.41.crate"],
+      "source": ["https://static.crates.io/crates/encoding_rs/encoding_rs-0.8.42.crate"],
       "licences": [
         {
           "file": null,
-          "from": "https://static.crates.io/crates/encoding_rs/encoding_rs-0.8.41.crate (LICENSE-MIT)",
+          "from": "https://static.crates.io/crates/encoding_rs/encoding_rs-0.8.42.crate (LICENSE-MIT)",
           "copyright": ["Copyright Mozilla Foundation"],
           "text": "bccaa8b6c09f"
         },
         {
           "file": null,
-          "from": "https://static.crates.io/crates/encoding_rs/encoding_rs-0.8.41.crate (LICENSE-WHATWG)",
+          "from": "https://static.crates.io/crates/encoding_rs/encoding_rs-0.8.42.crate (LICENSE-WHATWG)",
           "copyright": ["Copyright © WHATWG (Apple, Google, Mozilla, Microsoft)."],
           "text": "e05432760c72"
         },
         {
           "file": null,
-          "from": "https://static.crates.io/crates/encoding_rs/encoding_rs-0.8.41.crate (COPYRIGHT)",
+          "from": "https://static.crates.io/crates/encoding_rs/encoding_rs-0.8.42.crate (COPYRIGHT)",
           "copyright": [],
           "text": "0ae4d0f996cc"
         }
@@ -1066,19 +1061,19 @@
     },
     {
       "name": "gio (Rust crate in librsvg)",
-      "version": "0.22.9",
+      "version": "0.22.10",
       "license": "MIT",
-      "source": ["https://static.crates.io/crates/gio/gio-0.22.9.crate"],
+      "source": ["https://static.crates.io/crates/gio/gio-0.22.10.crate"],
       "licences": [
         {
           "file": null,
-          "from": "https://static.crates.io/crates/gio/gio-0.22.9.crate (LICENSE)",
+          "from": "https://static.crates.io/crates/gio/gio-0.22.10.crate (LICENSE)",
           "copyright": [],
           "text": "bccaa8b6c09f"
         },
         {
           "file": null,
-          "from": "https://static.crates.io/crates/gio/gio-0.22.9.crate (COPYRIGHT)",
+          "from": "https://static.crates.io/crates/gio/gio-0.22.10.crate (COPYRIGHT)",
           "copyright": [],
           "text": "dfd124023ede"
         }
@@ -1100,19 +1095,19 @@
     },
     {
       "name": "glib (Rust crate in librsvg)",
-      "version": "0.22.9",
+      "version": "0.22.10",
       "license": "MIT",
-      "source": ["https://static.crates.io/crates/glib/glib-0.22.9.crate"],
+      "source": ["https://static.crates.io/crates/glib/glib-0.22.10.crate"],
       "licences": [
         {
           "file": null,
-          "from": "https://static.crates.io/crates/glib/glib-0.22.9.crate (LICENSE)",
+          "from": "https://static.crates.io/crates/glib/glib-0.22.10.crate (LICENSE)",
           "copyright": [],
           "text": "bccaa8b6c09f"
         },
         {
           "file": null,
-          "from": "https://static.crates.io/crates/glib/glib-0.22.9.crate (COPYRIGHT)",
+          "from": "https://static.crates.io/crates/glib/glib-0.22.10.crate (COPYRIGHT)",
           "copyright": [],
           "text": "dfd124023ede"
         }
@@ -1148,13 +1143,13 @@
     },
     {
       "name": "icu_collections (Rust crate in librsvg)",
-      "version": "2.3.0",
+      "version": "2.4.0",
       "license": "Unicode-3.0",
-      "source": ["https://static.crates.io/crates/icu_collections/icu_collections-2.3.0.crate"],
+      "source": ["https://static.crates.io/crates/icu_collections/icu_collections-2.4.0.crate"],
       "licences": [
         {
           "file": null,
-          "from": "https://static.crates.io/crates/icu_collections/icu_collections-2.3.0.crate (LICENSE)",
+          "from": "https://static.crates.io/crates/icu_collections/icu_collections-2.4.0.crate (LICENSE)",
           "copyright": [],
           "text": "26d1955ebe8c"
         }
@@ -1162,13 +1157,13 @@
     },
     {
       "name": "icu_locale_core (Rust crate in librsvg)",
-      "version": "2.3.0",
+      "version": "2.4.0",
       "license": "Unicode-3.0",
-      "source": ["https://static.crates.io/crates/icu_locale_core/icu_locale_core-2.3.0.crate"],
+      "source": ["https://static.crates.io/crates/icu_locale_core/icu_locale_core-2.4.0.crate"],
       "licences": [
         {
           "file": null,
-          "from": "https://static.crates.io/crates/icu_locale_core/icu_locale_core-2.3.0.crate (LICENSE)",
+          "from": "https://static.crates.io/crates/icu_locale_core/icu_locale_core-2.4.0.crate (LICENSE)",
           "copyright": [],
           "text": "26d1955ebe8c"
         }
@@ -1176,13 +1171,13 @@
     },
     {
       "name": "icu_normalizer (Rust crate in librsvg)",
-      "version": "2.3.0",
+      "version": "2.4.0",
       "license": "Unicode-3.0",
-      "source": ["https://static.crates.io/crates/icu_normalizer/icu_normalizer-2.3.0.crate"],
+      "source": ["https://static.crates.io/crates/icu_normalizer/icu_normalizer-2.4.0.crate"],
       "licences": [
         {
           "file": null,
-          "from": "https://static.crates.io/crates/icu_normalizer/icu_normalizer-2.3.0.crate (LICENSE)",
+          "from": "https://static.crates.io/crates/icu_normalizer/icu_normalizer-2.4.0.crate (LICENSE)",
           "copyright": [],
           "text": "26d1955ebe8c"
         }
@@ -1190,15 +1185,15 @@
     },
     {
       "name": "icu_normalizer_data (Rust crate in librsvg)",
-      "version": "2.3.0",
+      "version": "2.4.0",
       "license": "Unicode-3.0",
       "source": [
-        "https://static.crates.io/crates/icu_normalizer_data/icu_normalizer_data-2.3.0.crate"
+        "https://static.crates.io/crates/icu_normalizer_data/icu_normalizer_data-2.4.0.crate"
       ],
       "licences": [
         {
           "file": null,
-          "from": "https://static.crates.io/crates/icu_normalizer_data/icu_normalizer_data-2.3.0.crate (LICENSE)",
+          "from": "https://static.crates.io/crates/icu_normalizer_data/icu_normalizer_data-2.4.0.crate (LICENSE)",
           "copyright": [],
           "text": "26d1955ebe8c"
         }
@@ -1206,13 +1201,13 @@
     },
     {
       "name": "icu_properties (Rust crate in librsvg)",
-      "version": "2.3.0",
+      "version": "2.4.0",
       "license": "Unicode-3.0",
-      "source": ["https://static.crates.io/crates/icu_properties/icu_properties-2.3.0.crate"],
+      "source": ["https://static.crates.io/crates/icu_properties/icu_properties-2.4.0.crate"],
       "licences": [
         {
           "file": null,
-          "from": "https://static.crates.io/crates/icu_properties/icu_properties-2.3.0.crate (LICENSE)",
+          "from": "https://static.crates.io/crates/icu_properties/icu_properties-2.4.0.crate (LICENSE)",
           "copyright": [],
           "text": "26d1955ebe8c"
         }
@@ -1220,15 +1215,15 @@
     },
     {
       "name": "icu_properties_data (Rust crate in librsvg)",
-      "version": "2.3.0",
+      "version": "2.4.0",
       "license": "Unicode-3.0",
       "source": [
-        "https://static.crates.io/crates/icu_properties_data/icu_properties_data-2.3.0.crate"
+        "https://static.crates.io/crates/icu_properties_data/icu_properties_data-2.4.0.crate"
       ],
       "licences": [
         {
           "file": null,
-          "from": "https://static.crates.io/crates/icu_properties_data/icu_properties_data-2.3.0.crate (LICENSE)",
+          "from": "https://static.crates.io/crates/icu_properties_data/icu_properties_data-2.4.0.crate (LICENSE)",
           "copyright": [],
           "text": "26d1955ebe8c"
         }
@@ -1236,13 +1231,13 @@
     },
     {
       "name": "icu_provider (Rust crate in librsvg)",
-      "version": "2.3.1",
+      "version": "2.4.0",
       "license": "Unicode-3.0",
-      "source": ["https://static.crates.io/crates/icu_provider/icu_provider-2.3.1.crate"],
+      "source": ["https://static.crates.io/crates/icu_provider/icu_provider-2.4.0.crate"],
       "licences": [
         {
           "file": null,
-          "from": "https://static.crates.io/crates/icu_provider/icu_provider-2.3.1.crate (LICENSE)",
+          "from": "https://static.crates.io/crates/icu_provider/icu_provider-2.4.0.crate (LICENSE)",
           "copyright": [],
           "text": "26d1955ebe8c"
         }
@@ -1334,27 +1329,27 @@
     },
     {
       "name": "lazy_static (Rust crate in librsvg)",
-      "version": "1.5.0",
+      "version": "1.5.1",
       "license": "MIT OR Apache-2.0, used under MIT",
-      "source": ["https://static.crates.io/crates/lazy_static/lazy_static-1.5.0.crate"],
+      "source": ["https://static.crates.io/crates/lazy_static/lazy_static-1.5.1.crate"],
       "licences": [
         {
           "file": null,
-          "from": "https://static.crates.io/crates/lazy_static/lazy_static-1.5.0.crate (LICENSE-MIT)",
-          "copyright": ["Copyright (c) 2010 The Rust Project Developers"],
+          "from": "https://static.crates.io/crates/lazy_static/lazy_static-1.5.1.crate (LICENSE-MIT)",
+          "copyright": [],
           "text": "bccaa8b6c09f"
         }
       ]
     },
     {
       "name": "libc (Rust crate in librsvg)",
-      "version": "0.2.189",
+      "version": "0.2.191",
       "license": "MIT OR Apache-2.0, used under MIT",
-      "source": ["https://static.crates.io/crates/libc/libc-0.2.189.crate"],
+      "source": ["https://static.crates.io/crates/libc/libc-0.2.191.crate"],
       "licences": [
         {
           "file": null,
-          "from": "https://static.crates.io/crates/libc/libc-0.2.189.crate (LICENSE-MIT)",
+          "from": "https://static.crates.io/crates/libc/libc-0.2.191.crate (LICENSE-MIT)",
           "copyright": ["Copyright (c) The Rust Project Developers"],
           "text": "bccaa8b6c09f"
         }
@@ -2088,24 +2083,24 @@
     },
     {
       "name": "siphasher (Rust crate in librsvg)",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "license": "MIT OR Apache-2.0, used under MIT",
-      "source": ["https://static.crates.io/crates/siphasher/siphasher-1.0.3.crate"],
+      "source": ["https://static.crates.io/crates/siphasher/siphasher-1.0.4.crate"],
       "licences": [
         {
           "file": null,
-          "from": "https://static.crates.io/crates/siphasher/siphasher-1.0.3.crate (COPYING)",
+          "from": "https://static.crates.io/crates/siphasher/siphasher-1.0.4.crate (LICENSE-MIT)",
+          "copyright": [],
+          "text": "bccaa8b6c09f"
+        },
+        {
+          "file": null,
+          "from": "https://static.crates.io/crates/siphasher/siphasher-1.0.4.crate (COPYING)",
           "copyright": [
             "Copyright 2012-2016 The Rust Project Developers.",
             "Copyright 2016-2026 Frank Denis."
           ],
           "text": "e1c73bd29737"
-        },
-        {
-          "file": null,
-          "from": "https://static.crates.io/crates/siphasher/siphasher-1.0.3.crate (the MIT licence its COPYING names, which the crate does not carry)",
-          "copyright": [],
-          "text": "bccaa8b6c09f"
         }
       ]
     },
@@ -2125,13 +2120,13 @@
     },
     {
       "name": "smallvec (Rust crate in librsvg)",
-      "version": "1.16.1",
+      "version": "1.16.4",
       "license": "MIT OR Apache-2.0, used under MIT",
-      "source": ["https://static.crates.io/crates/smallvec/smallvec-1.16.1.crate"],
+      "source": ["https://static.crates.io/crates/smallvec/smallvec-1.16.4.crate"],
       "licences": [
         {
           "file": null,
-          "from": "https://static.crates.io/crates/smallvec/smallvec-1.16.1.crate (LICENSE-MIT)",
+          "from": "https://static.crates.io/crates/smallvec/smallvec-1.16.4.crate (LICENSE-MIT)",
           "copyright": ["Copyright (c) 2018 The Servo Project Developers"],
           "text": "bccaa8b6c09f"
         }
@@ -2197,13 +2192,13 @@
     },
     {
       "name": "tinystr (Rust crate in librsvg)",
-      "version": "0.8.4",
+      "version": "0.8.5",
       "license": "Unicode-3.0",
-      "source": ["https://static.crates.io/crates/tinystr/tinystr-0.8.4.crate"],
+      "source": ["https://static.crates.io/crates/tinystr/tinystr-0.8.5.crate"],
       "licences": [
         {
           "file": null,
-          "from": "https://static.crates.io/crates/tinystr/tinystr-0.8.4.crate (LICENSE)",
+          "from": "https://static.crates.io/crates/tinystr/tinystr-0.8.5.crate (LICENSE)",
           "copyright": [],
           "text": "26d1955ebe8c"
         }
@@ -2329,13 +2324,13 @@
     },
     {
       "name": "yoke (Rust crate in librsvg)",
-      "version": "0.8.3",
+      "version": "0.8.4",
       "license": "Unicode-3.0",
-      "source": ["https://static.crates.io/crates/yoke/yoke-0.8.3.crate"],
+      "source": ["https://static.crates.io/crates/yoke/yoke-0.8.4.crate"],
       "licences": [
         {
           "file": null,
-          "from": "https://static.crates.io/crates/yoke/yoke-0.8.3.crate (LICENSE)",
+          "from": "https://static.crates.io/crates/yoke/yoke-0.8.4.crate (LICENSE)",
           "copyright": [],
           "text": "26d1955ebe8c"
         }
@@ -2371,13 +2366,13 @@
     },
     {
       "name": "zerovec (Rust crate in librsvg)",
-      "version": "0.11.8",
+      "version": "0.11.9",
       "license": "Unicode-3.0",
-      "source": ["https://static.crates.io/crates/zerovec/zerovec-0.11.8.crate"],
+      "source": ["https://static.crates.io/crates/zerovec/zerovec-0.11.9.crate"],
       "licences": [
         {
           "file": null,
-          "from": "https://static.crates.io/crates/zerovec/zerovec-0.11.8.crate (LICENSE)",
+          "from": "https://static.crates.io/crates/zerovec/zerovec-0.11.9.crate (LICENSE)",
           "copyright": [],
           "text": "26d1955ebe8c"
         }

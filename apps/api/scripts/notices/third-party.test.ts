@@ -179,6 +179,16 @@ describe("the notices file", () => {
     ],
   };
 
+  // A copy is made by hand and not for every build, so a later build names the
+  // copy there is, never one of its own version (#947).
+  it("names the copy of the sources that exists, whichever libvips it is of", () => {
+    const later = render(notices, { ...PART, version: "1.3.5" });
+    expect(later).toContain("node_modules/@img/sharp-libvips-linux-arm64 1.3.5 holds libvips");
+    expect(later).toContain("sources of sharp-libvips\n1.3.4: every patch");
+    expect(later).toContain("releases/tag/sources-sharp-libvips-1.3.4,\n");
+    expect(later).not.toContain("sources-sharp-libvips-1.3.5");
+  });
+
   it("says what it is, lists each package with its lines and its texts' numbers, then libvips' part, then each text once", () => {
     const file = render(notices, PART);
     const rule = "=".repeat(80);
@@ -233,7 +243,7 @@ describe("the notices file", () => {
     expect(intro).toContain("https://github.com/lovell/sharp-libvips/tree/v1.3.4,\n");
     expect(intro).toContain("2.0 (text 7) under that licence");
     expect(intro).toContain(
-      "is also copied to\nhttps://github.com/kuutti-ry/kumpa-app/releases/tag/sources-sharp-libvips-1.3.4,\nin case",
+      "It is at\nhttps://github.com/kuutti-ry/kumpa-app/releases/tag/sources-sharp-libvips-1.3.4,\nand has those",
     );
     expect(
       file.slice(file.indexOf(`${rule}\nlibvips 8.18.7`), file.indexOf(`${rule}\nTHE POSTAL LIST`)),
@@ -296,7 +306,7 @@ describe("the notices file", () => {
   it("is the header, libvips' part, the postal list and its texts for no packages", () => {
     const file = render({ texts: {}, packages: [] }, { ...PART, libraries: [] });
     expect(file).toMatch(/then the texts, each once, as their files have them\.\n\n={80}\nLIBVIPS/);
-    expect(file).toMatch(/in case its own address moves or goes\.\n\n={80}\nTHE POSTAL LIST/);
+    expect(file).toMatch(/both builds are made from\.\n\n={80}\nTHE POSTAL LIST/);
     expect(file).toMatch(/Text 3\n\nMOZILLA\n$/);
   });
 });
