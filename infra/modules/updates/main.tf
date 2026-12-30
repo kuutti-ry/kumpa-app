@@ -95,7 +95,7 @@ resource "aws_cloudfront_origin_access_control" "updates" {
   signing_protocol                  = "sigv4"
 }
 
-# The files never change under their names: a year at the edge, as CI says at
+# The files never change under their names: a day at the edge, as CI says at
 # the upload, and compressed there, but for the code, which CI compressed.
 data "aws_cloudfront_cache_policy" "caching_optimized" {
   name = "Managed-CachingOptimized"

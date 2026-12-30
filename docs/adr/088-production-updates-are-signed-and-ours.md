@@ -46,7 +46,7 @@ What the update library does was read in its code, `expo-updates` 57.0.29, the v
    - It never shares the photos' distribution or its signed links (ADR-005), and it writes no access log.
    - An alarm mails when more than one request in twenty has failed with a server error for 15 minutes.
 
-4. **CI signs, in a job that runs nobody else's code.** The production deploy exports the update in one job, where the app's dependencies run and which can neither sign nor write the bucket. A second job installs nothing: it takes the result, held to the SHA-256 the first job answered with, builds the manifest and signs it with Node's own crypto (`packages/signed-updates`, no dependencies), and uploads it with the role that uploads the panel. The files go first and the manifests last, so no phone sees a manifest whose files are missing. `check-workflow-permissions.py` holds the key to that job and to §7's.
+4. **CI signs, in a job that runs nobody else's code.** The production deploy exports the update in one job, where the app's dependencies run and which can neither sign nor write the bucket. What goes into the bundle, the API's address among it, comes from the GitHub environment `prod`, which only the repository's admins can change, and nothing from Expo's account: whoever got into that could otherwise have us sign an app that talks to somebody else's server. A second job installs nothing: it takes the result into a folder of its own, away from the scripts it runs, held to the SHA-256 the first job answered with, builds the manifest and signs it with Node's own crypto (`packages/signed-updates`, no dependencies), and uploads it with the role that uploads the panel. The files go first and the manifests last, so no phone sees a manifest whose files are missing. `check-workflow-permissions.py` holds the key to that job and to §7's, and lets nothing beside it but this package and three of GitHub's own actions.
 
    Before signing, it refuses a manifest in which any file has no hash, one made for another address, and a path that leads out of the export. After the upload it asks for the update as a phone would, on both platforms, and checks the signature and every hash. A failure turns the deploy red.
 
@@ -54,15 +54,15 @@ What the update library does was read in its code, `expo-updates` 57.0.29, the v
 
 5. **The manifest carries the app's own configuration,** as Expo's does. The app reads its version and commit from it, and the project id that a push token needs. Without them pushes would stop at the first update.
 
-6. **Two things switch it on, and both are needed:** the root certificate in the repository, and the variable `UPDATES_URL` in EAS's environment `production`. `app.config.ts` then sets the address, the root, the channel's name and, through a small config plugin, the chain setting, which has no field in `app.json`.
+6. **Two things switch it on, and both are needed:** the root certificate in the repository, and the variable `UPDATES_URL`, in EAS's environment `production` for the store's build and in GitHub's `prod` for its updates. `app.config.ts` then sets the address, the root, the channel's name and, through a small config plugin, the chain setting, which has no field in `app.json`.
 
    - Until the root is committed everything stays as it was, builds and deploys alike, so this holds back no release.
-   - From then on a build with the profile `production` and without that exact address stops with an error. It must not quietly fall back to Expo's unsigned one.
-   - The build and the export read the same variable, so they get the same runtime version.
+   - A build with the profile `production` that has one without the other, or another address, stops with an error. It must not quietly fall back to Expo's unsigned one, from an older commit either.
+   - The two variables have one value, so the build and the export get the same runtime version. Signing refuses an export made for another address.
    - Only production's fingerprint moves, and it moves again with another root. Staging's and development's builds stay reachable. `plugins/withSignerCertificate.test.js` holds all of this.
    - The channel's name is sent as `expo-channel-name: production`. The app reads it to know that it is the store's build.
 
-7. **A rollback publishes an earlier update again,** under a new id and time, signed the same way. Phones only move to a newer time, so putting the old file back does nothing. `updates-rollback.yml` is given the name of the update to return to and waits for `prod`'s reviewer. It checks the old update's own signature before it signs again. Like every update, it reaches only the native builds it was made for.
+7. **A rollback publishes an earlier update again,** under a new id and time, signed the same way. Phones only move to a newer time, so putting the old file back does nothing. `updates-rollback.yml` is given the name of the update to return to and waits for `prod`'s reviewer. Before it signs again it checks the old update's own signature, and that the name signed in it is the one asked for, on both platforms: whoever can write to the bucket could otherwise put an old, vulnerable update in the place of a good one and have us give it a new time. An update whose signer has since expired is refused too, and its commit is deployed again instead. Like every update, it reaches only the native builds it was made for.
 
 8. **Expo's channel `production` is retired** with the first build that carries the root. The deploy stops publishing there. The builds before it still listen to it, unsigned, and only the team and the stores' testers have them; they are expired in both stores once the new ones are out.
 
@@ -104,7 +104,7 @@ Not tried, for want of a store build, a phone or the reviewers' password: an upd
 - An upgrade of `expo-updates` can change the protocol, so each Expo upgrade repeats the trial (`packages/signed-updates/README.md`).
 - Saiga stays out: it is embedded by the native build and no export carries it (ADR-052). The two free typefaces ride the update, as their licences allow.
 
-Left out on purpose: an update that sends phones back to the JavaScript they were built with (the earlier update of §7 does the same job), a rate rule on this distribution (the files are public and small, and the billing alarm sees a flood), and a nightly look at the signer's date (every deploy looks, and 60 days without a deploy is unlikely; if it happens, a rollback of the running update after a renewal costs nothing).
+Left out on purpose: an update that sends phones back to the JavaScript they were built with (the earlier update of §7 does the same job), a rate rule on this distribution (the files are public and small, and the billing alarm sees a flood), and a nightly look at the signer's date (every deploy looks, and 60 days without a deploy is unlikely; if it happens, a new signer and a deploy of the same commit put it right).
 
 ## Open, the maintainer's
 
@@ -126,4 +126,4 @@ Left out on purpose: an update that sends phones back to the JavaScript they wer
 ## History
 
 - 2026-12-29: #906 opened with the costs and a proposed design. A reading of the library's code added the root and the signer. Drafted the same day, and the maintainer released ADR-004 §4's hold on the store release.
-- 2026-12-30: built, on the maintainer's word in chat ("just do 906"). What the building changed from the draft: the root certificate in the repository is the switch (§6), the signer's certificate travels with its key and is not in the repository (§2), the 60 days turn a deploy red after the update is out and stop none (§4), and the distribution may not read `history/` (§3). The trial above, the same day, took the phones' own caches out of the path (§3).
+- 2026-12-30: built, on the maintainer's word in chat ("just do 906"). What the building changed from the draft: the root certificate in the repository is the switch (§6), the signer's certificate travels with its key and is not in the repository (§2), the 60 days turn a deploy red after the update is out and stop none (§4), and the distribution may not read `history/` (§3). The trial above, the same day, took the phones' own caches out of the path (§3). A security review of the finished change took Expo's account out of the export, gave the artifact a folder of its own (§4), made a build with half of the switch stop (§6) and held a rollback to the name it was asked for (§7).

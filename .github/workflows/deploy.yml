@@ -234,16 +234,24 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/pnpm
 
-      # In EAS's environment production, as the store's build is made: its
-      # EXPO_PUBLIC_* are in the bundle, and its UPDATES_URL gives the export
-      # the build's own runtime version (ADR-088 §6).
+      # What goes into the bundle comes from this environment, which only the
+      # repository's admins can change, and nothing from Expo's account: whoever
+      # held that could otherwise have us sign another API's address (ADR-088
+      # §4). Each is the same as in EAS's environment production, which the
+      # store's build is made with (infra/README.md, App updates).
       - name: Export the JavaScript for both phones
         working-directory: apps/mobile
         env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          UPDATES_URL: ${{ vars.UPDATES_URL }}
+          EXPO_PUBLIC_API_URL: ${{ vars.API_URL }}
+          EXPO_PUBLIC_REVIEW_API_URL: ${{ vars.REVIEW_API_URL }}
+          EXPO_PUBLIC_SENTRY_DSN: ${{ vars.APP_SENTRY_DSN }}
         run: |
-          pnpm exec eas env:exec production \
-            "env -u EXPO_TOKEN scripts/export-update.sh '$RUNNER_TEMP/export'" --non-interactive
+          : "${UPDATES_URL:?UPDATES_URL must be set in the GitHub environment}"
+          : "${EXPO_PUBLIC_API_URL:?API_URL must be set in the GitHub environment}"
+          : "${EXPO_PUBLIC_REVIEW_API_URL:?REVIEW_API_URL must be set in the GitHub environment}"
+          : "${EXPO_PUBLIC_SENTRY_DSN:?APP_SENTRY_DSN must be set in the GitHub environment}"
+          scripts/export-update.sh "$RUNNER_TEMP/export"
 
       # As for an EAS Update above: skipped, not failed, without the token.
       - name: Upload the update's source maps to Sentry
@@ -320,18 +328,21 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: app-export
+          # Never over the checkout: whatever else the artifact holds would then
+          # run beside the key and the AWS role.
+          path: ${{ runner.temp }}/app-export
       - name: Open it, if it is the file the export job made
         env:
           SHA256: ${{ needs.export.outputs.sha256 }}
         run: |
-          echo "$SHA256  app-export.tgz" | sha256sum --check --strict
-          mkdir export
-          tar -xzf app-export.tgz -C export
+          echo "$SHA256  $RUNNER_TEMP/app-export/app-export.tgz" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/export"
+          tar -xzf "$RUNNER_TEMP/app-export/app-export.tgz" -C "$RUNNER_TEMP/export"
       - name: Sign it
         env:
           UPDATES_SIGNER: ${{ secrets.UPDATES_SIGNER }}
         run: |
-          node packages/signed-updates/src/main.ts sign --from export --out signed \
+          node packages/signed-updates/src/main.ts sign --from "$RUNNER_TEMP/export" --out signed \
             --address "$UPDATES_URL" --root apps/mobile/updates-root.crt | tee signed.txt
       - run: .github/scripts/aws-oidc.sh
       - name: Put it in the bucket, the manifests last

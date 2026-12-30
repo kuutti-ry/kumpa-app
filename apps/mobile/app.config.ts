@@ -58,16 +58,24 @@ const UPDATES_ROOT = "./updates-root.crt";
  * Production's updates are signed and ours; staging's and development's are
  * Expo's, as app.json has them. Two things switch the settings on, both
  * needed: the root in the repository, and UPDATES_URL, which only EAS's
- * environment `production` has, and which its builds and the export of their
- * update both read, so the two have one runtime version. A build of the
- * profile `production` that the variable did not reach stops here: it would
- * be a store build that takes anybody's unsigned update from Expo.
+ * environment `production` has, for the build, and GitHub's `prod`, for the
+ * export of its update, with one value, so the two have one runtime version. A
+ * build of the profile `production` that has one without the other stops here:
+ * it would be a store build that takes anybody's unsigned update from Expo.
  */
 function signedUpdates(config: Partial<ExpoConfig>): Partial<ExpoConfig> {
   const root = join(__dirname, UPDATES_ROOT);
-  if (!existsSync(root)) return {};
   const url = process.env.UPDATES_URL;
-  if (process.env.EAS_BUILD_PROFILE === "production" && url !== PRODUCTION_UPDATES) {
+  const forStore = process.env.EAS_BUILD_PROFILE === "production";
+  if (!existsSync(root)) {
+    if (forStore && url) {
+      throw new Error(
+        `UPDATES_URL is set and ${UPDATES_ROOT} is not in this commit: the build would take unsigned updates (ADR-088 §6)`,
+      );
+    }
+    return {};
+  }
+  if (forStore && url !== PRODUCTION_UPDATES) {
     throw new Error(
       `UPDATES_URL is ${url ? `"${url}"` : "not set"}: a production build needs ${PRODUCTION_UPDATES} from EAS's environment production (ADR-088 §6)`,
     );

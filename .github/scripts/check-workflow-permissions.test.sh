@@ -192,7 +192,7 @@ jobs:
     steps:
       - run: node packages/signed-updates/src/main.ts sign --from export
         env:
-          UPDATES_SIGNER: \${{ secrets.UPDATES_SIGNER }}
+          KEY: \${{ secrets.${key_name:-UPDATES_SIGNER} }}
       - $4
 YAML
   out=$(python3 "$work/.github/scripts/check-workflow-permissions.py" 2>&1) || code=$?
@@ -213,6 +213,14 @@ signs "never outside an environment" deploy.yml "timeout-minutes: 5" 'run: ls' "
 signs "never beside an install" deploy.yml "$prod" 'run: corepack enable && pnpm install' "$(beside "corepack, pnpm")"
 signs "nor beside another script of Node's" deploy.yml "$prod" 'run: node scripts/places.ts' "$(beside node)"
 signs "nor beside an action of this repository, whose steps are not read" deploy.yml "$prod" 'uses: ./.github/actions/pnpm' "$(beside ./.github/actions/pnpm)"
+sha=0123456789012345678901234567890123456789
+signs "nor beside somebody else's action, pinned or not" deploy.yml "$prod" "uses: somebody/action@$sha" "$(beside "somebody/action@$sha")"
+unpacks="deploy.yml/a: holds the key of the app's updates and unpacks an artifact outside a folder of its own in runner.temp"
+signs "never beside an artifact unpacked over the checkout" deploy.yml "$prod" "uses: actions/download-artifact@$sha" "$unpacks"
+signs "nor in a folder of the checkout" deploy.yml "$prod" "{uses: actions/download-artifact@$sha, with: {path: packages}}" "$unpacks"
+signs "but beside one in a folder of its own" deploy.yml "$prod" "{uses: actions/download-artifact@$sha, with: {path: '\${{ runner.temp }}/x'}}" allowed
+key_name=updates_signer
+signs "in no other workflow, however its name is written" build.yml "$prod" 'run: ls' "build.yml/a: the key of the app's updates belongs only in deploy.yml and updates-rollback.yml"
 
 # The token of the App that passes main's review (ADR-087). mints <what>
 # <allowed | refused> <the workflow's file> <triggers>.

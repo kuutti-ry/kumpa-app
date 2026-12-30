@@ -273,7 +273,7 @@ Personal Sentry tokens made for settings work are revoked when the work is done 
 ## 12. GitHub: secrets, variables, AWS access
 
 - **Environment secrets** are the three above, `DOKPLOY_TOKEN`, `EXPO_TOKEN` and `SENTRY_AUTH_TOKEN`, and `prod`'s `UPDATES_SIGNER` (21). `FONTS_TOKEN` is EAS's alone (13). The workflows read no other secret and none at repository or organisation level. Setting one needs admin rights on the repository (the organisation's owners).
-- **Variables** are not secrets: role ARNs, the state bucket, URLs, ids and switches (`AWS_REGION`, `TF_STATE_BUCKET`, `AWS_PLAN_ROLE_ARN`, `AWS_APPLY_ROLE_ARN` (the repository's is production's, the environment `staging` has its own, ADR-083), `AWS_PERMISSIONS_BOUNDARY_ARN`, `AWS_EXPORT_ROLE_ARN`, `ALERT_EMAIL`, `STAGING_ENABLED`, `EAS_ENABLED`, `EAS_PLATFORMS`, `EAS_BUILDS_ISSUE`, `DOKPLOY_URL`, `DOKPLOY_APPLICATION_ID`, `DOKPLOY_ENVIRONMENT_ID`, `API_URL`, `ADMIN_URL`, `ADMIN_BUCKET`, `ADMIN_DISTRIBUTION_ID`, `ADMIN_API_URL`, `UPDATES_URL`, `UPDATES_BUCKET`). Nothing to rotate; a wrong one is set again with `gh variable set` from the commands in `infra/README.md`.
+- **Variables** are not secrets: role ARNs, the state bucket, URLs, ids and switches (`AWS_REGION`, `TF_STATE_BUCKET`, `AWS_PLAN_ROLE_ARN`, `AWS_APPLY_ROLE_ARN` (the repository's is production's, the environment `staging` has its own, ADR-083), `AWS_PERMISSIONS_BOUNDARY_ARN`, `AWS_EXPORT_ROLE_ARN`, `ALERT_EMAIL`, `STAGING_ENABLED`, `EAS_ENABLED`, `EAS_PLATFORMS`, `EAS_BUILDS_ISSUE`, `DOKPLOY_URL`, `DOKPLOY_APPLICATION_ID`, `DOKPLOY_ENVIRONMENT_ID`, `API_URL`, `ADMIN_URL`, `ADMIN_BUCKET`, `ADMIN_DISTRIBUTION_ID`, `ADMIN_API_URL`, `UPDATES_URL`, `UPDATES_BUCKET`, `REVIEW_API_URL`, `APP_SENTRY_DSN`). Nothing to rotate; a wrong one is set again with `gh variable set` from the commands in `infra/README.md`.
 - **AWS access from CI** is OIDC only: the roles trust this repository's numeric ids and an environment or branch, and no AWS key exists anywhere in GitHub (`infra/README.md`, After bootstrap). Nothing to rotate. `GITHUB_TOKEN` lives for one run.
 - **Owners' own tokens and second factors** follow `SECURITY.md`, Maintainer accounts.
 
@@ -465,13 +465,13 @@ Production's app takes only updates signed by a **signer** that the **root** it 
 infra/scripts/updates-keys.sh signer /Volumes/<offline-medium> --put
 ```
 
-It issues a signer for 13 months, puts it in `prod` in the place of the old one, and leaves a copy on the medium. No pull request and no new build.
+It issues a signer for 13 months, puts it in `prod` in the place of the old one, and leaves a copy on the medium. No pull request and no new build. If the old one's last day has passed, deploy the running commit again: `updates-rollback.yml` refuses an update whose signer has expired, so it brings back none from before.
 
 **Check.** `gh secret list --env prod` shows the new date. The next production deploy is green to its last step, "Is the signer good for another sixty days?".
 
 **What breaks meanwhile:** nothing. Phones that already have an update keep it.
 
-**If the signer leaked:** issue a new one the same day, as above. The old one stays good for phones until its own last day, because the app never asks whether a certificate was revoked. So the bucket is what stands between the leak and the phones: read who wrote to it (`incident.md`, The update path), and publish the right update again if something foreign is there. If somebody holds both the signer and a way into the bucket, treat the root as leaked.
+**If the signer leaked:** issue a new one the same day, as above. The old one stays good for phones until its own last day, because the app never asks whether a certificate was revoked. So the bucket is what stands between the leak and the phones: read who wrote to it (`incident.md`, The update path), and deploy a commit you know if something foreign is there, never a rollback, which would sign what lies in the bucket. If somebody holds both the signer and a way into the bucket, treat the root as leaked.
 
 **If the root leaked, or was lost:** make another on a new folder of the medium (`updates-keys.sh root`), issue a signer from it, and replace `apps/mobile/updates-root.crt` in a pull request. Every installed app keeps the old root until its person installs a new store build, so this means new builds in both stores. After a loss there is time until the running signer's last day. After a leak there is none.
 

@@ -631,17 +631,20 @@ Production's app takes its JavaScript updates from `updates.kumpa.fi`, signed: `
 **Switching it on,** once, by the maintainer, in this order:
 
 1. **The apply.** The next `v*` tag's `infra-prod.yml` creates the module's resources. Expect the plan to add and to change nothing.
-2. **The variables,** from its outputs (`pnpm aws:login` first). The EAS one is what the store's build and its updates are both made with, so it is the same address:
+2. **GitHub's variables,** the first two from its outputs (`pnpm aws:login` first). The export takes what goes into the app from this environment and nothing from Expo's account (ADR-088 §4), so the last two repeat what EAS's `production` has as `EXPO_PUBLIC_REVIEW_API_URL` and `EXPO_PUBLIC_SENTRY_DSN`. Neither is a secret: both are in every installed app.
 
    ```sh
    cd infra/envs/prod
    tofu init -lockfile=readonly
    gh variable set UPDATES_URL --env prod --body "$(tofu output -raw updates_url)"
    gh variable set UPDATES_BUCKET --env prod --body "$(tofu output -raw updates_bucket)"
-   url="$(tofu output -raw updates_url)"
    cd ../../../apps/mobile
-   pnpm exec eas env:create --environment production --name UPDATES_URL --value "$url" --visibility plaintext
+   pnpm exec eas env:list --environment production
+   gh variable set REVIEW_API_URL --env prod --body "<EXPO_PUBLIC_REVIEW_API_URL>"
+   gh variable set APP_SENTRY_DSN --env prod --body "<EXPO_PUBLIC_SENTRY_DSN>"
    ```
+
+   `API_URL` is there already. From the switch on, a change to one of the three in EAS's `production` is made here too, or the next update takes it back.
 
 3. **The keys,** with the offline medium mounted. The root is made once and for good; make its second copy before anything uses it (`docs/runbooks/custody.md`):
 
@@ -650,7 +653,13 @@ Production's app takes its JavaScript updates from `updates.kumpa.fi`, signed: `
    infra/scripts/updates-keys.sh signer /Volumes/<offline-medium> --put
    ```
 
-4. **The switch.** Copy the root's certificate, which is public, into the repository as `apps/mobile/updates-root.crt` and merge it in a pull request. From that commit on, a production build refuses to be made without the address, and a production deploy publishes to the bucket and no longer to Expo.
+4. **The switch.** Copy the root's certificate, which is public, into the repository as `apps/mobile/updates-root.crt` and merge it in a pull request. Then give EAS the address. A production build refuses to be made with one of the two and not the other, and from that commit on a production deploy publishes to the bucket and no longer to Expo.
+
+   ```sh
+   cd apps/mobile
+   pnpm exec eas env:create --environment production --name UPDATES_URL --value https://updates.kumpa.fi/manifest --visibility plaintext
+   ```
+
 5. **New production builds** for both stores, and a deploy of the same commit. The builds before them never hear of the bucket.
 
 Done when the deploy's `update` job is green, its last two steps having asked for the update as a phone does and read the signer's date, and a phone with the new build shows the update.

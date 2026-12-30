@@ -136,13 +136,14 @@ it("leaves the app with Expo's updates, unsigned, while one half of the switch i
   }
 }, 120_000);
 
-it("stops a build of the profile production that the address did not reach", async () => {
+it("stops a build of the profile production that has one half of the switch", async () => {
   const production = { EAS_BUILD_PROFILE: "production" };
   const said = await Promise.all([
     build(after, "url", production),
     build(after, "url", { ...production, UPDATES_URL: "https://updates.example/" }),
     build(after, "url", { ...production, UPDATES_URL: EXPO }),
     build(after, "url", { ...production, UPDATES_URL: ADDRESS }),
+    build(before, "url", { ...production, UPDATES_URL: ADDRESS }),
     build(before, "url", production),
     build(after, "url", { EAS_BUILD_PROFILE: "staging" }),
   ]);
@@ -152,7 +153,8 @@ it("stops a build of the profile production that the address did not reach", asy
     { error: expect.stringContaining(`UPDATES_URL is "https://updates.example/": ${needs}`) },
     { error: expect.stringContaining(`UPDATES_URL is "${EXPO}": ${needs}`) },
     { value: ADDRESS },
-    { value: EXPO }, // no root yet: as it always was
+    { error: expect.stringContaining("./updates-root.crt is not in this commit") },
+    { value: EXPO }, // neither yet: as it always was
     { value: EXPO },
   ]);
 }, 120_000);

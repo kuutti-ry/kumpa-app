@@ -66,8 +66,9 @@ jobs:
       - name: Sign it as a new one
         env:
           UPDATES_SIGNER: ${{ secrets.UPDATES_SIGNER }}
+          UPDATE: ${{ inputs.update }}
         run: |
-          node packages/signed-updates/src/main.ts again --from earlier --out signed \
+          node packages/signed-updates/src/main.ts again --update "$UPDATE" --from earlier --out signed \
             --address "$UPDATES_URL" --root apps/mobile/updates-root.crt | tee signed.txt
       - name: Put it in the bucket
         run: .github/scripts/updates-upload.sh signed

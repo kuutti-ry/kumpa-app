@@ -96,7 +96,7 @@ type App = {
 
 /** Signs what export-update.sh wrote to `from` as a new update for both platforms. */
 export function signExport(from: string, out: string, signing: Signing): Written {
-  const json = (path: string): unknown => JSON.parse(readFileSync(join(from, path), "utf8"));
+  const json = (path: string): unknown => JSON.parse(exported(from, path).toString("utf8"));
   // Their shapes are Expo's; `checked` holds what matters of them before the signature.
   const { fileMetadata } = json("dist/metadata.json") as Metadata;
   const app = json("app.json") as App;
@@ -152,20 +152,31 @@ export function signExport(from: string, out: string, signing: Signing): Written
 }
 
 /**
- * A rollback (ADR-088 §7): the update whose signed files are in `from`, under a
- * new id and a new time, since phones only move to a newer one. Its own
- * signature is checked first, so what somebody else put among the bucket's
- * history is never signed. Its files are in the bucket already.
+ * A rollback (ADR-088 §7): the update `asked` for, whose signed files are in
+ * `from`, under a new id and a new time, since phones only move to a newer one.
+ * Its own signature is checked first, and the name that was signed with it, so
+ * neither what somebody else put among the bucket's history nor another of our
+ * own updates moved to its place is ever signed. Its files are in the bucket
+ * already.
  */
-export function signAgain(from: string, out: string, root: string, signing: Signing): Written {
+export function signAgain(
+  asked: string,
+  from: string,
+  out: string,
+  root: string,
+  signing: Signing,
+): Written {
   const { signer, address, now } = signing;
   const found = readdirSync(from);
-  const platforms = PLATFORMS.filter((platform) => found.includes(platform));
-  if (platforms.length === 0) throw new Error("there is no such update in the bucket's history");
-  const old = platforms.map((platform): [Platform, Manifest] => [
-    platform,
-    open(readFileSync(join(from, platform)), { root, address }, now),
-  ]);
+  const old = PLATFORMS.map((platform): [Platform, Manifest] => {
+    if (!found.includes(platform)) {
+      throw new Error(`the bucket's history has no ${asked} for ${platform}`);
+    }
+    const manifest = open(readFileSync(join(from, platform)), { root, address }, now);
+    const { update } = manifest.metadata;
+    if (update !== asked) throw new Error(`${update} lies in the place of ${asked}`);
+    return [platform, manifest];
+  });
   const name = updateName(now, old[0]?.[1].extra.expoClient);
   const manifests = old.map(([platform, manifest]): [Platform, Manifest] => [
     platform,

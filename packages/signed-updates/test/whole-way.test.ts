@@ -110,7 +110,7 @@ describe("an update that was published", () => {
     const history = join(dir, "earlier");
     fetchEarlier(first.name, history, store);
     const at = new Date(Date.now() + 1000);
-    const { name } = signAgain(history, again, keys.root, signing(address, at));
+    const { name } = signAgain(first.name, history, again, keys.root, signing(address, at));
     upload(again, store);
     const now = await ios(address);
     expect(now).toEqual({
@@ -333,7 +333,8 @@ describe("the command line", () => {
     expect(said.splice(0)).toHaveLength(2);
 
     const history = join(store, BUCKET, "history", String(name));
-    await cli(["again", "--from", history, "--out", again, ...place], new Date(Date.now() + 2000));
+    const asked = ["--update", String(name), "--from", history];
+    await cli(["again", ...asked, "--out", again, ...place], new Date(Date.now() + 2000));
     expect(said[0]).not.toBe(name);
     expect(said.slice(1)).toEqual(runtimes);
   });
@@ -350,6 +351,11 @@ describe("the command line", () => {
     ["another command", ["publish", "--root", "x"], "usage: main.ts"],
     ["no folder", ["ask", "--root", "ROOT"], "--out is missing"],
     ["no root", ["sign"], "--root is missing"],
+    [
+      "a rollback to no update",
+      ["again", "--root", "ROOT", "--address", "https://x.example/manifest"],
+      "--update is missing",
+    ],
     ["an option it does not have", ["sign", "--key", "x"], "Unknown option"],
   ])("refuses %s", async (_what, args, why) => {
     await expect(cli(args.map((arg) => (arg === "ROOT" ? root : arg)))).rejects.toThrow(why);

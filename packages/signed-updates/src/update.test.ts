@@ -3,6 +3,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -172,6 +173,12 @@ describe("signing an export", () => {
       symlinkSync(join(dir, "token"), join(from, "dist/assets/link"));
       refused("names assets/link, which is not a file of its own");
     });
+    it.each(["app.json", "runtime.json", "dist/metadata.json"])("%s as a link", (path) => {
+      writeExport(from);
+      renameSync(join(from, path), join(dir, "elsewhere.json"));
+      symlinkSync(join(dir, "elsewhere.json"), join(from, path));
+      refused(`names ${path}, which is not a file of its own`);
+    });
     it("a folder beside it whose name begins alike", () => {
       naming("../dist-of-another/x");
       mkdirSync(join(from, "dist-of-another"));
@@ -225,7 +232,7 @@ describe("publishing an earlier update again", () => {
   it("is the same update under a new id, a later time and a name of its own", () => {
     const old = manifestAt(`manifest/ios/${RUNTIMES.ios}`);
     out = join(dir, "again");
-    const again = signAgain(history, out, keys.root, signing(later));
+    const again = signAgain(name, history, out, keys.root, signing(later));
     expect(again.runtimes).toEqual(RUNTIMES);
     expect(again.name > name).toBe(true);
     const renewed = manifestAt(`manifest/ios/${RUNTIMES.ios}`, later);
@@ -241,24 +248,26 @@ describe("publishing an earlier update again", () => {
     expect(filesOf(join(out, "history"))).toEqual([`${again.name}/android`, `${again.name}/ios`]);
   });
 
-  it("goes for one platform when only one is there", () => {
-    rmSync(join(history, "ios"));
+  const refused = (asked: string, why: string) => {
     out = join(dir, "again");
-    const again = signAgain(history, out, keys.root, signing(later));
-    expect(again.runtimes).toEqual({ android: RUNTIMES.android });
+    expect(() => signAgain(asked, history, out, keys.root, signing(later))).toThrow(why);
+    expect(() => readdirSync(out)).toThrow("ENOENT");
+  };
+
+  it.each(["ios", "android"])("is refused whole when %s has none", (platform) => {
+    rmSync(join(history, platform));
+    refused(name, `the bucket's history has no ${name} for ${platform}`);
+  });
+
+  // Whoever can write the bucket could otherwise have us give an old, vulnerable
+  // update of our own a new time, and phones would take it.
+  it("never signs another of our own updates in its place", () => {
+    refused("20270101T000000Z-0.200.0-abcdef0", `${name} lies in the place of 20270101T000000Z`);
   });
 
   it("never signs what somebody else put in the bucket", () => {
     const file = readFileSync(join(history, "ios"), "utf8");
     writeFileSync(join(history, "ios"), file.replace("the-project", "a-project"));
-    out = join(dir, "again");
-    expect(() => signAgain(history, out, keys.root, signing(later))).toThrow("was changed");
-    expect(() => readdirSync(out)).toThrow("ENOENT");
-  });
-
-  it("says so when there is no such update", () => {
-    const empty = join(dir, "empty");
-    mkdirSync(empty);
-    expect(() => signAgain(empty, out, keys.root, signing(later))).toThrow("no such update");
+    refused(name, "was changed");
   });
 });

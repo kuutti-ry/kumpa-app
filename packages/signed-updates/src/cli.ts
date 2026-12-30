@@ -8,7 +8,7 @@ import { signAgain, signExport } from "./update.ts";
  * What the workflows run (ADR-088 §4 and §7), with Node alone:
  *
  *   node packages/signed-updates/src/main.ts sign  --from <export> --out <folder> --address <url> --root <crt>
- *   node packages/signed-updates/src/main.ts again --from <history/name> --out <folder> --address <url> --root <crt>
+ *   node packages/signed-updates/src/main.ts again --update <name> --from <history/name> --out <folder> --address <url> --root <crt>
  *   node packages/signed-updates/src/main.ts ask   --out <folder> --address <url> --root <crt>
  *   node packages/signed-updates/src/main.ts days
  *
@@ -16,7 +16,7 @@ import { signAgain, signExport } from "./update.ts";
  * key, from UPDATES_SIGNER, which is never printed.
  */
 const USAGE =
-  "usage: main.ts sign|again|ask|days [--from <dir>] [--out <dir>] [--address <url>] [--root <crt>]";
+  "usage: main.ts sign|again|ask|days [--update <name>] [--from <dir>] [--out <dir>] [--address <url>] [--root <crt>]";
 /** Long enough for a person to issue another before phones refuse this one. */
 const DAYS_TO_RENEW = 60;
 
@@ -28,6 +28,7 @@ export async function run(
     args: argv,
     allowPositionals: true,
     options: {
+      update: { type: "string" },
       from: { type: "string" },
       out: { type: "string" },
       address: { type: "string" },
@@ -69,7 +70,7 @@ export async function run(
   const { name, runtimes } =
     command === "sign"
       ? signExport(given("from"), given("out"), signing)
-      : signAgain(given("from"), given("out"), root, signing);
+      : signAgain(given("update"), given("from"), given("out"), root, signing);
   say(name);
   for (const [platform, runtime] of Object.entries(runtimes)) say(`${platform} ${runtime}`);
 }
