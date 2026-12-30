@@ -273,6 +273,7 @@ describe("a sanction in the person's export", () => {
     endsAt: null,
     liftedAt: null,
     lookedAtAgain: false,
+    caseNumber: "K-7F3A-91C2",
   };
 
   it("keeps kind, reason, the dates and whether somebody looked again", () => {
@@ -285,6 +286,9 @@ describe("a sanction in the person's export", () => {
       lookedAtAgain: true,
     };
     expect(ExportedSanction.parse(suspension)).toEqual(suspension);
+    // Each has its number: one without would tell the person that a rule applied it (#929).
+    for (const caseNumber of [undefined, null])
+      expect(codes(ExportedSanction, { ...exported, caseNumber })).toEqual(["invalid_type"]);
   });
 
   it("drops who and staff's words, so a stray column never reaches the file (ADR-024 §8)", () => {

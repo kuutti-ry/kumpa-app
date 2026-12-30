@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { type Queryable, transaction } from "@kuutti/db";
 import {
+  type CaseList,
+  caseNumberOf,
   type Sanction,
   type SanctionEntry,
   type SanctionKind,
@@ -482,6 +484,7 @@ export type OwnSanction = {
   endsAt: string | null;
   liftedAt: string | null;
   lookedAtAgain: boolean;
+  caseNumber: string;
 };
 
 /**
@@ -511,6 +514,27 @@ export async function listSanctionsOfAccount(
     endsAt: iso(row.ends_at),
     liftedAt: iso(row.lifted_at),
     lookedAtAgain: row.reviewed_at !== null,
+    caseNumber: caseNumberOf(row.id),
+  }));
+}
+
+/**
+ * The sanctions a case number leads to (#929, ADR-073 §3): one, or each of
+ * those whose ids begin alike.
+ */
+export async function findCases(db: Queryable, caseNumber: string): Promise<CaseList["items"]> {
+  const start = caseNumber.slice(2).replace("-", "");
+  const { rows } = await db.query<Pick<Row, "id" | "account_id" | "kind" | "created_at">>(
+    `SELECT id, account_id, kind, created_at FROM sanction
+     WHERE id BETWEEN $1 AND $2
+     ORDER BY created_at DESC, id DESC LIMIT 10`,
+    [`${start}-0000-0000-0000-000000000000`, `${start}-ffff-ffff-ffff-ffffffffffff`],
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    accountId: row.account_id,
+    kind: row.kind,
+    createdAt: row.created_at.toISOString(),
   }));
 }
 

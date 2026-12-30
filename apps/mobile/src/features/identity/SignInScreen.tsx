@@ -1,5 +1,11 @@
-import { formatDate, type PlainMessageKey, realLocale, sanctionStatement } from "@kuutti/i18n";
-import { SanctionReason } from "@kuutti/schema";
+import {
+  caseNumberLine,
+  formatDate,
+  type PlainMessageKey,
+  realLocale,
+  sanctionStatement,
+} from "@kuutti/i18n";
+import { CaseNumber, SanctionReason } from "@kuutti/schema";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, BackHandler, Platform, View } from "react-native";
@@ -64,12 +70,19 @@ import { Walk } from "./walk/Walk";
 
 /**
  * What the deep link `fi.kumpa://auth` may carry: a one-time code, or the
- * refusal's code, its date, and a suspension's or a ban's reason (#715).
+ * refusal's code, its date, and a suspension's or a ban's reason (#715) and
+ * case number (#929).
  */
-export type SignInParams = { code?: string; error?: string; until?: string; reason?: string };
+export type SignInParams = {
+  code?: string;
+  error?: string;
+  until?: string;
+  reason?: string;
+  caseNumber?: string;
+};
 
 /** `stray`: the link answered no login of this phone's, so it has ended nothing here. */
-type Failure = { code: string; until?: string; reason?: string; stray?: true };
+type Failure = Omit<SignInParams, "code" | "error"> & { code: string; stray?: true };
 
 /**
  * What a refusal's link comes to. Anybody can write one, so it is this phone's
@@ -170,13 +183,15 @@ const LASTING_REFUSALS: ReadonlySet<string> = new Set([
  * turns the phone to the test environment, and a phone so turned says it on
  * both screens (`review/`, ADR-081).
  */
-export function SignInScreen({ code, error, until, reason }: SignInParams) {
+export function SignInScreen({ code, error, until, reason, caseNumber }: SignInParams) {
   const { t, locale } = useT();
   const session = useSession();
   const router = useRouter();
   const tap = useHapticTap();
   const [phase, setPhase] = useState<Phase>(() =>
-    error ? { kind: "error", ...refusalOf({ code: error, until, reason }) } : { kind: "idle" },
+    error
+      ? { kind: "error", ...refusalOf({ code: error, until, reason, caseNumber }) }
+      : { kind: "idle" },
   );
   // A code is exchanged once, however often the screen re-renders with it.
   const exchanged = useRef<string | null>(null);
@@ -272,7 +287,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
   // answers and the photos stay as they were (#899).
   useEffect(() => {
     if (!error) return;
-    const refusal = refusalOf({ code: error, until, reason });
+    const refusal = refusalOf({ code: error, until, reason, caseNumber });
     setPhase({ kind: "error", ...refusal });
     setStage("identify");
     if (refusal.stray) return;
@@ -284,7 +299,7 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
       releaseConsent();
       setHeld(heldAnswersNow());
     }
-  }, [error, until, reason]);
+  }, [error, until, reason, caseNumber]);
 
   // A sign-in can end after its screen has gone: with a swipe back once the
   // session is there, or with a sign-out. Whoever is at the phone is elsewhere
@@ -427,7 +442,13 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
     setPhase({ kind: "idle" });
     // What the last link said is put away, so that the next one is news even
     // when it says the same: the same refusal twice is two refusals.
-    router.setParams({ code: undefined, error: undefined, until: undefined, reason: undefined });
+    router.setParams({
+      code: undefined,
+      error: undefined,
+      until: undefined,
+      reason: undefined,
+      case: undefined,
+    });
     try {
       // A verifier for this attempt alone: a second tap replaces the first's,
       // and a code from the first's browser tab is refused (ADR-027).
@@ -486,13 +507,19 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
   };
   const refusal = phase.kind === "error" ? refusalText(phase) : null;
   // Why a suspension or a ban, the rule it rests on and how to contest it
-  // (#715, ADR-073 §1): only a reason of the closed list, so a crafted link
-  // shows nothing more; a moderator always decided these two.
+  // (#715, ADR-073 §1), with the case number to quote (#929): only a reason of
+  // the closed list and a number of its exact shape, so a crafted link shows
+  // nothing more; a moderator always decided these two.
   const sanctionReason =
     phase.kind === "error" && SANCTIONED.has(phase.code)
       ? SanctionReason.safeParse(phase.reason)
       : null;
-  const statement = sanctionReason?.success ? sanctionStatement(t, sanctionReason.data) : [];
+  const quoted = CaseNumber.safeParse(phase.kind === "error" ? phase.caseNumber : undefined);
+  const statement = sanctionReason?.success
+    ? sanctionStatement(t, sanctionReason.data, quoted.success)
+    : [];
+  const caseLine =
+    sanctionReason?.success && quoted.success ? caseNumberLine(t, quoted.data) : null;
 
   const buttonText =
     phase.kind === "error" && !LASTING_REFUSALS.has(phase.code)
@@ -658,6 +685,15 @@ export function SignInScreen({ code, error, until, reason }: SignInParams) {
               {statement.map((line) => (
                 <CardDescription key={line}>{line}</CardDescription>
               ))}
+              {caseLine && (
+                <CardDescription
+                  selectable
+                  className="font-semibold"
+                  accessibilityLabel={caseLine.spoken}
+                >
+                  {caseLine.text}
+                </CardDescription>
+              )}
             </CardHeader>
           </View>
         </Card>

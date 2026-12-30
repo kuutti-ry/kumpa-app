@@ -1,6 +1,7 @@
 # Who the bank login lets in, and who not (TD-7, the age rule of #33; the cast
 # of personas.ts): a banned identity, an account deleted inside its waiting
-# time and those under 18 are refused at the callback, each in its own words;
+# time and those under 18 are refused at the callback, each in its own words,
+# the ban with the case number of its sanction (#929);
 # the youngest who gets in and the oldest reach onboarding: the welcome step, a
 # friend's invitation code or, in a later run, a later step known by its
 # heading, none numbered after the bank, or home, which of them depends on the
@@ -21,6 +22,10 @@ name: The bank login refuses the banned, the recently deleted and those under 18
     visible: "Couldn’t sign in|Kirjautuminen ei onnistunut|Inloggningen slutfördes inte"
     timeout: 30000
 - assertVisible: "This person may not use Kumpa.|Tämä henkilö ei voi käyttää Kumpa-sovellusta.|Den här personen får inte använda Kumpa."
+# The ban's case number, to quote when contesting it (#929). Maestro reads the label, which spells it.
+- scrollUntilVisible:
+    element: "(Case number|Tapausnumero|Ärendenummer): K, [0-9A-F]( [0-9A-F]){3}, [0-9A-F]( [0-9A-F]){3}"
+    direction: DOWN
 
 - runFlow:
     file: ../common/bank-login.yaml

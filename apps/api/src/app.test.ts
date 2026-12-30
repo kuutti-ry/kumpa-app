@@ -77,9 +77,9 @@ const STAFF_ROLES: { what: string; roles: string[]; keys: string[] }[] = [
     keys: ["GET /admin/feedback", "POST /admin/feedback/:id/handled"],
   },
   {
-    what: "the front page and a person's page to moderators and admins (#303, #306)",
+    what: "the front page, a person's page and a case number to moderators and admins (#303, #306, #929)",
     roles: MODERATORS,
-    keys: ["GET /admin/overview", "GET /admin/accounts/:id"],
+    keys: ["GET /admin/overview", "GET /admin/accounts/:id", "GET /admin/cases/:number"],
   },
   {
     what: "a ban, its lift and its review to the admin role (#307, ADR-024 §3)",

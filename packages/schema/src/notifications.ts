@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CaseNumber } from "./case-number.ts";
 import { RewardUnits } from "./rewards.ts";
 import { SanctionReason } from "./sanction.ts";
 
@@ -61,19 +62,26 @@ const NoticeBase = z.object({
   readAt: z.iso.datetime().nullable(),
 });
 
-/** A moderator's warning (ADR-024 §7): its reason, which the app words; one lifted since is not shown. */
+/** What a sanction's notice says of it: its reason, which the app words, and the number to quote. */
+const SanctionTold = {
+  reason: SanctionReason,
+  /** Absent on an older API. */
+  caseNumber: CaseNumber.optional(),
+};
+
+/** A moderator's warning (ADR-024 §7); one lifted since is not shown. */
 export const WarningNotice = NoticeBase.extend({
   kind: z.literal("warning"),
-  reason: SanctionReason,
+  ...SanctionTold,
 }).meta({ id: "WarningNotice" });
 
 /**
- * A moderator's shadow ban, told to its owner (#715, ADR-073 §2): its reason.
- * An automatic rule's is never told (ADR-033). One lifted since is not shown.
+ * A moderator's shadow ban, told to its owner (#715, ADR-073 §2). An automatic
+ * rule's is never told (ADR-033). One lifted since is not shown.
  */
 export const ShadowBanNotice = NoticeBase.extend({
   kind: z.literal("shadow_ban"),
-  reason: SanctionReason,
+  ...SanctionTold,
 }).meta({ id: "ShadowBanNotice" });
 
 /**

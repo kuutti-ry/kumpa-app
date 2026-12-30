@@ -7262,16 +7262,24 @@ admin.account.lookupTitle:
   description: "Admin panel, the heading of the screen that opens a person's page by account id (#306). The same name as its menu entry (#581)."
 
 admin.account.id:
-  en: "Account id"
-  description: "Admin panel, the label of the lookup's field (#306)."
+  en: "Account id or case number"
+  description: "Admin panel, the label of the lookup's field (#306): an account id, or the number a sanction's statement asks its person to quote (#929). Nothing else can be looked up."
 
 admin.account.open:
   en: "Open the page"
   description: "Admin panel, the lookup's button (#306)."
 
 admin.account.notAnId:
-  en: "This is not an account id."
-  description: "Admin panel, the lookup's field holds something that is not a uuid (#306)."
+  en: "This is not an account id or a case number."
+  description: "Admin panel, the lookup's field holds something that is neither a uuid (#306) nor a case number such as K-7F3A-91C2 (#929)."
+
+admin.account.noCase:
+  en: "No case has this number."
+  description: "Admin panel, the lookup's field holds a well-formed case number that no sanction has (#929): mistyped, or the sanction is gone with its account."
+
+admin.account.cases:
+  en: "Several cases have this number:"
+  description: "Admin panel, the lookup, over the links to each sanction where two share a case number (#929), which is rare."
 
 admin.account.title:
   en: "Account {account}"
@@ -10256,9 +10264,21 @@ sanction.statement.moderator:
 
 sanction.statement.contest:
   en: "If you think we got this wrong, write to hello@kumpa.fi. Someone other than the person who decided will look at it again."
-  description: "A sanction's statement (#715, ADR-073 §3), last: how to contest a decision staff made. The address is the association's public one, for now (the maintainer, 17/11/2026), and the website's: hello@kumpa.fi since his word of 21/11/2026; the second look is ADR-024 §3's review by somebody else. The address stays exactly as it is in every language."
+  description: "A sanction's statement (#715, ADR-073 §3), last, where no case number is shown (an API older than #929); with one, sanction.statement.contestCase says the same and asks for it: how to contest a decision staff made. The address is the association's public one, for now (the maintainer, 17/11/2026), and the website's: hello@kumpa.fi since his word of 21/11/2026; the second look is ADR-024 §3's review by somebody else. The address stays exactly as it is in every language."
   fi: "Jos päätös on mielestäsi virheellinen, kirjoita osoitteeseen hello@kumpa.fi. Joku muu kuin päätöksen tehnyt moderaattori käsittelee asian uudelleen."
   sv: "Skriv till hello@kumpa.fi om du anser att beslutet är fel. Någon annan än den som fattade beslutet granskar då ärendet på nytt."
+
+sanction.statement.contestCase:
+  en: "If you think we got this wrong, write to hello@kumpa.fi and give your case number. Someone other than the person who decided will look at it again."
+  description: "A sanction's statement (#929, ADR-073 §3), last before the line with the case number: how to contest a decision staff made, and that the mail should quote the number, by which staff find the decision. Otherwise word for word sanction.statement.contest. The address stays exactly as it is in every language."
+  fi: "Jos päätös on mielestäsi virheellinen, kirjoita osoitteeseen hello@kumpa.fi ja kerro viestissä tapausnumerosi. Joku muu kuin päätöksen tehnyt moderaattori käsittelee asian uudelleen."
+  sv: "Skriv till hello@kumpa.fi och uppge ditt ärendenummer om du anser att beslutet är fel. Någon annan än den som fattade beslutet granskar då ärendet på nytt."
+
+sanction.statement.case:
+  en: "Case number: {number}"
+  description: "A sanction's statement (#929, ADR-073 §3), a line of its own right after sanction.statement.contestCase: the number to quote in the mail, such as K-7F3A-91C2. After a colon so nothing inflects it, and no full stop, since the line is copied. A screen reader is given the number character by character."
+  fi: "Tapausnumero: {number}"
+  sv: "Ärendenummer: {number}"
 
 notices.read:
   en: "Got it"

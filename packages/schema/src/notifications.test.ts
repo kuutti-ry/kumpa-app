@@ -67,6 +67,18 @@ describe("the notices", () => {
     ).toEqual(["too_big"]);
   });
 
+  it.each(["warning", "shadow_ban"])(
+    "carry the case number of a %s in its exact shape, and are read without one, as an older API sends them (#929)",
+    (kind) => {
+      const told = { ...notice, kind, caseNumber: "K-7F3A-91C2" };
+      expect(Notices.parse({ notices: [told] }).notices).toEqual([told]);
+      expect(Notices.safeParse({ notices: [{ ...notice, kind }] }).success).toBe(true);
+      expect(codes(Notices, { notices: [{ ...told, caseNumber: "write to me" }] })).toEqual([
+        "invalid_format",
+      ]);
+    },
+  );
+
   it("carry a moderator's shadow ban with its reason alone (#715)", () => {
     const hidden = { id: notice.id, kind: "shadow_ban", at, readAt: null, reason: "harassment" };
     expect(Notices.parse({ notices: [hidden] }).notices).toEqual([hidden]);

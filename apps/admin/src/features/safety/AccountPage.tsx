@@ -1,16 +1,18 @@
-import { formatDateTime, voiceQuestion } from "@kuutti/i18n";
+import { formatDateTime, type PlainMessageKey, voiceQuestion } from "@kuutti/i18n";
 import { useT } from "@kuutti/i18n/react";
 import {
   AdminAccount,
   type AdminAccountPhoto,
+  CaseList,
   PHOTOS_FOR_COMPLETENESS,
+  readCaseNumber,
   type SanctionEntry,
   SanctionList,
   type VoiceAnswer,
 } from "@kuutti/schema";
 import { Image, Search } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { Alert } from "../../components/ui/alert.tsx";
 import { Button } from "../../components/ui/button.tsx";
 import { Card, CardContent, CardTitle } from "../../components/ui/card.tsx";
@@ -33,14 +35,14 @@ import { short } from "../../lib/utils.ts";
 import { Listen } from "../media/index.ts";
 import { AuditDetail } from "./audit-detail.tsx";
 import { usePhotoOnRequest } from "./photo-on-request.ts";
-import { Sanctions } from "./Sanctions.tsx";
+import { KIND_WORDS, Sanctions } from "./Sanctions.tsx";
 import { useStatusFocus } from "./status-focus.ts";
 import { TakeDown, TakeDownVoice } from "./TakeDown.tsx";
 
-// A person's page in the panel (#306): one account by its id, never a
-// search. Every open is an audit row on the API's side (account.view), so
-// the page asks once per id, StrictMode's second effect run included; a
-// photo is fetched only when the moderator asks to see it (#253), one
+// A person's page in the panel (#306): one account by its id, or by the case
+// number of a sanction on it (#929), never a search. Every open is an audit
+// row on the API's side (account.view), so the page asks once per id,
+// StrictMode's second effect run included; a photo is fetched only when the moderator asks to see it (#253), one
 // photo.view row per look, and an approved one can be taken down (#477,
 // TakeDown.tsx). An erased account shows its deletion date and nothing
 // else. The sanctions and their actions are #308's (Sanctions.tsx); after
@@ -49,17 +51,66 @@ import { TakeDown, TakeDownVoice } from "./TakeDown.tsx";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The way to a page: an account id, typed or pasted, and nothing else to search by. */
+/** The page of a sanction's person, at that sanction: its case number is the address's fragment. */
+const caseAt = (accountId: string, number: string) => `/accounts/${accountId}#${number}`;
+
+type Lookup =
+  | { kind: "idle" }
+  | { kind: "asking" }
+  | { kind: "refused"; why: PlainMessageKey }
+  | { kind: "several"; number: string; items: CaseList["items"] };
+
+/**
+ * The way to a page: an account id, or the case number a person quotes from
+ * their sanction's statement (#929), typed or pasted, and nothing else to
+ * search by.
+ */
 export function AccountLookup() {
-  const { t } = useT();
+  const { t, locale } = useT();
   const navigate = useNavigate();
-  const [id, setId] = useState("");
-  const [invalid, setInvalid] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [lookup, setLookup] = useState<Lookup>({ kind: "idle" });
+  // An answer to a number since changed, or that comes once the screen is left, opens nothing.
+  const latest = useRef(0);
+  useEffect(
+    () => () => {
+      latest.current += 1;
+    },
+    [],
+  );
+  const refuse = (why: PlainMessageKey) => setLookup({ kind: "refused", why });
+  const invalid = lookup.kind === "refused" && lookup.why !== "admin.loadFailed";
+
+  const openCase = async (number: string) => {
+    const request = ++latest.current;
+    setLookup({ kind: "asking" });
+    try {
+      const { data, response } = await api.GET("/admin/cases/{number}", {
+        params: { path: { number } },
+      });
+      if (request !== latest.current) return;
+      // A 403 is the shell's to say (#302).
+      if (response.status === 403) return setLookup({ kind: "idle" });
+      if (response.status === 404) return refuse("admin.account.noCase");
+      const { items } = CaseList.parse(data);
+      const [only, another] = items;
+      if (only && !another) return navigate(caseAt(only.accountId, number));
+      setLookup({ kind: "several", number, items });
+    } catch (error) {
+      if (request !== latest.current) return;
+      console.error("case lookup failed", error);
+      refuse("admin.loadFailed");
+    }
+  };
+
   const open = (event: FormEvent) => {
     event.preventDefault();
-    const value = id.trim();
-    if (!UUID.test(value)) return setInvalid(true);
-    navigate(`/accounts/${value.toLowerCase()}`);
+    if (lookup.kind === "asking") return;
+    const value = typed.trim();
+    if (UUID.test(value)) return navigate(`/accounts/${value.toLowerCase()}`);
+    const number = readCaseNumber(value);
+    if (!number) return refuse("admin.account.notAnId");
+    void openCase(number);
   };
   return (
     <section aria-labelledby="lookup-title" className="space-y-6">
@@ -67,29 +118,47 @@ export function AccountLookup() {
       <Card className="max-w-2xl">
         <CardContent>
           <form className="grid gap-4" onSubmit={open}>
-            {invalid && <Alert>{t("admin.account.notAnId")}</Alert>}
+            {lookup.kind === "refused" && <Alert>{t(lookup.why)}</Alert>}
             <div className="grid gap-2">
               <Label htmlFor="lookup-id">{t("admin.account.id")}</Label>
               <div className="flex flex-col gap-3 sm:flex-row">
                 <Input
                   id="lookup-id"
-                  value={id}
+                  value={typed}
                   autoComplete="off"
                   spellCheck={false}
                   className="font-mono"
                   aria-invalid={invalid || undefined}
                   onChange={(event) => {
-                    setId(event.target.value);
-                    setInvalid(false);
+                    latest.current += 1;
+                    setTyped(event.target.value);
+                    setLookup({ kind: "idle" });
                   }}
                 />
-                <Button type="submit">
+                <Button type="submit" aria-busy={lookup.kind === "asking" || undefined}>
                   <Search aria-hidden="true" />
                   {t("admin.account.open")}
                 </Button>
               </div>
             </div>
           </form>
+          <div role="status" className="empty:sr-only">
+            {lookup.kind === "several" && (
+              <>
+                <p>{t("admin.account.cases")}</p>
+                <ul>
+                  {lookup.items.map((item) => (
+                    <li key={item.id}>
+                      <Link className="target" to={caseAt(item.accountId, lookup.number)}>
+                        {t(KIND_WORDS[item.kind])} ·{" "}
+                        {formatDateTime(locale, new Date(item.createdAt))}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
         </CardContent>
       </Card>
     </section>
@@ -105,10 +174,11 @@ type State =
 
 export function AccountPage() {
   const { id = "" } = useParams();
-  return <AccountContents key={id} id={id} />;
+  const { hash } = useLocation();
+  return <AccountContents key={id} id={id} caseNumber={readCaseNumber(hash)} />;
 }
 
-function AccountContents({ id }: { id: string }) {
+function AccountContents({ id, caseNumber }: { id: string; caseNumber: string | null }) {
   const { t, locale } = useT();
   const [state, setState] = useState<State>({ kind: "loading" });
   const when = (at: string | null) => (at ? formatDateTime(locale, new Date(at)) : "–");
@@ -335,7 +405,12 @@ function AccountContents({ id }: { id: string }) {
       <Card>
         <CardContent className="gap-4">
           <CardTitle>{t("admin.account.sanctionsTitle")}</CardTitle>
-          <Sanctions accountId={page.id} items={sanctions} onChanged={refresh} />
+          <Sanctions
+            accountId={page.id}
+            items={sanctions}
+            caseNumber={caseNumber}
+            onChanged={refresh}
+          />
         </CardContent>
       </Card>
       <Card>

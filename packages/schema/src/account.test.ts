@@ -238,6 +238,7 @@ function anExport(): Record<string, unknown> {
         endsAt: at,
         liftedAt: at,
         lookedAtAgain: true,
+        caseNumber: "K-7F3A-91C2",
       },
     ],
     reports: {
@@ -488,6 +489,7 @@ describe("the account export", () => {
         endsAt: null,
         liftedAt: null,
         lookedAtAgain: false,
+        caseNumber: "K-0B1D-4E8F",
       }),
     ],
   ])("holds at most so many %s: %i", (key, max, entry) => {

@@ -1,6 +1,6 @@
 import { formatDateTime } from "@kuutti/i18n";
 import { I18nProvider } from "@kuutti/i18n/react";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { StrictMode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -221,13 +221,17 @@ describe("the way to a person's page", () => {
     show("/accounts");
     const heading = screen.getByRole("heading", { level: 2, name: "Search" });
     // The whole screen: its field and its button say what it takes (#581).
-    expect(heading.closest("section")?.textContent).toBe("SearchAccount idOpen the page");
-    const field = screen.getByLabelText("Account id");
-    for (const typed of ["", "Aino", `${ID}0`, ID.replace(/-/g, "")]) {
+    expect(heading.closest("section")?.textContent).toBe(
+      "SearchAccount id or case numberOpen the page",
+    );
+    const field = screen.getByLabelText("Account id or case number");
+    for (const typed of ["", "Aino", `${ID}0`, ID.replace(/-/g, ""), "K-7F3A-91C", "7F3A-91C2"]) {
       fireEvent.change(field, { target: { value: typed } });
       expect(screen.queryByRole("alert")).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: "Open the page" }));
-      expect(await screen.findByRole("alert")).toHaveTextContent("This is not an account id.");
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "This is not an account id or a case number.",
+      );
     }
     fireEvent.change(field, { target: { value: ID.slice(0, 8) } });
     expect(screen.queryByRole("alert")).toBeNull();
@@ -238,7 +242,7 @@ describe("the way to a person's page", () => {
   it("opens the page of a pasted id, trimmed and in lower case", async () => {
     const calls = fetchMock([pageOf(page()), sanctionsOf(sanctions)]);
     show("/accounts");
-    fireEvent.change(screen.getByLabelText("Account id"), {
+    fireEvent.change(screen.getByLabelText("Account id or case number"), {
       target: { value: `  ${ID.toUpperCase()}\t` },
     });
     fireEvent.click(screen.getByRole("button", { name: "Open the page" }));
@@ -252,6 +256,112 @@ describe("the way to a person's page", () => {
     ]);
     for (const call of calls)
       expect(call.headers.get("authorization")).toBe(`Bearer ${"t".repeat(43)}`);
+  });
+});
+
+describe("the way to a sanction by its case number (#929)", () => {
+  const NUMBER = "K-5A1C-1C4E";
+  const caseOf = (answer: () => Promise<Response> | Response) =>
+    on(`/admin/cases/${NUMBER}`, answer);
+  const item = (kind: string, accountId = ID) => ({
+    id: "5a1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a01",
+    accountId,
+    kind,
+    createdAt: CHANGED,
+  });
+  const typeAndOpen = (typed: string) => {
+    fireEvent.change(screen.getByLabelText("Account id or case number"), {
+      target: { value: typed },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Open the page" }));
+  };
+
+  it("opens the page of the person it belongs to, pasted with the words before it", async () => {
+    const calls = fetchMock([
+      caseOf(() => json({ items: [item("warn")] })),
+      pageOf(page()),
+      sanctionsOf(sanctions),
+    ]);
+    show("/accounts");
+    typeAndOpen(" Tapausnumero: k-5a1c-1c4e. ");
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Account 6f1c1c4e" }),
+    ).toBeInTheDocument();
+    expect(asked(calls)).toEqual([
+      `GET /admin/cases/${NUMBER}`,
+      `GET /admin/accounts/${ID}`,
+      `GET /admin/accounts/${ID}/sanctions`,
+    ]);
+  });
+
+  it("offers each sanction where two share the number, opening none by itself", async () => {
+    const other = "7a2d2d5f-9a8e-4a0b-9c3a-0c8d1e2f3a4b";
+    const calls = fetchMock([
+      caseOf(() => json({ items: [item("ban", other), { ...item("warn"), id: ID }] })),
+      pageOf(page()),
+      sanctionsOf(sanctions),
+    ]);
+    show("/accounts");
+    typeAndOpen(NUMBER);
+    expect(await screen.findByRole("status")).toHaveTextContent("Several cases have this number:");
+    const links = screen.getAllByRole("link");
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      [`Ban · ${when(CHANGED)}`, `/accounts/${other}#${NUMBER}`],
+      [`Warning · ${when(CHANGED)}`, `/accounts/${ID}#${NUMBER}`],
+    ]);
+    expect(asked(calls)).toEqual([`GET /admin/cases/${NUMBER}`]);
+    fireEvent.click(links[1] as HTMLElement);
+    expect(await screen.findByText(ID)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["a number nobody has", () => failure(404, "not_found"), "No case has this number."],
+    ["a failure", () => failure(500, "internal"), "Could not be loaded."],
+    ["an answer that is not one", () => json({ items: [] }), "Could not be loaded."],
+    ["no network", () => Promise.reject(new TypeError("offline")), "Could not be loaded."],
+  ])("says %s in words, until the field changes", async (_, answer, words) => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const calls = fetchMock([caseOf(answer)]);
+    show("/accounts");
+    typeAndOpen(NUMBER);
+    expect(await screen.findByRole("alert")).toHaveTextContent(words);
+    expect(asked(calls)).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText("Account id or case number"), {
+      target: { value: "K" },
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("leaves a refusal of the role to the shell", async () => {
+    fetchMock([caseOf(() => failure(403, "forbidden"))]);
+    show("/accounts");
+    typeAndOpen(NUMBER);
+    const button = screen.getByRole("button", { name: "Open the page" });
+    expect(button).toHaveAttribute("aria-busy", "true");
+    await waitFor(() => expect(button).not.toHaveAttribute("aria-busy"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("asks once while the answer is on its way, and opens nothing once the field has changed", async () => {
+    let land: (response: Response) => void = () => undefined;
+    const calls = fetchMock([
+      caseOf(
+        () =>
+          new Promise<Response>((resolve) => {
+            land = resolve;
+          }),
+      ),
+    ]);
+    show("/accounts");
+    typeAndOpen(NUMBER);
+    await waitFor(() => expect(calls).toHaveLength(1));
+    fireEvent.click(screen.getByRole("button", { name: "Open the page" }));
+    fireEvent.change(screen.getByLabelText("Account id or case number"), {
+      target: { value: "K-0000" },
+    });
+    await act(async () => land(json({ items: [item("warn")] })));
+    expect(calls).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 2, name: "Search" })).toBeInTheDocument();
   });
 });
 
@@ -340,12 +450,12 @@ describe("a person's page", () => {
     const sanctionsList = screen.getByText("Suspension").closest("ul") as HTMLElement;
     const [suspended, warned] = within(sanctionsList).getAllByRole("listitem");
     expect(suspended).toHaveTextContent(
-      `Suspension · Harassment · ${when(CHANGED)} · until: ${when(UNTIL)}Wrote something unkind in two chatsApplied by: a1b2c3d4, moderator`,
+      `Suspension · Harassment · ${when(CHANGED)} · until: ${when(UNTIL)} · K-5A1C-1C4EWrote something unkind in two chatsApplied by: a1b2c3d4, moderator`,
     );
     expect(suspended).not.toHaveTextContent("Lifted:");
     expect(suspended).not.toHaveTextContent("Looked at again:");
     expect(warned).toHaveTextContent(
-      `Warning · Other · ${when(REGISTERED)}Asked for a phone number in the first messageApplied by: a1b2c3d4, moderatorLifted: ${when(LIFTED)}. Who: a1b2c3d4, moderatorLooked at again: ${when(LIFTED)}. Who: a1b2c3d4, moderator. Note: Not what the rule means`,
+      `Warning · Other · ${when(REGISTERED)} · K-5A1C-1C4EAsked for a phone number in the first messageApplied by: a1b2c3d4, moderatorLifted: ${when(LIFTED)}. Who: a1b2c3d4, moderatorLooked at again: ${when(LIFTED)}. Who: a1b2c3d4, moderator. Note: Not what the rule means`,
     );
     expect(warned).not.toHaveTextContent("until");
 

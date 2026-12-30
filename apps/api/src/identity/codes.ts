@@ -53,12 +53,19 @@ export function appReturnUrl(code: string, verified?: string): string {
  * code, which the app has a text for, rather than a JSON envelope left in a
  * browser tab. The code is one of ours (never text from the request); the
  * cooldown's or the suspension's date rides along for the message, and a
- * suspension's or a ban's reason from the closed list (#715, ADR-073 §2).
+ * suspension's or a ban's reason from the closed list with its case number
+ * (#715, #929, ADR-073 §2).
  */
-export function appErrorUrl(code: string, until?: string, reason?: string): string {
+export function appErrorUrl(
+  code: string,
+  until?: string,
+  reason?: string,
+  caseNumber?: string,
+): string {
   const url = new URL(SCHEME_RETURN);
   url.searchParams.set("error", code);
   if (until) url.searchParams.set("until", until);
   if (reason) url.searchParams.set("reason", reason);
+  if (caseNumber) url.searchParams.set("case", caseNumber);
   return url.toString();
 }

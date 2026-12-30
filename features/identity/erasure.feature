@@ -119,7 +119,7 @@ Feature: Account deletion per the erasure table
   Scenario: The sanctions go with the account, except the open bans and suspensions, and the export lists them without who
     Given "A" has a lifted warning, a lifted suspension and an open ban, and "B" has a warning
     When "A" exports their data and then is erased
-    Then the export lists A's sanctions with kind, reason and dates, never who and never the note
+    Then the export lists A's sanctions with kind, reason, dates and case number, never who and never the note
     And only A's open ban remains, on the identity, and B's warning is untouched
 
   Scenario: Reports and blocks outlive the erasure of either person

@@ -300,6 +300,31 @@ describe("Notices", () => {
     },
   );
 
+  it.each([
+    ["en", "K, 7 F 3 A, 9 1 C 2", "Case number: ", /and give your case number\./],
+    ["fi", "K, 7 F 3 A, 9 1 C 2", "Tapausnumero: ", /ja kerro viestissä tapausnumerosi\./],
+    ["sv", "K, 7 F 3 A, 9 1 C 2", "Ärendenummer: ", /och uppge ditt ärendenummer om du/],
+  ] as const)(
+    "says in %s the case number of each sanction staff told, to select and copy, and spelled out to a screen reader (#929)",
+    async (locale, spelled, label, contest) => {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag: locale }]);
+      api([
+        { ...notice(1), caseNumber: "K-7F3A-91C2" },
+        { ...shadowBanned(1), caseNumber: "K-0B1D-4E8F" },
+      ]);
+      await renderWithTheme(<Notices />);
+      const line = await screen.findByText(`${label}K-7F3A-91C2`);
+      expect(line.props.selectable).toBe(true);
+      expect(line.props.accessibilityLabel).toBe(`${label}${spelled}`);
+      expect(screen.getByText(`${label}K-0B1D-4E8F`)).toBeTruthy();
+      expect(screen.getAllByText(contest)).toHaveLength(2);
+      // Last before Got it: what the sentence above it asks to quote.
+      const drawn = said();
+      expect(drawn[drawn.indexOf(`${label}K-7F3A-91C2`) + 1]).toBe(AROUND[locale][1]);
+      noProblems();
+    },
+  );
+
   it("asks for the announcements again when the app language changes", async () => {
     globalThis.fetch = jest.fn(async (request: Request) => {
       const language = request.headers.get("accept-language");

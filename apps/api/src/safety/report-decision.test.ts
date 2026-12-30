@@ -894,6 +894,10 @@ describe("POST /admin/reports/{id}/decision", () => {
     });
     const [filed] = await listReportsOfAccount(ctx.client, a.accountId, 10);
     expect(filed?.outcome).toBe("acted");
+    // The log names the report and not the sanction, whose id begins with its case number (#929).
+    const logged = ctx.logs().find((line) => line.msg === "report decided");
+    expect(logged).toMatchObject({ reportId: id, outcome: "acted" });
+    expect(JSON.stringify(ctx.logs())).not.toContain(warned.id.slice(0, 8));
   });
 
   describe("A sanction that does not answer this report is refused, and nothing is written", () => {

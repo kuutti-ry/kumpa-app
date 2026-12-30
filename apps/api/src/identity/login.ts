@@ -1,6 +1,11 @@
 import { randomBytes } from "node:crypto";
 import type { Queryable } from "@kuutti/db";
-import type { AuthCallbackQuery, AuthExchangeResponse, AuthPlatform } from "@kuutti/schema";
+import {
+  type AuthCallbackQuery,
+  type AuthExchangeResponse,
+  type AuthPlatform,
+  caseNumberOf,
+} from "@kuutti/schema";
 import { AppError } from "../lib/errors.ts";
 import type { Logger } from "../lib/logger.ts";
 import { ADMIN_PLATFORM, completeAdminLogin } from "./admin-session.ts";
@@ -259,15 +264,19 @@ async function resolveAccount(
             until: decision.until.toISOString(),
           });
         }
-        // The sanction's reason travels to the app as &reason=, so the
-        // refusal says why and how to contest it (#715, ADR-073 §2); a
-        // standing with no row behind it has none.
-        const reason = identity
-          ? await repo.standingReasonOf(
+        // The sanction's reason travels to the app as &reason= and its case
+        // number as &case=, so the refusal says why, how to contest it and
+        // what to quote (#715, #929, ADR-073 §2); a standing with no row
+        // behind it has neither.
+        const sanction = identity
+          ? await repo.standingSanctionOf(
               deps.db,
               identity.id,
               decision.reason === "suspended" ? "suspend" : "ban",
             )
+          : null;
+        const told = sanction
+          ? { reason: sanction.reason, caseNumber: caseNumberOf(sanction.id) }
           : null;
         if (decision.reason === "suspended") {
           // The day it ends travels to the app as &until=, as the cooldown's does (ADR-024 §5).
@@ -276,17 +285,10 @@ async function resolveAccount(
             403,
             "auth_suspended",
             "This person may not use Kuutti for now",
-            until || reason
-              ? { ...(until ? { until } : {}), ...(reason ? { reason } : {}) }
-              : undefined,
+            until || told ? { ...(until ? { until } : {}), ...told } : undefined,
           );
         }
-        throw new AppError(
-          403,
-          "auth_banned",
-          "This person may not use Kuutti",
-          reason ? { reason } : undefined,
-        );
+        throw new AppError(403, "auth_banned", "This person may not use Kuutti", told ?? undefined);
       }
       case "create_identity": {
         const created = await repo.insertIdentity(deps.db, {

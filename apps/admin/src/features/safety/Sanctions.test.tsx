@@ -47,6 +47,9 @@ const page = {
   audit: [],
 };
 
+/** The number of nearly every sanction of these tests: their ids start alike (#929). */
+const CASE = "K-5A1C-1C4E";
+
 /** A row of the list: an open suspension a moderator applied, unless told otherwise. */
 const entry = (n: number, extra: Partial<SanctionEntry> = {}): SanctionEntry => ({
   id: sanctionId(n),
@@ -142,11 +145,11 @@ const liftRoute = (item: SanctionEntry) =>
 const reviewRoute = (item: SanctionEntry) =>
   `/admin/${item.kind === "ban" ? "bans" : "sanctions"}/${item.id}/review`;
 
-function show(role: ModeratorRole | null = "moderator") {
+function show(role: ModeratorRole | null = "moderator", at = `/accounts/${ID}`) {
   render(
     <I18nProvider i18n={i18n}>
       <StaffRole.Provider value={role}>
-        <MemoryRouter initialEntries={[`/accounts/${ID}`]}>
+        <MemoryRouter initialEntries={[at]}>
           <Routes>
             <Route path="/accounts/:id" element={<AccountPage />} />
           </Routes>
@@ -249,6 +252,52 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe("the case the page was opened at (#929)", () => {
+  const caseOf = (id: string, extra: Partial<SanctionEntry> = {}) => entry(1, { id, ...extra });
+  const FIRST = caseOf("11111111-9a8e-4a0b-9c3a-0c8d1e2f3a01", { note: "The first" });
+  const ASKED = caseOf("7f3a91c2-9a8e-4a0b-9c3a-0c8d1e2f3a02", { note: "The one asked for" });
+  const at = (number: string) => `/accounts/${ID}#${number}`;
+  const marked = () =>
+    screen.getAllByRole("listitem").filter((row) => row.getAttribute("aria-current") === "true");
+
+  it("is framed and takes the focus once, and keeps its frame when the list is read again", async () => {
+    fetchMock([
+      thePage(),
+      listOf([FIRST, ASKED]),
+      on("POST", liftRoute(FIRST), () => json(answerOf({ ...FIRST, liftedAt: LIFTED }))),
+    ]);
+    show("moderator", at("K-7F3A-91C2"));
+    const row = await rowOf(ASKED.note);
+    expect(row).toHaveFocus();
+    expect(row).toHaveClass("border-2", "border-primary");
+    expect(marked()).toEqual([row]);
+    // A lift of another one is said in the status line, which keeps the focus it takes.
+    const { dialog } = press("Lift", await rowOf(FIRST.note));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Lift" }));
+    await waitFor(() => expect(sanctionStatus()).toHaveFocus());
+    expect(marked()).toEqual([await rowOf(ASKED.note)]);
+  });
+
+  it("every sanction says its number, and none is framed without one in the address", async () => {
+    fetchMock([thePage(), listOf([FIRST, ASKED])]);
+    show();
+    expect(lines(await rowOf(FIRST.note))[0]).toMatch(/ · K-1111-1111$/);
+    expect(lines(await rowOf(ASKED.note))[0]).toMatch(/ · K-7F3A-91C2$/);
+    expect(marked()).toEqual([]);
+  });
+
+  it.each([
+    ["a number none of them has", "K-0000-0000"],
+    ["a fragment that is no number", "sanctions"],
+  ])("marks nothing for %s, and leaves the focus where it was", async (_, fragment) => {
+    fetchMock([thePage(), listOf([FIRST, ASKED])]);
+    show("moderator", at(fragment));
+    await rowOf(ASKED.note);
+    expect(marked()).toEqual([]);
+    expect(document.body).toHaveFocus();
+  });
+});
+
 describe("the actions on a person", () => {
   it.each<[string, ModeratorRole | null]>([
     ["a moderator", "moderator"],
@@ -284,7 +333,7 @@ describe("the actions on a person", () => {
       route: LIST,
       body: { kind: "warn", reason: "harassment", note: TEXT },
       done: "Applied: Warning.",
-      words: `Warning · Harassment · ${when(APPLIED)}`,
+      words: `Warning · Harassment · ${when(APPLIED)} · ${CASE}`,
     },
     {
       kind: "shadow_ban",
@@ -297,7 +346,7 @@ describe("the actions on a person", () => {
       route: LIST,
       body: { kind: "shadow_ban", reason: "scraping", note: TEXT },
       done: "Applied: Shadow ban.",
-      words: `Shadow ban · Scraping · ${when(APPLIED)}`,
+      words: `Shadow ban · Scraping · ${when(APPLIED)} · ${CASE}`,
     },
     {
       kind: "suspend",
@@ -310,7 +359,7 @@ describe("the actions on a person", () => {
       route: LIST,
       body: { kind: "suspend", reason: "misrepresentation", note: TEXT, endsOn: "2026-11-01" },
       done: "Applied: Suspension.",
-      words: `Suspension · Misrepresentation · ${when(APPLIED)} · until: ${when(UNTIL)}`,
+      words: `Suspension · Misrepresentation · ${when(APPLIED)} · until: ${when(UNTIL)} · ${CASE}`,
     },
     {
       kind: "ban",
@@ -323,7 +372,7 @@ describe("the actions on a person", () => {
       route: BANS,
       body: { reason: "under_age", note: TEXT },
       done: "Applied: Ban.",
-      words: `Ban · Under 18 · ${when(APPLIED)}`,
+      words: `Ban · Under 18 · ${when(APPLIED)} · ${CASE}`,
     },
   ] as const)(
     "$button ($role): says the effect, asks a reason, a note and what else it needs, sends it, then shows the new row",
@@ -764,37 +813,37 @@ describe("the sanctions' history", () => {
         .map((row) => lines(row)[1]),
     ).toEqual(HISTORY.map((item) => item.note));
     expect(lines(first)).toEqual([
-      `Suspension · Harassment · ${when(APPLIED)} · until: ${when(UNTIL)}`,
+      `Suspension · Harassment · ${when(APPLIED)} · until: ${when(UNTIL)} · ${CASE}`,
       SUSPENDED.note,
       "Applied by: a1b2c3d4, moderator",
     ]);
     expect(lines(await rowOf(LOOKED_AT.note))).toEqual([
-      `Warning · Other · ${when(APPLIED)}`,
+      `Warning · Other · ${when(APPLIED)} · ${CASE}`,
       LOOKED_AT.note,
       "Applied by: a1b2c3d4, moderator",
       `Lifted: ${when(LIFTED)}. Who: c3d4e5f6, admin`,
       `Looked at again: ${when(LOOKED)}. Who: e5f6a7b8, no role now. Note: Not what the rule means`,
     ]);
     expect(lines(await rowOf(BY_KUUTTI.note))).toEqual([
-      `Shadow ban · Scraping · ${when(APPLIED)}`,
+      `Shadow ban · Scraping · ${when(APPLIED)} · ${CASE}`,
       BY_KUUTTI.note,
       "Applied by: Kumpa itself",
     ]);
     // The night lifted the suspension: no person did.
     expect(lines(await rowOf(ENDED.note))).toEqual([
-      `Suspension · Misrepresentation · ${when(APPLIED)} · until: ${when(UNTIL)}`,
+      `Suspension · Misrepresentation · ${when(APPLIED)} · until: ${when(UNTIL)} · ${CASE}`,
       ENDED.note,
       "Applied by: a1b2c3d4, moderator",
       `Lifted: ${when(UNTIL)}. Who: Kumpa itself`,
     ]);
     expect(lines(await rowOf(KEPT.note))).toEqual([
-      `Warning · Commercial use · ${when(APPLIED)}`,
+      `Warning · Commercial use · ${when(APPLIED)} · ${CASE}`,
       KEPT.note,
       "Applied by: a1b2c3d4, moderator",
       `Looked at again: ${when(LOOKED)}. Who: c3d4e5f6, moderator. Note: Fair`,
     ]);
     expect(lines(await rowOf(OPEN_BAN.note))).toEqual([
-      `Ban · Under 18 · ${when(APPLIED)}`,
+      `Ban · Under 18 · ${when(APPLIED)} · ${CASE}`,
       OPEN_BAN.note,
       "Applied by: c3d4e5f6, admin",
     ]);

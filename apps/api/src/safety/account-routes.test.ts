@@ -1,6 +1,12 @@
 import { randomBytes } from "node:crypto";
 import type { Queryable } from "@kuutti/db";
-import { AdminAccount, type AdminAuditRow, ProfileFields, PromptAnswer } from "@kuutti/schema";
+import {
+  AdminAccount,
+  type AdminAuditRow,
+  caseNumberOf,
+  ProfileFields,
+  PromptAnswer,
+} from "@kuutti/schema";
 import type { QueryResultRow } from "pg";
 import { vi } from "vitest";
 import { type App, createApp } from "../app.ts";
@@ -1055,5 +1061,110 @@ describe("the log", () => {
     ]) {
       expect(logged).not.toContain(value);
     }
+  });
+});
+
+describe("GET /admin/cases/{number} (#929)", () => {
+  const lookUp = (api: { app: App }, headers: Record<string, string>, number: string) =>
+    api.app.request(`/admin/cases/${number}`, { headers });
+  /** A warning staff gave, under an id of the test's choosing. */
+  const warned = async (
+    ctx: TestContext,
+    staff: Staff,
+    accountId: string,
+    id: string,
+    createdAt = T,
+  ) => {
+    await ctx.client.query(
+      `INSERT INTO sanction (id, identity_id, account_id, kind, reason, note, created_by, created_at)
+       SELECT $1, identity_id, id, 'warn', 'other', $3, $4, $5 FROM account WHERE id = $2`,
+      [id, accountId, NOTE, staff.identityId, createdAt],
+    );
+    return { id, accountId, kind: "warn", createdAt: createdAt.toISOString() };
+  };
+
+  test("two sanctions that share a number are both answered, the newest first, and their neighbours are not", async ({
+    ctx,
+    api,
+  }) => {
+    const moderator = await staffSession(ctx.client, "moderator");
+    const a = await signedInAccount(ctx.client);
+    const b = await signedInAccount(ctx.client);
+    // The first and the last id that a number can stand for, and the ids right outside them.
+    const first = await warned(ctx, moderator, a.accountId, "7f3a91c2-0000-0000-0000-000000000000");
+    const last = await warned(
+      ctx,
+      moderator,
+      b.accountId,
+      "7f3a91c2-ffff-ffff-ffff-ffffffffffff",
+      at(HOUR),
+    );
+    await warned(ctx, moderator, a.accountId, "7f3a91c1-ffff-ffff-ffff-ffffffffffff");
+    await warned(ctx, moderator, a.accountId, "7f3a91c3-0000-0000-0000-000000000000");
+    const before = await auditCount(ctx);
+    const found = await lookUp(api, moderator.headers, "K-7F3A-91C2");
+    expect(found.status).toBe(200);
+    expect(await found.json()).toEqual({ items: [last, first] });
+    // A list's look: the page it leads to writes the row.
+    expect(await auditCount(ctx)).toBe(before);
+  });
+
+  test("a sanction since lifted is still found, and so is a ban kept past its account's erasure", async ({
+    ctx,
+    api,
+  }) => {
+    const admin = await staffSession(ctx.client, "admin");
+    const a = await signedInAccount(ctx.client);
+    const input = { accountId: a.accountId, reason: "other", note: NOTE, at: T } as const;
+    const lifted = await applySanction(ctx.client, {
+      ...input,
+      kind: "warn",
+      actor: admin.identityId,
+    });
+    await liftSanction(ctx.client, {
+      sanctionId: lifted.id,
+      scope: "other",
+      actor: admin.identityId,
+      at: T,
+    });
+    const ban = await applySanction(ctx.client, { ...input, kind: "ban", actor: admin.identityId });
+    const answer = async (id: string) =>
+      (await (await lookUp(api, admin.headers, caseNumberOf(id))).json()) as { items: unknown };
+    expect((await answer(lifted.id)).items).toEqual([expect.objectContaining({ id: lifted.id })]);
+    const { logger } = await captureLogger();
+    await eraseAccount({ db: ctx.client, logger, now: () => T }, a.accountId);
+    expect((await answer(ban.id)).items).toEqual([
+      { id: ban.id, accountId: a.accountId, kind: "ban", createdAt: T.toISOString() },
+    ]);
+    await refused(await lookUp(api, admin.headers, caseNumberOf(lifted.id)), 404, "not_found");
+  });
+
+  test.for([
+    ["a number in small letters", "k-7f3a-91c2"],
+    ["one without its hyphens", "K7F3A91C2"],
+    ["a wildcard", "K-%25%25%25%25-%25%25%25%25"],
+    ["an account id", UNKNOWN_ID],
+    ["a name", DISPLAY_NAME],
+  ] as const)(
+    "%s is validation_failed, and no line of the log says it",
+    async ([, typed], { ctx, api }) => {
+      const moderator = await staffSession(ctx.client, "moderator");
+      await refused(await lookUp(api, moderator.headers, typed), 400, "validation_failed");
+      expect(JSON.stringify(api.logs())).not.toContain(typed);
+    },
+  );
+
+  test("a number nobody has is not_found", async ({ ctx, api }) => {
+    const moderator = await staffSession(ctx.client, "moderator");
+    await refused(await lookUp(api, moderator.headers, "K-7F3A-91C2"), 404, "not_found");
+  });
+
+  test("the guard answers a person's session and none before the number is read", async ({
+    ctx,
+    api,
+  }) => {
+    const person = await signedInAccount(ctx.client);
+    await refused(await lookUp(api, person.headers, "K-7F3A-91C2"), 401, "unauthenticated");
+    await refused(await lookUp(api, {}, "Aino"), 401, "unauthenticated");
   });
 });

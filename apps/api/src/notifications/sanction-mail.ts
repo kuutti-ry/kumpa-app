@@ -1,6 +1,12 @@
 import type { Queryable } from "@kuutti/db";
-import { formatDate, type RealLocale, realLocale, sanctionStatement } from "@kuutti/i18n";
-import type { SanctionKind } from "@kuutti/schema";
+import {
+  caseNumberLine,
+  formatDate,
+  type RealLocale,
+  realLocale,
+  sanctionStatement,
+} from "@kuutti/i18n";
+import { caseNumberOf, type SanctionKind } from "@kuutti/schema";
 import { errorName } from "../lib/errors.ts";
 import { tFor } from "../lib/i18n.ts";
 import type { Logger } from "../lib/logger.ts";
@@ -48,7 +54,7 @@ export async function mailSanction(
   if (!mail) return false;
   const locale = realLocale(mail.locale ?? "en");
   const t = tFor(locale);
-  const statement = sanctionStatement(t, mail.reason);
+  const statement = sanctionStatement(t, mail.reason, true);
   try {
     await deps.mailer.send({
       to: mail.address,
@@ -56,6 +62,7 @@ export async function mailSanction(
       text: [
         whatOf(mail, t, locale),
         ...statement,
+        caseNumberLine(t, caseNumberOf(input.sanctionId)).text,
         t("mail.sanction.why"),
         t("mail.signature"),
       ].join("\n\n"),

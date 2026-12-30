@@ -110,6 +110,7 @@ export type MessageParams = {
   "admin.account.auditCaption": Record<never, never>;
   "admin.account.auditTitle": Record<never, never>;
   "admin.account.bio": Record<never, never>;
+  "admin.account.cases": Record<never, never>;
   "admin.account.col.detail": Record<never, never>;
   "admin.account.col.what": Record<never, never>;
   "admin.account.col.when": Record<never, never>;
@@ -123,6 +124,7 @@ export type MessageParams = {
   "admin.account.lookupTitle": Record<never, never>;
   "admin.account.missing": Record<never, never>;
   "admin.account.name": Record<never, never>;
+  "admin.account.noCase": Record<never, never>;
   "admin.account.none": Record<never, never>;
   "admin.account.noProfile": Record<never, never>;
   "admin.account.notAnId": Record<never, never>;
@@ -1698,7 +1700,9 @@ export type MessageParams = {
   "safety.report.reasonLabel": Record<never, never>;
   "safety.report.send": Record<never, never>;
   "safety.sending": Record<never, never>;
+  "sanction.statement.case": { "number": string };
   "sanction.statement.contest": Record<never, never>;
+  "sanction.statement.contestCase": Record<never, never>;
   "sanction.statement.ground.commercial_use": Record<never, never>;
   "sanction.statement.ground.harassment": Record<never, never>;
   "sanction.statement.ground.misrepresentation": Record<never, never>;

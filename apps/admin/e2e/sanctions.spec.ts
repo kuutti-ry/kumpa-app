@@ -14,7 +14,7 @@ const person = () => {
 /** Opens the person's page from the lookup, and gives its card of sanctions. */
 async function openThePage(page: Page) {
   await signInAsModerator(page, "/accounts");
-  await page.getByLabel("Account id").fill(person());
+  await page.getByLabel("Account id or case number").fill(person());
   await page.getByRole("button", { name: "Open the page" }).click();
   await expect(page).toHaveURL(new RegExp(`/accounts/${person()}$`));
   const sanctions = page
@@ -49,6 +49,15 @@ test("a suspension is applied through its confirm step and lifted through anothe
   await expect(sanctions.getByRole("status")).toHaveText("Applied: Suspension.");
   const entry = sanctions.getByRole("listitem").filter({ hasText: "Unkind words in a queue." });
   await expect(entry).toContainText("Suspension");
+
+  // The number its person is told, typed at the lookup, leads back to it (#929).
+  const number = (await entry.innerText()).match(/K-[0-9A-F]{4}-[0-9A-F]{4}/)?.[0] ?? "";
+  await page.getByRole("link", { name: "Search" }).first().click();
+  await page.getByLabel("Account id or case number").fill(`Case number: ${number.toLowerCase()}`);
+  await page.getByRole("button", { name: "Open the page" }).click();
+  await expect(page).toHaveURL(new RegExp(`/accounts/${person()}#${number}$`));
+  await expect(entry).toBeFocused();
+  await expect(entry).toBeInViewport();
 
   // A second look says what lifting does, beside Lift it (#581), as the lift's own step does. The
   // API refuses a second look to whoever applied the sanction, so this one is read and left.
