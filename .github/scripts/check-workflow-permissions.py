@@ -20,6 +20,9 @@
   waited for a reviewer, went with the previews (ADR-070), and the scope
   also re-runs and deletes runs, starts and disables workflows, approves the
   runs of fork pull requests and deletes caches and artifacts;
+- the App that merges Dependabot's updates past main's review (ADR-087) is
+  asked for its token in dependabot-merge.yml alone, which starts by its
+  schedule or by hand and never by a pull request;
 - a job's permissions are a list of scopes, never a word (write-all), and a
   job that calls a reusable workflow is held to the same scopes;
 - every checkout sets persist-credentials: false;
@@ -179,8 +182,18 @@ for path in WORKFLOWS:
             and (step.get("with") or {}).get("publish_results") is True
             for step in job.get("steps", []) or []
         )
+        # The App that passes main's review gives its token to one workflow.
+        mints_app_token = any(
+            str(step.get("uses", "")).startswith("actions/create-github-app-token@")
+            for step in job.get("steps", []) or []
+        )
+        if mints_app_token and (name != "dependabot-merge.yml" or triggers - {"schedule", "workflow_dispatch"}):
+            problems.append(
+                f"{name}/{job_id}: asks for an App's token; only dependabot-merge.yml does, by its schedule or by hand (ADR-087)"
+            )
         exchanges_token = (
             "aws-oidc.sh" in text
+            or mints_app_token
             or "ACTIONS_ID_TOKEN_REQUEST_URL" in text
             or publishes_scorecard
             or attests
