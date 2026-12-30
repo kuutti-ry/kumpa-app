@@ -109,6 +109,8 @@ createServer((request, response) => {
   try {
     if (url.pathname === "/be") {
       const said = be(String(url.searchParams.get("what")), String(url.searchParams.get("from")));
+      // What was asked for comes back: text, never a page.
+      response.setHeader("content-type", "text/plain; charset=utf-8");
       response.end(`${said}\n`);
       return;
     }
@@ -120,9 +122,11 @@ createServer((request, response) => {
       `${what}: ${request.headers["expo-platform"] ?? "-"} ${url.pathname} ${given.status} ${id}`,
     );
   } catch (error) {
-    response.writeHead(500).end(`${error}\n`);
+    response.statusCode = 500;
+    response.setHeader("content-type", "text/plain; charset=utf-8");
+    response.end(`${error}\n`);
   }
-}).listen(PORT, () => console.log(`no update yet at ${address}`));
+}).listen(PORT, "127.0.0.1", () => console.log(`no update yet at ${address}`));
 
 function idOf(bytes: Buffer): string {
   const body = bytes.length ? parts(bytes)[0]?.body : undefined;

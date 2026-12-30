@@ -90,16 +90,23 @@ describe("a signature", () => {
   });
 });
 
+/** The certificate and the private key of one file, which has them in that order. */
+function halves(pem: string): [string, string] {
+  const end = "-----END CERTIFICATE-----\n";
+  const at = pem.indexOf(end) + end.length;
+  return [pem.slice(0, at), pem.slice(at)];
+}
+
 describe("the signer", () => {
   it("has the days its certificate says", () => {
     expect([daysLeft(ours.signer, now), daysLeft(ours.signer, later(400))]).toEqual([395, -5]);
   });
 
   it("is refused without its own private key", () => {
-    const [leaf] = ours.signer.split("-----BEGIN PRIVATE KEY-----");
-    const other = theirs.signer.slice(theirs.signer.indexOf("-----BEGIN PRIVATE KEY-----"));
+    const [leaf] = halves(ours.signer);
+    const [, other] = halves(theirs.signer);
     expect(() => openSigner(ours.root, `${leaf}${other}`, now)).toThrow("not the signer's");
-    expect(() => openSigner(ours.root, String(leaf), now)).toThrow();
+    expect(() => openSigner(ours.root, leaf, now)).toThrow();
   });
 
   it("is refused when there is no certificate, or more than one", () => {
@@ -113,7 +120,7 @@ describe("the signer", () => {
   // app without updates if CI signed with it.
   describe("is refused under a chain no phone takes:", () => {
     let top: string;
-    const root = (pem: string) => String(pem.split("-----BEGIN PRIVATE KEY-----")[0]);
+    const root = (pem: string) => halves(pem)[0];
     beforeAll(() => {
       top = certificate({ ca: true, codeSigning: false });
     });
