@@ -92,7 +92,7 @@ Open an issue from one of the templates. Its first field, and the first paragrap
 - Work on a branch of this repository (members of the `contributors` team have write) or on a fork; open the pull request against `main` with `Refs #<issue>` in the body (the `issue-link` check refuses a missing reference and a closing keyword: a merge closes nothing by itself; the issue is closed after it, once nothing is left on it, and what testing finds becomes a new issue).
 - A pull request from a contributor needs one approving review, and one more when its changes are attributed to no person (a coding agent's pull request). A pull request deploys nothing before it merges: a change is tried locally with `pnpm env:up` and the mock bank, in CI, and with the end-to-end flows on a pull request labelled `e2e`, and on staging after the merge (ADR-070).
 - History is linear: no merge commits. Pull requests are squash-merged, nothing else (the ruleset allows only squash).
-- Dependency updates arrive as Dependabot pull requests.
+- Dependency updates arrive as Dependabot pull requests. A minor or patch update whose checks are green merges by itself, except one that can move the phone app's native side; the rest wait for a person (ADR-087).
 
 ## Secrets
 
