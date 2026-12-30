@@ -9,7 +9,7 @@ import {
   SanctionReason,
   SUSPENSION_DAYS_MAX,
 } from "@kuutti/schema";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { Alert } from "../../components/ui/alert.tsx";
 import { Button } from "../../components/ui/button.tsx";
 import { Input } from "../../components/ui/input.tsx";
@@ -203,10 +203,11 @@ export function Sanctions({
       : t("admin.sanction.nobody");
 
   // The sanction whose case number was typed at Search (#929). Each has one, an automatic rule's
-  // too, which nobody is told while it lasts (ADR-073 §2).
+  // too, which nobody is told while it lasts (ADR-073 §2). Its row takes the focus as it is drawn,
+  // with no moment in between when it is on the screen and the focus is elsewhere.
   const opened = useRef<HTMLLIElement>(null);
   const found = !!items?.some((s) => caseNumberOf(s.id) === caseNumber);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (found) opened.current?.focus();
   }, [found]);
 

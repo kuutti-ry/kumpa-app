@@ -261,9 +261,11 @@ describe("the case the page was opened at (#929)", () => {
     screen.getAllByRole("listitem").filter((row) => row.getAttribute("aria-current") === "true");
 
   it("is framed and takes the focus once, and keeps its frame when the list is read again", async () => {
+    // Held until the lift is said, so that the new list is drawn after it and not with it.
+    const again = held();
     fetchMock([
       thePage(),
-      listOf([FIRST, ASKED]),
+      on("GET", LIST, () => json({ items: [FIRST, ASKED] }), again.answer),
       on("POST", liftRoute(FIRST), () => json(answerOf({ ...FIRST, liftedAt: LIFTED }))),
     ]);
     show("moderator", at("K-7F3A-91C2"));
@@ -275,6 +277,11 @@ describe("the case the page was opened at (#929)", () => {
     const { dialog } = press("Lift", await rowOf(FIRST.note));
     fireEvent.click(within(dialog).getByRole("button", { name: "Lift" }));
     await waitFor(() => expect(sanctionStatus()).toHaveFocus());
+    again.release(
+      json({ items: [{ ...FIRST, liftedAt: LIFTED, note: "The first, lifted" }, ASKED] }),
+    );
+    await rowOf("The first, lifted");
+    expect(sanctionStatus()).toHaveFocus();
     expect(marked()).toEqual([await rowOf(ASKED.note)]);
   });
 
