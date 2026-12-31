@@ -10,7 +10,6 @@ import {
   LOCALE_NAMES,
   LOCALES,
   parseAcceptLanguage,
-  RELEASED_LOCALES,
   realLocale,
   resolveLocale,
   typedT,
@@ -203,13 +202,8 @@ describe("the language a request gets", () => {
     expect(resolveLocale(preferences)).toBe(locale);
   });
 
-  it("is the first allowed one when English is not allowed", () => {
-    expect(resolveLocale(["de"], ["sv", "fi"])).toBe("sv");
-  });
-
-  it("is never Stadi, here or in a release: a request naming it is Finnish, like a Finnish phone", () => {
+  it("is never Stadi: a request naming it is Finnish, like a Finnish phone", () => {
     expect(resolveLocale(["fi-x-stadi"])).toBe("fi");
-    expect(resolveLocale(["fi-x-stadi"], RELEASED_LOCALES)).toBe("fi");
     expect(resolveLocale(["fi-FI"])).toBe("fi");
   });
 
@@ -281,10 +275,6 @@ describe("Stadi", () => {
     const fixed = typedT(createI18n({ locale: "en" }), "fi-x-stadi");
     expect(fixed("queue.like")).toBe("Digaan");
     expect(fixed("load.retry")).toBe("Yritä uudelleen");
-  });
-
-  it("stays out of a release", () => {
-    expect(RELEASED_LOCALES).not.toContain("fi-x-stadi");
   });
 
   it.each([

@@ -5,7 +5,6 @@ import {
   LOCALES,
   type Locale,
   PSEUDO_LOCALE,
-  RELEASED_LOCALES,
   realLocale,
   resolveLocale,
 } from "@kuutti/i18n";
@@ -24,12 +23,9 @@ const pseudo: Readonly<Record<string, string>> | undefined = __DEV__
   ? (require("@kuutti/i18n/pseudo") as typeof import("@kuutti/i18n/pseudo")).enXA
   : undefined;
 
-/** All three app languages ship from main. Stadi stays a preview option (#521). */
-export const SERVED_LOCALES: readonly Locale[] = isProduction() ? RELEASED_LOCALES : LOCALES;
-
-/** What the language picker offers: the served catalogues, and en-XA in dev builds. */
+/** What the language picker offers: every catalogue, Stadi's too (#960), and en-XA in dev builds. */
 export const OFFERED_LOCALES: readonly AnyLocale[] =
-  pseudo && !isProduction() ? [...SERVED_LOCALES, PSEUDO_LOCALE] : SERVED_LOCALES;
+  pseudo && !isProduction() ? [...LOCALES, PSEUDO_LOCALE] : LOCALES;
 
 /**
  * The flag shown next to each language in the picker. A language is not a
@@ -64,10 +60,7 @@ const LocaleSettingsContext = React.createContext<LocaleSettings | null>(null);
  * to English per key). Changing either re-renders every useT().
  */
 export function LocaleProvider({ children }: { children: React.ReactNode }) {
-  const deviceLocale = resolveLocale(
-    useLocales().map((locale) => locale.languageTag),
-    SERVED_LOCALES,
-  );
+  const deviceLocale = resolveLocale(useLocales().map((locale) => locale.languageTag));
   const [preference, setPreferenceState] = React.useState<LocalePreference>("system");
   const picked = React.useRef(false);
   const [i18n] = React.useState(() => createReactI18n({ locale: deviceLocale, pseudo }));

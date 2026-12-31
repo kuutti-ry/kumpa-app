@@ -7,7 +7,6 @@ import {
   formatNumber,
   formatTime,
   parseAcceptLanguage,
-  RELEASED_LOCALES,
   resolveLocale,
   typedT,
 } from "./index.ts";
@@ -74,17 +73,12 @@ describe("locale resolution", () => {
     expect(resolveLocale(["de-DE", "sv_SE", "fi"])).toBe("sv");
     expect(resolveLocale(["de-DE"])).toBe("en");
     expect(resolveLocale([])).toBe("en");
-    // The answer is always one of the allowed locales (#55).
-    expect(resolveLocale(["sv-FI", "fi"], ["en", "fi"])).toBe("fi");
-    expect(resolveLocale(["sv"], ["en", "fi"])).toBe("en");
-    expect(resolveLocale(["sv"], ["fi"])).toBe("fi");
-    expect(() => resolveLocale(["fi"], [])).toThrow(/at least one/);
   });
 
-  it("uses the first supported language on a phone, including Swedish in production", () => {
-    expect(resolveLocale(["sv-FI", "fi-FI"], RELEASED_LOCALES)).toBe("sv");
-    expect(resolveLocale(["ru", "fi-FI"], RELEASED_LOCALES)).toBe("fi");
-    expect(resolveLocale(["ar"], RELEASED_LOCALES)).toBe("en");
+  it("uses the first supported language on a phone", () => {
+    expect(resolveLocale(["sv-FI", "fi-FI"])).toBe("sv");
+    expect(resolveLocale(["ru", "fi-FI"])).toBe("fi");
+    expect(resolveLocale(["ar"])).toBe("en");
   });
 
   it("reads Accept-Language by weight and drops q=0 and the wildcard", () => {

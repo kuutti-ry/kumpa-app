@@ -27,5 +27,5 @@ export function appEnvironment(): AppEnvironment {
   return appEnvironmentOf(Updates.channel, process.env.EXPO_PUBLIC_APP_ENV);
 }
 
-/** The store's build: no tech config, no test error, released languages only. */
+/** The store's build: no tech config, no test error, no test language. */
 export const isProduction = (): boolean => appEnvironment() === "production";

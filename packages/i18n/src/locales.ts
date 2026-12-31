@@ -1,6 +1,8 @@
-/** Locales with a catalogue. English is the source; fi and sv fall back to it (TD-17). */
-export const RELEASED_LOCALES = ["en", "fi", "sv"] as const;
-export const LOCALES = [...RELEASED_LOCALES, "fi-x-stadi"] as const;
+/**
+ * Locales with a catalogue, every one offered in every build. English is the
+ * source; fi and sv fall back to it (TD-17).
+ */
+export const LOCALES = ["en", "fi", "sv", "fi-x-stadi"] as const;
 export type Locale = (typeof LOCALES)[number];
 
 /**
@@ -8,7 +10,7 @@ export type Locale = (typeof LOCALES)[number];
  * `fi-x-stadi` is Stadin slangi, a joke beside the three real languages, under
  * a BCP 47 private-use tag that no phone or browser asks for: a person picks it
  * in the app. A key with no `slangi:` text in messages.yaml is the Finnish
- * text. It stays out of RELEASED_LOCALES.
+ * text.
  */
 export const FICTIONAL_LOCALES = { "fi-x-stadi": "fi" } as const satisfies Partial<
   Record<Locale, Locale>
@@ -47,22 +49,14 @@ export function realLocale(locale: string): RealLocale {
  * are both Finnish, and so is a request naming fi-x-stadi: nothing the API
  * says is in slang), else English. Input is a list of BCP 47 tags in order of
  * preference: the device's locales, or a parsed Accept-Language header.
- * `allowed` narrows the catalogues on offer, to RELEASED_LOCALES in production,
- * and the answer is always one of them: English when it is allowed, else the
- * first allowed locale. An empty list is a programming error.
  */
-export function resolveLocale(
-  preferences: readonly string[],
-  allowed: readonly Locale[] = LOCALES,
-): Locale {
-  const [first] = allowed;
-  if (first === undefined) throw new Error("resolveLocale needs at least one allowed locale");
+export function resolveLocale(preferences: readonly string[]): Locale {
   for (const tag of preferences) {
     const language = tag.trim().toLowerCase().split(/[-_]/)[0] ?? "";
-    const match = allowed.find((locale) => locale === language);
+    const match = LOCALES.find((locale) => locale === language);
     if (match) return match;
   }
-  return allowed.includes(DEFAULT_LOCALE) ? DEFAULT_LOCALE : first;
+  return DEFAULT_LOCALE;
 }
 
 const MAX_ACCEPT_LANGUAGE_LENGTH = 256;
