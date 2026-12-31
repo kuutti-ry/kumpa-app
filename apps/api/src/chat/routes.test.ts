@@ -168,7 +168,9 @@ describe("the list and one conversation", () => {
   }) => {
     const a = await person(ctx, "Aino");
     const b = await person(ctx, "Bea");
+    const openedAt = new Date(Date.now() - DAY);
     const id = await conversationBetween(ctx.client, a.accountId, b.accountId, {
+      openedAt,
       messages: [
         { from: "a", body: "Hei" },
         { from: "a", body: "Mitä kuuluu?" },
@@ -180,6 +182,8 @@ describe("the list and one conversation", () => {
     expect(detail).toMatchObject({
       id,
       state: "open",
+      // The match's own time, not the last message's (#886).
+      matchedAt: openedAt.toISOString(),
       limits: { maxLength: 2000 },
       counterpartReadUpTo: 2,
       counterpart: { deleted: false, name: "Bea", thumb: null },

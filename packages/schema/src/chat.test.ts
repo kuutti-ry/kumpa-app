@@ -111,6 +111,16 @@ describe("the counterpart and the conversation", () => {
     expect(detail.limits.maxLength).toBe(2000);
     // Whether Report is offered is the API's to say (#351).
     expect(ConversationDetail.safeParse({ ...detail, reportable: undefined }).success).toBe(false);
+    // When they matched, a moment and nothing else; an older API says none (#886).
+    expect(detail.matchedAt).toBeUndefined();
+    const matchedAt = "2026-12-31T10:00:00.000Z";
+    expect(ConversationDetail.parse({ ...detail, matchedAt }).matchedAt).toBe(matchedAt);
+    for (const wrong of ["2026-12-31", "", null, 1_798_711_200_000]) {
+      expect(
+        ConversationDetail.safeParse({ ...detail, matchedAt: wrong }).success,
+        String(wrong),
+      ).toBe(false);
+    }
     // An ended conversation names nobody (#351, ADR-031 Open 10).
     expect(
       ConversationDetail.parse({ ...detail, closedHow: "unmatch", counterpart: null }).counterpart,

@@ -399,9 +399,10 @@ export function ConversationScreen({ id }: { id: string }) {
   }, [ready, arrived, show]);
 
   // A match opened: the one thing the store's star dialog waits for (#886).
+  const matchedAt = view.status === "ready" ? view.detail.matchedAt : undefined;
   useEffect(() => {
-    if (ready) matchOpened();
-  }, [ready]);
+    if (ready) matchOpened(matchedAt);
+  }, [ready, matchedAt]);
 
   // The newest held is what the socket's next resume names.
   const newestSeq = view.status === "ready" ? (view.messages.at(-1)?.seq ?? 0) : null;

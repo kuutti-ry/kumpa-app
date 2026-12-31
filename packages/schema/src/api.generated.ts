@@ -9973,6 +9973,8 @@ export interface components {
                 mine: components["schemas"]["LikedVoice"];
                 theirs: components["schemas"]["LikedVoice"];
             };
+            /** Format: date-time */
+            matchedAt?: string;
         };
         ConversationContacts: {
             mine: {

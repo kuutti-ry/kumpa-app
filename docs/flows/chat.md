@@ -26,7 +26,7 @@ apps/api/src/chat/archive.ts
 apps/api/src/notifications/push.ts
 -->
 
-How two people talk once they have matched: the list of their conversations and whose turn each one is, writing to each other, a message arriving while the other person has the app open or later by push, sending a photo, sharing a way to reach them outside the app, ending a conversation, and the phone's own star dialog, once, after the first match opened. Everyone with a match goes through it, on both sides.
+How two people talk once they have matched: the list of their conversations and whose turn each one is, writing to each other, a message arriving while the other person has the app open or later by push, sending a photo, sharing a way to reach them outside the app, ending a conversation, and the phone's own star dialog, twice at most, after a match opened. Everyone with a match goes through it, on both sides.
 
 ## Part 1: from a match to a message
 
@@ -261,12 +261,12 @@ flowchart TB
 50. The person is back on the list, which says "The conversation has ended.", with "Support when it's hard", the way to the support page. The conversation is under Archived as "Conversation ended" with its last line; opened, its heading says "Conversation ended", and where the field was stands only "Support when it's hard".
 51. The other person finds it the same way, under Archived as "Conversation ended", with no name, age or photo; inside, "The other person" before their messages, the same heading, and "Support when it's hard" where the field was. A conversation open on their screen turns so at once, and a screen reader hears "This conversation has ended." Nothing says who ended it or how: an end, a block, a report and a ban all read the same. Either of them may still report it for `report_after_close_days`. They are not shown each other in [People](queue.md) for `ended_cooldown_days` after the end, and then only as somebody seen before; a new match then opens a new conversation (step 2). A conversation the other person's deletion ended reads instead "Deleted user", with "This person deleted their account."
 
-## Part 5: rating the app, once
+## Part 5: rating the app, twice at most
 
 ```mermaid
 flowchart TB
-  accTitle: Chat, part 5: rating the app, once
-  accDescr: After a person has opened a match's conversation and is back on the home screen, the app asks the phone, once and for good, to show its own star dialog. It waits a few seconds, and puts it off to the next return when the person leaves home or the app, or home shows an unread notice or the offer of notifications. The store decides whether the dialog shows, and tells the app nothing.
+  accTitle: Chat, part 5: rating the app, twice at most
+  accDescr: After a person has opened a match's conversation and is back on the home screen, the app asks the phone to show its own star dialog. It asks a second time for a match made since the first, some months on at the earliest, and never again. It waits a few seconds, and puts it off to the next return when the person leaves home or the app, or home shows an unread notice or the offer of notifications. The store decides whether the dialog shows, and tells the app nothing.
   subgraph person["The person"]
     s52(["Opens a match's conversation"])
     s53["Comes back to the home screen"]
@@ -275,15 +275,19 @@ flowchart TB
   subgraph app["The app"]
     s54{"Still on home after a few seconds, with nothing there to answer?"}
     s55{"Asked on this phone before?"}
-    s56["Notes on the phone that it asked, and asks the phone for its star dialog"]
+    s59{"Some months on, and the match made since?"}
+    s56["Notes on the phone that it asks, and asks the phone for its star dialog"]
     s58(["Asks nothing"])
   end
   s52 --> s53
   s53 --> s54
   s54 -->|"no: the next return"| s53
   s54 -->|"yes"| s55
-  s55 -->|"no"| s56
-  s55 -->|"yes"| s58
+  s55 -->|"never"| s56
+  s55 -->|"once"| s59
+  s55 -->|"twice"| s58
+  s59 -->|"yes"| s56
+  s59 -->|"no"| s58
   s56 --> s57
 ```
 
@@ -292,10 +296,11 @@ flowchart TB
 52. The person opens the conversation of a match (8), from "Say hello" or from the list. Either of the two does this for themselves. A conversation that could not be read, or that is gone, is not opened.
 53. They come back to the home screen. Opening the app on home is no return: the match has to have been opened since the app started.
 54. Is the person still on home after a few seconds, with the app in front, and nothing there that waits for an answer, an unread notice or the offer of notifications ([Notifications](notifications.md))? Yes: 55. No: the next return to home (53), also when the notice or the offer has been answered meanwhile.
-55. Asked on this phone before? Yes: 58. No: 56. The phone remembers it by itself, and neither Kumpa's servers nor its logs learn that somebody was asked.
-56. The app notes on the phone that it asked, then asks the phone for the store's own star dialog. Nothing of Kumpa's comes before it or around it, and everybody is asked alike, whether or not they seem happy. Only the app from the stores asks, and not on a phone a store's reviewer has turned to the test environment ([Signing in](sign-in.md)).
+55. Asked on this phone before? Never: 56. Once: 59. Twice: 58. The phone remembers it by itself, and neither Kumpa's servers nor its logs learn that somebody was asked.
+56. The app notes on the phone that it asks, the first time with the date, then asks the phone for the store's own star dialog. Nothing of Kumpa's comes before it or around it, and everybody is asked alike, whether or not they seem happy. Only the app from the stores asks, and not on a phone a store's reviewer has turned to the test environment ([Signing in](sign-in.md)).
 57. The person rates the app in the phone's dialog or closes it. Apple or Google decides whether the dialog shows at all, and neither tells the app that it did or what became of it. What a person wants to tell Kumpa goes through Give feedback ([Settings, consents and feedback](settings-and-feedback.md)), open to everybody as before.
-58. Nothing is asked, then or later.
+58. Nothing is asked. After the second time nothing is asked again; after the first, a later match may still bring the second (59).
+59. Have some months passed since the first time, and was a match the person has opened since the app started made after it? Yes: 56. No: 58. A conversation from before the first time brings no second, however often it is opened. The stores tell the app nothing (57), so the second time comes also to a person who rated Kumpa the first.
 
 ## Where it lives
 
@@ -335,3 +340,4 @@ flowchart TB
 - 2026-12-27 (#884): the app deletes its own copy of an attached photo once it is sent, refused for the picture itself, taken off or left behind; the phone kept it for weeks.
 - 2026-12-29 (the designers' "Let them hear you"): the lines above the first message may name a voice answer; no recording plays there.
 - 2026-12-29 (#886): once a match's conversation was opened, the next return to home brings the phone's own star dialog, once.
+- 2026-12-31 (#886): the star dialog may come a second time, for a match made since the first, some months on at the earliest, and never after that.
