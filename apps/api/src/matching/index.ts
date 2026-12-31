@@ -24,7 +24,7 @@ export { bandBetween, inEachOthersPool, type PoolPerson, relaxedBy } from "./poo
 export {
   CHANGE_CADENCE_KEY,
   deletePreferencesOfAccount,
-  deleteSeeksOfAccount,
+  deleteSensitivePreferences,
   nextChangeFrom,
   preferencesFrom,
   readPreferences,

@@ -24,18 +24,16 @@ import { useSession } from "./session";
 export type ConsentState = "loading" | "unavailable" | "on" | "off" | "outdated";
 
 /**
- * A withdrawable consent as the API holds it (#46, #146, ADR-010 §4): on when
- * an active consent of the kind names the current wording, off otherwise, and
- * outdated when the wording built into this app is older than the API's: no
+ * A withdrawable consent as the API holds it (#46, #146, ADR-010 §4): on while
+ * one of any wording stands, since its answers are stored and withdrawing it is
+ * the way to take them back, also for whoever does not accept a newer wording
+ * (#960, GDPR art. 7(3)); onboarding asks for that one. Without one it is off,
+ * or outdated when the wording built into this app is older than the API's: no
  * consent for a text this app never showed.
  */
 function stateOf(kind: WithdrawableConsentKind, consents: ConsentsResponse): ConsentState {
-  const current = consents.currentVersions[kind];
-  if (bundledVersion(kind) !== current) return "outdated";
-  const active = consents.consents.some(
-    (c) => c.kind === kind && c.withdrawnAt === null && c.version === current,
-  );
-  return active ? "on" : "off";
+  if (consents.consents.some((c) => c.kind === kind && c.withdrawnAt === null)) return "on";
+  return bundledVersion(kind) === consents.currentVersions[kind] ? "off" : "outdated";
 }
 
 const statesOf = (consents: ConsentsResponse): Record<WithdrawableConsentKind, ConsentState> => ({

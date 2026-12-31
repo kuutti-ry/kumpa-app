@@ -647,7 +647,7 @@ describe("GenderScreen", () => {
           path: "/profile",
           body: expect.objectContaining({
             fields: { intent: "casual", identityLabel: "agender" },
-            hiddenFields: ["identityLabel"],
+            hiddenFields: ["religion", "politics", "identityLabel"],
           }),
         },
       ]);
@@ -664,7 +664,10 @@ describe("GenderScreen", () => {
       await press(cardBox());
       await leaveAndGo(view);
       expect(writes).toEqual([
-        { path: "/profile", body: expect.objectContaining({ hiddenFields: [] }) },
+        {
+          path: "/profile",
+          body: expect.objectContaining({ hiddenFields: ["religion", "politics"] }),
+        },
       ]);
     });
 

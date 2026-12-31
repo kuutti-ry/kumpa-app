@@ -16,7 +16,7 @@ import {
   ProfileUpdate,
   PromptAnswer,
 } from "./profile.ts";
-import { CARD_FIELD_KEYS, PROFILE_FIELDS, type ProfileFields } from "./profile-fields.ts";
+import { HiddenField, PROFILE_FIELDS, type ProfileFields } from "./profile-fields.ts";
 import { PROMPT_KEYS } from "./prompts.ts";
 
 // The profile as written and the card as seen (#47, ADR-009): trimmed text at
@@ -190,6 +190,34 @@ describe("a guild and its school in an update (#677)", () => {
     const fields = { guild: ["aalto_fyysikkokilta"] };
     const document = { ...profile, fields, specialCategoryConsent: null, updatedAt: at };
     expect(ProfileDocument.parse(document).fields).toEqual(fields);
+  });
+});
+
+describe("the name of a school abroad in an update (#960)", () => {
+  const withFields = (fields: Record<string, unknown>) => ({ ...profile, fields });
+  const universityAbroad = "Uppsala universitet";
+
+  it.each([
+    ["with the answer it names", { university: ["abroad"], universityAbroad }],
+    ["beside a school in Finland", { university: ["aalto", "abroad"], universityAbroad }],
+    ["left out, since it is nobody's duty", { university: ["abroad"] }],
+  ])("is taken %s", (_, fields) => {
+    expect(ProfileUpdate.parse(withFields(fields)).fields).toEqual(fields);
+  });
+
+  it.each([
+    ["without a school", { universityAbroad }],
+    ["with schools in Finland alone", { university: ["aalto", "tuni"], universityAbroad }],
+  ])("is refused %s, said at the name and without repeating it", (_, fields) => {
+    const refused = issues(ProfileUpdate, withFields(fields));
+    expect(refused).toEqual([
+      {
+        code: "custom",
+        path: "fields.universityAbroad",
+        message: "a name for a school abroad that was not named",
+      },
+    ]);
+    expect(JSON.stringify(refused)).not.toContain("Uppsala");
   });
 });
 
@@ -453,11 +481,12 @@ describe("the hidden fields of a profile (#515)", () => {
 
   it("refuses to hide what no card carries, and more than a card carries", () => {
     expect(ProfileUpdate.safeParse({ ...update, hiddenFields: ["education"] }).success).toBe(false);
-    expect(ProfileUpdate.safeParse({ ...update, hiddenFields: [...CARD_FIELD_KEYS] }).success).toBe(
-      true,
-    );
     expect(
-      ProfileUpdate.safeParse({ ...update, hiddenFields: [...CARD_FIELD_KEYS, "intent"] }).success,
+      ProfileUpdate.safeParse({ ...update, hiddenFields: [...HiddenField.options] }).success,
+    ).toBe(true);
+    expect(
+      ProfileUpdate.safeParse({ ...update, hiddenFields: [...HiddenField.options, "intent"] })
+        .success,
     ).toBe(false);
   });
 });

@@ -279,6 +279,15 @@ describe("RowGroup", () => {
     });
   });
 
+  // Religion has no icon among the deal-breakers, whose other rows have one (#960).
+  it("keeps the picture's place on a row without one, and only where another row has one", async () => {
+    const plain: Row = { key: "plain", title: "Plain", onPress: () => undefined };
+    await renderWithTheme(<RowGroup rows={[{ ...plain, key: "sun", icon: Sun }, plain]} />);
+    expect(screen.getAllByTestId("no-picture")).toHaveLength(1);
+    await screen.rerender(underProviders(<RowGroup rows={[plain]} />));
+    expect(screen.queryByTestId("no-picture")).toBeNull();
+  });
+
   it("reads a row with nothing to open, its detail as the value", async () => {
     await renderWithTheme(
       <RowGroup

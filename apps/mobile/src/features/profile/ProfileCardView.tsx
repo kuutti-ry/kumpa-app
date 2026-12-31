@@ -11,6 +11,7 @@ import {
   type ProfileCard,
   type ProfileFieldKey,
   type SharedField,
+  UNIVERSITY_ABROAD,
 } from "@kuutti/schema";
 import { Image } from "expo-image";
 import Check from "lucide-react-native/icons/check";
@@ -43,10 +44,12 @@ const SAFETY_ACTION = "blockOrReport";
  * The answers the card shows as chips after its first photo (#644, the
  * maintainer's of 07/11/2026): what the person is here for and the six a
  * deal-breaker can be set on, the answers people care enough about to filter
- * on, in the registry's order.
+ * on, in the registry's order. A religion, which takes one too since #960,
+ * stays at the card's end with the other beliefs: it is a sensitive answer,
+ * and nobody's first fact.
  */
 const KEY_FACTS: readonly ProfileFieldKey[] = CARD_FIELD_KEYS.filter(
-  (key) => key === "intent" || DEAL_BREAKER_FIELDS.includes(key),
+  (key) => key === "intent" || (DEAL_BREAKER_FIELDS.includes(key) && key !== "religion"),
 );
 
 /** What can be shared (#150), and so named by a like (#463). */
@@ -239,7 +242,10 @@ export function ProfileCardView({
               text:
                 key === "guild"
                   ? guildWords(t, option as GuildOption)
-                  : t(optionKey(key, String(option))),
+                  : // A school abroad by the name the person typed, if they did (#960).
+                    option === UNIVERSITY_ABROAD && typeof fields.universityAbroad === "string"
+                    ? fields.universityAbroad
+                    : t(optionKey(key, String(option))),
             }));
     // "Another guild" of two schools is one chip: the card does not say whose (#677).
     const once =
@@ -635,7 +641,8 @@ function CardPhoto({
 }
 
 const PHOTO_SHAPE: ViewStyle = { width: "100%", aspectRatio: 3 / 4 };
-const POSTER_TITLE = "font-heading text-[40px] leading-[46px]";
+// The type scale's display, a hair under 46 as there (tailwind.config.js).
+const POSTER_TITLE = "font-heading text-[40px] leading-[45.99px]";
 const POSTER_TONES = ["bg-chip-1", "bg-chip-2", "bg-chip-3"] as const;
 
 /**

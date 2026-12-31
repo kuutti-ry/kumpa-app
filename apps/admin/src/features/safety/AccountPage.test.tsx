@@ -287,6 +287,8 @@ describe("the way to a sanction by its case number (#929)", () => {
     expect(
       await screen.findByRole("heading", { level: 2, name: "Account 6f1c1c4e" }),
     ).toBeInTheDocument();
+    // The heading is drawn from the address, before the page has asked for anything.
+    expect(await screen.findByText(ID)).toBeInTheDocument();
     expect(asked(calls)).toEqual([
       `GET /admin/cases/${NUMBER}`,
       `GET /admin/accounts/${ID}`,

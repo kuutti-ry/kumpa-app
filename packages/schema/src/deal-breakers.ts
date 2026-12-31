@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DISTANCE_FILTER_BANDS } from "./distance.ts";
+import { DISTANCE_FILTER_BANDS, DistanceEdges } from "./distance.ts";
 import { DEAL_BREAKER_FIELDS, PROFILE_FIELDS, type ProfileFieldKey } from "./profile-fields.ts";
 
 /**
@@ -10,7 +10,10 @@ import { DEAL_BREAKER_FIELDS, PROFILE_FIELDS, type ProfileFieldKey } from "./pro
  * back is paused, which is read, never stored. #87 applies them in the pool,
  * both ways. `distance` is one with no field of the registry (ADR-061 §7): it
  * reads the home everybody has, so it is never paused, and it stores
- * `includeUnknown` true since nobody can leave it unanswered.
+ * `includeUnknown` true since nobody can leave it unanswered. One on a
+ * special-category field (religion, #960) says as much as an answer there: it
+ * is set and changed only under the sensitive-answers consent, and goes with it
+ * (ADR-019 §4).
  */
 
 type DealBreakerKey = ProfileFieldKey | "distance";
@@ -78,6 +81,12 @@ export const DealBreakersResponse = z
     dealBreakers: z.array(StoredDealBreaker).max(DEAL_BREAKERS_CAP),
     /** How many a person may have: `matching_config.deal_breakers_max`. */
     max: z.int().min(0).max(DEAL_BREAKERS_CAP),
+    /**
+     * The bands' edges now, for what the distance filter's buttons reach
+     * (#960). When absent, from an API older than the app, the buttons say the
+     * band alone.
+     */
+    distanceKm: DistanceEdges.optional(),
   })
   .meta({ id: "DealBreakersResponse" });
 export type DealBreakersResponse = z.infer<typeof DealBreakersResponse>;

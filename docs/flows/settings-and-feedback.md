@@ -94,13 +94,13 @@ flowchart TB
 ```mermaid
 flowchart TB
   accTitle: Settings, consents and feedback, part 2: the sensitive answers
-  accDescr: The row Sensitive answers holds the consent's switch. Turned on, the API records the yes to the version this app carries, within a cap of changes a day. Turned off, it marks the consent withdrawn and deletes whom the person seeks, their parties and their religion, and home sends them back to whom they seek, with the consent beside it, before matching goes on.
+  accDescr: The row Sensitive answers holds the consent's switch. Turned on, the API records the yes to the version this app carries, within a cap of changes a day. Turned off, it marks the consent withdrawn and deletes whom the person seeks, their parties, their religion and their deal-breaker on it, and home sends them back to whom they seek, with the consent beside it, before matching goes on.
   subgraph person["The person"]
     s16(["Opens Sensitive answers in Settings"])
     s21{"Which way?"}
   end
   subgraph app["The app"]
-    s18{"Does the API name a newer wording than this app carries?"}
+    s18{"No consent given, and a newer wording than this app carries?"}
     s19(["Says the text has a newer version; the switch waits for an app update"])
     s20["Says what the consent covers, with the switch Store my sensitive answers and a link to its full text"]
     s23(["Keeps the saved switch position and says That didn’t work. Try again."])
@@ -112,7 +112,7 @@ flowchart TB
     s17["Answers the consents given and the current version of each wording"]
     s22{"Given fewer times in a day than its cap?"}
     s24["Records the yes to this version, in the language shown"]
-    s25["Marks the consent withdrawn and deletes whom the person seeks, their parties and their religion"]
+    s25["Marks the consent withdrawn and deletes whom the person seeks, their parties, their religion and their deal-breaker on it"]
   end
   s16 --> s17
   s17 --> s18
@@ -132,14 +132,14 @@ flowchart TB
 
 16. The person opens the row "Sensitive answers" in Settings, there while they are signed in, whose value says "On", "Off", or, marked, "Update the app to change it".
 17. The API answers the consents the person has given and the current version of each wording, as the list comes to the front and as the row opens.
-18. The app compares the version the API names with the one built into it. Different, since the API has moved on: 19. The same: 20.
+18. The app looks for a consent that stands, of any wording, and compares the version the API names with the one built into it. None given, and the API has moved on: 19. Otherwise: 20, where a consent to an earlier wording is on too, since its answers are stored, and can be withdrawn without accepting the newer one, which onboarding asks for.
 19. The row says "This text has a newer version than the one built into this app. Update the app to continue.", with "Update the app" under it, and the switch is drawn but cannot be turned: a yes is given only to a text this app has shown.
-20. The row says "This covers who you’re looking for, which parties you’d consider voting for and your religion. Turning it off deletes these answers and pauses matching. You keep your profile. To start matching again, you’ll need to tell us who you’re looking for.", then the switch "Store my sensitive answers", whose words turn it too, and "Read the full text on the website (version …)". The wording the person agreed to at the seek step says that whom they seek is stored to match them and, counted together with everyone else's answers, for the shares on the home screen, and that their own answer is never shown to anyone ([Onboarding](onboarding.md#part-1-before-the-bank-about-you-and-whom-you-look-for)). If the consents cannot be read, the row says why, the connection, the server or an app older than the server, with the way out that fits.
+20. The row says "This covers who you’re looking for, which parties you’d consider voting for and your religion. Turning it off deletes these answers and your deal-breaker on religion, and pauses matching. You keep your profile. To start matching again, you’ll need to tell us who you’re looking for.", then the switch "Store my sensitive answers", whose words turn it too, and "Read the full text on the website (version …)". The wording the person agreed to at the seek step lists the three answers with what the profile shows of each, and says that whom they seek is used to match them and for the statistics in the app, and that others can filter by religion ([Onboarding](onboarding.md#part-1-before-the-bank-about-you-and-whom-you-look-for)). If the consents cannot be read, the row says why, the connection, the server or an app older than the server, with the way out that fits.
 21. The person turns the switch. On: 22. Off: 25.
 22. The API counts how many times this consent was given in the day just past, counted back from now: each yes is a row kept as proof, so the changes are capped, at a number kept in code. Under the cap: 24. At it: 23.
 23. The app says "That didn’t work. Try again." under the switch, and the switch shows what the API holds. The same words follow whenever a change does not go through, either way.
 24. The API records the yes for the version this app carries, in the language of the legal text, English for a Swedish interface and Finnish for Stadi. Turned on again after a withdrawal, it leaves whom the person seeks still to be answered: home asks it, as in step 27.
-25. The API marks the sensitive-answers consent withdrawn and, in the same step, deletes whom the person seeks and the parties and the religion on their profile. The age window, the deal-breakers and the rest of the profile stay. The withdrawn row stays as the proof of what was agreed and when, until the account goes. Then 27.
+25. The API marks the sensitive-answers consent withdrawn and, in the same step, deletes whom the person seeks, the parties and the religion on their profile, and their deal-breaker on religion. The age window, the other deal-breakers and the rest of the profile stay. The withdrawn row stays as the proof of what was agreed and when, until the account goes. Then 27.
 26. The switch shows the yes as the API keeps it, and the row's value says On.
 27. The switch and the row say Off. When the person goes back to home, home reads where onboarding stands again and sends them to "Who are you looking for?", with the switch "I agree to Kuutti ry processing these sensitive answers" beside it; Continue waits for both ([Onboarding](onboarding.md#part-4-after-the-bank-the-photos-going-up-anything-still-open-and-profile-ready)). The age window is not asked again. The profile's What you seek asks for both as well while the consent is gone ([the profile](profile.md#part-5-what-you-seek)). Whom one seeks may be answered again at once: no wait applies to it.
 28. Until whom they seek is given again with the consent, the person is in nobody's People and has none of their own, since home sends them to onboarding first; the profile stays as it was.
@@ -245,3 +245,4 @@ flowchart TB
 - 2026-12-29 (#911): Terms of use and Privacy link to the newest text on the website, with no version in the app; and "Sensitive answers" has the button "Update the app" where its text says to.
 - 2026-12-29 (#922): whom one seeks and its consent, once taken back, can be given again on the profile's "What you seek" as well as in onboarding.
 - 2026-12-30 (#929): the line over the feedback form says that the sender gets no e-mail about it, where it said that no e-mail is sent: the moderators are mailed how much waits, and never what it says.
+- 2026-12-31 (#960): turning the sensitive answers off takes the deal-breaker on religion too, and the row says so; a consent to an earlier wording shows as on and can be withdrawn, in an app older than the newest wording too.

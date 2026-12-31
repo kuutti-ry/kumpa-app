@@ -4,6 +4,7 @@ import {
   Gender,
   type PreferencesResponse,
   type PreferencesUpdate,
+  SPECIAL_CATEGORY_FIELDS,
 } from "@kuutti/schema";
 import { z } from "zod";
 import { lockLiveAccount } from "../lib/db.ts";
@@ -36,7 +37,7 @@ export function nextChangeFrom(changedAt: Date | null, cadenceDays: number, at: 
  * wording. The consent is the identity slice's row, so the app hands this in;
  * it reads on the caller's transaction, under the account row's lock.
  */
-export type SeeksConsentReader = (tx: Queryable, accountId: string) => Promise<boolean>;
+export type SensitiveConsentReader = (tx: Queryable, accountId: string) => Promise<boolean>;
 
 type Row = { field: string; value: unknown };
 
@@ -80,7 +81,7 @@ export async function savePreferences(
   accountId: string,
   update: PreferencesUpdate,
   at: Date,
-  seeksConsent: SeeksConsentReader,
+  sensitiveConsent: SensitiveConsentReader,
 ): Promise<boolean> {
   return transaction(db, async (tx) => {
     // The lock erasure takes first (ADR-009 §8): a save racing an erasure
@@ -91,7 +92,7 @@ export async function savePreferences(
     // save either lands before the withdrawal, whose clear then removes the
     // answer, or waits, finds no consent and is refused, so no answer is left
     // behind with no consent on record.
-    if (seeks !== undefined && !(await seeksConsent(tx, accountId))) {
+    if (seeks !== undefined && !(await sensitiveConsent(tx, accountId))) {
       throw new AppError(
         403,
         "consent_required",
@@ -123,15 +124,19 @@ export async function savePreferences(
 
 /**
  * Withdrawing the special-category consent takes the seek answer with it
- * (ADR-019 §4, #146): the row goes, the age window stays, and onboarding asks
- * again.
+ * (ADR-019 §4, #146), and a deal-breaker on a special-category field, whose
+ * accepted answers say as much of the person (#960): those rows go, the age
+ * window and the other deal-breakers stay, and onboarding asks again.
  */
-export async function deleteSeeksOfAccount(db: Queryable, accountId: string): Promise<boolean> {
+export async function deleteSensitivePreferences(
+  db: Queryable,
+  accountId: string,
+): Promise<boolean> {
   return transaction(db, async (tx) => {
     if (!(await lockLiveAccount(tx, accountId))) return false;
-    await tx.query("DELETE FROM preferences WHERE account_id = $1 AND field = $2", [
+    await tx.query("DELETE FROM preferences WHERE account_id = $1 AND field = ANY($2::text[])", [
       accountId,
-      SEEKS,
+      [SEEKS, ...SPECIAL_CATEGORY_FIELDS],
     ]);
     return true;
   });

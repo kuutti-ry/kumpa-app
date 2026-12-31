@@ -350,7 +350,10 @@ describe("SectionScreen", () => {
     expect(puts).toEqual([]);
     await leaveAndGo(view);
     expect(puts).toHaveLength(1);
-    expect(puts[0]).toMatchObject({ fields: { smoking: "never" }, hiddenFields: ["smoking"] });
+    expect(puts[0]).toMatchObject({
+      fields: { smoking: "never" },
+      hiddenFields: ["religion", "politics", "smoking"],
+    });
   });
 
   it("saves nothing when a Hide was taken back before leaving (#515)", async () => {
@@ -883,7 +886,10 @@ describe("SectionScreen", () => {
       await press(cardBox("Looking for"));
       await leaveAndGo(view);
       expect(puts).toEqual([
-        expect.objectContaining({ fields: { intent: "casual" }, hiddenFields: ["intent"] }),
+        expect.objectContaining({
+          fields: { intent: "casual" },
+          hiddenFields: ["religion", "politics", "intent"],
+        }),
       ]);
     });
 

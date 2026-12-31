@@ -13,7 +13,7 @@ export { fieldLabelKey, partWords } from "./keys";
 export { LaterFieldScreen } from "./later/LaterFieldScreen";
 export { MissingFromProfile } from "./MissingFromProfile";
 export { NeededNote } from "./NeededNote";
-export { carriesContact } from "./OwnWords";
+export { carriesContact, writtenIn } from "./OwnWords";
 export { type HomeAnswer, HomeEditor } from "./PlaceEditor";
 export { PlaceScreen } from "./PlaceScreen";
 export { ProfileCardView } from "./ProfileCardView";

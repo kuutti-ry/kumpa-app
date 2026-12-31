@@ -29,6 +29,10 @@ const DOCUMENT: ProfileUpdate = {
   prompts: [{ key: "sunday", answer: "A long breakfast." }],
   hiddenFields: [],
 };
+/** What starts off the card while it is unanswered (#960). */
+const OFF: HiddenField[] = ["religion", "politics"];
+/** The document as a draft holds it, and as a save sends it. */
+const DRAFT: ProfileUpdate = { ...DOCUMENT, hiddenFields: OFF };
 const stored = (document: ProfileUpdate | null, home: HomeSummary | null = null) => ({
   profile: document
     ? { ...document, specialCategoryConsent: null, updatedAt: "2026-09-26T10:00:00.000Z" }
@@ -102,7 +106,7 @@ describe("useProfile: the home (ADR-061)", () => {
       [() => json(stored({ ...DOCUMENT, displayName: "Aino K." }, HOME))],
     );
     const { result } = await ready();
-    expect(result.current.draft).toEqual(DOCUMENT);
+    expect(result.current.draft).toEqual(DRAFT);
     expect(result.current.dirty).toBe(false);
     await act(async () => {
       result.current.update({ displayName: "Aino K." });
@@ -145,8 +149,8 @@ describe("useProfile: reading", () => {
     serve([() => json(stored(DOCUMENT))]);
     const { result } = await ready();
     expect(result.current.status).toBe("ready");
-    expect(result.current.draft).toEqual(DOCUMENT);
-    expect(result.current.saved).toEqual(DOCUMENT);
+    expect(result.current.draft).toEqual(DRAFT);
+    expect(result.current.saved).toEqual(DRAFT);
     expect(result.current.completeness).toEqual({ complete: false, missing: ["photos"] });
     expect(result.current.dirty).toBe(false);
   });
@@ -276,7 +280,7 @@ describe("useProfile: editing and saving", () => {
       await height.result.current.save();
     });
     expect(document).toEqual({
-      ...DOCUMENT,
+      ...DRAFT,
       displayName: "Aino K",
       fields: { intent: "long_term", height: 180 },
     });
@@ -338,7 +342,7 @@ describe("useProfile: a section that has gone (#238)", () => {
     const view = await renderHook(() => useProfile(held));
     await waitFor(() => expect(view.result.current.status).toBe("ready"));
     expect(view.result.current.draft).toEqual({
-      ...DOCUMENT,
+      ...DRAFT,
       displayName: "Aino K",
       bio: "Call me on 040 123 4567.",
     });
@@ -402,33 +406,50 @@ describe("useProfile: hiding an answer (#515)", () => {
     const { hiddenFields: _, ...older } = DOCUMENT;
     serve([() => json(stored(older))]);
     const { result } = await ready();
-    expect(result.current.draft.hiddenFields).toEqual([]);
+    expect(result.current.draft.hiddenFields).toEqual(OFF);
     expect(result.current.dirty).toBe(false);
   });
 
-  it("is dirty after a Hide, and clean again once it is taken back", async () => {
-    serve([() => json(stored({ ...DOCUMENT, hiddenFields: ["height"] }))]);
+  it("starts the religion and the parties off the card while they are unanswered, and changes nothing by it (#960)", async () => {
+    serve([
+      () => json(stored({ ...DOCUMENT, fields: { politics: ["vihr"] }, hiddenFields: [] })),
+      () => json(stored({ ...DOCUMENT, fields: { religion: "agnostic", politics: ["vihr"] } })),
+    ]);
     const { result } = await ready();
-    expect(result.current.draft.hiddenFields).toEqual(["height"]);
-    await act(async () => result.current.update({ hiddenFields: ["height", "intent"] }));
+    // Whoever has answered keeps what they chose: the parties stay on the card.
+    expect(result.current.draft.hiddenFields).toEqual(["religion"]);
+    expect(result.current.dirty).toBe(false);
+    expect(result.current.changes).toEqual({});
+    const { result: answered } = await ready();
+    expect(answered.current.draft.hiddenFields).toEqual([]);
+  });
+
+  it("is dirty after a Hide, and clean again once it is taken back", async () => {
+    serve([() => json(stored({ ...DOCUMENT, hiddenFields: ["smoking"] }))]);
+    const { result } = await ready();
+    expect(result.current.draft.hiddenFields).toEqual(["smoking", ...OFF]);
+    await act(async () => result.current.update({ hiddenFields: ["smoking", ...OFF, "intent"] }));
     expect(result.current.dirty).toBe(true);
     expect(result.current.changes).toEqual({ hidden: { intent: true } });
-    await act(async () => result.current.update({ hiddenFields: ["height"] }));
+    await act(async () => result.current.update({ hiddenFields: ["smoking", ...OFF] }));
     expect(result.current.dirty).toBe(false);
   });
 
   it("saves a Hide onto the set as stored, so two screens read together both keep theirs", async () => {
     const saved = serve(
-      [() => json(stored(DOCUMENT)), () => json(stored({ ...DOCUMENT, hiddenFields: ["height"] }))],
+      [
+        () => json(stored(DOCUMENT)),
+        () => json(stored({ ...DOCUMENT, hiddenFields: ["smoking"] })),
+      ],
       [(body) => json(stored(body as ProfileUpdate))],
     );
     const { result } = await ready();
-    await act(async () => result.current.update({ hiddenFields: ["intent"] }));
+    await act(async () => result.current.update({ hiddenFields: [...OFF, "intent"] }));
     await act(async () => {
       await result.current.save();
     });
-    expect(saved).toMatchObject([{ hiddenFields: ["height", "intent"] }]);
-    expect(result.current.draft.hiddenFields).toEqual(["height", "intent"]);
+    expect(saved).toMatchObject([{ hiddenFields: ["smoking", ...OFF, "intent"] }]);
+    expect(result.current.draft.hiddenFields).toEqual(["smoking", ...OFF, "intent"]);
     expect(result.current.dirty).toBe(false);
   });
 });
@@ -457,24 +478,29 @@ describe("changesOf and withChanges: what a draft changed, put on another docume
   });
 
   it("names each field hidden or shown again, and nothing for the same set in another order (#515)", () => {
-    const from = { ...EMPTY_PROFILE, hiddenFields: ["smoking", "height"] as HiddenField[] };
-    expect(changesOf(from, { ...from, hiddenFields: ["height", "smoking"] })).toEqual({});
-    expect(changesOf(from, { ...from, hiddenFields: ["height", "hobbies"] })).toEqual({
+    const from = { ...EMPTY_PROFILE, hiddenFields: ["smoking", "pets"] as HiddenField[] };
+    expect(changesOf(from, { ...from, hiddenFields: ["pets", "smoking"] })).toEqual({});
+    expect(changesOf(from, { ...from, hiddenFields: ["pets", "hobbies"] })).toEqual({
       hidden: { smoking: false, hobbies: true },
     });
-    expect(changesOf({ ...EMPTY_PROFILE, hiddenFields: undefined }, EMPTY_PROFILE)).toEqual({});
+    expect(
+      changesOf(
+        { ...EMPTY_PROFILE, hiddenFields: undefined },
+        { ...EMPTY_PROFILE, hiddenFields: [] },
+      ),
+    ).toEqual({});
     expect(changesOf(from, { ...from, hiddenFields: undefined })).toEqual({
-      hidden: { smoking: false, height: false },
+      hidden: { smoking: false, pets: false },
     });
   });
 
   it("puts each one on the stored set, so a Hide from another screen stays (#515)", () => {
-    const stored = { ...EMPTY_PROFILE, hiddenFields: ["religion", "height"] as HiddenField[] };
-    expect(withChanges(stored, { hidden: { height: false, smoking: true } }).hiddenFields).toEqual([
+    const stored = { ...EMPTY_PROFILE, hiddenFields: ["religion", "pets"] as HiddenField[] };
+    expect(withChanges(stored, { hidden: { pets: false, smoking: true } }).hiddenFields).toEqual([
       "religion",
       "smoking",
     ]);
-    expect(withChanges(stored, {}).hiddenFields).toEqual(["religion", "height"]);
+    expect(withChanges(stored, {}).hiddenFields).toEqual(["religion", "pets"]);
     expect(
       withChanges({ ...EMPTY_PROFILE, hiddenFields: undefined }, { hidden: { smoking: true } })
         .hiddenFields,
@@ -610,14 +636,21 @@ describe("fillingOf: what was answered before an account, only where the documen
       undefined,
     ],
     ["not without an answer", {}, {}, { smoking: true }, undefined],
-    ["not where it is shown", {}, { smoking: "never" }, { smoking: false }, undefined],
+    ["and that it is shown", {}, { smoking: "never" }, { smoking: false }, { smoking: false }],
+    [
+      "nor that it is shown where the document has the answer",
+      { smoking: "vaping" },
+      { smoking: "never" },
+      { smoking: false },
+      undefined,
+    ],
   ] as [
     string,
     ProfileUpdate["fields"],
     ProfileUpdate["fields"],
     ProfileChanges["hidden"],
     unknown,
-  ][])("takes not on my card %s", (_what, fields, answered, hidden, expected) => {
+  ][])("takes what the box on the card said %s", (_what, fields, answered, hidden, expected) => {
     expect(fillingOf(empty({ fields }), { fields: answered, hidden }).hidden).toEqual(expected);
   });
 
@@ -630,6 +663,15 @@ describe("fillingOf: what was answered before an account, only where the documen
     const stored = empty({ fields: { university: ["hanken"] } });
     expect(fillingOf(stored, { fields, hidden: { guild: true } })).toEqual({});
   });
+
+  it("takes the name of a school abroad with its schools, and not onto schools the document names itself (#960)", () => {
+    const fields = {
+      university: ["abroad"],
+      universityAbroad: "Tartu Ülikool",
+    } as ProfileUpdate["fields"];
+    expect(fillingOf(empty(), { fields })).toEqual({ fields });
+    expect(fillingOf(empty({ fields: { university: ["abroad"] } }), { fields })).toEqual({});
+  });
 });
 
 describe("saveWhereMissing (#863)", () => {
@@ -641,7 +683,7 @@ describe("saveWhereMissing (#863)", () => {
 
   it("fills the stored document as it is when the save goes, and keeps what it says", async () => {
     const saved = serve(
-      [() => json(stored({ ...DOCUMENT, hiddenFields: ["height"] }))],
+      [() => json(stored({ ...DOCUMENT, hiddenFields: ["pets"] }))],
       [() => json(stored(DOCUMENT))],
     );
     await act(async () => {
@@ -651,7 +693,7 @@ describe("saveWhereMissing (#863)", () => {
       {
         ...DOCUMENT,
         fields: { intent: "long_term", height: 170, smoking: "never" },
-        hiddenFields: ["height", "smoking"],
+        hiddenFields: ["pets", ...OFF, "smoking"],
       },
     ]);
   });
@@ -666,7 +708,7 @@ describe("saveWhereMissing (#863)", () => {
         ...EMPTY_PROFILE,
         displayName: "Other",
         fields: { height: 190, smoking: "never" },
-        hiddenFields: ["smoking"],
+        hiddenFields: [...OFF, "smoking"],
       },
     ]);
   });

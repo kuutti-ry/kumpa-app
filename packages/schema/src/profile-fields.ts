@@ -345,7 +345,8 @@ export const PROFILE_FIELDS = {
     ],
     { role: "info", preferenceAbout: "none" },
   ),
-  monogamy: single(["monogamous", "non_monogamous"], {
+  /** Four answers (#960) in place of monogamous and non-monogamous, which said two of them at once. */
+  monogamy: single(["monogamous", "open", "polyamorous", "figuring_out"], {
     role: "info",
     preferenceAbout: "deal_breaker",
   }),
@@ -409,10 +410,15 @@ export const PROFILE_FIELDS = {
     role: "info",
     preferenceAbout: "none",
   }),
-  pets: multi(["dog", "cat", "other", "none", "allergic"], {
-    role: "info",
-    preferenceAbout: "none",
-  }),
+  /**
+   * No pets and wanting none each stand alone (#960). An allergy is not asked:
+   * it is health data (ADR-019 §6; the maintainer, 31/12/2026).
+   */
+  pets: multi(
+    ["dog", "cat", "other", "none", "dont_want"],
+    { role: "info", preferenceAbout: "none" },
+    { alone: ["none", "dont_want"] },
+  ),
   /**
    * What one does now, as many as apply (the maintainer, 26/12/2026, #863): a
    * student who works says both. They were lines of work until then, where
@@ -458,10 +464,16 @@ export const PROFILE_FIELDS = {
   occupationTitle: text(40, { role: "info", preferenceAbout: "none" }),
   /**
    * The schools one studies or studied at (#677): the capital area's ten, and
-   * since #863 the rest of Finland's and a school abroad, the biggest first.
+   * since #863 the rest of Finland's, the biggest first, and a school abroad.
    * Shown, never a filter, an order or a deal-breaker.
    */
   university: multi(UNIVERSITIES, { role: "info", preferenceAbout: "none" }),
+  /**
+   * The name of a school abroad in the person's words (#960): part of the
+   * school's answer, asked under "University abroad" and kept off the card
+   * with it (`PART_OF`). Under the plain-text rule like every free text.
+   */
+  universityAbroad: text(60, { role: "info", preferenceAbout: "none" }),
   /** The guilds of those schools, as many as apply, or "another guild" (#677, guilds.ts); the update refuses one whose school is not named. Shown like the school, and nothing reads it. */
   guild: multi(GUILD_OPTIONS, { role: "info", preferenceAbout: "none" }),
   /** Article 9: the parties the person could vote for, or none of them; shown only when filled, never a filter. */
@@ -470,8 +482,12 @@ export const PROFILE_FIELDS = {
     { role: "info", preferenceAbout: "none", specialCategory: true },
     { alone: ["none_of_them"] },
   ),
-  /** Article 9; a deal-breaker only after the Ombudsman's answer (ADR-019 §4). The list is the maintainer's. */
-  /** The religions by their share of the people of Finland (Statistics Finland, 2023; the maintainer, 10/10/2026), the stances after them. */
+  /**
+   * Article 9, and a deal-breaker since #960 (the maintainer, 26 and
+   * 31/12/2026; ADR-019 §4). The list is the maintainer's: the religions by
+   * their share of the people of Finland (Statistics Finland, 2023; his of
+   * 10/10/2026), the stances after them.
+   */
   religion: single(
     [
       "lutheran",
@@ -487,7 +503,7 @@ export const PROFILE_FIELDS = {
       "atheist",
       "other",
     ],
-    { role: "info", preferenceAbout: "none", specialCategory: true },
+    { role: "info", preferenceAbout: "deal_breaker", specialCategory: true },
   ),
   /** Self-declared: nothing stored could derive it (no birth day, rule 3). The thirteenth sign is the attitude, and it sits among the twelve, not after them (the maintainer, 10/10/2026). */
   zodiac: single(
@@ -527,17 +543,54 @@ export const CARD_FIELD_KEYS = PROFILE_FIELD_KEYS.filter((key) => {
   return role === "info" || role === "hard";
 });
 
+/** A field that is part of another's answer: it is asked, shown and kept off the card with that one, never by itself. */
+export const PART_OF: Readonly<Partial<Record<ProfileFieldKey, ProfileFieldKey>>> = {
+  universityAbroad: "university",
+};
+
+/** What a card always says once it is answered, with no box to untick: the height (the maintainer, 31/12/2026). */
+export const ALWAYS_ON_CARD: readonly ProfileFieldKey[] = ["height"];
+
 /**
  * A field a person may keep off their card (#515, ADR-019 §2): every field a
- * card carries. Hidden, an answer is still an answer: the pool, both sides'
- * deal-breakers and the soft order read it as before, and only the card
+ * card carries but a part of another (`PART_OF`) and what is always on it
+ * (`ALWAYS_ON_CARD`). Hidden, an answer is still an answer: the pool, both
+ * sides' deal-breakers and the soft order read it as before, and only the card
  * leaves it out. The name, the age, the photos and the gender are no fields
  * here, since a card needs them; the soft fields never reach a card at all.
  */
+export const HIDDEN_FIELD_KEYS = CARD_FIELD_KEYS.filter(
+  (key) => PART_OF[key] === undefined && !ALWAYS_ON_CARD.includes(key),
+);
+/**
+ * What an update may name as hidden. The height is still among them, since an
+ * app from before 31/12/2026 sends it, and the API leaves it out (ADR-082).
+ */
 export const HiddenField = z
-  .enum(CARD_FIELD_KEYS as unknown as [ProfileFieldKey, ...ProfileFieldKey[]])
+  .enum(
+    CARD_FIELD_KEYS.filter((key) => PART_OF[key] === undefined) as unknown as [
+      ProfileFieldKey,
+      ...ProfileFieldKey[],
+    ],
+  )
   .meta({ id: "HiddenField" });
 export type HiddenField = z.infer<typeof HiddenField>;
+
+/** Kept off the card until the person says otherwise, where every other field starts on it (the maintainer, 31/12/2026, #960). */
+export const STARTS_OFF_CARD: readonly HiddenField[] = ["religion", "politics"];
+
+/**
+ * The hidden fields as a person starts to edit them: with those that start
+ * off the card while they are unanswered. Whoever has answered keeps what
+ * they chose.
+ */
+export function hiddenAtStart(
+  fields: ProfileFields,
+  hidden: readonly HiddenField[],
+): HiddenField[] {
+  const start = STARTS_OFF_CARD.filter((key) => fields[key] === undefined && !hidden.includes(key));
+  return [...hidden, ...start];
+}
 
 /**
  * What a person fills in, a page each, in onboarding's four parts and order
@@ -562,7 +615,7 @@ export type ProfilePage = (typeof PROFILE_PARTS)[ProfilePart][number];
  */
 export const PAGE_FIELDS = {
   height: ["height"],
-  education: ["education", "university", "guild"],
+  education: ["education", "university", "universityAbroad", "guild"],
   languages: ["languages"],
   intent: ["intent"],
   monogamy: ["monogamy"],
@@ -584,7 +637,7 @@ export const LATER_COMPANIONS: Readonly<
   Partial<Record<ProfileFieldKey, readonly ProfileFieldKey[]>>
 > = {
   smoking: ["nicotine"],
-  education: ["university", "guild"],
+  education: ["university", "universityAbroad", "guild"],
   field: ["hideFromField", "occupationTitle"],
 };
 
@@ -631,6 +684,7 @@ export const ProfileFields = z
     hideFromField: PROFILE_FIELDS.hideFromField.schema.optional(),
     occupationTitle: PROFILE_FIELDS.occupationTitle.schema.optional(),
     university: PROFILE_FIELDS.university.schema.optional(),
+    universityAbroad: PROFILE_FIELDS.universityAbroad.schema.optional(),
     guild: PROFILE_FIELDS.guild.schema.optional(),
     politics: PROFILE_FIELDS.politics.schema.optional(),
     religion: PROFILE_FIELDS.religion.schema.optional(),

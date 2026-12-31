@@ -10,7 +10,7 @@ name: Height takes one relation of its five buttons, kept by going back, and Eve
     visible: "✓ Everyone|✓ Kaikki|✓ Alla"
     timeout: 15000
 - waitForAnimationToEnd
-- assertNotVisible: "Include people who skipped this question|Myös ne, jotka eivät vastanneet|Även de som inte har svarat"
+- assertNotVisible: "Also show people who haven’t answered this|Näytä myös ne, jotka eivät ole vastanneet tähän|Visa även de som inte har svarat på detta"
 
 # One relation at a time: the second replaces the first, and those who did not
 # answer are let through until switched off.
@@ -24,12 +24,12 @@ name: Height takes one relation of its five buttons, kept by going back, and Eve
 - tapOn: "My height or shorter|Yhtä pitkä tai lyhyempi|Lika lång eller kortare"
 - assertVisible: "✓ My height or shorter|✓ Yhtä pitkä tai lyhyempi|✓ Lika lång eller kortare"
 - assertVisible: "My height or taller|Yhtä pitkä tai pidempi|Lika lång eller längre"
-- assertVisible: "Include people who skipped this question|Myös ne, jotka eivät vastanneet|Även de som inte har svarat"
+- assertVisible: "Also show people who haven’t answered this|Näytä myös ne, jotka eivät ole vastanneet tähän|Visa även de som inte har svarat på detta"
 
 # Kept by going back: it is there when the screen opens again.
 - tapOn: "Back|Takaisin|Tillbaka"
 - extendedWaitUntil:
-    notVisible: "Include people who skipped this question|Myös ne, jotka eivät vastanneet|Även de som inte har svarat"
+    notVisible: "Also show people who haven’t answered this|Näytä myös ne, jotka eivät ole vastanneet tähän|Visa även de som inte har svarat på detta"
     timeout: 15000
 - openLink: fi.kumpa://profile/deal-breakers/height
 - extendedWaitUntil:
@@ -40,7 +40,7 @@ name: Height takes one relation of its five buttons, kept by going back, and Eve
 # Everyone takes it off, and going back, she is back as she began.
 - tapOn: "Everyone|Kaikki|Alla"
 - assertVisible: "✓ Everyone|✓ Kaikki|✓ Alla"
-- assertNotVisible: "Include people who skipped this question|Myös ne, jotka eivät vastanneet|Även de som inte har svarat"
+- assertNotVisible: "Also show people who haven’t answered this|Näytä myös ne, jotka eivät ole vastanneet tähän|Visa även de som inte har svarat på detta"
 - tapOn: "Back|Takaisin|Tillbaka"
 - extendedWaitUntil:
     notVisible: "Taller than me|Minua pidempi|Längre än jag"

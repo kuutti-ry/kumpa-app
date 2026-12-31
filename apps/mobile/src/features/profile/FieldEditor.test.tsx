@@ -22,7 +22,7 @@ import {
   optionTextKey,
   toggled,
   withHeight,
-  withoutStrayGuilds,
+  withoutStrays,
 } from "./FieldEditor";
 import { optionGlyph } from "./glyphs";
 
@@ -173,10 +173,10 @@ describe("FieldEditor: what the card shows (#515, #863)", () => {
 
   it("shows a hidden answer again, the rest of the set as it was", async () => {
     const said = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
-    await show("smoking", { smoking: "never" }, ["height", "smoking"]);
+    await show("smoking", { smoking: "never" }, ["pets", "smoking"]);
     expect(ticked(SMOKING)).toBe(false);
     await fireEvent.press(box(SMOKING));
-    expect(hiddenFields).toEqual(["height"]);
+    expect(hiddenFields).toEqual(["pets"]);
     expect(ticked(SMOKING)).toBe(true);
     expect(screen.queryByText(USED)).toBeNull();
     expect(said).toHaveBeenCalledWith("Back on your card.");
@@ -197,9 +197,8 @@ describe("FieldEditor: what the card shows (#515, #863)", () => {
     ["languages", { languages: ["fi"] }, USED],
     ["monogamy", { monogamy: "monogamous" }, USED],
     ["hobbies", { hobbies: ["sauna"] }, NOT_USED],
-    ["height", { height: 171 }, USED],
     ["politics", { politics: ["vas"] }, NOT_USED],
-    ["religion", { religion: "atheist" }, NOT_USED],
+    ["religion", { religion: "atheist" }, USED],
     ["occupationTitle", { occupationTitle: "Nurse" }, NOT_USED],
     ["university", { university: ["aalto"] }, NOT_USED],
     ["guild", { university: ["aalto"], guild: ["aalto_fyysikkokilta"] }, NOT_USED],
@@ -258,11 +257,26 @@ describe("FieldEditor: what the card shows (#515, #863)", () => {
   });
 
   it("starts the hidden set from nothing on a draft that has none", async () => {
-    await show("height", { height: 171 });
+    await show("pets", { pets: ["dog"] });
     expect(hiddenFields).toBeUndefined();
-    await fireEvent.press(box("Show on my card: Height"));
-    expect(hiddenFields).toEqual(["height"]);
+    await fireEvent.press(box("Show on my card: Pets"));
+    expect(hiddenFields).toEqual(["pets"]);
   });
+
+  it.each([
+    ["none given", {}, undefined],
+    ["one given", { height: 171 }, undefined],
+    ["one an earlier build hid", { height: 171 }, ["height"]],
+  ] satisfies [string, ProfileFields, HiddenField[] | undefined][])(
+    "says the height is always on the card, %s, with no box to tick (#960)",
+    async (_what, initial, hidden) => {
+      await show("height", initial, hidden);
+      expect(screen.getByText("Always on your card")).toBeTruthy();
+      expect(screen.queryByRole("checkbox")).toBeNull();
+      expect(screen.queryByText(WORDS)).toBeNull();
+      expect(screen.queryByText(USED)).toBeNull();
+    },
+  );
 
   it("offers it on a short text too", async () => {
     await show("occupationTitle", { occupationTitle: "Nurse" });
@@ -545,6 +559,18 @@ describe("FieldEditor: several choices", () => {
     expect(fields).toEqual({});
   });
 
+  it("lets having no pets and wanting none each stand alone, and asks after no allergy (#960)", async () => {
+    await show("pets");
+    await fireEvent.press(option("Dog"));
+    await fireEvent.press(option("Don't want pets"));
+    expect(fields).toEqual({ pets: ["dont_want"] });
+    await fireEvent.press(option("No pets"));
+    expect(fields).toEqual({ pets: ["none"] });
+    await fireEvent.press(option("Cat"));
+    expect(fields).toEqual({ pets: ["cat"] });
+    expect(screen.queryByText(/allerg/i)).toBeNull();
+  });
+
   it("lets 'No snus or pouches' stand alone, and takes snus and pouches together (#239)", async () => {
     await show("nicotine");
     await fireEvent.press(option("Snus"));
@@ -763,7 +789,7 @@ describe("FieldEditor: the school and the guild (#677)", () => {
   ];
   const SHS = "Svenska Handelshögskolans Studentkår";
 
-  it("begins the schools with those most people study in, of both kinds, and ends with one abroad", async () => {
+  it("begins the schools with those most people study in, of both kinds, one abroad the tenth of them (#960)", async () => {
     await show("university");
     expect(words()).toEqual([
       "University of Helsinki",
@@ -775,13 +801,13 @@ describe("FieldEditor: the school and the guild (#677)", () => {
       "University of Jyväskylä",
       "University of Oulu",
       "Turku University of Applied Sciences",
-      "South-Eastern Finland University of Applied Sciences (Xamk)",
+      "University abroad",
     ]);
     await whole();
     // The ministry's thirteen universities and twenty-two UAS, and a school abroad.
     expect(words()).toHaveLength(35 + 1);
     expect(new Set(words()).size).toBe(36);
-    expect(words().at(-1)).toBe("University abroad");
+    expect(words()[9]).toBe("University abroad");
     const found = pressables(screen.toJSON() as HostNode);
     expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
   });
@@ -799,17 +825,19 @@ describe("FieldEditor: the school and the guild (#677)", () => {
     ["en-US", "Show more", "University abroad"],
     ["fi-FI", "Näytä lisää", "Yliopisto ulkomailla"],
     ["sv-FI", "Visa fler", "Universitet utomlands"],
-  ])("leads a %s reader on to a school abroad (#863)", async (tag, button, abroad) => {
-    (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
-    try {
-      await show("university");
-      expect(noOption(abroad)).toBe(true);
-      await whole(button);
-      expect(option(abroad)).toBeTruthy();
-    } finally {
-      (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
-    }
-  });
+  ])(
+    "shows a %s reader a school abroad before %s is pressed (#960)",
+    async (tag, button, abroad) => {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+      try {
+        await show("university");
+        expect(option(abroad)).toBeTruthy();
+        expect(screen.getByRole("button", { name: button })).toBeTruthy();
+      } finally {
+        (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+      }
+    },
+  );
 
   it.each([
     ["no school", {}],
@@ -965,9 +993,67 @@ describe("FieldEditor: the school and the guild (#677)", () => {
     await fireEvent.press(option("Aalto University"));
     expect(fields).toEqual({ education: "maisteri", field: ["tech"] });
   });
+
+  describe("a school abroad (#960)", () => {
+    const NAME = "Name of the university abroad";
+    const name = () => screen.queryByLabelText(NAME);
+
+    it("opens a field for its name once it is chosen, and takes the name along when it is taken back", async () => {
+      await show("university", { university: ["aalto"] });
+      expect(name()).toBeNull();
+      await fireEvent.press(option("University abroad"));
+      expect(name()?.props.value).toBe("");
+      expect(name()?.props.placeholder).toBe("For example University of Tartu");
+      expect(name()?.props.maxLength).toBe(60);
+      await fireEvent.changeText(name() as never, "Tartu Ülikool");
+      expect(fields).toEqual({
+        university: ["aalto", "abroad"],
+        universityAbroad: "Tartu Ülikool",
+      });
+      const found = pressables(screen.toJSON() as HostNode);
+      expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
+      await fireEvent.press(option("University abroad"));
+      expect(name()).toBeNull();
+      expect(fields).toEqual({ university: ["aalto"] });
+    });
+
+    it("may go without a name: an emptied field is no answer", async () => {
+      await show("university", { university: ["abroad"], universityAbroad: "Tartu" });
+      await fireEvent.changeText(name() as never, "");
+      expect(fields).toEqual({ university: ["abroad"] });
+    });
+
+    it("says under the name that contact details cannot be on the card", async () => {
+      await show("university", { university: ["abroad"] });
+      await fireEvent.changeText(name() as never, "Tartu, @aino.k on Instagram");
+      expect(screen.getByText(/contact details/i)).toBeTruthy();
+    });
+
+    // The maintainer, 31/12/2026: no picture before it, which no other school has.
+    it("looks like any other school, chosen or not", async () => {
+      const drawn = (school: string) => JSON.stringify(marks(school));
+      await show("university", {});
+      expect(drawn("University abroad")).toBe(drawn("Aalto University"));
+      await fireEvent.press(option("University abroad"));
+      await fireEvent.press(option("Aalto University"));
+      expect(drawn("University abroad")).toBe(drawn("Aalto University"));
+    });
+
+    it("has no box of its own: the school's says both", async () => {
+      await show("university", { university: ["abroad"], universityAbroad: "Tartu" });
+      expect(screen.getAllByText("Show on my card")).toHaveLength(1);
+      expect(screen.getByRole("checkbox", { name: /^Show on my card: / })).toBeTruthy();
+    });
+
+    it("draws nothing as a field of its own", async () => {
+      await show("universityAbroad", { university: ["abroad"], universityAbroad: "Tartu" });
+      expect(name()).toBeNull();
+      expect(options()).toEqual([]);
+    });
+  });
 });
 
-describe("withoutStrayGuilds (#677)", () => {
+describe("withoutStrays (#677)", () => {
   it.each([
     [
       "keeps the guilds of the schools named",
@@ -988,11 +1074,29 @@ describe("withoutStrayGuilds (#677)", () => {
     ["has nothing to drop with no guild", { university: ["aalto"] }, undefined],
   ] satisfies [string, ProfileFields, ProfileFields["guild"]][])("%s", (_what, fields, guild) => {
     const before: ProfileFields = fields;
-    const after = withoutStrayGuilds(before);
+    const after = withoutStrays(before);
     expect(after.guild).toEqual(guild);
     expect("guild" in after).toBe(guild !== undefined);
     expect(after.university).toEqual(before.university);
   });
+
+  it.each([
+    ["keeps the name of a school abroad with it", ["aalto", "abroad"], "Tartu"],
+    ["drops the name once the school abroad goes", ["aalto"], undefined],
+    ["drops the name with the last school", undefined, undefined],
+  ] satisfies [string, ProfileFields["university"], string | undefined][])(
+    "%s (#960)",
+    (_what, university, kept) => {
+      const after = withoutStrays({
+        ...(university && { university }),
+        universityAbroad: "Tartu",
+        height: 170,
+      });
+      expect(after.universityAbroad).toBe(kept);
+      expect("universityAbroad" in after).toBe(kept !== undefined);
+      expect(after.height).toBe(170);
+    },
+  );
 
   it("leaves, of any schools and any guilds, what an update takes: the guilds of the schools named, in their order", async () => {
     // The school of a guild read off its id, not through the lookup the function itself asks.
@@ -1008,7 +1112,7 @@ describe("withoutStrayGuilds (#677)", () => {
             ...(university.length > 0 && { university }),
             ...(guild.length > 0 && { guild }),
           } as ProfileFields;
-          const after = withoutStrayGuilds(before);
+          const after = withoutStrays(before);
           const kept = guild.filter((one) => university.some((school) => school === schoolOf(one)));
           expect(after).toEqual({
             intent: "long_term",
@@ -1016,7 +1120,7 @@ describe("withoutStrayGuilds (#677)", () => {
             ...(kept.length > 0 && { guild: kept }),
           });
           expect("guild" in after).toBe(kept.length > 0);
-          expect(withoutStrayGuilds(after)).toEqual(after);
+          expect(withoutStrays(after)).toEqual(after);
           expect(
             ProfileUpdate.safeParse({
               displayName: "Aino",

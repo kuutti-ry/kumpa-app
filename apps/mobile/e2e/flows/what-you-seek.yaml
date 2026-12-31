@@ -243,6 +243,6 @@ name: What you seek lists whom, the ages, why and the deal-breakers, and each ch
     timeout: 60000
 - tapOn: "(Relationship structure|Suhteen muoto|Relationsform)(, .*)?"
 - extendedWaitUntil:
-    visible: "(✓ )?(Non-monogamous|Ei-monogaminen|Icke-monogam)"
+    visible: "(✓ )?(Still figuring it out|Vielä mietinnässä|Funderar fortfarande)"
     timeout: 15000
 - assertNotVisible: "Something long-term|Jotain pitkäaikaista|Något långvarigt"

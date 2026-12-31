@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { type Queryable, transaction } from "@kuutti/db";
 import { CONSENT_VERSIONS } from "@kuutti/i18n";
 import {
@@ -39,16 +40,23 @@ export const SPECIAL_CATEGORY_CONSENT_VERSION: string = specialCategoryVersion()
  * Which fields of the update need the explicit consent, given a registry of
  * special-category fields and whether the current wording's consent is on
  * record (#47, ADR-009 §2, ADR-019 §4, #204): a value for one of them without
- * it is refused before anything is written. Pure, so the gate is tested with
- * any registry.
+ * it is refused before anything is written, unless it is the stored one sent
+ * back (#960). Whoever has not accepted a newer wording can then still change
+ * the rest of the profile, and take one sensitive answer back while another
+ * stands. Pure, so the gate is tested with any registry.
  */
 export function consentMissingFor(
   fields: ProfileUpdate["fields"],
   consented: boolean,
+  stored: ProfileUpdate["fields"] = {},
   specialFields: readonly string[] = SPECIAL_CATEGORY_FIELDS,
 ): string[] {
   if (consented) return [];
-  return specialFields.filter((key) => (fields as Record<string, unknown>)[key] !== undefined);
+  const sent = fields as Record<string, unknown>;
+  const kept = stored as Record<string, unknown>;
+  return specialFields.filter(
+    (key) => sent[key] !== undefined && !isDeepStrictEqual(sent[key], kept[key]),
+  );
 }
 
 /** The first field whose text carries a way to reach the person, or null. */
@@ -143,7 +151,8 @@ export async function saveProfile(
     // No row, no profile: the account was erased meanwhile (#51).
     if (live.rows.length === 0) throw noLiveAccount();
     const consent = await (deps.specialCategoryConsent ?? noConsentYet)(tx, accountId);
-    const missing = consentMissingFor(update.fields, consent !== null);
+    const stored = await repo.findProfile(tx, accountId);
+    const missing = consentMissingFor(update.fields, consent !== null, stored?.fields);
     if (missing.length > 0) {
       throw new AppError(403, "consent_required", "These fields need the explicit consent first", {
         fields: missing,
@@ -154,7 +163,6 @@ export async function saveProfile(
     // would take them out of matching by a tap on Remove. Read under the same
     // lock, so a save that began before another gave the third answer is held
     // to it too.
-    const stored = await repo.findProfile(tx, accountId);
     // A profile may be saved before it has a name (#922), and a name once
     // saved stays: without one a card is shown to nobody.
     if (stored !== null && stored.displayName.trim() !== "" && update.displayName === "") {

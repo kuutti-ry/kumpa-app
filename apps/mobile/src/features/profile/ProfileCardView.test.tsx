@@ -655,7 +655,11 @@ describe("ProfileCardView", () => {
       const drawn = screen
         .getAllByTestId(/^chip-/)
         .map((chip) => String(chip.props.testID).replace(/^chip-|\..*$/g, ""));
-      expect(drawn.sort()).toEqual(CARD_FIELD_KEYS.filter((key) => key !== "identityLabel").sort());
+      // A school abroad is one chip, in the name the person gave it (#960).
+      const inAnother = ["identityLabel", "universityAbroad"];
+      expect(drawn.sort()).toEqual(
+        CARD_FIELD_KEYS.filter((key) => !inAnother.includes(key)).sort(),
+      );
     });
 
     it("puts the person's words after the key facts on a card with one photo or none, the first prompt, the bio and the other prompts", async () => {

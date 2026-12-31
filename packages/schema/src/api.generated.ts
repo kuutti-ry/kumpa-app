@@ -3119,7 +3119,7 @@ export interface paths {
         post?: never;
         /**
          * Withdraw the special-category consent
-         * @description The one consent a person withdraws; terms and privacy end with the account. Withdrawing special_category takes whom the person seeks and the politics and religion of the profile with it, and onboarding asks the seek question again. The rows stay as the record of what was agreed and when.
+         * @description The one consent a person withdraws; terms and privacy end with the account. Withdrawing special_category takes whom the person seeks, the politics and religion of the profile and a deal-breaker on religion with it, and onboarding asks the seek question again. The rows stay as the record of what was agreed and when.
          */
         delete: {
             parameters: {
@@ -8296,7 +8296,7 @@ export interface paths {
         };
         /**
          * The caller's deal-breakers
-         * @description Each with whether it is paused: a deal-breaker waits while the person's own answer on its field is missing (#149, the disclose-to-filter rule). One on distance has no field and is never paused. `max` is how many a person may have.
+         * @description Each with whether it is paused: a deal-breaker waits while the person's own answer on its field is missing (#149, the disclose-to-filter rule). One on distance has no field and is never paused. `max` is how many a person may have. `distanceKm` is where each band of the distance ends now, in kilometres, for what the filter's own buttons say; it tells of no person.
          */
         get: {
             parameters: {
@@ -8329,7 +8329,7 @@ export interface paths {
         };
         /**
          * Set the caller's deal-breakers
-         * @description The whole set, at most `max`, each on a distinct whitelisted field the person has answered themselves, accepting options the field has. A person already past a lowered `max` may still remove or change what they hold; only a new field past it is refused. One on distance has no field: it accepts the bands up to nearby, close or around, and lets through those who did not answer whatever the request says, since nobody can leave it unanswered. Hard rows: #87 applies them in the pool, both ways.
+         * @description The whole set, at most `max`, each on a distinct whitelisted field the person has answered themselves, accepting options the field has. A person already past a lowered `max` may still remove or change what they hold; only a new field past it is refused. One on distance has no field: it accepts the bands up to nearby, close or around, and lets through those who did not answer whatever the request says, since nobody can leave it unanswered. One on religion is set or changed only with the sensitive-answers consent of the current wording, and goes when that consent is withdrawn; sent back as it stands it is kept. Hard rows: #87 applies them in the pool, both ways.
          */
         put: {
             parameters: {
@@ -8364,6 +8364,15 @@ export interface paths {
                 };
                 /** @description unauthenticated, session_expired or session_revoked. */
                 401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description consent_required: a new or changed deal-breaker on religion without the sensitive-answers consent of the current wording; nothing was saved. */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -8628,7 +8637,7 @@ export interface components {
             paused: boolean;
         };
         /** @enum {string} */
-        DealBreakerField: "monogamy" | "hasKids" | "wantsKids" | "smoking" | "languages" | "height" | "distance";
+        DealBreakerField: "monogamy" | "hasKids" | "wantsKids" | "smoking" | "languages" | "height" | "religion" | "distance";
         ConsentRecord: {
             kind: components["schemas"]["ConsentKind"];
             version: string;
@@ -8675,7 +8684,7 @@ export interface components {
             /** @enum {string} */
             identityLabel?: "agender" | "genderfluid" | "genderqueer" | "bigender" | "two_spirit" | "questioning" | "non_binary";
             /** @enum {string} */
-            monogamy?: "monogamous" | "non_monogamous";
+            monogamy?: "monogamous" | "open" | "polyamorous" | "figuring_out";
             /** @enum {string} */
             hasKids?: "no" | "yes_with_me" | "yes_not_with_me";
             /** @enum {string} */
@@ -8694,12 +8703,13 @@ export interface components {
             height?: number;
             /** @enum {string} */
             exercise?: "never" | "sometimes" | "weekly" | "daily";
-            pets?: ("dog" | "cat" | "other" | "none" | "allergic")[];
+            pets?: ("dog" | "cat" | "other" | "none" | "dont_want")[];
             status?: ("student" | "at_work" | "entrepreneur" | "between_jobs" | "retired")[];
             field?: ("health" | "service" | "trades" | "business" | "education" | "engineering" | "transport" | "public_sector" | "tech" | "law" | "agriculture" | "media" | "arts" | "sports" | "science" | "social" | "other")[];
             hideFromField?: boolean;
             occupationTitle?: string;
-            university?: ("helsinki" | "tuni" | "aalto" | "metropolia" | "utu" | "uef" | "jyu" | "oulu" | "turku_amk" | "xamk" | "tamk" | "laurea" | "lab" | "haaga_helia" | "hamk" | "oamk" | "savonia" | "jamk" | "lut" | "samk" | "uwasa" | "lapin_amk" | "seamk" | "abo" | "novia" | "karelia" | "ulapland" | "centria" | "vamk" | "kamk" | "diak" | "hanken" | "arcada" | "humak" | "uniarts" | "abroad")[];
+            university?: ("helsinki" | "tuni" | "aalto" | "metropolia" | "utu" | "uef" | "jyu" | "oulu" | "turku_amk" | "abroad" | "xamk" | "tamk" | "laurea" | "lab" | "haaga_helia" | "hamk" | "oamk" | "savonia" | "jamk" | "lut" | "samk" | "uwasa" | "lapin_amk" | "seamk" | "abo" | "novia" | "karelia" | "ulapland" | "centria" | "vamk" | "kamk" | "diak" | "hanken" | "arcada" | "humak" | "uniarts")[];
+            universityAbroad?: string;
             guild?: ("helsinki_teologian_ylioppilaiden_tiedekuntayhdistys" | "helsinki_mythos" | "helsinki_orbis" | "helsinki_juristklubben_codex" | "helsinki_justus" | "helsinki_pykala" | "helsinki_foni" | "helsinki_ganglion" | "helsinki_hammaslaaketieteen_kandidaattiseura" | "helsinki_impactus" | "helsinki_kompleksi" | "helsinki_laaketieteen_kandidaattiseura" | "helsinki_medicinarklubben_thorax" | "helsinki_remedium_progressis" | "helsinki_synergia" | "helsinki_humanisticum" | "helsinki_aistimus" | "helsinki_aksentti" | "helsinki_aspekti" | "helsinki_bouffe" | "helsinki_dilemma" | "helsinki_eidos" | "helsinki_fibula" | "helsinki_historicus" | "helsinki_karavaani" | "helsinki_katharsis" | "helsinki_konteksti" | "helsinki_kouki" | "helsinki_kronos" | "helsinki_leffaryhma" | "helsinki_lycksalighetens_o" | "helsinki_lahi_idan_opiskelijat" | "helsinki_mesta" | "helsinki_nefa_helsinki" | "helsinki_origo_hy" | "helsinki_putkinotko" | "helsinki_repliikki" | "helsinki_rupla" | "helsinki_saga" | "helsinki_sasha" | "helsinki_setenta" | "helsinki_siula" | "helsinki_sub" | "helsinki_symposion" | "helsinki_synkooppi" | "helsinki_umlaut" | "helsinki_vastakarva" | "helsinki_matlu" | "helsinki_helsingin_yliopiston_kemistit" | "helsinki_integralis" | "helsinki_limes" | "helsinki_maantieteen_opiskelijat" | "helsinki_matrix" | "helsinki_meridiaani" | "helsinki_moodi" | "helsinki_resonanssi" | "helsinki_spektrum" | "helsinki_synop" | "helsinki_tko_aly" | "helsinki_vasara" | "helsinki_yliopiston_farmasiakunta" | "helsinki_biosfaari" | "helsinki_helix" | "helsinki_myy" | "helsinki_svenska_naturvetarklubben" | "helsinki_symbioosi" | "helsinki_condus" | "helsinki_aikuiskasvatuksen_kilta" | "helsinki_didacta" | "helsinki_ebe" | "helsinki_erikeepperi" | "helsinki_finlands_svenska_lararstuderande_forening" | "helsinki_helsingin_aineenopettajiksi_opiskelevat" | "helsinki_kopeda" | "helsinki_kasitys" | "helsinki_one_step_ahead" | "helsinki_peduca" | "helsinki_phenomena" | "helsinki_kannunvalajat" | "helsinki_cissi" | "helsinki_desistanssi" | "helsinki_ktto" | "helsinki_keho" | "helsinki_konstruktio" | "helsinki_kontakti" | "helsinki_kumous" | "helsinki_media" | "helsinki_polho" | "helsinki_status" | "helsinki_stigma" | "helsinki_stydi" | "helsinki_taso" | "helsinki_valta" | "helsinki_voo" | "helsinki_vaki" | "helsinki_mmyl" | "helsinki_agro_forst" | "helsinki_akateeminen_karjakerho" | "helsinki_akateemiset_kasvintuottajat" | "helsinki_lipidi" | "helsinki_markkina_agraarit" | "helsinki_metsaylioppilaat" | "helsinki_sampsa" | "helsinki_tekniikka_agraarit" | "helsinki_veke" | "helsinki_viikin_taloustieteilijat" | "helsinki_viri_lactis" | "helsinki_vuorovaikeutus" | "helsinki_elainlaaketieteen_kandidaattiyhdistys" | "helsinki_studorg" | "helsinki_habitus" | "helsinki_journalistforeningen" | "helsinki_konsensus" | "helsinki_octavia" | "helsinki_statsvett" | "helsinki_other" | "aalto_accounting" | "aalto_business_law" | "aalto_business_technology" | "aalto_economics" | "aalto_finance" | "aalto_management" | "aalto_marketing_society" | "aalto_arkkitehtikilta" | "aalto_ky" | "aalto_automaatio_ja_systeemitekniikan_kilta" | "aalto_inkubio" | "aalto_cems_club_helsinki" | "aalto_crust" | "aalto_dada" | "aalto_data_guild" | "aalto_klaffi" | "aalto_fyysikkokilta" | "aalto_grrr" | "aalto_idbm_klubi" | "aalto_athene" | "aalto_kemistikilta" | "aalto_koneinsinoorikilta" | "aalto_kooma" | "aalto_maanmittarikilta" | "aalto_nuoret_designerit" | "aalto_probba" | "aalto_prosessiteekkarit" | "aalto_puunjalostajakilta" | "aalto_rakennusinsinoorikilta" | "aalto_sahkoinsinoorikilta" | "aalto_tokyo" | "aalto_teknologforeningen" | "aalto_tietokilta" | "aalto_prodeko" | "aalto_vuorimieskilta" | "aalto_other" | "hanken_shs" | "hanken_other" | "uniarts_kuva_jaosto" | "uniarts_siba_jaosto" | "uniarts_teak_jaosto" | "uniarts_kamus" | "uniarts_kimu" | "uniarts_kukko" | "uniarts_kumulaatio" | "uniarts_maine" | "uniarts_sakko" | "uniarts_sima" | "uniarts_unisono" | "uniarts_vasy" | "uniarts_other" | "metropolia_aok" | "metropolia_demoni" | "metropolia_esn" | "metropolia_gooni" | "metropolia_hto" | "metropolia_kama" | "metropolia_me_bien" | "metropolia_myro" | "metropolia_mystery" | "metropolia_peritia_vestio" | "metropolia_rak" | "metropolia_talo" | "metropolia_trombi" | "metropolia_txo" | "metropolia_uio" | "metropolia_other" | "haaga_helia_helga" | "haaga_helia_other" | "laurea_lare" | "laurea_lato" | "laurea_laso" | "laurea_jenkins" | "laurea_other" | "arcada_ask" | "arcada_other" | "diak_odiako" | "diak_other" | "humak_humako" | "humak_other")[];
             politics?: ("kesk" | "kok" | "kd" | "liik" | "ps" | "pp" | "rkp" | "sdp" | "vas" | "vihr" | "none_of_them")[];
             /** @enum {string} */
@@ -10617,6 +10627,12 @@ export interface components {
         DealBreakersResponse: {
             dealBreakers: components["schemas"]["StoredDealBreaker"][];
             max: number;
+            distanceKm?: components["schemas"]["DistanceEdges"];
+        };
+        DistanceEdges: {
+            nearby: number;
+            close: number;
+            around: number;
         };
         DealBreakersUpdate: {
             dealBreakers: components["schemas"]["DealBreaker"][];

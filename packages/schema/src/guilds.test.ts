@@ -35,15 +35,16 @@ describe("the schools and their guilds (#677)", () => {
     ]);
   });
 
-  it("offers every school, the one with the most students first, a school abroad last (#863)", () => {
+  it("offers every school, the one with the most students first (#863), a school abroad among the ten in sight (#960)", () => {
     // Statistics Finland's count of 2025: Helsinki 32,704, Tampere 23,555, Aalto 21,618, Metropolia 19,224.
     expect(UNIVERSITIES.slice(0, 4)).toEqual(["helsinki", "tuni", "aalto", "metropolia"]);
-    expect(UNIVERSITIES.slice(-4)).toEqual(["arcada", "humak", "uniarts", "abroad"]);
+    expect(UNIVERSITIES.slice(-4)).toEqual(["hanken", "arcada", "humak", "uniarts"]);
     for (const school of GUILD_SCHOOLS) expect(UNIVERSITIES, school).toContain(school);
     // The ministry's branch: 13 universities and 22 universities of applied sciences, and abroad.
     expect(UNIVERSITIES).toHaveLength(13 + 22 + 1);
     expect(new Set(UNIVERSITIES).size).toBe(UNIVERSITIES.length);
-    expect(UNIVERSITIES.at(-1)).toBe(UNIVERSITY_ABROAD);
+    // The tenth, the last a list shows before "Show more".
+    expect(UNIVERSITIES.indexOf(UNIVERSITY_ABROAD)).toBe(9);
   });
 
   it("knows which schools have guilds: the ten, and no other (#863)", () => {

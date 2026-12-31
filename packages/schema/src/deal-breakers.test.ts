@@ -32,9 +32,9 @@ describe("a deal-breaker's field", () => {
     expect(Object.keys(PROFILE_FIELDS)).not.toContain("home");
   });
 
-  it("is refused on every field the registry does not whitelist, special categories included", () => {
+  it("is refused on every field the registry does not whitelist, the parties among them", () => {
     const others = PROFILE_FIELD_KEYS.filter((key) => !DEAL_BREAKER_FIELDS.includes(key));
-    expect(others).toContain("religion");
+    expect(others).not.toContain("religion");
     expect(others).toContain("politics");
     for (const field of others) {
       expect(PROFILE_FIELDS[field].preferenceAbout, field).not.toBe("deal_breaker");
@@ -54,6 +54,22 @@ describe("what a deal-breaker may accept", () => {
     expect(dealBreakerOptions("languages")).toEqual(
       expect.arrayContaining(["fse", "fss", "smn", "sms", "krl", "rmf"]),
     );
+  });
+
+  it("is every religion but another one, no religion and spiritual among them (#960)", () => {
+    expect(PROFILE_FIELDS.religion.options).toContain("other");
+    expect(dealBreakerOptions("religion")).toEqual(
+      PROFILE_FIELDS.religion.options.filter((option) => option !== "other"),
+    );
+  });
+
+  it("is one of four ways to be together (#960)", () => {
+    expect(dealBreakerOptions("monogamy")).toEqual([
+      "monogamous",
+      "open",
+      "polyamorous",
+      "figuring_out",
+    ]);
   });
 
   it("is a number's relations to the holder's own answer (#508)", () => {
@@ -123,7 +139,7 @@ describe("the deal-breakers update", () => {
     expect(DEAL_BREAKERS_CAP).toBe(DEAL_BREAKER_FIELDS.length + 1);
     expect(DealBreakersUpdate.parse({ dealBreakers: [] })).toEqual({ dealBreakers: [] });
     const all = Array(DEAL_BREAKERS_CAP).fill(smoking);
-    expect(DealBreakersUpdate.parse({ dealBreakers: all }).dealBreakers).toHaveLength(7);
+    expect(DealBreakersUpdate.parse({ dealBreakers: all }).dealBreakers).toHaveLength(8);
   });
 
   it("refuses one more, a missing list and an extra key", () => {
@@ -144,12 +160,22 @@ describe("the stored deal-breakers", () => {
   it.each([
     [0, true],
     [2, true],
-    [7, true],
-    [8, false],
+    [8, true],
+    [9, false],
     [-1, false],
     [1.5, false],
   ])("say how many a person may have: %d is %s", (max, ok) => {
     expect(DealBreakersResponse.safeParse({ dealBreakers: [], max }).success).toBe(ok);
+  });
+
+  it("say where the bands of the distance end, or nothing, as an API of before does (#960)", () => {
+    const edges = { nearby: 5, close: 15, around: 50 };
+    const parsed = (more: object) =>
+      DealBreakersResponse.safeParse({ dealBreakers: [], max: 2, ...more });
+    expect(parsed({ distanceKm: edges }).data?.distanceKm).toEqual(edges);
+    expect(parsed({}).data?.distanceKm).toBeUndefined();
+    expect(parsed({ distanceKm: { nearby: 5, close: 15 } }).success).toBe(false);
+    expect(parsed({ distanceKm: { ...edges, around: "50" } }).success).toBe(false);
   });
 
   it("hold at most the cap", () => {

@@ -28,6 +28,8 @@ const TEXT_PAIRS: ReadonlyArray<readonly [foreground: string, background: string
   // muted-foreground is also the label, icon and thumb of a control that is disabled
   // and has no shadow to lose (#467); a button that loses one keeps the ink's words, on chip-3.
   ["muted-foreground", "muted"],
+  // The names in the sensitive answers' list (SensitiveConsent).
+  ["foreground", "muted"],
   ["muted-foreground", "background"],
   ["muted-foreground", "card"],
   ["accent-foreground", "accent"],

@@ -1,7 +1,8 @@
 # An answer saved on its later screen shows at the card's end under its
 # section, and taking it back takes it off (#148, #213, #644). The article 9
 # fields take the consent given with whom one seeks (#204): Sanna's parties
-# show under Beliefs, a chip each, and the star signs include the corgi. The
+# start off the card, so she ticks Show on my card (#960), and they show under
+# Beliefs, a chip each, and the star signs include the corgi. The
 # glyph before each name is decorative and invisible to Maestro, as to a
 # screen reader; the name beside it is what is asserted, and on iOS a chip's
 # label carries its question first, which the patterns allow. The flow clears
@@ -20,6 +21,14 @@ name: A party and a star sign saved on their screens show on the card, and clear
 - tapOn: "Centre Party|Keskusta|Centern"
 - tapOn: "Pirate Party|Piraattipuolue|Piratpartiet"
 - assertVisible: "✓ Pirate Party|✓ Piraattipuolue|✓ Piratpartiet"
+- scrollUntilVisible:
+    element: "Show on my card: Parties you could vote for|Näytä kortillani: Puolueet, joita voisit äänestää|Visa på mitt kort: Partier du kan tänka dig att rösta på"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- assertVisible: "Hidden from your card\\.|Piilotettu kortiltasi\\.|Visas inte på ditt kort\\."
+- tapOn: "Show on my card: Parties you could vote for|Näytä kortillani: Puolueet, joita voisit äänestää|Visa på mitt kort: Partier du kan tänka dig att rösta på"
+- assertNotVisible: "Hidden from your card\\.|Piilotettu kortiltasi\\.|Visas inte på ditt kort\\."
 - scrollUntilVisible:
     element: "Continue|Jatka|Fortsätt"
     direction: DOWN

@@ -1,7 +1,7 @@
 import type { Queryable } from "@kuutti/db";
 import {
-  CARD_FIELD_KEYS,
   type Gender,
+  HIDDEN_FIELD_KEYS,
   type HiddenField,
   PROFILE_FIELD_KEYS,
   PROFILE_FIELDS,
@@ -63,11 +63,13 @@ function storedPrompts(raw: unknown): { prompts: ProfileDocument["prompts"]; dro
   return { prompts, dropped };
 }
 
-/** The keys a card still carries: a field that left the card hides nothing, and one stale key costs that key alone (ADR-009 §1). */
-const storedHidden = (raw: unknown): HiddenField[] =>
-  (raw as string[]).filter((key): key is HiddenField =>
-    (CARD_FIELD_KEYS as readonly string[]).includes(key),
-  );
+/**
+ * The keys a person may hide: a field that left the card hides nothing, one
+ * stale key costs that key alone (ADR-009 §1), and the height, which an older
+ * app may still send, is always on the card (the maintainer, 31/12/2026).
+ */
+const hideable = (keys: readonly string[]): HiddenField[] =>
+  keys.filter((key): key is HiddenField => (HIDDEN_FIELD_KEYS as readonly string[]).includes(key));
 
 /** A stored document's answers as the registry still knows them, a removed option unanswered: the pool reads many rows at once (#87). */
 export const answeredFieldsOf = (raw: unknown): ProfileFields => storedFields(raw).fields;
@@ -84,7 +86,7 @@ const profileFrom = (r: Row): ProfileRow => {
     bio: (r.bio as string | null) ?? null,
     fields: fields.fields,
     prompts: prompts.prompts,
-    hiddenFields: storedHidden(r.hidden_fields),
+    hiddenFields: hideable(r.hidden_fields as string[]),
     dropped: [...fields.dropped, ...prompts.dropped],
     updatedAt: (r.updated_at as Date).toISOString(),
   };
@@ -133,7 +135,7 @@ export async function upsertProfile(
       JSON.stringify(update.fields),
       JSON.stringify(update.prompts),
       at,
-      update.hiddenFields ?? null,
+      update.hiddenFields ? hideable(update.hiddenFields) : null,
     ],
   );
   return rows[0] ? profileFrom(rows[0]) : null;

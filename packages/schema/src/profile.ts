@@ -1,9 +1,8 @@
 import { z } from "zod";
-import { GUILD_OPTIONS, UNIVERSITIES, universityOfGuild } from "./guilds.ts";
+import { GUILD_OPTIONS, UNIVERSITIES, UNIVERSITY_ABROAD, universityOfGuild } from "./guilds.ts";
 import { PhotoCaption, PhotoDescription, PhotoId } from "./media.ts";
 import { Gender, HomeSummary, PlaceName } from "./onboarding.ts";
 import {
-  CARD_FIELD_KEYS,
   HiddenField,
   PROFILE_FIELDS,
   type ProfileFieldKey,
@@ -75,6 +74,10 @@ const distinctPrompts = (prompts: { key: string }[]) =>
 const guildsOfNamedSchools = (fields: ProfileFields) =>
   (fields.guild ?? []).every((guild) => fields.university?.includes(universityOfGuild(guild)));
 
+/** The typed name of a school abroad goes with that answer (#960), as a guild goes with its school. */
+const nameOfSchoolAbroad = (fields: ProfileFields) =>
+  fields.universityAbroad === undefined || fields.university?.includes(UNIVERSITY_ABROAD) === true;
+
 /** What the person sends: the whole profile every time, so the row is the document. */
 export const ProfileUpdate = z
   .object({
@@ -88,7 +91,7 @@ export const ProfileUpdate = z
     fields: ProfileFields,
     prompts: z.array(PromptAnswer).max(PROMPTS_MAX),
     /** The fields kept off the card (#515). Left out, what is stored stays: an app from before them must not put a hidden answer back on a card. */
-    hiddenFields: z.array(HiddenField).max(CARD_FIELD_KEYS.length).optional(),
+    hiddenFields: z.array(HiddenField).max(HiddenField.options.length).optional(),
     // The special-category consent is not part of the document: it is given
     // once at the seeks step and withdrawn in Settings (the consent routes),
     // and the API reads it from the consent rows (ADR-019 §4, #204).
@@ -101,6 +104,10 @@ export const ProfileUpdate = z
   .refine((p) => guildsOfNamedSchools(p.fields), {
     message: "a guild of a school that was not named",
     path: ["fields", "guild"],
+  })
+  .refine((p) => nameOfSchoolAbroad(p.fields), {
+    message: "a name for a school abroad that was not named",
+    path: ["fields", "universityAbroad"],
   })
   .meta({ id: "ProfileUpdate" });
 export type ProfileUpdate = z.infer<typeof ProfileUpdate>;
@@ -127,7 +134,7 @@ export const ProfileDocument = z
     fields: ProfileFields,
     prompts: z.array(PromptAnswer).max(PROMPTS_MAX),
     /** The fields kept off the card (#515); the owner's alone, never on anybody's card. */
-    hiddenFields: z.array(HiddenField).max(CARD_FIELD_KEYS.length).default([]),
+    hiddenFields: z.array(HiddenField).max(HiddenField.options.length).default([]),
     /** The special-category consent as the consent rows hold it: the current wording's version and when it was given, or null (ADR-019 §4). Read-only here. */
     specialCategoryConsent: z
       .object({ version: z.string().max(40), at: z.iso.datetime() })

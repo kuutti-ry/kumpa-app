@@ -391,6 +391,12 @@ profile.field.university:
   fi: "Korkeakoulu"
   sv: "Högskola"
 
+profile.field.universityAbroad:
+  en: "Name of the university abroad"
+  description: "Label over the text field that opens under the schools once University abroad is chosen (#960), and the answer's name in a person's export. Nobody has to fill it in."
+  fi: "Ulkomaisen yliopiston nimi"
+  sv: "Namn på universitetet utomlands"
+
 profile.field.guild:
   en: "Guild or student association"
   description: "Label of the guild field of the profile registry (#677, ADR-019 §5): the subject associations of the schools a person named, from each student union's own list, as many as apply. Read on the card too."
@@ -417,7 +423,7 @@ profile.field.zodiac:
 
 profile.text.hint:
   en: "Leave out your employer’s name"
-  description: "Hint under the registry's one free-text field, the job title: the editor's instruction, which the label no longer carries (#223), and which nothing else enforces. The field stops at its length by itself (#581). A second text field would split this per field."
+  description: "Hint under the job title's text field: the editor's instruction, which the label no longer carries (#223), and which nothing else enforces. The field stops at its length by itself (#581). The registry's other text field, the name of a university abroad, has none."
   fi: "Ilman työnantajan nimeä"
   sv: "Utan arbetsgivarens namn"
 
@@ -447,7 +453,7 @@ profile.hide.showLabel:
 
 profile.hide.hidden:
   en: "Hidden from your card."
-  description: "Under the title of a hidden answer that nothing in matching reads, such as a hobby or religion (#515). It must not say matching uses it: it does not."
+  description: "Under the title of a hidden answer that nothing in matching reads, such as a hobby or the parties (#515). It must not say matching uses it: it does not."
   fi: "Piilotettu kortiltasi."
   sv: "Visas inte på ditt kort."
 
@@ -560,10 +566,10 @@ profile.dealBreakers.everyone:
   sv: "Alla"
 
 profile.dealBreakers.includeUnknown:
-  en: "Include people who skipped this question"
-  description: "Label of the switch that lets people who left the field unanswered pass, on a deal-breaker's screen (#149, ADR-042 §8)."
-  fi: "Myös ne, jotka eivät vastanneet"
-  sv: "Även de som inte har svarat"
+  en: "Also show people who haven’t answered this"
+  description: "Label of the switch that lets people who left the field unanswered pass, on a deal-breaker's screen (#149, ADR-042 §8; the words of #960)."
+  fi: "Näytä myös ne, jotka eivät ole vastanneet tähän"
+  sv: "Visa även de som inte har svarat på detta"
 
 profile.dealBreakers.paused:
   en: "Paused until you answer it yourself."
@@ -1045,11 +1051,23 @@ profile.option.monogamy.monogamous:
   fi: "Monogaminen"
   sv: "Monogam"
 
-profile.option.monogamy.non_monogamous:
-  en: "Non-monogamous"
-  description: "Option non_monogamous of the monogamy field (#145 registry, ADR-019)."
-  fi: "Ei-monogaminen"
-  sv: "Icke-monogam"
+profile.option.monogamy.open:
+  en: "Open relationship"
+  description: "Option open of the monogamy field (#960, ADR-019): the second of four. Also an answer a deal-breaker accepts, about somebody else."
+  fi: "Avoin suhde"
+  sv: "Öppet förhållande"
+
+profile.option.monogamy.polyamorous:
+  en: "Polyamorous"
+  description: "Option polyamorous of the monogamy field (#960, ADR-019): the third of four. Also an answer a deal-breaker accepts, about somebody else."
+  fi: "Polyamorinen"
+  sv: "Polyamorös"
+
+profile.option.monogamy.figuring_out:
+  en: "Still figuring it out"
+  description: "Option figuring_out of the monogamy field (#960, ADR-019): the last of four, for whoever does not know yet. Also an answer a deal-breaker accepts, about somebody else."
+  fi: "Vielä mietinnässä"
+  sv: "Funderar fortfarande"
 
 profile.option.hasKids.no:
   en: "No kids"
@@ -1587,19 +1605,19 @@ profile.option.height.shorter:
 
 profile.option.distance.nearby:
   en: "Nearby"
-  description: "The nearest of the four distance bands (#514, ADR-061 §5): a line of its own on somebody's card in a queue, and a button of the distance row of the deal-breakers, where it takes in nobody further. Says how far in words, never in kilometres: the distance behind the word is a setting. Short: the row holds four buttons."
+  description: "The nearest of the four distance bands (#514, ADR-061 §5): a line of its own on somebody's card in a queue, and a button of the distance row of the deal-breakers, where it takes in nobody further. On a card the word stands alone, never with kilometres; the button says them under it (profile.distance.under). Short: the row holds four buttons."
   fi: "Lähellä"
   sv: "I närheten"
 
 profile.option.distance.close:
   en: "Close"
-  description: "The second of the four distance bands (#514, ADR-061 §5): further than nearby. A line of its own on somebody's card in a queue, and a button of the distance row of the deal-breakers, where it takes in nearby people too. Never in kilometres. Short: the row holds four buttons."
+  description: "The second of the four distance bands (#514, ADR-061 §5): further than nearby. A line of its own on somebody's card in a queue, and a button of the distance row of the deal-breakers, where it takes in nearby people too. The word itself never names kilometres: the button says them under it (profile.distance.under). Short: the row holds four buttons."
   fi: "Melko lähellä"
   sv: "Ganska nära"
 
 profile.option.distance.around:
   en: "Around"
-  description: "The third of the four distance bands (#514, ADR-061 §5): the same part of the country, further than close. A line of its own on somebody's card in a queue, and a button of the distance row of the deal-breakers, where it takes in nearby and close people too. Never in kilometres. Short: the row holds four buttons."
+  description: "The third of the four distance bands (#514, ADR-061 §5): the same part of the country, further than close. A line of its own on somebody's card in a queue, and a button of the distance row of the deal-breakers, where it takes in nearby and close people too. The word itself never names kilometres: the button says them under it (profile.distance.under). Short: the row holds four buttons."
   fi: "Samoilla seuduilla"
   sv: "I trakten"
 
@@ -1608,6 +1626,18 @@ profile.option.distance.far:
   description: "The last of the four distance bands (#514, ADR-061 §5): beyond around. A line of its own on somebody's card in a queue; the filter has no such button, since taking everybody is no filter. Never in kilometres, and it must not read as a judgement of the person."
   fi: "Kauempana"
   sv: "Längre bort"
+
+profile.distance.under:
+  en: "under {km, number} km"
+  description: "Under the word of a distance button on the deal-breaker's screen (#960): how far the band reaches at most, a setting the API sends, so the number may change. Beside a line that grows with it. Never on a card."
+  fi: "alle {km, number} km"
+  sv: "under {km, number} km"
+
+profile.distance.spoken:
+  en: "{band}, under {km, number} km"
+  description: "What a screen reader says of a distance button (#960): its word, such as Nearby, and how far it reaches at most. The line beside it is not said."
+  fi: "{band}, alle {km, number} km"
+  sv: "{band}, under {km, number} km"
 
 profile.option.exercise.never:
   en: "Never"
@@ -1657,11 +1687,11 @@ profile.option.pets.none:
   fi: "Ei lemmikkejä"
   sv: "Inga husdjur"
 
-profile.option.pets.allergic:
-  en: "Allergic"
-  description: "Option allergic of the pets field (#145 registry, ADR-019)."
-  fi: "Allerginen"
-  sv: "Allergisk"
+profile.option.pets.dont_want:
+  en: "Don't want pets"
+  description: "Option dont_want of the pets field (#960, ADR-019): the person wants none, where option none says that they have none. In the first person, as profile.option.wantsKids.dont_want."
+  fi: "En halua lemmikkejä"
+  sv: "Vill inte ha husdjur"
 
 profile.option.university.helsinki:
   en: "University of Helsinki"
@@ -1875,7 +1905,7 @@ profile.option.university.novia:
 
 profile.option.university.abroad:
   en: "University abroad"
-  description: "Option abroad of the university field (#863, the maintainer's of 26/12/2026): a school outside Finland, which one is never said. Last in the picker, and never marked as shared on a card."
+  description: "Option abroad of the university field (#863, the maintainer's of 26/12/2026): a school outside Finland, whose name the person may type in a field of its own (#960), which the card then says in its place. The tenth in the picker, and never marked as shared on a card."
   fi: "Yliopisto ulkomailla"
   sv: "Universitet utomlands"
 
@@ -3498,13 +3528,31 @@ legal.special_category.title:
   en: "Sensitive answers"
   description: "Heading of the special-category consent (#145, ADR-019 §4): whom you seek, the parties you could vote for, your religion. Legal text: the English is the wording that counts, and the website carries both wordings as they are here."
   fi: "Arkaluonteiset tiedot"
-  consent_version: "2026-11-1"
+  consent_version: "2026-12-1"
 
 legal.special_category.summary:
-  en: "Whom you seek, the political parties you could vote for and your religion are special categories of personal data. By consenting, you allow Kuutti ry to process the answers you give to these questions in the Kumpa app. Whom you seek is used for matching and for statistics shown in the app in which no person can be identified; it is not shown to other users. The parties and the religion are shown on your profile. You can withdraw the consent at any time in the app; withdrawal erases the answers. Without the consent the answers cannot be stored, and matching cannot start without the answer to whom you seek."
-  description: "The special-category consent the person accepts by version (#145, ADR-019 §4; GDPR art. 9(2)(a)). The consent itself, word for word the website's."
-  fi: "Se, kenen seuraa etsit, puolueet, joita voisit äänestää, ja uskontosi kuuluvat erityisiin henkilötietoryhmiin. Suostumuksellasi Kuutti ry saa käsitellä vastauksia, jotka annat näihin kysymyksiin Kumpa-sovelluksessa. Sitä, kenen seuraa etsit, käytetään yhdistämiseen ja sovelluksessa näytettäviin tilastoihin, joista ketään ei voi tunnistaa; sitä ei näytetä muille käyttäjille. Puolueet ja uskonto näytetään profiilissasi. Voit perua suostumuksen milloin tahansa sovelluksessa; peruminen poistaa vastaukset. Ilman suostumusta vastauksia ei voida tallentaa, eikä yhdistäminen voi alkaa ilman vastausta siihen, kenen seuraa etsit."
-  consent_version: "2026-11-1"
+  en: |-
+    These answers are special categories of personal data. By consenting, you allow Kuutti ry to process them in the Kumpa app.
+
+    - Who you are looking for: Never shown on your profile
+    - Parties you could vote for: You choose if they’re shown
+    - Religion: You choose if it’s shown
+
+    Who you are looking for is used for matching and for statistics shown in the app in which no person can be identified. Religion is used for matching, whether or not it is shown: other users can filter by religion, and so can you. Another user may therefore be able to infer your religion.
+
+    You can withdraw the consent at any time in the app; withdrawal erases the answers and your filter by religion. Without the consent the answers cannot be stored, and matching cannot start without the answer to who you are looking for.
+  description: "The special-category consent the person accepts by version (#145, #960, ADR-019 §4; GDPR art. 9(2)(a)). The consent itself, word for word the website's. The app draws its paragraphs, and each line of its list as the answer's name in bold with what the profile shows of it under it, so a line is '- name: what is shown' and a name has no colon."
+  fi: |-
+    Nämä vastaukset kuuluvat erityisiin henkilötietoryhmiin. Suostumuksellasi Kuutti ry saa käsitellä niitä Kumpa-sovelluksessa.
+
+    - Kenen seuraa etsit: Ei koskaan näy profiilissasi
+    - Puolueet, joita voisit äänestää: Sinä päätät, näkyvätkö ne
+    - Uskonto: Sinä päätät, näkyykö se
+
+    Sitä, kenen seuraa etsit, käytetään yhdistämiseen ja sovelluksessa näytettäviin tilastoihin, joista ketään ei voi tunnistaa. Uskontoa käytetään yhdistämiseen, näkyi se profiilissasi tai ei: muut käyttäjät voivat rajata hakuaan uskonnon mukaan, ja niin voit sinäkin. Toinen käyttäjä voi siksi pystyä päättelemään uskontosi.
+
+    Voit perua suostumuksen milloin tahansa sovelluksessa; peruminen poistaa vastaukset ja uskontoa koskevan rajauksesi. Ilman suostumusta vastauksia ei voida tallentaa, eikä yhdistäminen voi alkaa ilman vastausta siihen, kenen seuraa etsit.
+  consent_version: "2026-12-1"
 
 settings.title:
   en: Settings
@@ -5036,6 +5084,12 @@ profile.occupationTitle.placeholder:
   description: "Placeholder in the empty job title field (#863)."
   fi: "Esimerkiksi sairaanhoitaja"
   sv: "Till exempel sjukskötare"
+
+profile.universityAbroad.placeholder:
+  en: "For example University of Tartu"
+  description: "Placeholder in the empty field for the name of a university abroad (#960)."
+  fi: "Esimerkiksi Tarton yliopisto"
+  sv: "Till exempel Tartu universitet"
 
 profile.prompts.placeholder:
   en: "Your answer"
@@ -8616,10 +8670,10 @@ account.specialCategory.label:
   sv: "Spara mina känsliga svar"
 
 account.specialCategory.explain:
-  en: "This covers who you’re looking for, which parties you’d consider voting for and your religion. Turning it off deletes these answers and pauses matching. You keep your profile. To start matching again, you’ll need to tell us who you’re looking for."
+  en: "This covers who you’re looking for, which parties you’d consider voting for and your religion. Turning it off deletes these answers and your deal-breaker on religion, and pauses matching. You keep your profile. To start matching again, you’ll need to tell us who you’re looking for."
   description: "Explanation under the special-category switch on its screen in Settings (#146, #204, #287): the one place the consent is withdrawn, with its consequence."
-  fi: "Näitä tietoja ovat uskontosi, puolueet, joita voisit äänestää, ja se, kenen seuraa etsit. Jos poistat asetuksen käytöstä, nämä vastaukset poistetaan ja seuranhaku keskeytyy. Profiilisi säilyy. Ennen kuin voit jatkaa seuranhakua, kysymme uudelleen, kenen seuraa etsit."
-  sv: "Svaren gäller vem du söker, vilka partier du kan tänka dig att rösta på och din religion. Om du stänger av det här raderas svaren och matchningen pausas. Du har kvar din profil. Innan matchningen fortsätter får du åter svara på frågan om vem du söker."
+  fi: "Näitä tietoja ovat uskontosi, puolueet, joita voisit äänestää, ja se, kenen seuraa etsit. Jos poistat asetuksen käytöstä, nämä vastaukset ja uskontoa koskeva rajasi poistetaan ja seuranhaku keskeytyy. Profiilisi säilyy. Ennen kuin voit jatkaa seuranhakua, kysymme uudelleen, kenen seuraa etsit."
+  sv: "Svaren gäller vem du söker, vilka partier du kan tänka dig att rösta på och din religion. Om du stänger av det här raderas svaren och din gräns för religion, och matchningen pausas. Du har kvar din profil. Innan matchningen fortsätter får du åter svara på frågan om vem du söker."
 
 account.email.title:
   en: "A way to stay in touch"

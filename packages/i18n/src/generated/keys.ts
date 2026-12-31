@@ -1117,6 +1117,8 @@ export type MessageParams = {
   "profile.discard.title": Record<never, never>;
   "profile.displayName.label": Record<never, never>;
   "profile.displayName.placeholder": Record<never, never>;
+  "profile.distance.spoken": { "band": string; "km": number };
+  "profile.distance.under": { "km": number };
   "profile.error.generic": Record<never, never>;
   "profile.error.text_contact_details": Record<never, never>;
   "profile.field.distance": Record<never, never>;
@@ -1142,6 +1144,7 @@ export type MessageParams = {
   "profile.field.smoking": Record<never, never>;
   "profile.field.status": Record<never, never>;
   "profile.field.university": Record<never, never>;
+  "profile.field.universityAbroad": Record<never, never>;
   "profile.field.wantsKids": Record<never, never>;
   "profile.field.zodiac": Record<never, never>;
   "profile.filterOption.hasKids.no": Record<never, never>;
@@ -1355,14 +1358,16 @@ export type MessageParams = {
   "profile.option.languages.ur": Record<never, never>;
   "profile.option.languages.vi": Record<never, never>;
   "profile.option.languages.zh": Record<never, never>;
+  "profile.option.monogamy.figuring_out": Record<never, never>;
   "profile.option.monogamy.monogamous": Record<never, never>;
-  "profile.option.monogamy.non_monogamous": Record<never, never>;
+  "profile.option.monogamy.open": Record<never, never>;
+  "profile.option.monogamy.polyamorous": Record<never, never>;
   "profile.option.nicotine.none": Record<never, never>;
   "profile.option.nicotine.pouches": Record<never, never>;
   "profile.option.nicotine.snus": Record<never, never>;
-  "profile.option.pets.allergic": Record<never, never>;
   "profile.option.pets.cat": Record<never, never>;
   "profile.option.pets.dog": Record<never, never>;
+  "profile.option.pets.dont_want": Record<never, never>;
   "profile.option.pets.none": Record<never, never>;
   "profile.option.pets.other": Record<never, never>;
   "profile.option.politics.kd": Record<never, never>;
@@ -1617,6 +1622,7 @@ export type MessageParams = {
   "profile.tip.tight_crop": Record<never, never>;
   "profile.tip.title": Record<never, never>;
   "profile.title": Record<never, never>;
+  "profile.universityAbroad.placeholder": Record<never, never>;
   "profile.voice.question.my_dialect": Record<never, never>;
   "profile.voice.question.song_in_head": Record<never, never>;
   "profile.voice.question.worst_joke": Record<never, never>;

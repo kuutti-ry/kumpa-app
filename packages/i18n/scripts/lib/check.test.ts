@@ -188,6 +188,60 @@ describe("a slangi text", () => {
   });
 });
 
+// The sensitive answers' consent is one text here and on the website, with a
+// list the app draws as the designer has it (#960, SensitiveConsent).
+describe("a legal text of several paragraphs and a list", () => {
+  const KEY = "legal.special_category.summary";
+  const EN = "Two answers.\n\n- Religion: You choose\n- Whom: Never shown\n\nWithdraw any time.";
+  const FI = "Kaksi vastausta.\n\n- Uskonto: Sinä päätät\n- Kenet: Ei näy\n\nPeru milloin vain.";
+  const legal = (en: string, fi: string) => ({
+    [KEY]: { en, fi, description: "d", consent_version: "2026-12-1" },
+  });
+  const LIST = `${KEY}: en has a line of a list that is not "- name: what it says"`;
+  const SHAPE = `${KEY}: fi does not keep the paragraphs and the list of en`;
+
+  it("holds line breaks, where no other text does", () => {
+    expect(errorsOf(legal(EN, FI), true)).toEqual([]);
+    const plain = errorsOf({ "demo.save": ok({ en: "Save\nit", fi: "Tallenna\nse" }) });
+    expect(plain).toEqual([
+      "demo.save: en contains control, bidirectional or line-separator characters",
+      "demo.save: fi contains control, bidirectional or line-separator characters",
+    ]);
+  });
+
+  it.each([
+    ["\u202e", "a direction change"],
+    ["\u2028", "a line separator"],
+    ["\r", "a carriage return"],
+  ])("is refused with %j all the same: %s", (character) => {
+    expect(errorsOf(legal(`${EN}${character}`, FI))).toContain(
+      `${KEY}: en contains control, bidirectional or line-separator characters`,
+    );
+    expect(errorsOf(legal(EN, `${FI}${character}`))).toContain(
+      `${KEY}: fi contains control, bidirectional or line-separator characters`,
+    );
+  });
+
+  it.each([
+    ["with no name", "- You choose"],
+    ["with nothing said of it", "- Religion: "],
+    ["with no space after the dash", "-Religion: You choose"],
+    ["set in", "  - Religion: You choose"],
+  ])("is refused with a line of the list %s", (_what, line) => {
+    const broken = EN.replace("- Religion: You choose", line);
+    expect(errorsOf(legal(broken, FI))).toContain(LIST);
+  });
+
+  it.each([
+    ["a line of the list fewer", FI.replace("\n- Kenet: Ei näy", "")],
+    ["a paragraph fewer", FI.replace("\n\nPeru milloin vain.", "")],
+    ["the list in the paragraph's place", "- Uskonto: Sinä\n- Kenet: Ei\n\nKaksi.\n\nPeru."],
+    ["a line of the list with no name", FI.replace("Uskonto: ", "")],
+  ])("is refused in a translation with %s", (_what, fi) => {
+    expect(errorsOf(legal(EN, fi))).toContain(SHAPE);
+  });
+});
+
 describe("messages.yaml's schema", () => {
   it.each(["machine", "reviewed"])("rejects obsolete %s metadata", (field) => {
     expect(() =>

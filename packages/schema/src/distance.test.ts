@@ -5,6 +5,7 @@ import {
   DistanceBand,
   type DistanceEdges,
   distanceBand,
+  filterReachKm,
 } from "./distance.ts";
 
 // The bands of ADR-061 §5: nearby under the first edge, close under the second,
@@ -82,5 +83,22 @@ describe("edges in any order", () => {
         }
       }
     }
+  });
+});
+
+describe("how far a distance filter reaches (#960)", () => {
+  it.each([
+    ["nearby", 5],
+    ["close", 15],
+    ["around", 50],
+  ] as const)("is the band's own edge for %s", (band, km) => {
+    expect(filterReachKm(band, edges)).toBe(km);
+  });
+
+  it("is the farthest of the edges it takes in, where the panel set them out of order", () => {
+    const out: DistanceEdges = { nearby: 20, close: 15, around: 10 };
+    expect(DISTANCE_FILTER_BANDS.map((band) => filterReachKm(band, out))).toEqual([20, 20, 20]);
+    // Nobody a filter lets through stands past what its button says.
+    expect(distanceBand(19.9, out)).toBe("nearby");
   });
 });

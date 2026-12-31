@@ -1,5 +1,6 @@
 import { formatHeight, type PlainMessageKey } from "@kuutti/i18n";
 import {
+  ALWAYS_ON_CARD,
   CARD_FIELD_KEYS,
   GUILD_GROUP_KEYS,
   GUILD_SCHOOLS,
@@ -9,10 +10,12 @@ import {
   HOBBY_PART_KEYS,
   hobbiesOf,
   otherGuildOf,
+  PART_OF,
   PROFILE_FIELDS,
   type ProfileFieldKey,
   type ProfileFields,
   type ProfileUpdate,
+  UNIVERSITY_ABROAD,
   universityOfGuild,
 } from "@kuutti/schema";
 import type React from "react";
@@ -25,6 +28,7 @@ import { Notice } from "@/components/Notice";
 import { NEEDED_MARK } from "@/components/RowGroup";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
 import { Stepper } from "@/components/ui/stepper";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
@@ -57,13 +61,17 @@ export function toggled(
 
 /**
  * The fields after a change of the schools (#677): a guild goes with its
- * school, since an update names no guild of a school it does not name.
+ * school, and the typed name with the school abroad (#960), since an update
+ * names neither of a school it does not name.
  */
-export function withoutStrayGuilds(fields: ProfileFields): ProfileFields {
+export function withoutStrays(fields: ProfileFields): ProfileFields {
   const kept = (fields.guild ?? []).filter((guild) =>
     fields.university?.includes(universityOfGuild(guild)),
   );
-  return withField(fields, "guild", kept.length > 0 ? kept : undefined);
+  const guilds = withField(fields, "guild", kept.length > 0 ? kept : undefined);
+  return fields.university?.includes(UNIVERSITY_ABROAD)
+    ? guilds
+    : withField(guilds, "universityAbroad", undefined);
 }
 
 type Draft = Pick<ProfileUpdate, "fields" | "hiddenFields">;
@@ -89,9 +97,11 @@ export function optionTextKey(
  * What the card does with a field's answer, under its options (#515; as a
  * line of its own since #863, the maintainer's word of 26/12/2026 after
  * Gaiane's screens). Everything a card can carry shows until the person says
- * otherwise: a tick box, "Show on my card", ticked. Unticked, the answer says
- * that matching still reads it only where it does: nothing reads a hobby or a
- * religion. A soft field never reaches a card, by the service's decision
+ * otherwise: a tick box, "Show on my card", ticked. The religion and the
+ * parties alone start unticked (`STARTS_OFF_CARD`), and the height has no box:
+ * it is always on the card (the maintainer, 31/12/2026). Unticked, the answer
+ * says that matching still reads it only where it does: nothing reads a hobby
+ * or the parties. A soft field never reaches a card, by the service's decision
  * (ADR-019 §2), and says that with a crossed eye, since it has no box to tick;
  * so does the field under "hide me from my field", which the card leaves out
  * whatever the box would say (#150).
@@ -117,6 +127,7 @@ export function CardLine({
       ? t("profile.hide.hidden")
       : t("profile.hide.hiddenMatching");
   if (!onCards) return <CardNote kind="never" />;
+  if (ALWAYS_ON_CARD.includes(field)) return <CardNote kind="always" />;
   if (bySetting) return <Text variant="muted">{hiddenNote}</Text>;
   const toggle = () => {
     tap();
@@ -182,8 +193,10 @@ export const withHeight = (fields: ProfileFields): ProfileFields =>
  * and the one adaptive text of the sheet, but for the guilds (#677): they are
  * asked only of the schools named, under each school's name and by faculty
  * where its register has them, by their own names, and a school taken back
- * takes its guilds along. The profile screen and the later screens share it;
- * the draft and its update are the caller's.
+ * takes its guilds along; and for the school abroad (#960), which looks like
+ * any other and, once chosen, has a field under the schools for its name,
+ * drawn here and not where the registry has the name. The profile screen and
+ * the later screens share it; the draft and its update are the caller's.
  */
 export function FieldEditor({
   field,
@@ -221,7 +234,7 @@ export function FieldEditor({
   const skipped = field === "smoking" && (unanswered || value === undefined);
   const setField = (next: unknown) => {
     const fields = withField(draft.fields, field, next);
-    update({ fields: field === "university" ? withoutStrayGuilds(fields) : fields });
+    update({ fields: field === "university" ? withoutStrays(fields) : fields });
   };
   const wordsOf = (option: string) =>
     field === "guild"
@@ -230,6 +243,8 @@ export function FieldEditor({
   // The schools whose guilds are asked: those named that have guilds, the ten, in the list's order.
   const schools: readonly GuildSchool[] =
     field === "guild" ? GUILD_SCHOOLS.filter((u) => draft.fields.university?.includes(u)) : [];
+  // A part of another answer is asked inside that one's question.
+  if (PART_OF[field] !== undefined) return null;
   // With no such school named there is no guild to ask about.
   if (field === "guild" && schools.length === 0) return null;
 
@@ -391,7 +406,7 @@ export function FieldEditor({
             }
             value={typeof value === "string" ? value : ""}
             maxLength={spec.maxLength}
-            onChangeText={(text) => setField(text.length > 0 ? text : undefined)}
+            onChangeText={(text) => setField(text.trim().length > 0 ? text : undefined)}
           />
           <Text variant="muted">{t("profile.text.hint")}</Text>
         </>
@@ -444,6 +459,26 @@ export function FieldEditor({
           oneOf={spec.kind === "single" ? label : undefined}
           draw={choice}
         />
+      )}
+      {field === "university" && chosen.includes(UNIVERSITY_ABROAD) && (
+        <View className="gap-[8px]">
+          <Label>{t("profile.field.universityAbroad")}</Label>
+          <OwnWords
+            accessibilityLabel={t("profile.field.universityAbroad")}
+            placeholder={t("profile.universityAbroad.placeholder")}
+            value={draft.fields.universityAbroad ?? ""}
+            maxLength={PROFILE_FIELDS.universityAbroad.maxLength}
+            onChangeText={(text) =>
+              update({
+                fields: withField(
+                  draft.fields,
+                  "universityAbroad",
+                  text.trim().length > 0 ? text : undefined,
+                ),
+              })
+            }
+          />
+        </View>
       )}
       {keptOne > 0 && <Notice words={t("profile.seek.whom.keepOne")} answer={keptOne} refused />}
       {cardLine}

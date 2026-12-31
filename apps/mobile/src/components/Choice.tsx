@@ -7,6 +7,7 @@ import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
 import { cn } from "@/lib/utils";
+import { DECORATIVE } from "@/theme/a11y";
 
 /**
  * One option of a group. The chosen one is marked in text too, never by colour
@@ -33,6 +34,12 @@ export function Choice(props: {
   compact?: boolean;
   /** The whole width, for the options of a screen that asks one thing. */
   row?: boolean;
+  /**
+   * How far the option goes, said at the end of its row, and as the share of
+   * the farthest one drawn under them: a line between two points, to scale
+   * (#960). The line is decoration; `spoken` carries the words.
+   */
+  reach?: { words: string; share: number };
   chosen: boolean;
   /** One of several that can stand together, so a checkbox to a screen reader: a radio says the others go. */
   several?: boolean;
@@ -43,6 +50,11 @@ export function Choice(props: {
   const { t } = useT();
   const marked = (option: string) => (props.chosen ? t("settings.selected", { option }) : option);
   const words = props.flag ? `${props.flag} ${props.label}` : props.label;
+  const name = (
+    <Text wholeWords className={cn("shrink", props.row && "font-bold text-control")}>
+      {words}
+    </Text>
+  );
   return (
     <Button
       ref={props.ref}
@@ -63,15 +75,45 @@ export function Choice(props: {
         </View>
       ) : (
         <View
-          className={cn("shrink flex-row items-center", props.row ? "gap-[12px]" : "gap-[8px]")}
+          className={cn(
+            "flex-row items-center",
+            props.reach ? "flex-1" : "shrink",
+            props.row ? "gap-[12px]" : "gap-[8px]",
+          )}
         >
           <ChoiceMark several={props.several ?? false} chosen={props.chosen} />
           {props.glyph}
-          <Text wholeWords className={cn("shrink", props.row && "font-bold text-control")}>
-            {words}
-          </Text>
+          {props.reach ? (
+            <View className="flex-1 gap-[6px]">
+              {/* At the largest text the distance goes under the word, and the button grows. */}
+              <View className="flex-row flex-wrap items-baseline justify-between gap-x-[8px]">
+                {name}
+                <Text className="shrink font-sans text-label">{props.reach.words}</Text>
+              </View>
+              <ReachLine share={props.reach.share} chosen={props.chosen} />
+            </View>
+          ) : (
+            name
+          )}
         </View>
       )}
     </Button>
+  );
+}
+
+/** Two points and the line between them, as long as its share of the widest; short ones keep the points apart. */
+function ReachLine({ share, chosen }: { share: number; chosen: boolean }) {
+  const ink = chosen ? "bg-chosen-foreground" : "bg-foreground";
+  return (
+    <View
+      {...DECORATIVE}
+      testID="reach-line"
+      className="min-w-[18px] flex-row items-center"
+      style={{ width: `${Math.min(1, Math.max(0, share)) * 100}%` }}
+    >
+      <View className={cn("size-[7px] rounded-full", ink)} />
+      <View className={cn("h-[2px] flex-1", ink)} />
+      <View className={cn("size-[7px] rounded-full", ink)} />
+    </View>
   );
 }
