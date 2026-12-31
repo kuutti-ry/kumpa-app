@@ -101,13 +101,22 @@ overrides:
   # Remove this when the plugins are an optional peer.
   "@sentry/node>@sentry/bundler-plugins": "-"
   # cross-spawn under React Native's debugger shell, the Expo tooling, jest and
-  # eas-cli (GHSA-ghv9-86vm-4v8m), and ws 7 and 8 under Metro, React Native's
-  # developer tooling and eas-cli (GHSA-37g9-w4hg-h9qr): failing the audit gate
-  # since 2026-12-01. All are patched within their major; the API's own ws
-  # asks for 8.23.0.
+  # eas-cli (GHSA-ghv9-86vm-4v8m), failing the audit gate since 2026-12-01, and
+  # ws 7 and 8 under Metro, React Native's developer tooling, the Expo CLI,
+  # eas-cli and jsdom: GHSA-w7p6-25gg-jppr, GHSA-rx28-c24h-x234,
+  # GHSA-25qv-j4h4-x525 and GHSA-8862-65x6-997w (a client's frames crash or
+  # exhaust the server), failing it since 2026-12-31. All are patched within
+  # their major. "ws@8" holds the API's own ws too, the one the chat runs on.
   "cross-spawn@7": ">=7.1.0 <8"
-  "ws@7": ">=7.5.14 <8"
-  "ws@8": ">=8.23.0 <9"
+  "ws@7": ">=7.5.16 <8"
+  "ws@8": ">=8.23.4 <9"
+  # js-yaml 3 under jest's coverage (@istanbuljs/load-nyc-config) and eas-cli,
+  # and js-yaml 4 under the Expo CLI's Xcode output and openapi-typescript,
+  # which writes the typed client: GHSA-2xrw-5p2q-h55j, failing the audit gate
+  # since 2026-12-31. Both are patched within their major, and nothing that
+  # ships has either.
+  "js-yaml@3": ">=3.15.3 <4"
+  "js-yaml@4": ">=4.3.3 <5"
   # tar under eas-cli (a CLI run only in CI and by hand), which pins 7.5.22,
   # across a major: the nineteen advisories of 2026-12-01 and 02
   # (GHSA-25mm-r35j-6hgm and the rest, symlink escapes and header forgery at
