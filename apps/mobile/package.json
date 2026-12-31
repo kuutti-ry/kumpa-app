@@ -1,6 +1,6 @@
 {
   "name": "@kuutti/mobile",
-  "version": "0.173.0",
+  "version": "0.174.0",
   "private": true,
   "main": "expo-router/entry",
   "description": "Expo app. Routes under app/ stay thin; features live under src/features/<slice>/.",
@@ -77,6 +77,7 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-native": "0.86.3",
+    "react-native-image-crop-picker": "0.52.0",
     "react-native-reanimated": "4.5.1",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.2",

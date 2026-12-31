@@ -1,7 +1,8 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import * as ImagePicker from "expo-image-picker";
 import { saveSession } from "@/lib/session";
-import { FakeXhr } from "@/test/xhr";
+import { CROP_CANCELLED, installCropper, openCropper, removeCropper } from "@/test/cropper";
+import { FakeXhr, partsOf } from "@/test/xhr";
 import { setLocalCheck } from "./localCheck";
 import { usePhotos } from "./usePhotos";
 
@@ -254,6 +255,76 @@ describe("usePhotos: adding", () => {
     await act(async () => result.current.add());
     expect(result.current.notice).toEqual({ kind: "refused_local" });
     expect(FakeXhr.sent).toHaveLength(0);
+  });
+});
+
+describe("usePhotos: the cropper over a photo picked alone (#959)", () => {
+  const CUT = "file:///cache/react-native-image-crop-picker/cut.jpg";
+  const copy = (name: string) => ({
+    uri: `file:///cache/ImagePicker/${name}.jpg`,
+    width: 1200,
+    height: 900,
+  });
+  const picks = (...names: string[]) => {
+    for (const name of names) files.set(copy(name).uri, "full size");
+    launch.mockResolvedValueOnce({ canceled: false, assets: names.map(copy) });
+  };
+  const sentFiles = () => FakeXhr.sent.map((request) => partsOf(request)[0]?.uri);
+  beforeEach(() => {
+    installCropper();
+    files.clear();
+    files.set(CUT, "cut");
+    openCropper.mockResolvedValue({ path: CUT });
+    serve(
+      listing(
+        () => json(list(1)),
+        () => json(list(1, 2)),
+      ),
+    );
+    FakeXhr.answers = [{ status: 201, body: JSON.stringify(photo(2)) }];
+  });
+  afterEach(() => {
+    removeCropper();
+    // However it ended, the app keeps no copy of the picture.
+    expect([...files.keys()].filter((uri) => uri !== CUT)).toEqual([]);
+  });
+
+  it("sends what was cut, not what was picked", async () => {
+    picks("a");
+    const { result } = await ready();
+    await act(async () => result.current.add());
+    expect(openCropper).toHaveBeenCalledWith(expect.objectContaining({ path: copy("a").uri }));
+    expect(sentFiles()).toEqual([expect.stringMatching(/^file:\/\/\/cache\/crop-.*#resized$/)]);
+    expect(result.current.list?.photos).toHaveLength(2);
+    expect(result.current.notice).toBeNull();
+  });
+
+  it("adds nothing when the cropper is closed", async () => {
+    picks("a");
+    openCropper.mockRejectedValueOnce(CROP_CANCELLED);
+    const { result } = await ready();
+    await act(async () => result.current.add());
+    expect(FakeXhr.sent).toEqual([]);
+    expect(result.current.busy).toEqual({ kind: "idle" });
+    expect(result.current.notice).toBeNull();
+    expect(result.current.list?.photos).toHaveLength(1);
+  });
+
+  it("sends the photo as it was picked when the cropper cannot open it", async () => {
+    picks("a");
+    openCropper.mockRejectedValueOnce(new Error("unreadable"));
+    const { result } = await ready();
+    await act(async () => result.current.add());
+    expect(sentFiles()).toEqual([`${copy("a").uri}#resized`]);
+    expect(result.current.notice).toBeNull();
+  });
+
+  it("does not open for several picked together", async () => {
+    picks("a", "b");
+    const { result } = await ready();
+    await act(async () => result.current.add());
+    expect(openCropper).not.toHaveBeenCalled();
+    expect(sentFiles()).toEqual([`${copy("a").uri}#resized`, `${copy("b").uri}#resized`]);
   });
 });
 

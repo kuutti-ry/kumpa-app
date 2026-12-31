@@ -1,8 +1,9 @@
-import type { PhotoCaption } from "@kuutti/schema";
+import type { PhotoCaption, PhotoRejectionReason } from "@kuutti/schema";
 import { Image } from "expo-image";
 import Plus from "lucide-react-native/icons/plus";
-import { useEffect, useState } from "react";
-import { Animated, Pressable, useWindowDimensions, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Animated, Pressable, View } from "react-native";
+import { sayAloud } from "@/components/Notice";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
@@ -12,39 +13,52 @@ import { MINIMUM_TARGET, UNSPOKEN } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
 import { PRESS_FILL } from "@/theme/looks";
 import { useMotionDuration } from "@/theme/useReducedMotion";
+import { checkBeforeBank, photosCheckedBeforeBank } from "./before-bank";
 import { CaptionDialog } from "./CaptionDialog";
 import { captionKey } from "./captions";
+import { useCropper } from "./crop";
 import { placed } from "./drag";
-import { type PickedPhoto, pickPhotos, prepareChecked } from "./pick";
-import { RemoveCorner } from "./RemoveCorner";
+import { PhotoButton } from "./PhotoButton";
+import { dropPhotoCopy, type PickedPhoto, pickPhotos, prepareChecked } from "./pick";
+import { type RefusedPhoto, RefusedPhotos } from "./RefusedPhotos";
+import { REJECTED_TEXT } from "./rejections";
 import { useDragOrder } from "./useDragOrder";
 import { useMoveActions } from "./useMoveActions";
 
 /** A place in the grid, three to a row: all six are in sight at once, so a photo can be dragged to any. */
 const PLACE = "w-[31%]";
-/** The same, two to a row: a third of a phone's width holds no caption at a large text size. */
-const WIDE_PLACE = "w-[48%]";
-const WIDE_FONT_SCALE = 1.3;
-/** What stands in a place, as tall as the tallest of its row: a long caption makes the frame taller, never its photo smaller. */
-const FRAME = "w-full grow rounded-[12px] border-2 border-stroke";
+/** What stands in a place: the photo in the shape the card draws it, or the empty place of the same shape. */
+const FRAME = "w-full rounded-[12px] border-2 border-stroke";
 
-/** What the last pick ended with, when it is something to say. */
-type Notice = { kind: "denied" } | { kind: "refused"; refused: number; picked: number } | null;
+/** What the last pick or crop ended with, when it is something to say. */
+type Notice =
+  | { kind: "denied" }
+  | { kind: "refused"; refused: number; picked: number }
+  /** What was cut from a photo on the list was refused; the photo stays as it was. */
+  | { kind: "crop_refused"; reason: PhotoRejectionReason }
+  | { kind: "crop_failed" }
+  | null;
 
 /**
  * The photos a person picks before there is an account to upload them to
  * (#863, ADR-010 §23): the library's picker, the on-device check and the
- * resize on each (`prepareChecked`), exactly as before an upload, and then
- * nothing is sent. The picker's own copies are deleted there too (#884). The
- * pictures are the caller's to keep and to give back here; this draws them in
- * the order the card will show them, as the designers' wireframe does, a place
- * for each photo there is room for. A photo held is dragged to another place,
- * the same moves being accessibility actions, and has a button that takes it
- * off the list. That asks nothing: no copy of it has left the phone. Its
- * caption (#296) is picked here too, inside its frame, as the card shows it
- * (the maintainer, 28/12/2026). `onTrouble` says that the phone could not open
- * the photos, or use or keep one that was picked, for the caller to offer a way
- * on without them (#922).
+ * resize on each (`prepareChecked`), exactly as before an upload. The picker's
+ * own copies are deleted there too (#884). Where the API checks photos before
+ * the bank (ADR-090), each then goes to it, which looks, answers and keeps
+ * nothing; the page says so before any is sent. One it refuses is not on the
+ * list: it stands over the grid with the reason, to be cropped and checked
+ * again or taken away, and nobody is asked to look at it (the maintainer,
+ * 31/12/2026). The pictures are the caller's to keep and to give back here;
+ * this draws them in the order the card will show them, as the designers'
+ * wireframe does, a place for each photo there is room for. What can be done
+ * with a photo stands on it as icons, with no words (the maintainer,
+ * 31/12/2026): one takes it off the list, which asks nothing, since Kumpa holds
+ * no copy of it; one crops or turns it (#959); and the pencil picks its caption
+ * (#296). A photo held is dragged to another place, the same moves being
+ * accessibility actions. `onTrouble` says that the phone could not open the photos, or
+ * use or keep one that was picked, for the caller to offer a way on without
+ * them (#922); a photo the API refused is no such trouble. `onWorking` says
+ * that photos are on their way, for the way on to wait for them.
  */
 export function PickedPhotos<Kept extends PickedPhoto & { caption?: PhotoCaption }>({
   photos,
@@ -54,8 +68,10 @@ export function PickedPhotos<Kept extends PickedPhoto & { caption?: PhotoCaption
   onRemove,
   onOrder,
   onCaption,
+  onReplace,
   onDragging,
   onTrouble,
+  onWorking,
 }: {
   photos: readonly Kept[];
   max: number;
@@ -67,19 +83,26 @@ export function PickedPhotos<Kept extends PickedPhoto & { caption?: PhotoCaption
   onOrder: (photos: Kept[]) => void;
   /** The line chosen for a photo, or null for none. */
   onCaption: (index: number, caption: PhotoCaption | null) => void;
+  /** Keeps what was cut from a photo in its place; false where it could not, and the photo stays. */
+  onReplace: (photo: Kept, cut: PickedPhoto) => Promise<boolean>;
   /** A photo is held, or put down: the page under it is not to scroll meanwhile. */
   onDragging: (dragging: boolean) => void;
   onTrouble: () => void;
+  onWorking: (working: boolean) => void;
 }) {
   const { t } = useT();
   const tap = useHapticTap();
+  const cropper = useCropper();
   const [picking, setPicking] = useState(false);
+  /** The API checks photos here: none is sent before this is known, and said. */
+  const [checked, setChecked] = useState(false);
+  /** How many photos the API is looking at now. */
+  const [checking, setChecking] = useState(0);
+  const [refusals, setRefusals] = useState<RefusedPhoto[]>([]);
   const [notice, setNotice] = useState<Notice>(null);
   /** The photo whose caption is being chosen, by its file: a place is another photo's after a move. */
   const [captioning, setCaptioning] = useState<string | null>(null);
   const captioningAt = photos.findIndex((photo) => photo.uri === captioning);
-  const wide = useWindowDimensions().fontScale >= WIDE_FONT_SCALE;
-  const place = wide ? WIDE_PLACE : PLACE;
   const room = max - photos.length;
   const moves = useMoveActions();
   const move = (from: number, to: number) => {
@@ -92,12 +115,114 @@ export function PickedPhotos<Kept extends PickedPhoto & { caption?: PhotoCaption
   });
   const dragging = drag.active !== null;
   useEffect(() => onDragging(dragging), [dragging, onDragging]);
+  useEffect(() => {
+    onWorking(picking);
+    return () => onWorking(false);
+  }, [picking, onWorking]);
 
-  const add = async () => {
+  // The grid shows how many there are; each change of it is said (#581).
+  const count = t("photos.count", { photos: photos.length, max });
+  const countSaid = useRef(count);
+  useEffect(() => {
+    if (countSaid.current !== count) sayAloud(count);
+    countSaid.current = count;
+  }, [count]);
+
+  // The refused photos' files are this screen's own: they go when it does.
+  const held = useRef(refusals);
+  held.current = refusals;
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    void photosCheckedBeforeBank().then((on) => here.current && setChecked(on));
+    return () => {
+      here.current = false;
+      for (const { photo } of held.current) dropPhotoCopy(photo.uri);
+    };
+  }, []);
+
+  /** Those of the photos the check lets through; the others stand over the grid, each with its reason. */
+  const letThrough = async (ready: PickedPhoto[]): Promise<PickedPhoto[]> => {
+    if (!checked || ready.length === 0) return ready;
+    const through: PickedPhoto[] = [];
+    const refused: RefusedPhoto[] = [];
+    setChecking(ready.length);
+    try {
+      // One after another: the API looks at a few at a time for everybody, and
+      // one it has no room for goes unchecked.
+      for (const photo of ready) {
+        const reason = await checkBeforeBank(photo);
+        if (reason === null) through.push(photo);
+        else refused.push({ photo, reason });
+      }
+    } finally {
+      setChecking(0);
+    }
+    if (here.current) setRefusals((now) => [...now, ...refused]);
+    else for (const { photo } of refused) dropPhotoCopy(photo.uri);
+    return through;
+  };
+
+  /** What was cut from a photo, made ready as a picked one is, or null: nothing to go on with. */
+  const cut = async (photo: PickedPhoto): Promise<PickedPhoto | null> => {
+    const result = await cropper.crop(photo);
+    if (result.kind === "cancelled") return null;
+    if (result.kind === "cropped") {
+      const prepared = await prepareChecked(result.asset).catch(() => null);
+      if (prepared?.kind === "picked") return prepared.photo;
+    }
+    setNotice({ kind: "crop_failed" });
+    return null;
+  };
+
+  /** Holds every button while `work` runs, with what was said before gone. */
+  const working = async (work: () => Promise<void>) => {
     tap();
     setNotice(null);
     setPicking(true);
     try {
+      await work();
+    } finally {
+      setPicking(false);
+    }
+  };
+
+  /** Crops a photo of the list. One the check refuses changes nothing: the photo was let through as it is. */
+  const crop = (photo: Kept) =>
+    working(async () => {
+      const next = await cut(photo);
+      if (!next) return;
+      if (checked) {
+        setChecking(1);
+        const reason = await checkBeforeBank(next).finally(() => setChecking(0));
+        if (reason !== null) {
+          dropPhotoCopy(next.uri);
+          setNotice({ kind: "crop_refused", reason });
+          return;
+        }
+      }
+      if (!(await onReplace(photo, next).catch(() => false))) setNotice({ kind: "crop_failed" });
+    });
+
+  const forgetRefusal = (gone: RefusedPhoto) => {
+    dropPhotoCopy(gone.photo.uri);
+    setRefusals((now) => now.filter((one) => one !== gone));
+  };
+  /** Crops a refused photo, which then is checked again as a new one. */
+  const cropRefused = (refusal: RefusedPhoto) =>
+    working(async () => {
+      const next = await cut(refusal.photo);
+      if (!next) return;
+      forgetRefusal(refusal);
+      const through = await letThrough([next]);
+      if (through.length > 0 && (await onAdd(through).catch(() => 0)) === 0) {
+        setNotice({ kind: "refused", refused: 1, picked: 1 });
+        onTrouble();
+      }
+    });
+
+  const add = () =>
+    working(async () => {
       const picked = await pickPhotos(room);
       if (picked.kind === "denied") {
         setNotice({ kind: "denied" });
@@ -114,23 +239,37 @@ export function PickedPhotos<Kept extends PickedPhoto & { caption?: PhotoCaption
           // used: counted with those the check refused, and the others go on.
         }
       }
+      const through = await letThrough(ready);
       // One the caller could not keep is not on the list either: the line under it counts it.
-      const kept = ready.length > 0 ? await onAdd(ready).catch(() => 0) : 0;
-      const refused = picked.assets.length - kept;
+      const kept = through.length > 0 ? await onAdd(through).catch(() => 0) : 0;
+      const refused = picked.assets.length - ready.length + through.length - kept;
       if (refused > 0) {
         setNotice({ kind: "refused", refused, picked: picked.assets.length });
         onTrouble();
       }
-    } finally {
-      setPicking(false);
-    }
-  };
+    });
 
   const still = busy || picking;
 
   return (
     <View className="gap-[12px]">
-      <Text variant="muted">{t("photos.explain")}</Text>
+      {checked && <Text variant="muted">{t("onboarding.photos.checked")}</Text>}
+      {/* Over the grid: under it a small phone would hide why a photo is not there. */}
+      {checking > 0 && (
+        <Text accessibilityLiveRegion="polite">
+          {t("onboarding.photos.checking", { photos: checking })}
+        </Text>
+      )}
+      <RefusedPhotos
+        refusals={refusals}
+        disabled={still}
+        // With no room left there is nowhere for what is cut to go.
+        onCrop={cropper.can && room > 0 ? (refusal) => void cropRefused(refusal) : undefined}
+        onRemove={(refusal) => {
+          tap();
+          forgetRefusal(refusal);
+        }}
+      />
       <View className="flex-row flex-wrap justify-between gap-y-[11px]">
         {photos.map((photo, index) => {
           const tile = drag.tile(index);
@@ -138,14 +277,14 @@ export function PickedPhotos<Kept extends PickedPhoto & { caption?: PhotoCaption
             // The place: measured for the drag, and the view that holds the touch once the photo is lifted.
             <View
               key={photo.uri}
-              className={place}
+              className={PLACE}
               style={{ zIndex: tile.zIndex }}
               onLayout={tile.onLayout}
               accessible={false}
               testID={`photo-tile-${index + 1}`}
               {...tile.responder}
             >
-              <Animated.View style={{ flexGrow: 1, transform: tile.transform }}>
+              <Animated.View style={{ transform: tile.transform }}>
                 <View className={cn(FRAME, "overflow-hidden border-solid bg-card")}>
                   <Pressable
                     accessibilityRole="image"
@@ -161,7 +300,7 @@ export function PickedPhotos<Kept extends PickedPhoto & { caption?: PhotoCaption
                         index + (event.nativeEvent.actionName === "moveEarlier" ? -1 : 1),
                       );
                     }}
-                    className="aspect-square w-full"
+                    className="aspect-[3/4] w-full"
                     style={MINIMUM_TARGET}
                     onLongPress={() => {
                       if (still) return;
@@ -178,33 +317,9 @@ export function PickedPhotos<Kept extends PickedPhoto & { caption?: PhotoCaption
                       style={{ width: "100%", height: "100%" }}
                     />
                   </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t("photos.caption.open", { position: index + 1 })}
-                    accessibilityValue={{
-                      text: t(photo.caption ? captionKey(photo.caption) : "photos.caption.none"),
-                    }}
-                    accessibilityState={{ disabled: still }}
-                    disabled={still}
-                    className={cn(
-                      "grow items-center justify-center border-t-2 border-solid border-stroke p-[4px]",
-                      PRESS_FILL,
-                    )}
-                    style={MINIMUM_TARGET}
-                    onPress={() => {
-                      tap();
-                      setCaptioning(photo.uri);
-                    }}
-                  >
-                    <Text
-                      wholeWords
-                      className={cn("text-center text-caption", still && "text-muted-foreground")}
-                    >
-                      {t(photo.caption ? captionKey(photo.caption) : "photos.caption.add")}
-                    </Text>
-                  </Pressable>
                 </View>
-                <RemoveCorner
+                <PhotoButton
+                  kind="remove"
                   label={t("onboarding.photos.removeLabel", { position: index + 1 })}
                   disabled={still}
                   onPress={() => {
@@ -212,26 +327,46 @@ export function PickedPhotos<Kept extends PickedPhoto & { caption?: PhotoCaption
                     onRemove(index);
                   }}
                 />
+                {cropper.can && (
+                  <PhotoButton
+                    kind="crop"
+                    label={t("photos.crop.label", { position: index + 1 })}
+                    disabled={still}
+                    onPress={() => void crop(photo)}
+                  />
+                )}
+                <PhotoButton
+                  kind="caption"
+                  label={t("photos.caption.open", { position: index + 1 })}
+                  value={t(photo.caption ? captionKey(photo.caption) : "photos.caption.none")}
+                  done={photo.caption !== undefined}
+                  disabled={still}
+                  onPress={() => {
+                    tap();
+                    setCaptioning(photo.uri);
+                  }}
+                />
               </Animated.View>
             </View>
           );
         })}
         {Array.from({ length: room }, (_, empty) => (
-          <View key={photos.length + empty} className={place}>
+          <View key={photos.length + empty} className={PLACE}>
             {/* The same press as the button under the places, which a screen reader meets once. */}
             <Pressable
               {...UNSPOKEN}
               accessible={false}
               testID="photo-place"
               disabled={still}
-              className={cn(FRAME, "justify-center border-dashed", PRESS_FILL)}
+              className={cn(
+                FRAME,
+                "aspect-[3/4] items-center justify-center border-dashed",
+                PRESS_FILL,
+              )}
               onPress={() => void add()}
             >
-              {/* The wireframe's shape, on a view inside: on the frame itself it would widen one its row makes taller. */}
-              <View className="aspect-[3/4] w-full items-center justify-center">
-                <View className="size-[32px] items-center justify-center rounded-full bg-primary">
-                  <Icon as={Plus} size={18} strokeWidth={3} className="text-primary-foreground" />
-                </View>
+              <View className="size-[32px] items-center justify-center rounded-full bg-primary">
+                <Icon as={Plus} size={18} strokeWidth={3} className="text-primary-foreground" />
               </View>
             </Pressable>
           </View>
@@ -247,14 +382,17 @@ export function PickedPhotos<Kept extends PickedPhoto & { caption?: PhotoCaption
             : t("photos.refused.localSome", { refused: notice.refused })}
         </Text>
       )}
+      {notice?.kind === "crop_failed" && (
+        <Text accessibilityLiveRegion="assertive">{t("load.failed.press")}</Text>
+      )}
+      {notice?.kind === "crop_refused" && (
+        <Text accessibilityLiveRegion="assertive">{t(REJECTED_TEXT[notice.reason])}</Text>
+      )}
       {room > 0 && (
         <Button variant="outline" size="lg" disabled={still} onPress={() => void add()}>
           {t("photos.add")}
         </Button>
       )}
-      <Text variant="muted" accessibilityLiveRegion="polite">
-        {t("photos.count", { photos: photos.length, max })}
-      </Text>
       <CaptionDialog
         photo={photos[captioningAt] ?? null}
         position={captioningAt + 1}

@@ -83,6 +83,24 @@ const KALLIO = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const fetchMock = jest.fn<Promise<Response>, [Request | string]>();
+/**
+ * The network, but for the one question the photos' page asks with no account:
+ * whether photos are checked before the bank (ADR-090). They are not here, and
+ * the question says nothing of who asks; anything else is `fetchMock`'s.
+ */
+const network = async (input: Request | string): Promise<Response> => {
+  if (typeof input === "string" || new URL(input.url).pathname !== "/photo-check") {
+    return fetchMock(input);
+  }
+  expect([input.method, input.body, input.headers.get("authorization")]).toEqual([
+    "GET",
+    null,
+    null,
+  ]);
+  return new Response(JSON.stringify({ on: false }), {
+    headers: { "content-type": "application/json" },
+  });
+};
 
 /** Every text on the screen, in order. */
 const drawn = () => screen.queryAllByText(/./).map((node) => node.props.children as unknown);
@@ -291,7 +309,7 @@ async function walkTheQuestions() {
   await heading("Two photos of you");
   choosePhotos();
   await press("Add a photo");
-  await screen.findByText("2 photos, at most 6");
+  await screen.findByLabelText("Photo 2 of 2");
   await press("Continue");
   await answerThree();
   await press("Continue");
@@ -433,7 +451,7 @@ const SAVED = [
 ];
 
 beforeEach(async () => {
-  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  globalThis.fetch = network as unknown as typeof fetch;
   fetchMock.mockReset();
   router.replace.mockReset();
   router.setParams.mockReset();
@@ -653,7 +671,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     expect(screen.getByText("3 of 3 answered")).toBeTruthy();
     await press("Back");
     await heading("Two photos of you");
-    expect(screen.getByText("2 photos, at most 6")).toBeTruthy();
+    expect(screen.getByLabelText("Photo 2 of 2")).toBeTruthy();
     for (let screens = 0; screens < 30; screens += 1) {
       if (screen.queryByRole("heading", { name: "What should we call you?" })) break;
       await press("Back");
@@ -770,7 +788,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     await renderWithTheme(<SignInScreen />);
     await press("Continue where you left off");
     await heading("Two photos of you");
-    expect(screen.getByText("2 photos, at most 6")).toBeTruthy();
+    expect(screen.getByLabelText("Photo 2 of 2")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Remove photo 2" })).toBeTruthy();
     expect(onwardDisabled()).toBe(false);
     await press("Continue");

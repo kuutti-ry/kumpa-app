@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Kuutti API",
-    "version": "0.173.0",
+    "version": "0.174.0",
     "description": "Free, non-commercial dating app for Finland. Every account is verified through a Finnish bank. Source: AGPL-3.0 with App Store exception."
   },
   "components": {
@@ -4234,6 +4234,28 @@
           "url",
           "variant",
           "expiresAt"
+        ]
+      },
+      "PhotoCheckState": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ]
+      },
+      "PhotoCheckAnswer": {
+        "type": "object",
+        "properties": {
+          "refused": {
+            "$ref": "#/components/schemas/PhotoRejectionReason"
+          }
+        },
+        "required": [
+          "refused"
         ]
       },
       "PhotoReviewQueue": {
@@ -10635,6 +10657,131 @@
           },
           "503": {
             "description": "media_unavailable: no object storage is configured here.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/photo-check": {
+      "get": {
+        "summary": "Whether photos are checked before the bank",
+        "description": "Asked by the app on onboarding's photos screen (#959). While it is off the app sends no photo and says nothing of a check.",
+        "responses": {
+          "200": {
+            "description": "On or off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoCheckState"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Check a photo picked before the bank",
+        "description": "Multipart with one part named photo, as an upload's, at most 4 MB. The picture is checked in memory as an upload is and kept by nobody: no account, no row, no object. The answer says why it cannot be used, or null; a photo the check is unsure of is null, since a person decides on it once it is uploaded. There is no appeal. Counted by the number in the header, by the client address and by the day.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "required": true,
+            "name": "x-photo-check",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoUploadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The check's answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoCheckAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: photos are not checked before the bank here.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "payload_too_large: over 4 MB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "photo_unsupported: the bytes are not a JPEG, PNG or WebP.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "photo_too_many_pixels or photo_invalid: refused before or by the decoder.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited, with Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "media_busy with Retry-After: image processing is at capacity, or the check cannot run.",
             "content": {
               "application/json": {
                 "schema": {

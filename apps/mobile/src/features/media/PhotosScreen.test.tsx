@@ -1236,16 +1236,7 @@ describe("PhotosScreen", () => {
       fetchMock([answersList(approvedList(2)), answersUrls]);
       await show(<PhotosScreen />);
       await screen.findByRole("button", { name: "Open photo 2" });
-      expect(drawn()).toEqual([
-        "Your photos",
-        EXPLAIN,
-        "Add a caption",
-        "Hide",
-        "Add a caption",
-        "Hide",
-        "Add a photo",
-        "Done",
-      ]);
+      expect(drawn()).toEqual(["Your photos", EXPLAIN, "Hide", "Hide", "Add a photo", "Done"]);
     });
 
     it("still draws the description under a photo that is through, when the setting asks", async () => {
@@ -1502,7 +1493,6 @@ describe("PhotosScreen", () => {
     ]);
     await show(<PhotosScreen />);
     expect(await screen.findAllByRole("button", { name: /^Caption of photo/ })).toHaveLength(2);
-    expect(screen.getAllByText("Add a caption")).toHaveLength(2);
     const button = () => screen.getByRole("button", { name: "Caption of photo 1" });
     expect(button().props.accessibilityValue).toEqual({ text: "No caption" });
 
@@ -1519,19 +1509,21 @@ describe("PhotosScreen", () => {
     await press(screen.getByRole("radio", { name: "An old favourite" }));
     await waitFor(() => expect(sent).toEqual(["old_favourite"]));
     expect(screen.queryByText("A caption for photo 1")).toBeNull();
-    expect(await screen.findByText("An old favourite")).toBeTruthy();
-    expect(button().props.accessibilityValue).toEqual({ text: "An old favourite" });
+    await waitFor(() =>
+      expect(button().props.accessibilityValue).toEqual({ text: "An old favourite" }),
+    );
     // The photo's own label says the line; the second photo keeps none.
     expect(screen.getByLabelText("Photo 1 / 2. An old favourite")).toBeTruthy();
     expect(screen.getByLabelText("Photo 2 / 2")).toBeTruthy();
-    expect(screen.getAllByText("Add a caption")).toHaveLength(1);
+    // On the picture stands the pencil, with a tick; no words.
+    expect(screen.queryByText("An old favourite")).toBeNull();
 
     // Opened again, the chosen line is marked; No caption takes it off.
     await press(button());
     expect(await screen.findByRole("radio", { name: "✓ An old favourite" })).toBeTruthy();
     await press(screen.getByRole("radio", { name: "No caption" }));
     await waitFor(() => expect(sent).toEqual(["old_favourite", null]));
-    expect(await screen.findAllByText("Add a caption")).toHaveLength(2);
+    await waitFor(() => expect(button().props.accessibilityValue).toEqual({ text: "No caption" }));
     expect(screen.getByLabelText("Photo 1 / 2")).toBeTruthy();
   });
 
@@ -1556,7 +1548,9 @@ describe("PhotosScreen", () => {
     await press(await screen.findByRole("radio", { name: "No caption" }));
     expect(await screen.findByText("That didn’t work. Try again.")).toBeTruthy();
     // The photo keeps the line it had.
-    expect(screen.getByText("Travelling")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Caption of photo 1" }).props.accessibilityValue,
+    ).toEqual({ text: "Travelling" });
     expect(screen.getByLabelText("Photo 1 / 1. Travelling")).toBeTruthy();
   });
 
@@ -2010,10 +2004,8 @@ describe("how the photo step is drawn", () => {
       "Two photos of you",
       "A photo that shows your face helps people notice your profile.",
       "Hold a photo and drag it to change the order. A new photo is checked before anyone else sees it.",
-      "Add a caption",
       "Hide",
       "In review",
-      "Add a caption",
       "Add a photo",
       "Continue",
     ]);

@@ -59,8 +59,17 @@ export function sessionCheck(): () => void {
   };
 }
 
-/** Routes that never carry a session: the login itself, the probe and the reviewers' lock (ADR-081). */
-const ANONYMOUS = new Set(["/health", "/auth/exchange", "/auth/refresh", "/review/unlock"]);
+/**
+ * Routes that never carry a session: the login itself, the probe, the
+ * reviewers' lock (ADR-081) and the photo check before the bank (ADR-090).
+ */
+const ANONYMOUS = new Set([
+  "/health",
+  "/auth/exchange",
+  "/auth/refresh",
+  "/review/unlock",
+  "/photo-check",
+]);
 
 const retryable = new WeakMap<Request, { copy: Request; generation: number }>();
 

@@ -129,7 +129,6 @@ const EXPLAINS: Partial<Record<WalkStep, PlainMessageKey>> = {
   home: "profile.place.explain",
   offer: "onboarding.offer.body",
   hobbies: "profile.section.hobbies.summary",
-  photos: "onboarding.photos.explain",
   prompts: "profile.prompts.explain",
 };
 
@@ -153,10 +152,12 @@ const NOTES: Partial<Record<WalkStep, "always" | "nobody" | "words">> = {
  * questions and, for whoever wants, one answered aloud (ADR-086) and a few
  * words more. None needs the server:
  * the postal list and what a card shows of a home are on the phone, and the
- * photos are checked and resized there. Each screen's answers are
+ * photos are resized there. Where the API checks photos before the bank (#959,
+ * ADR-090) each is shown to it as it is picked, and one it could not look at
+ * goes on the list all the same. Each screen's answers are
  * held on the phone as its button leaves it (`holdAnswers`), with the screen
  * to go on from, so an app the system ends loses nothing but the consent for
- * sensitive answers, which the terms ask again; nothing is sent, and the bank
+ * sensitive answers, which the terms ask again; nothing else is sent, and the bank
  * login saves it all. A screen that may be passed says "Ask me later", which
  * leaves it as it was held. A text a person types is held to the plain-text
  * rule here, in the API's own words, since after the bank there is no screen
@@ -198,10 +199,15 @@ export function Walk({
   const [listening, setListening] = useState(false);
   /** The phone could not open the photos, or use or keep one of them: the way on without two stands from then on (#922). */
   const [photoTrouble, setPhotoTrouble] = useState(held?.withoutPhotos === true);
+  /** Photos are being made ready or checked: the way on waits for them. */
+  const [photosWorking, setPhotosWorking] = useState(false);
   /** A photo is dragged to its place: the page under it stands still. */
   const [dragging, setDragging] = useState(false);
   const way = { gender, skipped };
   const photos: HeldPhoto[] = held?.photos ?? [];
+  // A check may outlast a visit to another screen: what it lets through joins the list as it is then.
+  const photosNow = useRef(photos);
+  photosNow.current = photos;
   /** The list of questions stands over the cards of those picked: a page of its own. */
   const picking = step === "prompts" && prompts.over;
 
@@ -411,7 +417,7 @@ export function Walk({
         <StepFoot
           onward={{
             label: t("onboarding.continue"),
-            disabled: busy || wayOn.ready === false,
+            disabled: busy || photosWorking || wayOn.ready === false,
             onPress: wayOn.go,
           }}
           answered={
@@ -427,7 +433,7 @@ export function Walk({
               ? [
                   {
                     label: t("onboarding.without"),
-                    disabled: busy,
+                    disabled: busy || photosWorking,
                     onPress: () => void hold({ withoutPhotos: true }, after),
                   },
                 ]
@@ -531,6 +537,7 @@ export function Walk({
           busy={busy}
           onDragging={setDragging}
           onTrouble={() => setPhotoTrouble(true)}
+          onWorking={setPhotosWorking}
           onAdd={async (picked) => {
             const kept: HeldPhoto[] = [];
             for (const photo of picked) {
@@ -542,8 +549,12 @@ export function Walk({
               }
             }
             if (live.current) {
-              const now = await setPhotos([...photos, ...kept]);
-              return Math.max(0, now - photos.length);
+              const before = photosNow.current;
+              // The page may have been left and opened again while these were on their way.
+              const fit = kept.slice(0, HELD_PHOTOS_MAX - before.length);
+              for (const photo of kept.slice(fit.length)) forgetPhoto(photo);
+              const now = await setPhotos([...before, ...fit]);
+              return Math.max(0, now - before.length);
             }
             for (const photo of kept) forgetPhoto(photo);
             return kept.length;
@@ -554,6 +565,20 @@ export function Walk({
             void setPhotos(photos.filter((_, at) => at !== index));
           }}
           onOrder={(ordered) => void setPhotos(ordered)}
+          onReplace={async (photo, cut) => {
+            const kept = await keepPhoto(cut);
+            // By its file and as the list is now: the photo may have been moved
+            // or taken off it while the cut one was checked.
+            const before = photosNow.current;
+            const next = before.map((one) => (one.uri === photo.uri ? { ...one, ...kept } : one));
+            const there = before.some(({ uri }) => uri === photo.uri);
+            if (!there || !live.current || (await setPhotos(next)) !== before.length) {
+              forgetPhoto(kept);
+              return false;
+            }
+            forgetPhoto(photo);
+            return true;
+          }}
           onCaption={(index, caption) =>
             void setPhotos(
               photos.map((photo, at) =>

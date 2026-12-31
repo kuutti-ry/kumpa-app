@@ -32,10 +32,10 @@ import {
   uploadPhoto,
 } from "./photos.ts";
 
-/** A photo's own 10 MB cap, in place of the app-wide one: the profile's upload and a conversation's photo (#350). */
-export const photoBodyLimit = () =>
+/** A photo's own cap, in place of the app-wide one: 10 MB for the profile's upload and a conversation's photo (#350). */
+export const photoBodyLimit = (maxSize = PHOTO_MAX_BYTES) =>
   bodyLimit({
-    maxSize: PHOTO_MAX_BYTES,
+    maxSize,
     onError: (c) => c.json(localisedEnvelope(c, "payload_too_large"), 413),
   });
 

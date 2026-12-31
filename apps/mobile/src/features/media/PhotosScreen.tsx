@@ -1,10 +1,5 @@
 import type { PlainMessageKey } from "@kuutti/i18n";
-import {
-  PHOTOS_FOR_COMPLETENESS,
-  type Photo,
-  type PhotoRejectionReason,
-  type PhotoState,
-} from "@kuutti/schema";
+import { PHOTOS_FOR_COMPLETENESS, type Photo, type PhotoState } from "@kuutti/schema";
 import { useRouter } from "expo-router";
 import type { LucideIcon } from "lucide-react-native";
 import EyeOff from "lucide-react-native/icons/eye-off";
@@ -27,26 +22,15 @@ import { useHapticTap } from "@/theme/haptics";
 import { useMotionDuration } from "@/theme/useReducedMotion";
 import { CaptionDialog } from "./CaptionDialog";
 import { captionKey } from "./captions";
+import { PhotoButton } from "./PhotoButton";
 import { PhotoDescriptionText } from "./PhotoDescriptionText";
 import { PhotoImage } from "./PhotoImage";
-import { RemoveCorner } from "./RemoveCorner";
+import { REJECTED_TEXT } from "./rejections";
 import { PhotoTip } from "./tips";
 import { UPLOAD_REFUSALS } from "./uploadRefusals";
 import { useDragOrder } from "./useDragOrder";
 import { useMoveActions } from "./useMoveActions";
 import { type PhotosNotice, usePhotos } from "./usePhotos";
-
-/** A rejected photo says why, in words from a list (#49): a moderator's choice, the check's (#206), or the night's (#376); never a label name. */
-const REJECTED_TEXT: Record<PhotoRejectionReason, PlainMessageKey> = {
-  nudity: "photos.rejected.nudity",
-  no_person: "photos.rejected.no_person",
-  several_people: "photos.rejected.several_people",
-  minor: "photos.rejected.minor",
-  violence: "photos.rejected.violence",
-  contact_details: "photos.rejected.contact_details",
-  other: "photos.rejected.other",
-  not_reviewed: "photos.rejected.not_reviewed",
-};
 
 /** Waiting for the check or a person (#376): one sign on the photo says so for both (#581). */
 const inReview = (state: PhotoState) => state === "pending" || state === "queued";
@@ -155,8 +139,6 @@ export function PhotosScreen({
   }, [failedNow]);
   const captioningIndex = list?.photos.findIndex((photo) => photo.id === captioningId) ?? -1;
   const captioning = captioningIndex >= 0 ? (list?.photos[captioningIndex] ?? null) : null;
-  const captionText = (photo: Photo) =>
-    photo.caption ? t(captionKey(photo.caption)) : t("photos.caption.none");
   const total = list?.photos.length ?? 0;
   // The first photo others see, in the owner's order, as the card and the tips
   // read it (ADR-009 §4): one still in review is not it (#239), nor one hidden.
@@ -313,7 +295,19 @@ export function PhotosScreen({
                         testID={`photo-hidden-${index + 1}`}
                       />
                     )}
-                    <RemoveCorner
+                    <PhotoButton
+                      kind="caption"
+                      label={t("photos.caption.open", { position: index + 1 })}
+                      value={t(photo.caption ? captionKey(photo.caption) : "photos.caption.none")}
+                      done={photo.caption !== null}
+                      disabled={busy}
+                      onPress={() => {
+                        tap();
+                        setCaptioningId(photo.id);
+                      }}
+                    />
+                    <PhotoButton
+                      kind="remove"
                       label={t("photos.remove")}
                       disabled={busy}
                       onPress={() => {
@@ -330,20 +324,6 @@ export function PhotosScreen({
                       {words && <PhotoDescriptionText text={words} />}
                     </View>
                   )}
-                  {/* The owner's line under the photo (#296): the button says the line, or asks for one. */}
-                  <Button
-                    variant="outline"
-                    className="px-[12px]"
-                    accessibilityLabel={t("photos.caption.open", { position: index + 1 })}
-                    accessibilityValue={{ text: captionText(photo) }}
-                    disabled={busy}
-                    onPress={() => {
-                      tap();
-                      setCaptioningId(photo.id);
-                    }}
-                  >
-                    {photo.caption ? t(captionKey(photo.caption)) : t("photos.caption.add")}
-                  </Button>
                   {photo.state === "approved" && (
                     <Button
                       variant="link"

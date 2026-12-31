@@ -86,6 +86,34 @@ export const PhotoRejectionReason = z
   .meta({ id: "PhotoRejectionReason" });
 export type PhotoRejectionReason = z.infer<typeof PhotoRejectionReason>;
 
+// The check of a photo picked before the bank (#959, ADR-090): the picture
+// goes to the API, is looked at and is kept by nobody.
+
+/** The check's own size cap, less than an upload's: nobody is known yet, and the app sends 1600 px. */
+export const PHOTO_CHECK_MAX_BYTES = 4 * 1024 * 1024;
+
+/** Carries the number below; a header, so that a request is counted before its picture is read. */
+export const PHOTO_CHECK_HEADER = "x-photo-check";
+
+/**
+ * Whose checks are counted together: 128 random bits the app makes for one
+ * run of itself and keeps in memory only. It names neither the phone nor the
+ * person, and nothing is stored under it.
+ */
+export const PhotoCheckNumber = z.string().regex(/^[0-9a-f]{32}$/);
+
+export const PhotoCheckHeaders = z.object({ [PHOTO_CHECK_HEADER]: PhotoCheckNumber });
+
+/** Whether photos are checked before the bank here: the app sends none until this says so. */
+export const PhotoCheckState = z.object({ on: z.boolean() }).meta({ id: "PhotoCheckState" });
+export type PhotoCheckState = z.infer<typeof PhotoCheckState>;
+
+/** What the check made of the photo: why it cannot be used, or null where it found nothing it is sure of. */
+export const PhotoCheckAnswer = z
+  .object({ refused: PhotoRejectionReason.nullable() })
+  .meta({ id: "PhotoCheckAnswer" });
+export type PhotoCheckAnswer = z.infer<typeof PhotoCheckAnswer>;
+
 /** The reasons a moderator chooses from: every one but the night's. */
 export const ModeratorRejectionReason = PhotoRejectionReason.exclude(["not_reviewed"]).meta({
   id: "ModeratorRejectionReason",

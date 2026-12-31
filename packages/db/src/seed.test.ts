@@ -89,6 +89,10 @@ describe("seed", () => {
           staff_mail_hour: 8,
           staff_report_mail_minutes: 60,
           staff_reject_warning_days: 3,
+          // #959: the check of a photo before the bank, off until the notice names it.
+          photo_checks_per_onboarding: 0,
+          photo_checks_per_address_hour: 100,
+          photo_checks_per_day: 3000,
           reports_per_day: 5,
           report_after_close_days: 30,
           // #105: the automatic shadow bans, the maintainer's of 19/10/2026.

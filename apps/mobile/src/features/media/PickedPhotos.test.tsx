@@ -1,22 +1,31 @@
 import type { PhotoCaption } from "@kuutti/schema";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { ImageManipulator } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { useLocales } from "expo-localization";
 import { useState } from "react";
 import { AccessibilityInfo, Dimensions } from "react-native";
+import { sayAloud } from "@/components/Notice";
 import { type HostNode, noProblems } from "@/test/a11y";
+import { CROP_CANCELLED, installCropper, openCropper, removeCropper } from "@/test/cropper";
 import { hasCutText } from "@/test/layout";
 import { renderWithTheme } from "@/test/render";
+import { FakeXhr } from "@/test/xhr";
 import { setLocalCheck } from "./localCheck";
 import { PickedPhotos } from "./PickedPhotos";
 import type { PickedPhoto } from "./pick";
 
 // The photos picked before there is an account (#863): the library's picker,
 // the on-device check and the resize, as before an upload, and then nothing is
-// sent. Their order is the card's: a photo held is dragged to another place,
-// and its actions do the same; the line under each is picked here too (the
-// maintainer, 28/12/2026).
+// sent, unless the API checks photos before the bank (ADR-090). Their order is
+// the card's: a photo held is dragged to another place, and its actions do the
+// same. What can be done with one stands on it as icons (the maintainer,
+// 31/12/2026).
+
+jest.mock("@/components/Notice", () => ({
+  ...jest.requireActual("@/components/Notice"),
+  sayAloud: jest.fn(),
+}));
 
 const launch = ImagePicker.launchImageLibraryAsync as jest.Mock;
 const asset = (name: string) => ({ uri: `file:///${name}.jpg`, width: 1200, height: 900 });
@@ -68,6 +77,8 @@ const onOrder = jest.fn();
 const onCaption = jest.fn();
 const onDragging = jest.fn();
 const onTrouble = jest.fn();
+const onReplace = jest.fn();
+const onWorking = jest.fn();
 /** The photos in a caller's hands, which keeps what it is handed. */
 function Held({ initial, max }: { initial: Kept[]; max: number }) {
   const [photos, setPhotos] = useState(initial);
@@ -92,29 +103,53 @@ function Held({ initial, max }: { initial: Kept[]; max: number }) {
           photos.map((one, at) => (at === index ? { ...one, caption: caption ?? undefined } : one)),
         );
       }}
+      onReplace={async (photo, next) => {
+        const kept = onReplace(photo, next) ?? true;
+        if (kept) {
+          setPhotos(
+            photos.map((one) => (one.uri === photo.uri ? { ...next, caption: one.caption } : one)),
+          );
+        }
+        return kept;
+      }}
       onDragging={onDragging}
       onTrouble={onTrouble}
+      onWorking={onWorking}
     />
   );
 }
 const show = (initial: Kept[] = [], max = 6) =>
   renderWithTheme(<Held initial={initial} max={max} />);
 
+/** The API says whether it checks photos here; a build of before or an API without the check says no. */
+const checks = (on: boolean) => {
+  globalThis.fetch = jest.fn(
+    async () =>
+      new Response(JSON.stringify({ on }), { headers: { "content-type": "application/json" } }),
+  ) as unknown as typeof fetch;
+};
+/** What the check answers, a photo at a time; the last one repeats. */
+const verdicts = (...reasons: Array<string | null>) => {
+  FakeXhr.answers = reasons.map((refused) => ({ status: 200, body: JSON.stringify({ refused }) }));
+};
+
 beforeEach(() => {
-  launch.mockReset();
-  onAdd.mockReset();
-  onRemove.mockReset();
-  onOrder.mockReset();
-  onCaption.mockReset();
-  onDragging.mockReset();
-  onTrouble.mockReset();
-  globalThis.fetch = jest.fn(async () => {
-    throw new Error("nothing is sent");
-  }) as unknown as typeof fetch;
+  for (const mock of [launch, onAdd, onRemove, onOrder, onCaption, onDragging, onTrouble])
+    mock.mockReset();
+  onReplace.mockReset();
+  onWorking.mockReset();
+  (sayAloud as jest.Mock).mockReset();
+  FakeXhr.install();
+  checks(false);
 });
 afterEach(() => {
   setLocalCheck(null);
-  expect(globalThis.fetch).not.toHaveBeenCalled();
+  removeCropper();
+  // Whether photos are checked is all this screen ever asks, and once.
+  const asked = (globalThis.fetch as jest.Mock).mock.calls.map(([request]) =>
+    [request.method, new URL(request.url).pathname].join(" "),
+  );
+  expect(new Set(asked)).toEqual(new Set(["GET /photo-check"]));
 });
 
 describe("PickedPhotos: what is drawn", () => {
@@ -124,7 +159,8 @@ describe("PickedPhotos: what is drawn", () => {
     expect(places()).toHaveLength(6);
     expect(screen.getAllByRole("button")).toHaveLength(1);
     expect(off(ADD)).toBe(false);
-    expect(screen.getByText("0 photos, at most 6").props.accessibilityLiveRegion).toBe("polite");
+    // Nothing is said of a check that is not there, and nothing explained.
+    expect(screen.getAllByText(/./).map((node) => node.props.children)).toEqual([ADD]);
     noProblems();
   });
 
@@ -133,7 +169,6 @@ describe("PickedPhotos: what is drawn", () => {
     expect(images()).toEqual(["image: Photo 1 of 3", "image: Photo 2 of 3", "image: Photo 3 of 3"]);
     expect(places()).toHaveLength(3);
     expect(screen.queryByText(/main photo/i)).toBeNull();
-    expect(screen.getByText("3 photos, at most 6")).toBeTruthy();
     noProblems();
   });
 
@@ -158,14 +193,24 @@ describe("PickedPhotos: what is drawn", () => {
     expect(onOrder).not.toHaveBeenCalled();
   });
 
-  it("offers no more once there is no room, and says one photo as one", async () => {
+  it("offers no more once there is no room", async () => {
     await show([photo("a")], 1);
     expect(screen.queryByRole("button", { name: ADD })).toBeNull();
     expect(places()).toEqual([]);
-    expect(screen.getByText("1 photo, at most 1")).toBeTruthy();
+  });
+
+  it("says how many there are now at each change, and nothing at the start (#581)", async () => {
+    await show([photo("a")]);
+    expect(sayAloud).not.toHaveBeenCalled();
+    launch.mockResolvedValueOnce(picked("b", "c"));
+    await press(ADD);
+    expect((sayAloud as jest.Mock).mock.calls).toEqual([["3 photos, at most 6"]]);
+    await move(2, "moveEarlier");
+    expect(sayAloud).toHaveBeenCalledTimes(1);
   });
 
   it("holds every button and every move while the caller is busy", async () => {
+    installCropper();
     await renderWithTheme(
       <PickedPhotos
         photos={[photo("a"), photo("b")]}
@@ -175,13 +220,17 @@ describe("PickedPhotos: what is drawn", () => {
         onRemove={onRemove}
         onOrder={onOrder}
         onCaption={onCaption}
+        onReplace={onReplace}
         onDragging={onDragging}
         onTrouble={onTrouble}
+        onWorking={onWorking}
       />,
     );
     for (const name of [
       "Remove photo 1",
       "Remove photo 2",
+      "Crop photo 1",
+      "Crop photo 2",
       "Caption of photo 1",
       "Caption of photo 2",
       ADD,
@@ -195,10 +244,11 @@ describe("PickedPhotos: what is drawn", () => {
   });
 
   it.each([
-    ["fi-FI", "Kuva 2 / 2", "Siirrä aiemmaksi", "Poista kuva 1", "2 kuvaa, enintään 6"],
-    ["sv-FI", "Foto 2 av 2", "Flytta framåt", "Ta bort foto 1", "2 foton, högst 6"],
-  ])("names them for a %s reader", async (tag, name, earlier, remove, count) => {
+    ["fi-FI", "Kuva 2 / 2", "Siirrä aiemmaksi", "Poista kuva 1", "Rajaa kuva 1"],
+    ["sv-FI", "Foto 2 av 2", "Flytta framåt", "Ta bort foto 1", "Beskär foto 1"],
+  ])("names them for a %s reader", async (tag, name, earlier, remove, crop) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+    installCropper();
     try {
       await show([photo("a"), photo("b")]);
       expect(screen.getByLabelText(name).props.accessibilityActions[0]).toEqual({
@@ -206,7 +256,7 @@ describe("PickedPhotos: what is drawn", () => {
         label: earlier,
       });
       expect(button(remove)).toBeTruthy();
-      expect(screen.getByText(count)).toBeTruthy();
+      expect(button(crop)).toBeTruthy();
     } finally {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
     }
@@ -224,8 +274,10 @@ describe("PickedPhotos: a pick", () => {
       "file:///b.jpg#resized",
       "file:///c.jpg#resized",
     ]);
-    expect(screen.getByText("3 photos, at most 4")).toBeTruthy();
+    expect(images()).toHaveLength(3);
     expect(screen.queryByText(/cannot be used/)).toBeNull();
+    // With no check at the API, none is sent.
+    expect(FakeXhr.sent).toEqual([]);
   });
 
   it("says nothing and adds nothing when the library is closed without a pick", async () => {
@@ -233,11 +285,7 @@ describe("PickedPhotos: a pick", () => {
     await show();
     await press(ADD);
     expect(onAdd).not.toHaveBeenCalled();
-    expect(screen.getAllByText(/./).map((node) => node.props.children)).toEqual([
-      "Hold a photo and drag it to change the order. A new photo is checked before anyone else sees it.",
-      ADD,
-      "0 photos, at most 6",
-    ]);
+    expect(screen.getAllByText(/./).map((node) => node.props.children)).toEqual([ADD]);
     expect(off(ADD)).toBe(false);
   });
 
@@ -389,21 +437,18 @@ describe("PickedPhotos: a pick", () => {
 });
 
 describe("PickedPhotos: the captions (#296)", () => {
-  /** What each photo's button reads: its words for the eye, and its value for a screen reader. */
+  /** What each photo's pencil says to a screen reader. For the eye it is the pencil, with a tick once there is a line. */
   const captions = () =>
-    screen.getAllByRole("button", { name: /^Caption of photo \d+$/ }).map((one) => [
-      within(one)
-        .getAllByText(/./)
-        .map((text) => text.props.children)
-        .join(" "),
-      one.props.accessibilityValue?.text,
-    ]);
-  const NONE = ["Add a caption", "No caption"];
+    screen
+      .getAllByRole("button", { name: /^Caption of photo \d+$/ })
+      .map((one) => one.props.accessibilityValue?.text);
+  const NONE = "No caption";
   const line = (name: string) => screen.getByRole("radio", { name });
 
-  it("asks for one under each photo, and on no empty place", async () => {
+  it("has a pencil on each photo and on no empty place, and no words on the picture", async () => {
     await show([photo("a"), photo("b", "summer_day")]);
-    expect(captions()).toEqual([NONE, ["A summer day", "A summer day"]]);
+    expect(captions()).toEqual([NONE, "A summer day"]);
+    expect(screen.queryByText("A summer day")).toBeNull();
     expect(places()).toHaveLength(4);
     expect(screen.queryByText("A caption for photo 1")).toBeNull();
     noProblems();
@@ -420,7 +465,7 @@ describe("PickedPhotos: the captions (#296)", () => {
     await fireEvent.press(line("Travelling"));
     expect(onCaption.mock.calls).toEqual([[1, "travelling"]]);
     expect(screen.queryByText("A caption for photo 2")).toBeNull();
-    expect(captions()).toEqual([NONE, ["Travelling", "Travelling"]]);
+    expect(captions()).toEqual([NONE, "Travelling"]);
 
     // Another line in its place, then none.
     await press("Caption of photo 2");
@@ -443,55 +488,380 @@ describe("PickedPhotos: the captions (#296)", () => {
     await press("Close");
     expect(screen.queryByText("A caption for photo 1")).toBeNull();
     expect(onCaption).not.toHaveBeenCalled();
-    expect(captions()).toEqual([["At work", "At work"]]);
+    expect(captions()).toEqual(["At work"]);
   });
 
   it("goes with its photo to another place", async () => {
     await show([photo("a"), photo("b", "four_legged")]);
     await move(2, "moveEarlier");
-    expect(captions()).toEqual([["With a four-legged friend", "With a four-legged friend"], NONE]);
+    expect(captions()).toEqual(["With a four-legged friend", NONE]);
     await press("Caption of photo 2");
     expect(line("✓ No caption")).toBeTruthy();
   });
 
   it.each([
-    ["fi-FI", "Kuvan 1 kuvateksti", "Lisää kuvateksti", "Ei kuvatekstiä", "Matkoilla"],
-    ["sv-FI", "Bildtext för foto 1", "Lägg till en bildtext", "Ingen bildtext", "På resa"],
-  ])("is asked for and shown in the words of a %s reader", async (tag, name, add, none, line) => {
+    ["fi-FI", "Kuvan 1 kuvateksti", "Ei kuvatekstiä", "Matkoilla"],
+    ["sv-FI", "Bildtext för foto 1", "Ingen bildtext", "På resa"],
+  ])("is asked for and said in the words of a %s reader", async (tag, name, none, line) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
     try {
       await show([photo("a")]);
-      expect(within(button(name)).getByText(add)).toBeTruthy();
       expect(button(name).props.accessibilityValue).toEqual({ text: none });
       await press(name);
       await fireEvent.press(screen.getByRole("radio", { name: line }));
-      expect(within(button(name)).getByText(line)).toBeTruthy();
+      expect(button(name).props.accessibilityValue).toEqual({ text: line });
     } finally {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
     }
   });
 
-  it.each([
-    ["the default size", 1, "w-[31%]"],
-    ["just under the line", 1.29, "w-[31%]"],
-    ["the line", 1.3, "w-[48%]"],
-    ["the largest", 2, "w-[48%]"],
-  ])("has the room for its words at %s, the empty places as wide", async (_, fontScale, width) => {
-    const window = jest
-      .spyOn(Dimensions, "get")
-      .mockReturnValue({ width: 393, height: 852, scale: 3, fontScale });
-    try {
-      await show([photo("a", "someone_else_took")]);
-      expect(slot(1).props.className).toBe(width);
-      for (const place of places()) expect(place.parent?.props.className).toBe(width);
-      // The picture keeps its shape however many lines the caption takes: the frame has none to share.
-      const picture = screen.getByRole("image");
-      expect(picture.props.className).toMatch(/\baspect-square\b/);
-      expect(picture.parent?.props.className).not.toMatch(/\baspect-/);
-      expect(hasCutText(screen.toJSON() as HostNode)).toBe(false);
-    } finally {
-      window.mockRestore();
+  it.each([1, 2])(
+    "keeps three to a row at a text size of %s, with nothing cut",
+    async (fontScale) => {
+      const window = jest
+        .spyOn(Dimensions, "get")
+        .mockReturnValue({ width: 393, height: 852, scale: 3, fontScale });
+      try {
+        await show([photo("a", "someone_else_took")]);
+        expect(slot(1).props.className).toBe("w-[31%]");
+        for (const place of places()) expect(place.parent?.props.className).toBe("w-[31%]");
+        // The picture in the shape the card draws it.
+        expect(screen.getByRole("image").props.className).toMatch(/aspect-\[3\/4\]/);
+        expect(hasCutText(screen.toJSON() as HostNode)).toBe(false);
+      } finally {
+        window.mockRestore();
+      }
+    },
+  );
+});
+
+describe("PickedPhotos: the check before the bank (ADR-090)", () => {
+  const SENT = "Each photo you add is sent to us to be checked. We don’t keep it.";
+  const SEVERAL = "Not accepted. Only you should appear in your profile photos.";
+  const NO_PERSON = "Not accepted. A profile photo has to show you.";
+  const refused = () => screen.queryAllByTestId(/^photo-refused-\d+$/);
+  const { __files: files } = jest.requireMock("expo-file-system") as {
+    __files: Map<string, string>;
+  };
+  const showChecked = async (initial: Kept[] = [], max = 6) => {
+    checks(true);
+    const view = await show(initial, max);
+    await waitFor(() => expect(screen.getByText(SENT)).toBeTruthy());
+    return view;
+  };
+
+  it("says that photos are sent before any is, and sends each once made ready", async () => {
+    await showChecked();
+    expect(FakeXhr.sent).toEqual([]);
+    verdicts(null);
+    launch.mockResolvedValueOnce(picked("a", "b"));
+    await press(ADD);
+    await waitFor(() => expect(images()).toHaveLength(2));
+    expect(FakeXhr.sent).toHaveLength(2);
+    expect(refused()).toEqual([]);
+    expect(onTrouble).not.toHaveBeenCalled();
+    noProblems();
+  });
+
+  it("keeps those let through, and stands the others over the grid with why, on no list", async () => {
+    await showChecked();
+    verdicts("several_people", null, "no_person");
+    launch.mockResolvedValueOnce(picked("a", "b", "c"));
+    await press(ADD);
+    await waitFor(() => expect(refused()).toHaveLength(2));
+    expect(onAdd.mock.calls.map(([more]) => more.map((one: PickedPhoto) => one.uri))).toEqual([
+      ["file:///b.jpg#resized"],
+    ]);
+    expect(images()).toEqual(["image: Photo 1 of 1"]);
+    expect(screen.getByText(SEVERAL).props.accessibilityLiveRegion).toBe("assertive");
+    expect(screen.getByText(NO_PERSON)).toBeTruthy();
+    // A refusal is no failure of the phone: it opens no way past the photos, and none asks a person (the maintainer, 31/12/2026).
+    expect(onTrouble).not.toHaveBeenCalled();
+    expect(screen.queryByText(/cannot be used/)).toBeNull();
+    expect(screen.queryByText(/review/i)).toBeNull();
+    noProblems();
+  });
+
+  it("hands nothing on when every photo is refused", async () => {
+    await showChecked();
+    verdicts("nudity");
+    launch.mockResolvedValueOnce(picked("a"));
+    await press(ADD);
+    await waitFor(() => expect(refused()).toHaveLength(1));
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(images()).toEqual([]);
+  });
+
+  it("holds every button and says so while it looks, and has the way on wait", async () => {
+    await showChecked([photo("z")]);
+    expect(onWorking).toHaveBeenLastCalledWith(false);
+    let answer: () => void = () => undefined;
+    class Slow extends FakeXhr {
+      override send(): void {
+        answer = () => {
+          this.status = 200;
+          this.responseText = JSON.stringify({ refused: null });
+          this.onload?.();
+        };
+      }
     }
+    (globalThis as { XMLHttpRequest: unknown }).XMLHttpRequest = Slow;
+    launch.mockResolvedValueOnce(picked("a"));
+    await press(ADD);
+    expect(screen.getByText("Checking the photo…").props.accessibilityLiveRegion).toBe("polite");
+    for (const name of [ADD, "Remove photo 1", "Caption of photo 1"]) expect(off(name)).toBe(true);
+    expect(onWorking).toHaveBeenLastCalledWith(true);
+    await act(async () => answer());
+    await waitFor(() => expect(images()).toHaveLength(2));
+    expect(screen.queryByText(/^Checking/)).toBeNull();
+    expect(off(ADD)).toBe(false);
+    expect(onWorking).toHaveBeenLastCalledWith(false);
+  });
+
+  it("takes a refused photo away, its file too, and leaves the other", async () => {
+    files.clear();
+    await showChecked();
+    verdicts("no_person", "several_people");
+    launch.mockResolvedValueOnce({
+      canceled: false,
+      assets: ["a", "b"].map((name) => ({
+        uri: `file:///cache/ImagePicker/${name}.jpg`,
+        width: 1200,
+        height: 900,
+      })),
+    });
+    await press(ADD);
+    await waitFor(() => expect(refused()).toHaveLength(2));
+    await press("Remove refused photo 1");
+    expect(refused()).toHaveLength(1);
+    expect(screen.queryByText(NO_PERSON)).toBeNull();
+    expect([...files.keys()]).toEqual(["file:///cache/ImagePicker/b.jpg#resized"]);
+  });
+
+  it("leaves no file of a refused photo when the screen goes, nor of one refused after that", async () => {
+    files.clear();
+    const view = await showChecked();
+    verdicts("no_person");
+    const inCache = {
+      canceled: false,
+      assets: [{ uri: "file:///cache/ImagePicker/a.jpg", width: 1200, height: 900 }],
+    };
+    launch.mockResolvedValueOnce(inCache);
+    await press(ADD);
+    await waitFor(() => expect(refused()).toHaveLength(1));
+    let finish: (result: unknown) => void = () => undefined;
+    launch.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await press(ADD);
+    await view.unmount();
+    expect([...files.keys()]).toEqual([]);
+    await act(async () => {
+      finish(inCache);
+      await new Promise<void>((resolve) => setTimeout(resolve, 20));
+    });
+    expect([...files.keys()]).toEqual([]);
+  });
+
+  it.each([
+    ["fi-FI", "Rajaa hylätty kuva 1", "Poista hylätty kuva 1"],
+    ["sv-FI", "Beskär ej godkänt foto 1", "Ta bort ej godkänt foto 1"],
+  ])("names a refused photo's icons for a %s reader", async (tag, crop, remove) => {
+    (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+    installCropper();
+    checks(true);
+    try {
+      await show();
+      await act(async () => undefined);
+      verdicts("no_person");
+      launch.mockResolvedValueOnce(picked("a"));
+      await press(tag === "fi-FI" ? "Lisää kuva" : "Lägg till ett foto");
+      await waitFor(() => expect(refused()).toHaveLength(1));
+      expect(button(crop)).toBeTruthy();
+      expect(button(remove)).toBeTruthy();
+    } finally {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+    }
+  });
+
+  describe("and a crop of one", () => {
+    const CUT = "file:///cache/react-native-image-crop-picker/cut.jpg";
+    const CROP = "Crop refused photo 1";
+    beforeEach(() => {
+      installCropper();
+      files.clear();
+      files.set(CUT, "cut");
+      openCropper.mockResolvedValue({ path: CUT });
+    });
+    const refuseOne = async (initial: Kept[] = [], max = 6) => {
+      await showChecked(initial, max);
+      verdicts("several_people");
+      launch.mockResolvedValueOnce(picked("a"));
+      await press(ADD);
+      await waitFor(() => expect(refused()).toHaveLength(1));
+    };
+
+    it("puts it on the list once the check lets it through", async () => {
+      await refuseOne();
+      verdicts(null);
+      await press(CROP);
+      await waitFor(() => expect(images()).toHaveLength(1));
+      expect(refused()).toEqual([]);
+      expect(onAdd).toHaveBeenCalledTimes(1);
+      expect(openCropper).toHaveBeenCalledWith(
+        expect.objectContaining({ path: "file:///a.jpg#resized" }),
+      );
+    });
+
+    it("stands there again with the new reason when it is refused again", async () => {
+      await refuseOne();
+      verdicts("no_person");
+      await press(CROP);
+      await waitFor(() => expect(screen.getByText(NO_PERSON)).toBeTruthy());
+      expect(refused()).toHaveLength(1);
+      expect(screen.queryByText(SEVERAL)).toBeNull();
+      expect(onAdd).not.toHaveBeenCalled();
+    });
+
+    it("changes nothing when the cropper is closed", async () => {
+      await refuseOne();
+      openCropper.mockRejectedValueOnce(CROP_CANCELLED);
+      await press(CROP);
+      expect(refused()).toHaveLength(1);
+      expect(FakeXhr.sent).toHaveLength(1);
+      expect(screen.queryByText("That didn’t work. Try again.")).toBeNull();
+    });
+
+    it("says so when the caller cannot keep it", async () => {
+      await refuseOne();
+      verdicts(null);
+      onAdd.mockReturnValueOnce(0);
+      await press(CROP);
+      await waitFor(() => expect(screen.getByText("This photo cannot be used.")).toBeTruthy());
+      expect(onTrouble).toHaveBeenCalledTimes(1);
+      expect(off(ADD)).toBe(false);
+    });
+
+    it("is not offered once there is no room for it", async () => {
+      await showChecked([], 1);
+      verdicts("several_people", null);
+      launch.mockResolvedValueOnce(picked("a"));
+      await press(ADD);
+      await waitFor(() => expect(refused()).toHaveLength(1));
+      expect(button(CROP)).toBeTruthy();
+      launch.mockResolvedValueOnce(picked("b"));
+      await press(ADD);
+      await waitFor(() => expect(images()).toHaveLength(1));
+      expect(screen.queryByRole("button", { name: CROP })).toBeNull();
+      expect(button("Remove refused photo 1")).toBeTruthy();
+    });
+  });
+});
+
+describe("PickedPhotos: cropping one on the list (#959)", () => {
+  const CUT = "file:///cache/react-native-image-crop-picker/cut.jpg";
+  const FAILED = "That didn’t work. Try again.";
+  const { __files: files } = jest.requireMock("expo-file-system") as {
+    __files: Map<string, string>;
+  };
+  beforeEach(() => {
+    installCropper();
+    files.clear();
+    files.set(CUT, "cut");
+    openCropper.mockResolvedValue({ path: CUT });
+  });
+
+  it("offers none in a build without a cropper", async () => {
+    removeCropper();
+    await show([photo("a")]);
+    expect(screen.queryByRole("button", { name: "Crop photo 1" })).toBeNull();
+    expect(button("Caption of photo 1")).toBeTruthy();
+  });
+
+  it("opens the cropper on that photo, and puts what was cut in its place with its caption", async () => {
+    await show([photo("a"), photo("b", "at_work")]);
+    await press("Crop photo 2");
+    expect(openCropper).toHaveBeenCalledWith(expect.objectContaining({ path: "file:///b.jpg" }));
+    expect(onReplace).toHaveBeenCalledTimes(1);
+    const [cutFrom, next] = onReplace.mock.calls[0] ?? [];
+    expect(cutFrom).toEqual(photo("b", "at_work"));
+    expect(next.uri).toMatch(/^file:\/\/\/cache\/crop-.*#resized$/);
+    // The resized cut is the caller's; the cut itself and the library's file are gone.
+    expect([...files.keys()]).toEqual([next.uri]);
+    expect(images()).toHaveLength(2);
+    expect(button("Caption of photo 2").props.accessibilityValue).toEqual({ text: "At work" });
+    expect(FakeXhr.sent).toEqual([]);
+    expect(onOrder).not.toHaveBeenCalled();
+  });
+
+  it("changes nothing when the cropper is closed", async () => {
+    await show([photo("a")]);
+    openCropper.mockRejectedValueOnce(CROP_CANCELLED);
+    await press("Crop photo 1");
+    expect(onReplace).not.toHaveBeenCalled();
+    expect(screen.queryByText(FAILED)).toBeNull();
+    expect(off("Crop photo 1")).toBe(false);
+  });
+
+  it.each([
+    [
+      "the cropper cannot open it",
+      () => void openCropper.mockRejectedValueOnce(new Error("unreadable")),
+      0,
+    ],
+    ["the phone's check refuses what was cut", () => setLocalCheck(async () => "refuse"), 0],
+    [
+      "the phone cannot resize what was cut",
+      () =>
+        void (ImageManipulator.manipulate as jest.Mock).mockImplementationOnce(() => {
+          throw new Error("unreadable");
+        }),
+      0,
+    ],
+    ["the caller cannot keep it", () => void onReplace.mockReturnValueOnce(false), 1],
+    [
+      "the caller fails",
+      () =>
+        void onReplace.mockImplementationOnce(() => {
+          throw new Error("no room");
+        }),
+      1,
+    ],
+  ])("leaves the photo as it was and says so when %s", async (_what, fail, replaced) => {
+    await show([photo("a")]);
+    fail();
+    await press("Crop photo 1");
+    expect(screen.getByText(FAILED).props.accessibilityLiveRegion).toBe("assertive");
+    expect(onReplace).toHaveBeenCalledTimes(replaced);
+    expect(images()).toHaveLength(1);
+    expect(onTrouble).not.toHaveBeenCalled();
+    // The next try takes the line away.
+    openCropper.mockRejectedValueOnce(CROP_CANCELLED);
+    await press("Crop photo 1");
+    expect(screen.queryByText(FAILED)).toBeNull();
+  });
+
+  it("has the API look at what was cut, and leaves the photo as it was when that is refused", async () => {
+    checks(true);
+    await show([photo("a")]);
+    await waitFor(() => expect(screen.getByText(/is sent to us/)).toBeTruthy());
+    verdicts("no_person");
+    await press("Crop photo 1");
+    await waitFor(() =>
+      expect(screen.getByText("Not accepted. A profile photo has to show you.")).toBeTruthy(),
+    );
+    expect(onReplace).not.toHaveBeenCalled();
+    expect(screen.queryAllByTestId(/^photo-refused/)).toEqual([]);
+    expect([...files.keys()]).toEqual([]);
+
+    files.set(CUT, "cut");
+    verdicts(null);
+    await press("Crop photo 1");
+    await waitFor(() => expect(onReplace).toHaveBeenCalledTimes(1));
+    expect(FakeXhr.sent).toHaveLength(2);
+    expect(screen.queryByText(/^Not accepted/)).toBeNull();
   });
 });
 

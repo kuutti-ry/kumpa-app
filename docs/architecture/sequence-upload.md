@@ -2,6 +2,7 @@
 
 <!-- draws
 apps/api/src/media/routes.ts
+apps/api/src/media/check-routes.ts
 apps/api/src/media/photos.ts
 apps/api/src/media/pipeline.ts
 apps/api/src/media/store.ts
@@ -11,6 +12,8 @@ apps/api/src/media/urls.ts
 apps/api/src/media/budget.ts
 apps/api/src/media/wiring.ts
 apps/mobile/src/features/media/pick.ts
+apps/mobile/src/features/media/crop.ts
+apps/mobile/src/features/media/before-bank.ts
 apps/mobile/src/features/media/localCheck.ts
 apps/mobile/src/features/media/client.ts
 infra/modules/media/
@@ -34,7 +37,7 @@ sequenceDiagram
   participant api as The API
   participant db as The database
   participant s3 as The media bucket
-  person->>app: Picks photos from the library, as many as there is room for: each in turn, in the order picked
+  person->>app: Picks photos from the library, as many as there is room for: each in turn, in the order picked, and one picked alone is cut and turned first
   app->>app: The phone's own check on the picked file: a pass-through until its classifier is built, #35;184
   app->>app: Pre-resizes to 1600 px on the long edge and saves a new JPEG without the original's EXIF
   app->>api: POST /photos, multipart, one part named photo, only while the initiating session is current
@@ -49,7 +52,7 @@ sequenceDiagram
 
 ### Steps
 
-1. The person picks photos from the phone's library, as many as `max_photos` still leaves room for (#681). Each goes through the steps below in the order picked, one after another; a refusal of the API's stops those still to go.
+1. The person picks photos from the phone's library, as many as `max_photos` still leaves room for (#681). Each goes through the steps below in the order picked, one after another; a refusal of the API's stops those still to go. One picked alone opens in the phone's cropper first (`crop.ts`, #959): the card's frame, 3:4, turning and nothing else. Closing it adds nothing, and what is cut away never leaves the phone.
 2. The app runs the phone's own nudity check on the picked file, before any byte leaves the phone. Its classifier is native and not built yet (#184): until then every picture passes, and on the web preview always. A classifier that fails refuses the picture, and a refusal sends nothing.
 3. The app pre-resizes the picture to 1600 px on the long edge with `expo-image-manipulator` and saves a new JPEG, which carries none of the original's EXIF, so location and camera data never leave the phone. It then deletes the picker's own copy, which can carry them, and the new JPEG once the upload has ended, whatever came of it (#884).
 4. The app posts it to `POST /photos` as multipart with one part, `photo`, using the session that began the upload. It refreshes that session first when its token is stale and may retry once after a 401. Before either send, including after building the multipart body or waiting for refresh, it checks that the same session still owns the upload; a sign-out or replacement stops that submission. This cannot recall a request that has already left the phone. Each send times out after two minutes, so a stalled upload can be retried. There is no path from the phone to the bucket (rule 4).
@@ -139,16 +142,49 @@ sequenceDiagram
 29. CloudFront reads the object from the private bucket through origin access control, or from its cache; the bucket policy lets only this distribution read `media/`.
 30. The WebP reaches the app.
 
+## Part 4: a photo picked before the bank
+
+A newcomer picks their photos before there is an account to upload them to (ADR-010 §23). Where `photo_checks_per_onboarding` is above 0, the app has each one checked as it is picked, and nothing of it is kept (ADR-090, #959). It is 0, and so off, until the privacy notice names the check.
+
+```mermaid
+sequenceDiagram
+  accTitle: The photo upload, part 4: a photo picked before the bank
+  accDescr: The app asks whether photos are checked before the bank. If they are, it posts each picked photo, already made smaller, with a random number. The API counts the request, runs the upload's own pipeline in memory, asks Rekognition for the moderation labels and the faces, and answers why the photo cannot be used, or nothing. It writes nothing. The app keeps an accepted photo on the phone for the upload after the bank, which is checked again in full.
+  autonumber 31
+  participant app as The app
+  participant api as The API
+  participant rek as Rekognition
+  app->>api: GET /photo-check, as the photos' page opens
+  api-->>app: On or off
+  app->>api: POST /photo-check, the resized photo, and a random number in a header
+  api->>api: Counts the address, the day and the number, then caps the body at 4 MB
+  api->>api: Makes the variants in memory, as an upload's
+  api->>rek: DetectModerationLabels and DetectFaces on the card variant, no scene and no other face attribute
+  rek-->>api: Labels and faces, nothing kept there
+  api-->>app: 200 with a reason, or none
+```
+
+### Steps
+
+31. The app asks as the photos' page of onboarding opens. When the question fails it takes the answer for off.
+32. The check is on where the value is above 0 and Rekognition is what looks at photos. Off, the app sends nothing, says nothing of a check, and keeps the photos as they are picked.
+33. The app sends each picked photo, one after another, after the phone has made it smaller and dropped its metadata (steps 2 and 3); a photo that is cut or turned there is sent anew. The number is 128 random bits, made at the first check and held in memory until the app is closed: it names neither the phone nor the person. No session goes with it, since there is none.
+34. Three counts stand before the body is read, each in the process's memory: `photo_checks_per_address_hour` for the client address, then `photo_checks_per_day` for everybody together and `photo_checks_per_onboarding` for the number, which has to be well formed before the day is counted. Past any of them the answer is 429 `rate_limited`; with ten checks already under way it is 503 `media_busy`; a body over 4 MB is 413.
+35. The same pipeline as steps 7 to 9, under the same concurrency limit, with nothing put in the bucket.
+36. The two calls that decide, on the card variant. What the description and the tips are made of is not asked for: nobody would read it.
+37. As step 16.
+38. The same decision as step 17, at the same lines. What it is sure of is answered as a reason, with no appeal; what it is unsure of is answered as nothing, since a person decides on it after the upload. No row, no object and no note is written, and the log line carries counts only. The app puts a refused photo on no list and shows the reason beside it. An answer that is not 200, or that takes over fifteen seconds, lets the photo through: the upload after the bank is checked by parts 1 and 2 whatever was answered here.
+
 ## Where it lives
 
-- App: [pick.ts](../../apps/mobile/src/features/media/pick.ts) (the pick, the check, the pre-resize), [localCheck.ts](../../apps/mobile/src/features/media/localCheck.ts), [client.ts](../../apps/mobile/src/features/media/client.ts) (the upload and the URL), [PhotosScreen.tsx](../../apps/mobile/src/features/media/PhotosScreen.tsx), [PhotoImage.tsx](../../apps/mobile/src/features/media/PhotoImage.tsx); the rule in `.claude/rules/mobile.md`, Images
-- API: `POST /photos` and `GET /photos/{id}/{variant}` in [routes.ts](../../apps/api/src/media/routes.ts); [photos.ts](../../apps/api/src/media/photos.ts) (the service), [pipeline.ts](../../apps/api/src/media/pipeline.ts), [store.ts](../../apps/api/src/media/store.ts), [moderation.ts](../../apps/api/src/media/moderation.ts) (the check, the decision, the night's sweep), [description.ts](../../apps/api/src/media/description.ts), [urls.ts](../../apps/api/src/media/urls.ts), [budget.ts](../../apps/api/src/media/budget.ts), [repo.ts](../../apps/api/src/media/repo.ts), [wiring.ts](../../apps/api/src/media/wiring.ts); the night's jobs in [boot.ts](../../apps/api/src/boot.ts); the slice's [README](../../apps/api/src/media/README.md)
+- App: [pick.ts](../../apps/mobile/src/features/media/pick.ts) (the pick, the check, the pre-resize), [crop.ts](../../apps/mobile/src/features/media/crop.ts) (cutting and turning), [before-bank.ts](../../apps/mobile/src/features/media/before-bank.ts) (the check before the bank), [localCheck.ts](../../apps/mobile/src/features/media/localCheck.ts), [client.ts](../../apps/mobile/src/features/media/client.ts) (the upload and the URL), [PhotosScreen.tsx](../../apps/mobile/src/features/media/PhotosScreen.tsx), [PhotoImage.tsx](../../apps/mobile/src/features/media/PhotoImage.tsx); the rule in `.claude/rules/mobile.md`, Images
+- API: `POST /photos` and `GET /photos/{id}/{variant}` in [routes.ts](../../apps/api/src/media/routes.ts), `GET` and `POST /photo-check` in [check-routes.ts](../../apps/api/src/media/check-routes.ts); [photos.ts](../../apps/api/src/media/photos.ts) (the service), [pipeline.ts](../../apps/api/src/media/pipeline.ts), [store.ts](../../apps/api/src/media/store.ts), [moderation.ts](../../apps/api/src/media/moderation.ts) (the check, the decision, the night's sweep), [description.ts](../../apps/api/src/media/description.ts), [urls.ts](../../apps/api/src/media/urls.ts), [budget.ts](../../apps/api/src/media/budget.ts), [repo.ts](../../apps/api/src/media/repo.ts), [wiring.ts](../../apps/api/src/media/wiring.ts); the night's jobs in [boot.ts](../../apps/api/src/boot.ts); the slice's [README](../../apps/api/src/media/README.md)
 - Contracts: [packages/schema/src/media.ts](../../packages/schema/src/media.ts) (the sizes, the caps, the states)
 - Infrastructure: [infra/modules/media](../../infra/modules/media/main.tf) (the bucket, the distribution, `/media/*`, the key group, origin access control), the `RekognitionDetect` statement in [infra/modules/compute](../../infra/modules/compute/main.tf), `moderation = "rekognition"` in [infra/envs/staging/main.tf](../../infra/envs/staging/main.tf); the signing key in SSM ([infra/README.md](../../infra/README.md), Secrets, Media)
 - Locally: the compose S3 stand-in (versitygw) presigns its own GETs, refused outside development and test
-- Specs: [moderation.feature](../../features/media/moderation.feature)
-- ADRs: [ADR-005](../adr/005-media-pipeline-and-delivery.md), [ADR-006](../adr/006-photo-moderation.md), [ADR-008](../adr/008-exposure-budget-and-client-address.md), [ADR-030](../adr/030-reports-and-blocks.md) §2, [ADR-041](../adr/041-velocity.md), [ADR-056](../adr/056-attestation-later-no-screenshot-notice.md) §3
-- Issues: #48 (the pipeline), #49 (the check), #52 (the budget), #56 (tips), #253 (the check's own rejections), #296 (the description), #376 (the queue's limit), #184 (the phone's check)
+- Specs: [moderation.feature](../../features/media/moderation.feature), [check-before-bank.feature](../../features/media/check-before-bank.feature)
+- ADRs: [ADR-005](../adr/005-media-pipeline-and-delivery.md), [ADR-006](../adr/006-photo-moderation.md), [ADR-008](../adr/008-exposure-budget-and-client-address.md), [ADR-030](../adr/030-reports-and-blocks.md) §2, [ADR-041](../adr/041-velocity.md), [ADR-056](../adr/056-attestation-later-no-screenshot-notice.md) §3, [ADR-090](../adr/090-a-photo-is-checked-before-the-bank.md)
+- Issues: #48 (the pipeline), #49 (the check), #52 (the budget), #56 (tips), #253 (the check's own rejections), #296 (the description), #376 (the queue's limit), #184 (the phone's check), #959 (the check before the bank, cutting and turning)
 
 ## Open
 
