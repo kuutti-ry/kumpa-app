@@ -30,7 +30,10 @@ beforeAll(() => {
 });
 
 /** The certificate alone, of a file that has its key too. */
-const without = (pem: string): string => pem.slice(0, pem.indexOf("-----BEGIN PRIVATE KEY"));
+const without = (pem: string): string => {
+  const end = "-----END CERTIFICATE-----";
+  return pem.slice(0, pem.indexOf(end) + end.length);
+};
 
 describe("the root that the store's app is built with", () => {
   it("is what infra/scripts/updates-keys.sh makes", () => {
