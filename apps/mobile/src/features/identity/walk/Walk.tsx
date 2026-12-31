@@ -5,6 +5,7 @@ import {
   type AgeWindow,
   type Gender,
   type HiddenField,
+  hiddenAtStart,
   PHOTOS_FOR_COMPLETENESS,
   PROMPTS_FOR_COMPLETENESS,
   type ProfileFields,
@@ -39,6 +40,7 @@ import {
   SeeksChips,
   usePrompts,
   withHeight,
+  writtenIn,
 } from "@/features/profile";
 import { useT } from "@/lib/locale";
 import { useHapticTap } from "@/theme/haptics";
@@ -74,7 +76,7 @@ type Words = {
 
 const wordsOf = (held: HeldAnswers | null): Words => ({
   fields: held?.fields ?? {},
-  hiddenFields: held?.hiddenFields ?? [],
+  hiddenFields: hiddenAtStart(held?.fields ?? {}, held?.hiddenFields ?? []),
   bio: held?.bio ?? null,
   prompts: held?.prompts ?? [],
 });
@@ -392,7 +394,7 @@ export function Walk({
           // A card waits for these three (#863), so their screens do; the rest may be left empty.
           ready:
             (optional || only === undefined || has[only] !== undefined) &&
-            !carriesContact(draft.fields.occupationTitle),
+            !carriesContact(...writtenIn(draft.fields)),
           go: () => void hold(answers(), after),
         }
       : undefined);

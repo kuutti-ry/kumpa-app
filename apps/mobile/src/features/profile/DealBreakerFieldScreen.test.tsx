@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
 import type * as React from "react";
-import { AccessibilityInfo, Platform } from "react-native";
+import { AccessibilityInfo, Platform, StyleSheet } from "react-native";
 import { saveSession } from "@/lib/session";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
 import { FAILED_TO_LOAD } from "@/test/failed";
@@ -58,6 +58,8 @@ type Server = {
   offline: boolean;
   /** Every read waits for this. */
   wait: Promise<void>;
+  /** Where the distance's bands end; an API from before 31/12/2026 says nothing of them (#960). */
+  distanceKm?: { nearby: number; close: number; around: number };
 };
 
 const ANSWERED = {
@@ -67,6 +69,7 @@ const ANSWERED = {
   smoking: "never",
   languages: ["fi"],
   height: 170,
+  religion: "agnostic",
 };
 
 function fakeApi(start: Partial<Server> = {}) {
@@ -89,6 +92,7 @@ function fakeApi(start: Partial<Server> = {}) {
       paused: d.field !== "distance" && server.fields[d.field] === undefined,
     })),
     max: server.max,
+    distanceKm: server.distanceKm,
   });
   globalThis.fetch = jest.fn(async (input: Request | string, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(input, init);
@@ -161,7 +165,7 @@ const backInFront = () =>
   });
 
 const EVERYONE = "Everyone";
-const UNKNOWN = "Include people who skipped this question";
+const UNKNOWN = "Also show people who haven’t answered this";
 const AGAIN = "Back to Everyone.";
 const GATED = "Answer this question before using it as a filter.";
 const PAUSED = "Paused until you answer it yourself.";
@@ -787,6 +791,106 @@ describe("DealBreakerFieldScreen", () => {
       await leave();
       expect(puts).toEqual([[]]);
     });
+
+    describe("how far each button reaches (#960)", () => {
+      const distanceKm = { nearby: 5, close: 15, around: 50 };
+      const lines = () =>
+        screen
+          .queryAllByTestId("reach-line", { includeHiddenElements: true })
+          .map((line) => String(StyleSheet.flatten(line.props.style).width));
+
+      it("is said beside its word and drawn as a line that grows with it, and Everyone has neither", async () => {
+        await opened("distance", { distanceKm });
+        expect(drawn()).toEqual([
+          "Distance",
+          "Fine with me",
+          "Everyone",
+          "Nearby",
+          "under 5 km",
+          "Close",
+          "under 15 km",
+          "Around",
+          "under 50 km",
+        ]);
+        expect(lines()).toEqual(["10%", "30%", "100%"]);
+        checkA11y();
+      });
+
+      it("is heard with the word, the line not at all", async () => {
+        await opened("distance", { distanceKm, dealBreakers: [nearby] });
+        expect(controls()).toEqual([
+          "Back",
+          EVERYONE,
+          "✓ Nearby, under 5 km",
+          "Close, under 15 km",
+          "Around, under 50 km",
+        ]);
+        expect(screen.queryAllByTestId("reach-line")).toEqual([]);
+      });
+
+      it("follows the edges the API sends, a half kilometre and all", async () => {
+        await opened("distance", { distanceKm: { nearby: 7.5, close: 30, around: 60 } });
+        expect(drawn()).toEqual(
+          expect.arrayContaining(["under 7,5 km", "under 30 km", "under 60 km"]),
+        );
+        expect(lines()).toEqual(["12.5%", "50%", "100%"]);
+      });
+
+      it.each([
+        ["fi-FI", "Lähellä, alle 7,5 km", "alle 7,5 km"],
+        ["sv-FI", "I närheten, under 7,5 km", "under 7,5 km"],
+      ])("is said in %s", async (tag, heard, words) => {
+        (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+        try {
+          await opened("distance", { distanceKm: { ...distanceKm, nearby: 7.5 } });
+          expect(controls()[2]).toBe(heard);
+          expect(drawn()).toContain(words);
+        } finally {
+          (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+        }
+      });
+
+      it("leaves the words alone where the API says nothing of the edges", async () => {
+        await opened("distance");
+        expect(lines()).toEqual([]);
+        expect(drawn()).toEqual([
+          "Distance",
+          "Fine with me",
+          "Everyone",
+          "Nearby",
+          "Close",
+          "Around",
+        ]);
+      });
+
+      it("is drawn on no other filter", async () => {
+        await opened("height", { distanceKm });
+        expect(lines()).toEqual([]);
+        expect(JSON.stringify(screen.toJSON())).not.toMatch(/ km/);
+      });
+    });
+  });
+
+  describe("the religion (#960)", () => {
+    const beliefs: Filter = { field: "religion", accept: ["agnostic"], includeUnknown: true };
+
+    it("takes several beliefs side by side, those who have not answered let through until the switch goes off", async () => {
+      const { puts } = await opened("religion");
+      expect(answer(EVERYONE).props.accessibilityRole).toBe("checkbox");
+      await press(answer("Agnostic"));
+      await press(answer("Atheist"));
+      expect(unknownSwitch().props.accessibilityState?.checked).toBe(true);
+      await press(unknownSwitch());
+      await leave();
+      expect(puts).toEqual([
+        [{ ...beliefs, accept: ["agnostic", "atheist"], includeUnknown: false }],
+      ]);
+    });
+
+    it("asks for one's own first", async () => {
+      await opened("religion", { fields: {} });
+      expect(screen.getByText(GATED)).toBeTruthy();
+    });
   });
 
   describe("the languages", () => {
@@ -1022,6 +1126,12 @@ describe("DealBreakerFieldScreen", () => {
       expect(puts).toHaveLength(1);
     });
 
+    it("says that a deal-breaker on religion waits for the consent to sensitive answers (#960)", async () => {
+      await refused("consent_required", 403);
+      expect(screen.getByText("This field needs your explicit consent first.")).toBeTruthy();
+      expect(screen.queryByText(FAILED)).toBeNull();
+    });
+
     it("says what is missing when the API asks for the own answer first", async () => {
       await refused("filter_unanswered", 409);
       expect(screen.getByText(GATED)).toBeTruthy();
@@ -1167,7 +1277,7 @@ describe("DealBreakerFieldScreen", () => {
     });
 
     it.each([
-      ["a field no filter is offered on", "religion"],
+      ["a field no filter is offered on", "politics"],
       ["a word no field has", "nonsense"],
       ["the wrong case", "Smoking"],
       ["nothing at all", ""],
@@ -1188,7 +1298,24 @@ describe("DealBreakerFieldScreen", () => {
       ["smoking", ["Never", "Sometimes", "While drinking", "Regularly", "Quitting", "Vaping"]],
       ["hasKids", ["No kids", "Kids at home", "Kids living elsewhere"]],
       ["wantsKids", ["Wants kids", "Doesn't want kids", "Not sure"]],
-      ["monogamy", ["Monogamous", "Non-monogamous"]],
+      ["monogamy", ["Monogamous", "Open relationship", "Polyamorous", "Still figuring it out"]],
+      [
+        "religion",
+        [
+          "Lutheran",
+          "Orthodox",
+          "Other Christian",
+          "Muslim",
+          "Buddhist",
+          "Hindu",
+          "Jewish",
+          "Spiritual",
+          "Non-religious",
+          "Agnostic",
+          // "Something else" names no belief two people share, so nobody can ask for it.
+          "Atheist",
+        ],
+      ],
     ])("say of %s what somebody else's answer is", async (field, words) => {
       await opened(field);
       expect(controls()).toEqual(["Back", `✓ ${EVERYONE}`, ...words]);

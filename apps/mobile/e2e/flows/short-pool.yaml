@@ -50,8 +50,8 @@ name: With few people left, the queue's end offers the deal-breakers to relax fo
 - tapOn: "Never|Ei koskaan|Aldrig"
 - extendedWaitUntil:
     visible:
-      text: "0|(Include people who skipped this question|Myös ne, jotka eivät vastanneet|Även de som inte har svarat), off"
-      rightOf: "Include people who skipped this question|Myös ne, jotka eivät vastanneet|Även de som inte har svarat"
+      text: "0|(Also show people who haven’t answered this|Näytä myös ne, jotka eivät ole vastanneet tähän|Visa även de som inte har svarat på detta), off"
+      rightOf: "Also show people who haven’t answered this|Näytä myös ne, jotka eivät ole vastanneet tähän|Visa även de som inte har svarat på detta"
     timeout: 15000
 - tapOn: "Back|Takaisin|Tillbaka"
 - extendedWaitUntil:

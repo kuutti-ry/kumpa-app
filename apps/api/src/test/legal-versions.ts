@@ -13,11 +13,11 @@ export const published = (versions: { terms: string; privacy: string }) => ({
     ]),
   ),
   special_category: {
-    version: "2026-11-1",
-    hash: "a8e3b255c654d9b5",
+    version: "2026-12-1",
+    hash: "b2d5884d53ce5216",
     language: "en",
-    url: "https://kumpa.fi/legal/privacy/#special_category-2026-11-1",
-    dated: "2026-11-16",
+    url: "https://kumpa.fi/legal/privacy/#special_category-2026-12-1",
+    dated: "2026-12-31",
   },
 });
 

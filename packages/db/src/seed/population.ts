@@ -203,7 +203,14 @@ function drawFields(random: Random, language: Language, consented: boolean): Pro
   const fields: ProfileFields = {};
   // Intent is an onboarding step (#146): everybody with a profile has one.
   fields.intent = random.weighted({ long_term: 55, casual: 20, open_to_either: 25 });
-  if (random.chance(0.5)) fields.monogamy = random.weighted({ monogamous: 85, non_monogamous: 15 });
+  if (random.chance(0.5)) {
+    fields.monogamy = random.weighted({
+      monogamous: 85,
+      open: 5,
+      polyamorous: 4,
+      figuring_out: 6,
+    });
+  }
   if (random.chance(0.6)) {
     fields.hasKids = random.weighted({ no: 70, yes_with_me: 18, yes_not_with_me: 12 });
   }
@@ -238,7 +245,7 @@ function drawFields(random: Random, language: Language, consented: boolean): Pro
   if (random.chance(0.55)) fields.exercise = random.pick(PROFILE_FIELDS.exercise.options);
   if (random.chance(0.5)) {
     fields.pets = random
-      .weighted({ none: 35, dog: 25, cat: 25, "dog,cat": 8, other: 4, allergic: 3 })
+      .weighted({ none: 35, dog: 25, cat: 25, "dog,cat": 8, other: 4, dont_want: 3 })
       .split(",") as ProfileFields["pets"];
   }
   // Several fields are the rule for many (#178): one for most, two or three for some.

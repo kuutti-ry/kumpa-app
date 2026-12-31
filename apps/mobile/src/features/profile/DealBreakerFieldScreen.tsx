@@ -2,7 +2,9 @@ import {
   DealBreakerField,
   type DealBreakersResponse,
   DISTANCE_FILTER_BANDS,
+  type DistanceEdges,
   dealBreakerOptions,
+  filterReachKm,
   PROFILE_FIELDS,
   startsWithUnknown,
 } from "@kuutti/schema";
@@ -73,6 +75,19 @@ const isChosen = (field: DealBreakerField, option: string, accept: readonly stri
     : accept.includes(option);
 
 /**
+ * How far each distance button reaches, beside its word (#960): the edges the
+ * API sends, so a change of the setting changes them here. None from an API
+ * that sends none, and then the word stands alone.
+ */
+function reachOf(option: string, edges: DistanceEdges | undefined) {
+  const band = DISTANCE_FILTER_BANDS.find((one) => one === option);
+  if (!band || !edges) return undefined;
+  const farthest = filterReachKm("around", edges);
+  const km = filterReachKm(band, edges);
+  return { km, share: farthest > 0 ? km / farthest : 1 };
+}
+
+/**
  * One deal-breaker on a screen of its own (#551), saved on leaving as What you
  * seek's other screens are. Everyone comes first, which is having none, then
  * the answers that are fine, as whole-width rows unless the list is long (#581):
@@ -84,8 +99,9 @@ const isChosen = (field: DealBreakerField, option: string, accept: readonly stri
  * which comes back here. Everyone still takes it off, and then the line says a
  * new filter asks for that answer first, as it does for a typed address: a
  * row with no filter opens the question itself (DealBreakerRows). The distance
- * asks nothing of the kind, since everybody has a home (ADR-061 §7). What the
- * answer leaves is never counted (#502).
+ * asks nothing of the kind, since everybody has a home (ADR-061 §7), and each of
+ * its buttons says how far it reaches, in kilometres and as a line to scale
+ * (#960). What the answer leaves is never counted (#502).
  */
 export function DealBreakerFieldScreen({ field: key }: { field: string }) {
   const { t } = useT();
@@ -199,7 +215,7 @@ export function DealBreakerFieldScreen({ field: key }: { field: string }) {
     if (next.length === 0) sayAloud(t("profile.dealBreakers.everyoneAgain"));
     change({ accept: next });
   };
-  // The languages are pills.
+  // The languages and the religions are pills.
   const rows = options.length <= ROWS_UP_TO;
   const drawn = (
     id: string,
@@ -208,11 +224,14 @@ export function DealBreakerFieldScreen({ field: key }: { field: string }) {
     disabled: boolean,
     onPress: () => void,
     ref?: Ref<View>,
+    reach?: ReturnType<typeof reachOf>,
   ) => (
     <Choice
       key={id}
       ref={ref}
       label={label}
+      reach={reach && { words: t("profile.distance.under", { km: reach.km }), share: reach.share }}
+      spoken={reach && t("profile.distance.spoken", { band: label, km: reach.km })}
       row={rows}
       chosen={chosen}
       several={!takesOne(field)}
@@ -238,6 +257,7 @@ export function DealBreakerFieldScreen({ field: key }: { field: string }) {
       !answered,
       () => choose(option),
       ref,
+      field === "distance" ? reachOf(option, response?.distanceKm) : undefined,
     );
 
   return (

@@ -143,7 +143,7 @@ describe("contrast", () => {
     const { foreground: _dropped, ...withoutForeground } = light;
     const failures = checkContrast({ ":root": withoutForeground });
     expect(failures.filter((f) => f.foreground === "foreground").map((f) => f.ratio)).toEqual([
-      0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0,
     ]);
   });
 });

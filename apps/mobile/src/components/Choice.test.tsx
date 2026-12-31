@@ -1,5 +1,6 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 import type * as React from "react";
+import { StyleSheet, type ViewStyle } from "react-native";
 import { a11yProblems, type HostNode, hiddenNodes, markBefore, pressables } from "@/test/a11y";
 import { hasCutText } from "@/test/layout";
 import { renderWithTheme } from "@/test/render";
@@ -138,5 +139,44 @@ describe("Choice", () => {
     const tree = screen.toJSON() as HostNode;
     expect(pressables(tree).flatMap((node) => a11yProblems(node))).toEqual([]);
     expect(hasCutText(tree)).toBe(false);
+  });
+});
+
+describe("Choice: how far one of a row of distances reaches (#960)", () => {
+  const line = () => screen.queryByTestId("reach-line", { includeHiddenElements: true });
+  const width = () => StyleSheet.flatten(line()?.props.style as ViewStyle)?.width;
+
+  it("draws no line and no words beside an option that reaches nowhere", async () => {
+    await show({ row: true });
+    expect(line()).toBeNull();
+  });
+
+  it.each([
+    ["a tenth", 0.1, "10%"],
+    ["all of it", 1, "100%"],
+    ["more than all", 1.4, "100%"],
+    ["less than nothing", -1, "0%"],
+  ])("draws %s of the row, never past its ends", async (_what, share, drawn) => {
+    await show({ row: true, reach: { words: "under 5 km", share } });
+    expect(width()).toBe(drawn);
+    // Two points and a line show at any width.
+    expect(String(line()?.props.className)).toMatch(/\bmin-w-/);
+  });
+
+  it("says the distance in words, which wrap under the name at a large text, the line for the eye alone", async () => {
+    await show({
+      row: true,
+      label: "Nearby",
+      spoken: "Nearby, under 5 km",
+      reach: { words: "under 5 km", share: 0.1 },
+    });
+    const option = screen.getByRole("radio", { name: "Nearby, under 5 km" });
+    expect(option).toBeTruthy();
+    expect(screen.getByText("under 5 km")).toBeTruthy();
+    expect(screen.queryByTestId("reach-line")).toBeNull();
+    expect(String(screen.getByText("Nearby").parent?.props.className)).toMatch(/\bflex-wrap\b/);
+    const tree = screen.toJSON() as HostNode;
+    expect(hasCutText(tree)).toBe(false);
+    expect(pressables(tree).flatMap((node) => a11yProblems(node))).toEqual([]);
   });
 });

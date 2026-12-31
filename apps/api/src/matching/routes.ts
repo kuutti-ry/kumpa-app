@@ -10,6 +10,7 @@ import type { Deps } from "../app.ts";
 import { callerOf } from "../lib/auth-middleware.ts";
 import type { AppEnv } from "../lib/env.ts";
 import { noLiveAccount } from "../lib/errors.ts";
+import { distanceEdges } from "../lib/matching-config.ts";
 import { bearer, errorContent, json, unauthenticated } from "../lib/openapi.ts";
 import {
   dealBreakersMax,
@@ -17,7 +18,7 @@ import {
   readDealBreakers,
   saveDealBreakers,
 } from "./deal-breakers.ts";
-import { readPreferences, type SeeksConsentReader, savePreferences } from "./preferences.ts";
+import { readPreferences, type SensitiveConsentReader, savePreferences } from "./preferences.ts";
 
 const readRoute = createRoute({
   method: "get",
@@ -56,7 +57,7 @@ const dealBreakersRoute = createRoute({
   path: "/preferences/deal-breakers",
   summary: "The caller's deal-breakers",
   description:
-    "Each with whether it is paused: a deal-breaker waits while the person's own answer on its field is missing (#149, the disclose-to-filter rule). One on distance has no field and is never paused. `max` is how many a person may have.",
+    "Each with whether it is paused: a deal-breaker waits while the person's own answer on its field is missing (#149, the disclose-to-filter rule). One on distance has no field and is never paused. `max` is how many a person may have. `distanceKm` is where each band of the distance ends now, in kilometres, for what the filter's own buttons say; it tells of no person.",
   ...bearer,
   responses: {
     200: { description: "The deal-breakers.", ...json(DealBreakersResponse) },
@@ -69,7 +70,7 @@ const saveDealBreakersRoute = createRoute({
   path: "/preferences/deal-breakers",
   summary: "Set the caller's deal-breakers",
   description:
-    "The whole set, at most `max`, each on a distinct whitelisted field the person has answered themselves, accepting options the field has. A person already past a lowered `max` may still remove or change what they hold; only a new field past it is refused. One on distance has no field: it accepts the bands up to nearby, close or around, and lets through those who did not answer whatever the request says, since nobody can leave it unanswered. Hard rows: #87 applies them in the pool, both ways.",
+    "The whole set, at most `max`, each on a distinct whitelisted field the person has answered themselves, accepting options the field has. A person already past a lowered `max` may still remove or change what they hold; only a new field past it is refused. One on distance has no field: it accepts the bands up to nearby, close or around, and lets through those who did not answer whatever the request says, since nobody can leave it unanswered. One on religion is set or changed only with the sensitive-answers consent of the current wording, and goes when that consent is withdrawn; sent back as it stands it is kept. Hard rows: #87 applies them in the pool, both ways.",
   ...bearer,
   request: { body: { required: true, ...json(DealBreakersUpdate) } },
   responses: {
@@ -78,6 +79,9 @@ const saveDealBreakersRoute = createRoute({
       "Validation failed: a new field past what is allowed, a field twice, an answer the field has not, or bands that do not run up to one.",
     ),
     401: unauthenticated,
+    403: errorContent(
+      "consent_required: a new or changed deal-breaker on religion without the sensitive-answers consent of the current wording; nothing was saved.",
+    ),
     404: errorContent("No live account (erased meanwhile)."),
     409: errorContent(
       "filter_unanswered: a deal-breaker on a field the person has not answered themselves (the log names the field, the screen knows it).",
@@ -86,15 +90,16 @@ const saveDealBreakersRoute = createRoute({
 });
 
 /**
- * `readOwnFields` hands in the caller's own profile answers and `seeksConsent`
- * their consent to the answer on whom they seek; the app wires them from the
- * profile and the identity slices.
+ * `readOwnFields` hands in the caller's own profile answers and
+ * `sensitiveConsent` their consent to the sensitive answers, whom they seek
+ * and a filter on religion among them; the app wires them from the profile and
+ * the identity slices.
  */
 export function preferencesRoutes(
   deps: Deps,
   requireSession: MiddlewareHandler<AppEnv>,
   readOwnFields: OwnFieldsReader,
-  seeksConsent: SeeksConsentReader,
+  sensitiveConsent: SensitiveConsentReader,
 ) {
   const app = new OpenAPIHono<AppEnv>();
   const routes = [readRoute, saveRoute, dealBreakersRoute, saveDealBreakersRoute];
@@ -104,6 +109,7 @@ export function preferencesRoutes(
   const dealBreakersOf = async (accountId: string) => ({
     dealBreakers: await readDealBreakers(deps.db, accountId, await readOwnFields(accountId)),
     max: await dealBreakersMax(deps.db),
+    distanceKm: await distanceEdges(deps.db),
   });
 
   app.openapi(dealBreakersRoute, async (c) => {
@@ -114,12 +120,16 @@ export function preferencesRoutes(
     const { accountId } = callerOf(c);
     const own = await readOwnFields(accountId);
     const max = await dealBreakersMax(deps.db);
-    if (!(await saveDealBreakers(deps.db, accountId, c.req.valid("json"), own, max, new Date()))) {
+    const update = c.req.valid("json");
+    if (
+      !(await saveDealBreakers(deps.db, accountId, update, own, max, new Date(), sensitiveConsent))
+    ) {
       throw noLiveAccount();
     }
-    // The fields and values stay out of the log (rule 5): how many, and nothing else.
+    // The fields and values stay out of the log (rule 5): how many, and nothing
+    // else. A refusal's line names its field, never a value.
     deps.logger.info(
-      { accountId, dealBreakers: c.req.valid("json").dealBreakers.length },
+      { accountId, dealBreakers: update.dealBreakers.length },
       "deal-breakers saved",
     );
     return c.json(await dealBreakersOf(accountId), 200);
@@ -132,7 +142,7 @@ export function preferencesRoutes(
   app.openapi(saveRoute, async (c) => {
     const update = c.req.valid("json");
     const { accountId } = callerOf(c);
-    if (!(await savePreferences(deps.db, accountId, update, new Date(), seeksConsent))) {
+    if (!(await savePreferences(deps.db, accountId, update, new Date(), sensitiveConsent))) {
       throw noLiveAccount();
     }
     // The values stay out of the log (rule 5): this line says only that they were set.

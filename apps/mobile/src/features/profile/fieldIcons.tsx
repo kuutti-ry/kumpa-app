@@ -11,6 +11,7 @@ import Dice5 from "lucide-react-native/icons/dice-5";
 import Drama from "lucide-react-native/icons/drama";
 import Dumbbell from "lucide-react-native/icons/dumbbell";
 import EyeOff from "lucide-react-native/icons/eye-off";
+import Globe from "lucide-react-native/icons/globe";
 import GraduationCap from "lucide-react-native/icons/graduation-cap";
 import HeartHandshake from "lucide-react-native/icons/heart-handshake";
 import House from "lucide-react-native/icons/house";
@@ -78,6 +79,7 @@ export const FIELD_ICONS: Readonly<Record<DealBreakerField, LucideIcon | null>> 
   hideFromField: EyeOff,
   occupationTitle: IdCard,
   university: University,
+  universityAbroad: Globe,
   guild: UsersRound,
   politics: Vote,
   religion: null,

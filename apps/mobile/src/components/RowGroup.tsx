@@ -34,7 +34,11 @@ export type Row = {
   needed?: string;
   /** A mark of its state, drawn before the chevron. */
   mark?: ReactNode;
-  /** A picture before the title, decoration only (Settings' placeholders until #410's icons). */
+  /**
+   * A picture before the title, decoration only (Settings' placeholders until
+   * #410's icons). A row without one, among rows that have one, keeps its
+   * place, so that the titles line up.
+   */
   icon?: LucideIcon;
   /** A fact at the right of a row that opens nothing (a version number). */
   detail?: string;
@@ -66,16 +70,17 @@ export type Row = {
  * a screen reader's reach.
  */
 export function RowGroup({ rows }: { rows: readonly Row[] }) {
+  const pictured = rows.some((row) => row.icon);
   return (
     <Card className="gap-0 py-0">
       {rows.map((row, index) => (
-        <RowView key={row.key} row={row} last={index === rows.length - 1} />
+        <RowView key={row.key} row={row} pictured={pictured} last={index === rows.length - 1} />
       ))}
     </Card>
   );
 }
 
-function RowView({ row, last }: { row: Row; last: boolean }) {
+function RowView({ row, pictured, last }: { row: Row; pictured: boolean; last: boolean }) {
   const { t } = useT();
   const wrapper = useRef<View>(null);
   const header = useRef<View>(null);
@@ -99,7 +104,7 @@ function RowView({ row, last }: { row: Row; last: boolean }) {
   // row draws only the hairline under it; a row with a panel, under the panel.
   const edge = cn(
     "justify-between gap-3 rounded-none border-0 px-4 py-3",
-    row.icon && "items-start",
+    pictured && "items-start",
     !holds && hairline,
   );
   const words = (
@@ -115,7 +120,11 @@ function RowView({ row, last }: { row: Row; last: boolean }) {
     </View>
   );
   // The picture and the chevron sit by the title's first line, however many lines the title takes.
-  const picture = row.icon && <Icon as={row.icon} size={22} className="mt-0.5 text-foreground" />;
+  const picture = row.icon ? (
+    <Icon as={row.icon} size={22} className="mt-0.5 text-foreground" />
+  ) : (
+    pictured && <View testID="no-picture" className="w-[22px]" />
+  );
 
   if (!row.onPress) {
     return (
@@ -176,7 +185,7 @@ function RowView({ row, last }: { row: Row; last: boolean }) {
       {row.mark}
       <Icon
         as={holds ? (open ? ChevronUp : ChevronDown) : ChevronRight}
-        className={cn("text-muted-foreground", row.icon && "mt-0.5")}
+        className={cn("text-muted-foreground", pictured && "mt-0.5")}
       />
     </Button>
   );

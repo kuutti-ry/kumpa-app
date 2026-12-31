@@ -17,7 +17,8 @@ export const isDone = ({ answered, total }: Progress) => answered >= total;
 /**
  * Whether a field's answer is one a part of the profile waits for: every
  * choice and number. Not a setting (hide me from my field), which off is a
- * choice and not a gap, and not a free text (the job title), so a student or
+ * choice and not a gap, and not a free text (the job title, the name of a
+ * school abroad), so a student or
  * a retired person is not left short forever. Nor the school and the guild
  * (#677): the lists hold the capital area's schools, so most people have
  * neither to name. The list's marks and the later screens' walk both read it

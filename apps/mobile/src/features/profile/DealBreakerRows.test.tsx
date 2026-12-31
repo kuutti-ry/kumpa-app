@@ -24,6 +24,7 @@ const filter = (field: string, accept: string[], paused = false) =>
 const held = (...dealBreakers: StoredDealBreaker[]): DealBreakersResponse => ({
   dealBreakers,
   max: 7,
+  distanceKm: { nearby: 5, close: 15, around: 50 },
 });
 
 const ANSWERED = {
@@ -33,6 +34,7 @@ const ANSWERED = {
   smoking: "never",
   languages: ["fi"],
   height: 170,
+  religion: "agnostic",
 } as ProfileFields;
 
 const TITLES = [
@@ -42,6 +44,7 @@ const TITLES = [
   "Smoking",
   "Languages",
   "Height",
+  "Religion",
   "Distance",
 ];
 
@@ -72,8 +75,9 @@ describe("DealBreakerRows", () => {
   it("draws each field's icon on its row, with the chevron, and neither is heard", async () => {
     await show(held());
     const drawn = JSON.stringify(screen.toJSON()).match(/"vbWidth":24/g)?.length ?? 0;
-    // An icon and a chevron on each row.
-    expect(drawn).toBe(2 * TITLES.length);
+    // An icon and a chevron on each row, and on the religion's the chevron alone: a
+    // religion has no icon anywhere (the maintainer, 27/12/2026).
+    expect(drawn).toBe(2 * TITLES.length - 1);
     expect(pressables(screen.toJSON() as HostNode)).toHaveLength(TITLES.length);
   });
 
@@ -106,6 +110,7 @@ describe("DealBreakerRows", () => {
         "Kids in the future",
         "Wants kids",
       ],
+      ["two beliefs", "religion", ["atheist", "agnostic"], "Religion", "Agnostic, Atheist"],
       ["a relation in its button's words", "height", ["taller"], "Height", "Taller than me"],
       ["a band alone", "distance", ["nearby"], "Distance", "Nearby"],
       ["the bands by the farthest", "distance", ["nearby", "close"], "Distance", "Close"],
@@ -172,6 +177,7 @@ describe("DealBreakerRows", () => {
         "/profile/deal-breakers/smoking",
         "/profile/deal-breakers/languages",
         "/profile/deal-breakers/height",
+        "/profile/deal-breakers/religion",
         "/profile/deal-breakers/distance",
       ]);
     });
@@ -185,6 +191,7 @@ describe("DealBreakerRows", () => {
         later("smoking"),
         later("languages"),
         later("height"),
+        later("religion"),
         "/profile/deal-breakers/distance",
       ]);
     });

@@ -7,12 +7,14 @@ import {
   DISTANCE_FILTER_BANDS,
   dealBreakerOptions,
   PROFILE_FIELDS,
+  SPECIAL_CATEGORY_FIELDS,
   type StoredDealBreaker,
 } from "@kuutti/schema";
 import { z } from "zod";
 import { lockLiveAccount } from "../lib/db.ts";
 import { AppError } from "../lib/errors.ts";
 import { matchingConfigNumber } from "../lib/matching-config.ts";
+import type { SensitiveConsentReader } from "./preferences.ts";
 
 // Deal-breakers (#149, TD-16, the field sheet's disclose-to-filter rule):
 // hard rows of `preferences` on a whitelisted field, beside the two rows of
@@ -107,6 +109,9 @@ export async function readDealBreakers(
   }));
 }
 
+const isSpecial = (field: string): boolean =>
+  (SPECIAL_CATEGORY_FIELDS as readonly string[]).includes(field);
+
 /** The same filter: one field, the same accepted answers in any order, the same switch. */
 const sameFilter = (a: DealBreaker, b: DealBreaker): boolean =>
   a.field === b.field &&
@@ -123,7 +128,11 @@ const sameFilter = (a: DealBreaker, b: DealBreaker): boolean =>
  * person will not say about themselves is refused as `filter_unanswered`, with
  * the field, so the screen can ask for the answer instead; a paused one sent
  * back as it stands is kept, since the phone sends the whole set and a pause
- * deletes nothing (ADR-009 §1). Nothing of onboarding's two rows is touched.
+ * deletes nothing (ADR-009 §1). A filter on a special-category field, religion,
+ * is article 9 data of the person who sets it: set or changed only with the
+ * sensitive-answers consent of the current wording, else `consent_required`
+ * (ADR-019 §4, #960), and kept as it stands without it, since every save of
+ * another filter sends it back. Nothing of onboarding's two rows is touched.
  */
 export async function saveDealBreakers(
   db: Queryable,
@@ -132,6 +141,7 @@ export async function saveDealBreakers(
   own: Record<string, unknown>,
   max: number,
   at: Date,
+  sensitiveConsent: SensitiveConsentReader,
 ): Promise<boolean> {
   const fields = update.dealBreakers.map((d) => d.field);
   if (new Set(fields).size !== fields.length) {
@@ -174,11 +184,21 @@ export async function saveDealBreakers(
       throw new AppError(400, "validation_failed", "More deal-breakers than allowed", { max });
     }
     for (const dealBreaker of update.dealBreakers) {
-      if (!pausedOf(dealBreaker.field, own)) continue;
       if (stored.some((kept) => sameFilter(kept, dealBreaker))) continue;
-      throw new AppError(409, "filter_unanswered", "Answer the field yourself first", {
-        field: dealBreaker.field,
-      });
+      if (pausedOf(dealBreaker.field, own)) {
+        throw new AppError(409, "filter_unanswered", "Answer the field yourself first", {
+          field: dealBreaker.field,
+        });
+      }
+      // Under the lock a withdrawal takes, as whom one seeks is (preferences.ts).
+      if (isSpecial(dealBreaker.field) && !(await sensitiveConsent(tx, accountId))) {
+        throw new AppError(
+          403,
+          "consent_required",
+          "A sensitive filter needs the explicit consent first",
+          { fields: [dealBreaker.field] },
+        );
+      }
     }
     await tx.query(
       `DELETE FROM preferences

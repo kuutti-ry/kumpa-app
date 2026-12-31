@@ -4,6 +4,13 @@ import { held, json, network, on, pathOf, sentTo, settled } from "./network.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
+// vitest.setup.ts: what a request meets once its test has taken its stand-in away.
+it("answers nothing under a test's own stand-in, whatever runs on this computer", async () => {
+  vi.stubGlobal("fetch", async () => json({}));
+  vi.unstubAllGlobals();
+  await expect(fetch("http://localhost:3000/health")).rejects.toThrow("Failed to fetch");
+});
+
 describe("the network of a panel attack (#380)", () => {
   it("answers a request from the first handler that takes it, and keeps what was sent", async () => {
     const sent = network([

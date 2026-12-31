@@ -4,6 +4,7 @@ import {
   type Completeness,
   cardFields,
   guildName,
+  PART_OF,
   type ProfileCard,
   type ProfileDocument,
   type ProfileFields,
@@ -84,9 +85,11 @@ export function sharedAnswers(
 
 /**
  * The card's fields: the info and hard ones (ADR-019 §2), less what the person
- * hides: the answers they keep off it (#515) and the field of study under
- * "hide me from my field" (#150). The one reader of the hidden set: nothing
- * in matching asks it, so a hidden answer counts as a shown one does.
+ * hides: the answers they keep off it (#515), each with the part of it that
+ * has no box of its own (the name of a school abroad goes with the school,
+ * #960), and the field of study under "hide me from my field" (#150). The one
+ * reader of the hidden set: nothing in matching asks it, so a hidden answer
+ * counts as a shown one does.
  */
 export function fieldsOnCard({
   fields,
@@ -94,6 +97,9 @@ export function fieldsOnCard({
 }: Pick<ProfileDocument, "fields" | "hiddenFields">): ProfileFields {
   const out: Record<string, unknown> = { ...cardFields(fields) };
   for (const key of hiddenFields) delete out[key];
+  for (const [part, whole] of Object.entries(PART_OF)) {
+    if (hiddenFields.some((key) => key === whole)) delete out[part];
+  }
   if (fields.hideFromField === true) delete out.field;
   return out as ProfileFields;
 }

@@ -71,11 +71,13 @@ const record = (kind = "special_category", version = SENSITIVE) => ({
 /** The consents as the API holds them; the sensitive answers given or not. */
 function consentsApi(options: {
   given: boolean;
+  /** The wording it was given to; the app's own when unsaid. */
+  version?: string;
   failGive?: boolean;
   failWithdraw?: boolean;
   sensitive?: string;
 }) {
-  let consents = options.given ? [record()] : [];
+  let consents = options.given ? [record("special_category", options.version)] : [];
   const answer = () => json({ consents, currentVersions: versions(options.sensitive) });
   return fetchMock([
     (req) => {
@@ -110,7 +112,9 @@ describe("ConsentSwitch", () => {
     const toggle = await screen.findByLabelText(LABEL);
     expect(toggle.props.accessibilityState?.checked).toBe(true);
     expect(
-      screen.getByText(/Turning it off deletes these answers and pauses matching/),
+      screen.getByText(
+        /Turning it off deletes these answers and your deal-breaker on religion, and pauses matching/,
+      ),
     ).toBeTruthy();
     await fireEvent(toggle, "press");
     await waitFor(() =>
@@ -119,6 +123,26 @@ describe("ConsentSwitch", () => {
     const found = pressables(screen.toJSON() as HostNode);
     expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
   });
+
+  it.each([
+    ["in this app", SENSITIVE, false],
+    ["in an app older than the newest wording", "2099-01-newer-than-this-app", true],
+  ])(
+    "withdraws one of an older wording, which nobody has to replace first (#960): %s",
+    async (_what, sensitive, locked) => {
+      const calls = consentsApi({ given: true, version: "2025-01-draft-1", sensitive });
+      await show(<ConsentSwitch kind="special_category" />);
+      const toggle = await screen.findByLabelText(LABEL);
+      expect(toggle.props.accessibilityState).toMatchObject({ checked: true, disabled: false });
+      await fireEvent(toggle, "press");
+      await waitFor(() =>
+        expect(screen.getByLabelText(LABEL).props.accessibilityState?.checked).toBe(false),
+      );
+      expect(calls.map((req) => req.method)).toEqual(["GET", "DELETE"]);
+      // Giving it again is for an app that has the wording.
+      expect(screen.getByLabelText(LABEL).props.accessibilityState?.disabled).toBe(locked);
+    },
+  );
 
   it("forgets one of before the bank that is still to be saved: withdrawn, it is not given again (#922)", async () => {
     consentsApi({ given: true, failGive: true });
@@ -313,7 +337,23 @@ describe("useConsentStates", () => {
       SENSITIVE,
       "off",
     ],
-    ["off for an older wording", [record("special_category", "2025-01-draft-1")], SENSITIVE, "off"],
+    [
+      "on for an older wording, whose answers are stored (#960)",
+      [record("special_category", "2025-01-draft-1")],
+      SENSITIVE,
+      "on",
+    ],
+    [
+      "off when an older wording was withdrawn",
+      [
+        {
+          ...record("special_category", "2025-01-draft-1"),
+          withdrawnAt: "2026-09-27T10:00:00.000Z",
+        },
+      ],
+      SENSITIVE,
+      "off",
+    ],
     [
       "off for a consent of another kind at the same version",
       [record("privacy", SENSITIVE)],
@@ -321,11 +361,12 @@ describe("useConsentStates", () => {
       "off",
     ],
     [
-      "outdated for a wording newer than the app's",
+      "on for one that stands, in an app older than the wording (#960)",
       [record()],
       "2099-01-newer-than-this-app",
-      "outdated",
+      "on",
     ],
+    ["outdated for a wording newer than the app's", [], "2099-01-newer-than-this-app", "outdated"],
   ])("says the consent's state for its row: %s", async (_what, consents, sensitive, state) => {
     reading(consents, sensitive);
     expect((await states()).current.states).toEqual({ special_category: state });

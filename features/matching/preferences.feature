@@ -10,8 +10,11 @@ Feature: The hard preferences of onboarding
   person answered themselves: a filter on what one will not say about
   oneself is the one-sidedness the design document targets. Taking the own
   answer back pauses the filter, which is read, never stored. #87 applies
-  them in the pool, both ways. The seventh, distance (#514, ADR-061 §7), is on
-  no field: everybody has a home, so it waits for nobody's answer.
+  them in the pool, both ways. The one on distance (#514, ADR-061 §7) is on
+  no field: everybody has a home, so it waits for nobody's answer. The one on
+  religion (#960) says something of the person who sets it, as whom one seeks
+  does: it is set or changed only with the sensitive-answers consent of the
+  current wording, and goes when that consent is withdrawn.
 
   Scenario Outline: The hard rows refuse what matching cannot use
     Given a signed-in account
@@ -108,6 +111,32 @@ Feature: The hard preferences of onboarding
     Given a signed-in account with seeks, an age window and answers on smoking and kids
     When it sets a deal-breaker on each, takes its smoking answer back, and answers again
     Then the rows are hard and read back, the smoking one is paused in between and nothing is deleted, onboarding's rows stand, the export carries them, and no accepted answer reaches a log line
+
+  Scenario Outline: A deal-breaker on religion needs the consent of the current wording
+    Given a signed-in account with an answer on religion whose sensitive-answers consent is <consent>
+    When it sets a deal-breaker on religion beside one on smoking
+    Then the answer is 403 consent_required and neither is stored
+
+    Examples:
+      | consent                    |
+      | never given                |
+      | given for an older wording |
+      | withdrawn                  |
+
+  Scenario: A deal-breaker on religion stands while a new wording waits, and changes only with the consent
+    Given an account with a deal-breaker on religion and the consent given for an older wording
+    When it changes another deal-breaker, then the one on religion, then takes the one on religion off
+    Then the first is saved with religion's as it stood, the second is refused as consent_required, and the third is saved
+
+  Scenario: Withdrawing the consent takes the deal-breaker on religion and leaves the others
+    Given two accounts with the consent and deal-breakers on religion, smoking and distance
+    When one withdraws the consent
+    Then its deal-breaker on religion is gone with whom it seeks, the other two stand, and the other account's all stand
+
+  Scenario: A save of a deal-breaker on religion that waited behind a withdrawal stores nothing
+    Given an account with the consent, whose withdrawal holds the account row
+    When a save of a deal-breaker on religion waits for that lock and then runs
+    Then it is refused and no answer is left with no consent on record
 
   Scenario: A deal-breaker on height is stored as one relation to the person's own height
     Given a signed-in account that answered its height

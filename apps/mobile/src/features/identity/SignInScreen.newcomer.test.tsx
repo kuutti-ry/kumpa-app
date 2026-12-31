@@ -351,6 +351,8 @@ const WALKED = {
     { key: "teach_me" as const, answer: ANSWERS[1][1] },
     { key: "overrated" as const, answer: ANSWERS[2][1] },
   ],
+  // What starts off the card, said with the answers though neither was given (#960).
+  hiddenFields: ["religion" as const, "politics" as const],
 };
 /** The consent the walk gives, held in memory for this run. */
 const CONSENTED = { version: SPECIAL, locale: "en" } as const;

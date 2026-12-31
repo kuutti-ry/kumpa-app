@@ -965,7 +965,9 @@ describe("a deal-breaker on height through the night (#508)", () => {
     expect(entries?.map((entry) => entry.notAnswered)).toEqual([[]]);
   });
 
-  test("a height hidden from the card is compared all the same (#515)", async ({ ctx }) => {
+  test("a height once hidden from the card is compared, and said on it all the same (#515, #960)", async ({
+    ctx,
+  }) => {
     const { a, tall, same } = await taller(ctx);
     await hidden(ctx.client, [tall, same], "height");
     await opens(ctx.client, a);
@@ -976,8 +978,9 @@ describe("a deal-breaker on height through the night (#508)", () => {
     const app = await appAt(ctx.client);
     const { headers } = await signInAs(ctx.client, a);
     const { entries } = await readToday(app, headers);
-    // The card says nothing of it, as of one not given (ADR-042 §8).
-    expect(entries?.map((entry) => entry.notAnswered)).toEqual([["height"]]);
+    // The height is always on the card (the maintainer, 31/12/2026), whatever an older app stored.
+    expect(entries?.map((entry) => entry.notAnswered)).toEqual([[]]);
+    expect(entries?.map((entry) => entry.card?.fields.height)).toEqual([expect.any(Number)]);
   });
 
   test("a short queue offers to set it aside for the day", async ({ ctx }) => {

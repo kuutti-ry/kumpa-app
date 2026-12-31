@@ -44,6 +44,7 @@ const NOW = new Date(Date.UTC(2026, 10, 5, 12));
 const LEFT_TO_SOME: ReadonlySet<string> = new Set([
   "identityLabel",
   "university",
+  "universityAbroad",
   "guild",
   "zodiac",
   "hideFromField",

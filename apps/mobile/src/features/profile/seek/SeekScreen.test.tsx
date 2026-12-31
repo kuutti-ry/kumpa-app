@@ -132,6 +132,7 @@ const ANSWERED = {
   smoking: "never",
   languages: ["fi"],
   height: 170,
+  religion: "agnostic",
 };
 const DEAL_BREAKER_ROWS = [
   "Relationship structure",
@@ -140,6 +141,7 @@ const DEAL_BREAKER_ROWS = [
   SMOKING,
   "Languages",
   "Height",
+  "Religion",
   "Distance",
 ];
 
@@ -458,6 +460,7 @@ describe("SeekScreen", () => {
       "/profile/deal-breakers/smoking",
       "/profile/deal-breakers/languages",
       "/profile/deal-breakers/height",
+      "/profile/deal-breakers/religion",
       "/profile/deal-breakers/distance",
     ]);
     expect(router.back).not.toHaveBeenCalled();

@@ -107,6 +107,9 @@ const picked = (n: number) => ({ uri: `file:///picker/${n}.jpg`, width: 3000, he
 const choose = (...numbers: number[]) =>
   library.mockResolvedValueOnce({ canceled: false, assets: numbers.map(picked) });
 
+/** What starts off the card until its box is ticked (#960). */
+const OFF = ["religion", "politics"];
+
 /** The profile's answers a card needs. */
 const FIELDS = {
   height: 172,
@@ -206,7 +209,7 @@ describe("what a card shows of an answer, said where it is given (#863)", () => 
     ["ages", "Never shown to anyone. Only used for matching."],
     ["intent", "Show on my card"],
     ["monogamy", "Show on my card"],
-    ["height", "Show on my card"],
+    ["height", "Always on your card"],
     ["religion", "Show on my card"],
     ["politics", "Show on my card"],
     ["languages", "Show on my card"],
@@ -249,7 +252,48 @@ describe("what a card shows of an answer, said where it is given (#863)", () => 
     await fireEvent.press(screen.getByLabelText("Show on my card: Hobbies"));
     expect(places("Hidden from your card.")).toEqual({ scrolling: 0, atTheFoot: 1 });
     await press("Continue");
-    expect(held()).toMatchObject({ fields: { hobbies: ["yoga"] }, hiddenFields: ["hobbies"] });
+    expect(held()).toMatchObject({
+      fields: { hobbies: ["yoga"] },
+      hiddenFields: [...OFF, "hobbies"],
+    });
+  });
+});
+
+describe("the religion and the parties start off the card (#960)", () => {
+  const boxOf = (name: string) => screen.getByLabelText(`Show on my card: ${name}`);
+  const ticked = (name: string) => boxOf(name).props.accessibilityState?.checked;
+
+  it.each([
+    ["religion", "Religion", "Agnostic", { religion: "agnostic" }, "politics"],
+    ["politics", "Parties you could vote for", "Greens", { politics: ["vihr"] }, "religion"],
+  ] as const)(
+    "asks %s with its box unticked, and holds the answer off the card, or on it once the box is ticked",
+    async (step, name, answer, fields, other) => {
+      const view = await openAt(step);
+      expect(ticked(name)).toBe(false);
+      await fireEvent.press(row(answer));
+      expect(ticked(name)).toBe(false);
+      await press("Continue");
+      expect(held()).toMatchObject({ fields, hiddenFields: OFF });
+      await view.unmount();
+
+      await openAt(step);
+      await fireEvent.press(row(answer));
+      await fireEvent.press(boxOf(name));
+      expect(ticked(name)).toBe(true);
+      await press("Continue");
+      expect(held()).toMatchObject({ fields, hiddenFields: [other] });
+    },
+  );
+
+  it("starts every other box ticked", async () => {
+    await openAt("lifestyle");
+    for (const name of ["Smoking", "Pets"]) expect(ticked(name)).toBe(true);
+  });
+
+  it("leaves the box as it was held with an answer given before", async () => {
+    await openAt("religion", { fields: { ...FIELDS, religion: "agnostic" } });
+    expect(ticked("Religion")).toBe(true);
   });
 });
 
@@ -427,6 +471,7 @@ describe("the walk before the bank (#863, ADR-010 §23)", () => {
         monogamy: "monogamous",
         religion: "agnostic",
       },
+      hiddenFields: OFF,
       prompts: THREE,
       voice,
       bio: "I bake.",
@@ -634,17 +679,17 @@ describe("what a card needs, asked before the offer (the maintainer, 28/12/2026)
 describe("the questions that can wait", () => {
   it("A question that can wait is left with Ask me later", async () => {
     await openAt("monogamy", {
-      fields: { ...FIELDS, languages: ["fi"], monogamy: "non_monogamous" },
+      fields: { ...FIELDS, languages: ["fi"], monogamy: "figuring_out" },
     });
     expect(screen.getByText("If you skip a question, it won’t appear on your card.")).toBeTruthy();
     await fireEvent.press(row("Monogamous"));
     await press("Ask me later");
     await title("Tell a little more?");
     // As it was held before the screen, not as it was chosen on it.
-    expect(held()).toMatchObject({ fields: { monogamy: "non_monogamous" }, step: "offer" });
+    expect(held()).toMatchObject({ fields: { monogamy: "figuring_out" }, step: "offer" });
     await press("Back");
     await title("Relationship structure");
-    expect(row("Non-monogamous").props.accessibilityState?.checked).toBe(true);
+    expect(row("Still figuring it out").props.accessibilityState?.checked).toBe(true);
   });
 
   it.each<[WalkStep, string, string]>([
@@ -687,18 +732,18 @@ describe("the questions that can wait", () => {
     expect(screen.getByText("2 of 3 answered")).toBeTruthy();
   });
 
-  it("holds what is left off the card with the answers, and nothing once it is all shown", async () => {
+  it("holds what is left off the card with the answers, and what starts off it alone once the rest is shown", async () => {
     await openAt("zodiac", { fields: { ...FIELDS, languages: ["fi"], zodiac: "leo" } });
     await fireEvent.press(screen.getByLabelText("Show on my card: Star sign"));
     await press("Continue");
     await title("Two photos of you");
-    expect(held()).toMatchObject({ hiddenFields: ["zodiac"] });
+    expect(held()).toMatchObject({ hiddenFields: [...OFF, "zodiac"] });
     await press("Back");
     await title("Star sign");
     await fireEvent.press(screen.getByLabelText("Show on my card: Star sign"));
     await press("Continue");
     await title("Two photos of you");
-    expect(held()).not.toHaveProperty("hiddenFields");
+    expect(held().hiddenFields).toEqual(OFF);
   });
 });
 

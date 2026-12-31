@@ -2,8 +2,11 @@ import type { Queryable } from "@kuutti/db";
 import {
   CARD_FIELD_KEYS,
   GUILD_OPTIONS,
+  HIDDEN_FIELD_KEYS,
+  PART_OF,
   PROFILE_FIELD_KEYS,
   PROFILE_FIELDS,
+  type ProfileFieldKey,
   type ProfileFields,
   ProfileUpdate,
   UNIVERSITIES,
@@ -617,10 +620,12 @@ describe("what the card leaves out (#515)", () => {
 
   it("keeps every other answer as it is and adds nothing, whatever is hidden", async () => {
     await fc.assert(
-      fc.property(fc.subarray([...CARD_FIELD_KEYS]), (hiddenFields) => {
+      fc.property(fc.subarray([...HIDDEN_FIELD_KEYS]), (hiddenFields) => {
         const onCard = fieldsOnCard({ fields: answers, hiddenFields });
+        // The name of a school abroad has no box of its own: it goes with the school's (#960).
+        const hides = (key: ProfileFieldKey) => hiddenFields.includes(PART_OF[key] ?? key);
         expect(Object.keys(onCard).sort()).toEqual(
-          CARD_FIELD_KEYS.filter((key) => !hiddenFields.includes(key)).sort(),
+          CARD_FIELD_KEYS.filter((key) => !hides(key)).sort(),
         );
         for (const [key, value] of Object.entries(onCard)) {
           expect(value).toEqual(answers[key as keyof ProfileFields]);

@@ -1,6 +1,11 @@
 import { DealBreakersResponse, type ProfileUpdate } from "@kuutti/schema";
 import { describe, expect } from "vitest";
-import { consentedAccount, signedInAccount, withMatchingConfig } from "../test/account.ts";
+import {
+  consentedAccount,
+  type SignedIn,
+  signedInAccount,
+  withMatchingConfig,
+} from "../test/account.ts";
 import { exportOf } from "../test/export.ts";
 import { jsonHeaders, type TestContext, test } from "../test/harness.ts";
 import { dealBreakersFrom } from "./deal-breakers.ts";
@@ -47,6 +52,10 @@ const smoking = { field: "smoking", accept: ["never"], includeUnknown: false };
 const kids = { field: "hasKids", accept: ["no"], includeUnknown: true };
 const taller = { field: "height", accept: ["taller"], includeUnknown: true };
 const nearby = { field: "distance", accept: ["nearby"], includeUnknown: true };
+const religion = { field: "religion", accept: ["atheist", "agnostic"], includeUnknown: true };
+
+/** Where each band of the distance ends, as the first version of matching_config has it (#960). */
+const distanceKm = { nearby: 5, close: 15, around: 50 };
 
 describe("A deal-breaker the rule refuses is not stored", () => {
   test.for([
@@ -192,7 +201,11 @@ describe("deal-breakers", () => {
       dealBreakers: [wanted[1], wanted[0]],
     });
     expect(saved.status).toBe(200);
-    const asStored = { dealBreakers: wanted.map((d) => ({ ...d, paused: false })), max: 2 };
+    const asStored = {
+      dealBreakers: wanted.map((d) => ({ ...d, paused: false })),
+      max: 2,
+      distanceKm,
+    };
     expect(DealBreakersResponse.parse(await saved.json())).toEqual(asStored);
     expect(await readDealBreakers(ctx.app, a.headers)).toEqual(asStored);
     expect(await storedRows(ctx, a.accountId)).toEqual([
@@ -249,6 +262,7 @@ describe("deal-breakers", () => {
     expect(await readDealBreakers(ctx.app, a.headers)).toEqual({
       dealBreakers: [{ ...taller, paused: false }],
       max: 2,
+      distanceKm,
     });
     expect(await storedRows(ctx, a.accountId)).toEqual([{ field: "height", mode: "hard" }]);
 
@@ -293,6 +307,7 @@ describe("deal-breakers", () => {
     expect(DealBreakersResponse.parse(await first.json())).toEqual({
       dealBreakers: [{ ...nearby, paused: false }],
       max: 2,
+      distanceKm,
     });
     expect(await value()).toEqual([{ value: ["nearby"], include_unknown: true, mode: "hard" }]);
 
@@ -302,6 +317,7 @@ describe("deal-breakers", () => {
     expect(await readDealBreakers(ctx.app, a.headers)).toEqual({
       dealBreakers: [{ ...wider, paused: false }],
       max: 2,
+      distanceKm,
     });
     expect(await value()).toEqual([
       { value: ["nearby", "close"], include_unknown: true, mode: "hard" },
@@ -449,6 +465,7 @@ describe("deal-breakers", () => {
         { ...smoking, paused: true },
       ],
       max: 2,
+      distanceKm,
     });
   });
 
@@ -473,6 +490,7 @@ describe("deal-breakers", () => {
       expect(await readDealBreakers(ctx.app, a.headers)).toEqual({
         dealBreakers: [{ ...smoking, paused: true }],
         max: 2,
+        distanceKm,
       });
     },
   );
@@ -501,8 +519,13 @@ describe("deal-breakers", () => {
     expect(await readDealBreakers(ctx.app, a.headers)).toEqual({
       dealBreakers: [{ field: "languages", accept: ["fi"], includeUnknown: false, paused: false }],
       max: 2,
+      distanceKm,
     });
-    expect(await readDealBreakers(ctx.app, b.headers)).toEqual({ dealBreakers: [], max: 2 });
+    expect(await readDealBreakers(ctx.app, b.headers)).toEqual({
+      dealBreakers: [],
+      max: 2,
+      distanceKm,
+    });
     // The queue's builder reads the rows through the same function (jobs/pool.ts).
     expect(
       rows.map(({ value }) =>
@@ -519,7 +542,11 @@ describe("deal-breakers", () => {
     expect((await putDealBreakers(ctx.app, a.headers, { dealBreakers: [smoking] })).status).toBe(
       200,
     );
-    expect(await readDealBreakers(ctx.app, b.headers)).toEqual({ dealBreakers: [], max: 2 });
+    expect(await readDealBreakers(ctx.app, b.headers)).toEqual({
+      dealBreakers: [],
+      max: 2,
+      distanceKm,
+    });
   });
 
   test("a max above the ceiling and an option that left the registry are read within the contract", async ({
@@ -543,7 +570,8 @@ describe("deal-breakers", () => {
     }
     expect(await readDealBreakers(ctx.app, a.headers)).toEqual({
       dealBreakers: [{ ...smoking, paused: false }],
-      max: 7,
+      max: 8,
+      distanceKm,
     });
     // The next save sends the set as read: the row with nothing left goes with it.
     expect((await putDealBreakers(ctx.app, a.headers, { dealBreakers: [smoking] })).status).toBe(
@@ -552,8 +580,157 @@ describe("deal-breakers", () => {
     expect((await storedRows(ctx, a.accountId)).map((r) => r.field)).toEqual(["smoking"]);
   });
 
+  test("both answers say where each band of the distance ends, as the config has it now (#960)", async ({
+    ctx,
+  }) => {
+    const a = await signedInAccount(ctx.client);
+    expect((await readDealBreakers(ctx.app, a.headers)).distanceKm).toEqual(distanceKm);
+    await withMatchingConfig(ctx.client, { distance_nearby_km: 7.5, distance_around_km: 60 });
+    const moved = { nearby: 7.5, close: 15, around: 60 };
+    expect((await readDealBreakers(ctx.app, a.headers)).distanceKm).toEqual(moved);
+    const saved = await putDealBreakers(ctx.app, a.headers, { dealBreakers: [nearby] });
+    expect(DealBreakersResponse.parse(await saved.json()).distanceKm).toEqual(moved);
+  });
+
   test("the deal-breaker routes need a session", async ({ ctx }) => {
     expect((await ctx.app.request(PATH)).status).toBe(401);
     expect((await ctx.app.request(PATH, { method: "PUT" })).status).toBe(401);
+  });
+});
+
+// Whom a filter on religion lets through says something of who set it, so it
+// is article 9 data as whom one seeks is (#960, ADR-019 §4).
+describe("a deal-breaker on religion", () => {
+  /** An answer on religion and on smoking, written past the route, which asks the consent for the first. */
+  const answers = (ctx: TestContext, who: SignedIn) =>
+    ctx.client.query(
+      `INSERT INTO profile (account_id, display_name, fields)
+       VALUES ($1, 'Aino', '{"religion": "agnostic", "smoking": "never"}')
+       ON CONFLICT (account_id) DO UPDATE SET fields = EXCLUDED.fields`,
+      [who.accountId],
+    );
+  const olderWording = (ctx: TestContext, who: SignedIn) =>
+    ctx.client.query("UPDATE consent SET version = '2026-01-older' WHERE account_id = $1", [
+      who.accountId,
+    ]);
+  const withdraw = async (ctx: TestContext, who: SignedIn) =>
+    expect(
+      (
+        await ctx.app.request("/consents/special_category", {
+          method: "DELETE",
+          headers: who.headers,
+        })
+      ).status,
+    ).toBe(200);
+  const refused = async (response: Response) => {
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ error: { code: "consent_required" } });
+  };
+  const fieldsOf = async (ctx: TestContext, who: SignedIn) =>
+    (await storedRows(ctx, who.accountId)).map((row) => row.field);
+
+  describe("A deal-breaker on religion needs the consent of the current wording", () => {
+    test.for(["never given", "given for an older wording", "withdrawn"] as const)(
+      "%s",
+      async (consent, { ctx }) => {
+        const a =
+          consent === "never given"
+            ? await signedInAccount(ctx.client)
+            : await consentedAccount(ctx.client);
+        // Somebody else's consent is nobody's but theirs.
+        await consentedAccount(ctx.client);
+        if (consent === "given for an older wording") await olderWording(ctx, a);
+        if (consent === "withdrawn") await withdraw(ctx, a);
+        await answers(ctx, a);
+
+        await refused(
+          await putDealBreakers(ctx.app, a.headers, { dealBreakers: [smoking, religion] }),
+        );
+        expect(await storedRows(ctx, a.accountId)).toEqual([]);
+        expect(JSON.stringify(ctx.logs())).not.toMatch(/atheist|agnostic/);
+      },
+    );
+  });
+
+  test("with the consent it is stored, read back and exported, and no accepted answer reaches a log line", async ({
+    ctx,
+  }) => {
+    const a = await consentedAccount(ctx.client);
+    await answers(ctx, a);
+    const saved = await putDealBreakers(ctx.app, a.headers, { dealBreakers: [religion] });
+    expect(saved.status).toBe(200);
+    expect((await readDealBreakers(ctx.app, a.headers)).dealBreakers).toEqual([
+      { ...religion, paused: false },
+    ]);
+    expect((await exportOf(ctx.app, a.headers)).dealBreakers).toEqual([
+      { ...religion, paused: false },
+    ]);
+    expect(JSON.stringify(ctx.logs())).not.toMatch(/atheist|agnostic/);
+  });
+
+  test("somebody who has not said their own is asked for the answer first, with the consent or without", async ({
+    ctx,
+  }) => {
+    for (const who of [await consentedAccount(ctx.client), await signedInAccount(ctx.client)]) {
+      const response = await putDealBreakers(ctx.app, who.headers, { dealBreakers: [religion] });
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ error: { code: "filter_unanswered" } });
+      expect(await storedRows(ctx, who.accountId)).toEqual([]);
+    }
+  });
+
+  test("A deal-breaker on religion stands while a new wording waits, and changes only with the consent", async ({
+    ctx,
+  }) => {
+    const a = await consentedAccount(ctx.client);
+    await answers(ctx, a);
+    const put = (dealBreakers: unknown[]) => putDealBreakers(ctx.app, a.headers, { dealBreakers });
+    expect((await put([religion])).status).toBe(200);
+    await olderWording(ctx, a);
+
+    // The phone sends the whole set, so religion's comes back as it stands, in any order.
+    const asItStands = { ...religion, accept: [...religion.accept].reverse() };
+    expect((await put([smoking, asItStands])).status).toBe(200);
+    expect(await fieldsOf(ctx, a)).toEqual(["religion", "smoking"]);
+
+    for (const changed of [
+      { ...religion, accept: ["atheist"] },
+      { ...religion, includeUnknown: false },
+    ]) {
+      await refused(await put([smoking, changed]));
+    }
+    expect((await readDealBreakers(ctx.app, a.headers)).dealBreakers).toContainEqual({
+      ...religion,
+      accept: expect.arrayContaining(religion.accept),
+      paused: false,
+    });
+
+    expect((await put([smoking])).status).toBe(200);
+    expect(await fieldsOf(ctx, a)).toEqual(["smoking"]);
+  });
+
+  test("Withdrawing the consent takes the deal-breaker on religion and leaves the others", async ({
+    ctx,
+  }) => {
+    const a = await consentedAccount(ctx.client);
+    const b = await consentedAccount(ctx.client);
+    for (const who of [a, b]) {
+      await answers(ctx, who);
+      const seeks = await ctx.app.request("/preferences", {
+        method: "PUT",
+        headers: jsonHeaders(who.headers),
+        body: JSON.stringify({ seeks: ["woman"] }),
+      });
+      expect(seeks.status).toBe(200);
+      const saved = await putDealBreakers(ctx.app, who.headers, {
+        dealBreakers: [religion, smoking, nearby],
+      });
+      expect(saved.status).toBe(200);
+    }
+
+    await withdraw(ctx, a);
+
+    expect(await fieldsOf(ctx, a)).toEqual(["distance", "smoking"]);
+    expect(await fieldsOf(ctx, b)).toEqual(["distance", "religion", "seeks", "smoking"]);
   });
 });

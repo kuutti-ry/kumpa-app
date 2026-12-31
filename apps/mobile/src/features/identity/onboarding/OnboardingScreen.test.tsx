@@ -1746,7 +1746,7 @@ describe("OnboardingScreen", () => {
     it.each([
       ["name", "What should we call you?", "Always on your card"],
       ["gender", "How do you describe yourself?", "Always on your card"],
-      ["height", "How tall are you?", "Show on my card"],
+      ["height", "How tall are you?", "Always on your card"],
       ["education", "Education", "* Needed before your card can be shown"],
       ["languages", "Which languages do you speak?", "Show on my card"],
       ["seeks", "Who are you looking for?", "Never shown to anyone. Only used for matching."],
@@ -2282,7 +2282,8 @@ describe("OnboardingScreen", () => {
         await begin();
         await waitFor(() => expect(screen.getByText(question)).toBeTruthy());
         expect(screen.getByText("Sensitive answers")).toBeTruthy();
-        expect(screen.getByText(/^Whom you seek, the political parties/)).toBeTruthy();
+        expect(screen.getByText(/^These answers are special categories/)).toBeTruthy();
+        expect(screen.getByLabelText("Religion: You choose if it’s shown")).toBeTruthy();
         expect(screen.queryByText(/one that counts|som gäller|on sitova/)).toBeNull();
         await press(screen.getByLabelText(allow));
         await flush();

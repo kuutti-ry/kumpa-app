@@ -12,7 +12,7 @@ import {
 } from "../test/harness.ts";
 import {
   deletePreferencesOfAccount,
-  deleteSeeksOfAccount,
+  deleteSensitivePreferences,
   nextChangeFrom,
   readPreferences,
 } from "./preferences.ts";
@@ -21,6 +21,9 @@ import {
 // guard refuses, a save that meets an erasure, rows that no longer parse, and
 // a withdrawn seek answer. The hard rows are rule 7's: what is stored here is
 // what the queue's builder never crosses, in either direction.
+
+/** Where each band of the distance ends, as the first version of matching_config has it (#960). */
+const distanceKm = { nearby: 5, close: 15, around: 50 };
 
 const errorCode = async (res: Response) =>
   ((await res.json()) as { error: { code: string } }).error.code;
@@ -67,7 +70,7 @@ function withdrawnBefore(ctx: TestContext, accountId: string, when: RegExp): Que
           [accountId],
         );
         await ctx.client.query(
-          "DELETE FROM preferences WHERE account_id = $1 AND field = 'seeks'",
+          "DELETE FROM preferences WHERE account_id = $1 AND field IN ('seeks', 'religion')",
           [accountId],
         );
       }
@@ -226,7 +229,11 @@ describe("validation of the deal-breakers body", () => {
       body: JSON.stringify({ dealBreakers: [] }),
     });
     expect(res.status).toBe(200);
-    expect(DealBreakersResponse.parse(await res.json())).toEqual({ dealBreakers: [], max: 2 });
+    expect(DealBreakersResponse.parse(await res.json())).toEqual({
+      dealBreakers: [],
+      max: 2,
+      distanceKm,
+    });
     expect((await rowsOf(ctx, me.accountId)).map((r) => r.field)).toEqual(["seeks"]);
   });
 });
@@ -258,6 +265,7 @@ describe("rows that no longer parse", () => {
     expect(DealBreakersResponse.parse(await res.json())).toEqual({
       dealBreakers: [{ field: "hasKids", accept: ["no"], includeUnknown: true, paused: true }],
       max: 2,
+      distanceKm,
     });
   });
 });
@@ -275,6 +283,31 @@ describe("a save that meets a withdrawal", () => {
       method: "PUT",
       headers: json(me.headers),
       body: JSON.stringify({ seeks: ["woman"] }),
+    });
+    expect(res.status).toBe(403);
+    expect(await errorCode(res)).toBe("consent_required");
+    expect(await rowsOf(ctx, me.accountId)).toEqual([]);
+  });
+
+  test("A save of a deal-breaker on religion that waited behind a withdrawal stores nothing", async ({
+    ctx,
+  }) => {
+    const me = await consentedAccount(ctx.client);
+    await ctx.client.query(
+      `INSERT INTO profile (account_id, display_name, fields)
+       VALUES ($1, 'Aino', '{"religion": "agnostic"}')`,
+      [me.accountId],
+    );
+    const { app } = await appWith(
+      ctx,
+      withdrawnBefore(ctx, me.accountId, /^SELECT 1 FROM account WHERE id = \$1 AND state <> /),
+    );
+    const res = await app.request("/preferences/deal-breakers", {
+      method: "PUT",
+      headers: json(me.headers),
+      body: JSON.stringify({
+        dealBreakers: [{ field: "religion", accept: ["agnostic"], includeUnknown: true }],
+      }),
     });
     expect(res.status).toBe(403);
     expect(await errorCode(res)).toBe("consent_required");
@@ -306,7 +339,7 @@ describe("withdrawing the seek answer", () => {
         [id],
       );
     }
-    expect(await deleteSeeksOfAccount(ctx.client, me.accountId)).toBe(true);
+    expect(await deleteSensitivePreferences(ctx.client, me.accountId)).toBe(true);
     expect(await readPreferences(ctx.client, me.accountId)).toEqual({
       seeks: null,
       ageWindow: { min: 25, max: 35 },
@@ -325,7 +358,7 @@ describe("withdrawing the seek answer", () => {
       "UPDATE account SET state = 'deleted', deleted_at = now() WHERE id = $1",
       [me.accountId],
     );
-    expect(await deleteSeeksOfAccount(ctx.client, me.accountId)).toBe(false);
+    expect(await deleteSensitivePreferences(ctx.client, me.accountId)).toBe(false);
     expect(await rowsOf(ctx, me.accountId)).toEqual([{ field: "seeks", value: ["woman"] }]);
   });
 });

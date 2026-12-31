@@ -1,4 +1,9 @@
-import { contactDetailsIn } from "@kuutti/schema";
+import {
+  contactDetailsIn,
+  PROFILE_FIELD_KEYS,
+  PROFILE_FIELDS,
+  type ProfileFields,
+} from "@kuutti/schema";
 import type { ComponentProps } from "react";
 import { View } from "react-native";
 import { Notice } from "@/components/Notice";
@@ -9,6 +14,12 @@ import { cn } from "@/lib/utils";
 /** Whether any of the texts carries a way to reach the person, which the API refuses by the same rule (ADR-009 §3). */
 export const carriesContact = (...texts: readonly (string | null | undefined)[]): boolean =>
   texts.some((text) => text != null && contactDetailsIn(text) !== null);
+
+/** The answers the person writes themselves, the job title and the name of a school abroad: what a page of them checks. */
+export const writtenIn = (fields: ProfileFields): (string | undefined)[] =>
+  PROFILE_FIELD_KEYS.filter((key) => PROFILE_FIELDS[key].kind === "text").map(
+    (key) => fields[key] as string | undefined,
+  );
 
 /**
  * A field of the person's own words for their card. What the plain-text rule

@@ -2,9 +2,12 @@ import {
   FIELDS_FOR_COMPLETENESS,
   type OnboardingStatus,
   type OnboardingStep,
+  PROFILE_FIELDS,
   PROMPTS_FOR_COMPLETENESS,
   type PreferencesUpdate,
+  type ProfileFieldKey,
   SPECIAL_CATEGORY_FIELDS,
+  STARTS_OFF_CARD,
 } from "@kuutti/schema";
 import {
   fetchVoice,
@@ -244,7 +247,9 @@ export async function sendHeldVoice(): Promise<void> {
 const withoutWords = ({ bio: _b, prompts: _q, ...rest }: ProfileChanges) => ({
   ...rest,
   fields: Object.fromEntries(
-    Object.entries(rest.fields ?? {}).filter(([key]) => key !== "occupationTitle"),
+    Object.entries(rest.fields ?? {}).filter(
+      ([key]) => PROFILE_FIELDS[key as ProfileFieldKey].kind !== "text",
+    ),
   ),
 });
 
@@ -430,7 +435,11 @@ export async function saveWaitingAnswers(): Promise<void> {
     ...(bio !== undefined ? { bio } : {}),
     ...(prompts !== undefined ? { prompts } : {}),
     fields,
-    hidden: Object.fromEntries((hiddenFields ?? []).map((key) => [key, true])),
+    // The two that start off the card are said either way: a box ticked in the walk shows them (#960).
+    hidden: Object.fromEntries([
+      ...STARTS_OFF_CARD.map((key) => [key, false]),
+      ...(hiddenFields ?? []).map((key) => [key, true]),
+    ]),
   };
   const words = bio !== undefined || prompts !== undefined;
   if (name !== undefined || words || Object.keys(fields).length > 0) {

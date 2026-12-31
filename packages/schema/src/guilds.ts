@@ -69,10 +69,10 @@ export const GUILD_SCHOOLS = [
 export type GuildSchool = (typeof GUILD_SCHOOLS)[number];
 
 /**
- * A school outside Finland, which one is never said: an answer of its own
- * beside the listed schools. Two of them need not be one school, so a card
- * never marks it as shared, as "another guild" is not. How such an answer is
- * validated is the maintainer's to decide later (26/12/2026).
+ * A school outside Finland: an answer of its own beside the listed schools,
+ * whose name the person may type (`universityAbroad`, #960). Two of them need
+ * not be one school, and a typed name is never compared, so a card never marks
+ * it as shared, as "another guild" is not.
  */
 export const UNIVERSITY_ABROAD = "abroad";
 
@@ -81,7 +81,8 @@ export const UNIVERSITY_ABROAD = "abroad";
  * universities and universities of applied sciences of the Ministry of
  * Education and Culture's branch (okm.fi/yliopistot,
  * okm.fi/ammattikorkeakoulut, read on 26/12/2026: 13 and 22), and a school
- * abroad. The one with the most students first (the maintainer, 28/12/2026),
+ * abroad, the last of the ten in sight at first, where somebody who needs it
+ * finds it (#960). The one with the most students first (the maintainer, 28/12/2026),
  * by Statistics Finland's count of 2025 (StatFin 136d and 13k5, read on
  * 28/12/2026: Helsinki 32,704, Uniarts 1,918), since the picker shows them a
  * batch at a time. Outside that branch and left out: the National Defence
@@ -98,6 +99,7 @@ export const UNIVERSITIES = [
   "jyu",
   "oulu",
   "turku_amk",
+  UNIVERSITY_ABROAD,
   "xamk",
   "tamk",
   "laurea",
@@ -124,7 +126,6 @@ export const UNIVERSITIES = [
   "arcada",
   "humak",
   "uniarts",
-  UNIVERSITY_ABROAD,
 ] as const;
 export type University = (typeof UNIVERSITIES)[number];
 

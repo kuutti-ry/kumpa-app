@@ -60,14 +60,30 @@ describe("Text", () => {
     (HEADING_FONT_SCALE as Partial<Record<string, number>>)[variant] ?? MAX_FONT_SCALE;
   // The scale's sizes, in points on a phone, read from the theme itself.
   const SCALE = jest.requireActual<{
-    theme: { extend: { fontSize: Record<string, [string, object]> } };
+    theme: { extend: { fontSize: Record<string, [string, { lineHeight?: string }]> } };
   }>("../../../tailwind.config.js").theme.extend.fontSize;
   const points = (className: string): number => {
     const classes = className.split(" ");
     const size = Object.keys(SCALE).find((name) => classes.includes(`text-${name}`));
     if (size === undefined) throw new Error(`no font size in "${className}"`);
-    return Number.parseFloat((SCALE[size] as [string, object])[0]);
+    return Number.parseFloat((SCALE[size] as [string, unknown])[0]);
   };
+
+  // An iPhone's box for lines of whole points can come out a rounding hair too
+  // low, and the last line is not drawn (#960): the box has to be rounded up
+  // to its pixel, at the text's own size and at twice it, up to thirty lines.
+  it.each(Object.entries(SCALE).filter(([, size]) => Array.isArray(size)))(
+    "leaves room under the last line of %s",
+    (_name, [, { lineHeight }]) => {
+      const height = Number.parseFloat(lineHeight ?? "");
+      for (const grown of [1, 2]) {
+        for (let lines = 1; lines <= 30; lines++) {
+          const pixels = height * grown * lines * 3;
+          expect(Math.ceil(pixels) - pixels).toBeGreaterThan(0.01);
+        }
+      }
+    },
+  );
 
   it.each(["h1", "h2", "h3", "h4", "title"] as const)(
     "lets %s grow as far as its own scale",

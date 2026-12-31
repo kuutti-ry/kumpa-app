@@ -17,6 +17,12 @@ const collect = (records: MutationRecord[]) => {
   }
 };
 
+// Under every test's own stand-in for the network lies one that never answers.
+// A request that leaves just as its test ends, once that stand-in is taken
+// away, went to localhost:3000; where an API runs there, it answered 401 and
+// ended the session of the next test, on a busy computer alone (#960).
+globalThis.fetch = () => Promise.reject(new TypeError("Failed to fetch"));
+
 beforeEach(() => {
   if (typeof document === "undefined") return;
   written = [];

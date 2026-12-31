@@ -44,6 +44,19 @@ const DRAFT_VERSION = /draft|luonnos|utkast/i;
 // Anywhere in the wording, as its own word, however it is capitalised.
 const DRAFT_TEXT = /(?<![\p{L}])(DRAFT|LUONNOS|UTKAST)(?![\p{L}])/iu;
 
+// A legal text is drawn as the website has it, in paragraphs and a list, so it
+// alone holds line breaks (#960); to the check for invisible characters they are spaces.
+const onOneLine = (key: string, text: string): string =>
+  isLegalKey(key) ? text.replaceAll("\n", " ") : text;
+/** A legal text's lines by kind: a line of its list with its two parts, any other line of the list, a blank one, a paragraph. */
+const shapeOf = (text: string): string =>
+  text
+    .split("\n")
+    .map((line) =>
+      /^- [^:]+: \S/.test(line) ? "=" : /^\s*-/.test(line) ? "?" : line === "" ? "" : "p",
+    )
+    .join("|");
+
 export type CheckResult = { errors: string[] };
 
 /** True for legal text still in draft: its version or its wording says so. */
@@ -68,7 +81,10 @@ export function checkMessages(messages: Messages, options: { release: boolean })
     }
     for (const problem of inflectionProblems(message.en, "en"))
       errors.push(`${key}: en ${problem}`);
-    const invisible = untrustedTextProblem(message.en, message.en);
+    const invisible = untrustedTextProblem(onOneLine(key, message.en), onOneLine(key, message.en));
+    if (isLegalKey(key) && shapeOf(message.en).includes("?")) {
+      errors.push(`${key}: en has a line of a list that is not "- name: what it says"`);
+    }
     if (invisible) errors.push(`${key}: en ${invisible}`);
     for (const problem of branchProblems(message.en, message.en, "en"))
       errors.push(`${key}: en ${problem}`);
@@ -121,7 +137,10 @@ export function checkMessages(messages: Messages, options: { release: boolean })
       if (message.max_length !== undefined && graphemeLength(text) > message.max_length) {
         errors.push(`${key}: ${locale} is over its max_length of ${message.max_length}`);
       }
-      const untrusted = untrustedTextProblem(message.en, text);
+      if (isLegalKey(key) && shapeOf(text) !== shapeOf(message.en)) {
+        errors.push(`${key}: ${locale} does not keep the paragraphs and the list of en`);
+      }
+      const untrusted = untrustedTextProblem(onOneLine(key, message.en), onOneLine(key, text));
       if (untrusted) errors.push(`${key}: ${locale} ${untrusted}`);
     }
 

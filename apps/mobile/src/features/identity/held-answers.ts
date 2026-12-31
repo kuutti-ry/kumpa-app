@@ -4,7 +4,8 @@ import {
   DISPLAY_NAME_MAX,
   GENDERS,
   Gender,
-  HiddenField,
+  HIDDEN_FIELD_KEYS,
+  type HiddenField,
   PhotoCaption,
   PostalCode,
   PROFILE_FIELD_KEYS,
@@ -12,6 +13,7 @@ import {
   PROMPTS_MAX,
   type ProfileFields,
   PromptAnswer,
+  UNIVERSITY_ABROAD,
   universityOfGuild,
   VOICE_MAX_SECONDS,
   VoiceQuestionKey,
@@ -198,6 +200,8 @@ function parseFields(stored: unknown): ProfileFields | undefined {
     if (guilds.length > 0) answers.guild = guilds;
     else delete answers.guild;
   }
+  // As with a guild: the API takes no name of a school the answers do not name.
+  if (!answers.university?.includes(UNIVERSITY_ABROAD)) delete answers.universityAbroad;
   return Object.keys(fields).length > 0 ? answers : undefined;
 }
 
@@ -298,7 +302,7 @@ function parse(raw: string): HeldAnswers | null {
   if (fields !== undefined) answers.fields = fields;
   const hidden = list(stored.hiddenFields).filter(
     (one, at, all): one is HiddenField =>
-      HiddenField.safeParse(one).success && all.indexOf(one) === at,
+      (HIDDEN_FIELD_KEYS as readonly unknown[]).includes(one) && all.indexOf(one) === at,
   );
   if (hidden.length > 0) answers.hiddenFields = hidden;
   const bio = text(stored.bio, BIO_MAX);

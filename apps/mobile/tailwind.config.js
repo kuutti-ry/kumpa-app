@@ -3,6 +3,14 @@
 // component is a review failure (rules/mobile.md).
 const token = (name) => `hsl(var(--${name}) / <alpha-value>)`;
 
+// A line height, a hair under its whole number of points. React Native takes a
+// paragraph's box from two rounded positions, and on an iPhone the box can come
+// out 0.0001 pt lower than lines of whole points need: the last line is then
+// not drawn, and the one before it is cut at the edge (the consent for
+// sensitive answers, at the largest text, #960). The hair leaves the box more
+// room than that, since a measured height is rounded up to the pixel.
+const line = (points) => `${points - 0.01}px`;
+
 // For a browser before a face is in, and for a character it lacks (✓).
 const FALLBACK = ["system-ui", "-apple-system", "'Segoe UI'", "Roboto", "sans-serif"];
 
@@ -70,33 +78,34 @@ module.exports = {
         bold: ["DMSans_700Bold", ...FALLBACK],
         heading: ["BricolageGrotesque_700Bold", ...FALLBACK],
       },
-      // The type scale, the wireframe's: points on a phone and pixels on the
+      // The type scale, the wireframe's, its line heights a hair under it
+      // (`line`): points on a phone and pixels on the
       // web, which the rem-based sizes were not (rem 14 on a phone, 16 on the
       // web).
       fontSize: {
         // One value or two words that fill a moment ("172 cm" is value).
-        display: ["40px", { lineHeight: "46px" }],
-        h1: ["28px", { lineHeight: "33px" }],
-        h2: ["24px", { lineHeight: "29px" }],
+        display: ["40px", { lineHeight: line(46) }],
+        h1: ["28px", { lineHeight: line(33) }],
+        h2: ["24px", { lineHeight: line(29) }],
         // What a slider stands at.
-        value: ["26px", { lineHeight: "32px" }],
+        value: ["26px", { lineHeight: line(32) }],
         // h3 and the title of a card or a dialog.
-        title: ["20px", { lineHeight: "25px" }],
+        title: ["20px", { lineHeight: line(25) }],
         // What is read.
-        body: ["16px", { lineHeight: "23px" }],
+        body: ["16px", { lineHeight: line(23) }],
         // One line at body size: a button's words, a row's title, h4.
-        control: ["16px", { lineHeight: "21px" }],
+        control: ["16px", { lineHeight: line(21) }],
         // What is typed into a field of one line. No line height: an iPhone
         // sets a field's letters at the foot of the line it is given.
         field: "16px",
         // An option's words.
-        option: ["15px", { lineHeight: "20px" }],
+        option: ["15px", { lineHeight: line(20) }],
         // A field's label, secondary text.
-        label: ["14px", { lineHeight: "19px" }],
-        small: ["14px", { lineHeight: "19px" }],
-        caption: ["13px", { lineHeight: "17px" }],
+        label: ["14px", { lineHeight: line(19) }],
+        small: ["14px", { lineHeight: line(19) }],
+        caption: ["13px", { lineHeight: line(17) }],
         // The heading of a group of options, in capitals.
-        group: ["12px", { lineHeight: "16px", letterSpacing: "0.5px" }],
+        group: ["12px", { lineHeight: line(16), letterSpacing: "0.5px" }],
       },
     },
   },

@@ -2,7 +2,9 @@
 # a band and the nearer ones with it, or Everyone, which is having none. It reads
 # the home everybody has, so it asks nobody to share theirs first and says nothing
 # of those who did not answer. Far is on a card and not here: accepting it is no
-# filter. Sanna has no deal-breaker; the flow ends as it began.
+# filter. Sanna has no deal-breaker; the flow ends as it began. Each band says how
+# far it reaches (#960), in the button's name on an iPhone and as a text of its
+# own beside the word on Android.
 appId: fi.kumpa
 name: Distance takes a band of its four buttons, kept by going back, and Everyone takes it off
 ---
@@ -13,19 +15,21 @@ name: Distance takes a band of its four buttons, kept by going back, and Everyon
     timeout: 15000
 - waitForAnimationToEnd
 - assertVisible: "Distance|Etäisyys|Avstånd"
-- assertVisible: "Nearby|Lähellä|I närheten"
+- assertVisible: "(Nearby|Lähellä|I närheten)(, (under|alle) 5 km)?"
+- assertVisible: ".*(under|alle) 5 km"
+- assertVisible: ".*(under|alle) 50 km"
 - assertNotVisible: "Far|Kauempana|Längre bort"
-- assertNotVisible: "Include people who skipped this question|Myös ne, jotka eivät vastanneet|Även de som inte har svarat"
+- assertNotVisible: "Also show people who haven’t answered this|Näytä myös ne, jotka eivät ole vastanneet tähän|Visa även de som inte har svarat på detta"
 
 # One button at a time: the second replaces the first, and nothing asks after
 # those who did not answer, since nobody lacks a home.
-- tapOn: "Close|Melko lähellä|Ganska nära"
-- assertVisible: "✓ Close|✓ Melko lähellä|✓ Ganska nära"
-- tapOn: "Around|Samoilla seuduilla|I trakten"
-- assertVisible: "✓ Around|✓ Samoilla seuduilla|✓ I trakten"
-- assertVisible: "Close|Melko lähellä|Ganska nära"
+- tapOn: "(Close|Melko lähellä|Ganska nära)(, (under|alle) 15 km)?"
+- assertVisible: "✓ (Close|Melko lähellä|Ganska nära)(, (under|alle) 15 km)?"
+- tapOn: "(Around|Samoilla seuduilla|I trakten)(, (under|alle) 50 km)?"
+- assertVisible: "✓ (Around|Samoilla seuduilla|I trakten)(, (under|alle) 50 km)?"
+- assertVisible: "(Close|Melko lähellä|Ganska nära)(, (under|alle) 15 km)?"
 - assertVisible: "Everyone|Kaikki|Alla"
-- assertNotVisible: "Include people who skipped this question|Myös ne, jotka eivät vastanneet|Även de som inte har svarat"
+- assertNotVisible: "Also show people who haven’t answered this|Näytä myös ne, jotka eivät ole vastanneet tähän|Visa även de som inte har svarat på detta"
 
 # Kept by going back: it is there when the screen opens again.
 - tapOn: "Back|Takaisin|Tillbaka"
@@ -34,7 +38,7 @@ name: Distance takes a band of its four buttons, kept by going back, and Everyon
     timeout: 15000
 - openLink: fi.kumpa://profile/deal-breakers/distance
 - extendedWaitUntil:
-    visible: "✓ Around|✓ Samoilla seuduilla|✓ I trakten"
+    visible: "✓ (Around|Samoilla seuduilla|I trakten)(, (under|alle) 50 km)?"
     timeout: 15000
 - waitForAnimationToEnd
 

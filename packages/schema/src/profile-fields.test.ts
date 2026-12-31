@@ -1,19 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { GUILD_OPTIONS, UNIVERSITIES } from "./guilds.ts";
 import {
+  ALWAYS_ON_CARD,
   CARD_FIELD_KEYS,
   cardFields,
   DEAL_BREAKER_FIELDS,
+  HIDDEN_FIELD_KEYS,
   HiddenField,
   HOBBIES,
   HOBBY_GROUP_KEYS,
   HOBBY_GROUPS,
   HOBBY_PART_KEYS,
   HOBBY_PARTS,
+  hiddenAtStart,
   hobbiesOf,
   LATER_COMPANIONS,
   LATER_FIELD_ORDER,
   PAGE_FIELDS,
+  PART_OF,
   PARTY_OPTIONS,
   POLITICS_OPTIONS,
   PROFILE_FIELD_KEYS,
@@ -21,6 +25,7 @@ import {
   PROFILE_PARTS,
   ProfileFields,
   SPECIAL_CATEGORY_FIELDS,
+  STARTS_OFF_CARD,
 } from "./profile-fields.ts";
 
 describe("the profile field registry (ADR-019)", () => {
@@ -35,11 +40,25 @@ describe("the profile field registry (ADR-019)", () => {
     expect(Object.keys(ProfileFields.shape)).toEqual(PROFILE_FIELD_KEYS);
   });
 
-  it("flags politics and religion as article 9, shown and never filtered, and nothing else", () => {
+  it("flags politics and religion as article 9, and lets religion alone of them filter (#960)", () => {
     expect(SPECIAL_CATEGORY_FIELDS).toEqual(["politics", "religion"]);
-    for (const key of SPECIAL_CATEGORY_FIELDS) {
-      expect(PROFILE_FIELDS[key].role).toBe("info");
-      expect(PROFILE_FIELDS[key].preferenceAbout).toBe("none");
+    for (const key of SPECIAL_CATEGORY_FIELDS) expect(PROFILE_FIELDS[key].role).toBe("info");
+    expect(PROFILE_FIELDS.politics.preferenceAbout).toBe("none");
+    expect(PROFILE_FIELDS.religion.preferenceAbout).toBe("deal_breaker");
+  });
+
+  it("asks how one is together with others as four answers, one of them (#960)", () => {
+    expect(PROFILE_FIELDS.monogamy.options).toEqual([
+      "monogamous",
+      "open",
+      "polyamorous",
+      "figuring_out",
+    ]);
+    for (const monogamy of PROFILE_FIELDS.monogamy.options) {
+      expect(ProfileFields.safeParse({ monogamy }).success, monogamy).toBe(true);
+    }
+    for (const monogamy of ["non_monogamous", "", ["open"]]) {
+      expect(ProfileFields.safeParse({ monogamy }).success, String(monogamy)).toBe(false);
     }
   });
 
@@ -52,6 +71,7 @@ describe("the profile field registry (ADR-019)", () => {
       "smoking",
       "languages",
       "height",
+      "religion",
     ]);
     expect(PROFILE_FIELDS.intent).toMatchObject({ role: "hard", preferenceAbout: "hard" });
   });
@@ -68,15 +88,50 @@ describe("the profile field registry (ADR-019)", () => {
     ).toEqual({ intent: "casual", height: 178 });
   });
 
-  it("lets a person hide every field a card carries, and nothing else (#515)", () => {
+  it("lets a person hide every field a card carries but the height, and nothing else (#515, #960)", () => {
     for (const key of PROFILE_FIELD_KEYS) {
-      expect(HiddenField.safeParse(key).success, key).toBe(CARD_FIELD_KEYS.includes(key));
+      const own = CARD_FIELD_KEYS.includes(key) && PART_OF[key] === undefined;
+      expect(HiddenField.safeParse(key).success, key).toBe(own);
     }
+    // The height is always on the card; an app from before 31/12/2026 may still name it.
+    expect(ALWAYS_ON_CARD).toEqual(["height"]);
+    expect(HIDDEN_FIELD_KEYS).toEqual(HiddenField.options.filter((key) => key !== "height"));
+    // The name of a school abroad goes with the school's own box (#960).
+    expect(PART_OF).toEqual({ universityAbroad: "university" });
+    expect(CARD_FIELD_KEYS).toContain("universityAbroad");
     // What a card needs is no field of the registry, so there is no hiding it.
     for (const key of ["displayName", "age", "photos", "gender", "bio", "prompts"]) {
       expect(HiddenField.safeParse(key).success, key).toBe(false);
     }
   });
+
+  it.each([
+    ["nothing answered, nothing hidden", {}, [], ["religion", "politics"]],
+    ["one of the two answered", { religion: "none" }, [], ["politics"]],
+    ["both answered and shown", { religion: "none", politics: ["kok"] }, [], []],
+    [
+      "both answered, one hidden",
+      { religion: "none", politics: ["kok"] },
+      ["religion"],
+      ["religion"],
+    ],
+    [
+      "another answer hidden",
+      { smoking: "never" },
+      ["smoking"],
+      ["smoking", "religion", "politics"],
+    ],
+    ["one hidden before it was answered", {}, ["politics"], ["politics", "religion"]],
+  ] as const)(
+    "starts the religion and the parties off the card, and changes nothing already answered: %s (#960)",
+    (_, fields, hidden, expected) => {
+      const at = hiddenAtStart(fields as ProfileFields, [...hidden]);
+      expect([...at].sort()).toEqual([...expected].sort());
+      expect(new Set(at).size).toBe(at.length);
+      // Every other field starts on it.
+      expect(STARTS_OFF_CARD).toEqual(["religion", "politics"]);
+    },
+  );
 
   it("parses the sheet's answers and refuses what it does not list", () => {
     expect(
@@ -121,6 +176,21 @@ describe("the profile field registry (ADR-019)", () => {
       expect(politics.safeParse([...PARTY_OPTIONS, "none_of_them"]).success).toBe(false);
     });
 
+    it("takes no pets and wanting none each by itself, and an allergy not at all (#960)", () => {
+      const pets = PROFILE_FIELDS.pets.schema;
+      for (const taken of [["none"], ["dont_want"], ["dog", "cat", "other"]]) {
+        expect(pets.safeParse(taken).success, taken.join()).toBe(true);
+      }
+      for (const refused of [
+        ["none", "dont_want"],
+        ["dog", "none"],
+        ["dont_want", "cat"],
+        ["allergic"],
+      ]) {
+        expect(pets.safeParse(refused).success, refused.join()).toBe(false);
+      }
+    });
+
     it("lets every party be chosen at once", () => {
       expect(PROFILE_FIELDS.politics.schema.safeParse([...PARTY_OPTIONS]).success).toBe(true);
       expect(POLITICS_OPTIONS).toEqual([...PARTY_OPTIONS, "none_of_them"]);
@@ -133,6 +203,7 @@ describe("the profile field registry (ADR-019)", () => {
         for (const option of spec.alone) expect(spec.options, key).toContain(option);
         if (key === "politics") expect(spec.alone).toEqual(["none_of_them"]);
         else if (key === "nicotine") expect(spec.alone).toEqual(["none"]);
+        else if (key === "pets") expect(spec.alone).toEqual(["none", "dont_want"]);
         else expect(spec.alone, key).toEqual([]);
       }
     });
@@ -248,7 +319,7 @@ describe("the profile field registry (ADR-019)", () => {
   });
 
   it("asks the school and the guild beside the education, shown and read by nothing (#677)", () => {
-    expect(LATER_COMPANIONS.education).toEqual(["university", "guild"]);
+    expect(LATER_COMPANIONS.education).toEqual(["university", "universityAbroad", "guild"]);
     for (const key of ["university", "guild"] as const) {
       expect(PROFILE_FIELDS[key], key).toMatchObject({
         kind: "multi",
@@ -271,6 +342,21 @@ describe("the profile field registry (ADR-019)", () => {
     }
     for (const guild of [["tuni_other"], ["abroad_other"], ["tuni"]]) {
       expect(ProfileFields.safeParse({ guild }).success, guild.join()).toBe(false);
+    }
+  });
+
+  it("takes the name of a school abroad as sixty characters of plain text, shown and read by nothing (#960)", () => {
+    expect(PROFILE_FIELDS.universityAbroad).toMatchObject({
+      kind: "text",
+      role: "info",
+      preferenceAbout: "none",
+      specialCategory: false,
+    });
+    const named = (universityAbroad: unknown) => ProfileFields.safeParse({ universityAbroad });
+    expect(named("Uppsala universitet").success).toBe(true);
+    expect(named("x".repeat(60)).success).toBe(true);
+    for (const bad of ["x".repeat(61), "", "   ", 7, ["Uppsala"]]) {
+      expect(named(bad).success, JSON.stringify(bad)).toBe(false);
     }
   });
 

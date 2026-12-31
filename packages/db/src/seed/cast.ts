@@ -1272,7 +1272,7 @@ export const CAST: readonly CastPerson[] = [
     ],
     about: {
       identityLabel: "non_binary",
-      monogamy: "non_monogamous",
+      monogamy: "polyamorous",
       hasKids: "no",
       wantsKids: "dont_want",
       smoking: "never",

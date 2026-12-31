@@ -43,7 +43,14 @@ const PHOTOS = [1, 2].map((n) => ({
   mimeType: "image/jpeg",
 }));
 /** What nobody has to agree to anything for. */
-const CHOICES = { intent: "long_term", height: 172, occupationTitle: "Baker" } as const;
+const CHOICES = {
+  intent: "long_term",
+  height: 172,
+  smoking: "never",
+  occupationTitle: "Baker",
+} as const;
+/** What starts off the card until its box is ticked, answered or not (#960). */
+const OFF = ["religion", "politics"];
 const SENSITIVE = { religion: "agnostic", politics: ["vihr"] } as const;
 const ALL: HeldAnswers = {
   name: "Aino",
@@ -51,7 +58,7 @@ const ALL: HeldAnswers = {
   seeks: ["man"],
   ageWindow: { min: 28, max: 40 },
   fields: { ...CHOICES, religion: "agnostic", politics: ["vihr"] },
-  hiddenFields: ["height"],
+  hiddenFields: ["smoking"],
   bio: "I bake.",
   prompts: [{ key: "sunday", answer: "Rye bread" }],
   photos: PHOTOS,
@@ -279,7 +286,7 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       bio: "I bake.",
       fields: { ...CHOICES, ...SENSITIVE },
       prompts: [{ key: "sunday", answer: "Rye bread" }],
-      hiddenFields: ["height"],
+      hiddenFields: ["smoking"],
     });
     // The digits go in the home's body alone.
     expect(sent(calls, "PUT /account/home")).toEqual({ postalCode: "00530" });
@@ -345,7 +352,7 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
     expect(sent(calls, "PUT /account/gender")).toEqual({ gender: "non_binary" });
     expect(sent(calls, "PUT /profile")).toMatchObject({
       fields: { identityLabel: "two_spirit" },
-      hiddenFields: ["identityLabel"],
+      hiddenFields: [...OFF, "identityLabel"],
     });
   });
 
@@ -358,7 +365,7 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
     });
     expect(sent(calls, "PUT /profile")).toMatchObject({
       fields: { height: 172 },
-      hiddenFields: [],
+      hiddenFields: OFF,
     });
   });
 
@@ -366,7 +373,13 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
     const THEIRS = {
       displayName: "Iida",
       bio: "Mine already.",
-      fields: { intent: "casual", height: 160, religion: "lutheran", politics: ["kok"] },
+      fields: {
+        intent: "casual",
+        height: 160,
+        smoking: "vaping",
+        religion: "lutheran",
+        politics: ["kok"],
+      },
       prompts: [{ key: "ask_me", answer: "Boats" }],
     };
 
@@ -384,7 +397,7 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
         ...ALL,
         gender: "non_binary",
         fields: { ...ALL.fields, identityLabel: "agender" },
-        hiddenFields: ["height", "occupationTitle"],
+        hiddenFields: ["smoking", "religion", "occupationTitle"],
       });
       expect(lines(calls)).toEqual(["GET /onboarding", "GET /profile", "PUT /profile"]);
       // The job title is all the account had not answered; its place on the card goes with it.
@@ -450,10 +463,10 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       ],
       [
         "one of the profile's answers",
-        { profile: { fields: { height: 160 } } },
+        { profile: { fields: { smoking: "vaping" } } },
         (calls) =>
           expect(sent(calls, "PUT /profile")).toMatchObject({
-            fields: { height: 160, intent: "long_term" },
+            fields: { smoking: "vaping", intent: "long_term" },
             hiddenFields: [],
           }),
       ],
@@ -487,7 +500,7 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       const calls = serve();
       await saveHeldAnswers({ at: NOW, ...held } as HeldAnswers);
       expect(lines(calls)).toEqual(["GET /onboarding", "GET /profile", "PUT /profile"]);
-      expect(sent(calls, "PUT /profile")).toEqual({ ...EMPTY, ...saved });
+      expect(sent(calls, "PUT /profile")).toEqual({ ...EMPTY, hiddenFields: OFF, ...saved });
     });
 
     it.each([
@@ -511,11 +524,25 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       expect(lines(calls)).toContain("PUT /account/home");
       expect(sent(calls, "PUT /preferences")).toEqual({ ageWindow: { min: 28, max: 40 } });
       expect(sent(calls, "PUT /profile")).toMatchObject({ displayName: "Aino", fields: CHOICES });
-      const all = JSON.stringify(calls);
+      // Off the card, as everybody's are who has not answered: it says nothing of theirs (#960).
+      expect(sent(calls, "PUT /profile")).toMatchObject({ hiddenFields: [...OFF, "smoking"] });
+      const all = JSON.stringify(calls, (key, value) =>
+        key === "hiddenFields" ? undefined : value,
+      );
       for (const word of ["seeks", "religion", "agnostic", "politics", "vihr"]) {
         expect(all).not.toContain(word);
       }
     };
+
+    it.each([
+      ["off the card as they start", OFF],
+      ["on it, both boxes ticked", []],
+      ["one of them on it", ["politics"]],
+    ])("are saved %s (#960)", async (_, hiddenFields) => {
+      const calls = serve();
+      await saveHeldAnswers({ ...ALL, hiddenFields } as HeldAnswers);
+      expect(sent(calls, "PUT /profile")).toMatchObject({ fields: SENSITIVE, hiddenFields });
+    });
 
     it("Sensitive answers are saved only under the consent", async () => {
       const calls = serve();
@@ -570,7 +597,7 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
         ...EMPTY,
         displayName: "Aino",
         fields: { ...choices, ...SENSITIVE },
-        hiddenFields: ["height"],
+        hiddenFields: ["smoking"],
       });
       expect(lines(calls)).toContain("PUT /account/home");
     });
@@ -735,14 +762,14 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
         gender: "man",
         home: KALLIO,
         specialCategory: true,
-        profile: { displayName: "Aino K", fields: { height: 173 } },
+        profile: { displayName: "Aino K", fields: { smoking: "vaping" } },
       });
       await pass(3_000);
       expect(lines(calls)).not.toContain("PUT /account/gender");
       expect(lines(calls)).not.toContain("PUT /account/home");
       expect(sent(calls, "PUT /profile")).toMatchObject({
         displayName: "Aino K",
-        fields: { ...CHOICES, ...SENSITIVE, height: 173 },
+        fields: { ...CHOICES, ...SENSITIVE, smoking: "vaping" },
         // Left as the person has it: the answer it hid was not taken.
         hiddenFields: [],
       });

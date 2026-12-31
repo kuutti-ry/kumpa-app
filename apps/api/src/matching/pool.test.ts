@@ -595,6 +595,7 @@ describe("deal-breakers", () => {
     languages: ["fi"],
     hasKids: "no",
     monogamy: "monogamous",
+    religion: "agnostic",
     height: 170,
   };
   const answered = (field: string, answer: string) =>
@@ -613,6 +614,14 @@ describe("deal-breakers", () => {
       ["languages", "fi", "with", "nothing", "in"],
       ["hasKids", "no", "without", "yes_not_with_me", "not in"],
       ["monogamy", "monogamous", "without", "monogamous", "in"],
+      ["monogamy", "monogamous", "without", "open", "not in"],
+      ["monogamy", "open,polyamorous", "without", "polyamorous", "in"],
+      ["monogamy", "open,polyamorous", "without", "figuring_out", "not in"],
+      ["monogamy", "figuring_out", "with", "nothing", "in"],
+      ["religion", "atheist,agnostic", "without", "agnostic", "in"],
+      ["religion", "atheist", "without", "lutheran", "not in"],
+      ["religion", "atheist", "without", "nothing", "not in"],
+      ["religion", "atheist", "with", "nothing", "in"],
     ] as const)(
       "a deal-breaker on %s accepting %s, %s people who did not answer, and the other answered %s: %s",
       (field, accept, unknown, answer, expected) => {

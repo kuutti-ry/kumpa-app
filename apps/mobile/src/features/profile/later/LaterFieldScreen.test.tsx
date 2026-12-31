@@ -189,6 +189,7 @@ describe("laterFieldsShown", () => {
       expect(laterFieldsShown(saved, "education", once)).toEqual([
         "education",
         "university",
+        "universityAbroad",
         "guild",
       ]);
     }
@@ -306,7 +307,9 @@ describe("LaterFieldScreen", () => {
     await press(answer("Yes, living with me"));
     await press(cardBox("Kids"));
     await press(screen.getByRole("button", { name: "Continue" }));
-    expect(puts).toMatchObject([{ fields: { hasKids: "yes_with_me" }, hiddenFields: ["hasKids"] }]);
+    expect(puts).toMatchObject([
+      { fields: { hasKids: "yes_with_me" }, hiddenFields: ["religion", "politics", "hasKids"] },
+    ]);
     checkA11y();
   });
 

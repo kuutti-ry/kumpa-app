@@ -97,6 +97,7 @@ Feature: Onboarding and consents
     Given an onboarded account with a politics answer on its profile
     When it withdraws the special-category consent
     Then the seek row is gone and the age window stays, the politics answer and the profile's consent are gone, and the status asks the seek step again
+    # A deal-breaker on religion goes too: features/matching/preferences.feature (#960).
 
   Scenario: Erasure removes the preferences and the consents and blanks the gender
     Given an onboarded account

@@ -1,10 +1,11 @@
-import type {
-  Completeness,
-  HiddenField,
-  HomeSummary,
-  ProfileDocument,
-  ProfileFields,
-  ProfileUpdate,
+import {
+  type Completeness,
+  type HiddenField,
+  type HomeSummary,
+  hiddenAtStart,
+  type ProfileDocument,
+  type ProfileFields,
+  type ProfileUpdate,
 } from "@kuutti/schema";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { codeOf } from "@/lib/api";
@@ -31,7 +32,7 @@ export const EMPTY_PROFILE: ProfileUpdate = {
   bio: null,
   fields: {},
   prompts: [],
-  hiddenFields: [],
+  hiddenFields: hiddenAtStart({}, []),
 };
 
 /** Key order aside: the draft is built by merging patches, the document comes from the API. */
@@ -92,12 +93,18 @@ export function withChanges(document: ProfileUpdate, changes: ProfileChanges): P
   return { ...document, ...parts, fields: fields as ProfileFields, hiddenFields };
 }
 
+/**
+ * The document as a draft starts from it, and as a save puts its changes on:
+ * the religion and the parties are off the card until they are answered and
+ * their box is ticked (#960). In both, so that nothing looks changed before
+ * the person changes it, and the first answer is saved as its box said.
+ */
 const toUpdate = (profile: ProfileDocument): ProfileUpdate => ({
   displayName: profile.displayName,
   bio: profile.bio,
   fields: profile.fields,
   prompts: profile.prompts,
-  hiddenFields: profile.hiddenFields,
+  hiddenFields: hiddenAtStart(profile.fields, profile.hiddenFields),
 });
 
 /** Saves changes onto the document as stored when the save goes (#238). */
@@ -107,9 +114,10 @@ export const saveChanges = (changes: ProfileChanges) =>
 /**
  * Of the changes, those that fill what the document lacks, each on its own: a
  * name where there is none, an answer to a field that has none, the words
- * about oneself and the questions where the document has neither. An answer's
- * "not on my card" goes with the answer, and a guild only with the schools it
- * is of (#677). What the document has stays as it is.
+ * about oneself and the questions where the document has neither. What an
+ * answer's "Show on my card" said goes with the answer, and a guild and the
+ * name of a school abroad only with the schools they are of (#677, #960).
+ * What the document has stays as it is.
  */
 export function fillingOf(document: ProfileUpdate, changes: ProfileChanges): ProfileChanges {
   const filling: ProfileChanges = {};
@@ -129,9 +137,10 @@ export function fillingOf(document: ProfileUpdate, changes: ProfileChanges): Pro
   const hidden: Record<string, boolean> = {};
   for (const [key, value] of Object.entries(changes.fields ?? {})) {
     if (value === undefined || has[key] !== undefined) continue;
-    if (key === "guild" && has.university !== undefined) continue;
+    if ((key === "guild" || key === "universityAbroad") && has.university !== undefined) continue;
     fields[key] = value;
-    if (changes.hidden?.[key]) hidden[key] = true;
+    const off = changes.hidden?.[key];
+    if (off !== undefined) hidden[key] = off;
   }
   if (Object.keys(fields).length > 0) filling.fields = fields;
   if (Object.keys(hidden).length > 0) filling.hidden = hidden;

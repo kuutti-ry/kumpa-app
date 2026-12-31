@@ -491,7 +491,7 @@ export function createApp(deps: Deps) {
       deps,
       guard,
       ownFieldsOf,
-      // Whom one seeks waits for the identity slice's consent row (ADR-019 §4, ADR-010 §16).
+      // Whom one seeks and a filter on religion wait for the identity slice's consent row (ADR-019 §4, ADR-010 §16).
       async (tx, accountId) => (await currentConsent(tx, accountId, "special_category")) !== null,
     ),
   );

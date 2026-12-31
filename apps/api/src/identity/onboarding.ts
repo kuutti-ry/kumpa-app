@@ -22,7 +22,7 @@ import type { Logger } from "../lib/logger.ts";
 import { matchingConfigNumber } from "../lib/matching-config.ts";
 import {
   CHANGE_CADENCE_KEY,
-  deleteSeeksOfAccount,
+  deleteSensitivePreferences,
   nextChangeFrom,
   readPreferences,
 } from "../matching/index.ts";
@@ -274,9 +274,9 @@ export async function giveConsent(
 /**
  * The one consent a person withdraws; terms and privacy end with the
  * account. The special-category consent takes the article 9 answers with it
- * (ADR-019 §4): whom one seeks, so onboarding asks again, and the politics
- * and religion of the profile. The rows stay as the record of what was agreed
- * and when.
+ * (ADR-019 §4): whom one seeks, so onboarding asks again, a deal-breaker on
+ * religion, and the politics and religion of the profile. The rows stay as
+ * the record of what was agreed and when.
  */
 export async function withdrawConsentOf(
   deps: OnboardingDeps,
@@ -289,7 +289,7 @@ export async function withdrawConsentOf(
     if (withdrawn.withdrawn > 0) {
       // Only a consent that was there takes the answers with it: a request
       // without one changes nothing.
-      await deleteSeeksOfAccount(tx, accountId);
+      await deleteSensitivePreferences(tx, accountId);
       await withdrawSpecialCategoryAnswers(
         { db: tx, logger: deps.logger, now: deps.now },
         accountId,

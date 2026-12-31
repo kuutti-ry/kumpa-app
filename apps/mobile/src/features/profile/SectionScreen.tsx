@@ -69,7 +69,9 @@ const wordsOf = (item: SectionItem, draft: ProfileUpdate): (string | null | unde
         ? draft.prompts.map((prompt) => prompt.answer)
         : item === "occupationTitle"
           ? [draft.fields.occupationTitle]
-          : [];
+          : item === "universityAbroad"
+            ? [draft.fields.universityAbroad]
+            : [];
 
 function ItemEditor({
   item,

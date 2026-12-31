@@ -26,7 +26,12 @@ describe("the sections", () => {
 
   it("ask what onboarding's page asks, the school and the guild with the education (#912, #677)", () => {
     expect(sectionItems("name")).toEqual(["displayName"]);
-    expect(sectionItems("education")).toEqual(["education", "university", "guild"]);
+    expect(sectionItems("education")).toEqual([
+      "education",
+      "university",
+      "universityAbroad",
+      "guild",
+    ]);
     expect(sectionItems("kids")).toEqual(["hasKids", "wantsKids"]);
     expect(sectionItems("work")).toEqual(["status", "field", "hideFromField", "occupationTitle"]);
   });
