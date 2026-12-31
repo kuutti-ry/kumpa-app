@@ -482,7 +482,10 @@ describe("a home as its owner reads it", () => {
   });
 });
 
-describe("whatever the place and the floor", () => {
+// Longer than Vitest's 5 s: only the last floor's table is held, so each new floor
+// here makes it again, about a thousand times in one test. Under coverage on a busy
+// runner that took 5.2 s (#956). In the app the floor hardly ever changes.
+describe("whatever the place and the floor", { timeout: 60_000 }, () => {
   const anyKey = fc.constantFrom(
     ...areaRows.map((area) => area.code),
     ...municipalityRows.map((municipality) => municipality.code),

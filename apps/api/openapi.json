@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Kuutti API",
-    "version": "0.171.2",
+    "version": "0.172.0",
     "description": "Free, non-commercial dating app for Finland. Every account is verified through a Finnish bank. Source: AGPL-3.0 with App Store exception."
   },
   "components": {
@@ -6143,6 +6143,10 @@
               "theirs"
             ],
             "additionalProperties": false
+          },
+          "matchedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [

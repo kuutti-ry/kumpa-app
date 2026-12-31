@@ -225,6 +225,7 @@ export async function readConversation(
     // Somebody to report, and the window open (ADR-030 §12).
     reportable: row.counterpartId !== null && reportWindowHolds(row.closedAt, deps.now(), days),
     ...(await anchorsOf(deps.db, accountId, row)),
+    matchedAt: row.openedAt.toISOString(),
   };
 }
 
