@@ -9,6 +9,7 @@ import {
   AuthExchangeResponse,
   AuthRefreshRequest,
   AuthStartQuery,
+  CaseNumber,
   SanctionReason,
   SessionResponse,
   SessionTokens,
@@ -74,6 +75,16 @@ function reasonOf(detail: unknown): string | undefined {
   return reason.success ? reason.data : undefined;
 }
 
+/**
+ * That sanction's case number, taken out of what the log line says: it names
+ * one person, and is told to them alone (#929).
+ */
+function caseNumberIn(detail: unknown): { caseNumber: string | undefined; logged: unknown } {
+  const { caseNumber, ...logged } = (detail ?? {}) as { caseNumber?: unknown };
+  const number = CaseNumber.safeParse(caseNumber).data;
+  return { caseNumber: number, logged: number ? logged : detail };
+}
+
 /** True when the refused attempt was a staff login (#49): the browser goes to the panel. */
 function isAdminAttempt(detail: unknown): boolean {
   return (detail as { platform?: unknown } | undefined)?.platform === ADMIN_PLATFORM;
@@ -106,7 +117,7 @@ const callbackRoute = createRoute({
   responses: {
     302: {
       description:
-        "Redirect to fi.kumpa://auth?code=… on success, or to https://<this API's host>/auth/return?code=… where the platform's verified link is served, or to fi.kumpa://auth?error=<code> (auth_state_mismatch, auth_cancelled, auth_under_18, auth_banned, auth_suspended with &until=<date> when the suspension has an end, auth_cooldown with &until=<date>, auth_provider_error; auth_banned and auth_suspended with &reason=<the sanction's reason> when a sanction is behind them) so the app shows the refusal.",
+        "Redirect to fi.kumpa://auth?code=… on success, or to https://<this API's host>/auth/return?code=… where the platform's verified link is served, or to fi.kumpa://auth?error=<code> (auth_state_mismatch, auth_cancelled, auth_under_18, auth_banned, auth_suspended with &until=<date> when the suspension has an end, auth_cooldown with &until=<date>, auth_provider_error; auth_banned and auth_suspended with &reason=<the sanction's reason> and &case=<its case number> when a sanction is behind them) so the app shows the refusal.",
     },
   },
 });
@@ -364,15 +375,16 @@ export function authRoutes(
       // The browser is on its way back to the app either way: a refusal lands
       // there as a code the app has a text for, not as a JSON page in a tab.
       if (error instanceof AppError && isLocalisedErrorCode(error.code)) {
+        const { caseNumber, logged } = caseNumberIn(error.detail);
         deps.logger.warn(
-          { requestId: c.get("requestId"), code: error.code, detail: error.detail },
+          { requestId: c.get("requestId"), code: error.code, detail: logged },
           error.message,
         );
         if (isAdminAttempt(error.detail)) {
           return c.redirect(adminErrorUrl(adminAppUrl, error.code).toString(), 302);
         }
         return c.redirect(
-          appErrorUrl(error.code, untilOf(error.detail), reasonOf(error.detail)),
+          appErrorUrl(error.code, untilOf(error.detail), reasonOf(error.detail), caseNumber),
           302,
         );
       }

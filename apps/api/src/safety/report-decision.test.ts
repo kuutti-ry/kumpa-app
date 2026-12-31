@@ -869,7 +869,6 @@ describe("POST /admin/reports/{id}/decision", () => {
 
   test("Acting names the sanction the reported person was given after the report", async ({
     ctx,
-    app,
   }) => {
     const moderator = await staffSession(ctx.client);
     const { a, b, id } = await cardReport(ctx);
@@ -879,7 +878,7 @@ describe("POST /admin/reports/{id}/decision", () => {
       moderator.identityId,
       "2026-10-15T09:00:00.000Z",
     );
-    const response = await decide(app, moderator.headers, id, {
+    const response = await decide(ctx.app, moderator.headers, id, {
       outcome: "acted",
       sanctionId: warned.id,
     });
@@ -894,6 +893,10 @@ describe("POST /admin/reports/{id}/decision", () => {
     });
     const [filed] = await listReportsOfAccount(ctx.client, a.accountId, 10);
     expect(filed?.outcome).toBe("acted");
+    // The log names the report and not the sanction, whose id begins with its case number (#929).
+    const logged = ctx.logs().find((line) => line.msg === "report decided");
+    expect(logged).toMatchObject({ reportId: id, outcome: "acted" });
+    expect(JSON.stringify(ctx.logs())).not.toContain(warned.id.slice(0, 8));
   });
 
   describe("A sanction that does not answer this report is refused, and nothing is written", () => {

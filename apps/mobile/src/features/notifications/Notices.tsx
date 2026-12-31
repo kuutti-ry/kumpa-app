@@ -1,4 +1,4 @@
-import { realLocale, sanctionStatement } from "@kuutti/i18n";
+import { caseNumberLine, realLocale, sanctionStatement } from "@kuutti/i18n";
 import type { Notice } from "@kuutti/schema";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
@@ -13,13 +13,17 @@ import { useTellShown } from "./useTellShown";
 
 /**
  * A notice's title, its sentence and, for a sanction, its statement's lines
- * (#715, ADR-073 §1), from its kind and what it points at; an announcement's
- * words are its own.
+ * (#715, ADR-073 §1) and the case number to quote (#929), from its kind and
+ * what it points at; an announcement's words are its own.
  */
 function wordsOf(
   notice: Notice,
   t: ReturnType<typeof useT>["t"],
-): { title: string; body: string; statement?: string[] } {
+): { title: string; body: string; statement?: string[]; caseNumber?: string } {
+  const toldOf = ({ reason, caseNumber }: Extract<Notice, { reason: unknown }>) => ({
+    statement: sanctionStatement(t, reason, caseNumber !== undefined),
+    caseNumber,
+  });
   // Kuutti's words to everybody, already in the reader's language (#573, ADR-068 §3).
   if (notice.kind === "announcement") return { title: notice.title, body: notice.body };
   // A moderator's warning (ADR-024 §7): its reason, the rule and how to contest it.
@@ -27,7 +31,7 @@ function wordsOf(
     return {
       title: t("notices.warning.title"),
       body: t("notices.warning.body"),
-      statement: sanctionStatement(t, notice.reason),
+      ...toldOf(notice),
     };
   }
   // A moderator's shadow ban, told at once (ADR-073 §2); a rule's is never told.
@@ -35,7 +39,7 @@ function wordsOf(
     return {
       title: t("notices.shadowBan.title"),
       body: t("notices.shadowBan.body"),
-      statement: sanctionStatement(t, notice.reason),
+      ...toldOf(notice),
     };
   }
   // What the counted invitation earned the person, never who the other was (ADR-044 §9).
@@ -110,6 +114,7 @@ function LocalizedNotices({ onShown }: { onShown?: (shown: boolean) => void }) {
       </Text>
       {notices.map((notice) => {
         const words = wordsOf(notice, t);
+        const caseLine = words.caseNumber && caseNumberLine(t, words.caseNumber);
         return (
           <View
             key={notice.id}
@@ -120,6 +125,11 @@ function LocalizedNotices({ onShown }: { onShown?: (shown: boolean) => void }) {
             {words.statement?.map((line) => (
               <Text key={line}>{line}</Text>
             ))}
+            {caseLine && (
+              <Text selectable className="font-semibold" accessibilityLabel={caseLine.spoken}>
+                {caseLine.text}
+              </Text>
+            )}
             {failed === notice.id && (
               <Text accessibilityLiveRegion="assertive">{t("load.failed.press")}</Text>
             )}

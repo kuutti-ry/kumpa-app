@@ -4,13 +4,14 @@ import { SignInScreen, useSession } from "@/features/identity";
 const first = (value: string | string[] | undefined): string | undefined =>
   Array.isArray(value) ? value[0] : value;
 
-/** `fi.kumpa://auth?code=…` or `?error=…` (with `&until=` and `&reason=`): the bank login's return lands here (#36). */
+/** `fi.kumpa://auth?code=…` or `?error=…` (with `&until=`, `&reason=` and `&case=`): the bank login's return lands here (#36). */
 export default function AuthReturnRoute() {
   const params = useLocalSearchParams<{
     code?: string;
     error?: string;
     until?: string;
     reason?: string;
+    case?: string;
   }>();
   const { status } = useSession();
   return (
@@ -25,6 +26,7 @@ export default function AuthReturnRoute() {
         error={first(params.error)}
         until={first(params.until)}
         reason={first(params.reason)}
+        caseNumber={first(params.case)}
       />
     </>
   );

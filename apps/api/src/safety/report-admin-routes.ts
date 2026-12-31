@@ -306,7 +306,6 @@ export function reportAdminRoutes(deps: Deps, requireModerator: MiddlewareHandle
         staffIdentityId: staff.identityId,
         reportId: id,
         outcome: decided.outcome,
-        sanctionId: decided.sanctionId,
       },
       "report decided",
     );

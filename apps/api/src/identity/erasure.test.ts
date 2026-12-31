@@ -3,6 +3,7 @@ import { createI18n, typedT } from "@kuutti/i18n";
 import {
   AccountExport,
   AccountState,
+  caseNumberOf,
   IdentityStanding,
   Photo,
   VoiceAnswerResponse,
@@ -1147,6 +1148,7 @@ describe("the sanctions in erasure and export (#307, ADR-024 §8)", () => {
         endsAt: null,
         liftedAt: null,
         lookedAtAgain: false,
+        caseNumber: caseNumberOf(ban.id),
       },
       {
         kind: "suspend",
@@ -1158,6 +1160,7 @@ describe("the sanctions in erasure and export (#307, ADR-024 §8)", () => {
         endsAt: "2026-10-21T21:00:00.000Z",
         liftedAt: after(3).toISOString(),
         lookedAtAgain: true,
+        caseNumber: caseNumberOf(suspension.id),
       },
       {
         kind: "warn",
@@ -1168,6 +1171,7 @@ describe("the sanctions in erasure and export (#307, ADR-024 §8)", () => {
         endsAt: null,
         liftedAt: after(1).toISOString(),
         lookedAtAgain: false,
+        caseNumber: caseNumberOf(warning.id),
       },
     ]);
     expect(AccountExport.safeParse(document).success).toBe(true);

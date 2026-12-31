@@ -31,6 +31,7 @@ import {
   reviewRoutes,
   sessionStore,
 } from "./identity/index.ts";
+import { countPond } from "./jobs/pond-counter.ts";
 import { isComplete, matchingStatusOf } from "./jobs/pool.ts";
 import { fillQueue, fitsNow, relaxationOffers, relaxedCandidates } from "./jobs/queue-builder.ts";
 import { starPlace, starredPeople, starsShown } from "./jobs/stars.ts";
@@ -382,7 +383,12 @@ export function createApp(deps: Deps) {
   app.route("/", accountAdminRoutes(deps, moderators));
   app.route("/", auditAdminRoutes(deps, admins));
   app.route("/", staffAdminRoutes(deps, moderators));
-  app.route("/", pondAdminRoutes(deps, admins));
+  // The night's count reads across slices and lives with the jobs; of it the panel is handed the
+  // finished profiles alone, and never tonight's bands (ADR-013 §22).
+  app.route(
+    "/",
+    pondAdminRoutes(deps, admins, async () => (await countPond(deps.db)).finished),
+  );
   // Announcements to everybody (#573, ADR-068): an admin writes, another approves.
   app.route("/", announcementAdminRoutes(deps, admins, push));
   // Completeness reads across slices and lives with the jobs; the pond's route is handed it.

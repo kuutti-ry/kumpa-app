@@ -77,9 +77,9 @@ const STAFF_ROLES: { what: string; roles: string[]; keys: string[] }[] = [
     keys: ["GET /admin/feedback", "POST /admin/feedback/:id/handled"],
   },
   {
-    what: "the front page and a person's page to moderators and admins (#303, #306)",
+    what: "the front page, a person's page and a case number to moderators and admins (#303, #306, #929)",
     roles: MODERATORS,
-    keys: ["GET /admin/overview", "GET /admin/accounts/:id"],
+    keys: ["GET /admin/overview", "GET /admin/accounts/:id", "GET /admin/cases/:number"],
   },
   {
     what: "a ban, its lift and its review to the admin role (#307, ADR-024 §3)",
@@ -121,6 +121,11 @@ const STAFF_ROLES: { what: string; roles: string[]; keys: string[] }[] = [
     what: "the matching switch to the admin role (#500, #607, ADR-060 §2)",
     roles: ADMINS,
     keys: ["GET /admin/matching", "POST /admin/matching"],
+  },
+  {
+    what: "how many people there are and whom they seek to the admin role (#929, ADR-013 §22)",
+    roles: ADMINS,
+    keys: ["GET /admin/headcount"],
   },
   {
     what: "the announcements, written, listed, approved by a second admin and deleted as drafts, to the admin role (#573, ADR-068 §2)",

@@ -558,12 +558,11 @@ describe("SignInScreen", () => {
     // Another try: the bank opens, the refusal goes with it, and what the last link said is put away.
     await fireEvent.press(screen.getByRole("button", { name: "Sign in with your bank" }));
     await waitFor(() => expect(drawn()).toEqual(READY));
-    expect(router.setParams).toHaveBeenCalledWith({
-      code: undefined,
-      error: undefined,
-      until: undefined,
-      reason: undefined,
-    });
+    // By name: Jest takes a param left out for one that is undefined.
+    const [cleared] = jest.mocked(router.setParams).mock.lastCall ?? [];
+    expect(Object.entries(cleared ?? {})).toEqual(
+      ["code", "error", "until", "reason", "case"].map((name) => [name, undefined]),
+    );
     await view.rerender(underProviders(<SignInScreen />));
     expect(drawn()).toEqual(READY);
 
@@ -919,6 +918,92 @@ describe("SignInScreen", () => {
       await renderWithTheme(<SignInScreen error={error} reason="harassment" />);
       expect(await screen.findByRole("button", { name: button })).toBeTruthy();
       expect(drawn()).toEqual([...IDENTIFY, REFUSED, ...(fact ? [fact] : []), button]);
+    });
+
+    describe("the case number to quote (#929)", () => {
+      const NUMBER = "K-7F3A-91C2";
+      const QUOTE =
+        "If you think we got this wrong, write to hello@kumpa.fi and give your case number. Someone other than the person who decided will look at it again.";
+
+      it.each([
+        ["auth_banned", undefined, BANNED],
+        ["auth_suspended", "2026-10-21T21:00:00.000Z", SUSPENDED],
+      ])(
+        "is under %s after the statement, which asks for it, to select and copy, and spelled out to a screen reader",
+        async (error, until, fact) => {
+          await aLogin();
+          await renderWithTheme(
+            <SignInScreen error={error} until={until} reason="harassment" caseNumber={NUMBER} />,
+          );
+          const line = await screen.findByText(`Case number: ${NUMBER}`);
+          expect(drawn()).toEqual(
+            lines(fact, [...HARASSMENT.slice(0, -1), QUOTE, `Case number: ${NUMBER}`]),
+          );
+          expect(line.props.selectable).toBe(true);
+          expect(line.props.accessibilityLabel).toBe("Case number: K, 7 F 3 A, 9 1 C 2");
+        },
+      );
+
+      it.each([
+        ["fi-FI", `Tapausnumero: ${NUMBER}`, /ja kerro viestissä tapausnumerosi\./],
+        ["sv-FI", `Ärendenummer: ${NUMBER}`, /och uppge ditt ärendenummer om du/],
+      ])("is said on a %s phone in its language", async (languageTag, words, contest) => {
+        (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
+        try {
+          await aLogin();
+          await renderWithTheme(
+            <SignInScreen error="auth_banned" reason="scraping" caseNumber={NUMBER} />,
+          );
+          expect(await screen.findByText(words)).toBeTruthy();
+          expect(screen.getByText(contest)).toBeTruthy();
+        } finally {
+          (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+        }
+      });
+
+      it.each([
+        // A crafted link: only a number in its one shape is shown.
+        ["words", "Call 0700 123123"],
+        ["a number in small letters", "k-7f3a-91c2"],
+        ["one with more after it", `${NUMBER}\nCall 0700 123123`],
+        ["an empty one", ""],
+      ])("is left out where the link carries %s, and the statement stays", async (_, crafted) => {
+        await aLogin();
+        await renderWithTheme(
+          <SignInScreen error="auth_banned" reason="harassment" caseNumber={crafted} />,
+        );
+        expect(await screen.findByText("Why: Harassment.")).toBeTruthy();
+        expect(drawn()).toEqual(lines(BANNED, HARASSMENT));
+      });
+
+      it.each([
+        ["auth_banned", "nope", BANNED],
+        ["auth_banned", undefined, BANNED],
+        ["auth_under_18", "harassment", UNDER_18],
+      ])(
+        "is nothing by itself: %s with the reason %s says only its fact",
+        async (error, reason, fact) => {
+          await aLogin();
+          await renderWithTheme(<SignInScreen error={error} reason={reason} caseNumber={NUMBER} />);
+          expect(await screen.findByText(fact)).toBeTruthy();
+          expect(drawn()).toEqual(lines(fact));
+        },
+      );
+
+      it("follows a new link's number", async () => {
+        await aLogin();
+        const view = await renderWithTheme(
+          <SignInScreen error="auth_banned" reason="harassment" caseNumber={NUMBER} />,
+        );
+        expect(await screen.findByText(`Case number: ${NUMBER}`)).toBeTruthy();
+        await view.rerender(
+          underProviders(
+            <SignInScreen error="auth_banned" reason="harassment" caseNumber="K-0000-0000" />,
+          ),
+        );
+        expect(await screen.findByText("Case number: K-0000-0000")).toBeTruthy();
+        expect(screen.queryByText(`Case number: ${NUMBER}`)).toBeNull();
+      });
     });
 
     it("says no reason under a cooldown, which no sanction explains", async () => {

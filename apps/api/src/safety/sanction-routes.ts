@@ -186,13 +186,13 @@ export function sanctionAdminRoutes(
     return c.json({ items }, 200);
   });
 
-  // The log line, then the person's email after the commit (#715, ADR-073 §4).
+  // The log line, then the person's email after the commit (#715, ADR-073 §4). No line here names
+  // the sanction: its id begins with the case number its person quotes (#929), and the audit row has it.
   const applied = (staffIdentityId: string, item: Sanction) => {
     deps.logger.info(
       {
         staffIdentityId,
         accountId: item.accountId,
-        sanctionId: item.id,
         kind: item.kind,
         reason: item.reason,
       },
@@ -248,7 +248,6 @@ export function sanctionAdminRoutes(
         {
           staffIdentityId: staff.identityId,
           accountId: item.accountId,
-          sanctionId: id,
           kind: item.kind,
         },
         "sanction lifted",
@@ -272,7 +271,6 @@ export function sanctionAdminRoutes(
         {
           staffIdentityId: staff.identityId,
           accountId: item.accountId,
-          sanctionId: id,
           kind: item.kind,
           outcome: body.outcome,
         },

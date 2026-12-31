@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Queryable } from "@kuutti/db";
-import { ErrorResponse } from "@kuutti/schema";
+import { caseNumberOf, ErrorResponse } from "@kuutti/schema";
 import { generateHetu } from "@kuutti-ry/tunnistus-oidc/hetu";
 import type { QueryResultRow } from "pg";
 import { describe, expect } from "vitest";
@@ -167,15 +167,18 @@ function refusal(res: Response): {
   error: string | null;
   until: string | null;
   reason?: string;
+  case?: string;
 } {
   expect(res.status).toBe(302);
   const location = new URL(res.headers.get("location") ?? "");
   expect(location.protocol).toBe("fi.kumpa:");
   const reason = location.searchParams.get("reason");
+  const caseNumber = location.searchParams.get("case");
   return {
     error: location.searchParams.get("error"),
     until: location.searchParams.get("until"),
     ...(reason === null ? {} : { reason }),
+    ...(caseNumber === null ? {} : { case: caseNumber }),
   };
 }
 
@@ -527,7 +530,7 @@ describe("the callback's refusals and failures", () => {
     expect(rows.rows[0]).toMatchObject({ refused_attempts: 2, accounts: "0" });
   });
 
-  test("A refusal names the reason of the sanction behind the standing, never a lifted one's or another person's", async ({
+  test("A refusal names the reason and the case number of the sanction behind the standing, never a lifted one's or another person's", async ({
     ctx,
   }) => {
     const { app, logs } = await appWith(ctx, ADULT_HETU);
@@ -545,15 +548,15 @@ describe("the callback's refusals and failures", () => {
       );
       return { identityId, accountId: account.rows[0]?.id as string };
     };
-    const sanction = (
+    const sanction = async (
       who: { identityId: string; accountId: string },
       kind: "ban" | "suspend",
       reason: string,
       at: { created: string; ends?: string; lifted?: string },
-    ) =>
-      ctx.client.query(
+    ) => {
+      const { rows } = await ctx.client.query<{ id: string }>(
         `INSERT INTO sanction (identity_id, account_id, kind, reason, note, created_at, ends_at, lifted_at)
-         VALUES ($1, $2, $3, $4, 'a note', $5, $6, $7)`,
+         VALUES ($1, $2, $3, $4, 'a note', $5, $6, $7) RETURNING id`,
         [
           who.identityId,
           who.accountId,
@@ -564,9 +567,13 @@ describe("the callback's refusals and failures", () => {
           at.lifted ?? null,
         ],
       );
+      return caseNumberOf(rows[0]?.id as string);
+    };
     const a = await personOf(hetuHmac, "banned");
     const other = await personOf("kuutti 715 another person", "banned");
-    await sanction(a, "ban", "misrepresentation", { created: "2026-10-01T09:00:00Z" });
+    const banned = await sanction(a, "ban", "misrepresentation", {
+      created: "2026-10-01T09:00:00Z",
+    });
     await sanction(a, "ban", "under_age", {
       created: "2026-10-02T09:00:00Z",
       lifted: "2026-10-03T09:00:00Z",
@@ -576,19 +583,21 @@ describe("the callback's refusals and failures", () => {
       error: "auth_banned",
       until: null,
       reason: "misrepresentation",
+      case: banned,
     });
-    // The reason reaches the log line by its code, never the note.
+    // The reason reaches the log line by its code, never the note, nor the number, which names one person.
     expect(refusalLine(logs, "auth_banned")).toMatchObject({
       detail: { reason: "misrepresentation" },
     });
     expect(JSON.stringify(logs())).not.toContain("a note");
+    expect(JSON.stringify(logs())).not.toMatch(/caseNumber|K-[0-9A-F]{4}-/);
 
     // A suspension says the one that ends last, as the standing's end is read.
     await ctx.client.query(
       "UPDATE identity SET standing = 'suspended', suspension_ends_at = '2026-10-24T21:00:00Z' WHERE id = $1",
       [a.identityId],
     );
-    await sanction(a, "suspend", "scraping", {
+    const suspended = await sanction(a, "suspend", "scraping", {
       created: "2026-10-05T09:00:00Z",
       ends: "2026-10-24T21:00:00Z",
     });
@@ -600,7 +609,12 @@ describe("the callback's refusals and failures", () => {
       error: "auth_suspended",
       until: "2026-10-24T21:00:00.000Z",
       reason: "scraping",
+      case: suspended,
     });
+    expect(refusalLine(logs, "auth_suspended")).toMatchObject({
+      detail: { until: "2026-10-24T21:00:00.000Z", reason: "scraping" },
+    });
+    expect(JSON.stringify(logs())).not.toMatch(/caseNumber|K-[0-9A-F]{4}-/);
   });
 
   test("The adapter's refusal keeps its reason and anything else it throws is a provider error too", async ({

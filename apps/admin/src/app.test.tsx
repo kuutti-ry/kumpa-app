@@ -732,7 +732,9 @@ describe("App", () => {
     expect(document.title).toBe("Search · Kumpa admin");
     expect(calls.filter((call) => call.includes("/admin/accounts"))).toEqual([]);
 
-    fireEvent.change(screen.getByLabelText("Account id"), { target: { value: accountId } });
+    fireEvent.change(screen.getByLabelText("Account id or case number"), {
+      target: { value: accountId },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Open the page" }));
     const page = await screen.findByRole("heading", { level: 2, name: "Account 6f1c1c4e" });
     expect(window.location.pathname).toBe(`/accounts/${accountId}`);

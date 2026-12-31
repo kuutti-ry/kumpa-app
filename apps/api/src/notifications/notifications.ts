@@ -1,5 +1,6 @@
 import type { Queryable } from "@kuutti/db";
 import {
+  caseNumberOf,
   type ExportedNotifications,
   NOTICES_MAX,
   type Notice,
@@ -42,14 +43,19 @@ export async function setChoice(
 
 /**
  * One notice as the contract has it: a warning or a shadow ban with its
- * reason, a counted invitation with what it earned the person, an
+ * reason and case number, a counted invitation with what it earned the person, an
  * announcement with its words in the reader's language (ADR-068 §3).
  */
 function noticeOf(row: repo.NoticeRow, locale: string): Notice {
   const base = { id: row.id, at: row.at.toISOString(), readAt: row.readAt?.toISOString() ?? null };
   // A sanction's notice holds its sanction (notice_sanction_check), so its reason is there.
   if (row.kind === "warning" || row.kind === "shadow_ban") {
-    return { ...base, kind: row.kind, reason: row.reason as SanctionReason };
+    return {
+      ...base,
+      kind: row.kind,
+      reason: row.reason as SanctionReason,
+      caseNumber: caseNumberOf(row.sanctionId as string),
+    };
   }
   if (row.kind === "announcement") {
     // An announcement's notice holds it (notice_announcement_check), and goes with it.

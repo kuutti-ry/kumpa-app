@@ -9,12 +9,12 @@ Feature: Sanctions
     Given account "A" has two signed-in devices
     When an admin bans "A" for harassment
     Then both devices' next requests answer session_revoked
-    And "A"'s next bank login is refused with auth_banned and the reason harassment
+    And "A"'s next bank login is refused with auth_banned, the reason harassment and the ban's case number
 
   Scenario: A suspension refuses the login until its day and the night lifts it
     Given a moderator suspends "A" until 22.10.2026
     When "A" authenticates with their bank on 21.10.2026
-    Then the login is refused with auth_suspended until the start of 22.10.2026 in Finland, with its reason
+    Then the login is refused with auth_suspended until the start of 22.10.2026 in Finland, with its reason and case number
     When the night runs on 22.10.2026
     Then "A" is active again and the next bank login resumes the account
 
@@ -79,22 +79,28 @@ Feature: Sanctions
   Scenario: A warning shows the person a notice in the app until it is read, and none once lifted
     Given a moderator warned "A" for harassment
     When "A" opens the app
-    Then the home screen's notices hold one warning with its reason
+    Then the home screen's notices hold one warning with its reason and case number
     When "A" marks it read
     Then it is read for good, and a second warning lifted since shows no notice
 
   Scenario: A shadow ban shows the person a notice at once, and none once lifted
     Given a moderator shadow-banned "A" for harassment
     When "A" opens the app
-    Then the home screen's notices hold the shadow ban with its reason
+    Then the home screen's notices hold the shadow ban with its reason and case number
     When the shadow ban is lifted
     Then the notice is gone, and nothing is sent
+
+  Scenario: A case number leads staff to its sanction, and says nothing of a rule behind it
+    Given a moderator warned "A", and a rule's shadow ban of "B" was lifted
+    When a moderator looks up the number in A's notice
+    Then it leads to that warning and to A's account, and to nothing else
+    And B's export gives the lifted ban a number as it gives any sanction
 
   Scenario Outline: Each sanction is mailed once to its person's confirmed address
     Given "A" confirmed an address and read the terms in Finnish
     When a member of staff applies a <kind> to "A" for harassment
-    Then one mail goes to the address, in Finnish, with the <kind>'s subject, its reason and how to contest it
-    And no line of the mail or of the log names the note or the address
+    Then one mail goes to the address, in Finnish, with the <kind>'s subject, its reason, how to contest it and its case number
+    And no line of the mail or of the log names the note or the address, nor the log the number
 
     Examples:
       | kind       |

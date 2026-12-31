@@ -137,7 +137,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Redirect to fi.kumpa://auth?code=… on success, or to https://<this API's host>/auth/return?code=… where the platform's verified link is served, or to fi.kumpa://auth?error=<code> (auth_state_mismatch, auth_cancelled, auth_under_18, auth_banned, auth_suspended with &until=<date> when the suspension has an end, auth_cooldown with &until=<date>, auth_provider_error; auth_banned and auth_suspended with &reason=<the sanction's reason> when a sanction is behind them) so the app shows the refusal. */
+                /** @description Redirect to fi.kumpa://auth?code=… on success, or to https://<this API's host>/auth/return?code=… where the platform's verified link is served, or to fi.kumpa://auth?error=<code> (auth_state_mismatch, auth_cancelled, auth_under_18, auth_banned, auth_suspended with &until=<date> when the suspension has an end, auth_cooldown with &until=<date>, auth_provider_error; auth_banned and auth_suspended with &reason=<the sanction's reason> and &case=<its case number> when a sanction is behind them) so the app shows the refusal. */
                 302: {
                     headers: {
                         [name: string]: unknown;
@@ -6662,6 +6662,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/cases/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a case number leads to
+         * @description The sanction with this case number and its account's id; more than one only where two share a number. No audit row, as for the lists: opening the person's page writes it.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    number: components["schemas"]["CaseNumber"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The sanction. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseList"];
+                    };
+                };
+                /** @description Validation failed. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description unauthenticated, session_expired or session_revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description admin_forbidden: the role does not allow this. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description No case has this number. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/accounts/{id}": {
         parameters: {
             query?: never;
@@ -6945,6 +7022,63 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/headcount": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many people there are, and whom they seek
+         * @description The accounts and the finished profiles as they are now, and the night's count of how many finished profiles seek women, men and everyone, null until each of the three is at least k (ADR-013 §22). No split by gender, and nobody is named. Admins only.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The headcount. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminHeadcount"];
+                    };
+                };
+                /** @description unauthenticated, session_expired or session_revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description admin_forbidden: the role does not allow this. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8738,6 +8872,8 @@ export interface components {
             liftedAt: string | null;
             /** @description Whether a second member of staff reviewed it. */
             lookedAtAgain: boolean;
+            /** @description What to quote when contesting it. */
+            caseNumber: string;
         };
         /** @enum {string} */
         SanctionKind: "warn" | "shadow_ban" | "suspend" | "ban";
@@ -9662,7 +9798,9 @@ export interface components {
              */
             kind: "warning";
             reason: components["schemas"]["SanctionReason"];
+            caseNumber?: components["schemas"]["CaseNumber"];
         };
+        CaseNumber: string;
         ShadowBanNotice: {
             /** Format: uuid */
             id: string;
@@ -9676,6 +9814,7 @@ export interface components {
              */
             kind: "shadow_ban";
             reason: components["schemas"]["SanctionReason"];
+            caseNumber?: components["schemas"]["CaseNumber"];
         };
         InvitationCountedNotice: {
             /** Format: uuid */
@@ -10186,6 +10325,17 @@ export interface components {
             /** Format: uuid */
             sanctionId: string;
         };
+        CaseList: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                accountId: string;
+                kind: components["schemas"]["SanctionKind"];
+                /** Format: date-time */
+                createdAt: string;
+            }[];
+        };
         AdminAccount: {
             /** Format: uuid */
             id: string;
@@ -10300,6 +10450,18 @@ export interface components {
         } | null;
         StaffNickname: {
             nickname: string | null;
+        };
+        AdminHeadcount: {
+            accounts: number;
+            finished: number;
+            k: number;
+            seeks: {
+                women: number;
+                men: number;
+                everyone: number;
+                /** Format: date */
+                day: string;
+            } | null;
         };
         MatchingSwitchState: {
             open: boolean;

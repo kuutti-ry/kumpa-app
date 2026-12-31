@@ -1,5 +1,5 @@
 import type { Queryable } from "@kuutti/db";
-import { Sanction } from "@kuutti/schema";
+import { caseNumberOf, Sanction } from "@kuutti/schema";
 import { createApp } from "../app.ts";
 import { eraseAccount } from "../identity/index.ts";
 import { MailFailed, type MailMessage } from "../lib/mail.ts";
@@ -109,9 +109,9 @@ function paragraphsOf(sent: MailMessage[]): string[] {
 }
 
 const FI_CONTEST =
-  "Jos päätös on mielestäsi virheellinen, kirjoita osoitteeseen hello@kumpa.fi. Joku muu kuin päätöksen tehnyt moderaattori käsittelee asian uudelleen.";
+  "Jos päätös on mielestäsi virheellinen, kirjoita osoitteeseen hello@kumpa.fi ja kerro viestissä tapausnumerosi. Joku muu kuin päätöksen tehnyt moderaattori käsittelee asian uudelleen.";
 const EN_CONTEST =
-  "If you think we got this wrong, write to hello@kumpa.fi. Someone other than the person who decided will look at it again.";
+  "If you think we got this wrong, write to hello@kumpa.fi and give your case number. Someone other than the person who decided will look at it again.";
 const EN_WHY =
   "You’re receiving this message because you confirmed your e-mail address in Kumpa. We send decisions about your account regardless of your notification settings.";
 
@@ -152,7 +152,7 @@ describe("Each sanction is mailed once to its person's confirmed address", () =>
        VALUES ($1, 'moderation', false), ($1, 'announcement', false)`,
       [a.accountId],
     );
-    await applied(ctx, app, a, kind);
+    const number = caseNumberOf((await applied(ctx, app, a, kind)).id);
     await settled();
     expect(sent.map((m) => ({ to: m.to, subject: m.subject }))).toEqual([{ to: ADDRESS, subject }]);
     expect(paragraphsOf(sent)).toEqual([
@@ -161,6 +161,7 @@ describe("Each sanction is mailed once to its person's confirmed address", () =>
       "Käyttöehdot, kohta 4: et saa uhkailla, häiritä tai painostaa ketään etkä pyytää keneltäkään rahaa.",
       "Tämän päätti moderaattori.",
       FI_CONTEST,
+      `Tapausnumero: ${number}`,
       expect.stringContaining("vahvistit tämän osoitteen"),
       "Kuutti ry",
     ]);
@@ -170,6 +171,7 @@ describe("Each sanction is mailed once to its person's confirmed address", () =>
     const log = JSON.stringify(logs());
     expect(log).not.toContain("K7Q-3091");
     expect(log).not.toContain(ADDRESS);
+    expect(log).not.toContain(number);
     expect(logs().filter((line) => line.msg === "sanction mailed")).toEqual([
       expect.objectContaining({ accountId: a.accountId, kind }),
     ]);
@@ -260,6 +262,7 @@ describe("mailSanction", () => {
           "The terms of use, section 4: you must not threaten, harass or pressure anyone, or ask anyone for money.",
           "A moderator decided this.",
           EN_CONTEST,
+          `Case number: ${caseNumberOf(warning.id)}`,
           EN_WHY,
           "Kuutti ry",
         ].join("\n\n"),

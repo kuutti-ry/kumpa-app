@@ -131,3 +131,30 @@ Feature: The pond counter
     Given a pond whose bar is said
     When anybody asks for the counter
     Then the answer carries no band and no share
+
+  Scenario Outline: Admins hear whom people seek as counts, all three or none
+    Given a pond whose bands hold <men>, <everyone> and <women> finished profiles, and k is ten
+    When the figures are taken and an admin asks for the headcount
+    Then they hear <counts>
+
+    Examples:
+      | men | everyone | women | counts                             |
+      | 12  | 10       | 14    | 14 women, 12 men and 10 everyone   |
+      | 10  | 10       | 10    | 10 women, 10 men and 10 everyone   |
+      | 9   | 20       | 20    | none of the three                  |
+      | 20  | 9        | 20    | none of the three                  |
+      | 20  | 20       | 9     | none of the three                  |
+
+  Scenario: The headcount's accounts and finished profiles are of now, and whom they seek is the night's
+    Given an admin who hears whom people seek
+    When one more person who seeks men finishes a profile
+    Then the headcount has one account and one finished profile more, and says of whom they seek what it said
+
+  Scenario: Only an admin hears the headcount
+    When a moderator, a signed-in person and somebody without a session ask for the headcount
+    Then each is refused
+
+  Scenario: The headcount says nothing of gender and names nobody
+    When an admin asks for the headcount
+    Then the answer is the accounts, the finished profiles, k and whom they seek with its day, and nothing else
+    And no log line has a figure of it

@@ -241,7 +241,6 @@ describe("POST /admin/accounts/{id}/sanctions", () => {
       expect(line).toMatchObject({
         staffIdentityId: moderator.identityId,
         accountId: person.accountId,
-        sanctionId: item.id,
         kind,
         reason: body.reason,
       });
@@ -440,7 +439,6 @@ describe("POST /admin/accounts/{id}/bans", () => {
     expect(lineOf(api, "sanction applied")).toMatchObject({
       staffIdentityId: admin.identityId,
       accountId: person.accountId,
-      sanctionId: item.id,
       kind: "ban",
       reason: "harassment",
     });
@@ -839,7 +837,6 @@ describe("POST /admin/sanctions/{id}/lift", () => {
       expect(line).toMatchObject({
         staffIdentityId: second.identityId,
         accountId: person.accountId,
-        sanctionId: item.id,
         kind,
       });
       expect(line).not.toHaveProperty("note");
@@ -908,7 +905,6 @@ describe("POST /admin/bans/{id}/lift", () => {
     expect(lineOf(api, "sanction lifted")).toMatchObject({
       staffIdentityId: other.identityId,
       accountId: person.accountId,
-      sanctionId: banned.id,
       kind: "ban",
     });
   });
@@ -962,7 +958,6 @@ describe("POST /admin/sanctions/{id}/review", () => {
     expect(line).toMatchObject({
       staffIdentityId: second.identityId,
       accountId: person.accountId,
-      sanctionId: item.id,
       kind: "suspend",
       outcome: "keep",
     });
@@ -1084,7 +1079,6 @@ describe("POST /admin/bans/{id}/review", () => {
     expect(lineOf(api, "sanction reviewed")).toMatchObject({
       staffIdentityId: other.identityId,
       accountId: person.accountId,
-      sanctionId: first.id,
       kind: "ban",
       outcome: "keep",
     });
@@ -1346,5 +1340,7 @@ describe("staff's words in the log", () => {
     expect(text).not.toContain(NOTE_MARK);
     expect(text).not.toContain(REVIEW_MARK);
     expect(text).not.toContain("the same messages again");
+    // Its id begins with the case number its person quotes (#929, ADR-073 §3).
+    expect(text).not.toContain(item.id.slice(0, 8));
   });
 });

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { NotificationChoices } from "@kuutti/schema";
+import { caseNumberOf, NotificationChoices } from "@kuutti/schema";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { eraseAccount } from "../identity/index.ts";
@@ -172,7 +172,12 @@ describe("the notices", () => {
     const warning = await warn(ctx, a);
     const [notice, ...rest] = await noticesOf(ctx.app, a);
     expect(rest).toEqual([]);
-    expect(notice).toMatchObject({ kind: "warning", reason: "harassment", readAt: null });
+    expect(notice).toMatchObject({
+      kind: "warning",
+      reason: "harassment",
+      caseNumber: caseNumberOf(warning.id),
+      readAt: null,
+    });
     // Not B's to read or to mark.
     expect(await noticesOf(ctx.app, b)).toEqual([]);
     const theirs = await read(ctx.app, b, notice?.id as string);
@@ -214,6 +219,7 @@ describe("the notices", () => {
         at: expect.any(String),
         readAt: null,
         reason: "harassment",
+        caseNumber: caseNumberOf(id),
       },
     ]);
     expect(JSON.stringify(await noticesOf(app, a))).not.toContain("Kept writing");
@@ -296,7 +302,7 @@ describe("the notices of a counted invitation", () => {
     expect((await noticesOf(ctx.app, b))[0]).toMatchObject({ reward: { fish: 3 } });
   });
 
-  test("each kind answers with its own: a warning its reason, the friend's its reward", async ({
+  test("each kind answers with its own: a warning its reason and case number, the friend's its reward", async ({
     ctx,
   }) => {
     const { b } = await countedPair(ctx);
@@ -307,7 +313,7 @@ describe("the notices of a counted invitation", () => {
     const { notices } = (await answer.json()) as { notices: Array<Record<string, unknown>> };
     const fields = (kind: string) =>
       Object.keys(notices.find((notice) => notice.kind === kind) ?? {}).sort();
-    expect(fields("warning")).toEqual(["at", "id", "kind", "readAt", "reason"]);
+    expect(fields("warning")).toEqual(["at", "caseNumber", "id", "kind", "readAt", "reason"]);
     expect(fields("invitation_friend")).toEqual(["at", "id", "kind", "readAt", "reward"]);
   });
 

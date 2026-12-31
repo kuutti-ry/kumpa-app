@@ -1,6 +1,7 @@
 import { formatDateTime, type PlainMessageKey } from "@kuutti/i18n";
 import { useT } from "@kuutti/i18n/react";
 import {
+  caseNumberOf,
   SANCTION_NOTE_MAX,
   Sanction,
   type SanctionEntry,
@@ -8,7 +9,7 @@ import {
   SanctionReason,
   SUSPENSION_DAYS_MAX,
 } from "@kuutti/schema";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { Alert } from "../../components/ui/alert.tsx";
 import { Button } from "../../components/ui/button.tsx";
 import { Input } from "../../components/ui/input.tsx";
@@ -19,7 +20,7 @@ import { Textarea } from "../../components/ui/textarea.tsx";
 import { api } from "../../lib/api.ts";
 import { Dialog } from "../../lib/dialog.tsx";
 import { useStaffRole } from "../../lib/role.ts";
-import { short } from "../../lib/utils.ts";
+import { cn, short } from "../../lib/utils.ts";
 import { REASON } from "./report-words.ts";
 import { useStatusFocus } from "./status-focus.ts";
 import { type Refusals, useSend } from "./use-send.ts";
@@ -176,11 +177,14 @@ export function SanctionActions({
 export function Sanctions({
   accountId,
   items,
+  caseNumber,
   onChanged,
 }: {
   accountId: string;
   /** Null when the list could not be loaded: the actions stay. */
   items: SanctionEntry[] | null | undefined;
+  /** The case the page was opened at (#929): its sanction is framed and takes the focus. */
+  caseNumber: string | null;
   onChanged: () => Promise<void>;
 }) {
   const { t, locale } = useT();
@@ -197,6 +201,15 @@ export function Sanctions({
           role: role ?? t("admin.sanction.noRole"),
         })
       : t("admin.sanction.nobody");
+
+  // The sanction whose case number was typed at Search (#929). Each has one, an automatic rule's
+  // too, which nobody is told while it lasts (ADR-073 §2). Its row takes the focus as it is drawn,
+  // with no moment in between when it is on the screen and the focus is elsewhere.
+  const opened = useRef<HTMLLIElement>(null);
+  const found = !!items?.some((s) => caseNumberOf(s.id) === caseNumber);
+  useLayoutEffect(() => {
+    if (found) opened.current?.focus();
+  }, [found]);
 
   // A change is said in the status line, and the focus goes there: the button
   // that opened the step may be gone with the change (a lift, a second look).
@@ -235,12 +248,24 @@ export function Sanctions({
           {items.map((s) => {
             const line = `${ids}-${s.id}`;
             const mayAct = s.kind !== "ban" || admin;
+            const number = caseNumberOf(s.id);
+            const isOpened = number === caseNumber;
             return (
-              <li key={s.id} className="space-y-1 rounded-lg border px-3 py-2">
+              <li
+                key={s.id}
+                ref={isOpened ? opened : undefined}
+                tabIndex={isOpened ? -1 : undefined}
+                aria-current={isOpened || undefined}
+                className={cn(
+                  "space-y-1 rounded-lg border px-3 py-2",
+                  isOpened && "border-2 border-primary",
+                )}
+              >
                 <p id={line}>
                   <strong>{t(KIND_WORDS[s.kind])}</strong> · {t(REASON[s.reason])} ·{" "}
                   {when(s.createdAt)}
                   {s.endsAt && ` · ${t("admin.account.until", { time: when(s.endsAt) })}`}
+                  {` · ${number}`}
                 </p>
                 <p className="whitespace-pre-wrap wrap-anywhere">{s.note}</p>
                 <p className="text-muted-foreground">

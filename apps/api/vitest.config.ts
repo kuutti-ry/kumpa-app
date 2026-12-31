@@ -9,7 +9,11 @@ export default defineConfig({
     environment: "node",
     globalSetup: ["./src/test/global-setup.ts"],
     setupFiles: ["./src/test/setup.ts"],
-    testTimeout: 15_000,
+    // As packages/db has them: a test with a database of its own drops it at the end, and DROP
+    // DATABASE waits until Postgres has written out everything unsaved on the whole server. With
+    // the suites side by side that took over 15 s, and failed a test that had already passed.
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
     // `pnpm test:coverage`; CI's compose job runs it with every service up.
     coverage: {
       provider: "v8",

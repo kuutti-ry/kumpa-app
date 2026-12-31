@@ -1,6 +1,8 @@
 import type { Queryable } from "@kuutti/db";
 import {
   AuthExchangeResponse,
+  caseNumberOf,
+  Notices,
   OnboardingStatus,
   Sanction,
   type SanctionKind,
@@ -160,6 +162,7 @@ async function refusedBankLogin(app: App) {
     error: back.searchParams.get("error"),
     until: back.searchParams.get("until"),
     reason: back.searchParams.get("reason"),
+    case: back.searchParams.get("case"),
   };
 }
 
@@ -356,6 +359,41 @@ function probed(db: Queryable, before: RegExp, look: () => Promise<void>): Query
 const SANCTION_READ = /FROM sanction WHERE id = \$1/;
 
 describe("Sanctions", () => {
+  test("A case number leads staff to its sanction, and says nothing of a rule behind it", async ({
+    ctx,
+  }) => {
+    const { app, logs } = await appFor(ctx);
+    const a = await signedInAccount(ctx.client);
+    const b = await signedInAccount(ctx.client);
+    const moderator = await staffSession(ctx.client);
+    const warning = await created(await apply(app, moderator, a.accountId, WARN));
+    await created(await apply(app, moderator, a.accountId, SHADOW_BAN));
+    const rules = await applySanction(
+      ctx.client,
+      input(b.accountId, "shadow_ban", { rule: "first_messages" }),
+    );
+    expect((await liftOf(app, moderator, rules.id)).status).toBe(200);
+
+    const told = await app.request("/notices", { headers: a.headers });
+    const notice = Notices.parse(await told.json()).notices.find((n) => n.kind === "warning");
+    const number = notice?.kind === "warning" ? notice.caseNumber : undefined;
+    expect(number).toBe(caseNumberOf(warning.id));
+    const found = await app.request(`/admin/cases/${number}`, { headers: moderator.headers });
+    expect(found.status).toBe(200);
+    expect(await found.json()).toEqual({
+      items: [{ id: warning.id, accountId: a.accountId, kind: "warn", createdAt: T.toISOString() }],
+    });
+
+    // Whether the export should say that a rule applied it is open (ADR-033, Open 2): it doesn't.
+    expect((await exportOf(app, b.headers)).sanctions).toEqual([
+      expect.objectContaining({ kind: "shadow_ban", caseNumber: caseNumberOf(rules.id) }),
+    ]);
+    // The number names one person: no line of the log has it, nor the id it begins (#929).
+    const logged = JSON.stringify(logs());
+    expect(logged).not.toMatch(/K-[0-9A-F]{4}-[0-9A-F]{4}/);
+    for (const { id } of [warning, rules]) expect(logged).not.toContain(id.slice(0, 8));
+  });
+
   test("A ban ends every session and refuses the next bank login", async ({ ctx }) => {
     const { app } = await appFor(ctx);
     const phone = await bankPerson(ctx, app);
@@ -398,6 +436,7 @@ describe("Sanctions", () => {
       error: "auth_banned",
       until: null,
       reason: "harassment",
+      case: caseNumberOf(ban.id),
     });
   });
 
@@ -419,6 +458,7 @@ describe("Sanctions", () => {
       error: "auth_suspended",
       until: START_OF_22_10,
       reason: "harassment",
+      case: caseNumberOf(suspension.id),
     });
 
     // The night of 21.10 is a day early and changes nothing.
@@ -471,6 +511,7 @@ describe("Sanctions", () => {
       endsAt: null,
       liftedAt: null,
       lookedAtAgain: false,
+      caseNumber: caseNumberOf(shadow.id),
     };
     expect(document.sanctions).toEqual([listed]);
     expect(JSON.stringify(document)).not.toContain(TOKEN);
@@ -785,7 +826,6 @@ describe("Sanctions", () => {
     expect(logs().find((line) => line.msg === "sanction applied")).toMatchObject({
       staffIdentityId: m.identityId,
       accountId: a.accountId,
-      sanctionId: suspension.id,
       kind: "suspend",
       reason: "harassment",
     });
@@ -1632,7 +1672,7 @@ describe("the lists and the erasure's half", () => {
       input(b.accountId, "shadow_ban", { at: new Date("2026-10-17T09:00:00Z") }),
     );
     const at = (day: number) => new Date(`2026-10-${day}T09:00:00Z`);
-    await applySanction(ctx.client, input(a.accountId, "warn", { at: at(11) }));
+    const warning = await applySanction(ctx.client, input(a.accountId, "warn", { at: at(11) }));
     // A rule's is listed once lifted; while it lasts it is never told (ADR-033).
     const lifted = await applySanction(
       ctx.client,
@@ -1645,7 +1685,7 @@ describe("the lists and the erasure's half", () => {
       at: at(13),
     });
     // A moderator's is told at once (ADR-073 §2), so it is listed while open.
-    await applySanction(
+    const hidden = await applySanction(
       ctx.client,
       input(a.accountId, "shadow_ban", { at: at(14), actor: m.identityId }),
     );
@@ -1689,6 +1729,7 @@ describe("the lists and the erasure's half", () => {
         endsAt: START_OF_22_10,
         liftedAt: null,
         lookedAtAgain: true,
+        caseNumber: caseNumberOf(suspension.id),
       },
       {
         kind: "shadow_ban",
@@ -1697,6 +1738,7 @@ describe("the lists and the erasure's half", () => {
         endsAt: null,
         liftedAt: null,
         lookedAtAgain: false,
+        caseNumber: caseNumberOf(hidden.id),
       },
       {
         kind: "shadow_ban",
@@ -1705,6 +1747,7 @@ describe("the lists and the erasure's half", () => {
         endsAt: null,
         liftedAt: at(13).toISOString(),
         lookedAtAgain: false,
+        caseNumber: caseNumberOf(lifted.id),
       },
       {
         kind: "warn",
@@ -1713,6 +1756,7 @@ describe("the lists and the erasure's half", () => {
         endsAt: null,
         liftedAt: null,
         lookedAtAgain: false,
+        caseNumber: caseNumberOf(warning.id),
       },
     ]);
     expect(await listSanctionsOfAccount(ctx.client, a.accountId, 1)).toEqual(own.slice(0, 1));

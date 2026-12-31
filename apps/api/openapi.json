@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Kuutti API",
-    "version": "0.170.0",
+    "version": "0.171.0",
     "description": "Free, non-commercial dating app for Finland. Every account is verified through a Finnish bank. Source: AGPL-3.0 with App Store exception."
   },
   "components": {
@@ -2090,6 +2090,11 @@
           "lookedAtAgain": {
             "type": "boolean",
             "description": "Whether a second member of staff reviewed it."
+          },
+          "caseNumber": {
+            "type": "string",
+            "pattern": "^K-[0-9A-F]{4}-[0-9A-F]{4}$",
+            "description": "What to quote when contesting it."
           }
         },
         "required": [
@@ -2100,7 +2105,8 @@
           "appliedAt",
           "endsAt",
           "liftedAt",
-          "lookedAtAgain"
+          "lookedAtAgain",
+          "caseNumber"
         ]
       },
       "SanctionKind": {
@@ -5544,6 +5550,9 @@
           },
           "reason": {
             "$ref": "#/components/schemas/SanctionReason"
+          },
+          "caseNumber": {
+            "$ref": "#/components/schemas/CaseNumber"
           }
         },
         "required": [
@@ -5553,6 +5562,10 @@
           "kind",
           "reason"
         ]
+      },
+      "CaseNumber": {
+        "type": "string",
+        "pattern": "^K-[0-9A-F]{4}-[0-9A-F]{4}$"
       },
       "ShadowBanNotice": {
         "type": "object",
@@ -5578,6 +5591,9 @@
           },
           "reason": {
             "$ref": "#/components/schemas/SanctionReason"
+          },
+          "caseNumber": {
+            "$ref": "#/components/schemas/CaseNumber"
           }
         },
         "required": [
@@ -7575,6 +7591,45 @@
           }
         ]
       },
+      "CaseList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "accountId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "$ref": "#/components/schemas/SanctionKind"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "accountId",
+                "kind",
+                "createdAt"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 10
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
       "AdminAccount": {
         "type": "object",
         "properties": {
@@ -8047,6 +8102,59 @@
         },
         "required": [
           "nickname"
+        ],
+        "additionalProperties": false
+      },
+      "AdminHeadcount": {
+        "type": "object",
+        "properties": {
+          "accounts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "finished": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "k": {
+            "type": "integer",
+            "minimum": 10
+          },
+          "seeks": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "women": {
+                "type": "integer",
+                "minimum": 10
+              },
+              "men": {
+                "type": "integer",
+                "minimum": 10
+              },
+              "everyone": {
+                "type": "integer",
+                "minimum": 10
+              },
+              "day": {
+                "type": "string",
+                "format": "date"
+              }
+            },
+            "required": [
+              "women",
+              "men",
+              "everyone",
+              "day"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "accounts",
+          "finished",
+          "k",
+          "seeks"
         ],
         "additionalProperties": false
       },
@@ -8926,7 +9034,7 @@
         ],
         "responses": {
           "302": {
-            "description": "Redirect to fi.kumpa://auth?code=… on success, or to https://<this API's host>/auth/return?code=… where the platform's verified link is served, or to fi.kumpa://auth?error=<code> (auth_state_mismatch, auth_cancelled, auth_under_18, auth_banned, auth_suspended with &until=<date> when the suspension has an end, auth_cooldown with &until=<date>, auth_provider_error; auth_banned and auth_suspended with &reason=<the sanction's reason> when a sanction is behind them) so the app shows the refusal."
+            "description": "Redirect to fi.kumpa://auth?code=… on success, or to https://<this API's host>/auth/return?code=… where the platform's verified link is served, or to fi.kumpa://auth?error=<code> (auth_state_mismatch, auth_cancelled, auth_under_18, auth_banned, auth_suspended with &until=<date> when the suspension has an end, auth_cooldown with &until=<date>, auth_provider_error; auth_banned and auth_suspended with &reason=<the sanction's reason> and &case=<its case number> when a sanction is behind them) so the app shows the refusal."
           }
         }
       }
@@ -15065,6 +15173,79 @@
         }
       }
     },
+    "/admin/cases/{number}": {
+      "get": {
+        "summary": "What a case number leads to",
+        "description": "The sanction with this case number and its account's id; more than one only where two share a number. No audit row, as for the lists: opening the person's page writes it.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/CaseNumber"
+            },
+            "required": true,
+            "name": "number",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The sanction.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated, session_expired or session_revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "admin_forbidden: the role does not allow this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No case has this number.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/accounts/{id}": {
       "get": {
         "summary": "A person's page",
@@ -15377,6 +15558,49 @@
           },
           "404": {
             "description": "No member of staff has that account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/headcount": {
+      "get": {
+        "summary": "How many people there are, and whom they seek",
+        "description": "The accounts and the finished profiles as they are now, and the night's count of how many finished profiles seek women, men and everyone, null until each of the three is at least k (ADR-013 §22). No split by gender, and nobody is named. Admins only.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The headcount.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminHeadcount"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated, session_expired or session_revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "admin_forbidden: the role does not allow this.",
             "content": {
               "application/json": {
                 "schema": {

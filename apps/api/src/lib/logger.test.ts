@@ -74,6 +74,18 @@ describe("logger redaction", () => {
     expect(out).toContain("acc-1");
   });
 
+  it("never writes a sanction's case number, at the top of a line or one level down (#929)", async () => {
+    const { logger, lines } = await captureLogger();
+    logger.info(
+      { caseNumber: "K-7F3A-91C2", refusal: { caseNumber: "K-0B1D-44E8", reason: "harassment" } },
+      "probe",
+    );
+    const out = JSON.stringify(lines());
+    expect(out).not.toContain("K-7F3A-91C2");
+    expect(out).not.toContain("K-0B1D-44E8");
+    expect(out).toContain("harassment");
+  });
+
   it("keeps what a phone attests with out of a line, at the top and one level down (ADR-069)", async () => {
     const { logger, lines } = await captureLogger();
     logger.info(

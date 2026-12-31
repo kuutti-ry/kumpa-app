@@ -37,6 +37,8 @@ const REDACTED_KEYS = [
   "postalCode",
   "homePlace",
   "home_place",
+  // A sanction's case number, told to its person alone (#929, ADR-073 §3). A net too.
+  "caseNumber",
   // App Attest (ADR-069): what the phone sends and the key a session keeps. A
   // net: no line is written with any of them.
   "attestation",

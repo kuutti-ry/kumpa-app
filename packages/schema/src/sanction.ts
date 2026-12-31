@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ModeratorRole } from "./admin.ts";
+import { CaseNumber } from "./case-number.ts";
 
 // Sanctions (#307, ADR-024): what a moderator or an admin may do to a person,
 // why, and the record the panel reads. Mirrors of the database's enums
@@ -116,6 +117,22 @@ export const SanctionList = z
   .meta({ id: "SanctionList" });
 export type SanctionList = z.infer<typeof SanctionList>;
 
+export const CaseParams = z.object({ number: CaseNumber }).meta({ id: "CaseParams" });
+
+/**
+ * What a case number leads to (#929): one sanction, by its account, and each
+ * of them where two share a number.
+ */
+export const CaseList = z
+  .object({
+    items: z
+      .array(Sanction.pick({ id: true, accountId: true, kind: true, createdAt: true }))
+      .min(1)
+      .max(10),
+  })
+  .meta({ id: "CaseList" });
+export type CaseList = z.infer<typeof CaseList>;
+
 /**
  * A sanction in the person's own export (ADR-024 §8): kind, reason and dates,
  * in words in the request's language too; never who, never staff's note. An
@@ -135,6 +152,7 @@ export const ExportedSanction = z
     lookedAtAgain: z
       .boolean()
       .meta({ description: "Whether a second member of staff reviewed it." }),
+    caseNumber: CaseNumber.meta({ description: "What to quote when contesting it." }),
   })
   .meta({ id: "ExportedSanction" });
 export type ExportedSanction = z.infer<typeof ExportedSanction>;

@@ -77,7 +77,9 @@ export type NoticeRow = {
   kind: NoticeKind;
   at: Date;
   readAt: Date | null;
-  /** A sanction's, a warning's or a shadow ban's; null for any other kind. */
+  /** The sanction a warning or a shadow ban tells of; null for any other kind. */
+  sanctionId: string | null;
+  /** That sanction's. */
   reason: SanctionReason | null;
   /** The units a counted invitation earned the person; nought for a warning. */
   fish: number;
@@ -107,7 +109,7 @@ export async function listNotices(
   limit: number,
 ): Promise<NoticeRow[]> {
   const { rows } = await db.query<Row>(
-    `SELECT n.id, n.kind, n.created_at, n.read_at, s.reason, count(r.id)::int AS fish,
+    `SELECT n.id, n.kind, n.created_at, n.read_at, n.sanction_id, s.reason, count(r.id)::int AS fish,
             a.id AS announcement, a.title_en, a.body_en, a.title_fi, a.body_fi, a.title_sv, a.body_sv
        FROM notice n
        LEFT JOIN sanction s ON s.id = n.sanction_id
@@ -124,6 +126,7 @@ export async function listNotices(
     kind: r.kind as NoticeKind,
     at: r.created_at as Date,
     readAt: (r.read_at as Date | null) ?? null,
+    sanctionId: r.sanction_id as string | null,
     reason: (r.reason as SanctionReason | null) ?? null,
     fish: r.fish as number,
     texts: r.announcement === null ? null : textsOf(r),

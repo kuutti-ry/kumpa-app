@@ -17,7 +17,9 @@ import {
 import { isLate, useAge } from "../../lib/age.ts";
 import { api } from "../../lib/api.ts";
 import { RefreshButton } from "../../lib/refresh-button.tsx";
+import { useStaffRole } from "../../lib/role.ts";
 import { ScreenTitle } from "../../lib/screen-title.tsx";
+import { Headcount } from "./Headcount.tsx";
 import { Late } from "./late.tsx";
 import { NotifyMe } from "./NotifyMe.tsx";
 import { useLatestLook } from "./queue-watch.tsx";
@@ -27,9 +29,9 @@ import { QUEUES } from "./queues.ts";
 // oldest has, measured by the API's clock, with the response time the
 // association promises (#299), or for the automatic shadow bans the review
 // time of their own (#105): past it the line says "Late" in words and weight,
-// never by colour alone. Counts of queues only; nothing about a person. It
-// follows the panel's own looks while it is open (#929), without a word.
-// English only (TD-17).
+// never by colour alone. Counts only; nothing about a person. It follows the
+// panel's own looks while it is open (#929), without a word. An admin also
+// reads how many people there are (Headcount.tsx). English only (TD-17).
 
 /** "Löysin hänet"'s reasons, the first the association's measure of success (#83). */
 const FOUND_REASONS: ReadonlyArray<{ reason: FoundReason; label: PlainMessageKey }> = [
@@ -48,6 +50,7 @@ export function Overview() {
   const { t } = useT();
   const [state, setState] = useState<State>({ kind: "loading" });
   const ageOf = useAge();
+  const admin = useStaffRole() === "admin";
   const latest = useRef(0);
 
   const load = useCallback(async () => {
@@ -127,6 +130,7 @@ export function Overview() {
               );
             })}
           </ul>
+          {admin && <Headcount />}
           {/* The association's measure (#83, ADR-040): counts by reason, nobody's name. */}
           <Card>
             <CardHeader>
