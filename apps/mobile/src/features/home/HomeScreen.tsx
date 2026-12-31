@@ -120,7 +120,7 @@ export function HomeScreen() {
             <ChatsButton />
             {/* How many people are on Kuutti (#54): last, under the things to do (#581). */}
             <PondCard />
-            {/* The phone's star dialog, once, back from the first match opened (#886). */}
+            {/* The phone's star dialog, back from a match opened, twice at most (#886). */}
             <StoreRating waiting={notices || offer} />
           </View>
         )}

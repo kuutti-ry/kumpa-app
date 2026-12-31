@@ -79,8 +79,8 @@ const closed = { "/gate": () => json({ state: "closed" }) };
 const PAUSE = 3_000;
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
 /** The pause at a return to home, on a clock of the test's own. */
-async function returnHome({ opened = false } = {}) {
-  jest.useFakeTimers();
+async function returnHome({ opened = false, now = new Date() } = {}) {
+  jest.useFakeTimers({ now });
   try {
     await act(() => {
       blur();
@@ -125,6 +125,26 @@ it("asks back on home once the match's conversation was on the screen", async ()
   expect(mockRequest).not.toHaveBeenCalled();
   await returnHome();
   expect(mockRequest).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ["made since the first request", "2026-08-02T10:00:00.000Z", 1],
+  ["from before it", "2026-07-30T10:00:00.000Z", 0],
+])("asks a phone asked long ago again for a match %s alone", async (_, matchedAt, times) => {
+  store.set("kuutti.preference.ratingAsked", "2026-08-01T10:00:00.000Z");
+  api({
+    ...closed,
+    [`/conversations/${MATCH}`]: () => json({ ...conversation, matchedAt }),
+    [`/conversations/${MATCH}/messages`]: () => json({ messages: [] }),
+  });
+  const chat = await renderWithTheme(<ConversationScreen id={MATCH} />);
+  await screen.findByRole("button", { name: "Send" });
+  await settle();
+  await chat.unmount();
+  await renderWithTheme(<HomeScreen />);
+  await screen.findByText("Your profile is finished. Matching has not opened yet.");
+  await returnHome({ now: new Date("2026-12-31T10:00:00.000Z") });
+  expect(mockRequest).toHaveBeenCalledTimes(times);
 });
 
 it.each([

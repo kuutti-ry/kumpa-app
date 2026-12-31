@@ -200,6 +200,8 @@ export const ConversationDetail = ConversationSummary.extend({
     .object({ mine: LikedVoice.nullable(), theirs: LikedVoice.nullable() })
     .strict()
     .optional(),
+  /** When the two matched: what tells the app a later match from one it had (#886). Absent on an older API. */
+  matchedAt: z.iso.datetime().optional(),
 }).meta({ id: "ConversationDetail" });
 export type ConversationDetail = z.infer<typeof ConversationDetail>;
 

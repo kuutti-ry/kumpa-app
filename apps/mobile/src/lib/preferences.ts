@@ -14,7 +14,7 @@ import { Platform } from "react-native";
  * far the person has gone through it (#891), those of the voice answer the
  * same way (ADR-086),
  * whether the home screen's offer of notifications was answered here (#102,
- * ADR-055 §9), whether the phone's star dialog was asked for here (#886),
+ * ADR-055 §9), when the phone's star dialog was asked for here (#886),
  * which of Settings' rows were left open (#511),
  * a friend's invitation code that came by a link or with the install, until
  * it is used, and whether Play was asked what the install came with (#184,
