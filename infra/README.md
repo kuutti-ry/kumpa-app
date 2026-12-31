@@ -630,10 +630,16 @@ Done when that run's checks are green: the headers, a deep path, `licenses.txt` 
 
 Production's app takes its JavaScript updates from `updates.kumpa.fi`, signed: `modules/updates`, composed by production alone, is a private bucket, a CloudFront distribution with a function that finds the update for a phone's build, the certificate, the alias and one alarm. The deploy signs and uploads (`deploy.yml`, the jobs `export` and `update`), and `updates-rollback.yml` brings an earlier one back. Until the root certificate is in the repository none of it is used, and production's updates go through Expo as before.
 
-**Switching it on,** once, by the maintainer, in this order:
+**Switching it on,** once, in this order. The keys, the approvals and the phones are the maintainer's; an agent can do the rest on the maintainer's word.
 
-1. **The apply.** The next `v*` tag's `infra-prod.yml` creates the module's resources. Expect the plan to add and to change nothing.
-2. **GitHub's variables,** the first two from its outputs (`pnpm aws:login` first). The export takes what goes into the app from this environment and nothing from Expo's account (ADR-088 §4), so the last two repeat what EAS's `production` has as `EXPO_PUBLIC_REVIEW_API_URL` and `EXPO_PUBLIC_SENTRY_DSN`. Neither is a secret: both are in every installed app.
+1. **The apply.** A `v*` tag's `infra-prod.yml` creates the module's resources; between releases a rehearsal tag does (`v<main's version>-rehearsal.<n>`, ADR-049 §2). Expect 18 to add and nothing to change. The same tag starts a deploy and production builds: cancel the `EAS build` run, since those builds would be made without the root. Then the address answers a native build that has no update yet with 403, and a request that names none with 400:
+
+   ```sh
+   curl -sS -o /dev/null -w '%{http_code}\n' https://updates.kumpa.fi/manifest -H 'expo-platform: ios' -H "expo-runtime-version: $(printf '%040d' 0)"
+   curl -sS -o /dev/null -w '%{http_code}\n' https://updates.kumpa.fi/manifest
+   ```
+
+2. **GitHub's variables,** the first two from its outputs (`pnpm aws:login` first). The export takes what goes into the app from this environment and nothing from Expo's account (ADR-088 §4), so the last two copy what EAS's `production` has. Neither is a secret: both are in every installed app.
 
    ```sh
    cd infra/envs/prod
@@ -641,12 +647,12 @@ Production's app takes its JavaScript updates from `updates.kumpa.fi`, signed: `
    gh variable set UPDATES_URL --env prod --body "$(tofu output -raw updates_url)"
    gh variable set UPDATES_BUCKET --env prod --body "$(tofu output -raw updates_bucket)"
    cd ../../../apps/mobile
-   pnpm exec eas env:list --environment production
-   gh variable set REVIEW_API_URL --env prod --body "<EXPO_PUBLIC_REVIEW_API_URL>"
-   gh variable set APP_SENTRY_DSN --env prod --body "<EXPO_PUBLIC_SENTRY_DSN>"
+   gh variable set REVIEW_API_URL --env prod --body "$(pnpm exec eas env:exec --non-interactive production 'printenv EXPO_PUBLIC_REVIEW_API_URL' | tail -1)"
+   gh variable set APP_SENTRY_DSN --env prod --body "$(pnpm exec eas env:exec --non-interactive production 'printenv EXPO_PUBLIC_SENTRY_DSN' | tail -1)"
+   gh variable list --env prod   # all four, and API_URL, none of them empty
    ```
 
-   `API_URL` is there already. From the switch on, a change to one of the three in EAS's `production` is made here too, or the next update takes it back.
+   From the switch on, a change to one of the three addresses in EAS's `production` is made here too, or the next update takes it back.
 
 3. **The keys,** with the offline medium mounted. The root is made once and for good; make its second copy before anything uses it (`docs/runbooks/custody.md`):
 
@@ -655,16 +661,24 @@ Production's app takes its JavaScript updates from `updates.kumpa.fi`, signed: `
    infra/scripts/updates-keys.sh signer /Volumes/<offline-medium> --put
    ```
 
-4. **The switch.** Copy the root's certificate, which is public, into the repository as `apps/mobile/updates-root.crt` and merge it in a pull request. Then give EAS the address. A production build refuses to be made with one of the two and not the other, and from that commit on a production deploy publishes to the bucket and no longer to Expo.
+4. **The switch.** Copy the root's certificate, which is public, into the repository as `apps/mobile/updates-root.crt` and merge it in a pull request, with the two rows of `docs/runbooks/custody.md` that say "not made yet". `packages/signed-updates/test/root.test.ts` reads the file there. Then give EAS the address. A production build refuses to be made with one of the two and not the other, and from that commit on a production deploy publishes to the bucket and no longer to Expo.
 
    ```sh
    cd apps/mobile
    pnpm exec eas env:create --environment production --name UPDATES_URL --value https://updates.kumpa.fi/manifest --visibility plaintext
    ```
 
-5. **New production builds** for both stores, and a deploy of the same commit. The builds before them never hear of the bucket.
+5. **A production deploy, and then the builds,** for both stores and from the same commit. The deploy goes first because its `update` job shows that the signer in `prod` belongs to this root, and a root that is in the stores can't be taken back. A tag starts both, and both wait for `prod`: approve the deploy, and the `EAS build` run once `update` is green.
 
-Done when the deploy's `update` job is green, its last two steps having asked for the update as a phone does and read the signer's date, and a phone with the new build shows the update.
+6. **A phone of each kind,** with the new build from TestFlight and from Play's closed test:
+   - deploy a later commit, open the app twice, and Settings shows that commit's version;
+   - a push arrives;
+   - the reviewers' lock takes it to the test environment and back (`docs/runbooks/store-review.md`, The production build);
+   - roll that update back once, timed (`docs/runbooks/incident.md`, The update path, which has a line for the times).
+
+7. **What the old way leaves.**
+   - The builds without the root still listen to Expo's channel `production`, unsigned (ADR-088 §8). Expire them in TestFlight; in Play's closed test the new build takes their place.
+   - The privacy notice names Expo for app updates, in sections 4 and 5. From then on Expo only delivers notifications. The wording and the version are the maintainer's, on the website, and `docs/vendors/expo.md` says the same.
 
 Cost: the bucket keeps every update, about 7 MB each for the two bundles, with the pictures and typefaces stored once, and the distribution sends the changed files alone. With 5,000 people it stays inside CloudFront's free tier; the alarm is 0.10 USD a month.
 

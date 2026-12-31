@@ -4,7 +4,7 @@ name: Roll the app's update back
 # bucket's own signed copy of it is checked, signed again as a new update and
 # published, and phones take it at their next start. For a bad update, or for a
 # good one that has to go out once more. Nothing is built and the API stays
-# where it is (docs/runbooks/incident.md, A bad app update).
+# where it is (docs/runbooks/incident.md, The update path).
 #
 # It reaches the installed builds that the earlier update was made for, by
 # runtime version, and no others: the run names them.
