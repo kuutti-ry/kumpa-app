@@ -42,7 +42,6 @@ export {
   type Locale,
   PSEUDO_LOCALE,
   parseAcceptLanguage,
-  RELEASED_LOCALES,
   type RealLocale,
   realLocale,
   resolveLocale,

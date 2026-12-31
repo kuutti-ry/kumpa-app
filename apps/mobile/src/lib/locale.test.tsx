@@ -162,7 +162,7 @@ describe("the languages offered", () => {
       jest.isolateModules(() => {
         const release = require("./locale") as typeof import("./locale");
         expect(release.OFFERED_LOCALES).not.toContain("en-XA");
-        expect(release.OFFERED_LOCALES).toEqual(release.SERVED_LOCALES);
+        expect(release.OFFERED_LOCALES).toEqual(["en", "fi", "sv", "fi-x-stadi"]);
       });
     } finally {
       globals.__DEV__ = dev;

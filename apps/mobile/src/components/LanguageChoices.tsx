@@ -1,4 +1,4 @@
-import { LOCALE_NAMES, RELEASED_LOCALES, realLocale } from "@kuutti/i18n";
+import { DEFAULT_LOCALE, LOCALE_NAMES, LOCALES, PSEUDO_LOCALE } from "@kuutti/i18n";
 import { View } from "react-native";
 import { Choice } from "@/components/Choice";
 import {
@@ -9,13 +9,15 @@ import {
   useT,
 } from "@/lib/locale";
 
-/** Offer the three app languages up front. Settings also has the phone default and preview options. */
+/** Every language up front, Stadi too (#960). Settings also has the phone default, and en-XA in dev builds. */
 export function LanguageChoices({ intro = false }: { intro?: boolean }) {
   const { t, locale } = useT();
   const { preference, setPreference } = useLocaleSettings();
-  const selected = intro ? realLocale(locale) : preference;
+  // The first screen has no row for en-XA, which is English made longer.
+  const spoken = locale === PSEUDO_LOCALE ? DEFAULT_LOCALE : locale;
+  const selected = intro ? spoken : preference;
   const languages: ReadonlyArray<{ value: LocalePreference; label: string; flag?: string }> = intro
-    ? RELEASED_LOCALES.map((value) => ({ value, label: LOCALE_NAMES[value] }))
+    ? LOCALES.map((value) => ({ value, label: LOCALE_NAMES[value] }))
     : [
         { value: "system", label: t("settings.language.system") },
         ...OFFERED_LOCALES.map((value) => ({

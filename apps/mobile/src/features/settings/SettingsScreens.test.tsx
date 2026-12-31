@@ -167,6 +167,13 @@ describe("the language's choices", () => {
     expect(screen.getByRole("radio", { name: "✓ Stadi" })).toBeTruthy();
   });
 
+  it("ticks English on the first screen for the test language, which has no row there", async () => {
+    store.set("kuutti.preference.locale", "en-XA");
+    await renderWithTheme(<LanguageChoices intro />);
+    expect(await screen.findByRole("radio", { name: /English/, checked: true })).toBeTruthy();
+    expect(screen.getAllByRole("radio")).toHaveLength(4);
+  });
+
   it("shows a flag in front of each language, but not in its accessible name", async () => {
     await renderWithTheme(<LanguageChoices />);
     const swedish = screen.getByRole("radio", { name: "Svenska" });

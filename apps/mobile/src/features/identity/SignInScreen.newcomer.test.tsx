@@ -484,8 +484,9 @@ describe("SignInScreen: the first screen while the phone's native calls wait", (
     const release = holdTheQueue();
     await renderWithTheme(<SignInScreen />);
     expect(screen.getByRole("heading", { name: "A more confident start to dating" })).toBeTruthy();
-    expect(screen.getAllByRole("radio")).toHaveLength(3);
-    for (const language of ["English", "Suomi", "Svenska"]) expect(row(language)).toBeTruthy();
+    expect(screen.getAllByRole("radio")).toHaveLength(4);
+    for (const language of ["English", "Suomi", "Svenska", "Stadi"])
+      expect(row(language)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Get started" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "I already have an account" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Start over" })).toBeNull();
@@ -583,6 +584,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       "English",
       "Suomi",
       "Svenska",
+      "Stadi",
       "Everyone on Kumpa has verified their identity.",
       "Verify your identity with a Finnish bank ID.",
       "Free dating for adults in Finland. Run by a registered association.",
@@ -595,10 +597,11 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     expect(fetchMock).not.toHaveBeenCalled();
     expect(FakeXhr.sent).toEqual([]);
     expect(store.has(HELD)).toBe(false);
-    expect(screen.getAllByRole("radio")).toHaveLength(3);
+    expect(screen.getAllByRole("radio")).toHaveLength(4);
     expect(checked("English")).toBe(true);
     expect(checked("Suomi")).toBe(false);
     expect(checked("Svenska")).toBe(false);
+    expect(checked("Stadi")).toBe(false);
     expect(screen.getByRole("button", { name: "For app reviewers" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Get started" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "I already have an account" })).toBeTruthy();
