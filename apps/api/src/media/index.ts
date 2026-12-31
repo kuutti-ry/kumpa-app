@@ -5,6 +5,7 @@
 
 export { photoAdminRoutes } from "./admin-routes.ts";
 export { dayWindow, localYearMonth, secondsUntil } from "./budget.ts";
+export { PHOTO_CHECK_ROUTE, photoCheckRoutes } from "./check-routes.ts";
 export {
   deleteOrphanedObjects,
   EXPORT_MESSAGE_PHOTOS_MAX,

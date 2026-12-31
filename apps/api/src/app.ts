@@ -65,7 +65,9 @@ import {
 import {
   createVoiceChecks,
   type MediaDeps,
+  PHOTO_CHECK_ROUTE,
   photoAdminRoutes,
+  photoCheckRoutes,
   photoRoutes,
   queueAllSpeech,
   UPLOAD_ROUTE,
@@ -187,6 +189,11 @@ export const PUBLIC_ROUTES = new Set([
   // The reviewers' password (#560, ADR-081): a yes or a no, under its own
   // window per address; it signs nobody in.
   "POST /review/unlock",
+  // A newcomer's photo checked before the bank (#959, ADR-090): nobody is known
+  // yet, nothing is kept, and the counts are the route's own; the GET says
+  // whether it is on.
+  "GET /photo-check",
+  "POST /photo-check",
   // The chat's socket (#349): its first frame carries the session's token, checked
   // by the guard's own code (authenticate), so the token never sits in a URL.
   "GET /ws",
@@ -209,17 +216,20 @@ export function createApp(deps: Deps) {
     c.header("X-Robots-Tag", "noindex, nofollow");
   });
   app.use("*", corsAllowlist(deps.config.corsAllowedOrigins));
-  // The two photo uploads are the bodies allowed past the app-wide cap: a
-  // profile photo and a photo sent in a conversation (#350). Each has its own
-  // 10 MB limit on its route, behind the session guard (media/routes.ts,
-  // chat/routes.ts).
+  // The photos are the bodies allowed past the app-wide cap: a profile photo
+  // and a photo sent in a conversation (#350), each with its own 10 MB limit
+  // on its route, behind the session guard (media/routes.ts, chat/routes.ts),
+  // and one checked before the bank (#959), which has no guard and 4 MB,
+  // behind limits of its own (media/check-routes.ts).
   const limitBody = bodyLimit({
     maxSize: deps.config.BODY_LIMIT_BYTES,
     onError: (c) => c.json(localisedEnvelope(c, "payload_too_large"), 413),
   });
   app.use("*", (c, next) =>
     c.req.method === UPLOAD_ROUTE.method &&
-    (c.req.path === UPLOAD_ROUTE.path || PHOTO_MESSAGE_PATH.test(c.req.path))
+    (c.req.path === UPLOAD_ROUTE.path ||
+      c.req.path === PHOTO_CHECK_ROUTE.path ||
+      PHOTO_MESSAGE_PATH.test(c.req.path))
       ? next()
       : limitBody(c, next),
   );
@@ -290,6 +300,7 @@ export function createApp(deps: Deps) {
     "/",
     photoRoutes(deps, guard, (accountId) => checkPhotoFetches(ruleDeps, accountId)),
   );
+  app.route("/", photoCheckRoutes(deps));
   app.route("/", photoAdminRoutes(deps, moderators));
   // The voice answer (ADR-086): its check runs after the upload's answer.
   const voiceChecks =

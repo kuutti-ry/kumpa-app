@@ -31,7 +31,9 @@ import { forgetRecordings, type RecordedAnswer, recordingToday } from "@/feature
  * of it the card leaves out, the photos with their captions, the questions,
  * the one answered aloud (ADR-086) and the words about oneself. It all stays on this phone until the bank login
  * saves it, and nothing of it leaves the phone before: no route, no log line,
- * no Sentry report. The answers are kept as the lock is, in this phone's
+ * no Sentry report. The one exception is a photo's check where the API has it
+ * on (#959, ADR-090): the picture alone is looked at there and kept by nobody
+ * (`media/before-bank.ts`). The answers are kept as the lock is, in this phone's
  * keychain or keystore only, readable while it is unlocked, never on another
  * phone, since whom one seeks, a religion and the parties are sensitive answers
  * (the maintainer, 18/11/2026). Neither phone's backup takes the entry: an

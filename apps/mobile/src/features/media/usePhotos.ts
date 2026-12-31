@@ -11,6 +11,7 @@ import {
   setPhotoCaption,
   uploadPhoto,
 } from "./client";
+import { useCropper } from "./crop";
 import { placed } from "./drag";
 import { dropPhotoCopy, pickPhotos, prepareChecked } from "./pick";
 
@@ -49,11 +50,12 @@ export type PhotosState = {
 /**
  * The person's photos and everything they can do to them (#48). Adding photos
  * is a chain on the phone before anything is sent: pick as many as there is
- * room for (#681), then for each in the order picked the on-device check, the
- * pre-resize and the upload; a refusal by the check skips that one with no
- * request made, and is said once at the end. The photos are one person's: once
- * the session they were added in is over, the rest are not sent (#882). Order
- * changes are optimistic and reloaded from the API when refused.
+ * room for (#681), the cropper over a photo picked alone (#959), then for each
+ * in the order picked the on-device check, the pre-resize and the upload; a
+ * refusal by the check skips that one with no request made, and is said once at
+ * the end. The photos are one person's: once the session they were added in is
+ * over, the rest are not sent (#882). Order changes are optimistic and reloaded
+ * from the API when refused.
  */
 export function usePhotos() {
   const [state, setState] = useState<PhotosState>({
@@ -132,7 +134,8 @@ export function usePhotos() {
   );
 
   const list = state.list;
-  const add = useCallback(async () => {
+  const { can: canCrop, crop } = useCropper();
+  const add = async () => {
     const owner = sessionGeneration();
     const requireOwner = sessionCheck();
     update({ busy: { kind: "picking" }, notice: null });
@@ -147,9 +150,20 @@ export function usePhotos() {
         return update({ busy: IDLE, notice: { kind: "permission" } });
       }
       copies = picked.assets.map(({ uri }) => uri);
-      const count = picked.assets.length;
+      let assets = picked.assets;
+      const [alone] = assets;
+      if (canCrop && alone && assets.length === 1) {
+        const result = await crop(alone);
+        if (result.kind === "cancelled") return update({ busy: IDLE });
+        // A picture the cropper could not open goes as it was picked.
+        if (result.kind === "cropped") {
+          assets = [result.asset];
+          copies.push(result.asset.uri);
+        }
+      }
+      const count = assets.length;
       let refused = 0;
-      for (const [at, asset] of picked.assets.entries()) {
+      for (const [at, asset] of assets.entries()) {
         const uploading = (percent: number): PhotosBusy =>
           count > 1
             ? { kind: "uploading", percent, index: at + 1, count }
@@ -191,7 +205,7 @@ export function usePhotos() {
       for (const uri of copies) dropPhotoCopy(uri);
     }
     if (sent > 0 && isCurrentSession(owner)) await refresh();
-  }, [list, update, refresh, settle, fail]);
+  };
 
   const remove = useCallback(
     async (id: string) => {

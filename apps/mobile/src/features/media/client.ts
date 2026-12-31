@@ -147,17 +147,20 @@ async function formFor(
 
 type Sent = { status: number; body: string };
 
+const UPLOAD_TIMEOUT_MS = 120_000;
+
 function send(
   { method, path, what }: Upload,
-  token: string,
+  header: readonly [name: string, value: string],
   form: FormData,
   onProgress?: (fraction: number) => void,
+  timeout = UPLOAD_TIMEOUT_MS,
 ): Promise<Sent> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open(method, `${apiBaseUrl()}${path}`);
-    xhr.timeout = 120_000;
-    xhr.setRequestHeader("authorization", `Bearer ${token}`);
+    xhr.timeout = timeout;
+    xhr.setRequestHeader(...header);
     xhr.setRequestHeader("accept", "application/json");
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && event.total > 0) onProgress?.(event.loaded / event.total);
@@ -171,6 +174,16 @@ function send(
 
 /** What an upload answered: its status, and its body as JSON, or null when it was empty or not JSON. */
 export type UploadAnswer = { status: number; body: unknown };
+
+function answerOf({ status, body }: Sent): UploadAnswer {
+  try {
+    return { status, body: body ? JSON.parse(body) : null };
+  } catch {
+    return { status, body: null };
+  }
+}
+
+const bearer = (token: string) => ["authorization", `Bearer ${token}`] as const;
 
 /**
  * Sends a file to one of the API's upload routes with this device's session
@@ -191,7 +204,7 @@ export async function upload(
   requireOwner();
   const form = await formFor(to.file, fields);
   requireOwner();
-  let sent = await send(to, session.accessToken, form, onProgress);
+  let sent = await send(to, bearer(session.accessToken), form, onProgress);
   if (sent.status === 401) {
     requireOwner();
     const next = await refreshSession();
@@ -199,15 +212,31 @@ export async function upload(
     requireOwner();
     const retryForm = await formFor(to.file, fields);
     requireOwner();
-    sent = await send(to, next.accessToken, retryForm, onProgress);
+    sent = await send(to, bearer(next.accessToken), retryForm, onProgress);
   }
-  let body: unknown = null;
-  try {
-    body = sent.body ? JSON.parse(sent.body) : null;
-  } catch {
-    body = null;
-  }
-  return { status: sent.status, body };
+  return answerOf(sent);
+}
+
+const pictureFile = (photo: PickedPhoto): Upload["file"] => ({
+  field: "photo",
+  name: "photo.jpg",
+  uri: photo.uri,
+  type: photo.mimeType,
+});
+
+/**
+ * Sends a picture where nobody is signed in yet (ADR-090): no session, the one
+ * header the route counts by, and the caller's own patience.
+ */
+export async function sendPictureUnsigned(
+  path: string,
+  photo: PickedPhoto,
+  header: readonly [name: string, value: string],
+  timeout: number,
+): Promise<UploadAnswer> {
+  const file = pictureFile(photo);
+  const to: Upload = { method: "POST", path, file, what: "photo check" };
+  return answerOf(await send(to, header, await formFor(file, {}), undefined, timeout));
 }
 
 /**
@@ -221,8 +250,8 @@ export function uploadPicture(
   fields: Readonly<Record<string, string>> = {},
   onProgress?: (fraction: number) => void,
 ): Promise<UploadAnswer> {
-  const file = { field: "photo", name: "photo.jpg", uri: photo.uri, type: photo.mimeType };
-  return upload({ method: "POST", path, file, what: "photo upload" }, fields, onProgress);
+  const to: Upload = { method: "POST", path, file: pictureFile(photo), what: "photo upload" };
+  return upload(to, fields, onProgress);
 }
 
 /** An upload's answer the caller does not take, as an error with the API's code when it sent the envelope. */

@@ -874,8 +874,13 @@ export type MessageParams = {
   "onboarding.offer.title": Record<never, never>;
   "onboarding.optional": { "total": number };
   "onboarding.otherOptions": Record<never, never>;
+  "onboarding.photos.checked": Record<never, never>;
+  "onboarding.photos.checking": { "photos": number };
   "onboarding.photos.explain": Record<never, never>;
   "onboarding.photos.picked": { "position": number; "total": number };
+  "onboarding.photos.refused.cropLabel": { "position": number };
+  "onboarding.photos.refused.photo": { "position": number };
+  "onboarding.photos.refused.removeLabel": { "position": number };
   "onboarding.photos.removeLabel": { "position": number };
   "onboarding.photos.title": Record<never, never>;
   "onboarding.ready.body": Record<never, never>;
@@ -903,7 +908,6 @@ export type MessageParams = {
   "photos.appeal": Record<never, never>;
   "photos.appeal.label": { "position": number };
   "photos.back": Record<never, never>;
-  "photos.caption.add": Record<never, never>;
   "photos.caption.ask_me": Record<never, never>;
   "photos.caption.at_work": Record<never, never>;
   "photos.caption.everyday_me": Record<never, never>;
@@ -924,6 +928,10 @@ export type MessageParams = {
   "photos.caption.travelling": Record<never, never>;
   "photos.caption.winter_day": Record<never, never>;
   "photos.count": { "photos": number; "max": number };
+  "photos.crop.cancel": Record<never, never>;
+  "photos.crop.done": Record<never, never>;
+  "photos.crop.label": { "position": number };
+  "photos.crop.title": Record<never, never>;
   "photos.description.face.facialHair": Record<never, never>;
   "photos.description.face.glasses": Record<never, never>;
   "photos.description.face.smile": Record<never, never>;

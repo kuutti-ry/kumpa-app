@@ -9,8 +9,10 @@ import { AppState, BackHandler, Platform } from "react-native";
 import { writePreference } from "@/lib/preferences";
 import { a11yProblems, type HostNode, pressables, scrolls, visit } from "@/test/a11y";
 import { fakeAudio } from "@/test/audio";
+import { installCropper, openCropper, removeCropper } from "@/test/cropper";
 import { deferred } from "@/test/deferred";
 import { renderWithTheme } from "@/test/render";
+import { FakeXhr } from "@/test/xhr";
 import {
   consentHeld,
   dropHeldAnswers,
@@ -25,7 +27,8 @@ import { Walk } from "./Walk";
 /**
  * Everything a newcomer answers before the bank (#863, ADR-010 §23), one
  * screen at a time: what each screen holds as it is left, what it refuses, and
- * that none of it leaves the phone. The pieces the screens share with the
+ * that none of it leaves the phone but a photo, where the API checks them
+ * (ADR-090). The pieces the screens share with the
  * profile have tests of their own.
  */
 
@@ -165,8 +168,24 @@ async function record(seconds: number) {
   await screen.findByText("Recorded. Tap to listen.");
 }
 
+/** The photos on the page now, in all: each is drawn, and no line counts them. */
+const listed = (photos: number) =>
+  waitFor(() =>
+    expect(
+      screen
+        .queryAllByLabelText(/^Photo \d of \d$/)
+        .map((node) => node.props.accessibilityLabel.split(" ").at(-1)),
+    ).toEqual(new Array(photos).fill(String(photos))),
+  );
+
 const fetchMock = jest.fn();
 const xhr = jest.fn();
+/** The API says whether it checks photos before the bank (ADR-090); it does not, unless a test says so. */
+const checksPhotos = (on: boolean) =>
+  fetchMock.mockImplementation(
+    async () =>
+      new Response(JSON.stringify({ on }), { headers: { "content-type": "application/json" } }),
+  );
 const RealXhr = globalThis.XMLHttpRequest;
 beforeEach(async () => {
   await dropHeldAnswers();
@@ -175,6 +194,7 @@ beforeEach(async () => {
   __audio.reset();
   for (const mock of [onDone, onBack, fetchMock, xhr]) mock.mockReset();
   library.mockReset().mockResolvedValue({ canceled: true, assets: null });
+  checksPhotos(false);
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   (globalThis as { XMLHttpRequest: unknown }).XMLHttpRequest = xhr;
   // The hundred questions in the list's own order, not shuffled: the first ten can be named.
@@ -184,9 +204,17 @@ beforeEach(async () => {
   );
 });
 afterEach(() => {
-  // Whatever a test did here, nothing of it left the phone.
-  expect(fetchMock).not.toHaveBeenCalled();
+  // Whatever a test did here, nothing of it left the phone: the photos step
+  // asks whether photos are checked, and says nothing by asking.
+  for (const [request] of fetchMock.mock.calls) {
+    expect([request.method, new URL(request.url).pathname, request.body]).toEqual([
+      "GET",
+      "/photo-check",
+      null,
+    ]);
+  }
   expect(xhr).not.toHaveBeenCalled();
+  removeCropper();
   jest.restoreAllMocks();
   (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
   globalThis.XMLHttpRequest = RealXhr;
@@ -423,7 +451,7 @@ describe("the walk before the bank (#863, ADR-010 §23)", () => {
     expect(disabled("Continue")).toBe(true);
     choose(1, 2);
     await press("Add a photo");
-    await screen.findByText("2 photos, at most 6");
+    await listed(2);
     noProblems();
     await press("Continue");
 
@@ -756,7 +784,7 @@ describe("the offer in the middle of the walk", () => {
     expect(screen.getByText("Photos and words 1 of 2")).toBeTruthy();
     choose(1, 2);
     await press("Add a photo");
-    await screen.findByText("2 photos, at most 6");
+    await listed(2);
     await press("Continue");
     await addQuestion("My ideal Sunday", "Rye bread");
     await addQuestion("Teach me", "Chess");
@@ -989,19 +1017,14 @@ describe("the photos, before there is an account to send them to", () => {
 
   it("are kept as files of the app's own, two before the walk goes on", async () => {
     await openAt("photos");
-    expect(
-      screen.getByText(
-        "Hold a photo and drag it to change the order. A new photo is checked before anyone else sees it.",
-      ),
-    ).toBeTruthy();
-    expect(screen.getByText("0 photos, at most 6")).toBeTruthy();
+    await listed(0);
     choose(1);
     await press("Add a photo");
-    await screen.findByText("1 photo, at most 6");
+    await listed(1);
     expect(disabled("Continue")).toBe(true);
     choose(2);
     await press("Add a photo");
-    await screen.findByText("2 photos, at most 6");
+    await listed(2);
     expect(disabled("Continue")).toBe(false);
     expect(labels()).toEqual(["Photo 1 of 2", "Photo 2 of 2"]);
     expect(uris()).toHaveLength(2);
@@ -1015,18 +1038,18 @@ describe("the photos, before there is an account to send them to", () => {
     await openAt("photos");
     choose(1, 2, 3);
     await press("Add a photo");
-    await screen.findByText("3 photos, at most 6");
+    await listed(3);
     const [one, two, three] = uris();
     await move("Photo 2 of 3", "moveEarlier");
     await waitFor(() => expect(uris()).toEqual([two, one, three]));
     await press("Remove photo 1");
-    await screen.findByText("2 photos, at most 6");
+    await listed(2);
     expect(uris()).toEqual([one, three]);
     expect([...files.keys()].sort()).toEqual([one, three].sort());
     await press("Remove photo 1");
-    await screen.findByText("1 photo, at most 6");
+    await listed(1);
     await press("Remove photo 1");
-    await screen.findByText("0 photos, at most 6");
+    await listed(0);
     expect(held()).not.toHaveProperty("photos");
     expect(files.size).toBe(0);
   });
@@ -1035,7 +1058,7 @@ describe("the photos, before there is an account to send them to", () => {
     const view = await openAt("photos");
     choose(1, 2);
     await press("Add a photo");
-    await screen.findByText("2 photos, at most 6");
+    await listed(2);
     const [one, two] = uris();
     const lines = () =>
       (held().photos as { uri: string; caption?: string }[]).map(({ uri, caption }) => [
@@ -1097,11 +1120,148 @@ describe("the photos, before there is an account to send them to", () => {
     expect(store.has(HELD)).toBe(false);
   });
 
+  it("have the way on wait while the API looks at one, and take what it lets through (ADR-090)", async () => {
+    checksPhotos(true);
+    FakeXhr.install();
+    const answers: Array<(refused: string | null) => void> = [];
+    class Slow extends FakeXhr {
+      override send(): void {
+        answers.push((refused) => {
+          this.status = 200;
+          this.responseText = JSON.stringify({ refused });
+          this.onload?.();
+        });
+      }
+    }
+    (globalThis as { XMLHttpRequest: unknown }).XMLHttpRequest = Slow;
+    await openAt("photos", { withoutPhotos: true });
+    await screen.findByText(/is sent to us to be checked/);
+    choose(1, 2, 3);
+    await press("Add a photo");
+    await screen.findByText("Checking 3 photos…");
+    expect(disabled("Continue")).toBe(true);
+    expect(disabled(WITHOUT)).toBe(true);
+    for (const refused of [null, "no_person", null]) {
+      await waitFor(() => expect(answers).toHaveLength(1));
+      await act(async () => answers.shift()?.(refused));
+    }
+    await listed(2);
+    expect(uris()).toHaveLength(2);
+    expect(screen.getByText("Not accepted. A profile photo has to show you.")).toBeTruthy();
+    // The refused one is no reason to wait: two are there.
+    await waitFor(() => expect(disabled("Continue")).toBe(false));
+  });
+
+  it("give their place to what is cut from them, the caption kept and the old file gone (#959)", async () => {
+    installCropper();
+    await openAt("photos");
+    choose(1, 2);
+    await press("Add a photo");
+    await listed(2);
+    const [one, two] = uris();
+    await press("Caption of photo 2");
+    await fireEvent.press(await screen.findByRole("radio", { name: "Travelling" }));
+    openCropper.mockResolvedValue({ path: "file:///cache/cut.jpg" });
+    await press("Crop photo 2");
+    await waitFor(() => expect(uris()[1]).not.toBe(two));
+    const [still, cut] = uris();
+    expect(still).toBe(one);
+    expect([...files.keys()].sort()).toEqual([one, cut].sort());
+    expect((held().photos as { caption?: string }[])[1]?.caption).toBe("travelling");
+    expect(disabled("Continue")).toBe(false);
+  });
+
+  it("give no other photo's place to what was cut from one taken off the list meanwhile", async () => {
+    installCropper();
+    await openAt("photos");
+    choose(1, 2);
+    await press("Add a photo");
+    await listed(2);
+    const [, two] = uris();
+    const cut = deferred<unknown>();
+    openCropper.mockReturnValueOnce(cut.promise);
+    await press("Crop photo 1");
+    // The page left and opened again does not wait for the cropper of the one before it.
+    await press("Back");
+    await press("Continue");
+    await listed(2);
+    await press("Remove photo 1");
+    await listed(1);
+    await act(async () => cut.resolve({ path: "file:///cache/cut.jpg" }));
+    await waitFor(() => expect(openCropper).toHaveBeenCalledTimes(1));
+    await act(async () => undefined);
+    expect(uris()).toEqual([two]);
+    expect([...files.keys()]).toEqual([two]);
+  });
+
+  it("stay six at most when a pick of a page left and opened again comes back", async () => {
+    await openAt("photos");
+    const pick = deferred<unknown>();
+    library.mockReturnValueOnce(pick.promise);
+    await press("Add a photo");
+    await press("Back");
+    await press("Continue");
+    choose(1, 2, 3, 4, 5);
+    await press("Add a photo");
+    await listed(5);
+    const before = uris();
+    await act(async () => pick.resolve({ canceled: false, assets: [picked(6), picked(7)] }));
+    await listed(6);
+    expect(uris().slice(0, 5)).toEqual(before);
+    // The one with no place left is gone from the phone too.
+    expect([...files.keys()].sort()).toEqual([...uris()].sort());
+  });
+
+  it("stay as they were when the phone has no room for what was cut", async () => {
+    installCropper();
+    await openAt("photos");
+    choose(1);
+    await press("Add a photo");
+    await listed(1);
+    const before = uris();
+    openCropper.mockResolvedValue({ path: "file:///cache/cut.jpg" });
+    // The cropper's file is taken over; keeping it as a held photo fails.
+    const copy = jest.spyOn(File.prototype, "copy");
+    copy
+      .mockImplementationOnce(async function (this: File, to) {
+        files.set((to as File).uri, "cut");
+      })
+      .mockRejectedValueOnce(new Error("no room"));
+    await press("Crop photo 1");
+    await screen.findByText("That didn’t work. Try again.");
+    expect(uris()).toEqual(before);
+    expect([...files.keys()]).toEqual(before);
+    await listed(1);
+  });
+
+  it("go with all that was held when the phone's store refuses the change, the new file too", async () => {
+    installCropper();
+    await openAt("photos");
+    choose(1);
+    await press("Add a photo");
+    await listed(1);
+    openCropper.mockResolvedValue({ path: "file:///cache/cut.jpg" });
+    const write = SecureStore.setItemAsync as jest.Mock;
+    const real = write.getMockImplementation();
+    write.mockImplementation(async () => {
+      throw new Error("full");
+    });
+    try {
+      await press("Crop photo 1");
+      await screen.findByText("That didn’t work. Try again.");
+    } finally {
+      write.mockImplementation(real);
+    }
+    expect(uris()).toEqual([]);
+    expect(files.size).toBe(0);
+    await listed(0);
+  });
+
   it("stop at six", async () => {
     await openAt("photos");
     choose(1, 2, 3, 4, 5, 6, 7);
     await press("Add a photo");
-    await screen.findByText("6 photos, at most 6");
+    await listed(6);
     expect(screen.queryByRole("button", { name: "Add a photo" })).toBeNull();
     expect(uris()).toHaveLength(6);
   });
@@ -1126,7 +1286,7 @@ describe("the photos, before there is an account to send them to", () => {
     jest.spyOn(File.prototype, "copy").mockRejectedValueOnce(new Error("no room"));
     choose(1, 2);
     await press("Add a photo");
-    await screen.findByText("1 photo, at most 6");
+    await listed(1);
     expect(screen.getByText("One of the photos cannot be used.")).toBeTruthy();
     expect(uris()).toHaveLength(1);
     expect(disabled("Continue")).toBe(true);
@@ -1157,7 +1317,7 @@ describe("the photos, before there is an account to send them to", () => {
     expect(button(WITHOUT)).toBeTruthy();
     choose(1, 2);
     await press("Add a photo");
-    await screen.findByText("2 photos, at most 6");
+    await listed(2);
     expect(screen.queryByRole("button", { name: WITHOUT })).toBeNull();
     await press("Continue");
     await title("Questions");

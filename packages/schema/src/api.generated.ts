@@ -1958,6 +1958,137 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/photo-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether photos are checked before the bank
+         * @description Asked by the app on onboarding's photos screen (#959). While it is off the app sends no photo and says nothing of a check.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description On or off. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PhotoCheckState"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Check a photo picked before the bank
+         * @description Multipart with one part named photo, as an upload's, at most 4 MB. The picture is checked in memory as an upload is and kept by nobody: no account, no row, no object. The answer says why it cannot be used, or null; a photo the check is unsure of is null, since a person decides on it once it is uploaded. There is no appeal. Counted by the number in the header, by the client address and by the day.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "x-photo-check": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": components["schemas"]["PhotoUploadRequest"];
+                };
+            };
+            responses: {
+                /** @description The check's answer. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PhotoCheckAnswer"];
+                    };
+                };
+                /** @description Validation failed. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description not_found: photos are not checked before the bank here. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description payload_too_large: over 4 MB. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description photo_unsupported: the bytes are not a JPEG, PNG or WebP. */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description photo_too_many_pixels or photo_invalid: refused before or by the decoder. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description rate_limited, with Retry-After. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description media_busy with Retry-After: image processing is at capacity, or the check cannot run. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/photos/queue": {
         parameters: {
             query?: never;
@@ -9489,6 +9620,12 @@ export interface components {
             variant: components["schemas"]["PhotoVariant"];
             /** Format: date-time */
             expiresAt: string;
+        };
+        PhotoCheckState: {
+            on: boolean;
+        };
+        PhotoCheckAnswer: {
+            refused: components["schemas"]["PhotoRejectionReason"];
         };
         PhotoReviewQueue: {
             items: components["schemas"]["PhotoReviewItem"][];

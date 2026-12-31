@@ -5013,6 +5013,36 @@ onboarding.photos.picked:
   fi: "Kuva {position, number} / {total, number}"
   sv: "Foto {position, number} av {total, number}"
 
+onboarding.photos.checked:
+  en: "Each photo you add is sent to us to be checked. We don’t keep it."
+  description: "Photos picked before the bank login, where the API checks each as it is added (#959, ADR-090): said before any is sent. The photo is looked at by a machine, answered and stored nowhere; the photos themselves are uploaded after the bank login."
+  fi: "Jokainen lisäämäsi kuva lähetetään meille tarkistettavaksi. Emme tallenna sitä."
+  sv: "Varje foto du lägger till skickas till oss för granskning. Vi sparar det inte."
+
+onboarding.photos.checking:
+  en: "{photos, plural, one {Checking the photo…} other {Checking # photos…}}"
+  description: "Photos picked before the bank login, while the API looks at those just added (#959); a few seconds each. Said aloud too."
+  fi: "{photos, plural, one {Tarkistetaan kuvaa…} other {Tarkistetaan # kuvaa…}}"
+  sv: "{photos, plural, one {Granskar fotot…} other {Granskar # foton…}}"
+
+onboarding.photos.refused.photo:
+  en: "Refused photo {position, number}"
+  description: "What a screen reader says for a photo the check refused before the bank login (#959): it stands over the grid with the reason beside it."
+  fi: "Hylätty kuva {position, number}"
+  sv: "Ej godkänt foto {position, number}"
+
+onboarding.photos.refused.cropLabel:
+  en: "Crop refused photo {position, number}"
+  description: "Spoken label of the crop icon on a photo the check refused before the bank login (#959); what is cut is checked again."
+  fi: "Rajaa hylätty kuva {position, number}"
+  sv: "Beskär ej godkänt foto {position, number}"
+
+onboarding.photos.refused.removeLabel:
+  en: "Remove refused photo {position, number}"
+  description: "Spoken label of the icon that takes away a photo the check refused before the bank login (#959)."
+  fi: "Poista hylätty kuva {position, number}"
+  sv: "Ta bort ej godkänt foto {position, number}"
+
 onboarding.sensitive.again:
   en: "Kumpa didn’t keep your agreement while the app was closed, so it asks again here."
   description: "Over the sensitive-answers consent on the terms screen before the bank login (#863), when the consent given earlier in the walk is no longer in memory: the app left the screen in between."
@@ -5271,6 +5301,33 @@ photos.notice.dismiss:
   fi: OK
   sv: OK
 
+photos.crop.label:
+  en: "Crop photo {position, number}"
+  description: "Spoken label of the crop icon on a photo picked before the bank login (#959): opens the phone's cropper, which also turns the photo."
+  fi: "Rajaa kuva {position, number}"
+  sv: "Beskär foto {position, number}"
+
+photos.crop.title:
+  en: "Crop and rotate"
+  description: "Title of the phone's cropper over a photo (#959), before the bank login and on the photos screen."
+  fi: "Rajaa ja käännä"
+  sv: "Beskär och vrid"
+  max_length: 24
+
+photos.crop.done:
+  en: "Done"
+  description: "The iPhone's cropper (#959): keeps what is in the frame. Android draws a mark of its own."
+  fi: "Valmis"
+  sv: "Klar"
+  max_length: 12
+
+photos.crop.cancel:
+  en: "Cancel"
+  description: "The iPhone's cropper (#959): leaves without a change; on the photos screen nothing is added. Android draws a mark of its own."
+  fi: "Peruuta"
+  sv: "Avbryt"
+  max_length: 12
+
 photos.refused.local:
   en: This photo cannot be used.
   description: Photos screen, the on-device check refused the picked photo; nothing was sent. Deliberately says no more.
@@ -5523,15 +5580,9 @@ photos.caption.none:
   fi: "Ei kuvatekstiä"
   sv: "Ingen bildtext"
 
-photos.caption.add:
-  en: "Add a caption"
-  description: "Photos screen, and the photos picked before the bank (#861): the caption button under a photo that has none; tapping opens the list of lines. Short: before the bank it stands in a tile a third of the screen wide."
-  fi: "Lisää kuvateksti"
-  sv: "Lägg till en bildtext"
-
 photos.caption.open:
   en: "Caption of photo {position, number}"
-  description: "Photos screen, and the photos picked before the bank (#861): screen-reader label of the caption button under a photo; its value is the line chosen, or that there is none. {position} counts from 1."
+  description: "Photos screen, and the photos picked before the bank (#861): screen-reader label of the pencil on a photo; its value is the line chosen, or that there is none. {position} counts from 1."
   fi: "Kuvan {position, number} kuvateksti"
   sv: "Bildtext för foto {position, number}"
 

@@ -122,13 +122,16 @@ const WEBP_QUALITY = { thumb: 80, card: 82, full: 85 } as const;
  * route maps to a status; anything else from sharp is a decoder failure and
  * reads as `invalid`. The caller owns the concurrency limit.
  */
-export async function processPhoto(bytes: Uint8Array): Promise<ProcessedPhoto> {
+export async function processPhoto(
+  bytes: Uint8Array,
+  maxPixels = PHOTO_MAX_INPUT_PIXELS,
+): Promise<ProcessedPhoto> {
   const header = inspectImage(bytes);
   if (!header) throw new PipelineError("unsupported", "Not a JPEG, PNG or WebP header");
-  if (header.width * header.height > PHOTO_MAX_INPUT_PIXELS) {
+  if (header.width * header.height > maxPixels) {
     throw new PipelineError(
       "too_many_pixels",
-      `${header.width}×${header.height} is over ${PHOTO_MAX_INPUT_PIXELS} pixels`,
+      `${header.width}×${header.height} is over ${maxPixels} pixels`,
     );
   }
 
@@ -138,7 +141,7 @@ export async function processPhoto(bytes: Uint8Array): Promise<ProcessedPhoto> {
     // animated: false takes the first page of anything multi-page; rotate()
     // without an angle applies the EXIF orientation, which is then gone with
     // the rest of the metadata.
-    input = sharp(bytes, { limitInputPixels: PHOTO_MAX_INPUT_PIXELS, animated: false }).rotate();
+    input = sharp(bytes, { limitInputPixels: maxPixels, animated: false }).rotate();
     await input.metadata(); // decodes the header through libvips; a lying header fails here
   } catch (error) {
     throw new PipelineError("invalid", `sharp could not read the image: ${reasonOf(error)}`);

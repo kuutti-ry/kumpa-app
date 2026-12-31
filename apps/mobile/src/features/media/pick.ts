@@ -10,7 +10,7 @@ const JPEG_QUALITY = 0.9;
 
 export type PickedPhoto = { uri: string; width: number; height: number; mimeType: string };
 
-type PickedAsset = { uri: string; width: number; height: number };
+export type PickedAsset = { uri: string; width: number; height: number };
 
 export type PickOutcome =
   { kind: "picked"; assets: PickedAsset[] } | { kind: "cancelled" } | { kind: "denied" };

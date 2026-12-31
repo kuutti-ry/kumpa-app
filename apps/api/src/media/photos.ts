@@ -6,6 +6,7 @@ import {
   type Photo,
   type PhotoCaption,
   type PhotoList,
+  type PhotoRejectionReason,
   type PhotoUrlResponse,
   type PhotoVariant,
 } from "@kuutti/schema";
@@ -17,6 +18,7 @@ import { recordPhotoCheckNote } from "../safety/index.ts";
 import { dayWindow, readPhotoFetchBudget, secondsUntil } from "./budget.ts";
 import {
   CheckUnavailableError,
+  checkCardBeforeBank,
   checkMessagePhoto,
   type MessagePhotoCheck,
   type Moderator,
@@ -154,14 +156,14 @@ export async function uploadPhoto(
  * "Mishandling of exceptional conditions"). p-limit counts a call as pending
  * until it starts, so both counts matter.
  */
-async function processUnderLimit(deps: PhotoServiceDeps, bytes: Uint8Array) {
+async function processUnderLimit(deps: PhotoServiceDeps, bytes: Uint8Array, maxPixels?: number) {
   if (deps.limit.activeCount + deps.limit.pendingCount >= deps.limit.concurrency) {
     throw new AppError(503, "media_busy", "Image processing is at capacity", {
       active: deps.limit.activeCount,
     });
   }
   try {
-    return await deps.limit(() => processPhoto(bytes));
+    return await deps.limit(() => processPhoto(bytes, maxPixels));
   } catch (error) {
     if (error instanceof PipelineError) {
       const status = error.reason === "unsupported" ? 415 : 422;
@@ -254,13 +256,7 @@ export async function prepareMessagePhoto(
       { accountId: input.accountId, image: processed.variants.full },
     );
   } catch (error) {
-    // Busy, in the words the app already has: try again in a moment.
-    if (error instanceof CheckUnavailableError) {
-      throw new AppError(503, "media_busy", "The photo check is not available", {
-        retryAfterSeconds: CHECK_RETRY_AFTER_SECONDS,
-      });
-    }
-    throw error;
+    throw checkRefusal(error);
   }
   if (check.decided.decision === "rejected") {
     const reason = check.decided.reason ?? "other";
@@ -296,8 +292,38 @@ export async function prepareMessagePhoto(
   };
 }
 
-/** A message photo is refused this long when the check cannot run: long enough for a blip to pass. */
+/** The wait given when the check cannot run: long enough for a blip to pass. */
 const CHECK_RETRY_AFTER_SECONDS = 30;
+
+/** A check that could not run, as busy, in the words the app already has: try again in a moment. */
+function checkRefusal(error: unknown): unknown {
+  if (!(error instanceof CheckUnavailableError)) return error;
+  return new AppError(503, "media_busy", "The photo check is not available", {
+    retryAfterSeconds: CHECK_RETRY_AFTER_SECONDS,
+  });
+}
+
+/** The app sends at most 1600 × 1600; whatever is larger is not the app's, and slow to decode. */
+const CHECK_MAX_PIXELS = 3_000_000;
+
+/**
+ * A photo picked before the bank (#959, ADR-090): the pipeline and the check
+ * of an upload, in memory, and the answer. There is no account, so nothing is
+ * written: no object, no row, no note, and the bytes are referenced by nothing
+ * after it returns. `inTurn` runs the pictures of strangers one at a time, so
+ * they never hold every slot of `limit` against somebody's upload.
+ */
+export async function checkPhotoBeforeBank(
+  deps: PhotoServiceDeps & { moderator: Moderator; inTurn: LimitFunction },
+  bytes: Uint8Array,
+): Promise<PhotoRejectionReason | null> {
+  const { variants } = await deps.inTurn(() => processUnderLimit(deps, bytes, CHECK_MAX_PIXELS));
+  try {
+    return await checkCardBeforeBank(deps, variants.card);
+  } catch (error) {
+    throw checkRefusal(error);
+  }
+}
 
 /**
  * The prepared photo's row and its review row, in the caller's transaction

@@ -118,7 +118,7 @@ Feature: Onboarding and consents
   Scenario: The questions before the bank are held on the phone and sent nowhere
     Given a newcomer who chose Get started
     When they give a name, a gender, a height, a postal code, an education, a language, whom they seek with its consent, the ages, what they are here for, two photos and three answered questions
-    Then each answer is in this phone's keychain alone, the photos as files of the app's own, with the time of the last, and nothing has been sent
+    Then each answer is in this phone's keychain alone, the photos as files of the app's own, with the time of the last, and nothing of them has been sent
     And the terms come next, saying that the bank keeps the answers
 
   Scenario: A question that can wait is left with Ask me later

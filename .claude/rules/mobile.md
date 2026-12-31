@@ -21,7 +21,7 @@ Stack: Expo SDK 57, React Native 0.86, React 19, TypeScript, dev client (`expo s
 
 ## Images
 
-- Upload only through the API. Pre-resize to 1600 px with `expo-image-manipulator` (which drops EXIF) before upload.
+- Upload only through the API. Pre-resize to 1600 px with `expo-image-manipulator` (which drops EXIF) before upload. A photo picked before the bank is shown to `POST /photo-check` only where `GET /photo-check` says that is on (ADR-090). Cutting and turning are `react-native-image-crop-picker`'s, through `media/crop.ts` alone; no filter, no colour, no retouching (the maintainer, 31/12/2026). What can be done to a picture stands on it as an icon (`PhotoButton`), with no words under it.
 - Render with `expo-image`; `cacheKey` is `photoId/variant`, never the signed URL. Use the blurhash from the profile JSON as the placeholder.
 - Variants: thumb in lists, card on open, full only on zoom. Never prefetch beyond the card on the screen; prefetch counts as exposure.
 - A voice answer (ADR-086) is recorded and played through `src/features/media/voice/` alone, on `expo-audio`: the microphone is asked for at the press on Record and never before, nothing plays by itself, one recording plays at a time, and leaving the screen or the app stops both. The link is fetched at the press and never cached or prefetched. `expo-audio` and `expo-image-picker` both write the iPhone's microphone sentence in `app.json`, so the two carry the same words (`plugins/microphone.test.js`).

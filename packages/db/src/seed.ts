@@ -38,6 +38,13 @@ export const MATCHING_CONFIG_V1 = {
   photo_closer_look_window_days: 30,
   photo_closer_look_days: 30,
   photo_closer_look_reject: 75,
+  // #959 (ADR-090): the check of a photo before the bank. One app's checks in a
+  // day, 0 being off until the privacy notice names it (then 30, five for each
+  // of the six photos, the maintainer's of 31/12/2026); one address's in an
+  // hour; everybody's in a day, which bounds what strangers can make it cost.
+  photo_checks_per_onboarding: 0,
+  photo_checks_per_address_hour: 100,
+  photo_checks_per_day: 3000,
   // #376: a photo nobody decided in two weeks is rejected as not reviewed.
   photo_queue_reject_days: 14,
   // ADR-086: the voice answer's check. Below either line, in percent, a person

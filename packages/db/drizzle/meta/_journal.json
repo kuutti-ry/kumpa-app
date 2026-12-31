@@ -225,6 +225,13 @@
       "when": 1798718087670,
       "tag": "0031_relationship_answers",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798723783032,
+      "tag": "0032_photo_check_before_bank_values",
+      "breakpoints": true
     }
   ]
 }

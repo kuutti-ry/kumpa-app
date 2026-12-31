@@ -70,7 +70,12 @@ export type Inspection = {
 
 export interface Moderator {
   readonly kind: "rekognition" | "queue";
-  inspect(card: Uint8Array): Promise<Inspection>;
+  /**
+   * One look at a photo. `decision` asks only for what decides, the labels and
+   * the faces: a picture of somebody with no account (#959) is described to
+   * nobody, so nothing of what they look like or where they are is asked.
+   */
+  inspect(card: Uint8Array, only?: "decision"): Promise<Inspection>;
 }
 
 export type Thresholds = {
@@ -294,7 +299,7 @@ function labelVerdict(
 export function rekognitionModerator(client: RekognitionClient): Moderator {
   return {
     kind: "rekognition",
-    async inspect(card) {
+    async inspect(card, only) {
       // The stored variants are WebP (ADR-005 §2) and Rekognition reads JPEG
       // and PNG only: the first upload on staging (09/10/2026) came back as
       // InvalidImageFormatException and stayed pending. One re-encode per
@@ -333,23 +338,30 @@ export function rekognitionModerator(client: RekognitionClient): Moderator {
         // BoundingBox and Quality come with DEFAULT; the rest by name, each a
         // sight the description says (#296, description.ts). Never ALL: that
         // includes Gender, AgeRange and Emotions, which are never asked for.
-        client.send(new DetectFacesCommand({ Image: image, Attributes: [...FACE_ATTRIBUTES] })),
+        client.send(
+          new DetectFacesCommand({
+            Image: image,
+            Attributes: only === "decision" ? ["DEFAULT"] : [...FACE_ATTRIBUTES],
+          }),
+        ),
         // Advice and the description only (#56, #296): a failed scene call
         // leaves the tips without the scene and the description without a
         // setting, and never holds the moderation decision; the log line then
         // counts two calls.
-        client
-          .send(
-            new DetectLabelsCommand({
-              Image: image,
-              MinConfidence: REKOGNITION_MIN_CONFIDENCE,
-              Features: ["GENERAL_LABELS"],
-              Settings: {
-                GeneralLabels: { LabelInclusionFilters: [...SCENE_FILTER] },
-              },
-            }),
-          )
-          .catch(() => null),
+        only === "decision"
+          ? null
+          : client
+              .send(
+                new DetectLabelsCommand({
+                  Image: image,
+                  MinConfidence: REKOGNITION_MIN_CONFIDENCE,
+                  Features: ["GENERAL_LABELS"],
+                  Settings: {
+                    GeneralLabels: { LabelInclusionFilters: [...SCENE_FILTER] },
+                  },
+                }),
+              )
+              .catch(() => null),
       ]);
       const faceDetails = faces.FaceDetails ?? [];
       const labels: ModerationLabel[] = (moderation.ModerationLabels ?? [])
@@ -623,6 +635,44 @@ export async function checkMessagePhoto(
     modelVersion: inspection.modelVersion,
     checkedAt,
   };
+}
+
+/**
+ * The check of a photo picked before the bank (#959, ADR-090): the profile
+ * photo's own decision at the usual lines, on the card variant as the upload's
+ * is, so that both answer alike. There is no account,
+ * so there is no closer look, no note and no row. Why the photo cannot be
+ * used, or null: what the check is unsure of is a person's to decide once the
+ * photo is uploaded, and is let through here. A check that fails, or never
+ * ran, throws CheckUnavailableError. The log line carries counts only.
+ */
+export async function checkCardBeforeBank(
+  deps: Pick<ModerationDeps, "db" | "logger" | "moderator">,
+  card: Uint8Array,
+): Promise<PhotoRejectionReason | null> {
+  const thresholds = await readThresholds(deps.db);
+  let inspection: Inspection;
+  try {
+    inspection = await deps.moderator.inspect(card, "decision");
+  } catch (error) {
+    deps.logger.error({ err: error, purpose: "before_bank" }, "photo moderation failed");
+    throw new CheckUnavailableError("photo check unavailable");
+  }
+  if (!inspection.checked) throw new CheckUnavailableError("no photo check configured");
+  const decided = decideModeration(inspection, thresholds);
+  deps.logger.info(
+    {
+      moderator: deps.moderator.kind,
+      purpose: "before_bank",
+      decision: decided.decision,
+      labels: inspection.labels.length,
+      flagged: decided.flagged.length,
+      faces: decided.faces,
+      rekognitionCalls: inspection.calls,
+    },
+    "photo moderated",
+  );
+  return decided.decision === "rejected" ? (decided.reason ?? "other") : null;
 }
 
 /** The review row of a delivered message photo, in the transaction that writes its row. */

@@ -1,0 +1,64 @@
+diff --git a/android/src/main/java/com/reactnative/ivpusic/imagepicker/Compression.java b/android/src/main/java/com/reactnative/ivpusic/imagepicker/Compression.java
+index feb57ed96b1939d95ea636acae1ec61ec489ad9a..54de7a126afdb17011f509a63c8fa10d9ead8d7d 100644
+--- a/android/src/main/java/com/reactnative/ivpusic/imagepicker/Compression.java
++++ b/android/src/main/java/com/reactnative/ivpusic/imagepicker/Compression.java
+@@ -5,7 +5,6 @@ import android.content.Context;
+ import android.graphics.Bitmap;
+ import android.graphics.BitmapFactory;
+ import android.media.ExifInterface;
+-import android.os.Environment;
+ import android.util.Log;
+ import android.util.Pair;
+ 
+@@ -57,7 +56,7 @@ class Compression {
+ 
+         bitmap = Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, true);
+ 
+-        File imageDirectory = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES);
++        File imageDirectory = new File(context.getCacheDir(), "react-native-image-crop-picker");
+ 
+         if (!imageDirectory.exists()) {
+             Log.d("image-crop-picker", "Pictures Directory is not existing. Will create this directory.");
+diff --git a/android/src/main/java/com/reactnative/ivpusic/imagepicker/ImageCropPicker.java b/android/src/main/java/com/reactnative/ivpusic/imagepicker/ImageCropPicker.java
+index f739d1709592107c18682b851d1879da94465433..7c4e3b69da933314ac3efda183aa81aba64daa8b 100644
+--- a/android/src/main/java/com/reactnative/ivpusic/imagepicker/ImageCropPicker.java
++++ b/android/src/main/java/com/reactnative/ivpusic/imagepicker/ImageCropPicker.java
+@@ -411,14 +411,7 @@ class ImageCropPicker implements ActivityEventListener {
+         setConfiguration(options);
+         resultCollector.setup(promise, false);
+ 
+-        final Uri uri = Uri.parse(options.getString("path"));
+-        permissionsCheck(activity, promise, Collections.singletonList(Manifest.permission.WRITE_EXTERNAL_STORAGE), new Callable<Void>() {
+-            @Override
+-            public Void call() {
+-                startCropping(activity, uri);
+-                return null;
+-            }
+-        });
++        startCropping(activity, Uri.parse(options.getString("path")));
+     }
+ 
+     private String getBase64StringFromFile(String absoluteFilePath) {
+diff --git a/android/src/main/res/values-fi/strings.xml b/android/src/main/res/values-fi/strings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..089973018315890c9eb0d59a80548a8726c06853
+--- /dev/null
++++ b/android/src/main/res/values-fi/strings.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="ucrop_rotate">Käännä</string>
++    <string name="ucrop_scale">Zoomaa</string>
++</resources>
+diff --git a/android/src/main/res/values-sv/strings.xml b/android/src/main/res/values-sv/strings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..9e426a25f98137116bf3cc57129c1f10d2a62595
+--- /dev/null
++++ b/android/src/main/res/values-sv/strings.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="ucrop_menu_crop">Beskär</string>
++    <string name="ucrop_rotate">Vrid</string>
++    <string name="ucrop_scale">Zooma</string>
++</resources>
