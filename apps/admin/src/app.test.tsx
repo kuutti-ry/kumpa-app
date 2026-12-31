@@ -773,6 +773,8 @@ describe("App", () => {
     expect(screen.queryByText("Nothing at this address")).toBeNull();
     expect(calls).toContain(`GET /admin/accounts/${accountId}`);
     // The panel's own look alone (#929): the front page, which asks too, was not opened.
+    // It is waited for: an effect sends it, after the heading is on the screen.
+    await waitFor(() => expect(calls).toContain("GET /admin/overview"));
     expect(calls.filter((call) => call === "GET /admin/overview")).toHaveLength(1);
   });
 
@@ -1033,9 +1035,11 @@ describe("App", () => {
     expect(window.location.pathname).toBe("/feedback");
     expect(window.location.hash).toBe("");
     expect(calls).toContain("POST /admin/auth/exchange");
-    expect(calls).not.toContain("GET /admin/photos/queue");
     // The panel's own look alone (#929): the front page, which asks too, was not opened.
+    // It is waited for: an effect sends it, after the heading is on the screen.
+    await waitFor(() => expect(calls).toContain("GET /admin/overview"));
     expect(calls.filter((call) => call === "GET /admin/overview")).toHaveLength(1);
+    expect(calls).not.toContain("GET /admin/photos/queue");
   });
 
   it("offers a skip link to the screen, first on the page (#302)", async () => {

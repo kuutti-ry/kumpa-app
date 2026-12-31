@@ -21,13 +21,19 @@ function certificateIn(pem: string, what: string): X509Certificate {
 const within = (certificate: X509Certificate, now: Date): boolean =>
   now >= new Date(certificate.validFrom) && now <= new Date(certificate.validTo);
 
-/** The signer's certificate, once every phone that holds `root` would take it. */
-function trusted(root: string, signer: string, now: Date): X509Certificate {
+/** The certificate every production app is built with, if a phone can hold a signer to it. */
+export function openRoot(root: string): X509Certificate {
   const top = certificateIn(root, "the root");
-  const leaf = certificateIn(signer, "the signer");
   if (!top.ca || !top.checkIssued(top) || !top.verify(top.publicKey)) {
     throw new Error("the root is not a certificate authority of its own");
   }
+  return top;
+}
+
+/** The signer's certificate, once every phone that holds `root` would take it. */
+function trusted(root: string, signer: string, now: Date): X509Certificate {
+  const top = openRoot(root);
+  const leaf = certificateIn(signer, "the signer");
   if (!leaf.checkIssued(top) || !leaf.verify(top.publicKey)) {
     throw new Error("the signer was not issued by the root the app holds");
   }

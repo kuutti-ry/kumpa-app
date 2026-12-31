@@ -11,13 +11,16 @@ Production's app updates, signed by us and served from our own bucket (#906, [AD
 | `src/phone.ts` | the check after each upload |
 | `src/cli.ts`, `src/main.ts` | the commands `deploy.yml` and `updates-rollback.yml` run |
 | `test/whole-way.test.ts` | the whole path on one computer: export, signing, CI's upload script, the edge's function, the phone's request |
-| `test/trial.ts` | a server for the trial below |
+| `test/root.test.ts` | the root certificate in the repository, once it is there: read before any store build holds it |
+| `test/trial.ts` | a server for the trial below; `test/trial.test.ts` asks for the trial after an upgrade |
 
 The rest of the path: `apps/mobile/app.config.ts` and `plugins/withSignerCertificate.js` (the app's side), `apps/mobile/scripts/export-update.sh`, `infra/modules/updates`, `infra/scripts/updates-keys.sh` (the keys).
 
 ## The trial, at each Expo upgrade
 
 The tests hold our half to what the update library's code asked for when it was written. Only a release build says whether the library still does, so an upgrade of `expo-updates` gets one on each platform. It needs no account and no real key.
+
+Last run with `expo-updates` 57.0.29, on 30/12/2026, on both platforms. An upgrade writes its own version and day here once its trial has passed; until then `test/trial.test.ts` is red.
 
 Work in a second checkout, so that the trial's certificate is never committed. In it:
 
