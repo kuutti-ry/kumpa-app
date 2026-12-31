@@ -29,9 +29,7 @@ name: A deal-breaker starts on Everyone, says what it accepts on its row, and go
     direction: DOWN
     centerElement: true
     timeout: 60000
-# The row by its name: the religion's says it, since she has not answered it (#960).
 - assertNotVisible: "(Smoking|Tupakointi|Rökning), (Share yours first|Vastaa ensin itse|Svara själv först)"
-- assertVisible: "((Religion|Uskonto), )?(Share yours first|Vastaa ensin itse|Svara själv först)"
 - assertVisible: "((Kids|Lapset|Barn), )?(Everyone|Kaikki|Alla)"
 - assertNotVisible: "Save the deal-breakers|Tallenna rajat|Spara gränserna"
 
@@ -84,3 +82,12 @@ name: A deal-breaker starts on Everyone, says what it accepts on its row, and go
 - waitForAnimationToEnd
 - assertNotVisible: "((Kids|Lapset|Barn), )?(No kids, Kids at home|Ei lapsia, Lapset asuvat kotona|Inga barn, Barn som bor hemma)"
 - assertVisible: "0/7|0 of 7 in use|Käytössä 0, enintään 7|0 av 7 används"
+
+# The one she has not answered says so on its row, the last of the fields and
+# below the fold on a shorter phone (#960).
+- scrollUntilVisible:
+    element: "((Religion|Uskonto), )?(Share yours first|Vastaa ensin itse|Svara själv först)"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- assertVisible: "(Religion|Uskonto)(, .*)?"
