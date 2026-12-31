@@ -7,11 +7,12 @@ import { FIELD_ICONS, HOBBY_GROUP_ICONS } from "./fieldIcons";
 // rows: placeholders until the designer draws the set.
 
 describe("FIELD_ICONS", () => {
-  // The maintainer, 27/12/2026: a religion has no picture.
-  it("gives every field of the registry and the distance an icon but religion, and names no other", () => {
+  // The maintainer, 27/12/2026: a religion has no picture. The name of a
+  // university abroad is drawn as its university.
+  it("gives every field of the registry and the distance an icon but religion and a university's name, and names no other", () => {
     const keys = [...PROFILE_FIELD_KEYS, "distance"] as const;
     expect(Object.keys(FIELD_ICONS).sort()).toEqual([...keys].sort());
-    expect(keys.filter((key) => !FIELD_ICONS[key])).toEqual(["religion"]);
+    expect(keys.filter((key) => !FIELD_ICONS[key])).toEqual(["universityAbroad", "religion"]);
   });
 
   it("gives each field an icon of its own", () => {

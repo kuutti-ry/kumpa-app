@@ -1029,10 +1029,18 @@ describe("FieldEditor: the school and the guild (#677)", () => {
       expect(screen.getByText(/contact details/i)).toBeTruthy();
     });
 
-    it("has a mark of its own among the schools, and no box of its own: the school's says both", async () => {
-      await show("university", { university: ["abroad"], universityAbroad: "Tartu" });
+    // The maintainer, 31/12/2026: no picture before it, which no other school has.
+    it("looks like any other school, chosen or not", async () => {
       const drawn = (school: string) => JSON.stringify(marks(school));
-      expect(drawn("University abroad")).not.toBe(drawn("Aalto University"));
+      await show("university", {});
+      expect(drawn("University abroad")).toBe(drawn("Aalto University"));
+      await fireEvent.press(option("University abroad"));
+      await fireEvent.press(option("Aalto University"));
+      expect(drawn("University abroad")).toBe(drawn("Aalto University"));
+    });
+
+    it("has no box of its own: the school's says both", async () => {
+      await show("university", { university: ["abroad"], universityAbroad: "Tartu" });
       expect(screen.getAllByText("Show on my card")).toHaveLength(1);
       expect(screen.getByRole("checkbox", { name: /^Show on my card: / })).toBeTruthy();
     });

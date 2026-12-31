@@ -18,7 +18,6 @@ import {
   UNIVERSITY_ABROAD,
   universityOfGuild,
 } from "@kuutti/schema";
-import Globe from "lucide-react-native/icons/globe";
 import type React from "react";
 import { type Ref, useCallback, useState } from "react";
 import { AccessibilityInfo, View } from "react-native";
@@ -29,7 +28,6 @@ import { Notice } from "@/components/Notice";
 import { NEEDED_MARK } from "@/components/RowGroup";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Icon } from "@/components/ui/icon";
 import { Label } from "@/components/ui/label";
 import { Stepper } from "@/components/ui/stepper";
 import { Switch } from "@/components/ui/switch";
@@ -195,10 +193,10 @@ export const withHeight = (fields: ProfileFields): ProfileFields =>
  * and the one adaptive text of the sheet, but for the guilds (#677): they are
  * asked only of the schools named, under each school's name and by faculty
  * where its register has them, by their own names, and a school taken back
- * takes its guilds along; and for the school abroad (#960), which has a globe
- * before it and, once chosen, a field under the schools for its name, drawn
- * here and not where the registry has the name. The profile screen and the
- * later screens share it; the draft and its update are the caller's.
+ * takes its guilds along; and for the school abroad (#960), which looks like
+ * any other and, once chosen, has a field under the schools for its name,
+ * drawn here and not where the registry has the name. The profile screen and
+ * the later screens share it; the draft and its update are the caller's.
  */
 export function FieldEditor({
   field,
@@ -297,17 +295,13 @@ export function FieldEditor({
         chosen={selected}
         several={spec.kind === "multi"}
         glyph={
-          option === UNIVERSITY_ABROAD ? (
-            <Icon as={Globe} size={18} className="shrink-0" />
-          ) : (
-            optionGlyph(field, option) && (
-              <OptionGlyph
-                field={field}
-                option={option}
-                // The colour of the words beside it, as the mark takes by itself.
-                className={selected ? "text-chosen-foreground" : undefined}
-              />
-            )
+          optionGlyph(field, option) && (
+            <OptionGlyph
+              field={field}
+              option={option}
+              // The colour of the words beside it, as the mark takes by itself.
+              className={selected ? "text-chosen-foreground" : undefined}
+            />
           )
         }
         onPress={press}

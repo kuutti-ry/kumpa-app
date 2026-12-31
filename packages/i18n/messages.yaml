@@ -1905,7 +1905,7 @@ profile.option.university.novia:
 
 profile.option.university.abroad:
   en: "University abroad"
-  description: "Option abroad of the university field (#863, the maintainer's of 26/12/2026): a school outside Finland, whose name the person may type in a field of its own (#960), which the card then says in its place. The tenth in the picker, with a globe before it, and never marked as shared on a card."
+  description: "Option abroad of the university field (#863, the maintainer's of 26/12/2026): a school outside Finland, whose name the person may type in a field of its own (#960), which the card then says in its place. The tenth in the picker, and never marked as shared on a card."
   fi: "Yliopisto ulkomailla"
   sv: "Universitet utomlands"
 

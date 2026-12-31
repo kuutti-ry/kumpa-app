@@ -11,7 +11,6 @@ import Dice5 from "lucide-react-native/icons/dice-5";
 import Drama from "lucide-react-native/icons/drama";
 import Dumbbell from "lucide-react-native/icons/dumbbell";
 import EyeOff from "lucide-react-native/icons/eye-off";
-import Globe from "lucide-react-native/icons/globe";
 import GraduationCap from "lucide-react-native/icons/graduation-cap";
 import HeartHandshake from "lucide-react-native/icons/heart-handshake";
 import House from "lucide-react-native/icons/house";
@@ -55,8 +54,9 @@ const SnusCan = drawn(
  * smoking, a tin for snus. A question's own label has none, as the designers'
  * wireframe draws it. Placeholders until the designer draws the set;
  * decorative, so the words alone name the field. A religion has none, neither
- * here nor on its options (the maintainer, 27/12/2026). The distance among the
- * deal-breakers has one, being no field of the registry (ADR-061 §7).
+ * here nor on its options (the maintainer, 27/12/2026), and the name of a
+ * university abroad none, since a card shows it as its university. The distance
+ * among the deal-breakers has one, being no field of the registry (ADR-061 §7).
  */
 export const FIELD_ICONS: Readonly<Record<DealBreakerField, LucideIcon | null>> = {
   intent: Compass,
@@ -79,7 +79,7 @@ export const FIELD_ICONS: Readonly<Record<DealBreakerField, LucideIcon | null>> 
   hideFromField: EyeOff,
   occupationTitle: IdCard,
   university: University,
-  universityAbroad: Globe,
+  universityAbroad: null,
   guild: UsersRound,
   politics: Vote,
   religion: null,
