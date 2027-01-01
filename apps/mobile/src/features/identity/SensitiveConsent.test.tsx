@@ -24,20 +24,11 @@ afterEach(() => {
 });
 
 describe("SensitiveConsent", () => {
-  it("says what the consent covers, links the full text, and is one switch", async () => {
+  it("links the full text, which has the version, and is one switch", async () => {
     const onChange = jest.fn();
     await renderWithTheme(
       <SensitiveConsent checked={false} disabled={false} onChange={onChange} />,
     );
-    expect(screen.getByText("Sensitive answers")).toBeTruthy();
-    expect(
-      screen.getByText(/^These answers are special categories of personal data\./),
-    ).toBeTruthy();
-    // What else is done with an answer than showing it (GDPR art. 13): matching, and what one may infer.
-    expect(screen.getByText(/other users can filter by them, and so can you/)).toBeTruthy();
-    expect(
-      screen.getByText(/withdrawal erases the answers and your filters by party and religion/),
-    ).toBeTruthy();
     const agree = screen.getByRole("switch", { name: AGREE });
     expect(agree.props.accessibilityState?.checked).toBe(false);
     noProblems();
@@ -53,8 +44,83 @@ describe("SensitiveConsent", () => {
     );
   });
 
-  // The maintainer's words of 31/12/2026, in the designer's list (#960): the
-  // order of the eyes is the component's, the order of the lines the text's.
+  // The app's own explanation, short (the maintainer, 01/01/2027), and never the
+  // legal text, which the link opens: what the answers are, the three of them, what
+  // is done with them besides showing (GDPR art. 13), and how the consent is withdrawn.
+  it.each([
+    [
+      "en-US",
+      [
+        "Sensitive answers",
+        /^These answers are special categories of personal data\. .*Kuutti ry/,
+        "Who you are looking for",
+        "Never shown on your profile",
+        "Parties you could vote for",
+        "You choose if they’re shown",
+        "Religion",
+        "You choose if it’s shown",
+        /for matching and for statistics .* even if you hide them: other users can filter by them/,
+        /withdraw your consent in the app at any time\. This erases these answers and your filters by party and religion\./,
+        /^Read the full text on the website/,
+        AGREE,
+      ],
+    ],
+    [
+      "fi-FI",
+      [
+        "Arkaluonteiset vastaukset",
+        /^Nämä vastaukset kuuluvat erityisiin henkilötietoryhmiin\. .*Kuutti ry/,
+        "Kenen seuraa etsit",
+        "Ei koskaan näy profiilissasi",
+        "Puolueet, joita voisit äänestää",
+        "Sinä päätät, näkyvätkö ne",
+        "Uskonto",
+        "Sinä päätät, näkyykö se",
+        /yhdistämiseen ja tilastoihin.* vaikka piilottaisit ne: muut käyttäjät voivat rajata hakuaan/,
+        /perua suostumuksen sovelluksessa milloin tahansa\. Peruminen poistaa nämä vastaukset sekä puolueita ja uskontoa koskevat rajauksesi\./,
+        // The English binds (ADR-010 §9), and the other two are translations of it.
+        "Tämä on käännös. Englanninkielinen teksti on sitova.",
+        /^Lue koko teksti verkkosivuilta/,
+        "Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja",
+      ],
+    ],
+    [
+      "sv-FI",
+      [
+        "Känsliga svar",
+        /^De här svaren hör till särskilda kategorier av personuppgifter\. .*Kuutti ry/,
+        "Vem du söker",
+        "Visas aldrig på din profil",
+        "Partier du kan tänka dig att rösta på",
+        "Du väljer om de visas",
+        "Religion",
+        "Du väljer om den visas",
+        /för matchning och för statistik .* även om du döljer dem: andra användare kan filtrera på dem/,
+        /när som helst ta tillbaka ditt samtycke i appen\. Då raderas de här svaren och dina filter för partier och religion\./,
+        "Det här är en översättning. Det är den engelska texten som gäller.",
+        /^Läs hela texten på webbplatsen/,
+        "Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna",
+      ],
+    ],
+  ] as const)(
+    "explains the consent on a %s phone in the app's own words, and nothing else",
+    async (languageTag, lines) => {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
+      await renderWithTheme(
+        <SensitiveConsent checked={false} disabled={false} onChange={jest.fn()} />,
+      );
+      const said = screen.getAllByText(/./).map((node) => String(node.props.children));
+      expect(said).toEqual(
+        lines.map((line) => (typeof line === "string" ? line : expect.stringMatching(line))),
+      );
+      expect(screen.getByRole("switch", { name: lines.at(-1) as string })).toBeTruthy();
+      expect(
+        screen.getByRole("link", { name: new RegExp(String(CONSENT_VERSIONS.special_category)) }),
+      ).toBeTruthy();
+    },
+  );
+
+  // The maintainer's words of 31/12/2026, in the designer's list (#960).
   it.each([
     [
       "en-US",
@@ -70,6 +136,14 @@ describe("SensitiveConsent", () => {
         ["Kenen seuraa etsit", "Ei koskaan näy profiilissasi", EyeOff],
         ["Puolueet, joita voisit äänestää", "Sinä päätät, näkyvätkö ne", Eye],
         ["Uskonto", "Sinä päätät, näkyykö se", Eye],
+      ],
+    ],
+    [
+      "sv-FI",
+      [
+        ["Vem du söker", "Visas aldrig på din profil", EyeOff],
+        ["Partier du kan tänka dig att rösta på", "Du väljer om de visas", Eye],
+        ["Religion", "Du väljer om den visas", Eye],
       ],
     ],
   ] as const)(
@@ -95,8 +169,6 @@ describe("SensitiveConsent", () => {
         expect(within(line).getByText(shown)).toBeTruthy();
         expect(shapes(line)).toEqual(drawings.get(eye));
       }
-      // The list's own marks are the text's, for the website: none is drawn.
-      expect(screen.queryByText(/^- |\n/)).toBeNull();
     },
   );
 
@@ -131,22 +203,5 @@ describe("SensitiveConsent", () => {
     // What the words ask for is a press away (#911).
     expect(screen.getByRole("button", { name: "Update the app" })).toBeTruthy();
     noProblems();
-  });
-
-  it.each([
-    ["en-US", null],
-    ["sv-FI", null],
-    // Only the Finnish text is a translation of the one that binds.
-    ["fi-FI", "Tämä on käännös. Englanninkielinen teksti on sitova."],
-  ])("on a %s phone says which text binds: %s", async (languageTag, line) => {
-    (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
-    await renderWithTheme(
-      <SensitiveConsent checked={false} disabled={false} onChange={jest.fn()} />,
-    );
-    if (line) expect(screen.getByText(line)).toBeTruthy();
-    else {
-      expect(screen.queryByText(/käännös|översättning|translation/)).toBeNull();
-      expect(screen.getByRole("switch")).toBeTruthy();
-    }
   });
 });

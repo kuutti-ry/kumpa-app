@@ -1,11 +1,10 @@
-import { VOICE_QUESTION_KEYS, type VoiceQuestionKey } from "@kuutti/schema";
+import type { VoiceQuestionKey } from "@kuutti/schema";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { File } from "expo-file-system";
 import { useState } from "react";
-import { AccessibilityInfo, AppState, Linking, Platform } from "react-native";
-import { writePreference } from "@/lib/preferences";
+import { AppState, Linking, Platform } from "react-native";
 import { RevealProvider } from "@/lib/reveal";
-import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
+import { noProblems } from "@/test/a11y";
 import { fakeAudio } from "@/test/audio";
 import { deferred } from "@/test/deferred";
 import { renderWithTheme } from "@/test/render";
@@ -13,7 +12,8 @@ import type { Recording } from "./files";
 import { VoiceRecorder } from "./VoiceRecorder";
 
 // "Let them hear you" (ADR-086 §1, §2): a question first, then the microphone,
-// which is asked for on the press alone and let go of whatever happens.
+// which is asked for on the press alone and let go of whatever happens. Which
+// questions are offered is useVoiceQuestions.test.tsx's.
 
 const audioModule = fakeAudio();
 const { __audio: audio, requestRecordingPermissionsAsync: ask } = audioModule;
@@ -28,10 +28,6 @@ const button = (name: string) => screen.findByRole("button", { name });
 const press = async (name: string) => fireEvent.press(await button(name));
 const disabled = (name: string) =>
   screen.getByRole("button", { name }).props.accessibilityState?.disabled === true;
-const questions = () =>
-  screen
-    .getAllByRole("radio")
-    .map((node) => String(node.props.accessibilityLabel ?? "").replace(/^✓ /, ""));
 const pick = (name: string) => fireEvent.press(screen.getByRole("radio", { name }));
 /** Seconds of a voice, a tenth at a time, as the microphone gives it. */
 const speak = (seconds: number, rate = 16_000) =>
@@ -43,15 +39,16 @@ const speak = (seconds: number, rate = 16_000) =>
 
 const onRecording = jest.fn();
 const onBusy = jest.fn();
-/** The page's part: it holds the question and the recording. */
-function Page({ taken = [], start = null }: { taken?: string[]; start?: VoiceQuestionKey | null }) {
+const OFFERED = ["sunday", "my_dialect", "worst_joke"] as const satisfies VoiceQuestionKey[];
+/** The page's part: it offers the questions, and holds the one picked and the recording. */
+function Page({ start = null }: { start?: VoiceQuestionKey | null }) {
   const [question, setQuestion] = useState<VoiceQuestionKey | null>(start);
   const [recording, setRecording] = useState<Recording | null>(null);
   return (
     <VoiceRecorder
+      questions={OFFERED}
       question={question}
       recording={recording}
-      taken={taken}
       onQuestion={setQuestion}
       onRecording={(next) => {
         onRecording(next);
@@ -70,77 +67,34 @@ async function recording() {
   return view;
 }
 
-/** The deck in the list's own order: the seven drawn, then the hundred less four. */
-const straight = JSON.stringify({ order: VOICE_QUESTION_KEYS.map((_, place) => place), at: 0 });
-
-beforeEach(async () => {
+beforeEach(() => {
   audio.reset();
   files.clear();
   for (const mock of [onRecording, onBusy, captureException]) mock.mockReset();
   ask.mockReset().mockResolvedValue({ granted: true });
-  await writePreference("voiceDeck", straight);
 });
 afterEach(() => {
   jest.useRealTimers();
   jest.restoreAllMocks();
 });
 
-const DRAWN = [
-  "My ideal Sunday",
-  "A good first date is",
-  "The last thing that made me laugh",
-  "Ask me about",
-  "A word in my dialect",
-  "The song stuck in my head",
-  "My worst joke",
-];
-
 describe("the questions", () => {
-  it("are the seven the designers draw, on a phone that opens them for the first time", async () => {
-    await writePreference("voiceDeck", "");
+  it("are those the page offers, one of them picked at a time", async () => {
     await renderWithTheme(<Page />);
-    await waitFor(() => expect(questions()).toEqual(DRAWN));
-    expect(pressables(screen.toJSON() as HostNode).flatMap((node) => a11yProblems(node))).toEqual(
-      [],
-    );
-  });
-
-  it("are seven others on the button, said aloud, until every one was shown", async () => {
-    const said = jest.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions");
-    await renderWithTheme(<Page />);
-    await waitFor(() => expect(questions()).toEqual(DRAWN));
-    const seen = new Set(questions());
-    for (let page = 1; page < Math.ceil(VOICE_QUESTION_KEYS.length / 7); page += 1) {
-      await press("Show other questions");
-      for (const question of questions()) {
-        expect(seen.has(question)).toBe(false);
-        seen.add(question);
-      }
-    }
-    expect(seen.size).toBe(VOICE_QUESTION_KEYS.length);
-    expect(said).toHaveBeenCalled();
-    await press("Show other questions");
-    expect(questions()).toEqual(DRAWN);
-  });
-
-  it("leave out those answered in writing, and keep the one picked in sight among others", async () => {
-    await renderWithTheme(<Page taken={["sunday", "ask_me"]} />);
-    await waitFor(() => expect(questions()).toHaveLength(7));
-    expect(questions().slice(0, 5)).toEqual(
-      DRAWN.filter((name) => name !== "My ideal Sunday" && name !== "Ask me about"),
-    );
+    expect(screen.getByLabelText("Let them hear you").props.accessibilityRole).toBe("radiogroup");
+    const names = () => screen.getAllByRole("radio").map((node) => node.props.accessibilityLabel);
+    expect(names()).toEqual(["My ideal Sunday", "A word in my dialect", "My worst joke"]);
+    await pick("A word in my dialect");
     await pick("My worst joke");
-    await press("Show other questions");
-    expect(questions()).toHaveLength(7);
-    expect(questions()[0]).toBe("My worst joke");
-    expect(questions()).not.toContain("A word in my dialect");
+    expect(names()).toEqual(["My ideal Sunday", "A word in my dialect", "✓ My worst joke"]);
+    expect(screen.getAllByRole("radio", { checked: true })).toHaveLength(1);
+    noProblems();
   });
 });
 
 describe("recording", () => {
   it("waits for a question, and asks for the microphone on the press alone", async () => {
     await renderWithTheme(<Page />);
-    await waitFor(() => expect(questions()).toHaveLength(7));
     expect(screen.getByText("Pick a question first")).toBeTruthy();
     expect(screen.getByText("0:00 / 0:30")).toBeTruthy();
     expect(disabled("Record")).toBe(true);

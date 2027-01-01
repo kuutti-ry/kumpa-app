@@ -112,6 +112,7 @@ describe("the profile client", () => {
       ...update,
       displayName: "Aino K",
       educationBox: true,
+      refusalBox: true,
     });
     // Before the first save nothing is stored, and the screen builds on nothing.
     const first = jest.fn(() => update);

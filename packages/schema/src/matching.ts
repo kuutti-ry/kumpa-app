@@ -59,7 +59,8 @@ export const QueueEntry = z
     /**
      * The person's own deal-breakers, not paused, whose field the card says
      * nothing on, unanswered or hidden alike (#99, ADR-042 §8, #515): "Doesn't
-     * say: {field}". Absent on an older API.
+     * say: {field}". Never one no card carries, the views on drug use. Absent on
+     * an older API.
      */
     notAnswered: z.array(DealBreakerField).max(DEAL_BREAKERS_CAP).optional(),
     /**

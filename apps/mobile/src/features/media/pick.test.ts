@@ -1,8 +1,16 @@
-import { Directory, Paths } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { Platform } from "react-native";
+import { fingerprintOf, installFingerprints, removeFingerprints } from "@/test/fingerprints";
 import { setLocalCheck } from "./localCheck";
-import { pickPhotos, pickPrepared, prepareForUpload, UPLOAD_LONG_EDGE } from "./pick";
+import {
+  type PickedAsset,
+  pickPhotos,
+  pickPrepared,
+  prepareForUpload,
+  UPLOAD_LONG_EDGE,
+  withoutThoseThere,
+} from "./pick";
 
 const { ImageManipulator } = jest.requireMock("expo-image-manipulator") as {
   ImageManipulator: { manipulate: jest.Mock };
@@ -91,6 +99,100 @@ describe("picking photos", () => {
   it("reads a picker that throws as a denied permission", async () => {
     launch.mockRejectedValueOnce(new Error("Missing permission"));
     expect(await pickPhotos()).toEqual({ kind: "denied" });
+  });
+});
+
+// A picture is added once (the maintainer, 01/01/2027): the picker's copy of it
+// is the same file each time, whatever is made of it afterwards.
+describe("the picture a photo came from", () => {
+  const COPY = "file:///cache/ImagePicker/a.jpg";
+  const picks = (...uris: string[]) =>
+    launch.mockResolvedValueOnce({
+      canceled: false,
+      assets: uris.map((uri) => ({ uri, width: 3000, height: 2000 })),
+    });
+  const sources = async () => {
+    const picked = await pickPhotos(6);
+    return picked.kind === "picked" ? picked.assets.map(({ source }) => source) : picked.kind;
+  };
+  beforeEach(installFingerprints);
+  afterEach(removeFingerprints);
+
+  it("is told by what is in the file, whatever the copy is called", async () => {
+    files.set(COPY, "the lake");
+    files.set("file:///cache/ImagePicker/b.jpg", "the lake");
+    files.set("file:///cache/ImagePicker/c.jpg", "the sauna");
+    picks(COPY, "file:///cache/ImagePicker/b.jpg", "file:///cache/ImagePicker/c.jpg");
+    const lake = fingerprintOf("the lake");
+    expect(await sources()).toEqual([lake, lake, fingerprintOf("the sauna")]);
+  });
+
+  it("is the library's still once it is resized", async () => {
+    files.set(COPY, "the lake");
+    picks(COPY);
+    expect(await pickPrepared()).toEqual({
+      kind: "picked",
+      photo: {
+        uri: `${COPY}#resized`,
+        width: 1600,
+        height: 1067,
+        mimeType: "image/jpeg",
+        source: fingerprintOf("the lake"),
+      },
+    });
+  });
+
+  it.each<[string, () => void]>([
+    ["of a file that is not there", () => void files.delete(COPY)],
+    [
+      "where the phone fails to read it",
+      () =>
+        Object.defineProperty(File.prototype, "md5", {
+          configurable: true,
+          get() {
+            throw new Error("unreadable");
+          },
+        }),
+    ],
+    ["on the web target", () => void jest.replaceProperty(Platform, "OS", "web")],
+  ])("is not known %s, and the picture is picked all the same", async (_what, set) => {
+    files.set(COPY, "the lake");
+    set();
+    picks(COPY);
+    expect(await pickPhotos(6)).toEqual({
+      kind: "picked",
+      assets: [{ uri: COPY, width: 3000, height: 2000 }],
+    });
+  });
+
+  describe("without those that are there", () => {
+    const copy = (name: string, source?: string): PickedAsset => {
+      const uri = `file:///cache/ImagePicker/${name}.jpg`;
+      files.set(uri, name);
+      return { uri, width: 3000, height: 2000, ...(source ? { source } : {}) };
+    };
+    const names = (assets: readonly PickedAsset[]) =>
+      assets.map(({ uri }) => uri.replace(/^.*\/|\.jpg$/g, ""));
+
+    it("keeps the others in the order picked, counts them, and leaves no copy of them", () => {
+      const picked = [copy("a", "1"), copy("b", "2"), copy("c", "3"), copy("d", "4")];
+      const { fresh, already } = withoutThoseThere(picked, ["3", "9", "1"]);
+      expect(names(fresh)).toEqual(["b", "d"]);
+      expect(already).toBe(2);
+      expect([...files.keys()]).toEqual(fresh.map(({ uri }) => uri));
+    });
+
+    it("adds one picked twice at once a single time", () => {
+      const { fresh, already } = withoutThoseThere([copy("a", "1"), copy("again", "1")], []);
+      expect(names(fresh)).toEqual(["a"]);
+      expect(already).toBe(1);
+    });
+
+    it("takes none for another where no picture is known", () => {
+      const { fresh, already } = withoutThoseThere([copy("a"), copy("b")], [undefined, "1"]);
+      expect(names(fresh)).toEqual(["a", "b"]);
+      expect(already).toBe(0);
+    });
   });
 });
 

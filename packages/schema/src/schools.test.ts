@@ -12,7 +12,7 @@ import {
 
 // The schools a person may name (#677, #958): the universities of guilds.ts,
 // the vocational schools as Vipunen counted their students in 2025, and which
-// of them a level of education puts first.
+// of them a level of education leads to.
 
 describe("the schools (#958)", () => {
   it("are the universities, the vocational schools, then another vocational school, each once", () => {
@@ -65,7 +65,7 @@ describe("the schools (#958)", () => {
   });
 });
 
-describe("the schools a level of education leads to (the maintainer, 31/12/2026, #958)", () => {
+describe("the schools a level of education leads to, and no others (the maintainer, 01/01/2027)", () => {
   it.each([
     ["no level yet", undefined],
     ["comprehensive school", "peruskoulu"],
@@ -73,44 +73,39 @@ describe("the schools a level of education leads to (the maintainer, 31/12/2026,
     expect(schoolsFor(level)).toBeNull();
   });
 
-  it("are every school after any other level, each once, some first and the rest under them", () => {
-    for (const level of EDUCATION_LEVELS.filter((one) => one !== "peruskoulu")) {
-      const choice = schoolsFor(level);
-      const all = [...(choice?.first ?? []), ...(choice?.others ?? [])];
-      expect(all.length, level).toBe(SCHOOLS.length);
-      expect([...all].sort(), level).toEqual([...SCHOOLS].sort());
-      expect(choice?.first.length, level).toBeGreaterThan(0);
-      expect(choice?.others.length, level).toBeGreaterThan(0);
-    }
-  });
-
-  it("begin with the vocational schools after an upper secondary or vocational education", () => {
-    expect(schoolsFor("toinen_aste")).toEqual({
-      first: [...VOCATIONAL_SCHOOLS, OTHER_VOCATIONAL_SCHOOL],
-      others: UNIVERSITIES,
-    });
+  it("are the vocational schools and no university after an upper secondary or vocational education", () => {
+    expect(schoolsFor("toinen_aste")).toEqual([...VOCATIONAL_SCHOOLS, OTHER_VOCATIONAL_SCHOOL]);
   });
 
   it.each(["kandi", "maisteri"] as const)(
-    "begin with the universities of both kinds after %s",
+    "are the universities of both kinds and no vocational school after %s",
     (level) => {
-      expect(schoolsFor(level)).toEqual({
-        first: UNIVERSITIES,
-        others: [...VOCATIONAL_SCHOOLS, OTHER_VOCATIONAL_SCHOOL],
-      });
+      expect(schoolsFor(level)).toEqual(UNIVERSITIES);
     },
   );
 
-  it("begin with the universities that give a doctorate after one, the applied ones among the others", () => {
-    const choice = schoolsFor("tohtori");
-    // Finland's thirteen universities, and abroad.
-    expect(choice?.first).toHaveLength(13 + 1);
-    expect(choice?.first.at(-1)).toBe(UNIVERSITY_ABROAD);
+  it("are the thirteen universities that give a doctorate, and one abroad, after one", () => {
+    const schools = schoolsFor("tohtori") ?? [];
+    expect(schools).toHaveLength(13 + 1);
     for (const applied of ["metropolia", "haaga_helia", "laurea", "novia"] as const) {
-      expect(choice?.first, applied).not.toContain(applied);
+      expect(schools, applied).not.toContain(applied);
     }
-    expect(
-      choice?.others.slice(0, 22).every((school) => UNIVERSITIES.includes(school as never)),
-    ).toBe(true);
+    // The ten in sight end with one abroad; the rest stand in the order the other levels have them.
+    expect(schools[9]).toBe(UNIVERSITY_ABROAD);
+    const named = (list: readonly string[]) =>
+      list.filter((school) => school !== UNIVERSITY_ABROAD);
+    expect(named(schools)).toEqual(
+      named(UNIVERSITIES).filter((school) => (schools as readonly string[]).includes(school)),
+    );
+  });
+
+  it("have one abroad after every degree, and each school once, all of them on the list", () => {
+    for (const level of EDUCATION_LEVELS) {
+      const schools = schoolsFor(level);
+      if (schools === null) continue;
+      expect(new Set(schools).size, level).toBe(schools.length);
+      for (const school of schools) expect(SCHOOLS, `${level}: ${school}`).toContain(school);
+      expect(schools.includes(UNIVERSITY_ABROAD), level).toBe(level !== "toinen_aste");
+    }
   });
 });

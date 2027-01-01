@@ -1,16 +1,16 @@
 import { PROFILE_PARTS } from "@kuutti/schema";
 import { AFTER_STEPS, fieldsOf, openAt, wayOf } from "./steps";
 
-// The screens after the bank (#958), in the order of the maintainer's sheet of 01/01/2027.
+// The screens after the bank (#958), in the order of the maintainer's sheet of
+// 01/01/2027, the voice answer moved to the end on their word of that day.
 
 const ASKED = { consented: true, voiced: false };
 
 describe("the screens after the bank", () => {
-  it("are the twelve of the sheet, the most useful first", () => {
+  it("are the twelve of the sheet, the most useful first, the voice answer and the last words at the end", () => {
     expect(AFTER_STEPS).toEqual([
       "ages",
       "monogamy",
-      "voice",
       "hobbies",
       "religion",
       "work",
@@ -19,6 +19,7 @@ describe("the screens after the bank", () => {
       "exercise",
       "zodiac",
       "pets",
+      "voice",
       "bio",
     ]);
     expect(wayOf(ASKED)).toEqual(AFTER_STEPS);
@@ -65,7 +66,7 @@ describe("where they open", () => {
     ["the one they stood on", "work", ASKED, "work"],
     ["the last", "bio", ASKED, "bio"],
     ["the next, past a religion", "religion", { ...ASKED, consented: false }, "work"],
-    ["the next, past a voice answer there is", "voice", { ...ASKED, voiced: true }, "hobbies"],
+    ["the last, past a voice answer there is", "voice", { ...ASKED, voiced: true }, "bio"],
   ] as const)("is %s", (_which, at, asking, step) => {
     expect(openAt(at, asking)).toBe(step);
   });

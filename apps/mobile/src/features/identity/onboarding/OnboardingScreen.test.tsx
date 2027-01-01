@@ -24,7 +24,6 @@ import { hasCutText } from "@/test/layout";
 import { renderWithTheme } from "@/test/render";
 import { FakeXhr, partsOf } from "@/test/xhr";
 import { MAX_FONT_SCALE } from "@/theme/a11y";
-import { markAfter } from "../after/mark";
 import { type HeldAnswers, keepPhoto } from "../held-answers";
 import { OnboardingScreen } from "./OnboardingScreen";
 import { expectHeldAnswers, saveHeldAnswers, saveWaitingAnswers } from "./save-held";
@@ -143,13 +142,9 @@ const profileOf = (more: Partial<Profile> = {}): Profile => ({
 
 /**
  * A tiny server: the status is computed from what the steps wrote, as the API
- * does (#146). It answers the invitations (#107) only when a test says whether
- * a code may be typed; otherwise their read is a 404, which onboarding passes
- * over without a word.
+ * does (#146).
  */
-function fakeApi(
-  options: { redeemable?: boolean; reward?: unknown; redeem?: () => Response } = {},
-) {
+function fakeApi() {
   const server: {
     /** The versions of the website's texts in force; a text that changes moves its own. */
     inForce: { terms: string; privacy: string };
@@ -267,19 +262,6 @@ function fakeApi(
         url: "https://media.test/media/k/thumb.webp?Signature=s",
         expiresAt: "2030-01-01T00:15:00.000Z",
       });
-    }
-    if (path === "/invitations" && options.redeemable !== undefined) {
-      return json({
-        canInvite: false,
-        redeemable: options.redeemable,
-        reward: options.reward ?? { inviterFish: 1, friendFish: 1 },
-        open: [],
-        counted: 0,
-        earned: { fish: 0 },
-      });
-    }
-    if (path === "/invitations/redeem") {
-      return options.redeem?.() ?? new Response(null, { status: 204 });
     }
     if (path === "/profile" && request.method === "GET") return json(profileResponse());
     if (path === "/profile") {
@@ -515,7 +497,8 @@ describe("OnboardingScreen", () => {
     await goOn();
 
     await page("Where do you live?");
-    expect(server.profile?.fields).toEqual({ height: 174 });
+    // A woman's wheel opens at 163 (the maintainer, 01/01/2027).
+    expect(server.profile?.fields).toEqual({ height: 162 });
     await type(screen.getByLabelText("Postal code"), "00530");
     checkA11y();
     await press(row("Kallio"));
@@ -535,7 +518,7 @@ describe("OnboardingScreen", () => {
 
     await page("Who are you looking for?");
     expect(server.profile?.fields).toEqual({
-      height: 174,
+      height: 162,
       education: "maisteri",
       languages: ["fi", "sv"],
     });
@@ -601,6 +584,8 @@ describe("OnboardingScreen", () => {
     expect(calls.filter((c) => c.path === "/preferences" && c.method === "PUT")).toEqual([
       { method: "PUT", path: "/preferences", body: { seeks: ["man", "non_binary"] } },
     ]);
+    // No friend's code is asked for now, nor read whether one may be typed (the maintainer, 01/01/2027).
+    expect(calls.filter((c) => c.path.startsWith("/invitations"))).toEqual([]);
     // Nobody is asked the ages for want of them: every account has some (#958).
     expect(server.ageWindow).toEqual({ min: AGE_MIN, max: AGE_MAX });
     // Every step in one walk: a CI runner needs more than a test's five seconds for it, and a walk cut
@@ -1325,156 +1310,6 @@ describe("OnboardingScreen", () => {
     checkA11y();
   });
 
-  it("offers a friend's invitation code once, right after the identity, and Skip goes on to the next question (#107, #418, #681)", async () => {
-    // The answers held before the bank landed; the acceptances did not.
-    const { server, calls } = fakeApi({ redeemable: true });
-    heldLanded(server);
-    await markAfter("start");
-    await show(<OnboardingScreen />);
-    await press(await screen.findByRole("button", { name: AGREE }));
-    await flush();
-    await pastVerified();
-    await waitFor(() => expect(screen.getByText("Did a friend invite you?")).toBeTruthy());
-    asked("Did a friend invite you?");
-    expect(screen.queryByText(/^Step \d+ of \d+$/)).toBeNull();
-    expect(screen.getByLabelText("Invitation code")).toBeTruthy();
-    // What it earns, the field and the way past it: nothing explains them, and nothing points to Settings (#581).
-    expect(drawn()).toEqual([
-      "Did a friend invite you?",
-      "The code earns you a flower and your friend a flower once your profile is complete.",
-      "Invitation code",
-      "Use the code",
-      "Skip",
-    ]);
-    checkA11y();
-    await press(screen.getByRole("button", { name: "Skip" }));
-    await page("Kids");
-    // Once a walk: the status read again on focus does not bring it back.
-    await act(async () => {
-      focus();
-      await settle(120);
-    });
-    await page("Kids");
-    expect(calls.filter((c) => c.path === "/invitations")).toHaveLength(1);
-    expect(calls.filter((c) => c.path === "/invitations/redeem")).toEqual([]);
-  });
-
-  it("says one moment and nothing else while the invitations are read, and the step comes with their answer (#503, #581)", async () => {
-    const { server } = fakeApi({ redeemable: true });
-    server.consents.push(consented("terms"), consented("privacy"));
-    // The server above, but the invitations wait for the test.
-    const answered = globalThis.fetch;
-    let release: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    globalThis.fetch = jest.fn(async (input: Request | string, init?: RequestInit) => {
-      const request = input instanceof Request ? input : new Request(input, init);
-      if (new URL(request.url).pathname === "/invitations") await held;
-      return answered(request);
-    }) as unknown as typeof fetch;
-    await begin();
-    await waitFor(() => expect(screen.getByText("Loading…")).toBeTruthy());
-    // Centred, as the status's own wait: no heading until there is an offer, and no number.
-    expect(drawn()).toEqual(["Loading…"]);
-    expect(screen.getByText("Loading…").props.accessibilityLiveRegion).toBe("polite");
-    await act(async () => {
-      release();
-      await settle();
-    });
-    await waitFor(() => expect(screen.getByText("Did a friend invite you?")).toBeTruthy());
-    asked("Did a friend invite you?");
-    expect(screen.queryByText("Loading…")).toBeNull();
-  });
-
-  it.each([
-    [
-      { inviterFish: 1, friendFish: 1 },
-      "The code earns you a flower and your friend a flower once your profile is complete.",
-    ],
-    [
-      { inviterFish: 0, friendFish: 2 },
-      "The code earns you 2 flowers once your profile is complete.",
-    ],
-  ])(
-    "says at the step what the reward %j read from the API earns (#503)",
-    async (reward, words) => {
-      const { server } = fakeApi({ redeemable: true, reward });
-      server.consents.push(consented("terms"), consented("privacy"));
-      await begin();
-      await waitFor(() => expect(screen.getByText(words)).toBeTruthy());
-      checkA11y();
-    },
-  );
-
-  it("leaves the line out of the step when the reward read earns the person nothing (#503)", async () => {
-    const { server } = fakeApi({ redeemable: true, reward: { inviterFish: 1, friendFish: 0 } });
-    server.consents.push(consented("terms"), consented("privacy"));
-    await begin();
-    await waitFor(() => expect(screen.getByText("Did a friend invite you?")).toBeTruthy());
-    expect(screen.getByLabelText("Invitation code")).toBeTruthy();
-    expect(screen.queryByText(/^The code earns/)).toBeNull();
-    checkA11y();
-  });
-
-  it("takes a code that works, says it is in, and Continue goes on to the name (#107)", async () => {
-    const { server, calls } = fakeApi({ redeemable: true });
-    server.consents.push(consented("terms"), consented("privacy"));
-    await begin();
-    await waitFor(() => expect(screen.getByText("Did a friend invite you?")).toBeTruthy());
-    await type(screen.getByLabelText("Invitation code"), "abcde-fghjk");
-    await press(screen.getByRole("button", { name: "Use the code" }));
-    expect(calls.filter((c) => c.path === "/invitations/redeem")).toEqual([
-      { method: "POST", path: "/invitations/redeem", body: { code: "abcde-fghjk" } },
-    ]);
-    expect(screen.getByText("Invitation code accepted.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
-    checkA11y();
-    await press(screen.getByRole("button", { name: "Continue" }));
-    await waitFor(() => expect(screen.getByText("What should we call you?")).toBeTruthy());
-  });
-
-  it("says a refused code in the API's words and stays at the step until it is skipped (#107)", async () => {
-    const { server } = fakeApi({
-      redeemable: true,
-      redeem: () =>
-        json({ error: { code: "invitation_unknown", message: "x", requestId: "r" } }, 404),
-    });
-    server.consents.push(consented("terms"), consented("privacy"));
-    await begin();
-    await waitFor(() => expect(screen.getByText("Did a friend invite you?")).toBeTruthy());
-    await type(screen.getByLabelText("Invitation code"), "ABCDE FGHJK");
-    await press(screen.getByRole("button", { name: "Use the code" }));
-    expect(screen.getByText("That code does not work. Check it and try again.")).toBeTruthy();
-    // The step's own words, not onboarding's: nothing in onboarding failed.
-    expect(screen.queryByText("Something did not load. Try again.")).toBeNull();
-    expect(screen.getByText("Did a friend invite you?")).toBeTruthy();
-    await press(screen.getByRole("button", { name: "Skip" }));
-    await waitFor(() => expect(screen.getByText("What should we call you?")).toBeTruthy());
-  });
-
-  it.each([
-    ["the API says no code may be typed", false, undefined],
-    ["the invitations cannot be read", undefined, undefined],
-    ["the answer is not the contract", true, { fish: 1, likes: 0 }],
-  ])("goes straight on to the name when %s (#107)", async (_why, redeemable, reward) => {
-    const { server, calls } = fakeApi({ redeemable, reward });
-    server.consents.push(consented("terms"), consented("privacy"));
-    await begin();
-    await waitFor(() => expect(screen.getByText("What should we call you?")).toBeTruthy());
-    expect(screen.queryByText("Did a friend invite you?")).toBeNull();
-    expect(calls.filter((c) => c.path === "/invitations")).toHaveLength(1);
-  });
-
-  it("does not offer the code to an account that has been through here, and asks nothing about it (#107)", async () => {
-    const { server, calls } = fakeApi({ redeemable: true });
-    heldLanded(server);
-    server.consents.push(consented("terms"), consented("privacy"));
-    await show(<OnboardingScreen />);
-    await waitFor(() => expect(screen.getByText("What are you here for?")).toBeTruthy());
-    expect(calls.filter((c) => c.path === "/invitations")).toEqual([]);
-  });
-
   it("offers a dance partner beside the other three intents, and saves it (#175)", async () => {
     const { server } = fakeApi();
     server.consents.push(consented("terms"), consented("privacy"), consented("special_category"));
@@ -1573,15 +1408,10 @@ describe("OnboardingScreen", () => {
         "en-US",
         "languages",
         "Which languages do you speak?",
-        "Pick every language you could hold a conversation in.",
+        "Pick languages you could hold a conversation in.",
       ],
-      [
-        "fi-FI",
-        "languages",
-        "Mitä kieliä puhut?",
-        "Valitse kaikki kielet, joilla pystyt keskustelemaan.",
-      ],
-      ["sv-FI", "languages", "Vilka språk talar du?", "Välj alla språk du kan föra ett samtal på."],
+      ["fi-FI", "languages", "Mitä kieliä puhut?", "Valitse kieliä, joilla pystyt keskustelemaan."],
+      ["sv-FI", "languages", "Vilka språk talar du?", "Välj språk du kan föra ett samtal på."],
       [
         "en-US",
         "seeks",
@@ -1671,43 +1501,44 @@ describe("OnboardingScreen", () => {
       [
         "en-US",
         "Non-binary",
-        "Continue",
-        "Skip",
+        "How do you describe yourself?",
         "Would you like to describe your gender in more detail?",
-        "Pick all that fit, or skip this.",
+        "Pick any that fit, or none.",
       ],
       [
         "fi-FI",
         "Muunsukupuolinen",
-        "Jatka",
-        "Ohita",
+        "Miten kuvailet itseäsi?",
         "Haluatko kuvailla sukupuoltasi tarkemmin?",
-        "Valitse kaikki sopivat tai ohita kysymys.",
+        "Valitse sopivat tai ei mitään.",
       ],
       [
         "sv-FI",
         "Icke-binär",
-        "Fortsätt",
-        "Hoppa över",
+        "Hur beskriver du dig själv?",
         "Vill du beskriva din könsidentitet närmare?",
-        "Välj allt som passar eller hoppa över frågan.",
+        "Välj det som passar, eller inget.",
       ],
-    ])("on a %s phone, the word after %s", async (tag, gender, go, past, question, under) => {
-      (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
-      try {
-        const { server } = fakeApi();
-        answeredBefore(server, "gender");
-        await showStep(server);
-        await press(await screen.findByRole("radio", { name: gender }));
-        await press(screen.getByRole("button", { name: go }));
-        await flush();
-        await waitFor(() => expect(screen.getByText(question)).toBeTruthy());
-        asked(question, past);
-        expect(line(2)).toBe(under);
-      } finally {
-        (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
-      }
-    });
+    ])(
+      "on a %s phone, the gender in more detail under %s, on the gender's own page",
+      async (tag, gender, question, detail, under) => {
+        (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+        try {
+          const { server } = fakeApi();
+          answeredBefore(server, "gender");
+          await showStep(server);
+          const chip = await screen.findByRole("radio", { name: gender });
+          expect(screen.queryByText(detail)).toBeNull();
+          await press(chip);
+          // The gender is still the screen's question, and this one comes under it.
+          asked(question);
+          expect(screen.getByRole("heading", { name: detail }).props["aria-level"]).toBe("2");
+          expect(drawn()[drawn().indexOf(detail) + 1]).toBe(under);
+        } finally {
+          (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+        }
+      },
+    );
 
     it.each([
       ["name", "What should we call you?", "Always on your card"],
@@ -2005,15 +1836,6 @@ describe("OnboardingScreen", () => {
     it("the identity label as checkboxes, as many as fit, in no group that says one goes", async () => {
       await atGender();
       await press(row("Non-binary"));
-      await press(screen.getByRole("button", { name: "Continue" }));
-      await flush();
-      await waitFor(() =>
-        expect(
-          screen.getByText("Would you like to describe your gender in more detail?"),
-        ).toBeTruthy(),
-      );
-      asked("Would you like to describe your gender in more detail?", "Skip");
-      expect(drawn()[2]).toBe("Pick all that fit, or skip this.");
       expect(screen.getAllByRole("checkbox").map((r) => r.props.accessibilityLabel)).toEqual([
         "Agender",
         "Genderfluid",
@@ -2024,10 +1846,14 @@ describe("OnboardingScreen", () => {
         "Questioning",
         "Something else",
         "Just non-binary",
-        "Show on my card: Identity",
       ]);
-      expect(radioGroups()).toEqual([]);
+      expect(radioGroups()).toEqual(["Gender"]);
+      // The card says the gender alone for "Something else", so the box comes with a word that adds to it.
+      const box = () => screen.queryByRole("checkbox", { name: "Show on my card: Identity" });
+      await press(row("Something else"));
+      expect(box()).toBeNull();
       await press(row("Genderfluid"));
+      expect(box()).toBeTruthy();
       await press(row("Agender"));
       expect(checked("Genderfluid")).toBe(true);
       expect(checked("Agender")).toBe(true);
@@ -2048,27 +1874,97 @@ describe("OnboardingScreen", () => {
     });
   });
 
-  it("offers the identity label after a non-binary gender only, and saves those chosen", async () => {
-    const { server } = fakeApi();
-    server.consents.push(consented("terms"), consented("privacy"));
-    server.profile = { displayName: "Noa", bio: null, fields: {}, prompts: [] };
-    await begin();
-    await waitFor(() => expect(screen.getByText("How do you describe yourself?")).toBeTruthy());
-    await press(row("Non-binary"));
-    await press(screen.getByRole("button", { name: "Continue" }));
-    await flush();
-    await waitFor(() =>
-      expect(
-        screen.getByText("Would you like to describe your gender in more detail?"),
-      ).toBeTruthy(),
-    );
-    checkA11y();
-    await press(row("Genderfluid"));
-    await press(row("Agender"));
-    await press(screen.getByRole("button", { name: "Continue" }));
-    await flush();
-    await waitFor(() => expect(screen.getByText("How tall are you?")).toBeTruthy());
-    expect(server.profile?.fields).toEqual({ identityLabel: ["genderfluid", "agender"] });
+  describe("the gender in more detail, on the gender's own page (the maintainer, 01/01/2027)", () => {
+    const DETAIL = "Would you like to describe your gender in more detail?";
+    const WORDS = { identityLabel: ["genderfluid", "agender"] };
+    const puts = (calls: ReturnType<typeof fakeApi>["calls"]) =>
+      calls.filter((c) => c.method === "PUT").map((c) => c.path);
+    /** The gender's page, of an account whose name and these fields are in. */
+    const atGender = async (fields: Profile["fields"] = {}) => {
+      const api = fakeApi();
+      api.server.consents.push(consented("terms"), consented("privacy"));
+      api.server.profile = { displayName: "Noa", bio: null, fields, prompts: [] };
+      await begin();
+      await page("How do you describe yourself?");
+      return api;
+    };
+
+    it("is asked under Non-binary alone, and saved behind the gender, which the API holds it to", async () => {
+      const { server, calls } = await atGender();
+      for (const other of ["Woman", "Man"]) {
+        await press(row(other));
+        expect(screen.queryByText(DETAIL)).toBeNull();
+      }
+      await press(row("Non-binary"));
+      expect(screen.getByText(DETAIL)).toBeTruthy();
+      checkA11y();
+      await press(row("Genderfluid"));
+      await press(row("Agender"));
+      await goOn();
+      await page("How tall are you?");
+      expect(server.gender).toBe("non_binary");
+      expect(server.profile?.fields).toEqual(WORDS);
+      expect(puts(calls)).toEqual(["/account/gender", "/profile"]);
+    });
+
+    it("waits for no word, and sends nothing of the profile's where none is picked", async () => {
+      const { server, calls } = await atGender();
+      await press(row("Non-binary"));
+      expect(readOnly()).toBe(false);
+      await press(row("Genderfluid"));
+      await press(row("Genderfluid"));
+      expect(checked("Genderfluid")).toBe(false);
+      expect(readOnly()).toBe(false);
+      await goOn();
+      await page("How tall are you?");
+      expect(server.gender).toBe("non_binary");
+      expect(puts(calls)).toEqual(["/account/gender"]);
+    });
+
+    it("goes with the gender it was picked for, and not with the next answer", async () => {
+      const { server } = await atGender();
+      await press(row("Non-binary"));
+      await press(row("Agender"));
+      await press(row("Man"));
+      await goOn();
+      await page("How tall are you?");
+      expect(server.gender).toBe("man");
+      await goOn();
+      await page("Where do you live?");
+      expect(server.profile?.fields).toEqual({ height: 178 });
+    });
+
+    it("stays, and says so, where its own save is refused, the gender saved", async () => {
+      const { server } = await atGender();
+      await press(row("Non-binary"));
+      await press(row("Agender"));
+      const api = failingUntilOk("PUT /profile");
+      await goOn();
+      await waitFor(() =>
+        expect(screen.getByText("Something did not load. Try again.")).toBeTruthy(),
+      );
+      await page("How do you describe yourself?");
+      expect(server.gender).toBe("non_binary");
+      expect(server.profile?.fields).toEqual({});
+      // Where nothing else is missing this is the last page, and the words went with it, unsaid.
+      api.ok();
+      await goOn();
+      await page("How tall are you?");
+      expect(server.profile?.fields).toEqual({ identityLabel: ["agender"] });
+    });
+
+    it("is not asked where the profile cannot be read, and the gender is", async () => {
+      const { server } = fakeApi();
+      server.consents.push(consented("terms"), consented("privacy"));
+      failingUntilOk("GET /profile");
+      await begin();
+      await press(await screen.findByRole("button", { name: "Continue without this" }));
+      await page("How do you describe yourself?");
+      await press(row("Non-binary"));
+      expect(screen.queryByText(DETAIL)).toBeNull();
+      await goOn();
+      expect(server.gender).toBe("non_binary");
+    });
   });
 
   it("says from when a gender change is possible when one is refused for its cadence", async () => {
@@ -2086,25 +1982,6 @@ describe("OnboardingScreen", () => {
     expect(
       screen.getByText(/^You changed this recently.* Next change possible: 8\.11\.2026\.$/),
     ).toBeTruthy();
-  });
-
-  it("skips the identity label on request and never offers it after another gender", async () => {
-    const { server } = fakeApi();
-    server.consents.push(consented("terms"), consented("privacy"));
-    server.profile = { displayName: "Noa", bio: null, fields: {}, prompts: [] };
-    await begin();
-    await waitFor(() => expect(screen.getByText("How do you describe yourself?")).toBeTruthy());
-    await press(row("Non-binary"));
-    await press(screen.getByRole("button", { name: "Continue" }));
-    await flush();
-    await waitFor(() =>
-      expect(
-        screen.getByText("Would you like to describe your gender in more detail?"),
-      ).toBeTruthy(),
-    );
-    await press(screen.getByRole("button", { name: "Skip" }));
-    await waitFor(() => expect(screen.getByText("How tall are you?")).toBeTruthy());
-    expect(server.profile?.fields).toEqual({});
   });
 
   it("asks only whom one seeks again after a withdrawal, and keeps the age window", async () => {
@@ -2203,7 +2080,7 @@ describe("OnboardingScreen", () => {
       server.home = IN_KALLIO;
       await begin();
       await waitFor(() => expect(screen.getByText("Ketä etsit?")).toBeTruthy());
-      expect(screen.getByText("Arkaluonteiset tiedot")).toBeTruthy();
+      expect(screen.getByText("Arkaluonteiset vastaukset")).toBeTruthy();
       expect(screen.getByText("Tämä on käännös. Englanninkielinen teksti on sitova.")).toBeTruthy();
       await press(
         screen.getByLabelText("Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja"),
@@ -2215,22 +2092,28 @@ describe("OnboardingScreen", () => {
     }
   });
 
-  // The legal texts are written in English and Finnish: a Swedish phone reads
-  // the English, which binds, so nothing there is a translation (#208).
+  // The app's explanation is in each language, and the English binds (ADR-010 §9): the
+  // other two say so, and the record names the language it was read in.
   it.each([
     [
       "en-US",
+      "en",
       "Who are you looking for?",
+      "Sensitive answers",
+      null,
       "I agree to Kuutti ry processing these sensitive answers",
     ],
     [
       "sv-FI",
+      "sv",
       "Vem söker du?",
+      "Känsliga svar",
+      "Det här är en översättning. Det är den engelska texten som gäller.",
       "Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna",
     ],
   ])(
-    "asks a %s phone for the sensitive answers' consent in the English text itself, and calls nothing a translation",
-    async (tag, question, allow) => {
+    "asks a %s phone for the sensitive answers' consent in its language, and records it as %s",
+    async (tag, locale, question, title, binding, allow) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
       try {
         const { server } = fakeApi();
@@ -2240,16 +2123,13 @@ describe("OnboardingScreen", () => {
         server.home = IN_KALLIO;
         await begin();
         await waitFor(() => expect(screen.getByText(question)).toBeTruthy());
-        expect(screen.getByText("Sensitive answers")).toBeTruthy();
-        expect(screen.getByText(/^These answers are special categories/)).toBeTruthy();
-        expect(screen.getByLabelText("Religion: You choose if it’s shown")).toBeTruthy();
-        expect(screen.queryByText(/one that counts|som gäller|on sitova/)).toBeNull();
+        expect(screen.getByText(title)).toBeTruthy();
+        expect(
+          drawn().filter((text) => /one that counts|is binding|som gäller/.test(String(text))),
+        ).toEqual(binding === null ? [] : [binding]);
         await press(screen.getByLabelText(allow));
         await flush();
-        expect(server.consents.at(-1)).toMatchObject({
-          kind: "special_category",
-          version: SPECIAL,
-        });
+        expect(server.consents.at(-1)).toEqual({ ...consented("special_category"), locale });
       } finally {
         (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
       }
@@ -2276,15 +2156,6 @@ describe("OnboardingScreen", () => {
     await waitFor(() => expect(screen.getByText("Identity verified")).toBeTruthy());
     expect(store.has(AGREED)).toBe(true);
   });
-
-  /** What the bank login saved of the answers held before it (#681): what one is here for is not among it. */
-  function heldLanded(server: ReturnType<typeof fakeApi>["server"]) {
-    server.consents.push(consented("special_category"));
-    server.profile = profileOf({ displayName: "Aino" });
-    server.gender = "woman";
-    server.seeks = ["man"];
-    server.home = IN_KALLIO;
-  }
 
   /** Everything answered by somebody who has been through here: nothing is missing. */
   function allAnswered(server: ReturnType<typeof fakeApi>["server"]) {
@@ -2801,19 +2672,26 @@ describe("OnboardingScreen", () => {
       return api;
     };
 
-    it("saves the height the wheel stands at, turned or not", async () => {
-      const { server } = await lacking("height");
+    // Near the average of the gender, in Finland (the maintainer, 01/01/2027).
+    it.each([
+      ["woman", 163],
+      ["man", 178],
+      ["non_binary", 170],
+    ])("saves the height the wheel stands at for a %s, turned or not", async (gender, height) => {
+      const api = fakeApi();
+      allAnswered(api.server);
+      api.server.gender = gender;
+      const { height: _lacked, ...fields } = { ...NEEDED, intent: "casual" };
+      api.server.profile = profileOf({ fields });
+      await show(<OnboardingScreen />);
       await page("How tall are you?");
       expect(
         screen.getByRole("adjustable", { name: "Height" }).props.accessibilityValue,
-      ).toMatchObject({
-        now: 175,
-        text: "175\u00a0cm",
-      });
+      ).toMatchObject({ now: height, text: `${height}\u00a0cm` });
       expect(readOnly()).toBe(false);
       await goOn();
       await page("Profile ready!");
-      expect(server.profile?.fields).toMatchObject({ height: 175 });
+      expect(api.server.profile?.fields).toMatchObject({ height });
     });
 
     it("waits for the level of education alone, and says which that is", async () => {
@@ -3219,29 +3097,11 @@ describe("OnboardingScreen", () => {
     });
   });
 
-  it("takes back a label, and a gender sought, pressed a second time", async () => {
+  it("takes back a gender sought, pressed a second time", async () => {
     const { server } = fakeApi();
-    server.consents.push(consented("terms"), consented("privacy"));
-    server.profile = profileOf();
-    server.home = IN_KALLIO;
+    answeredBefore(server, "seeks");
     await begin();
-    await waitFor(() => expect(screen.getByText("How do you describe yourself?")).toBeTruthy());
-    await press(row("Non-binary"));
-    await press(screen.getByRole("button", { name: "Continue" }));
-    await flush();
-    await waitFor(() =>
-      expect(
-        screen.getByText("Would you like to describe your gender in more detail?"),
-      ).toBeTruthy(),
-    );
-    const continueDisabled = () =>
-      screen.getByRole("button", { name: "Continue" }).props.accessibilityState?.disabled;
-    await press(row("Genderfluid"));
-    expect(continueDisabled()).toBe(false);
-    await press(row("Genderfluid"));
-    expect(continueDisabled()).toBe(true);
-    await press(screen.getByRole("button", { name: "Skip" }));
-    await waitFor(() => expect(screen.getByText("Who are you looking for?")).toBeTruthy());
+    await page("Who are you looking for?");
     await press(row("Women"));
     expect(checked("Women")).toBe(true);
     await press(row("Women"));

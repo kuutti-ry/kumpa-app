@@ -1,5 +1,6 @@
 import type { Queryable } from "@kuutti/db";
 import {
+  addsToGender,
   type CardPhoto,
   type Completeness,
   cardFields,
@@ -92,9 +93,8 @@ export function sharedAnswers(
  * has no box of its own (the name of a school abroad goes with the school,
  * #960, a typed hobby with the hobbies, #958), and the field of study under
  * "hide me from my field" (#150). Less, too, what would say nothing (#958):
- * "Prefer not to say" (`cardFields`), "Something else" among the hobbies until
- * the person has typed what, and among the words for a gender, which the
- * gender itself stands for. The one reader of the hidden set: nothing in
+ * "Something else" among the hobbies until the person has typed what, and the
+ * words for a gender that add nothing to it (`addsToGender`). The one reader of the hidden set: nothing in
  * matching asks it, so a hidden answer counts as a shown one does.
  */
 export function fieldsOnCard({
@@ -107,14 +107,18 @@ export function fieldsOnCard({
     if (hiddenFields.some((key) => key === whole)) delete out[part];
   }
   if (fields.hideFromField === true) delete out.field;
-  if (out.hobbyOther === undefined) dropOther(out, "hobbies");
-  dropOther(out, "identityLabel");
+  if (out.hobbyOther === undefined) keepWords(out, "hobbies", (hobby) => hobby !== "other");
+  keepWords(out, "identityLabel", addsToGender);
   return out as ProfileFields;
 }
 
-/** The list without "Something else", and no list at all when it held nothing more. */
-function dropOther(fields: Record<string, unknown>, key: "hobbies" | "identityLabel"): void {
-  const named = ((fields[key] as string[] | undefined) ?? []).filter((o) => o !== "other");
+/** The list with the options that say something on a card, and no list at all when none does. */
+function keepWords(
+  fields: Record<string, unknown>,
+  key: "hobbies" | "identityLabel",
+  says: (option: string) => boolean,
+): void {
+  const named = ((fields[key] as string[] | undefined) ?? []).filter(says);
   if (named.length > 0) fields[key] = named;
   else delete fields[key];
 }

@@ -70,6 +70,7 @@ const ANSWERED = {
   smoking: "never",
   nicotine: ["none"],
   languages: ["fi"],
+  drugsAttitude: "not_for_me",
   height: 170,
   politics: ["none_of_them"],
   religion: "agnostic",
@@ -393,6 +394,7 @@ describe("DealBreakerFieldScreen", () => {
       ["nicotine", "Doesn't vape", UNKNOWN],
       ["politics", "None of them", UNKNOWN],
       ["height", "Taller than me", UNKNOWN],
+      ["drugsAttitude", "Not OK with it", UNKNOWN],
     ])(
       "say on %s whom it lets through, those who would rather not say where they can: %s",
       async (field, accepted, words) => {
@@ -983,6 +985,55 @@ describe("DealBreakerFieldScreen", () => {
     });
   });
 
+  // Until 01/01/2027 the answer ordered new people only (the maintainer).
+  describe("the views on drug use", () => {
+    it("have their three answers after Everyone, of which several stand, those who have not answered let through", async () => {
+      const { puts } = await opened("drugsAttitude");
+      expectPinnedHeader("Views on drug use", "Back");
+      expect(controls()).toEqual([
+        "Back",
+        `✓ ${EVERYONE}`,
+        "Not OK with it",
+        "Not into it but doesn't mind",
+        "Fine with it",
+      ]);
+      expect(screen.getAllByRole("checkbox")).toHaveLength(4);
+      expect(screen.queryByRole("switch")).toBeNull();
+      await press(answer("Not OK with it"));
+      await press(answer("Not into it but doesn't mind"));
+      expect(chosen(EVERYONE)).toBe(false);
+      expect(chosen("Fine with it")).toBe(false);
+      expect(unknownSwitch().props.accessibilityState?.checked).toBe(true);
+      checkA11y();
+      expect(puts).toEqual([]);
+      await leave();
+      expect(puts).toEqual([
+        [{ field: "drugsAttitude", accept: ["not_ok", "not_for_me"], includeUnknown: true }],
+      ]);
+    });
+
+    it("leave out those who have not answered with the switch off, the other filters kept", async () => {
+      const { puts } = await opened("drugsAttitude", { dealBreakers: [kids] });
+      await press(answer("Fine with it"));
+      await press(unknownSwitch());
+      expect(unknownSwitch().props.accessibilityState?.checked).toBe(false);
+      await leave();
+      expect(puts).toEqual([
+        [kids, { field: "drugsAttitude", accept: ["fine_with_it"], includeUnknown: false }],
+      ]);
+    });
+
+    it("wait, paused, for one's own answer to come back", async () => {
+      await opened("drugsAttitude", {
+        fields: { drinking: "never" },
+        dealBreakers: [{ field: "drugsAttitude", accept: ["not_ok"], includeUnknown: false }],
+      });
+      expect(screen.getByText(PAUSED)).toBeTruthy();
+      expect(controls()).toEqual(["Back", ANSWER, EVERYONE, "✓ Not OK with it"]);
+      expect(disabled("Not OK with it")).toBe(true);
+    });
+  });
+
   describe("the languages", () => {
     it("brings ten more at a press until its list ends, Everyone staying first, with nothing to type into (the maintainer, 28/12/2026)", async () => {
       await opened("languages");
@@ -994,10 +1045,9 @@ describe("DealBreakerFieldScreen", () => {
         await press(button("Show more"));
         counts.push(boxes().length);
       }
-      // Forty languages and Everyone; "Another language" names none two people share (#616).
+      // Forty languages and Everyone.
       expect(counts).toEqual([21, 31, 41]);
       expect(boxes()[0]).toBe(`✓ ${EVERYONE}`);
-      expect(boxes()).not.toContain("Another language");
       expect(screen.container.queryAll((node) => node.type === "TextInput")).toEqual([]);
       checkA11y();
     });
@@ -1050,6 +1100,11 @@ describe("DealBreakerFieldScreen", () => {
         "a field without a later screen opens the section that holds it (#239, #542)",
         "monogamy",
         { pathname: "/profile/section/[id]", params: { id: "monogamy", once: "1" } },
+      ],
+      [
+        "the views on drug use the same (the maintainer, 01/01/2027)",
+        "drugsAttitude",
+        { pathname: "/profile/later/[field]", params: { field: "drugsAttitude", once: "1" } },
       ],
     ])("%s", async (_what, field, path) => {
       const { puts } = await opened(field, { fields: {} });
@@ -1396,7 +1451,8 @@ describe("DealBreakerFieldScreen", () => {
     it.each([
       ["smoking", ["Never", "Sometimes", "While drinking", "Regularly", "Quitting"]],
       ["hasKids", ["No kids", "Kids at home", "Kids living elsewhere"]],
-      ["wantsKids", ["Wants kids", "Doesn't want kids", "Hasn't decided yet"]],
+      ["wantsKids", ["Doesn't want kids", "Hasn't decided yet", "Wants kids"]],
+      ["drugsAttitude", ["Not OK with it", "Not into it but doesn't mind", "Fine with it"]],
       ["monogamy", ["Monogamous", "Open relationship", "Polyamorous", "Still figuring it out"]],
       [
         "religion",
@@ -1427,6 +1483,7 @@ describe("DealBreakerFieldScreen", () => {
           ["smoking", "Tupakointi", "Kaikki", "Ei koskaan"],
           ["hasKids", "Lapset", "Kaikki", "Lapset asuvat muualla"],
           ["wantsKids", "Lapset tulevaisuudessa", "Kaikki", "Haluaa lapsia"],
+          ["drugsAttitude", "Suhtautuminen huumeisiin", "Kaikki", "Ei itselle mutta muille ok"],
         ],
       ],
       [
@@ -1435,6 +1492,12 @@ describe("DealBreakerFieldScreen", () => {
           ["smoking", "Rökning", "Alla", "Aldrig"],
           ["hasKids", "Barn", "Alla", "Barn som bor annanstans"],
           ["wantsKids", "Barn i framtiden", "Alla", "Vill ha barn"],
+          [
+            "drugsAttitude",
+            "Inställning till droger",
+            "Alla",
+            "Inte intresserad själv men har inget emot det",
+          ],
         ],
       ],
     ])("speak %s", async (tag, rows) => {

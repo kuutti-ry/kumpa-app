@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import { GUILD_OPTIONS } from "./guilds.ts";
 import {
   ALWAYS_ON_CARD,
+  addsToGender,
   CARD_FIELD_KEYS,
   cardFields,
   DEAL_BREAKER_FIELDS,
   HIDDEN_FIELD_KEYS,
   HiddenField,
   HOBBIES,
+  HOBBIES_MAX,
   HOBBY_GROUP_KEYS,
   HOBBY_GROUPS,
   HOBBY_PART_KEYS,
@@ -68,8 +70,11 @@ describe("the profile field registry (ADR-019)", () => {
     }
   });
 
-  it("allows a deal-breaker only on a shown field, never on a soft or hidden one", () => {
-    for (const key of DEAL_BREAKER_FIELDS) expect(PROFILE_FIELDS[key].role, key).toBe("info");
+  it("allows a deal-breaker on a shown field, and of those no card shows on the views on drug use alone", () => {
+    expect(DEAL_BREAKER_FIELDS.filter((key) => PROFILE_FIELDS[key].role !== "info")).toEqual([
+      "drugsAttitude",
+    ]);
+    expect(CARD_FIELD_KEYS).not.toContain("drugsAttitude");
     expect(DEAL_BREAKER_FIELDS).toEqual([
       "monogamy",
       "hasKids",
@@ -77,6 +82,7 @@ describe("the profile field registry (ADR-019)", () => {
       "smoking",
       "nicotine",
       "languages",
+      "drugsAttitude",
       "height",
       "politics",
       "religion",
@@ -97,15 +103,25 @@ describe("the profile field registry (ADR-019)", () => {
     ).toEqual({ intent: "casual", height: 178 });
   });
 
-  it("puts no refusal on a card, where it would read as an answer (#958)", () => {
-    expect(
-      cardFields({
-        hasKids: NOT_TOLD,
-        smoking: NOT_TOLD,
-        wantsKids: "not_sure",
-        education: "kandi",
-      }),
-    ).toEqual({ wantsKids: "not_sure", education: "kandi" });
+  it("puts Prefer not to say on a card as any other answer, while it still tells nothing (the maintainer, 01/01/2027)", () => {
+    const fields = {
+      hasKids: NOT_TOLD,
+      smoking: NOT_TOLD,
+      wantsKids: "not_sure",
+      education: "kandi",
+    } as const;
+    expect(cardFields(fields)).toEqual(fields);
+    expect(tells(NOT_TOLD)).toBe(false);
+  });
+
+  it.each([
+    ["Just non-binary", "non_binary", false],
+    ["Something else", "other", false],
+    ["Genderfluid", "genderfluid", true],
+    ["Questioning", "questioning", true],
+  ] as const)("knows whether %s says more than Non-binary: %s, %s", (_, word, adds) => {
+    expect(PROFILE_FIELDS.identityLabel.options).toContain(word);
+    expect(addsToGender(word)).toBe(adds);
   });
 
   it("lets a person hide every field a card carries but the height, and nothing else (#515, #960)", () => {
@@ -126,30 +142,40 @@ describe("the profile field registry (ADR-019)", () => {
   });
 
   it.each([
-    ["nothing answered, nothing hidden", {}, [], ["religion", "politics", "education"]],
-    ["one of the three answered", { religion: "none" }, [], ["politics", "education"]],
-    ["all answered and shown", { religion: "none", politics: ["kok"], education: "kandi" }, [], []],
+    ["nothing answered, nothing hidden", {}, [], ["religion", "politics", "education", "nicotine"]],
+    ["one of the four answered", { religion: "none" }, [], ["politics", "education", "nicotine"]],
+    [
+      "all answered and shown",
+      { religion: "none", politics: ["kok"], education: "kandi", nicotine: ["snus"] },
+      [],
+      [],
+    ],
     [
       "all answered, one hidden",
-      { religion: "none", politics: ["kok"], education: "kandi" },
-      ["education"],
-      ["education"],
+      { religion: "none", politics: ["kok"], education: "kandi", nicotine: ["snus"] },
+      ["nicotine"],
+      ["nicotine"],
     ],
     [
       "another answer hidden",
       { smoking: "never" },
       ["smoking"],
-      ["smoking", "religion", "politics", "education"],
+      ["smoking", "religion", "politics", "education", "nicotine"],
     ],
-    ["one hidden before it was answered", {}, ["politics"], ["politics", "religion", "education"]],
+    [
+      "one hidden before it was answered",
+      {},
+      ["politics"],
+      ["politics", "religion", "education", "nicotine"],
+    ],
   ] as const)(
-    "starts the religion, the parties and the education off the card, and changes nothing already answered: %s (#960, #958)",
+    "starts the religion, the parties, the education and other nicotine off the card, and changes nothing already answered: %s (#960, #958)",
     (_, fields, hidden, expected) => {
       const at = hiddenAtStart(fields as ProfileFields, [...hidden]);
       expect([...at].sort()).toEqual([...expected].sort());
       expect(new Set(at).size).toBe(at.length);
       // Every other field starts on it.
-      expect(STARTS_OFF_CARD).toEqual(["religion", "politics", "education"]);
+      expect(STARTS_OFF_CARD).toEqual(["religion", "politics", "education", "nicotine"]);
     },
   );
 
@@ -244,16 +270,30 @@ describe("the profile field registry (ADR-019)", () => {
       const spec = PROFILE_FIELDS[key];
       if (spec.kind !== "multi") continue;
       // Every option at once, but an option that stands alone.
-      const all = spec.options.filter((o) => !(spec.alone as readonly string[]).includes(o));
+      const all = spec.options
+        .filter((o) => !(spec.alone as readonly string[]).includes(o))
+        .slice(0, spec.max);
+      expect(key === "hobbies" || spec.max === spec.options.length, key).toBe(true);
       expect(spec.schema.safeParse(all).success, key).toBe(true);
       expect(spec.schema.safeParse([...spec.options, spec.options[0]]).success, key).toBe(false);
       // The cap is the list: no option twice, however short the answer.
       expect(spec.schema.safeParse([spec.options[0], spec.options[0]]).success, key).toBe(false);
     }
-    expect(ProfileFields.safeParse({ hobbies: [...HOBBIES] }).success).toBe(true);
     expect(
       ProfileFields.safeParse({ languages: ["fi", "sv", "en", "et", "ru", "uk", "de"] }).success,
     ).toBe(true);
+  });
+
+  it("takes ten interests at most, Something else among them (the maintainer, 01/01/2027, #973)", () => {
+    expect(HOBBIES_MAX).toBe(10);
+    const takes = (hobbies: readonly string[]) => ProfileFields.safeParse({ hobbies }).success;
+    for (const count of [1, 5, 9, 10])
+      expect(takes(HOBBIES.slice(0, count)), `${count}`).toBe(true);
+    for (const count of [0, 11, HOBBIES.length]) {
+      expect(takes(HOBBIES.slice(0, count)), `${count}`).toBe(false);
+    }
+    expect(takes([...HOBBIES.slice(0, 9), "other"])).toBe(true);
+    expect(takes([...HOBBIES.slice(0, 10), "other"])).toBe(false);
   });
 
   it("takes vaping, snus and pouches together, or none of them, and vaping as no way of smoking (#239, #958)", () => {
@@ -288,7 +328,7 @@ describe("the profile field registry (ADR-019)", () => {
     expect(LATER_FIELD_ORDER).not.toContain("nicotine");
   });
 
-  it("leads the languages with the national two and English, then by speakers, other last (#239)", () => {
+  it("leads the languages with the national two and English, then by speakers, and has no Another language (#239; the maintainer, 01/01/2027)", () => {
     const { options } = PROFILE_FIELDS.languages;
     expect(options.slice(0, 10)).toEqual([
       "fi",
@@ -302,11 +342,11 @@ describe("the profile field registry (ADR-019)", () => {
       "zh",
       "so",
     ]);
-    expect(options.at(-1)).toBe("other");
+    expect(ProfileFields.safeParse({ languages: ["fi", "other"] }).success).toBe(false);
     expect(new Set(options).size).toBe(options.length);
     // Finland's own languages, which the count leaves out, after the counted ones (#616).
-    expect(options.slice(-7, -1)).toEqual(["fse", "fss", "smn", "sms", "krl", "rmf"]);
-    expect(options).toHaveLength(41);
+    expect(options.slice(-6)).toEqual(["fse", "fss", "smn", "sms", "krl", "rmf"]);
+    expect(options).toHaveLength(40);
   });
 
   it("leads the lines of work with the ones most people are in, something else last (the maintainer, 28/12/2026)", () => {
@@ -447,6 +487,32 @@ describe("the profile field registry (ADR-019)", () => {
     }
   });
 
+  it.each([
+    ["a small letter", "curling", "Curling"],
+    ["a capital already", "Curling", "Curling"],
+    ["the rest as it was typed", "DJ-ing at home", "DJ-ing at home"],
+    ["one word alone of several", "model railways", "Model railways"],
+    ["spaces before it", "  curling ", "Curling"],
+    ["a break before it", "\ncurling", "Curling"],
+    ["a letter outside ASCII", "äänikirjat", "Äänikirjat"],
+    ["a letter with an accent of its own sign", "e\u0301dition", "E\u0301dition"],
+    ["a letter outside the first plane", "\u{10428}x", "\u{10400}x"],
+    ["a digit", "3D printing", "3D printing"],
+    ["a script with no capitals", "将棋", "将棋"],
+    ["a letter whose capital is two", "ß", "ß"],
+    ["forty characters", "x".repeat(40), `X${"x".repeat(39)}`],
+  ])(
+    "gives a typed interest its capital: %s (the maintainer, 01/01/2027)",
+    (_what, typed, kept) => {
+      expect(ProfileFields.parse({ hobbyOther: typed })).toEqual({ hobbyOther: kept });
+    },
+  );
+
+  it("leaves a job title and a school abroad as they are typed", () => {
+    const typed = { occupationTitle: "barista", universityAbroad: "eTH Zürich" };
+    expect(ProfileFields.parse(typed)).toEqual(typed);
+  });
+
   it("takes as many words for a gender as fit, or Just non-binary alone (the maintainer, 31/12/2026, #958)", () => {
     expect(PROFILE_FIELDS.identityLabel.options).toEqual([
       "agender",
@@ -495,6 +561,45 @@ describe("the profile field registry (ADR-019)", () => {
     expect(tells(answer)).toBe(says);
   });
 
+  it.each([
+    [
+      "drinking",
+      ["never", "monthly_or_less", "few_times_a_month", "weekly", "several_times_a_week"],
+      ["rarely", "socially", "often"],
+      { role: "soft", preferenceAbout: "soft" },
+    ],
+    [
+      "drugsAttitude",
+      ["not_ok", "not_for_me", "fine_with_it"],
+      ["not_my_thing", "dont_mind"],
+      { role: "soft", preferenceAbout: "deal_breaker" },
+    ],
+    [
+      "exercise",
+      [
+        "never",
+        "less_than_weekly",
+        "once_a_week",
+        "two_or_three_times_a_week",
+        "four_or_more_times_a_week",
+      ],
+      ["sometimes", "weekly", "daily"],
+      { role: "info", preferenceAbout: "none" },
+    ],
+  ] as const)(
+    "asks %s in the answers of 01/01/2027, from the least up, and takes none of those before",
+    (field, options, before, roles) => {
+      expect(PROFILE_FIELDS[field].options).toEqual(options);
+      expect(PROFILE_FIELDS[field]).toMatchObject(roles);
+      for (const answer of options) {
+        expect(ProfileFields.safeParse({ [field]: answer }).success, answer).toBe(true);
+      }
+      for (const answer of [...before, "", [options[0]], 3]) {
+        expect(ProfileFields.safeParse({ [field]: answer }).success, String(answer)).toBe(false);
+      }
+    },
+  );
+
   it("has five levels of education in their order, an AMK degree with the bachelor's (#863)", () => {
     expect(PROFILE_FIELDS.education.options).toEqual([
       "peruskoulu",
@@ -517,6 +622,7 @@ describe("the profile field registry (ADR-019)", () => {
       "student",
       "at_work",
       "entrepreneur",
+      "parental_leave",
       "between_jobs",
       "retired",
     ]);

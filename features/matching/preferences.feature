@@ -163,8 +163,8 @@ Feature: The hard preferences of onboarding
     Then each is a hard row that reads back as saved, a second one replaces the first, and everyone leaves no row
     And it is never paused, and it lets through those who did not answer, whatever the request said
 
-  Scenario: A language deal-breaker saved with Another language reads back without it
-    Given one account's language deal-breaker saved accepting Finnish and Another language, and another's accepting Another language alone
+  Scenario: A language deal-breaker saved with an answer that left the list reads back without it
+    Given one account's language deal-breaker saved accepting Finnish and "Another language", which the list had until 2027, and another's accepting that alone
     When each reads its deal-breakers
     Then the first accepts Finnish alone and the second has none, as the queue's builder reads them too
 

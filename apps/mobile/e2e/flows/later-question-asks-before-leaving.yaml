@@ -12,15 +12,15 @@ name: A later question left unsaved asks first, on the arrow and on a link from 
     visible: "Views on drug use|Suhtautuminen huumeisiin|Inställning till droger"
     timeout: 15000
 - waitForAnimationToEnd
-- tapOn: "Not my thing|Ei minun juttuni|Inte min grej"
-- assertVisible: "✓ Not my thing|✓ Ei minun juttuni|✓ Inte min grej"
+- tapOn: "Not OK with me|En hyväksy|Inte okej för mig"
+- assertVisible: "✓ Not OK with me|✓ En hyväksy|✓ Inte okej för mig"
 
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:
     visible: "Leave without saving\\?|Poistutaanko tallentamatta\\?|Lämna utan att spara\\?"
     timeout: 15000
 - tapOn: "Keep editing|Jatka muokkaamista|Fortsätt redigera"
-- assertVisible: "✓ Not my thing|✓ Ei minun juttuni|✓ Inte min grej"
+- assertVisible: "✓ Not OK with me|✓ En hyväksy|✓ Inte okej för mig"
 
 - openLink: fi.kumpa://
 - extendedWaitUntil:
@@ -36,5 +36,5 @@ name: A later question left unsaved asks first, on the arrow and on a link from 
 # Nothing of it is stored: its words without the tick.
 - openLink: fi.kumpa://profile/later/drugsAttitude
 - extendedWaitUntil:
-    visible: "Not my thing|Ei minun juttuni|Inte min grej"
+    visible: "Not OK with me|En hyväksy|Inte okej för mig"
     timeout: 15000

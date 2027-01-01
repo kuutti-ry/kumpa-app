@@ -11,59 +11,70 @@ import { useT } from "@/lib/locale";
 import { useHapticTap } from "@/theme/haptics";
 import { LegalTextLink } from "./LegalTextLink";
 
-/** Whether a card can ever show each line of the consent's list, in its order: whom one seeks, the parties, the religion. */
-const CAN_BE_SHOWN: readonly boolean[] = [false, true, true];
+/** The three answers, each with what the profile shows of it: one it never shows has the crossed eye. */
+const ANSWERS = [
+  {
+    name: "onboarding.sensitive.seeks",
+    shown: "onboarding.sensitive.seeksShown",
+    icon: EyeOff,
+  },
+  {
+    name: "profile.field.politics",
+    shown: "onboarding.sensitive.politicsShown",
+    icon: Eye,
+  },
+  {
+    name: "profile.field.religion",
+    shown: "onboarding.sensitive.religionShown",
+    icon: Eye,
+  },
+] as const;
 
 /**
- * The consent's wording as Gaiane draws it (#960, the maintainer,
- * 31/12/2026): its paragraphs, and its list in a tinted box, each answer's name
- * in bold over what the profile shows of it, with an open or a crossed eye.
- * The wording is one text, the website's own, whose lines say which is which
- * (`legal.special_category.summary`); the eye is decoration, as on `CardNote`.
+ * What the consent is, in short, as Gaiane draws it (#960, the maintainer,
+ * 31/12/2026): the three answers in a tinted box, each name in bold over what
+ * the profile shows of it, with an eye that is decoration, as on `CardNote`.
  */
-function Wording({ text }: { text: string }) {
-  return text.split("\n\n").map((part) =>
-    part.startsWith("- ") ? (
-      <View
-        key={part}
-        className="gap-[14px] rounded-[12px] border border-solid border-border bg-muted p-[16px]"
-      >
-        {part.split("\n").map((line, at) => {
-          const words = line.slice(2);
-          const colon = words.indexOf(": ");
-          return (
-            <View key={line} accessible accessibilityLabel={words} className="gap-[2px]">
-              <Text className="font-bold">{words.slice(0, colon)}</Text>
-              <View className="flex-row items-start gap-2">
-                <Icon
-                  as={CAN_BE_SHOWN[at] ? Eye : EyeOff}
-                  size={16}
-                  className="mt-1 text-muted-foreground"
-                />
-                <Text variant="muted" className="shrink">
-                  {words.slice(colon + 2)}
-                </Text>
-              </View>
+function Explained() {
+  const { t } = useT();
+  return (
+    <>
+      <Text>{t("onboarding.sensitive.why")}</Text>
+      <View className="gap-[14px] rounded-[12px] border border-solid border-border bg-muted p-[16px]">
+        {ANSWERS.map(({ name, shown, icon }) => (
+          <View
+            key={name}
+            accessible
+            accessibilityLabel={`${t(name)}: ${t(shown)}`}
+            className="gap-[2px]"
+          >
+            <Text className="font-bold">{t(name)}</Text>
+            <View className="flex-row items-start gap-2">
+              <Icon as={icon} size={16} className="mt-1 text-muted-foreground" />
+              <Text variant="muted" className="shrink">
+                {t(shown)}
+              </Text>
             </View>
-          );
-        })}
+          </View>
+        ))}
       </View>
-    ) : (
-      <Text key={part}>{part}</Text>
-    ),
+      <Text>{t("onboarding.sensitive.use")}</Text>
+      <Text>{t("onboarding.sensitive.withdraw")}</Text>
+    </>
   );
 }
 
 /**
  * The consent for sensitive answers as a person gives it before the bank
- * (ADR-019 §4, GDPR art. 9): its wording, the full text as a link, and one
- * switch, which is the consent. On the screen that asks whom one seeks, and
- * again with the terms where the run no longer has it (#863, ADR-010 §23): a
- * walk this long leaves the app in between, and a consent is not kept on a
- * phone for whoever picks it up next. After the bank the same card records
- * it with the account; a wording newer than this build's cannot be agreed to
- * here, and the card says so in the switch's place, over the button that
- * updates the app (`outdated`, ADR-010 §9, §26).
+ * (ADR-019 §4, GDPR art. 9): what it is in short, the full text as a link,
+ * which has the version and is what is consented to, and one switch, which is
+ * the consent. The explanation alone was shortened (the maintainer,
+ * 01/01/2027). It is asked in one place, with the terms and the privacy notice
+ * (`AgreeScreen`; ADR-010 §23). After the bank, for somebody who has given
+ * none, the same card stands on the screen that asks whom one seeks and
+ * records it with the account; a wording newer than this build's cannot be
+ * agreed to here, and the card says so in the switch's place, over the button
+ * that updates the app (`outdated`, ADR-010 §9, §26).
  */
 export function SensitiveConsent({
   checked,
@@ -81,12 +92,12 @@ export function SensitiveConsent({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("legal.special_category.title")}</CardTitle>
+        <CardTitle>{t("settings.sensitive.title")}</CardTitle>
       </CardHeader>
       <CardContent className="gap-[12px]">
-        <Wording text={t("legal.special_category.summary")} />
-        {/* The English binds, and only the Finnish is a translation of it (#208, ADR-010 §9). */}
-        {realLocale(locale) === "fi" && (
+        <Explained />
+        {/* The English binds (#208, ADR-010 §9). */}
+        {realLocale(locale) !== "en" && (
           <Text variant="muted">{t("onboarding.consents.binding")}</Text>
         )}
         <LegalTextLink kind="special_category" />

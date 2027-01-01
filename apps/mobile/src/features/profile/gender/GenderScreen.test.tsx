@@ -21,6 +21,14 @@ const { __navigation: navigation, __router: router } = jest.requireMock("expo-ro
   __router: { replace: jest.Mock; back: jest.Mock; push: jest.Mock; dismissTo: jest.Mock };
 };
 
+/** What the page brought into sight; which part, and how a page scrolls, are GenderEditor's and reveal.scroll's tests. */
+const mockReveal = jest.fn();
+jest.mock("@/lib/reveal", () => {
+  const actual = jest.requireActual<typeof import("@/lib/reveal")>("@/lib/reveal");
+  return { ...actual, useReveal: () => ({ ...actual.useReveal(), reveal: mockReveal }) };
+});
+beforeEach(() => mockReveal.mockReset());
+
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 10));
 const show = async () => {
   let view: Awaited<ReturnType<typeof renderWithTheme>> | undefined;
@@ -517,7 +525,7 @@ describe("GenderScreen", () => {
 
   describe("the identity label", () => {
     const WORD = "Would you like to describe your gender in more detail?";
-    const EXPLAINED = "Pick all that fit.";
+    const EXPLAINED = "Pick any that fit, or none.";
     const cardBox = () => screen.getByRole("checkbox", { name: "Show on my card: Identity" });
 
     it("is whole-width rows too, a checkbox a word since several may fit, every one labelled (#581, #958)", async () => {
@@ -525,12 +533,16 @@ describe("GenderScreen", () => {
       await show();
       expect(screen.getByRole("heading", { name: WORD })).toBeTruthy();
       expect(option("Genderfluid").parent?.props.className).not.toMatch(/\bflex-row\b/);
-      // The three genders are one answer; the nine words are not, and the card's own box is the tenth.
+      // The three genders are one answer; the nine words are not.
       expect(screen.getAllByRole("radio")).toHaveLength(3);
-      expect(screen.getAllByRole("checkbox")).toHaveLength(9 + 1);
-      // The line over them says it, so the question's caption does not say it again.
-      expect(screen.queryByText("Pick all that fit, or skip this.")).toBeNull();
+      expect(screen.getAllByRole("checkbox")).toHaveLength(9);
+      // The line over them says how to answer, once, and the heading is the question's only name.
+      expect(screen.getAllByText(EXPLAINED)).toHaveLength(1);
       expect(screen.queryByText("Identity")).toBeNull();
+      // The card's own box is the tenth, once there is a word for it to show.
+      await choose("Genderfluid");
+      expect(screen.getAllByRole("checkbox")).toHaveLength(9 + 1);
+      expect(cardBox()).toBeTruthy();
       expect(pressables(screen.toJSON() as HostNode).flatMap((n) => a11yProblems(n))).toEqual([]);
     });
 
@@ -570,6 +582,30 @@ describe("GenderScreen", () => {
       await leaveAndGo(view);
       expect(writes.map((w) => w.path)).toEqual(["/account/gender", "/profile"]);
       expect(writes[1]?.body.fields).toEqual({ intent: "casual", identityLabel: ["genderfluid"] });
+    });
+
+    // Under the three rows nobody would look for them (the maintainer, 01/01/2027).
+    it("is brought into sight as Non-binary is chosen, goes with another gender, and moves no page that opens with it", async () => {
+      fakeApi();
+      const view = await show();
+      await choose("Man");
+      expect(mockReveal).not.toHaveBeenCalled();
+      await choose("Non-binary");
+      await waitFor(() => expect(mockReveal).toHaveBeenCalledTimes(1));
+      await choose("Woman");
+      expect(screen.queryByText(WORD)).toBeNull();
+      await settle();
+      expect(mockReveal).toHaveBeenCalledTimes(1);
+      await leaveAndGo(view);
+
+      mockReveal.mockReset();
+      fakeApi({ gender: "non_binary" });
+      await show();
+      expect(screen.getByText(WORD)).toBeTruthy();
+      await act(async () => {
+        await new Promise((done) => requestAnimationFrame(done));
+      });
+      expect(mockReveal).not.toHaveBeenCalled();
     });
 
     it("sends the gender alone when no word was chosen, or a chosen one was taken back", async () => {
@@ -671,7 +707,7 @@ describe("GenderScreen", () => {
           path: "/profile",
           body: expect.objectContaining({
             fields: { intent: "casual", identityLabel: ["agender"] },
-            hiddenFields: ["religion", "politics", "education", "identityLabel"],
+            hiddenFields: ["religion", "politics", "education", "nicotine", "identityLabel"],
           }),
         },
       ]);
@@ -690,7 +726,9 @@ describe("GenderScreen", () => {
       expect(writes).toEqual([
         {
           path: "/profile",
-          body: expect.objectContaining({ hiddenFields: ["religion", "politics", "education"] }),
+          body: expect.objectContaining({
+            hiddenFields: ["religion", "politics", "education", "nicotine"],
+          }),
         },
       ]);
     });

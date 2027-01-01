@@ -1,15 +1,14 @@
 # Who the bank login lets in, and who not (TD-7, the age rule of #33; the cast
-# of personas.ts): a banned identity, an account deleted inside its waiting
-# time and those under 18 are refused at the callback, each in its own words,
-# the ban with the case number of its sanction (#929);
-# the youngest who gets in and the oldest reach onboarding: the welcome step, a
-# friend's invitation code or a later step, known by its heading or by the
-# counter of the extra questions, or home: which of them depends on the phone
-# and on how far they have come (#418, #581, #681), and Siiri has been through
-# age-window-bounds.yaml by then. That flow needs her account to be a new one
-# (#958), and signing in here makes it, so this one runs after it. Age is
-# counted from the end of the birth month, so Venla, who turns 18 this month,
-# is refused on every day but its last.
+# of personas.ts): a banned identity, an account deleted inside its waiting time
+# and those under 18 are refused at the callback, each in its own words, the ban
+# with the case number of its sanction (#929); the youngest who gets in and the
+# oldest reach onboarding: the welcome step, "Identity verified" or a later
+# step, known by its heading or by the counter of the extra questions, or home:
+# which of them depends on the phone and on how far they have come (#418, #581,
+# #681), and Siiri has been through age-window-bounds.yaml by then. That flow
+# needs her account to be a new one (#958), and signing in here makes it, so
+# this one runs after it. Age is counted from the end of the birth month, so
+# Venla, who turns 18 this month, is refused on every day but its last.
 appId: fi.kumpa
 name: The bank login refuses the banned, the recently deleted and those under 18, and lets in 18 and 99
 ---
@@ -64,7 +63,7 @@ name: The bank login refuses the banned, the recently deleted and those under 18
     env:
       PERSONA: Eetu Laine
 - extendedWaitUntil:
-    visible: "Accept terms of use|Hyväksy käyttöehdot|Godkänn användarvillkoren|Did a friend invite you\\?|Kutsuiko ystävä sinut\\?|Bjöd en vän in dig\\?|Identity verified|Henkilöllisyys vahvistettu|Identiteten är bekräftad|Saving your photos|Tallennetaan kuviasi|Dina foton sparas|Profile ready!|Profiili valmis!|Profilen klar!|What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?|How do you describe yourself\\?|Miten kuvailet itseäsi\\?|Hur beskriver du dig själv\\?|How tall are you\\?|Kuinka pitkä olet\\?|Hur lång är du\\?|Where do you live\\?|Missä asut\\?|Var bor du\\?|Education|Koulutus|Utbildning|Which languages do you speak\\?|Mitä kieliä puhut\\?|Vilka språk talar du\\?|Kids|Lapset|Barn|Smoking and nicotine|Tupakka ja nikotiini|Rökning och nikotin|Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?|What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?|Your photos|Kuvasi|Dina foton|Questions|Kysymykset|Frågor|Extra questions \\d+ of \\d+|Lisäkysymykset \\d+ / \\d+|Extra frågor \\d+ av \\d+|Your profile|Profiilisi|Din profil"
+    visible: "Accept terms of use|Hyväksy käyttöehdot|Godkänn användarvillkoren|Identity verified|Henkilöllisyys vahvistettu|Identiteten är bekräftad|Saving your photos|Tallennetaan kuviasi|Dina foton sparas|Profile ready!|Profiili valmis!|Profilen klar!|What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?|How do you describe yourself\\?|Miten kuvailet itseäsi\\?|Hur beskriver du dig själv\\?|How tall are you\\?|Kuinka pitkä olet\\?|Hur lång är du\\?|Where do you live\\?|Missä asut\\?|Var bor du\\?|Education|Koulutus|Utbildning|Which languages do you speak\\?|Mitä kieliä puhut\\?|Vilka språk talar du\\?|Kids|Lapset|Barn|Smoking and nicotine|Tupakka ja nikotiini|Rökning och nikotin|Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?|What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?|Your photos|Kuvasi|Dina foton|Questions|Kysymykset|Frågor|Extra questions \\d+ of \\d+|Lisäkysymykset \\d+ / \\d+|Extra frågor \\d+ av \\d+|Your profile|Profiilisi|Din profil"
     timeout: 30000
 
 - runFlow: ../common/sign-out.yaml
@@ -73,5 +72,5 @@ name: The bank login refuses the banned, the recently deleted and those under 18
     env:
       PERSONA: Siiri Koskinen
 - extendedWaitUntil:
-    visible: "Accept terms of use|Hyväksy käyttöehdot|Godkänn användarvillkoren|Did a friend invite you\\?|Kutsuiko ystävä sinut\\?|Bjöd en vän in dig\\?|Identity verified|Henkilöllisyys vahvistettu|Identiteten är bekräftad|Saving your photos|Tallennetaan kuviasi|Dina foton sparas|Profile ready!|Profiili valmis!|Profilen klar!|What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?|How do you describe yourself\\?|Miten kuvailet itseäsi\\?|Hur beskriver du dig själv\\?|How tall are you\\?|Kuinka pitkä olet\\?|Hur lång är du\\?|Where do you live\\?|Missä asut\\?|Var bor du\\?|Education|Koulutus|Utbildning|Which languages do you speak\\?|Mitä kieliä puhut\\?|Vilka språk talar du\\?|Kids|Lapset|Barn|Smoking and nicotine|Tupakka ja nikotiini|Rökning och nikotin|Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?|What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?|Your photos|Kuvasi|Dina foton|Questions|Kysymykset|Frågor|Extra questions \\d+ of \\d+|Lisäkysymykset \\d+ / \\d+|Extra frågor \\d+ av \\d+|Your profile|Profiilisi|Din profil"
+    visible: "Accept terms of use|Hyväksy käyttöehdot|Godkänn användarvillkoren|Identity verified|Henkilöllisyys vahvistettu|Identiteten är bekräftad|Saving your photos|Tallennetaan kuviasi|Dina foton sparas|Profile ready!|Profiili valmis!|Profilen klar!|What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?|How do you describe yourself\\?|Miten kuvailet itseäsi\\?|Hur beskriver du dig själv\\?|How tall are you\\?|Kuinka pitkä olet\\?|Hur lång är du\\?|Where do you live\\?|Missä asut\\?|Var bor du\\?|Education|Koulutus|Utbildning|Which languages do you speak\\?|Mitä kieliä puhut\\?|Vilka språk talar du\\?|Kids|Lapset|Barn|Smoking and nicotine|Tupakka ja nikotiini|Rökning och nikotin|Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?|What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?|Your photos|Kuvasi|Dina foton|Questions|Kysymykset|Frågor|Extra questions \\d+ of \\d+|Lisäkysymykset \\d+ / \\d+|Extra frågor \\d+ av \\d+|Your profile|Profiilisi|Din profil"
     timeout: 30000

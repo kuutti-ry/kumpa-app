@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import type { View } from "react-native";
-import { RevealProvider, useRevealOn } from "./reveal";
+import { RevealProvider, useRevealBrought, useRevealOn } from "./reveal";
 
 // A panel's part brought into sight by the page around it (#511).
 
@@ -78,5 +78,44 @@ describe("useRevealOn", () => {
     hook.result.current.current = {} as View;
     await frame();
     expect(hook.result.current.current).toBeTruthy();
+  });
+});
+
+// A question that an answer over it brings (the maintainer, 01/01/2027).
+describe("useRevealBrought", () => {
+  const page = async (there: boolean) => {
+    const reveal = jest.fn();
+    const hook = await renderHook(({ there }: { there: boolean }) => useRevealBrought(there), {
+      initialProps: { there },
+      wrapper: withReveal(reveal),
+    });
+    hook.result.current.current = {} as View;
+    await frame();
+    return {
+      reveal,
+      turn: async (there: boolean) => {
+        await hook.rerender({ there });
+        await frame();
+      },
+    };
+  };
+
+  it("shows a part as it comes, and not again while it stays", async () => {
+    const { reveal, turn } = await page(false);
+    expect(reveal).not.toHaveBeenCalled();
+    await turn(true);
+    expect(reveal).toHaveBeenCalledTimes(1);
+    await turn(true);
+    expect(reveal).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves alone one that was there as the page opened, and shows it once it has gone and come again", async () => {
+    const { reveal, turn } = await page(true);
+    await turn(true);
+    expect(reveal).not.toHaveBeenCalled();
+    await turn(false);
+    expect(reveal).not.toHaveBeenCalled();
+    await turn(true);
+    expect(reveal).toHaveBeenCalledTimes(1);
   });
 });

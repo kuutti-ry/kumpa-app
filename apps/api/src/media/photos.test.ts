@@ -9,6 +9,7 @@ import { captureLogger, type TestContext, test, testConfig } from "../test/harne
 import { fixtureJpeg, fixturePng, testMediaDeps } from "../test/media.ts";
 import { people } from "../test/people.ts";
 import { pidOf, waitsFor, watched, withTwoConnections } from "../test/races.ts";
+import { uploadPhoto } from "./photos.ts";
 import { type MediaStore, memoryMediaStore } from "./store.ts";
 
 // The upload's failure paths (#48, TD-7): whatever fails between storing the
@@ -241,6 +242,41 @@ describe("the order of the photos", () => {
     ]);
     expect(await list(b.headers)).toEqual([[theirs, 0]]);
   });
+});
+
+describe("one picture sent twice at once (the maintainer, 01/01/2027)", () => {
+  test.for(["COMMIT", "ROLLBACK"] as const)(
+    "the second waits for the first's %s: there is one photo, and it is the answer",
+    async (finish) => {
+      await withTwoConnections("kuutti-same-picture", async (pool, first, second) => {
+        const { accountId } = await signedInAccount(pool, "same-picture");
+        const bytes = await fixtureJpeg({ width: 640, height: 480, exif: false });
+        const { logger } = await captureLogger();
+        const media = testMediaDeps();
+        const send = (db: Queryable) =>
+          uploadPhoto({ ...media.deps, db, logger, now: () => new Date() }, { accountId, bytes });
+        const [firstPid, secondPid] = [await pidOf(first), await pidOf(second)];
+        await first.query("BEGIN");
+        await second.query("BEGIN");
+        const sent = await send(first);
+        const again = watched(send(second));
+        expect(await waitsFor(pool, secondPid, firstPid, again.settled)).toBe(true);
+        await first.query(finish);
+
+        const answer = await again.outcome;
+        await second.query("COMMIT");
+        if (typeof answer === "string") throw new Error(answer);
+        // The first came to nothing: then the second is the photo.
+        if (finish === "COMMIT") expect(answer).toEqual(sent);
+        else expect(answer.id).not.toBe(sent.id);
+        const { rows } = await pool.query("SELECT id, position FROM photo WHERE account_id = $1", [
+          accountId,
+        ]);
+        expect(rows).toEqual([{ id: answer.id, position: 0 }]);
+        expect(media.store.objects.size).toBe(3);
+      });
+    },
+  );
 });
 
 describe("two photos hidden at once", () => {

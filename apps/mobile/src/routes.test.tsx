@@ -1,6 +1,5 @@
 import * as Sentry from "@sentry/react-native";
-import { render, screen, waitFor } from "@testing-library/react-native";
-import * as SecureStore from "expo-secure-store";
+import { render, screen } from "@testing-library/react-native";
 import type * as React from "react";
 import RootLayout from "../app/_layout";
 import { redirectSystemPath } from "../app/+native-intent";
@@ -569,15 +568,15 @@ describe("a link from outside the app", () => {
     );
   });
 
-  it("keeps the code of an invitation's link and goes home (#184)", async () => {
-    const { holdLinkWhileUnsaved } = jest.requireMock("@/features/profile") as {
-      holdLinkWhileUnsaved: jest.Mock;
-    };
-    const { __store: store } = SecureStore as unknown as { __store: Map<string, string> };
-    expect(redirectSystemPath({ path: "https://api.kumpa.fi/i/ABCDE-FGHJK", initial: false })).toBe(
-      "/",
-    );
-    expect(holdLinkWhileUnsaved).toHaveBeenLastCalledWith("/", false);
-    await waitFor(() => expect(store.get("kuutti.preference.invitationCode")).toBe("ABCDEFGHJK"));
-  });
+  it.each([true, false])(
+    "sends an invitation's link home with nothing of its code, as the app's first link or not: %s",
+    (initial) => {
+      const { holdLinkWhileUnsaved } = jest.requireMock("@/features/profile") as {
+        holdLinkWhileUnsaved: jest.Mock;
+      };
+      expect(redirectSystemPath({ path: "https://api.kumpa.fi/i/ABCDE-FGHJK", initial })).toBe("/");
+      // It waits as any other link does for somebody who has not saved.
+      expect(holdLinkWhileUnsaved).toHaveBeenLastCalledWith("/", initial);
+    },
+  );
 });

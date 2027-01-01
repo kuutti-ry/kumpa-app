@@ -19,6 +19,7 @@ import {
   type Recording,
   removeVoice,
   saveVoice,
+  useVoiceQuestions,
   VoicePlayer,
   VoiceRecorder,
 } from "@/features/media";
@@ -110,12 +111,17 @@ export function VoiceScreen() {
   );
   const { scrollProps, reveal } = useReveal();
   const leaving = useConfirmLeave(recording !== null || listening, () => change(null));
+  const { offered, others } = useVoiceQuestions(
+    question,
+    // The one being recorded again is offered whatever was written since.
+    state.status === "ready" ? state.taken.filter((key) => key !== question) : [],
+  );
 
   if (state.status === "loading") return <LoadingScreen />;
   if (state.status === "error") {
     return <LoadFailedScreen error={state.error} onRetry={() => void load()} />;
   }
-  const { voice, taken } = state;
+  const { voice } = state;
   const shown = again ? null : voice;
 
   const press = async (work: () => Promise<void>) => {
@@ -148,7 +154,9 @@ export function VoiceScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <ScreenHeader title={t("voice.row")} backLabel={t("profile.section.back")} />
+      <ScreenHeader title={t("voice.row")} backLabel={t("profile.section.back")}>
+        {!shown && others}
+      </ScreenHeader>
       <ScrollView
         {...scrollProps}
         contentContainerClassName="flex-grow gap-[14px] p-[20px]"
@@ -191,32 +199,29 @@ export function VoiceScreen() {
             </Button>
           </>
         ) : (
-          <>
+          <RevealProvider value={reveal}>
             <Caption asked="voice" />
-            <RevealProvider value={reveal}>
-              <VoiceRecorder
-                question={question}
-                recording={recording}
-                // The one being recorded again is offered whatever was written since.
-                taken={taken.filter((key) => key !== question)}
-                onQuestion={setQuestion}
-                onRecording={change}
-                onBusy={setListening}
-              />
-              <Sending shown={refusal ?? recording?.uri ?? null}>
-                {refusal !== null && <Notice refused words={t(refusal)} />}
-                <Button
-                  size="lg"
-                  disabled={busy || listening || recording === null || question === null}
-                  onPress={() => {
-                    if (recording && question) void save(recording, question);
-                  }}
-                >
-                  {t(busy ? "voice.saving" : "voice.save")}
-                </Button>
-              </Sending>
-            </RevealProvider>
-          </>
+            <VoiceRecorder
+              questions={offered}
+              question={question}
+              recording={recording}
+              onQuestion={setQuestion}
+              onRecording={change}
+              onBusy={setListening}
+            />
+            <Sending shown={refusal ?? recording?.uri ?? null}>
+              {refusal !== null && <Notice refused words={t(refusal)} />}
+              <Button
+                size="lg"
+                disabled={busy || listening || recording === null || question === null}
+                onPress={() => {
+                  if (recording && question) void save(recording, question);
+                }}
+              >
+                {t(busy ? "voice.saving" : "voice.save")}
+              </Button>
+            </Sending>
+          </RevealProvider>
         )}
       </ScrollView>
       <ConfirmDialog

@@ -1,5 +1,6 @@
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { contactDetailsIn } from "./plain-text.ts";
+import { contactDetailsIn, onOneLine } from "./plain-text.ts";
 
 describe("the plain-text rule", () => {
   it.each([
@@ -40,5 +41,43 @@ describe("the plain-text rule", () => {
     "3.5 km runs before breakfast",
   ])("%s passes", (text) => {
     expect(contactDetailsIn(text)).toBeNull();
+  });
+});
+
+describe("a text for the card runs on, without line breaks (the maintainer, 01/01/2027)", () => {
+  it.each([
+    ["one break", "one\ntwo", "one two"],
+    ["empty lines", "one\n\n\n\ntwo", "one two"],
+    ["the spaces around a break", "one  \n\t two", "one two"],
+    ["a break of Windows", "one\r\ntwo", "one two"],
+    ["the separators of Unicode", "one\u2028two\u2029three\u0085four", "one two three four"],
+    ["several breaks apart", "yksi\nkaksi\nkolme", "yksi kaksi kolme"],
+    ["a break at each end", "\none\n", " one "],
+    ["nothing to change", "one  two", "one  two"],
+    ["an empty text", "", ""],
+  ])("with %s", (_, text, expected) => {
+    expect(onOneLine(text)).toBe(expected);
+  });
+
+  it("whatever is typed: no break is left, nothing but white space is lost, and a second time changes nothing", () => {
+    const typed = fc
+      .array(
+        fc.oneof(fc.string({ unit: "grapheme" }), fc.constantFrom("\n", "\r\n", "\u2028", " ")),
+      )
+      .map((parts) => parts.join(""));
+    fc.assert(
+      fc.property(typed, (text) => {
+        const line = onOneLine(text);
+        expect(line).not.toMatch(/[\n\r\v\f\u0085\u2028\u2029]/u);
+        expect(line.replace(/\s/gu, "")).toBe(text.replace(/\s/gu, ""));
+        expect(onOneLine(line)).toBe(line);
+      }),
+      { seed: 20270101 },
+    );
+  });
+
+  it("in time that grows with the text, not with its square: a run of spaces that ends in no break", () => {
+    // The text comes here before its length is checked. Squared, this is minutes.
+    expect(onOneLine(`${" ".repeat(200_000)}x`)).toHaveLength(200_001);
   });
 });

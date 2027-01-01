@@ -25,11 +25,9 @@ const STACKED_FROM = 1.35;
 
 /**
  * What stands in the top's line beside where the step stands, in points: the
- * page's two edges, the way back and a gap on each side, then the way past,
- * whose words grow with the text ("Hoppa över" is the longest).
+ * page's two edges, a button or its room on each side, and a gap to each.
  */
-const BESIDE = 2 * 24 + 44 + 2 * 8;
-const WAY_PAST = 90;
+const BESIDE = 2 * (24 + 44 + 8);
 
 /** How wide a run's dots are: 7 points each, this step's 18, 5 between two. */
 const dotsWidth = (total: number): number => 18 + (total - 1) * (7 + 5);
@@ -66,6 +64,28 @@ export type Way = {
 };
 
 /**
+ * A dot for each of a run's screens, the one that is open drawn longer, and the
+ * button's colour on it and on those done. What they say, whoever draws them
+ * also says in words.
+ */
+export function StepDots({ current, done }: { current: number; done: readonly boolean[] }) {
+  return (
+    <View className="flex-row gap-[5px]" {...UNSPOKEN}>
+      {done.map((isDone, at) => (
+        <View
+          key={at}
+          className={cn(
+            "h-[7px] rounded-full",
+            at === current ? "w-[18px]" : "w-[7px]",
+            isDone || at === current ? "bg-primary" : "bg-border",
+          )}
+        />
+      ))}
+    </View>
+  );
+}
+
+/**
  * Where a step stands, "About you 3 of 6", said where it changes, over a dot for
  * each step: those done and this one, drawn longer, in the button's colour. The
  * words say it all, so the dots are not spoken.
@@ -77,18 +97,7 @@ export function StepProgress({ step, total, kind }: Progress) {
       <Text variant="muted" className="text-center text-caption" accessibilityLiveRegion="polite">
         {t(PROGRESS_WORDS[kind], { step, total })}
       </Text>
-      <View className="flex-row gap-[5px]" {...UNSPOKEN}>
-        {Array.from({ length: total }, (_, at) => (
-          <View
-            key={at}
-            className={cn(
-              "h-[7px] rounded-full",
-              at === step - 1 ? "w-[18px]" : "w-[7px]",
-              at < step ? "bg-primary" : "bg-border",
-            )}
-          />
-        ))}
-      </View>
+      <StepDots current={step - 1} done={Array.from({ length: total }, (_, at) => at < step)} />
     </View>
   );
 }
@@ -129,7 +138,8 @@ export function StepFoot({
   answered,
   others = [],
 }: {
-  onward: Way;
+  /** `past` where it goes on without an answer: white, and not the colour of a way on that has one. */
+  onward: Way & { past?: boolean };
   /** "2 of 3 answered", in a line over the button; `needed` where they are not the person's to leave. */
   answered?: { answered: number; total: number; needed?: boolean };
   /** The other ways, links under the button. */
@@ -151,6 +161,7 @@ export function StepFoot({
         </View>
       )}
       <Button
+        variant={onward.past ? "outline" : "default"}
         size="lg"
         accessibilityLabel={onward.spoken}
         disabled={onward.disabled}
@@ -176,8 +187,8 @@ export function StepFoot({
 
 /**
  * One step of the way in, laid out as the designers' wireframe draws every one
- * (#863; the maintainer, 27/12/2026): the way back, where the step stands and
- * the way past it in a line at the top, the question and its line of
+ * (#863; the maintainer, 27/12/2026): the way back and where the step stands
+ * in a line at the top, the question and its line of
  * explanation, the answers, and the way on at the foot. The top and the foot
  * stay where they are and the answers scroll between them, only when they are
  * longer than the room; the foot rides above the keyboard, and what its button
@@ -186,7 +197,6 @@ export function StepFoot({
 export function StepFrame({
   back,
   progress,
-  skip,
   corner,
   art,
   title,
@@ -200,9 +210,7 @@ export function StepFrame({
 }: {
   back?: { label: string; disabled?: boolean; onPress: () => void };
   progress?: Progress | null;
-  /** The way past an optional question. */
-  skip?: Way;
-  /** What stands at the top's right where nothing is passed. */
+  /** What stands at the top's right. */
   corner?: ReactNode;
   /** A picture over the question. */
   art?: ReactNode;
@@ -226,8 +234,7 @@ export function StepFrame({
   const { fontScale, width } = useWindowDimensions();
   // A long run's dots do not fit between the two ways on a small phone (#958).
   const stacked =
-    fontScale > STACKED_FROM ||
-    (progress != null && dotsWidth(progress.total) > width - BESIDE - WAY_PAST * fontScale);
+    fontScale > STACKED_FROM || (progress != null && dotsWidth(progress.total) > width - BESIDE);
   const own = useRef<ScrollView>(null);
   const list = scroll ?? own;
   const offset = useRef(0);
@@ -268,24 +275,12 @@ export function StepFrame({
   return (
     <SafeAreaView className="flex-1 bg-background">
       <KeyboardAvoidingView behavior="padding" className="flex-1">
-        {(back || progress || skip || corner) && (
+        {(back || progress || corner) && (
           <View className="px-[24px] pb-[8px] pt-[12px]">
             <View className="flex-row items-center justify-between gap-[8px]">
               {back ? <BackButton {...back} /> : SPACER}
               {progress && !stacked && <StepProgress {...progress} />}
-              {skip ? (
-                <Button
-                  variant="link"
-                  className="-mr-[8px] shrink px-[8px]"
-                  accessibilityLabel={skip.spoken}
-                  disabled={skip.disabled}
-                  onPress={single(skip.onPress)}
-                >
-                  {skip.label}
-                </Button>
-              ) : (
-                (corner ?? SPACER)
-              )}
+              {corner ?? SPACER}
             </View>
             {progress && stacked && (
               <View className="pt-[8px]">

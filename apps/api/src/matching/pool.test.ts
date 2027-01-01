@@ -276,9 +276,8 @@ describe("The sheet's examples of who is shown to whom, by gender and seek", () 
   );
 });
 
-const SOFT_FIELDS = PROFILE_FIELD_KEYS.filter(
-  (key) => PROFILE_FIELDS[key].preferenceAbout === "soft",
-);
+/** What orders people (soft.test.ts holds the registry to these). */
+const SOFT_FIELDS: readonly ProfileFieldKey[] = ["education", "drinking", "drugsAttitude"];
 
 const { min: HEIGHT_MIN, max: HEIGHT_MAX, relations: HEIGHT_RELATIONS } = PROFILE_FIELDS.height;
 const heightArb = fc.integer({ min: HEIGHT_MIN, max: HEIGHT_MAX });
@@ -506,6 +505,45 @@ describe("the pool, for any two people", () => {
     );
   });
 
+  it("holds both people's filters on the views on drug use, whoever of the two comes first (the maintainer, 01/01/2027)", () => {
+    const views = [undefined, ...PROFILE_FIELDS.drugsAttitude.options] as const;
+    type View = (typeof views)[number];
+    type Filter = { accept: string[]; includeUnknown: boolean } | undefined;
+    const filters: Filter[] = [undefined];
+    for (const accept of [
+      ["not_ok"],
+      ["not_for_me"],
+      ["fine_with_it"],
+      ["not_ok", "not_for_me"],
+      ["not_ok", "fine_with_it"],
+      ["not_for_me", "fine_with_it"],
+      ["not_ok", "not_for_me", "fine_with_it"],
+    ]) {
+      filters.push({ accept, includeUnknown: true }, { accept, includeUnknown: false });
+    }
+    const holding = (view: View, filter: Filter): PoolPerson => ({
+      ...person("woman", 30, "woman", 25, 40),
+      fields: { intent: "open_to_either", ...(view && { drugsAttitude: view }) },
+      dealBreakers: filter ? [{ field: "drugsAttitude", ...filter }] : [],
+    });
+    /** The rule in words: no filter, or one that waits for its holder's own view, asks nothing. */
+    const passes = (own: View, filter: Filter, theirs: View) =>
+      !filter || !own || (theirs ? filter.accept.includes(theirs) : filter.includeUnknown);
+    for (const mine of views) {
+      for (const theirs of views) {
+        for (const a of filters) {
+          for (const b of filters) {
+            const expected = passes(mine, a, theirs) && passes(theirs, b, mine);
+            const [one, other] = [holding(mine, a), holding(theirs, b)];
+            const said = JSON.stringify({ mine, a, theirs, b });
+            expect(inEachOthersPool(one, other), said).toBe(expected);
+            expect(inEachOthersPool(other, one), said).toBe(expected);
+          }
+        }
+      }
+    }
+  });
+
   it("never holds somebody a hard filter excludes, in either direction (rule 7)", async () => {
     await fc.assert(
       fc.property(personArb, personArb, (a, b) => {
@@ -591,9 +629,15 @@ describe("the pool, for any two people", () => {
   });
 
   it("Soft preferences never take anybody out of a pool, nor bring anybody into one", async () => {
+    // The views on drug use are soft and take a deal-breaker besides, which is no soft
+    // preference (the maintainer, 01/01/2027): nobody here has one.
+    const unasked = (p: PoolPerson): PoolPerson => ({
+      ...p,
+      dealBreakers: p.dealBreakers.filter((d) => d.field !== "drugsAttitude"),
+    });
     await fc.assert(
       fc.property(
-        twoArb,
+        twoArb.map(([a, b]) => [unasked(a), unasked(b)] as const),
         answersArb(SOFT_FIELDS),
         answersArb(SOFT_FIELDS),
         ([a, b], softA, softB) => {
@@ -607,8 +651,12 @@ describe("the pool, for any two people", () => {
     // two out of it stay out, the same in every soft answer.
     const far = (p: PoolPerson, answers: Record<string, string>) => withSoft(p, answers);
     const [a, b] = [person("woman", 30, "woman", 25, 40), person("woman", 30, "woman", 25, 40)];
-    const lowest = { education: "peruskoulu", drinking: "never", drugsAttitude: "not_my_thing" };
-    const highest = { education: "tohtori", drinking: "often", drugsAttitude: "fine_with_it" };
+    const lowest = { education: "peruskoulu", drinking: "never", drugsAttitude: "not_ok" };
+    const highest = {
+      education: "tohtori",
+      drinking: "several_times_a_week",
+      drugsAttitude: "fine_with_it",
+    };
     expect(inEachOthersPool(far(a, lowest), far(b, highest))).toBe(true);
     expect(inEachOthersPool(far(b, highest), far(a, lowest))).toBe(true);
     const out = person("man", 30, "woman", 25, 40);
@@ -694,6 +742,7 @@ describe("deal-breakers", () => {
     monogamy: "monogamous",
     religion: "agnostic",
     politics: ["vihr"],
+    drugsAttitude: "not_ok",
     height: 170,
   };
   const answered = (field: ProfileFieldKey, answer: string) => {
@@ -732,6 +781,10 @@ describe("deal-breakers", () => {
       ["politics", "none_of_them", "without", "none_of_them", "in"],
       ["politics", "vihr", "without", "nothing", "not in"],
       ["politics", "vihr", "with", "nothing", "in"],
+      ["drugsAttitude", "not_ok,not_for_me", "without", "not_for_me", "in"],
+      ["drugsAttitude", "not_ok,not_for_me", "with", "fine_with_it", "not in"],
+      ["drugsAttitude", "not_ok", "without", "nothing", "not in"],
+      ["drugsAttitude", "not_ok", "with", "nothing", "in"],
     ] as const)(
       "a deal-breaker on %s accepting %s, %s people who did not answer, and the other answered %s: %s",
       (field, accept, unknown, answer, expected) => {

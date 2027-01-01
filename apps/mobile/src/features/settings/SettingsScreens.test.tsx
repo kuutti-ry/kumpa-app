@@ -87,16 +87,6 @@ beforeEach(async () => {
     }
     if (url.pathname === "/account/mail-preferences") return json({ enabled: false, days: 90 });
     if (url.pathname === "/contacts") return json({ contacts: [] });
-    if (url.pathname === "/invitations") {
-      return json({
-        canInvite: true,
-        redeemable: false,
-        reward: { inviterFish: 1, friendFish: 1 },
-        open: [],
-        counted: 0,
-        earned: { fish: 0 },
-      });
-    }
     if (url.pathname === "/consents") {
       return json({
         consents: [],
@@ -167,12 +157,23 @@ describe("the language's choices", () => {
     expect(screen.getByRole("radio", { name: "✓ Stadi" })).toBeTruthy();
   });
 
-  it("ticks English on the first screen for the test language, which has no row there", async () => {
-    store.set("kuutti.preference.locale", "en-XA");
-    await renderWithTheme(<LanguageChoices intro />);
-    expect(await screen.findByRole("radio", { name: /English/, checked: true })).toBeTruthy();
-    expect(screen.getAllByRole("radio")).toHaveLength(4);
-  });
+  it.each([
+    ["Stadi", "fi-x-stadi", "Suomi"],
+    ["the test language", "en-XA", "English"],
+  ])(
+    "ticks the one %s is made from on the first screen, which has no row for it",
+    async (_what, chosen, ticked) => {
+      store.set("kuutti.preference.locale", chosen);
+      await renderWithTheme(<LanguageChoices intro />);
+      // The test language's brackets stand round a name.
+      const name = new RegExp(`^［?✓ ${ticked}］?$`);
+      expect(await screen.findByRole("radio", { name, checked: true })).toBeTruthy();
+      expect(screen.getAllByRole("radio", { checked: true })).toHaveLength(1);
+      expect(screen.queryByText(/Stadi/)).toBeNull();
+      expect(screen.getAllByRole("radio")).toHaveLength(3);
+      noProblems();
+    },
+  );
 
   it("shows a flag in front of each language, but not in its accessible name", async () => {
     await renderWithTheme(<LanguageChoices />);
@@ -816,13 +817,6 @@ describe("the account's rows", () => {
         "Notifications tell you about new messages, matches and announcements. They never show names or message text.",
       ),
     ).toBeTruthy();
-    noProblems();
-  });
-
-  it("hold the invitations for a person (#107)", async () => {
-    await saveSession(tokens);
-    await settingsWith("invitations", tokens.sessionId);
-    expect(await screen.findByRole("button", { name: "Create an invitation" })).toBeTruthy();
     noProblems();
   });
 

@@ -25,13 +25,8 @@ name: At 99 the age window starts at 94 to 99 and neither end can leave the boun
     file: ../common/sign-in.yaml
     env:
       PERSONA: Siiri Koskinen
-# The terms when they come (#418) and Identity verified, up to the invitation code.
+# The terms when they come (#418) and Identity verified.
 - runFlow: ../common/welcome-step.yaml
-# A friend's invitation code, offered once to a newcomer before the name, skipped (#107).
-- extendedWaitUntil:
-    visible: "Did a friend invite you\\?|Kutsuiko ystävä sinut\\?|Bjöd en vän in dig\\?"
-    timeout: 15000
-- tapOn: "Skip|Ohita|Hoppa över"
 - extendedWaitUntil:
     visible: "What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?"
     timeout: 15000
@@ -43,16 +38,19 @@ name: At 99 the age window starts at 94 to 99 and neither end can leave the boun
 - tapOn: "What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?"
 - tapOn: "Continue|Jatka|Fortsätt"
 
-# A woman goes straight on to her height: nothing more about her gender.
+# Nothing more about her gender opens under a woman's answer, and the height
+# begins at the average of Finland's women (the maintainer, 01/01/2027).
 - extendedWaitUntil:
     visible: "How do you describe yourself\\?|Miten kuvailet itseäsi\\?|Hur beskriver du dig själv\\?"
     timeout: 15000
 - tapOn: "Woman|Nainen|Kvinna"
+- assertVisible: "✓ Woman|✓ Nainen|✓ Kvinna"
+- assertNotVisible: "Would you like to describe your gender in more detail\\?|Haluatko kuvailla sukupuoltasi tarkemmin\\?|Vill du beskriva din könsidentitet närmare\\?"
 - tapOn: "Continue|Jatka|Fortsätt"
 - extendedWaitUntil:
     visible: "How tall are you\\?|Kuinka pitkä olet\\?|Hur lång är du\\?"
     timeout: 15000
-- assertNotVisible: "Would you like to describe your gender in more detail\\?|Haluatko kuvailla sukupuoltasi tarkemmin\\?|Vill du beskriva din könsidentitet närmare\\?"
+- assertVisible: "(Height, |Pituus, |Längd, )?163.cm"
 - tapOn: "Continue|Jatka|Fortsätt"
 # The home. Koli has 271 people, under what is kept, so the card can only say
 # the town: with nothing to choose, the screen says what it will, and no line

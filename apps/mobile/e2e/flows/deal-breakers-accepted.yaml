@@ -6,8 +6,9 @@
 # and not drawn; going back saves. At most deal_breakers_max (7), one per field
 # the person answered themselves and the distance: the refusal past it is the
 # screen's test and the API's, with a lower number. Sanna answered every field
-# but vaping, the parties and the religion (#958, #960) and has none set; the
-# flow takes hers off again, so it leaves her as it found her.
+# but vaping, the views on drug use, the parties and the religion (#958, #960)
+# and has none set; the flow takes hers off again, so it leaves her as it found
+# her.
 appId: fi.kumpa
 name: A deal-breaker starts on Everyone, says what it accepts on its row, and going back saves it
 ---
@@ -88,16 +89,23 @@ name: A deal-breaker starts on Everyone, says what it accepts on its row, and go
 - assertNotVisible: "((Kids|Lapset|Barn), )?(No kids, Kids at home|Ei lapsia, Lapset asuvat kotona|Inga barn, Barn som bor hemma)"
 - assertVisible: "0/7|0 of 7 in use|Käytössä 0, enintään 7|0 av 7 används"
 
-# The three she has not answered say so on their rows: vaping, which her answer
-# on other nicotine would open, and the last of the fields, the parties and the
-# religion, below the fold on a shorter phone (#958, #960). The words of a row
-# stand under its title, so the religion's in the middle has the parties' over it.
+# The four she has not answered say so on their rows: vaping, which her answer
+# on other nicotine would open, the views on drug use (the maintainer,
+# 01/01/2027), and the last of the fields, the parties and the religion, below
+# the fold on a shorter phone (#958, #960). The words of a row stand under its
+# title, so the religion's in the middle has the parties' over it.
 - scrollUntilVisible:
     element: "(Vaping|Sähkötupakointi|E-cigaretter)(, .*)?"
     direction: DOWN
     centerElement: true
     timeout: 60000
 - assertVisible: "((Vaping|Sähkötupakointi|E-cigaretter), )?(Share yours first|Vastaa ensin itse|Svara själv först)"
+- scrollUntilVisible:
+    element: "(Views on drug use|Suhtautuminen huumeisiin|Inställning till droger)(, .*)?"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- assertVisible: "((Views on drug use|Suhtautuminen huumeisiin|Inställning till droger), )?(Share yours first|Vastaa ensin itse|Svara själv först)"
 - scrollUntilVisible:
     element: "(Religion|Uskonto)(, .*)?"
     direction: DOWN

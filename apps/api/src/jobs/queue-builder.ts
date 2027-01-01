@@ -1,5 +1,7 @@
 import type { Queryable } from "@kuutti/db";
 import {
+  CARD_FIELD_KEYS,
+  type DealBreakerField,
   type DistanceBand,
   pondCounterK,
   QUEUE_PAGE,
@@ -603,6 +605,15 @@ export async function fittingNow(
 }
 
 /**
+ * Whether a filter may be relaxed for the day: only on what a card can say, or
+ * the distance. A card a relaxation lets in is labelled with the field, so on
+ * the views on drug use, which no card carries (ADR-019 §2), it would say what
+ * its person answered (ADR-042 §4).
+ */
+const relaxable = (field: DealBreakerField): boolean =>
+  field === "distance" || CARD_FIELD_KEYS.includes(field);
+
+/**
  * What the queue may relax today (ADR-042 §4, ADR-062 §10), counted now: once no
  * new person is left, each of the person's own deal-breakers, not paused and not
  * relaxed today, each way it can be, with how much it widens the pool in the
@@ -624,14 +635,13 @@ export async function relaxationOffers(
   const relaxed = new Set<string>(t.relaxed.map((r) => r.field));
   const offers: RelaxationOffer[] = [];
   for (const dealBreaker of t.effective.dealBreakers) {
-    if (relaxed.has(dealBreaker.field) || pausedOf(dealBreaker.field, t.owner.person.fields)) {
-      continue;
-    }
+    const { field } = dealBreaker;
+    if (!relaxable(field) || relaxed.has(field) || pausedOf(field, t.owner.person.fields)) continue;
     const kinds: RelaxationKind[] = dealBreaker.includeUnknown
       ? ["aside"]
       : ["unanswered", "aside"];
     for (const kind of kinds) {
-      const wider = relaxedBy(t.effective, [{ field: dealBreaker.field, kind }]);
+      const wider = relaxedBy(t.effective, [{ field, kind }]);
       const admits = letsIn(wider, t.effective);
       const places = orderedPlaces(
         { ...t.owner, person: wider },
@@ -641,7 +651,7 @@ export async function relaxationOffers(
       );
       if ((await notHeld(deps.db, t, places, 1)).length === 0) continue;
       offers.push({
-        field: dealBreaker.field,
+        field,
         kind,
         // The counter's step, floored at its minimum, as every figure about people is said (ADR-042 §4).
         more: saidInStep(t.shown.filter(admits).length, pondCounterK(t.config.pond_counter_k)),
@@ -658,7 +668,7 @@ export async function relaxationOffers(
  * holds back; with the day's relaxations they were counted under, on top of which
  * this one loosens the person's filters. The next reads go on to the rest. Null
  * for a relaxation the offers would not list: no queue today, a field that is no
- * deal-breaker of the person's, a paused one, one relaxed today, or `unanswered`
+ * deal-breaker of the person's or no card says, a paused one, one relaxed today, or `unanswered`
  * where those people are let through already.
  */
 export async function relaxedCandidates(
@@ -670,7 +680,8 @@ export async function relaxedCandidates(
   if (!t || !(await relaxationsOf(deps.db, accountId, t.day))) return null;
   // The stored deal-breaker: one relaxed today meanwhile is the writer's to refuse, under the queue's lock.
   const dealBreaker = t.owner.person.dealBreakers.find((d) => d.field === relaxation.field);
-  if (!dealBreaker || pausedOf(dealBreaker.field, t.owner.person.fields)) return null;
+  if (!dealBreaker || !relaxable(dealBreaker.field)) return null;
+  if (pausedOf(dealBreaker.field, t.owner.person.fields)) return null;
   if (relaxation.kind === "unanswered" && dealBreaker.includeUnknown) return null;
   const wider = relaxedBy(t.effective, [relaxation]);
   const admitted = t.open.filter(letsIn(wider, t.effective));

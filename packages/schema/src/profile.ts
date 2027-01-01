@@ -2,6 +2,7 @@ import { z } from "zod";
 import { GUILD_OPTIONS, UNIVERSITY_ABROAD, universityOfGuild } from "./guilds.ts";
 import { PhotoCaption, PhotoDescription, PhotoId } from "./media.ts";
 import { Gender, HomeSummary, PlaceName } from "./onboarding.ts";
+import { onOneLine } from "./plain-text.ts";
 import {
   HiddenField,
   PROFILE_FIELDS,
@@ -57,7 +58,7 @@ export function fieldAnswered(fields: ProfileFields, key: FieldForCompleteness):
 export const PromptAnswer = z
   .object({
     key: PromptKey,
-    answer: z.string().trim().min(1).max(PROMPT_ANSWER_MAX),
+    answer: z.string().overwrite(onOneLine).trim().min(1).max(PROMPT_ANSWER_MAX),
   })
   .strict()
   .meta({ id: "PromptAnswer" });
@@ -91,8 +92,8 @@ export const ProfileUpdate = z
      * saved before the name is (#922); a card waits for one (`completeness`).
      * A name once saved is not taken away: the API refuses the save.
      */
-    displayName: z.string().trim().max(DISPLAY_NAME_MAX),
-    bio: z.string().trim().min(1).max(BIO_MAX).nullable(),
+    displayName: z.string().overwrite(onOneLine).trim().max(DISPLAY_NAME_MAX),
+    bio: z.string().overwrite(onOneLine).trim().min(1).max(BIO_MAX).nullable(),
     fields: ProfileFields,
     prompts: z.array(PromptAnswer).max(PROMPTS_MAX),
     /** The fields kept off the card (#515). Left out, what is stored stays: an app from before them must not put a hidden answer back on a card. */
@@ -103,6 +104,12 @@ export const ProfileUpdate = z
      * names the fields to hide without it: a save with no such word keeps it off.
      */
     educationBox: z.literal(true).optional(),
+    /**
+     * The app shows "Prefer not to say" on kids and on smoking with that box
+     * (#973). One from before says that it isn't on the card, and names the
+     * fields to hide without them: a save with no such word keeps it off.
+     */
+    refusalBox: z.literal(true).optional(),
     // The special-category consent is not part of the document: it is given
     // once at the seeks step and withdrawn in Settings (the consent routes),
     // and the API reads it from the consent rows (ADR-019 §4, #204).

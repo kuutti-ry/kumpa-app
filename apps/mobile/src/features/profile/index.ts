@@ -7,7 +7,7 @@ export { inTurn, saveGender, saveHome, savePreferences } from "./client";
 export { DealBreakerFieldScreen } from "./DealBreakerFieldScreen";
 export { profileErrorText } from "./errorText";
 export { CardLine, FieldEditor, withHeight } from "./FieldEditor";
-export { GenderChips } from "./gender/GenderChips";
+export { asksDetail, GenderEditor } from "./gender/GenderEditor";
 export { GenderScreen } from "./gender/GenderScreen";
 export { captionOf, filterLabelKey, partWords } from "./keys";
 export { LaterFieldScreen } from "./later/LaterFieldScreen";

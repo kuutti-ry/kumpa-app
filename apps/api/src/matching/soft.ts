@@ -2,22 +2,24 @@ import { PROFILE_FIELD_KEYS, PROFILE_FIELDS, type ProfileFields } from "@kuutti/
 
 /**
  * The soft preferences (#87, ADR-019 §1, the maintainer's answers of
- * 19/10/2026 on #87): ordering only, never a filter and never shown. A soft
+ * 19/10/2026 on #87): they order new people, and the count is never a filter and
+ * never shown. A soft
  * preference is a person's own answer: the other person's answer is similar
  * when it is the same or the step next to it in the registry's order
- * (drinking never and rarely, AMK and kandi, and so on), and a person who
+ * (drinking never and once a month or less, AMK and kandi, and so on), and a person who
  * left the field blank prefers nothing on it. A field counts only when the
  * two are similar from both sides, so one side cannot carry it and no weight
  * is needed.
  *
- * Which fields are soft is the registry's (`preferenceAbout`), never named
- * here. The queue's builder (#95) orders a queue's non-forced places by the
+ * Which fields are soft is the registry's (`role` or `preferenceAbout`), never
+ * named here: the views on drug use order people by their role and take a
+ * deal-breaker besides (the maintainer, 01/01/2027). The queue's builder (#95) orders a queue's non-forced places by the
  * count, without weights; it never reaches a card or a log line as a
  * number (the matching document's invariant 6).
  */
 const SOFT = PROFILE_FIELD_KEYS.flatMap((key) => {
   const spec = PROFILE_FIELDS[key];
-  return spec.preferenceAbout === "soft" && spec.kind === "single"
+  return (spec.role === "soft" || spec.preferenceAbout === "soft") && spec.kind === "single"
     ? [{ key, steps: spec.options as readonly unknown[] }]
     : [];
 });

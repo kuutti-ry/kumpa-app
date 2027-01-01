@@ -1,11 +1,4 @@
-import {
-  AGE_MAX,
-  AGE_MIN,
-  GENDERS,
-  PROFILE_FIELD_KEYS,
-  PROFILE_FIELDS,
-  type ProfileFields,
-} from "@kuutti/schema";
+import { AGE_MAX, AGE_MIN, GENDERS, PROFILE_FIELDS, type ProfileFields } from "@kuutti/schema";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { addDays } from "../lib/finnish-day.ts";
@@ -30,9 +23,7 @@ import { softMatches } from "./soft.ts";
 
 const DAY = "2026-10-20";
 const FIELDS = PROFILE_FIELDS.field.options;
-const SOFT = PROFILE_FIELD_KEYS.filter(
-  (key) => PROFILE_FIELDS[key].preferenceAbout === "soft" && PROFILE_FIELDS[key].kind === "single",
-);
+const SOFT = ["education", "drinking", "drugsAttitude"] as const;
 
 const EDGES = { nearby: 5, close: 15, around: 50 };
 /** A home this many kilometres along one line; everybody of these tests lives at 0 unless told. */
@@ -68,10 +59,18 @@ const man = (id: string, fields: ProfileFields = {}): QueueCandidate => {
 const ids = (picked: readonly QueueCandidate[]) => picked.map((candidate) => candidate.id);
 
 describe("the order of new people", () => {
-  const owner = woman("owner", { education: "kandi", drinking: "rarely", drugsAttitude: "never" });
+  const owner = woman("owner", {
+    education: "kandi",
+    drinking: "monthly_or_less",
+    drugsAttitude: "not_ok",
+  });
   // Similar on two soft fields, on one, on none (the step next door is similar, ADR-019 §1).
-  const two = man("two", { education: "maisteri", drinking: "never", drugsAttitude: "often" });
-  const one = man("one", { education: "kandi", drinking: "often" });
+  const two = man("two", {
+    education: "maisteri",
+    drinking: "never",
+    drugsAttitude: "fine_with_it",
+  });
+  const one = man("one", { education: "kandi", drinking: "weekly" });
   const none = man("none", {});
 
   it("Within a band the most soft matches come first", () => {
@@ -106,15 +105,15 @@ describe("the order of new people", () => {
 describe("the nearest band (ADR-061 §6)", () => {
   const owner = woman("owner", {
     education: "kandi",
-    drinking: "rarely",
-    drugsAttitude: "not_my_thing",
+    drinking: "weekly",
+    drugsAttitude: "not_for_me",
   });
   /** Similar to the owner on `n` of the three soft fields. */
   const similar = (id: string, n: number) =>
     man(id, {
       ...(n >= 1 ? { education: "kandi" as const } : {}),
-      ...(n >= 2 ? { drinking: "rarely" as const } : {}),
-      ...(n >= 3 ? { drugsAttitude: "not_my_thing" as const } : {}),
+      ...(n >= 2 ? { drinking: "several_times_a_week" as const } : {}),
+      ...(n >= 3 ? { drugsAttitude: "not_ok" as const } : {}),
     });
 
   it("The nearest band comes first, then the most soft matches, then the day's order", () => {
@@ -322,10 +321,7 @@ const personArb = (id: string): fc.Arbitrary<QueueCandidate> =>
       intent: fc.constantFrom(...PROFILE_FIELDS.intent.options),
       soft: fc.record(
         Object.fromEntries(
-          SOFT.map((key) => {
-            const spec = PROFILE_FIELDS[key];
-            return [key, fc.constantFrom(...("options" in spec ? spec.options : []))];
-          }),
+          SOFT.map((key) => [key, fc.constantFrom(...PROFILE_FIELDS[key].options)]),
         ),
         { requiredKeys: [] },
       ),

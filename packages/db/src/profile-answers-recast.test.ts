@@ -78,7 +78,7 @@ describe("migration 0020: the stored answers move to the new lists (#863)", () =
         pool = createPool({ connectionString: url, max: 1 });
         try {
           await migrate(pool, MIGRATIONS);
-          await write("amk", { education: "amk", drinking: "rarely", hobbies: ["sauna"] });
+          await write("amk", { education: "amk", drinking: "never", hobbies: ["sauna"] });
           await write("kandi", { education: "kandi" });
           await write("both", {
             field: ["education", "science"],
@@ -127,7 +127,7 @@ describe("migration 0020: the stored answers move to the new lists (#863)", () =
   it("moves an AMK degree to the bachelor's level and leaves every other answer", async () => {
     expect((await read("amk")).fields).toEqual({
       education: "kandi",
-      drinking: "rarely",
+      drinking: "never",
       hobbies: ["sauna"],
     });
     expect((await read("kandi")).fields).toEqual({ education: "kandi" });

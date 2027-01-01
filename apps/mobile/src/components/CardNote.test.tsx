@@ -1,9 +1,11 @@
 import { screen } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
 import type * as React from "react";
+import { Dimensions, StyleSheet } from "react-native";
 import { type HostNode, hiddenNodes, markBefore, noProblems, rootsOf, visit } from "@/test/a11y";
 import { hasCutText } from "@/test/layout";
 import { renderWithTheme } from "@/test/render";
+import { MAX_FONT_SCALE } from "@/theme/a11y";
 import { CardNote } from "./CardNote";
 
 // What a card does with an answer, said where it is given (#863): each kind in
@@ -50,6 +52,32 @@ describe("CardNote", () => {
     expect(hasCutText(screen.toJSON() as HostNode)).toBe(false);
     noProblems();
   });
+
+  it.each([1, 1.5, MAX_FONT_SCALE, 3])(
+    "has the eye in the middle of the first line at a text size of %s",
+    async (fontScale) => {
+      const { fontSize } = (
+        require("../../tailwind.config.js") as {
+          theme: { extend: { fontSize: { small: [string, { lineHeight: string }] } } };
+        }
+      ).theme.extend;
+      const window = jest
+        .spyOn(Dimensions, "get")
+        .mockReturnValue({ width: 393, height: 852, scale: 3, fontScale });
+      try {
+        await renderWithTheme(<CardNote kind="nobody" />);
+        const words = screen.getByText(/^Never shown/);
+        const eyes = words.parent?.children[0] as typeof words;
+        expect(eyes.props.className).toBe("justify-center");
+        // As tall as one line of the words, which stop growing at the app's most.
+        const { height } = StyleSheet.flatten(eyes.props.style);
+        const line = Number.parseFloat(fontSize.small[1].lineHeight);
+        expect(height).toBeCloseTo(line * Math.min(fontScale, MAX_FONT_SCALE), 0);
+      } finally {
+        window.mockRestore();
+      }
+    },
+  );
 
   describe.each([
     [

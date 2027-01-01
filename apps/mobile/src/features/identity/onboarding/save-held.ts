@@ -55,6 +55,8 @@ let brought: {
   /** Its upload is under way. */
   voiceGoing: boolean;
   arrived: boolean;
+  /** The account had a name before anything of this was saved: a profile of its own. Null until it was read. */
+  had: boolean | null;
 } | null = null;
 
 /** That, while the session that brought it is the current one. */
@@ -104,6 +106,9 @@ export function takeArrival(): boolean {
   mine.arrived = false;
   return was;
 }
+
+/** Whether whoever brought these answers had a profile already, which was kept as it was. */
+export const hadProfile = (): boolean => own()?.had === true;
 
 /** The steps the person answered before the bank, saved or not: onboarding asks none of them again (#922). */
 export const givenBeforeBank = (): ReadonlySet<Given> => own()?.given ?? NONE;
@@ -302,6 +307,7 @@ export async function saveHeldAnswers(
     voice: held?.voice ?? null,
     voiceGoing: false,
     arrived: held !== null,
+    had: null,
   };
   coming = null;
   tell();
@@ -430,6 +436,8 @@ export async function saveWaitingAnswers(): Promise<void> {
     if (isCurrentSession(owner)) tryAgain(mine);
     return;
   }
+  // The first read alone says it: a later one finds what an earlier try saved.
+  mine.had ??= !status.missing.includes("name");
   // Onboarding's welcome step asks for these, and saves the rest once it has them.
   if (status.consents.terms === null || status.consents.privacy === null) {
     mine.waiting = held;

@@ -9,10 +9,10 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { Text } from "@/components/ui/text";
 import { codeOf } from "@/lib/api";
 import { useT } from "@/lib/locale";
+import { RevealProvider, useReveal } from "@/lib/reveal";
 import { Caption } from "../Caption";
 import { ConfirmLeaveDialog } from "../ConfirmLeave";
 import { saveGender } from "../client";
-import { FieldEditor } from "../FieldEditor";
 import {
   changesOf,
   type ProfileChanges,
@@ -21,7 +21,7 @@ import {
   withChanges,
 } from "../useProfile";
 import { useRefusedDraft, useSaveOnLeave } from "../useSaveOnLeave";
-import { GenderChips } from "./GenderChips";
+import { asksDetail, GenderEditor } from "./GenderEditor";
 import { useOwnGender } from "./useOwnGender";
 
 export const GENDER_PATH = "/profile/gender" as const;
@@ -84,7 +84,7 @@ export function GenderScreen() {
         if (genderChanged) await saveGender(draft);
         // With no document to compare with (its read failed), a held word goes as it is.
         const changes = profile.status === "ready" ? changesOf(profile.saved, labelled) : word;
-        if (chosen === "non_binary" && (changes.fields || changes.hidden)) {
+        if (asksDetail(chosen) && (changes.fields || changes.hidden)) {
           await saveChanges(changes);
         }
         return null;
@@ -94,6 +94,8 @@ export function GenderScreen() {
       }
     },
   });
+
+  const { scrollProps, reveal } = useReveal();
 
   // A change brought back outlives a read that failed: the network that lost
   // the save usually loses the read too, and it must not vanish behind this.
@@ -128,21 +130,25 @@ export function GenderScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background">
       <ScreenHeader title={t("profile.gender.title")} backLabel={t("profile.section.back")} />
-      <ScrollView contentContainerClassName="flex-grow gap-6 p-[20px]" alwaysBounceVertical={false}>
+      <ScrollView
+        {...scrollProps}
+        contentContainerClassName="flex-grow gap-6 p-[20px]"
+        alwaysBounceVertical={false}
+      >
         <View className="gap-[8px]">
           <Caption asked="gender" />
           <Text>{t("profile.gender.explain")}</Text>
         </View>
-        <GenderChips chosen={chosen} onChoose={choose} />
-        {waiting && <Notice words={waiting} answer={refused} refused={refused > 0} />}
-        {labelGoes && <Notice words={t("profile.gender.labelGoes")} />}
-        {chosen === "non_binary" && (
-          <View className="gap-4">
-            <Text variant="h2">{t("onboarding.identityLabel.title")}</Text>
-            <Notice words={t("profile.gender.label.explain")} />
-            <FieldEditor field="identityLabel" untitled draft={labelled} update={changeLabel} />
-          </View>
-        )}
+        <RevealProvider value={reveal}>
+          <GenderEditor
+            chosen={chosen}
+            onChoose={choose}
+            words={{ draft: labelled, update: changeLabel }}
+          >
+            {waiting && <Notice words={waiting} answer={refused} refused={refused > 0} />}
+            {labelGoes && <Notice words={t("profile.gender.labelGoes")} />}
+          </GenderEditor>
+        </RevealProvider>
       </ScrollView>
       <ConfirmLeaveDialog
         {...leaving}

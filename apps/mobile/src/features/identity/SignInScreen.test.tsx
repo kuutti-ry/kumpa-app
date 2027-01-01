@@ -1279,7 +1279,7 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
 
     await fireEvent.press(screen.getByRole("button", { name: AGREE }));
     expect(await screen.findByRole("heading", { name: "Identification" })).toBeTruthy();
-    expect(heldAgreements()).toEqual({ locale: "en" });
+    expect(heldAgreements()).toEqual({ locale: "en", sensitive: false });
     const found = pressables(screen.toJSON() as HostNode);
     expect(found.map(nameOf)).toEqual(["Back", LOCK, "Sign in with your bank"]);
     expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);

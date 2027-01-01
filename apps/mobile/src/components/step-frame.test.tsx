@@ -11,12 +11,13 @@ import {
   TextInput,
 } from "react-native";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
-import { renderWithTheme } from "@/test/render";
-import { StepFoot, StepFrame, StepProgress } from "./step-frame";
+import { renderWithTheme, underProviders } from "@/test/render";
+import { StepDots, StepFoot, StepFrame, StepProgress } from "./step-frame";
 
 // A page of the way in as the designers' wireframe draws every one (#863): the
-// way back, where the walk stands and the way past in a line, the question, the
-// answers, and the way on at the foot.
+// way back and where the walk stands in a line, the question, the answers, and
+// the way on at the foot, which is the only way past a question too (the
+// maintainer, 01/01/2027).
 
 const QUESTION = "Who are you looking for?";
 const press = () => jest.fn();
@@ -92,6 +93,11 @@ describe("Where the walk stands", () => {
       expect(dots()).toEqual({ filled, long: [step], spoken: 0 });
     },
   );
+
+  it("fills the dots of what is done and of what is open, in whatever order they were answered", async () => {
+    await renderWithTheme(<StepDots current={2} done={[true, false, false, false, true]} />);
+    expect(dots()).toEqual({ filled: [true, false, true, false, true], long: [3], spoken: 0 });
+  });
 });
 
 describe("A step's page", () => {
@@ -112,24 +118,22 @@ describe("A step's page", () => {
     expect(screen.queryByRole("heading")).toBeNull();
   });
 
-  it("has the way back, where the walk stands and the way past in one line", async () => {
+  it("has the way back, where the walk stands and what the page puts in the corner in one line", async () => {
     const back = press();
-    const past = press();
     await renderWithTheme(
       <StepFrame
         back={{ label: "Back", onPress: back }}
         progress={{ step: 6, total: 8, kind: "more" }}
-        skip={{ label: "Ask me later", spoken: "Ask me about height later", onPress: past }}
+        corner={<Text>the corner</Text>}
         title="Height"
       />,
     );
     const row = screen.getByRole("button", { name: "Back" }).parent;
     if (!row) throw new Error("the way back stands in no line");
     expect(within(row).getByText("Extra questions 6 of 8")).toBeTruthy();
+    expect(within(row).getByText("the corner")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Back" }));
-    await fireEvent.press(within(row).getByRole("button", { name: "Ask me about height later" }));
     expect(back).toHaveBeenCalledTimes(1);
-    expect(past).toHaveBeenCalledTimes(1);
     noProblems();
   });
 
@@ -139,25 +143,26 @@ describe("A step's page", () => {
       <StepFrame
         back={{ label: "Back", onPress: press() }}
         progress={{ step: 6, total: 8, kind: "more" }}
-        skip={{ label: "Ask me later", onPress: press() }}
+        corner={<Text>the corner</Text>}
       />,
     );
     const row = screen.getByRole("button", { name: "Back" }).parent;
     if (!row) throw new Error("the way back stands in no line");
     expect(within(row).queryByText("Extra questions 6 of 8")).toBeNull();
-    expect(within(row).getByRole("button", { name: "Ask me later" })).toBeTruthy();
+    expect(within(row).getByText("the corner")).toBeTruthy();
     expect(screen.getAllByText("Extra questions 6 of 8")).toHaveLength(1);
   });
 
   // The screens after the bank are twelve (#958), and their dots take 150 points.
   it.each([
-    ["twelve steps on a small phone", 12, 320, 1, true],
-    ["twelve on the smallest the line has room for", 12, 348, 1, false],
-    ["twelve a point narrower", 12, 347, 1, true],
+    ["twelve steps on a small phone", 12, 320, 1, false],
+    ["twelve on the smallest the line has room for", 12, 302, 1, false],
+    ["twelve a point narrower", 12, 301, 1, true],
     ["twelve on a usual phone", 12, 390, 1, false],
-    ["twelve on one whose text is a little larger", 12, 375, 1.3, false],
-    ["twelve with larger text on a small phone", 12, 360, 1.3, true],
-    ["nine on a small phone", 9, 320, 1, false],
+    ["twelve with the largest text the line takes", 12, 320, 1.35, false],
+    ["twelve with a little larger text", 12, 320, 1.36, true],
+    ["sixteen on a small phone", 16, 320, 1, true],
+    ["sixteen on a usual phone", 16, 390, 1, false],
     ["twelve with the largest text", 12, 320, 3.1, true],
     ["twelve with the largest text on a wide phone", 12, 430, 3.1, true],
   ])("keeps the dots inside the page: %s", async (_which, total, width, size, under) => {
@@ -166,41 +171,25 @@ describe("A step's page", () => {
       <StepFrame
         back={{ label: "Back", onPress: press() }}
         progress={{ step: 2, total, kind: "more" }}
-        skip={{ label: "Skip", onPress: press() }}
       />,
     );
     const words = `Extra questions 2 of ${total}`;
     const row = screen.getByRole("button", { name: "Back" }).parent;
     if (!row) throw new Error("the way back stands in no line");
     expect(within(row).queryByText(words) === null).toBe(under);
-    expect(within(row).getByRole("button", { name: "Skip" })).toBeTruthy();
     expect(screen.getAllByText(words)).toHaveLength(1);
     expect(dots().filled).toHaveLength(total);
     noProblems();
   });
 
-  it("lets nobody past or back while the step is busy", async () => {
-    await renderWithTheme(
-      <StepFrame
-        back={{ label: "Back", disabled: true, onPress: press() }}
-        skip={{ label: "Ask me later", disabled: true, onPress: press() }}
-      />,
-    );
-    expect(screen.getByRole("button", { name: "Ask me later" })).toBeDisabled();
+  it("lets nobody back while the step is busy", async () => {
+    await renderWithTheme(<StepFrame back={{ label: "Back", disabled: true, onPress: press() }} />);
     expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
   });
 
-  it("shows what stands in the corner only where nothing is passed", async () => {
-    const { unmount } = await renderWithTheme(<StepFrame corner={<Text>the lock</Text>} />);
+  it("shows what stands in the corner where there is no way back and nothing is counted", async () => {
+    await renderWithTheme(<StepFrame corner={<Text>the lock</Text>} />);
     expect(screen.getByText("the lock")).toBeTruthy();
-    await unmount();
-    await renderWithTheme(
-      <StepFrame
-        corner={<Text>the lock</Text>}
-        skip={{ label: "Ask me later", onPress: press() }}
-      />,
-    );
-    expect(screen.queryByText("the lock")).toBeNull();
   });
 
   it("says at once why a press did not go through", async () => {
@@ -318,6 +307,18 @@ describe("A step's foot", () => {
     );
     expect(screen.getByText("0 of 3 answered")).toBeTruthy();
     expect(screen.queryByText("All optional")).toBeNull();
+  });
+
+  it("is white where it goes on without an answer, and in the colour of a way on once there is one", async () => {
+    const past = { label: "Skip", past: true, onPress: press() };
+    const { rerender } = await renderWithTheme(<StepFoot onward={past} />);
+    expect(classesOf(screen.getByRole("button", { name: "Skip" }))).toContain("bg-card");
+    noProblems();
+    await fireEvent.press(screen.getByRole("button", { name: "Skip" }));
+    expect(past.onPress).toHaveBeenCalledTimes(1);
+    await rerender(underProviders(<StepFoot onward={onward} />));
+    expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
+    expect(classesOf(screen.getByRole("button", { name: "Continue" }))).toContain("bg-primary");
   });
 
   it("has the other ways as links under the way on", async () => {

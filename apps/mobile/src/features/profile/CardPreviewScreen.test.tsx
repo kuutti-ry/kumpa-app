@@ -218,7 +218,7 @@ describe("CardPreviewScreen", () => {
     expect(screen.getByText("Who you’re looking for")).toBeTruthy();
     // The owner sees the card as others do, all of it down one scroll (the maintainer, 26/11/2026).
     expect(screen.getByText("Architect")).toBeTruthy();
-    expect(screen.getByLabelText("Hobbies: Yoga, shared")).toBeTruthy();
+    expect(screen.getByLabelText("Interests: Yoga, shared")).toBeTruthy();
     expect(screen.getByText("Hiking")).toBeTruthy();
     expect(screen.getByText("I own too many plants.")).toBeTruthy();
     expect(screen.getByText("I can whistle with my mouth full.")).toBeTruthy();
@@ -233,7 +233,7 @@ describe("CardPreviewScreen", () => {
     expect(at("Something long-term")).toBeLessThan(at("A long breakfast."));
     expect(at("A long breakfast.")).toBeLessThan(at("I own too many plants."));
     expect(at("I own too many plants.")).toBeLessThan(at("I can whistle with my mouth full."));
-    expect(at("I can whistle with my mouth full.")).toBeLessThan(at("Hobbies"));
+    expect(at("I can whistle with my mouth full.")).toBeLessThan(at("Interests"));
     // The first photo once the card is laid out, the next only once the screen's
     // scroll brings it into sight, in the card size as well (ADR-008).
     expect(calls.filter((p) => p.startsWith("/photos/"))).toEqual([]);
@@ -264,7 +264,7 @@ describe("CardPreviewScreen", () => {
     serveCard({ complete: true, missing: [] });
     await show();
     await waitFor(() => expect(screen.getByText("Aino, 36")).toBeTruthy());
-    expect(screen.getByLabelText("Hobbies: Yoga, shared")).toBeTruthy();
+    expect(screen.getByLabelText("Interests: Yoga, shared")).toBeTruthy();
     expect(screen.getByText("I can whistle with my mouth full.")).toBeTruthy();
     // No fixed-height text container anywhere on the card (CLAUDE.md Accessibility).
     expect(hasCutText(screen.toJSON() as HostNode)).toBe(false);

@@ -15,6 +15,7 @@ import {
   forgetStrayFiles,
   forgetWaitingConsent,
   givenBeforeBank,
+  hadProfile,
   heldPhotosWait,
   onBrought,
   returnHeldPhotos,
@@ -286,11 +287,12 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
     });
     expect(sent(calls, "PUT /profile")).toEqual({
       educationBox: true,
+      refusalBox: true,
       displayName: "Aino",
       bio: "I bake.",
       fields: { ...CHOICES, ...SENSITIVE },
       prompts: [{ key: "sunday", answer: "Rye bread" }],
-      hiddenFields: ["smoking"],
+      hiddenFields: ["nicotine", "smoking"],
     });
     // The digits go in the home's body alone.
     expect(sent(calls, "PUT /account/home")).toEqual({ postalCode: "00530" });
@@ -356,7 +358,7 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
     expect(sent(calls, "PUT /account/gender")).toEqual({ gender: "non_binary" });
     expect(sent(calls, "PUT /profile")).toMatchObject({
       fields: { identityLabel: ["transmasculine", "questioning"] },
-      hiddenFields: ["religion", "politics", "identityLabel"],
+      hiddenFields: ["religion", "politics", "nicotine", "identityLabel"],
     });
   });
 
@@ -408,10 +410,11 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       // The job title is all the account had not answered; its place on the card goes with it.
       expect(sent(calls, "PUT /profile")).toEqual({
         educationBox: true,
+        refusalBox: true,
         ...EMPTY,
         ...THEIRS,
         fields: { ...THEIRS.fields, occupationTitle: "Baker" },
-        hiddenFields: ["occupationTitle"],
+        hiddenFields: ["nicotine", "occupationTitle"],
       });
     });
 
@@ -473,7 +476,16 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
         (calls) =>
           expect(sent(calls, "PUT /profile")).toMatchObject({
             fields: { smoking: "regularly", intent: "long_term" },
-            hiddenFields: [],
+            hiddenFields: ["nicotine"],
+          }),
+      ],
+      [
+        "the other nicotine, on their card",
+        { profile: { fields: { nicotine: ["vaping"] } } },
+        (calls) =>
+          expect(sent(calls, "PUT /profile")).toMatchObject({
+            fields: { ...CHOICES, nicotine: ["vaping"] },
+            hiddenFields: ["smoking"],
           }),
       ],
       [
@@ -527,6 +539,7 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       expect(sent(calls, "PUT /profile")).toEqual({
         ...EMPTY,
         educationBox: true,
+        refusalBox: true,
         hiddenFields: OFF,
         ...saved,
       });
@@ -555,7 +568,7 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       expect(sent(calls, "PUT /profile")).toMatchObject({ displayName: "Aino", fields: CHOICES });
       // Off the card, as everybody's are who has not answered: it says nothing of theirs (#960).
       expect(sent(calls, "PUT /profile")).toMatchObject({
-        hiddenFields: ["religion", "politics", "smoking"],
+        hiddenFields: ["religion", "politics", "nicotine", "smoking"],
       });
       const all = JSON.stringify(calls, (key, value) =>
         key === "hiddenFields" ? undefined : value,
@@ -565,6 +578,7 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       }
     };
 
+    // The nicotine, which nobody answered here, is off whatever they chose (the maintainer, 01/01/2027).
     it.each([
       ["off the card as they start", OFF],
       ["on it, their boxes ticked", []],
@@ -574,7 +588,9 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       await saveHeldAnswers({ ...ALL, hiddenFields } as HeldAnswers);
       const saved = sent(calls, "PUT /profile");
       expect(saved).toMatchObject({ fields: SENSITIVE });
-      expect(new Set(saved?.hiddenFields as string[])).toEqual(new Set(hiddenFields));
+      expect(new Set(saved?.hiddenFields as string[])).toEqual(
+        new Set([...hiddenFields, "nicotine"]),
+      );
     });
 
     it("Sensitive answers are saved only under the consent", async () => {
@@ -628,10 +644,11 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       const { occupationTitle: _title, ...choices } = CHOICES;
       expect(puts[1]?.body).toEqual({
         educationBox: true,
+        refusalBox: true,
         ...EMPTY,
         displayName: "Aino",
         fields: { ...choices, ...SENSITIVE },
-        hiddenFields: ["smoking"],
+        hiddenFields: ["nicotine", "smoking"],
       });
       expect(lines(calls)).toContain("PUT /account/home");
     });
@@ -748,6 +765,7 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       });
       expect(sent(calls, "PUT /profile")).toEqual({
         educationBox: true,
+        refusalBox: true,
         displayName: "Aino",
         bio: "I bake.",
         fields: { ...CHOICES, ...optional },
@@ -844,7 +862,7 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
         displayName: "Aino K",
         fields: { ...CHOICES, ...SENSITIVE, smoking: "regularly" },
         // Left as the person has it: the answer it hid was not taken.
-        hiddenFields: [],
+        hiddenFields: ["nicotine"],
       });
     });
 
@@ -869,7 +887,7 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       expect(sent(calls, "PUT /preferences")).toEqual({ seeks: ["man"] });
       expect(sent(calls, "PUT /profile")).toMatchObject({
         fields: { ...CHOICES, ...SENSITIVE },
-        hiddenFields: ["religion"],
+        hiddenFields: ["nicotine", "religion"],
       });
     });
 
@@ -1124,6 +1142,54 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       expect(givenBeforeBank().size).toBeGreaterThan(0);
       await saveSession(sessionOf("b"));
       expect(givenBeforeBank().size).toBe(0);
+    });
+  });
+
+  // The sign-in says so before home opens (SignInScreen): their profile was kept (the maintainer, 01/01/2027).
+  describe("whether whoever brought the answers had a profile already", () => {
+    it.each<[string, Partial<Account>, boolean]>([
+      ["nobody with a new account", {}, false],
+      ["nobody whose account has answers and no name", { gender: "man", home: KALLIO }, false],
+      ["nobody with a profile begun and no name in it", { profile: { bio: "Mine." } }, false],
+      ["somebody with a name on the account", { profile: { displayName: "Iida" } }, true],
+      [
+        "somebody who owes the terms a yes",
+        { profile: { displayName: "Iida" }, terms: null },
+        true,
+      ],
+    ])("says it of %s", async (_, account, had) => {
+      serve(account);
+      await saveHeldAnswers(ALL);
+      expect(hadProfile()).toBe(had);
+    });
+
+    it("says nothing while the account cannot be read, and what the first read finds once it can", async () => {
+      serve({}, () => true);
+      await saveHeldAnswers(ALL);
+      expect(hadProfile()).toBe(false);
+      serve({ profile: { displayName: "Iida" } });
+      await saveWaitingAnswers();
+      expect(hadProfile()).toBe(true);
+    });
+
+    it("takes no name this sign-in saved for one that was there", async () => {
+      const calls = serve({}, (line) => line === "PUT /account/home");
+      await saveHeldAnswers(ALL);
+      expect(sent(calls, "PUT /profile")).toMatchObject({ displayName: "Aino" });
+      // The home waits for another try, which reads an account with the name on it.
+      expect(answersWaiting()).toBe(true);
+      await saveWaitingAnswers();
+      expect(lines(calls).filter((line) => line === "GET /onboarding")).toHaveLength(2);
+      expect(hadProfile()).toBe(false);
+    });
+
+    it("says it of nobody who signs in next, nor of a sign-in that brought nothing", async () => {
+      serve({ profile: { displayName: "Iida" } });
+      await saveHeldAnswers(ALL);
+      await saveSession(sessionOf("b"));
+      expect(hadProfile()).toBe(false);
+      await saveHeldAnswers(null);
+      expect(hadProfile()).toBe(false);
     });
   });
 

@@ -488,24 +488,27 @@ describe("whom the queue holds", () => {
   test("new people of one band come the most soft matches first", async ({ ctx }) => {
     const [a] = await people(ctx.client, 1, {
       ...WOMEN,
-      fields: { education: "kandi", drinking: "rarely" },
+      fields: { education: "kandi", drinking: "monthly_or_less", drugsAttitude: "not_ok" },
     });
+    // Each step of each list counts: the one next door is similar, two away is not.
     const answers: ProfileFields[] = [
-      { education: "kandi", drinking: "never" },
-      { education: "kandi" },
-      { education: "tohtori" },
+      { education: "kandi", drinking: "never", drugsAttitude: "not_for_me" },
+      { education: "tohtori", drinking: "few_times_a_month", drugsAttitude: "not_ok" },
+      { education: "tohtori", drinking: "weekly", drugsAttitude: "not_for_me" },
+      { education: "tohtori", drinking: "weekly", drugsAttitude: "fine_with_it" },
     ];
     const chosen: (string | undefined)[] = [];
     for (const fields of answers) {
       chosen.push((await people(ctx.client, 1, { ...MEN, fields }))[0]);
     }
-    const [two, one, none] = chosen;
-    if (!a || !two || !one || !none) throw new Error("people not written");
+    const [three, two, one, none] = chosen;
+    if (!a || !three || !two || !one || !none) throw new Error("people not written");
     await openMatchingHere(ctx.client);
 
     await fill(ctx.client, a);
 
     expect(await queueDayOf(ctx.client, a)).toEqual([
+      { candidate_id: three, reason: "matches_filters" },
       { candidate_id: two, reason: "matches_filters" },
       { candidate_id: one, reason: "matches_filters" },
       { candidate_id: none, reason: "matches_filters" },
@@ -998,7 +1001,7 @@ describe("distance (#514, ADR-061 §5 to §7)", () => {
     const [far, further, close, nearby] = men;
     // The furthest is the most like her: it moves him up nothing.
     await ctx.client.query(
-      `UPDATE profile SET fields = fields || '{"education": "kandi", "drinking": "rarely"}'::jsonb
+      `UPDATE profile SET fields = fields || '{"education": "kandi", "drinking": "weekly"}'::jsonb
         WHERE account_id = ANY($1::uuid[])`,
       [[a, far]],
     );
@@ -1208,7 +1211,7 @@ describe("liked-you (#97, ADR-037, ADR-062 §2)", () => {
 
   test("Fit moves no like", async ({ ctx }) => {
     await openMatchingHere(ctx.client);
-    const soft: ProfileFields = { education: "kandi", drinking: "rarely" };
+    const soft: ProfileFields = { education: "kandi", drinking: "weekly" };
     const [a] = await people(ctx.client, 1, { ...WOMEN, fields: soft });
     const [b] = await people(ctx.client, 1, MEN);
     const [c] = await people(ctx.client, 1, { ...MEN, fields: soft });
@@ -1787,6 +1790,36 @@ describe("the filters across a pond's queues", () => {
     ]);
     await fill(ctx.client, smoker, NEXT_NOON);
     expect(candidates(await queueDayOf(ctx.client, smoker, NEXT_DAY))).toContain(holder);
+  });
+
+  test("a deal-breaker on the views on drug use keeps two apart in both queues, and waits once its holder's own view goes (the maintainer, 01/01/2027)", async ({
+    ctx,
+  }) => {
+    await openMatchingHere(ctx.client);
+    const withView = async (fields: ProfileFields) =>
+      (await people(ctx.client, 1, { ...ALIKE, fields }))[0];
+    const holder = await withView({ drugsAttitude: "not_for_me" });
+    const fine = await withView({ drugsAttitude: "fine_with_it" });
+    const notOk = await withView({ drugsAttitude: "not_ok" });
+    const silent = await withView({});
+    if (!holder || !fine || !notOk || !silent) throw new Error("people not written");
+    await ctx.client.query(
+      `INSERT INTO preferences (account_id, field, value, mode, include_unknown)
+       VALUES ($1, 'drugsAttitude', '["not_ok", "not_for_me"]'::jsonb, 'hard', true)`,
+      [holder],
+    );
+
+    await fillAll(ctx.client, [holder, fine]);
+
+    expect(candidates(await queueDayOf(ctx.client, holder)).sort()).toEqual([notOk, silent].sort());
+    expect(candidates(await queueDayOf(ctx.client, fine)).sort()).toEqual([notOk, silent].sort());
+
+    await ctx.client.query(
+      "UPDATE profile SET fields = fields - 'drugsAttitude' WHERE account_id = $1",
+      [holder],
+    );
+    await fill(ctx.client, fine, NEXT_NOON);
+    expect(candidates(await queueDayOf(ctx.client, fine, NEXT_DAY))).toContain(holder);
   });
 
   test("Somebody who has not answered about kids is still matched", async ({ ctx }) => {

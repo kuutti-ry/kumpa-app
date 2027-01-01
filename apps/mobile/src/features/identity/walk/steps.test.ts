@@ -29,8 +29,6 @@ const ABOUT: WalkStep[] = [
 const SEEK: WalkStep[] = ["seeks", "intent"];
 const WORDS: WalkStep[] = ["photos", "prompts"];
 const WHOLE: WalkStep[] = [...ABOUT, "toSeek", ...SEEK, "toPhotos", ...WORDS, "toBank"];
-const withLabel = (steps: WalkStep[]): WalkStep[] =>
-  steps.flatMap((step) => (step === "gender" ? [step, "identityLabel" as const] : [step]));
 
 const NOW = 0;
 const photo = { uri: "file:///x.jpg", width: 1, height: 1, mimeType: "image/jpeg" };
@@ -61,27 +59,23 @@ const lacking = (key: keyof typeof FIELDS): Partial<HeldAnswers> => {
 };
 
 describe("the walk's order (#863, #958)", () => {
-  it.each<[string, WalkStep[], HeldAnswers["gender"] | null]>([
-    ["the whole walk", WHOLE, "woman"],
-    ["the whole walk before a gender is chosen", WHOLE, null],
-    ["the gender in more detail after a non-binary one", withLabel(WHOLE), "non_binary"],
-  ])("goes, both ways, through %s", (_, order, gender) => {
+  it("goes, both ways, through the whole walk", () => {
     const forth: string[] = ["name"];
     for (let at: WalkStep | "done" = "name"; at !== "done"; ) {
-      at = stepAfter(at, gender);
+      at = stepAfter(at);
       forth.push(at);
     }
-    expect(forth).toEqual([...order, "done"]);
+    expect(forth).toEqual([...WHOLE, "done"]);
     // Back passes the screens between two parts, which ask nothing.
     const back: string[] = [];
-    for (let at: WalkStep | null = "toBank"; at !== null; at = stepBefore(at, gender)) {
+    for (let at: WalkStep | null = "toBank"; at !== null; at = stepBefore(at)) {
       back.unshift(at);
     }
-    expect(back).toEqual([...order.filter((step) => !isBetween(step)), "toBank"]);
+    expect(back).toEqual([...WHOLE.filter((step) => !isBetween(step)), "toBank"]);
   });
 
   it("knows the three screens that ask nothing", () => {
-    expect(withLabel(WHOLE).filter(isBetween)).toEqual(["toSeek", "toPhotos", "toBank"]);
+    expect(WHOLE.filter(isBetween)).toEqual(["toSeek", "toPhotos", "toBank"]);
   });
 
   it("asks each of the profile's answers on one screen alone", () => {
@@ -90,8 +84,7 @@ describe("the walk's order (#863, #958)", () => {
   });
 
   it("waits for what onboarding needs of a screen's answers, and for nothing it can do without", () => {
-    expect(withLabel(WHOLE).flatMap((step) => neededOf(step))).toEqual([
-      "identityLabel",
+    expect(WHOLE.flatMap((step) => neededOf(step))).toEqual([
       "height",
       "education",
       "languages",
@@ -136,7 +129,7 @@ describe("everything the walk waits for", () => {
     expect(answeredAll({ ...HELD, fields })).toBe(true);
   });
 
-  it("is answered by a non-binary person who passed the gender in more detail", () => {
+  it("is answered by a non-binary person who picked no word for it in more detail", () => {
     expect(answeredAll({ ...HELD, gender: "non_binary" })).toBe(true);
   });
 
@@ -167,7 +160,7 @@ describe("where a walk picks up again", () => {
     expect(startOf({ at: NOW })).toBe("name");
   });
 
-  it.each(withLabel(WHOLE))("is at %s when it stood there with everything held", (step) => {
+  it.each(WHOLE)("is at %s when it stood there with everything held", (step) => {
     expect(startOf({ ...HELD, step })).toBe(step);
   });
 
@@ -178,8 +171,12 @@ describe("where a walk picks up again", () => {
     expect(startOf({ ...HELD, ...lacking("intent"), step: "toSeek" })).toBe("toSeek");
   });
 
-  it("sends nobody back for the consent, which the terms ask again", () => {
-    expect(startOf({ ...HELD, step: "photos" })).toBe("photos");
+  it("sends nobody back for the consent, which is asked with the terms and not by the walk", () => {
+    const given = { version: "2026-10-1", locale: "fi" } as const;
+    for (const specialCategory of [undefined, given]) {
+      expect(answeredAll({ ...HELD, specialCategory })).toBe(true);
+      expect(startOf({ ...HELD, specialCategory, step: "photos" })).toBe("photos");
+    }
   });
 
   it("is, for a walk walked to its end, at the last question, where Back from the terms leads", () => {
@@ -199,7 +196,8 @@ describe("where a walk picks up again", () => {
   it.each<[string, WalkStep]>([
     ["name", "name"],
     ["gender", "gender"],
-    ["identityLabel", "identityLabel"],
+    // A screen of its own until 01/01/2027, and part of the gender's since.
+    ["identityLabel", "kids"],
     ["height", "height"],
     ["home", "home"],
     ["education", "education"],
@@ -226,7 +224,12 @@ describe("where a walk picks up again", () => {
     expect(startOf({ ...HELD, fields: older, step: stood })).toBe(step);
   });
 
-  it.each(["ages", "monogamy", "offer", "religion", "work", "voice", "bio"])(
+  it("is at the height for one left at the gender in more detail with nothing after it answered", () => {
+    const { name, at } = HELD;
+    expect(startOf({ name, at, gender: "non_binary", step: "identityLabel" })).toBe("height");
+  });
+
+  it.each(["identityLabel", "ages", "monogamy", "offer", "religion", "work", "voice", "bio"])(
     "is at the last question for one left at %s with everything asked here answered",
     (stood) => {
       expect(startOf({ ...HELD, step: stood })).toBe("prompts");
@@ -284,14 +287,6 @@ describe("the counter over a screen", () => {
     ...counted("words", WORDS),
     ["toBank", null],
   ])("of %s counts it among the screens of its part", (step, counter) => {
-    expect(counterOf(step, "woman")).toEqual(counter);
-    expect(counterOf(step, null)).toEqual(counter);
+    expect(counterOf(step)).toEqual(counter);
   });
-
-  it.each(counted("about", withLabel(ABOUT)))(
-    "of %s counts the gender in more detail where it is asked",
-    (step, counter) => {
-      expect(counterOf(step, "non_binary")).toEqual(counter);
-    },
-  );
 });

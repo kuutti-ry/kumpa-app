@@ -1,12 +1,13 @@
 # A deal-breaker only on what the person answered themselves (#149, the
-# disclose-to-filter rule): a filter on what one will not say about oneself
-# is the one-sidedness the design document targets. Of the nine fields Noa
-# answered the languages and the height, so the other seven say to share theirs
-# first (the relationship structure, kids, kids in the future, smoking, vaping,
-# the parties and the religion; #958), and such a row opens the question itself,
-# with no screen between, and comes back (#551, #581). A typed address to one
-# still holds one line and one Answer it, which opens that field's screen. The
-# distance, the last row, asks nothing: everybody has a home. Nothing is saved.
+# disclose-to-filter rule): a filter on what one will not say about oneself is
+# the one-sidedness the design document targets. Of the ten fields Noa answered
+# the languages and the height, so the other eight say to share theirs first
+# (the relationship structure, kids, kids in the future, smoking, vaping, the
+# views on drug use, the parties and the religion; #958 and the maintainer,
+# 01/01/2027), and such a row opens the question itself, with no screen between,
+# and comes back (#551, #581). A typed address to one still holds one line and
+# one Answer it, which opens that field's screen. The distance, the last row,
+# asks nothing: everybody has a home. Nothing is saved.
 appId: fi.kumpa
 name: A deal-breaker is offered only on what the person answered, and a row that says to share first opens the question
 ---
@@ -28,6 +29,16 @@ name: A deal-breaker is offered only on what the person answered, and a row that
 - assertVisible: "((Languages|Kielet|Språk), )?(Everyone|Kaikki|Alla)"
 - assertVisible: "((Kids|Lapset|Barn), )?(Share yours first|Vastaa ensin itse|Svara själv först)"
 - assertVisible: "((Smoking|Tupakointi|Rökning), )?(Share yours first|Vastaa ensin itse|Svara själv först)"
+# The views on drug use stand under the languages.
+- scrollUntilVisible:
+    element: "(Views on drug use|Suhtautuminen huumeisiin|Inställning till droger)(, .*)?"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- assertVisible:
+    text: "(Views on drug use|Suhtautuminen huumeisiin|Inställning till droger)(, .*)?"
+    below: "(Languages|Kielet|Språk)(, .*)?"
+- assertVisible: "((Views on drug use|Suhtautuminen huumeisiin|Inställning till droger), )?(Share yours first|Vastaa ensin itse|Svara själv först)"
 - scrollUntilVisible:
     element: "(Distance|Etäisyys|Avstånd)(, .*)?"
     direction: DOWN

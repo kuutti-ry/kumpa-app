@@ -23,7 +23,7 @@ Where the link goes:
 
 The API drops a name of the wrong shape, and the phone goes to its store untagged. A channel never rides beside an invitation's code: `/i/{code}?from=…` drops the channel.
 
-The app never sees the channel. An iPhone cannot pass it on, and on Android the app's reader of the referrer takes only what reads as an invitation code, which `utm_source=…` never does.
+The app never sees the channel. An iPhone cannot pass it on, and on Android the app does not ask Play for the referrer while it takes no invitation codes (ADR-044 §14); when it did, it took only what reads as a code, which `utm_source=…` never does.
 
 The printed address is the website's, not the API's, so a printed code outlives a move of the API's host: the rule's target changes and the print does not. `kuutti.app/q/<channel>` answers the same, from the same Amplify app.
 

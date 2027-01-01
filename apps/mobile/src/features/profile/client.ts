@@ -83,6 +83,7 @@ export function saveProfile(
       body: {
         ...build(profile),
         educationBox: true,
+        refusalBox: true,
       } as unknown as ApiComponents["schemas"]["ProfileUpdate"],
     });
     if (!data) throw failed(response, error, "profile save");

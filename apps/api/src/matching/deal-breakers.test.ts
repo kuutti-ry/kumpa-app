@@ -59,6 +59,7 @@ const taller = { field: "height", accept: ["taller"], includeUnknown: true };
 const nearby = { field: "distance", accept: ["nearby"], includeUnknown: true };
 const religion = { field: "religion", accept: ["atheist", "agnostic"], includeUnknown: true };
 const parties = { field: "politics", accept: ["vihr", "vas"], includeUnknown: true };
+const drugs = { field: "drugsAttitude", accept: ["not_ok", "not_for_me"], includeUnknown: true };
 
 /** Where each band of the distance ends, as the first version of matching_config has it (#960). */
 const distanceKm = { nearby: 5, close: 15, around: 50 };
@@ -446,6 +447,7 @@ describe("deal-breakers", () => {
           religion: "agnostic",
           politics: ["vihr"],
           languages: ["fi"],
+          drugsAttitude: "not_for_me",
           height: 170,
         })
       ).status,
@@ -460,6 +462,7 @@ describe("deal-breakers", () => {
       { field: "nicotine", accept: ["not_vaping"], includeUnknown: true },
       religion,
       parties,
+      drugs,
       nearby,
     ];
     expect(all.map((d) => d.field).sort()).toEqual([...DealBreakerField.options].sort());
@@ -532,21 +535,19 @@ describe("deal-breakers", () => {
     },
   );
 
-  test("A language deal-breaker saved with Another language reads back without it", async ({
+  test("A language deal-breaker saved with an answer that left the list reads back without it", async ({
     ctx,
   }) => {
     await withMatchingConfig(ctx.client, { deal_breakers_max: 2 });
     const a = await signedInAccount(ctx.client);
     const b = await signedInAccount(ctx.client);
-    // Rows as a save before #616 could leave them: Another language beside Finnish, and alone.
+    // Rows as a save before #616 could leave them: "Another language" beside Finnish, and alone.
     const rows = [
       { account: a, value: ["fi", "other"] },
       { account: b, value: ["other"] },
     ];
     for (const { account, value } of rows) {
-      expect((await answer(ctx.app, account.headers, { languages: ["fi", "other"] })).status).toBe(
-        200,
-      );
+      expect((await answer(ctx.app, account.headers, { languages: ["fi"] })).status).toBe(200);
       await ctx.client.query(
         `INSERT INTO preferences (account_id, field, value, mode, include_unknown)
          VALUES ($1, 'languages', $2::jsonb, 'hard', false)`,
@@ -571,6 +572,37 @@ describe("deal-breakers", () => {
     ).toEqual([[{ field: "languages", accept: ["fi"], includeUnknown: false }], []]);
   });
 
+  test("a deal-breaker on the views on drug use needs one's own view and no consent, is kept as set, and waits once the view is taken back (the maintainer, 01/01/2027)", async ({
+    ctx,
+  }) => {
+    await withMatchingConfig(ctx.client, { deal_breakers_max: 2 });
+    const a = await signedInAccount(ctx.client);
+    const put = (dealBreakers: unknown[]) => putDealBreakers(ctx.app, a.headers, { dealBreakers });
+    // Nobody has one until they set it, an answer or not.
+    expect((await answer(ctx.app, a.headers, { smoking: "never" })).status).toBe(200);
+    const unanswered = await put([drugs]);
+    expect(unanswered.status).toBe(409);
+    expect(await unanswered.json()).toMatchObject({ error: { code: "filter_unanswered" } });
+    expect((await answer(ctx.app, a.headers, { drugsAttitude: "fine_with_it" })).status).toBe(200);
+    expect((await readDealBreakers(ctx.app, a.headers)).dealBreakers).toEqual([]);
+
+    // One's own view is the price of asking, whatever one accepts of others.
+    for (const kept of [drugs, { ...drugs, accept: ["not_ok"], includeUnknown: false }]) {
+      expect((await put([kept])).status).toBe(200);
+      const read = await readDealBreakers(ctx.app, a.headers);
+      expect(read.dealBreakers).toEqual([{ ...kept, paused: false }]);
+      expect((await exportOf(ctx.app, a.headers)).dealBreakers).toEqual(read.dealBreakers);
+    }
+    // An answer of before migration 0036 is no option any more.
+    expect((await put([{ ...drugs, accept: ["not_my_thing"] }])).status).toBe(400);
+
+    expect((await answer(ctx.app, a.headers, { smoking: "never" })).status).toBe(200);
+    expect((await readDealBreakers(ctx.app, a.headers)).dealBreakers).toEqual([
+      { ...drugs, accept: ["not_ok"], includeUnknown: false, paused: true },
+    ]);
+    expect(JSON.stringify(ctx.logs())).not.toMatch(/not_ok|not_for_me|fine_with_it|not_my_thing/);
+  });
+
   test("The deal-breakers of another account are never served", async ({ ctx }) => {
     await withMatchingConfig(ctx.client, { deal_breakers_max: 2 });
     const a = await signedInAccount(ctx.client);
@@ -589,7 +621,7 @@ describe("deal-breakers", () => {
   test("a max above the ceiling and an option that left the registry are read within the contract", async ({
     ctx,
   }) => {
-    await withMatchingConfig(ctx.client, { deal_breakers_max: 11 });
+    await withMatchingConfig(ctx.client, { deal_breakers_max: 12 });
     const a = await signedInAccount(ctx.client);
     expect((await answer(ctx.app, a.headers, { smoking: "never", hasKids: "no" })).status).toBe(
       200,
@@ -607,7 +639,7 @@ describe("deal-breakers", () => {
     }
     expect(await readDealBreakers(ctx.app, a.headers)).toEqual({
       dealBreakers: [{ ...smoking, paused: false }],
-      max: 10,
+      max: 11,
       distanceKm,
     });
     // The next save sends the set as read: the row with nothing left goes with it.

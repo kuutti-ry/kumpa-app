@@ -83,14 +83,6 @@ const CHOICES = [
   { kind: "match", enabled: true },
   { kind: "moderation", enabled: true },
 ];
-const INVITATIONS = {
-  canInvite: true,
-  redeemable: false,
-  reward: { inviterFish: 1, friendFish: 1 },
-  open: [{ id: "8c1e6d2a-6a43-4c55-9d0b-3f1a2b3c4d5e", createdAt: "2026-10-28T10:00:00.000Z" }],
-  counted: 0,
-  earned: { fish: 0 },
-};
 const HEALTH = {
   status: "ok",
   version: "0.0.0-test",
@@ -131,7 +123,6 @@ beforeEach(async () => {
       return json({ email: "aino@example.fi", confirmed: false, codeExpiresAt: null });
     }
     if (url.pathname === "/account/notifications") return json({ choices: CHOICES });
-    if (url.pathname === "/invitations") return json(INVITATIONS);
     if (url.pathname === "/health") return json(HEALTH);
     return json({ error: { code: "not_found", message: "no", requestId: "r" } }, 404);
   }) as unknown as typeof fetch;
@@ -156,7 +147,6 @@ describe("the settings screen", () => {
     }
     // Community stays for its one row a device without a person keeps (#510).
     expect(row("Support when it's hard")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Invitations" })).toBeNull();
     // Logging out needs a person, as the rest of the account does (#581).
     expect(screen.queryByRole("button", { name: "Logging out" })).toBeNull();
     expect(screen.queryByRole("button", { name: "A copy of your data" })).toBeNull();
@@ -165,7 +155,6 @@ describe("the settings screen", () => {
     expect(screen.queryByRole("button", { name: "E-mail" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Ways to reach you" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Notifications" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Invitations" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Your account" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Give feedback" })).toBeNull();
     for (const name of [
@@ -209,7 +198,6 @@ describe("the settings screen", () => {
       "A copy of your data",
       "Community",
       "Support when it's hard",
-      "Invitations",
       "Give feedback",
       "About Kumpa",
       "Version",
@@ -223,6 +211,18 @@ describe("the settings screen", () => {
     ].map((label) => flat.indexOf(`"${label}"`));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it("has no row for invitations, which the app neither makes nor takes for now (the maintainer, 01/01/2027)", async () => {
+    await saveSession(tokens);
+    await renderWithTheme(<SettingsScreen />);
+    await screen.findByRole("button", { name: "Your account" });
+    expect(screen.queryByText(/invit/i)).toBeNull();
+    const asked = (globalThis.fetch as jest.Mock).mock.calls.map(
+      ([input]) => new URL(input instanceof Request ? input.url : input).pathname,
+    );
+    expect(asked).toContain("/contacts");
+    expect(asked).not.toContain("/invitations");
   });
 
   it("gives a row a second line only for its value, never to describe what its title names (#376)", async () => {
@@ -300,7 +300,7 @@ describe("the settings screen", () => {
     expect(router.push).toHaveBeenLastCalledWith("/settings/licenses");
   });
 
-  // Eighteen presses, each a render of the whole list and role queries over it:
+  // Seventeen presses, each a render of the whole list and role queries over it:
   // about 2 s, and past jest's 5 s on a computer with every core taken.
   it("opens each setting in place under its row, one at a time, said as open, and closes it again (#511)", async () => {
     await saveSession(tokens);
@@ -327,7 +327,6 @@ describe("the settings screen", () => {
         () => screen.queryByRole("switch", { name: "Store my sensitive answers" }),
       ],
       ["A copy of your data", () => screen.queryByRole("button", { name: "Download my data" })],
-      ["Invitations", () => screen.queryByRole("button", { name: "Create an invitation" })],
       ["Give feedback", () => screen.queryByRole("radio", { name: "A bug" })],
       ["Terms of use", () => screen.queryByText(/^Kumpa is a service of Kuutti ry/)],
       ["Privacy", () => screen.queryByText(/^Kuutti ry is the controller of the personal data/)],
@@ -586,7 +585,7 @@ describe("the settings screen", () => {
     ).toMatchObject({ checked: false });
   });
 
-  it("says what the e-mail, the contacts, the notifications and the invitations hold, as their rows' values (#511)", async () => {
+  it("says what the e-mail, the contacts and the notifications hold, as their rows' values (#511)", async () => {
     await saveSession(tokens);
     await renderWithTheme(<SettingsScreen />);
     await screen.findByRole("button", { name: "Your account" });
@@ -599,15 +598,11 @@ describe("the settings screen", () => {
       text: "Add a way to reach you, closed",
     });
     expect(row("Notifications").props.accessibilityValue).toEqual({ text: "All on, closed" });
-    expect(row("Invitations").props.accessibilityValue).toEqual({
-      text: "One waiting to be used, closed",
-    });
     // The value is the second line, heard once: not again as a hint.
     const lines: Array<[string, string]> = [
       ["E-mail", "aino@example.fi, not confirmed yet"],
       ["Ways to reach you", "Add a way to reach you"],
       ["Notifications", "All on"],
-      ["Invitations", "One waiting to be used"],
     ];
     for (const [name, line] of lines) {
       expect([name, row(name).props.accessibilityHint]).toEqual([name, undefined]);
@@ -619,10 +614,9 @@ describe("the settings screen", () => {
     type Held = {
       email?: { email: string | null; confirmed: boolean; codeExpiresAt: null };
       contacts?: string[];
-      invitations?: Partial<typeof INVITATIONS>;
     };
-    /** The default answers, but for what the three rows hold. */
-    const holding = ({ email, contacts, invitations }: Held) => {
+    /** The default answers, but for what the two rows hold. */
+    const holding = ({ email, contacts }: Held) => {
       const answers = globalThis.fetch;
       globalThis.fetch = jest.fn(async (input: Request | string, init?: RequestInit) => {
         const url = new URL(input instanceof Request ? input.url : input);
@@ -635,9 +629,6 @@ describe("the settings screen", () => {
               updatedAt: "2026-10-29T10:00:00.000Z",
             })),
           });
-        }
-        if (url.pathname === "/invitations" && invitations) {
-          return json({ ...INVITATIONS, ...invitations });
         }
         return answers(input, init);
       }) as unknown as typeof fetch;
@@ -653,7 +644,6 @@ describe("the settings screen", () => {
         [
           ["E-mail", "Add your e-mail"],
           ["Ways to reach you", "Add a way to reach you"],
-          ["Invitations", "Create an invitation"],
         ],
       ],
       [
@@ -662,7 +652,6 @@ describe("the settings screen", () => {
         [
           ["Sähköposti", "Lisää sähköpostiosoite"],
           ["Mistä sinut tavoittaa", "Lisää yhteystieto"],
-          ["Kutsut", "Tee kutsu"],
         ],
       ],
       [
@@ -671,12 +660,11 @@ describe("the settings screen", () => {
         [
           ["E-post", "Lägg till din e-postadress"],
           ["Kontaktuppgifter", "Lägg till en kontaktuppgift"],
-          ["Inbjudningar", "Skapa en inbjudan"],
         ],
       ],
     ])("in %s, as the row's second line and its value", async (tag, closed, rows) => {
       deviceLanguage(tag);
-      holding({ email: NO_EMAIL, contacts: [], invitations: { open: [] } });
+      holding({ email: NO_EMAIL, contacts: [] });
       await saveSession(tokens);
       await renderWithTheme(<SettingsScreen />);
       for (const [name, words] of rows) {
@@ -712,27 +700,6 @@ describe("the settings screen", () => {
         "Telegram, Instagram",
         0,
       ],
-      [
-        "an invitation waiting",
-        { invitations: { open: INVITATIONS.open } },
-        "Invitations",
-        "One waiting to be used",
-        0,
-      ],
-      [
-        "two invitations waiting",
-        {
-          invitations: {
-            open: [
-              ...INVITATIONS.open,
-              { id: "8c1e6d2a-6a43-4c55-9d0b-3f1a2b3c4d5f", createdAt: "2026-10-29T10:00:00.000Z" },
-            ],
-          },
-        },
-        "Invitations",
-        "2 waiting to be used",
-        0,
-      ],
     ])("%s", async (_what, held, name, words, marked) => {
       holding(held);
       await saveSession(tokens);
@@ -740,16 +707,6 @@ describe("the settings screen", () => {
       await waitFor(() => expect(within(row(name)).getByText(words)).toBeTruthy());
       expect(row(name).props.accessibilityValue).toEqual({ text: `${words}, closed` });
       expect(marks(name).length > 0).toBe(marked > 0);
-    });
-
-    it("says no invitation's call to action to somebody who may not invite yet", async () => {
-      holding({ invitations: { canInvite: false, open: [] } });
-      await saveSession(tokens);
-      await renderWithTheme(<SettingsScreen />);
-      await screen.findByRole("button", { name: "Your account" });
-      await act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
-      expect(row("Invitations").props.accessibilityValue).toEqual({ text: "closed" });
-      expect(within(row("Invitations")).queryByText("Create an invitation")).toBeNull();
     });
 
     it("goes back to what to do once a panel takes the last one away", async () => {
@@ -824,7 +781,7 @@ describe("the settings screen", () => {
     await renderWithTheme(<SettingsScreen />);
     await screen.findByRole("button", { name: "Your account" });
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
-    for (const name of ["E-mail", "Ways to reach you", "Notifications", "Invitations"]) {
+    for (const name of ["E-mail", "Ways to reach you", "Notifications"]) {
       expect([name, row(name).props.accessibilityValue?.text]).toEqual([name, "closed"]);
     }
   });

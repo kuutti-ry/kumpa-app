@@ -111,6 +111,14 @@ describe("the held answers", () => {
     expect(heldAgreements()).toBeNull();
   });
 
+  it("keep the consent for sensitive answers until a bank opens with them, and say it is given no more after", () => {
+    holdAgreements({ locale: "fi", sensitive: true });
+    expect(heldAgreements()).toEqual({ locale: "fi", sensitive: true });
+    expect(bindAgreements(A)).toBe(true);
+    expect(heldAgreements()).toEqual({ locale: "fi" });
+    expect(takeAgreements(A)).toEqual({ locale: "fi" });
+  });
+
   it("are the last answers given when given twice", () => {
     holdAgreements(answers);
     holdAgreements(later);

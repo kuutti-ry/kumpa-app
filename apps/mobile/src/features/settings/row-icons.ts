@@ -17,7 +17,6 @@ import Scale from "lucide-react-native/icons/scale";
 import ScrollText from "lucide-react-native/icons/scroll-text";
 import Shield from "lucide-react-native/icons/shield";
 import SunMoon from "lucide-react-native/icons/sun-moon";
-import Ticket from "lucide-react-native/icons/ticket";
 import UserRound from "lucide-react-native/icons/user-round";
 
 /**
@@ -37,7 +36,6 @@ export const ROW_ICONS: Record<string, LucideIcon> = {
   special_category: Shield,
   export: Download,
   support: HeartHandshake,
-  invitations: Ticket,
   feedback: MessageSquareText,
   version: Info,
   terms: ScrollText,

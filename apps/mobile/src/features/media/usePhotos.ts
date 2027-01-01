@@ -13,7 +13,8 @@ import {
 } from "./client";
 import { useCropper } from "./crop";
 import { placed } from "./drag";
-import { dropPhotoCopy, pickPhotos, prepareChecked } from "./pick";
+import { dropPhotoCopy, pickPhotos, prepareChecked, withoutThoseThere } from "./pick";
+import { sourcesOf } from "./sources";
 
 const IDLE = { kind: "idle" } as const;
 
@@ -33,6 +34,8 @@ type PhotosBusy =
 export type PhotosNotice =
   /** `refused` of the photos picked, only when several were (#681). */
   | { kind: "refused_local"; refused?: number }
+  /** Pictures that are among the photos already, which are not added again. */
+  | { kind: "already"; already: number }
   | { kind: "permission" }
   // The caption did not save (#296): its own words, since the generic ones speak of an upload.
   | { kind: "caption_failed" }
@@ -53,7 +56,7 @@ export type PhotosState = {
  * room for (#681), the cropper over a photo picked alone (#959), then for each
  * in the order picked the on-device check, the pre-resize and the upload; a
  * refusal by the check skips that one with no request made, and is said once at
- * the end. The photos are one person's: once the session they were added in is
+ * the end, and so is a picture that is among the photos already. The photos are one person's: once the session they were added in is
  * over, the rest are not sent (#882). Order changes are optimistic and reloaded
  * from the API when refused.
  */
@@ -150,14 +153,20 @@ export function usePhotos() {
         return update({ busy: IDLE, notice: { kind: "permission" } });
       }
       copies = picked.assets.map(({ uri }) => uri);
-      let assets = picked.assets;
+      // One taken out by the check can be added again, so it is not there already.
+      const shown = (list?.photos ?? []).filter(({ state }) => state !== "rejected");
+      // With no list read there is nothing to compare with, and asking would forget them all.
+      const known = list ? await sourcesOf(shown.map(({ id }) => id)) : [];
+      const { fresh, already } = withoutThoseThere(picked.assets, known);
+      let again = already;
+      let assets = fresh;
       const [alone] = assets;
-      if (canCrop && alone && assets.length === 1) {
+      if (canCrop && alone && picked.assets.length === 1) {
         const result = await crop(alone);
         if (result.kind === "cancelled") return update({ busy: IDLE });
         // A picture the cropper could not open goes as it was picked.
         if (result.kind === "cropped") {
-          assets = [result.asset];
+          assets = [{ ...result.asset, source: alone.source }];
           copies.push(result.asset.uri);
         }
       }
@@ -184,8 +193,13 @@ export function usePhotos() {
           dropPhotoCopy(prepared.photo.uri);
         }
         sent += 1;
+        // The API answers a picture it has of this person with the photo that is there.
+        if (shown.some(({ id }) => id === photo.id)) again += 1;
         settle(
-          (shown) => (shown ? { ...shown, photos: [...shown.photos, photo] } : shown),
+          (now) =>
+            now && !now.photos.some(({ id }) => id === photo.id)
+              ? { ...now, photos: [...now.photos, photo] }
+              : now,
           at < count - 1 ? uploading(100) : IDLE,
         );
       }
@@ -195,7 +209,7 @@ export function usePhotos() {
           notice: count > 1 ? { kind: "refused_local", refused } : { kind: "refused_local" },
         });
       } else {
-        update({ busy: IDLE });
+        update({ busy: IDLE, notice: again > 0 ? { kind: "already", already: again } : null });
       }
     } catch (error) {
       // What went before the failure stays, and the tips are read for it.

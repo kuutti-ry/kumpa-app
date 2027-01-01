@@ -1,10 +1,10 @@
 import { CONSENT_VERSIONS } from "@kuutti/i18n";
-import type { OnboardingStatus } from "@kuutti/schema";
+import { type OnboardingStatus, VOICE_QUESTION_KEYS } from "@kuutti/schema";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
 import { BackHandler, Platform } from "react-native";
 import { clearSession, saveSession } from "@/lib/session";
-import { noProblems, optionName } from "@/test/a11y";
+import { type HostNode, nameOf, noProblems, optionName } from "@/test/a11y";
 import { fakeAudio } from "@/test/audio";
 import { deferred } from "@/test/deferred";
 import { FAILED_TO_LOAD } from "@/test/failed";
@@ -14,8 +14,9 @@ import { After } from "./After";
 import { afterAt } from "./mark";
 import { AFTER_STEPS, type AfterAt, type AfterStep } from "./steps";
 
-// The screens after the bank (#958): each question of the maintainer's sheet,
-// what its Continue saves, what Skip leaves as it was, and where they open again.
+// The screens after the bank (#958): each question of the maintainer's sheet, the
+// one button under it, Skip while nothing is answered and Continue once something
+// is, what it saves, and where the screens open again.
 
 const { __audio: audio } = fakeAudio();
 const { __files: files } = jest.requireMock("expo-file-system") as {
@@ -25,6 +26,8 @@ const { __store: store } = jest.requireMock("expo-secure-store") as {
   __store: Map<string, string>;
 };
 const MARK = "kuutti.preference.afterBank";
+/** The voice's questions as the list has them, and not in an order of this phone's own. */
+const DECK = JSON.stringify({ order: VOICE_QUESTION_KEYS.map((_, place) => place), at: 0 });
 const SESSION = "6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b";
 const token = (seed: string) => (seed + "x".repeat(43)).slice(0, 43);
 const json = (body: unknown, status = 200) =>
@@ -125,6 +128,11 @@ const press = async (name: string | RegExp) => {
 };
 const answer = (words: string) =>
   fireEvent.press(screen.getByRole(/^(radio|checkbox)$/, { name: optionName(words) }));
+/** Every way on a screen has, wherever it stands on it. */
+const waysOn = () =>
+  screen
+    .queryAllByRole("button", { name: /^(Skip|Continue|Continue without this)$/ })
+    .map((button) => nameOf(button as unknown as HostNode));
 const at = (title: string, counted?: string) => {
   expect(screen.getByRole("heading", { name: title }).props["aria-level"]).toBe("1");
   if (counted) expect(screen.getByText(`Extra questions ${counted}`)).toBeTruthy();
@@ -155,8 +163,7 @@ const SAVED_VOICE = {
 const TITLES: Record<AfterStep, string> = {
   ages: "What age range?",
   monogamy: "Relationship structure",
-  voice: "Let them hear you",
-  hobbies: "Hobbies",
+  hobbies: "Interests",
   religion: "Religion",
   work: "Work",
   drinking: "Drinking and drugs",
@@ -164,6 +171,7 @@ const TITLES: Record<AfterStep, string> = {
   exercise: "Exercise",
   zodiac: "Star sign",
   pets: "Pets",
+  voice: "Let them hear you",
   bio: "Anything we missed?",
 };
 
@@ -171,19 +179,19 @@ const TITLES: Record<AfterStep, string> = {
 const CAPTIONS: Record<AfterStep, string[]> = {
   ages: ["Set the youngest and the oldest you want to meet."],
   monogamy: ["Pick the kind of relationship you want."],
-  voice: ["Pick a question and answer it out loud, up to 30 seconds."],
-  hobbies: ["Pick as many as you like. If yours is missing, pick Something else and type it."],
+  hobbies: ["Pick up to 10. If yours is missing, pick Something else and type it."],
   religion: ["Pick the one closest to your beliefs."],
   work: [
     "Pick all that fit you now.",
-    "Pick all the fields you study or work in.",
+    "Pick fields you study or work in.",
     "Write what you do, but not who you work for.",
   ],
-  drinking: ["Pick how often you drink.", "Pick what you think about it, not what you do."],
-  politics: ["Pick every party you could vote for, or None of them."],
+  drinking: ["Pick how often you drink.", "Pick what you think about it."],
+  politics: ["Pick parties you could vote for, or None of them."],
   exercise: ["Pick how often you exercise."],
   zodiac: ["Pick your sign. Corgi counts."],
   pets: ["Pick the pets you have, or No pets."],
+  voice: ["Pick a question and answer it out loud, up to 30 seconds."],
   bio: ["Write anything the questions missed, up to 500 characters."],
 };
 
@@ -191,6 +199,7 @@ const RealXhr = globalThis.XMLHttpRequest;
 const RealFormData = globalThis.FormData;
 beforeEach(async () => {
   store.delete(MARK);
+  store.set("kuutti.preference.voiceDeck", DECK);
   onEnd.mockReset();
   audio.reset();
   files.clear();
@@ -214,7 +223,7 @@ afterAll(() => {
 });
 
 describe("the screens after the bank (#958)", () => {
-  it("come one after another, counted as extra questions, and Skip through all of them saves nothing", async () => {
+  it("come one after another, counted as extra questions, and Skip through the rest saves nothing but the ages", async () => {
     const { sent } = serve();
     await open();
     for (const [place, step] of AFTER_STEPS.entries()) {
@@ -222,10 +231,13 @@ describe("the screens after the bank (#958)", () => {
       for (const caption of CAPTIONS[step]) expect(screen.getAllByText(caption)).toHaveLength(1);
       noProblems();
       expect(onEnd).not.toHaveBeenCalled();
-      await press("Skip");
+      // The ages suggested are an answer already.
+      const way = step === "ages" ? "Continue" : "Skip";
+      expect(waysOn()).toEqual([way]);
+      await press(way);
     }
     expect(onEnd).toHaveBeenCalledTimes(1);
-    expect(sent).toEqual([]);
+    expect(sent.map(({ line }) => line)).toEqual(["PUT /preferences"]);
     expect(FakeXhr.sent).toEqual([]);
     expect(await afterAt()).toBeNull();
     expect(store.has(MARK)).toBe(false);
@@ -235,33 +247,47 @@ describe("the screens after the bank (#958)", () => {
     serve();
     await open();
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
-    await press("Skip");
+    await press("Continue");
     await press("Back");
     at("What age range?", "1 of 12");
   });
 
   it.each<[AfterStep, string[], string, Record<string, unknown>]>([
-    ["monogamy", ["Monogamous"], "Let them hear you", { monogamy: "monogamous" }],
+    ["monogamy", ["Monogamous"], "Interests", { monogamy: "monogamous" }],
     ["hobbies", ["Hiking", "Cycling"], "Religion", { hobbies: ["hiking", "cycling"] }],
     ["religion", ["Lutheran"], "Work", { religion: "lutheran" }],
-    ["work", ["At work", "Tech"], "Drinking and drugs", { status: ["at_work"], field: ["tech"] }],
+    [
+      "work",
+      ["On parental leave", "Tech"],
+      "Drinking and drugs",
+      { status: ["parental_leave"], field: ["tech"] },
+    ],
     [
       "drinking",
-      ["Socially", "Not my thing"],
+      ["A few times a month", "Not for me, but I don't mind"],
       "Parties you could vote for",
-      { drinking: "socially", drugsAttitude: "not_my_thing" },
+      { drinking: "few_times_a_month", drugsAttitude: "not_for_me" },
     ],
     ["politics", ["Social Democrats"], "Exercise", { politics: ["sdp"] }],
-    ["exercise", ["Weekly"], "Star sign", { exercise: "weekly" }],
+    [
+      "exercise",
+      ["Two or three times a week"],
+      "Star sign",
+      { exercise: "two_or_three_times_a_week" },
+    ],
     ["zodiac", ["Corgi"], "Pets", { zodiac: "corgi" }],
-    ["pets", ["Dog"], "Anything we missed?", { pets: ["dog"] }],
+    ["pets", ["Dog"], "Let them hear you", { pets: ["dog"] }],
   ])("save %s at its own Continue, beside what was there", async (step, words, next, fields) => {
     const { sent, profile } = serve();
     await open(step);
     at(TITLES[step]);
     // The hobbies stand in groups, closed at first.
     if (step === "hobbies") await press("Outdoors");
-    for (const word of words) await answer(word);
+    expect(waysOn()).toEqual(["Skip"]);
+    for (const word of words) {
+      await answer(word);
+      expect(waysOn()).toEqual(["Continue"]);
+    }
     expect(sent).toEqual([]);
     await press("Continue");
     at(next);
@@ -278,7 +304,7 @@ describe("the screens after the bank (#958)", () => {
     const { sent, profile } = serve();
     await open("hobbies");
     await answer("Something else");
-    const typed = () => screen.getByLabelText("Your own hobby");
+    const typed = () => screen.getByLabelText("Your own interest");
     await fireEvent.changeText(typed(), "call 040 123 4567");
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
     await fireEvent.changeText(typed(), "Curling");
@@ -300,11 +326,25 @@ describe("the screens after the bank (#958)", () => {
     expect(profile().fields).toMatchObject({ field: ["tech"], hideFromField: true });
   });
 
-  it("save the last one's words, and end", async () => {
+  it("take the switch alone for an answer: it is saved, so the way on is Continue", async () => {
+    const { profile } = serve();
+    await open("work");
+    expect(waysOn()).toEqual(["Skip"]);
+    const hide = () => fireEvent.press(screen.getByLabelText("Hide me from people in my field"));
+    await hide();
+    expect(waysOn()).toEqual(["Continue"]);
+    await hide();
+    expect(waysOn()).toEqual(["Skip"]);
+    await hide();
+    await press("Continue");
+    expect(profile().fields).toMatchObject({ hideFromField: true });
+  });
+
+  it("save the last one's words on one line, and end", async () => {
     const { sent, profile } = serve();
     await open("bio");
     at("Anything we missed?", "12 of 12");
-    await fireEvent.changeText(screen.getByLabelText("About you"), "I own a canoe.");
+    await fireEvent.changeText(screen.getByLabelText("About you"), "I own\na canoe.");
     await press("Continue");
     expect(profile().bio).toBe("I own a canoe.");
     expect(sent).toHaveLength(1);
@@ -312,39 +352,18 @@ describe("the screens after the bank (#958)", () => {
     expect(await afterAt()).toBeNull();
   });
 
-  it("go on from Continue with nothing answered, and save nothing", async () => {
-    const { sent } = serve();
-    await open("monogamy");
-    for (const step of AFTER_STEPS.slice(1)) {
-      at(TITLES[step]);
-      await press("Continue");
-    }
-    expect(onEnd).toHaveBeenCalledTimes(1);
-    expect(sent).toEqual([]);
-  });
-
-  it("drop on Skip what was picked and not saved, here and on the next screen's Continue", async () => {
-    const { sent, profile } = serve();
-    await open("exercise");
-    await answer("Weekly");
-    await press("Skip");
-    await answer("Corgi");
-    await press("Continue");
-    expect(sent).toHaveLength(1);
-    expect(profile().fields).toEqual({ ...MANDATORY, zodiac: "corgi" });
-  });
-
   it("show on the way back what was saved, and drop what was not", async () => {
     const { sent } = serve();
     await open("exercise");
-    await answer("Weekly");
+    await answer("Once a week");
     await press("Continue");
     await answer("Corgi");
     await press("Back");
     at("Exercise");
-    expect(screen.getByRole("radio", { name: "✓ Weekly" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "✓ Once a week" })).toBeTruthy();
     await press("Continue");
     expect(screen.queryByRole("radio", { checked: true })).toBeNull();
+    expect(waysOn()).toEqual(["Skip"]);
     expect(sent).toHaveLength(1);
   });
 
@@ -356,27 +375,110 @@ describe("the screens after the bank (#958)", () => {
     expect(screen.getByText("1 of 3 answered")).toBeTruthy();
     await answer("Tech");
     expect(screen.getByText("2 of 3 answered")).toBeTruthy();
-    await press("Skip");
+    await press("Continue");
     expect(screen.getByText("0 of 2 answered")).toBeTruthy();
     await press("Skip");
     expect(screen.queryByText(/answered$/)).toBeNull();
   });
 
   it.each([
-    ["en-US", "Extra questions 2 of 12", "Skip", "Relationship structure"],
-    ["fi-FI", "Lisäkysymykset 2 / 12", "Ohita", "Suhteen muoto"],
-    ["sv-FI", "Extra frågor 2 av 12", "Hoppa över", "Relationsform"],
-  ])("speak %s", async (tag, counted, skip, title) => {
+    ["en-US", "Extra questions 2 of 12", "Skip", "Continue", "Relationship structure"],
+    ["fi-FI", "Lisäkysymykset 2 / 12", "Ohita", "Jatka", "Suhteen muoto"],
+    ["sv-FI", "Extra frågor 2 av 12", "Hoppa över", "Fortsätt", "Relationsform"],
+  ])("speak %s", async (tag, counted, skip, onward, title) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
     try {
       serve();
       await open("monogamy");
       expect(screen.getByText(counted)).toBeTruthy();
-      expect(screen.getByRole("button", { name: skip })).toBeTruthy();
       expect(screen.getByRole("heading", { name: title })).toBeTruthy();
+      expect(screen.getByRole("button", { name: skip })).toBeTruthy();
+      await fireEvent.press(screen.getAllByRole("radio")[0] as never);
+      expect(screen.getByRole("button", { name: onward })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: skip })).toBeNull();
     } finally {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
     }
+  });
+});
+
+describe("the one button under a question (the maintainer, 01/01/2027)", () => {
+  const type = (label: string, words: string) =>
+    fireEvent.changeText(screen.getByLabelText(label), words);
+  const look = (name: string) =>
+    String(screen.getByRole("button", { name }).props.className).split(" ");
+
+  it.each<[string, AfterStep, () => Promise<unknown>, () => Promise<unknown>]>([
+    ["one answer", "exercise", () => answer("Never"), () => answer("Never")],
+    ["an answer of several", "pets", () => answer("Dog"), () => answer("Dog")],
+    ["one question of a few", "work", () => answer("Tech"), () => answer("Tech")],
+    ["a job title", "work", () => type("Job title", "Nurse"), () => type("Job title", "")],
+    ["the last words", "bio", () => type("About you", "Canoes."), () => type("About you", "")],
+    [
+      "a recording",
+      "voice",
+      async () => {
+        await answer("My worst joke");
+        await record(2);
+      },
+      () => press("Record again"),
+    ],
+  ])(
+    "turns from Skip into Continue with %s, and back without it",
+    async (_what, step, give, take) => {
+      const { sent, profile } = serve();
+      await open(step);
+      expect(waysOn()).toEqual(["Skip"]);
+      // White, and the colour of a way on only once there is something to go on with.
+      expect(look("Skip")).toContain("bg-card");
+      await give();
+      expect(waysOn()).toEqual(["Continue"]);
+      expect(look("Continue")).toContain("bg-primary");
+      await take();
+      expect(waysOn()).toEqual(["Skip"]);
+      expect(look("Skip")).toContain("bg-card");
+      await press("Skip");
+      expect(sent).toEqual([]);
+      expect(FakeXhr.sent).toEqual([]);
+      expect(profile().fields).toEqual(MANDATORY);
+    },
+  );
+
+  it("stays Skip for a question picked and not answered aloud, and forgets which it was", async () => {
+    serve();
+    await open("voice");
+    await answer("My worst joke");
+    expect(waysOn()).toEqual(["Skip"]);
+    await press("Skip");
+    at("Anything we missed?");
+    await press("Back");
+    expect(screen.queryByRole("radio", { checked: true })).toBeNull();
+    expect(FakeXhr.sent).toEqual([]);
+  });
+
+  it("stays Skip over blank words, which are not kept", async () => {
+    const { profile } = serve();
+    await open("bio");
+    await type("About you", "  \n ");
+    expect(waysOn()).toEqual(["Skip"]);
+    await press("Skip");
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(profile().bio).toBeNull();
+  });
+
+  it("is Continue over an answer saved before, and takes it from the account once it is taken back", async () => {
+    const { profile } = serve();
+    await open("exercise");
+    await answer("Once a week");
+    await press("Continue");
+    await press("Back");
+    expect(waysOn()).toEqual(["Continue"]);
+    await answer("Once a week");
+    expect(waysOn()).toEqual(["Skip"]);
+    expect(profile().fields).toHaveProperty("exercise");
+    await press("Skip");
+    at("Star sign");
+    expect(profile().fields).toEqual(MANDATORY);
   });
 });
 
@@ -412,20 +514,18 @@ describe("the ages", () => {
     expect(sent).toHaveLength(1);
   });
 
-  it("Skipping the ages keeps the whole range", async () => {
+  it("The ages have Continue alone, and until it is pressed the whole range stands", async () => {
     const { sent } = serve();
     await open();
     at("What age range?", "1 of 12");
-    expect(screen.getByText("31 – 41")).toBeTruthy();
+    expect(waysOn()).toEqual(["Continue"]);
     await moveKnob("Oldest", "increment");
     expect(screen.getByText("31 – 42")).toBeTruthy();
-    await press("Skip");
-    // Nothing was sent, however they were moved: the account keeps the 18 to 99 it was made with.
+    expect(waysOn()).toEqual(["Continue"]);
+    // Nothing was sent, however they were moved: the account has the 18 to 99 it was made with.
     expect(sent).toEqual([]);
-    await press("Back");
-    expect(screen.getByText("31 – 41")).toBeTruthy();
     await press("Continue");
-    expect(sent.map(({ body }) => body)).toEqual([{ ageWindow: { min: 31, max: 41 } }]);
+    expect(sent.map(({ body }) => body)).toEqual([{ ageWindow: { min: 31, max: 42 } }]);
   });
 
   it("start from those an older walk saved", async () => {
@@ -448,7 +548,7 @@ describe("the sensitive answers", () => {
     for (let place = 1; place <= 10; place += 1) {
       expect(screen.getByText(`Extra questions ${place} of 10`)).toBeTruthy();
       seen.push(String(screen.getByRole("heading").props.children));
-      await press("Skip");
+      await press(place === 1 ? "Continue" : "Skip");
     }
     expect(onEnd).toHaveBeenCalledTimes(1);
     expect(seen).not.toContain("Religion");
@@ -467,13 +567,13 @@ describe("the voice answer", () => {
     serve();
     FakeXhr.answers = [{ status: 200, body: JSON.stringify(SAVED_VOICE) }];
     await open("voice");
-    at("Let them hear you", "3 of 12");
+    at("Let them hear you", "11 of 12");
     // What was answered in writing is not asked aloud.
     expect(screen.queryByRole("radio", { name: "My ideal Sunday" })).toBeNull();
     await fireEvent.press(screen.getByRole("radio", { name: "My worst joke" }));
     await record(2);
     await press("Continue");
-    at("Hobbies");
+    at("Anything we missed?");
     expect(FakeXhr.sent.map(({ method, url }) => `${method} ${new URL(url).pathname}`)).toEqual([
       "PUT /voice",
     ]);
@@ -485,28 +585,61 @@ describe("the voice answer", () => {
     expect(FakeXhr.sent).toHaveLength(1);
   });
 
+  it("stays the account's where another was begun and passed by", async () => {
+    serve();
+    FakeXhr.answers = [{ status: 200, body: JSON.stringify(SAVED_VOICE) }];
+    await open("voice");
+    await answer("My worst joke");
+    await record(2);
+    await press("Continue");
+    await press("Back");
+    await press("Record again");
+    await press("Skip");
+    await press("Back");
+    expect(screen.getByRole("radio", { name: "✓ My worst joke" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Record again" })).toBeTruthy();
+    expect(FakeXhr.sent).toHaveLength(1);
+  });
+
+  it("has six questions, and six others at the button in its corner, which no other screen has", async () => {
+    serve();
+    await open("pets");
+    expect(screen.queryByRole("button", { name: "Show other questions" })).toBeNull();
+    await press("Skip");
+    const questions = () =>
+      screen.getAllByRole("radio").map((radio) => nameOf(radio as unknown as HostNode));
+    const first = questions();
+    expect(first).toHaveLength(6);
+    await press("Show other questions");
+    expect(questions()).toHaveLength(6);
+    expect(questions().filter((question) => first.includes(question))).toEqual([]);
+    await press("Skip");
+    expect(screen.queryByRole("button", { name: "Show other questions" })).toBeNull();
+  });
+
   it("holds every way on while the microphone is open", async () => {
     serve();
     await open("voice");
     await fireEvent.press(screen.getByRole("radio", { name: "My worst joke" }));
     await press("Record");
     await screen.findByRole("button", { name: "Stop recording" });
-    for (const name of ["Back", "Skip", "Continue"]) {
+    for (const name of ["Back", ...waysOn()]) {
       expect(screen.getByRole("button", { name })).toBeDisabled();
     }
   });
 
-  it("is not sent on Skip, and the recordings leave the phone with the screens", async () => {
+  it("is not sent on the way back, and the recordings leave the phone with the screens", async () => {
     serve();
     const { unmount } = await open("voice");
     await fireEvent.press(screen.getByRole("radio", { name: "My worst joke" }));
     await record(2);
-    await press("Skip");
-    at("Hobbies");
-    // Gone from its screen too: Continue there would send what was passed by.
     await press("Back");
+    at("Pets");
+    // Gone from its screen too: Continue there would send what was left.
+    await press("Skip");
+    at("Let them hear you");
     expect(screen.queryByRole("radio", { checked: true })).toBeNull();
-    await press("Continue");
+    expect(waysOn()).toEqual(["Skip"]);
     expect(FakeXhr.sent).toEqual([]);
     await act(async () => unmount());
     expect(files.size).toBe(0);
@@ -529,23 +662,24 @@ describe("the voice answer", () => {
     at("Let them hear you");
     expect(screen.getByText(words)).toBeTruthy();
     await press("Continue without this");
-    at("Hobbies");
+    at("Anything we missed?");
     expect(screen.queryByText(words)).toBeNull();
   });
 
   it("is passed over where the account has one from an older app", async () => {
     serve({ voice: SAVED_VOICE });
     await open();
-    expect(screen.getByText("Extra questions 1 of 11")).toBeTruthy();
+    at("What age range?", "1 of 11");
+    await open("pets");
+    at("Pets", "10 of 11");
     await press("Skip");
-    await press("Skip");
-    at("Hobbies", "3 of 11");
+    at("Anything we missed?", "11 of 11");
   });
 
   it("is asked for where the account's own could not be read", async () => {
     serve({ refuse: (line) => (line === "GET /voice" ? refusal("internal", 500) : undefined) });
     await open("voice");
-    at("Let them hear you", "3 of 12");
+    at("Let them hear you", "11 of 12");
   });
 });
 
@@ -566,11 +700,12 @@ describe("a save that does not get through", () => {
         refuse: (asked) => (down && asked === line ? refusal("internal", 500) : undefined),
       });
       await open(step);
-      if (step === "exercise") await answer("Weekly");
-      expect(screen.queryByRole("button", { name: "Continue without this" })).toBeNull();
+      if (step === "exercise") await answer("Once a week");
+      expect(waysOn()).toEqual(["Continue"]);
       await press("Continue");
       at(TITLES[step]);
       expect(screen.getByText(words)).toBeTruthy();
+      expect(waysOn()).toEqual(["Continue", "Continue without this"]);
       noProblems();
       await press("Continue without this");
       at(next);
@@ -607,7 +742,7 @@ describe("a save that does not get through", () => {
     await open("zodiac");
     await answer("Corgi");
     await press("Continue");
-    for (const name of ["Back", "Skip", "Continue"]) {
+    for (const name of ["Back", ...waysOn()]) {
       expect(screen.getByRole("button", { name })).toBeDisabled();
     }
     await act(async () => answered.resolve(undefined));
@@ -671,24 +806,24 @@ describe("a save that does not get through", () => {
     "keeps an answer that lands after %s was pressed on the next screen",
     async (way) => {
       const { profile, land } = serveLate("PUT /profile");
-      await open("zodiac");
-      await answer("Corgi");
+      await open("exercise");
+      await answer("Once a week");
       await waitAfterContinue(15_000);
-      at("Pets");
-      await answer("Cat");
+      at("Star sign");
+      // What is picked and left by the way back is still nobody's answer.
+      if (way === "Back") await answer("Corgi");
       await press(way);
       await land();
       if (way === "Back") {
-        at("Star sign");
-        expect(screen.getByRole("radio", { name: "✓ Corgi" })).toBeTruthy();
+        at("Exercise");
+        expect(screen.getByRole("radio", { name: "✓ Once a week" })).toBeTruthy();
       } else {
-        at("Anything we missed?");
-        await fireEvent.changeText(screen.getByLabelText("About you"), "I whistle.");
+        at("Pets");
+        await answer("Cat");
       }
       await press("Continue");
-      expect(profile().fields).toMatchObject({ zodiac: "corgi" });
-      // What was picked on the screen passed by is still nobody's answer.
-      expect(profile().fields).not.toHaveProperty("pets");
+      expect(profile().fields).toMatchObject({ exercise: "once_a_week" });
+      expect(profile().fields).not.toHaveProperty("zodiac");
     },
   );
 
@@ -717,27 +852,46 @@ describe("a save that does not get through", () => {
     // The phone goes on saving by itself what did not save before (#922), and the
     // next answer of the API has it.
     const { profile, sent, land } = serveLate("PUT /profile");
-    await open("zodiac");
+    await open("exercise");
     profile().fields = { ...profile().fields, intent: "casual" };
-    await answer("Corgi");
+    await answer("Once a week");
     await waitAfterContinue(15_000);
-    at("Pets");
+    at("Star sign");
     await land();
     await press("Skip");
-    await fireEvent.changeText(screen.getByLabelText("About you"), "I whistle.");
+    await answer("Cat");
     await press("Continue");
-    expect(sent.at(-1)?.body.fields).toMatchObject({ zodiac: "corgi", intent: "casual" });
+    expect(sent.at(-1)?.body.fields).toMatchObject({ exercise: "once_a_week", intent: "casual" });
   });
 
-  it("sends with the next Continue an answer that failed behind the next screen", async () => {
+  it.each(["Skip", "Continue"])(
+    "sends with the next screen's %s an answer that failed behind it",
+    async (way) => {
+      const { profile, land } = serveLate("PUT /profile");
+      await open("zodiac");
+      await answer("Corgi");
+      await waitAfterContinue(15_000);
+      at("Pets");
+      await land(refusal("internal", 500));
+      if (way === "Continue") await answer("Cat");
+      await press(way);
+      at("Let them hear you");
+      expect(profile().fields).toMatchObject({ zodiac: "corgi" });
+    },
+  );
+
+  it("is made at the last screen for an answer that failed behind the recording's, which saves none", async () => {
     const { profile, land } = serveLate("PUT /profile");
-    await open("zodiac");
-    await answer("Corgi");
+    await open("pets");
+    await answer("Cat");
     await waitAfterContinue(15_000);
-    at("Pets");
+    at("Let them hear you");
     await land(refusal("internal", 500));
-    await press("Continue");
-    expect(profile().fields).toMatchObject({ zodiac: "corgi" });
+    await press("Skip");
+    at("Anything we missed?");
+    await press("Skip");
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(profile().fields).toMatchObject({ pets: ["cat"] });
   });
 
   it("is waited for to its end with a recording, which is not lost when it fails", async () => {
@@ -755,7 +909,7 @@ describe("a save that does not get through", () => {
     expect(screen.getByText("That didn’t work. Try again.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Continue without this" })).toBeEnabled();
     await press("Continue");
-    at("Hobbies");
+    at("Anything we missed?");
     expect(FakeXhr.sent).toHaveLength(2);
   });
 
@@ -776,8 +930,10 @@ describe("a save that does not get through", () => {
     const { sent } = serve();
     await open("bio");
     await fireEvent.changeText(screen.getByLabelText("About you"), "Write me: noa@example.com");
+    expect(waysOn()).toEqual(["Continue"]);
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Skip" })).toBeEnabled();
+    // The words themselves are the only thing in the way.
+    await fireEvent.changeText(screen.getByLabelText("About you"), "");
     await press("Skip");
     expect(sent).toEqual([]);
     expect(onEnd).toHaveBeenCalledTimes(1);
@@ -792,7 +948,7 @@ describe("a profile that cannot be read", () => {
     });
     await open();
     at("What age range?");
-    await press("Skip");
+    await press("Continue");
     expect(screen.getByText(FAILED_TO_LOAD)).toBeTruthy();
     down = false;
     await press("Try again");
@@ -814,7 +970,7 @@ describe("closed and opened again", () => {
   it("stands on the same screen, with what was saved there", async () => {
     serve();
     const first = await open();
-    await press("Skip");
+    await press("Continue");
     await answer("Monogamous");
     await press("Continue");
     await press("Back");

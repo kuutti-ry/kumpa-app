@@ -26,17 +26,13 @@ jest.mock("expo-secure-store", () => {
     getItem: jest.fn((key) => store.get(key) ?? null),
   };
 });
-// The system's random bytes, the clipboard and Play's install referrer are
-// native (#184): node's generator, a clipboard that takes what it is given,
-// and an install that came with no code, as Play says of one nobody referred,
-// unless a test says otherwise through these mocks.
+// The system's random bytes and the clipboard are native: node's generator,
+// and a clipboard that takes what it is given, unless a test says otherwise
+// through these mocks.
 jest.mock("expo-crypto", () => ({
   getRandomValues: jest.fn((array) => require("node:crypto").webcrypto.getRandomValues(array)),
 }));
 jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => true) }));
-jest.mock("expo-application", () => ({
-  getInstallReferrerAsync: jest.fn(async () => "utm_source=google-play&utm_medium=organic"),
-}));
 // Safari's sheet inside the app, an iPhone's browser for the bank login and
 // the legal texts (#796, ADR-080), is native: one the person closes at once,
 // and one closed from the app, unless a test says otherwise through these mocks.

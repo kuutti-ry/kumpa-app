@@ -99,16 +99,21 @@ describe("profile-photo insertion racing the cap", () => {
     async (finish) => {
       await withTwoConnections("photo-cap", async (pool, first, second) => {
         const account = await signedInAccount(pool, "photo-cap");
-        const input = { ...photoInput(account.accountId), maxPhotos: 2 };
-        expect(await insertPhoto(pool, input)).toMatchObject({ position: 0 });
+        // Three pictures: the same one again is no second photo (photos.test.ts).
+        const input = (picture: string) => ({
+          ...photoInput(account.accountId),
+          key: picture.repeat(64),
+          maxPhotos: 2,
+        });
+        expect(await insertPhoto(pool, input("a"))).toMatchObject({ position: 0 });
         const firstPid = await pidOf(first);
         const secondPid = await pidOf(second);
         await first.query("BEGIN");
         await second.query("BEGIN");
         await second.query("SET LOCAL statement_timeout = '5s'");
         try {
-          expect(await insertPhoto(first, input)).toMatchObject({ position: 1 });
-          const later = watched(insertPhoto(second, input));
+          expect(await insertPhoto(first, input("b"))).toMatchObject({ position: 1 });
+          const later = watched(insertPhoto(second, input("c")));
           expect(await waitsFor(pool, secondPid, firstPid, later.settled)).toBe(true);
           await first.query(finish);
           expect(await later.outcome).toEqual(

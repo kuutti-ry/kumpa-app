@@ -1,3 +1,4 @@
+import { CONSENT_VERSIONS } from "@kuutti/i18n";
 import { otherGuildOf, PROFILE_FIELDS, PROMPTS_MAX } from "@kuutti/schema";
 import { Directory, File } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
@@ -6,9 +7,7 @@ import { Platform } from "react-native";
 import { deferred } from "@/test/deferred";
 import {
   bindHeldAnswers,
-  consentHeld,
   dropHeldAnswers,
-  dropUnboundConsent,
   forgetPhoto,
   forgetPhotos,
   HELD_ANSWERS_FOR_MS,
@@ -19,10 +18,7 @@ import {
   holdAnswers,
   keepPhoto,
   readHeldAnswers,
-  reclaimConsent,
-  releaseConsent,
   takeHeldAnswers,
-  withdrawHeldConsent,
 } from "./held-answers";
 
 const { __store: store } = jest.requireMock("expo-secure-store") as {
@@ -32,12 +28,14 @@ const { __files: files } = jest.requireMock("expo-file-system") as { __files: Ma
 const KEY = "kuutti.heldAnswers";
 const FOLDER = "file:///cache/kumpa-held-photos/";
 const NOW = Date.parse("2026-11-19T10:00:00.000Z");
-const CONSENT = { version: "2026-10-1", locale: "fi" } as const;
-/** Every answer an app has asked before the bank, as the keychain keeps them: the consent is never there. */
+/** The consent for sensitive answers, to the wording this app shows. */
+const CONSENT = { version: String(CONSENT_VERSIONS.special_category), locale: "fi" } as const;
+/** Every answer an app has asked before the bank and the consent, as the keychain keeps them. */
 const STORED = {
   name: "Aino",
   gender: "non_binary",
   seeks: ["man"],
+  specialCategory: CONSENT,
   ageWindow: { min: 28, max: 40 },
   postalCode: "00530",
   showArea: true,
@@ -60,7 +58,6 @@ const STORED = {
   prompts: [{ key: "sunday", answer: "Rye bread" }],
   step: "photos",
 } satisfies Omit<HeldAnswers, "at">;
-const ALL: Omit<HeldAnswers, "at"> = { ...STORED, specialCategory: CONSENT };
 const picked = (n: number): HeldPhoto => ({
   uri: `file:///picker/${n}.jpg`,
   width: 1200,
@@ -79,7 +76,7 @@ const SAID = {
 const A = "a".repeat(64);
 const B = "b".repeat(64);
 /** The mark of the shape the store's answers are in (#958). */
-const MARK = { version: 2 };
+const MARK = { version: 3 };
 /** What the store holds, without the mark that every write leaves. */
 const stored = () => {
   const raw = store.get(KEY);
@@ -92,7 +89,6 @@ const keepAsIs = (value: unknown) => store.set(KEY, JSON.stringify(value));
 const keep = (answers: object) => keepAsIs({ ...MARK, ...answers });
 
 beforeEach(async () => {
-  // The consent lives in the module: each test starts with none.
   await dropHeldAnswers();
   store.delete(KEY);
   files.clear();
@@ -141,7 +137,7 @@ describe("held answers (#863, ADR-010 §23)", () => {
   it("Held answers go thirty days after the last answer", async () => {
     expect(HELD_ANSWERS_FOR_MS).toBe(30 * 24 * 60 * 60 * 1000);
     const photo = await keepPhoto(picked(1), NOW);
-    await holdAnswers({ ...ALL, photos: [photo] }, NOW);
+    await holdAnswers({ ...STORED, photos: [photo] }, NOW);
     // Each new answer moves the thirty days on.
     const later = NOW + HELD_ANSWERS_FOR_MS;
     await holdAnswers({ name: "Aino K" }, later);
@@ -308,11 +304,37 @@ describe("held answers (#863, ADR-010 §23)", () => {
     ["the photos not gone past", { withoutPhotos: false }, {}],
     ["an attempt that is no text", { attempt: 42 }, {}],
     ["an attempt longer than any", { attempt: "a".repeat(129) }, {}],
-    // A consent in the store is no consent given in this run.
     ["a recording the phone no longer has", { voice: SAID }, {}],
     ["a recording of no question", { voice: { ...SAID, question: "nope" } }, {}],
     ["a recording as a list", { voice: [SAID] }, {}],
-    ["a consent", { specialCategory: CONSENT }, {}],
+    ...(["fi", "sv", "en"] as const).map(
+      (locale): [string, Record<string, unknown>, Record<string, unknown>] => [
+        `a consent read in ${locale}`,
+        { specialCategory: { ...CONSENT, locale } },
+        { specialCategory: { ...CONSENT, locale } },
+      ],
+    ),
+    [
+      "a consent with something of nobody's beside it",
+      { specialCategory: { ...CONSENT, kind: "terms" } },
+      { specialCategory: CONSENT },
+    ],
+    // It is asked again with the terms: the wording is not the one this app shows.
+    [
+      "a consent to an older wording",
+      { specialCategory: { ...CONSENT, version: "2026-10-1" } },
+      {},
+    ],
+    ["a consent to a newer wording", { specialCategory: { ...CONSENT, version: "2099-01-1" } }, {}],
+    ["a consent to no wording", { specialCategory: { locale: "fi" } }, {}],
+    ["a consent read in no language", { specialCategory: { version: CONSENT.version } }, {}],
+    [
+      "a consent read in a language no text is in",
+      { specialCategory: { ...CONSENT, locale: "fi-x-stadi" } },
+      {},
+    ],
+    ["a consent as a word", { specialCategory: true }, {}],
+    ["a consent as a list", { specialCategory: [CONSENT] }, {}],
     ["a key of no answer", { madeUp: "x" }, {}],
   ])("reads, of %s, what is left", async (_, value, read) => {
     keep({ at: NOW, step: "home", ...value });
@@ -333,12 +355,12 @@ describe("held answers (#863, ADR-010 §23)", () => {
     }
   });
 
-  it("reads anything the keychain may hold as answers the app could write, or as none, and never as a consent", async () => {
+  it("reads anything the keychain may hold as answers the app could write, or as none, and a consent to this app's wording alone", async () => {
     const KEYS = [...Object.keys(STORED), "photos", "at", "attempt"];
     // Any value in each place, often one the app writes, so the reads that keep something are many.
     const answer = fc.oneof(
       fc.jsonValue(),
-      fc.constantFrom<unknown>(...Object.values(STORED), A, CONSENT),
+      fc.constantFrom<unknown>(...Object.values(STORED), A, { ...CONSENT, version: "2026-10-1" }),
     );
     const field = fc.oneof(
       fc.jsonValue(),
@@ -350,7 +372,7 @@ describe("held answers (#863, ADR-010 §23)", () => {
     );
     const shaped = fc.record(
       {
-        ...Object.fromEntries([...KEYS, "specialCategory"].map((key) => [key, answer])),
+        ...Object.fromEntries(KEYS.map((key) => [key, answer])),
         // Marked as this app marks them, in another way, or not at all.
         version: fc.oneof(fc.constant<unknown>(MARK.version), fc.jsonValue()),
         at: fc.oneof({ weight: 4, arbitrary: fc.constant<unknown>(NOW) }, fc.jsonValue()),
@@ -382,6 +404,7 @@ describe("held answers (#863, ADR-010 §23)", () => {
           [],
         );
         expect(read.prompts?.length ?? 0).toBeLessThanOrEqual(PROMPTS_MAX);
+        expect([undefined, CONSENT.version]).toContain(read.specialCategory?.version);
         // Written back, it reads the same: nothing the parser keeps is one it would refuse.
         keep(read);
         expect(await readHeldAnswers(NOW)).toEqual(read);
@@ -408,7 +431,7 @@ describe("held answers (#863, ADR-010 §23)", () => {
       files.set(SAID.uri, "sound");
       const fields = {
         ...STORED.fields,
-        drinking: "rarely",
+        drinking: "never",
         hobbies: ["yoga"],
         zodiac: "leo",
         nicotine: ["snus"],
@@ -499,6 +522,72 @@ describe("held answers (#863, ADR-010 §23)", () => {
         hiddenFields: ["education"],
         at: NOW,
       });
+    });
+  });
+
+  // Options that left their lists on 01/01/2027 (migrations 0034 to 0037): the
+  // answer is left out, and asked again where the walk or the screens after the
+  // bank ask it. Nothing beside it goes, and nothing throws.
+  describe("an answer that is no longer on its list", () => {
+    const GONE: [string, object][] = [
+      ["another language alone", { languages: ["other"] }],
+      ["drinking rarely", { drinking: "rarely" }],
+      ["drinking socially", { drinking: "socially" }],
+      ["drinking often", { drinking: "often" }],
+      ["drugs not one's thing", { drugsAttitude: "not_my_thing" }],
+      ["drugs one does not mind", { drugsAttitude: "dont_mind" }],
+      ["exercise sometimes", { exercise: "sometimes" }],
+      ["exercise weekly", { exercise: "weekly" }],
+      ["exercise daily", { exercise: "daily" }],
+    ];
+
+    it.each(GONE)("is read without it, the rest as it was: %s", async (_, was) => {
+      const answers = { name: "Aino", seeks: ["man"], specialCategory: CONSENT, step: "kids" };
+      const fields = { height: 172, intent: "casual" };
+      for (const mark of [MARK, {}]) {
+        keepAsIs({ ...mark, ...answers, at: NOW, fields: { ...fields, ...was } });
+        const read = await readHeldAnswers(NOW);
+        expect(read).toMatchObject({ ...answers, at: NOW });
+        expect(read?.fields).toEqual(fields);
+      }
+    });
+
+    it.each<[string, object, object, string[] | undefined]>([
+      [
+        "both",
+        { version: 2 },
+        { hasKids: "prefer_not_to_say", smoking: "prefer_not_to_say" },
+        ["hasKids", "smoking"],
+      ],
+      ["the kids", { version: 2 }, { hasKids: "prefer_not_to_say", smoking: "never" }, ["hasKids"]],
+      ["the smoking", { version: 2 }, { hasKids: "no", smoking: "prefer_not_to_say" }, ["smoking"]],
+      ["neither", { version: 2 }, { hasKids: "no", smoking: "never" }, undefined],
+      ["one in this app's shape", MARK, { hasKids: "prefer_not_to_say" }, undefined],
+      ["one of an app before #958", {}, { hasKids: "prefer_not_to_say" }, ["education", "hasKids"]],
+    ])(
+      "keeps a refusal to say off the card as the app it was given in said: %s (#973)",
+      async (_, mark, fields, hidden) => {
+        keepAsIs({ ...mark, name: "Aino", at: NOW, fields });
+        const read = await readHeldAnswers(NOW);
+        expect(read?.hiddenFields).toEqual(hidden);
+        expect(read?.fields).toEqual(fields);
+      },
+    );
+
+    const TWELVE = PROFILE_FIELDS.hobbies.options.slice(0, 12);
+    it.each<[string, object, object]>([
+      [
+        "another language beside two",
+        { languages: ["fi", "other", "sv"] },
+        { languages: ["fi", "sv"] },
+      ],
+      ["more interests than ten", { hobbies: TWELVE }, { hobbies: TWELVE.slice(0, 10) }],
+      ["a list that is none", { hobbies: "yoga" }, {}],
+    ])("keeps of a list what it still takes: %s (#973)", async (_, was, is) => {
+      for (const mark of [MARK, {}]) {
+        keepAsIs({ ...mark, name: "Aino", at: NOW, fields: { height: 172, ...was } });
+        expect((await readHeldAnswers(NOW))?.fields).toEqual({ height: 172, ...is });
+      }
     });
   });
 
@@ -665,6 +754,18 @@ describe("held answers (#863, ADR-010 §23)", () => {
       }
     });
 
+    it("keeps which picture of the library a photo came from, and leaves out what is no such mark, the photo kept", async () => {
+      const source = "0123456789abcdef".repeat(2);
+      const here = await keepPhoto({ ...picked(1), source }, NOW);
+      await holdAnswers({ photos: [here] }, NOW);
+      expect((await readHeldAnswers(NOW))?.photos).toStrictEqual([here]);
+      const { source: _from, ...without } = here;
+      for (const wrong of [source.slice(1), `${source}0`, source.toUpperCase(), "", 7, null, {}]) {
+        keep({ at: NOW, photos: [{ ...here, source: wrong }] });
+        expect((await readHeldAnswers(NOW))?.photos).toStrictEqual([without]);
+      }
+    });
+
     it("leaves out a photo whose file the phone cannot be asked about", async () => {
       const here = await keepPhoto(picked(1), NOW);
       keep({ at: NOW, name: "Aino", photos: [here] });
@@ -826,15 +927,13 @@ describe("held answers (#863, ADR-010 §23)", () => {
   });
 
   describe("the read that does not wait, for the first screen as it opens (#867)", () => {
-    it("gives them to the thirtieth day and no longer, with the consent of this run, and removes nothing", async () => {
+    it("gives them to the thirtieth day and no longer, the consent with them, and removes nothing", async () => {
       expect(heldAnswersNow(NOW)).toBeNull();
-      await holdAnswers(ALL, NOW);
-      expect(heldAnswersNow(NOW)).toEqual({ ...ALL, at: NOW });
-      expect(heldAnswersNow(NOW + HELD_ANSWERS_FOR_MS)).toEqual({ ...ALL, at: NOW });
+      await holdAnswers(STORED, NOW);
+      expect(heldAnswersNow(NOW)).toEqual({ ...STORED, at: NOW });
+      expect(heldAnswersNow(NOW + HELD_ANSWERS_FOR_MS)).toEqual({ ...STORED, at: NOW });
       expect(heldAnswersNow(NOW + HELD_ANSWERS_FOR_MS + 1)).toBeNull();
       expect(heldAnswersNow(NOW - 1)).toBeNull();
-      dropUnboundConsent();
-      expect(heldAnswersNow(NOW)).toEqual({ ...STORED, at: NOW });
       expect(stored()).toEqual({ ...STORED, at: NOW });
     });
 
@@ -891,7 +990,7 @@ describe("held answers (#863, ADR-010 §23)", () => {
     await expect(holdAnswers({ name: "Aino" }, NOW)).resolves.toEqual({ name: "Aino", at: NOW });
     expect(store.has(KEY)).toBe(false);
     // The screen shows men; the store would still say women, with the consent.
-    await holdAnswers({ ...STORED, seeks: ["woman"], specialCategory: CONSENT }, NOW);
+    await holdAnswers({ ...STORED, seeks: ["woman"] }, NOW);
     (SecureStore.setItemAsync as jest.Mock).mockRejectedValueOnce(new Error("full"));
     await expect(holdAnswers({ seeks: ["man"] }, NOW + 1)).resolves.toMatchObject({
       seeks: ["man"],
@@ -910,7 +1009,7 @@ describe("held answers (#863, ADR-010 §23)", () => {
   });
 
   it("goes with one bank attempt, and only that attempt's exchange takes them", async () => {
-    await holdAnswers(ALL, NOW);
+    await holdAnswers(STORED, NOW);
     expect(await bindHeldAnswers(A, NOW)).toBe(true);
     expect(stored()).toEqual({ ...STORED, attempt: A, at: NOW });
     // Another attempt's exchange gets nothing, and the answers go all the same.
@@ -918,13 +1017,14 @@ describe("held answers (#863, ADR-010 §23)", () => {
     expect(store.has(KEY)).toBe(false);
     expect(await readHeldAnswers(NOW)).toBeNull();
 
-    await holdAnswers(ALL, NOW);
+    // The next try's, where the first was left without an answer: the consent goes with them still.
+    await holdAnswers(STORED, NOW);
     await bindHeldAnswers(A, NOW);
-    expect(await takeHeldAnswers(A, NOW)).toEqual({ ...ALL, at: NOW, attempt: A });
+    expect(await bindHeldAnswers(B, NOW)).toBe(true);
+    expect(await takeHeldAnswers(B, NOW)).toEqual({ ...STORED, at: NOW, attempt: B });
+    // Taken once.
     expect(store.has(KEY)).toBe(false);
-    // Taken once: the consent went with them.
-    keep({ ...STORED, at: NOW, attempt: A });
-    expect(await takeHeldAnswers(A, NOW)).toEqual({ ...STORED, at: NOW, attempt: A });
+    expect(await takeHeldAnswers(B, NOW)).toBeNull();
   });
 
   it("gives an exchange nothing of answers never bound to an attempt, or thirty days old", async () => {
@@ -944,221 +1044,81 @@ describe("held answers (#863, ADR-010 §23)", () => {
     expect(await takeHeldAnswers(A, NOW)).toBeNull();
   });
 
-  describe("The consent for sensitive answers is the person's at the phone", () => {
-    it("is held in memory for this run, never in the keychain", async () => {
+  // Asked once, with the terms, and kept as the answers are (the maintainer, 01/01/2027).
+  describe("the consent for sensitive answers", () => {
+    it("is kept in the keychain with the answers it is for, and goes when they go", async () => {
       const next = await holdAnswers({ seeks: ["man"], specialCategory: CONSENT }, NOW);
       expect(next).toEqual({ seeks: ["man"], specialCategory: CONSENT, at: NOW });
-      expect(stored()).toEqual({ seeks: ["man"], at: NOW });
-      expect(await readHeldAnswers(NOW)).toEqual(next);
-    });
+      // Nothing of it in the app's memory: what another run reads is the store's.
+      expect(stored()).toEqual(next);
+      expect(await readHeldAnswers(NOW + HELD_ANSWERS_FOR_MS)).toEqual(next);
+      expect(await readHeldAnswers(NOW + HELD_ANSWERS_FOR_MS + 1)).toBeNull();
+      expect(store.has(KEY)).toBe(false);
 
-    it("goes when the app leaves the screen, unless a bank attempt carries it", async () => {
-      await holdAnswers(ALL, NOW);
-      expect(consentHeld()).toBe(true);
-      dropUnboundConsent();
-      expect(consentHeld()).toBe(false);
-      expect(await readHeldAnswers(NOW)).toEqual({ ...STORED, at: NOW });
-
-      await holdAnswers({ specialCategory: CONSENT }, NOW);
-      await bindHeldAnswers(A, NOW);
-      dropUnboundConsent();
-      expect(await takeHeldAnswers(A, NOW)).toMatchObject({ specialCategory: CONSENT });
-    });
-
-    it("goes as it is taken back, before the keychain answers", async () => {
-      await holdAnswers(ALL, NOW);
-      withdrawHeldConsent();
-      expect(consentHeld()).toBe(false);
-      expect(await readHeldAnswers(NOW)).toEqual({ ...STORED, at: NOW });
-
-      // One an attempt carries, which no screen shows once the app was left, goes too.
-      await holdAnswers(ALL, NOW);
-      await bindHeldAnswers(A, NOW);
-      dropUnboundConsent();
-      withdrawHeldConsent();
-      expect(await takeHeldAnswers(A, NOW)).toEqual({ ...STORED, at: NOW, attempt: A });
-    });
-
-    it("goes with the next try after a link back from the bank, and is asked again once another attempt carried it", async () => {
-      await holdAnswers(ALL, NOW);
-      await bindHeldAnswers(A, NOW);
-      releaseConsent();
-      await bindHeldAnswers(B, NOW);
-      expect(await takeHeldAnswers(B, NOW)).toEqual({ ...ALL, at: NOW, attempt: B });
-
-      // Back in the app with no link: the next attempt binds the answers alone.
-      await holdAnswers(ALL, NOW);
-      await bindHeldAnswers(A, NOW);
-      expect(await bindHeldAnswers(B, NOW)).toBe(true);
-      expect(await takeHeldAnswers(B, NOW)).toEqual({ ...STORED, at: NOW, attempt: B });
-      // Freed with none held is nothing.
-      releaseConsent();
-      expect(await readHeldAnswers(NOW)).toBeNull();
-    });
-
-    it("is freed by the end of the attempt that carried it, not by another's", async () => {
-      await holdAnswers(ALL, NOW);
-      await bindHeldAnswers(B, NOW);
-      releaseConsent(A);
-      expect(await takeHeldAnswers(B, NOW)).toEqual({ ...ALL, at: NOW, attempt: B });
-
-      await holdAnswers(ALL, NOW);
-      await bindHeldAnswers(A, NOW);
-      releaseConsent(A);
-      await bindHeldAnswers(B, NOW);
-      expect(await takeHeldAnswers(B, NOW)).toEqual({ ...ALL, at: NOW, attempt: B });
-      // Freed with none held is nothing.
-      releaseConsent(A);
-      expect(await readHeldAnswers(NOW)).toBeNull();
-    });
-
-    it("goes to the exchange of the attempt that carried it, never of one bound before it was given", async () => {
-      // Answers bound to an attempt of an earlier run, the bank's tab left open;
-      // somebody at the phone now gives the consent, and that old attempt's
-      // link comes back before they open the bank.
-      await holdAnswers(STORED, NOW);
-      await bindHeldAnswers(A, NOW);
-      await holdAnswers({ specialCategory: CONSENT }, NOW);
-      expect(await takeHeldAnswers(A, NOW)).toEqual({ ...STORED, at: NOW, attempt: A });
-
-      // Freed by a link back that was no session, it goes with no exchange of that attempt.
-      await holdAnswers(ALL, NOW);
-      await bindHeldAnswers(A, NOW);
-      releaseConsent();
-      expect(await takeHeldAnswers(A, NOW)).toEqual({ ...STORED, at: NOW, attempt: A });
-    });
-
-    it("goes at a removal, and when the answers are gone", async () => {
       await holdAnswers({ specialCategory: CONSENT }, NOW);
       await dropHeldAnswers();
-      keep({ ...STORED, at: NOW });
-      expect(await readHeldAnswers(NOW)).toEqual({ ...STORED, at: NOW });
+      expect(await holdAnswers({ seeks: ["man"] }, NOW)).toEqual({ seeks: ["man"], at: NOW });
+    });
 
-      // Thirty days old: the answers go as they are read, the consent with them.
-      await holdAnswers({ specialCategory: CONSENT }, NOW);
-      expect(await readHeldAnswers(NOW + HELD_ANSWERS_FOR_MS + 1)).toBeNull();
-      keep({ ...STORED, at: NOW });
-      expect(await readHeldAnswers(NOW)).toEqual({ ...STORED, at: NOW });
+    it("is out of the keychain once taken back, every answer still there", async () => {
+      await holdAnswers(STORED, NOW);
+      const { specialCategory: _consent, ...answers } = STORED;
+      const next = await holdAnswers({ specialCategory: undefined }, NOW + 1);
+      expect(next).toEqual({ ...answers, at: NOW + 1 });
+      expect(stored()).toEqual(next);
+      expect(store.get(KEY)).not.toContain(CONSENT.version);
+    });
 
-      // Removed from the store under it (the bank's screen at a refusal that lasts).
-      await holdAnswers({ specialCategory: CONSENT }, NOW);
-      store.delete(KEY);
-      expect(await readHeldAnswers(NOW)).toBeNull();
-      keep({ ...STORED, at: NOW });
-      expect(await readHeldAnswers(NOW)).toEqual({ ...STORED, at: NOW });
+    it("goes to no exchange once taken back, though the attempt was opened with it", async () => {
+      await holdAnswers(STORED, NOW);
+      await bindHeldAnswers(A, NOW);
+      await holdAnswers({ specialCategory: undefined }, NOW);
+      const taken = await takeHeldAnswers(A, NOW);
+      expect(taken).toMatchObject({ seeks: ["man"], attempt: A });
+      expect(taken).not.toHaveProperty("specialCategory");
+    });
+
+    it("is not taken back where the keychain refuses the change: nothing is held then, and nothing goes to the bank", async () => {
+      await holdAnswers(STORED, NOW);
+      await bindHeldAnswers(A, NOW);
+      (SecureStore.setItemAsync as jest.Mock).mockRejectedValueOnce(new Error("full"));
+      const next = await holdAnswers({ specialCategory: undefined }, NOW);
+      expect(next).not.toHaveProperty("specialCategory");
+      expect(store.has(KEY)).toBe(false);
+      expect(await takeHeldAnswers(A, NOW)).toBeNull();
     });
   });
 
   describe("nothing of one person's goes with the next person on the phone", () => {
-    it("lets go of an attempt left without an answer, and of its consent, when somebody signs in to an account", async () => {
-      await holdAnswers(ALL, NOW);
+    it("lets go of an attempt left without an answer when somebody signs in to an account", async () => {
+      await holdAnswers(STORED, NOW);
       await bindHeldAnswers(A, NOW);
       expect(await bindHeldAnswers(null, NOW)).toBe(true);
+      // Still there for whoever gave them, and no attempt's.
       expect(stored()).toEqual({ ...STORED, at: NOW });
-      // Their login comes back with a link and no session: there is nothing of the first person's to free.
-      releaseConsent();
-      expect(await readHeldAnswers(NOW)).toEqual({ ...STORED, at: NOW });
       expect(await takeHeldAnswers(A, NOW)).toBeNull();
     });
 
     it.each([
-      ["an account's sign-in", null],
-      ["another attempt", B],
-    ])(
-      "ends the consent an attempt carried at %s, though the keychain cannot be read",
-      async (_what, attempt) => {
-        await holdAnswers(ALL, NOW);
-        await bindHeldAnswers(A, NOW);
-        (SecureStore.getItemAsync as jest.Mock).mockRejectedValueOnce(new Error("locked"));
-        expect(await bindHeldAnswers(attempt, NOW)).toBe(false);
-        releaseConsent();
-        // Whose they are could not be taken off them: an account's sign-in leaves none behind.
-        const left = await readHeldAnswers(NOW);
-        if (attempt === null) expect(left).toBeNull();
-        else expect(left).toEqual({ ...STORED, at: NOW, attempt: A });
-        expect(consentHeld()).toBe(false);
-      },
-    );
+      ["leaves none behind at an account's sign-in", null],
+      ["leaves them the older attempt's alone at another attempt", B],
+    ])("%s, where the keychain cannot be read", async (_what, attempt) => {
+      await holdAnswers(STORED, NOW);
+      await bindHeldAnswers(A, NOW);
+      (SecureStore.getItemAsync as jest.Mock).mockRejectedValueOnce(new Error("locked"));
+      expect(await bindHeldAnswers(attempt, NOW)).toBe(false);
+      expect(await readHeldAnswers(NOW)).toEqual(
+        attempt === null ? null : { ...STORED, at: NOW, attempt: A },
+      );
+    });
 
     it("keeps nothing an older attempt could still name when the keychain refuses to let go of it", async () => {
-      await holdAnswers(ALL, NOW);
+      await holdAnswers(STORED, NOW);
       await bindHeldAnswers(A, NOW);
       (SecureStore.setItemAsync as jest.Mock).mockRejectedValueOnce(new Error("full"));
       expect(await bindHeldAnswers(null, NOW)).toBe(false);
       expect(store.has(KEY)).toBe(false);
-      expect(consentHeld()).toBe(false);
     });
-
-    it("keeps a consent a bank attempt carries for its exchange alone once the app is left", async () => {
-      await holdAnswers(ALL, NOW);
-      await bindHeldAnswers(A, NOW);
-      dropUnboundConsent();
-      // Whoever comes back is not shown it, by a read or with an answer of their own.
-      expect(consentHeld()).toBe(false);
-      expect(heldAnswersNow(NOW)).toEqual({ ...STORED, at: NOW, attempt: A });
-      expect(await readHeldAnswers(NOW)).toEqual({ ...STORED, at: NOW, attempt: A });
-      expect(await holdAnswers({ name: "Eino" }, NOW)).toEqual({
-        ...STORED,
-        name: "Eino",
-        at: NOW,
-        attempt: A,
-      });
-      expect(await takeHeldAnswers(A, NOW)).toMatchObject({ specialCategory: CONSENT });
-    });
-
-    it("gives it back to the person whom a link brings back from the bank's own app", async () => {
-      await holdAnswers(ALL, NOW);
-      await bindHeldAnswers(A, NOW);
-      dropUnboundConsent();
-      releaseConsent();
-      expect(await readHeldAnswers(NOW)).toEqual({ ...ALL, at: NOW, attempt: A });
-      // Carried nowhere now: it goes the next time the app is left.
-      dropUnboundConsent();
-      expect(await takeHeldAnswers(A, NOW)).toEqual({ ...STORED, at: NOW, attempt: A });
-    });
-
-    it("gives it back to the person a code brings back, until the app is left again", async () => {
-      await holdAnswers(ALL, NOW);
-      await bindHeldAnswers(A, NOW);
-      dropUnboundConsent();
-      const reclaim = reclaimConsent();
-      reclaim(B);
-      expect(consentHeld()).toBe(false);
-      reclaim(A);
-      expect(consentHeld()).toBe(true);
-      // Left while the keychain has yet to say whose the code is.
-      dropUnboundConsent();
-      reclaim(A);
-      expect(consentHeld()).toBe(false);
-      // Left while the code is exchanged, which is refused only then.
-      releaseConsent(A);
-      reclaimConsent()(A);
-      expect(await readHeldAnswers(NOW)).toEqual({ ...STORED, at: NOW, attempt: A });
-      expect(consentHeld()).toBe(false);
-    });
-
-    it.each([
-      ["its read", SecureStore.getItemAsync],
-      ["its write", SecureStore.setItemAsync],
-    ])(
-      "holds no consent the app was left with while %s waited for the keychain",
-      async (_what, call) => {
-        keep({ name: "Aino", at: NOW });
-        const turn = holdNext(call);
-        const holding = holdAnswers({ seeks: ["man"], specialCategory: CONSENT }, NOW);
-        await turn.asked;
-        dropUnboundConsent();
-        turn.letGo();
-        expect(await holding).toEqual({ name: "Aino", seeks: ["man"], at: NOW });
-        expect(consentHeld()).toBe(false);
-        expect(stored()).toEqual({ name: "Aino", seeks: ["man"], at: NOW });
-        // Given again, it is held.
-        expect(await holdAnswers({ specialCategory: CONSENT }, NOW)).toMatchObject({
-          specialCategory: CONSENT,
-        });
-        expect(consentHeld()).toBe(true);
-      },
-    );
   });
 
   it("is gone once dropped, and a keychain that refuses the removal is no error", async () => {

@@ -26,7 +26,7 @@ One question answered aloud, in up to thirty seconds: how a person records it, a
 ```mermaid
 flowchart TB
   accTitle: The voice answer, part 1: recording it
-  accDescr: The person picks one of the questions, records up to thirty seconds and listens to it before it goes anywhere. Among onboarding's extra questions, which come after the bank, it goes up on Continue, and Skip leaves the page without one; from the profile it goes up on Save. One the API does not take stays on the screen to be sent again. The API keeps the sound alone, in the place of any earlier recording, and hands it to the check of part 2. Until then only its owner hears it.
+  accDescr: The person picks one of the questions, records up to thirty seconds and listens to it before it goes anywhere. Among onboarding's extra questions, which come after the bank, it goes up on Continue, and without one the button says Skip; from the profile it goes up on Save. One the API does not take stays on the screen to be sent again. The API keeps the sound alone, in the place of any earlier recording, and hands it to the check of part 2. Until then only its owner hears it.
   subgraph person["The person"]
     s1(["Reaches Let them hear you among the extra questions, or opens Voice answer on the profile"])
     s3["Picks a question, or asks for others"]
@@ -35,7 +35,7 @@ flowchart TB
     s9["Continue in onboarding, or Save on the profile"]
   end
   subgraph app["The app"]
-    s2["Shows seven questions and the recorder"]
+    s2["Shows six questions and the recorder"]
     s5{"May it use the microphone?"}
     s6["Says so, with the way to the phone's settings"]
     s7["Records on the phone, and stops by itself at thirty seconds"]
@@ -66,15 +66,15 @@ flowchart TB
 
 ### Steps
 
-1. In onboarding the page is one of the extra questions a new account is asked after the bank ([Onboarding](onboarding.md), step 80), with "Skip" at the top, which goes on with nothing recorded. On the profile it is the row "Voice answer" under "Questions", which says the question answered, or "Not recorded"; its page says whether the recording is in review, on the card or not accepted.
-2. "Let them hear you": "Pick a question and answer it out loud, up to 30 seconds." Seven questions, each a row with a circle, since one is answered; "Show other questions" brings seven others in their place, in an order this phone draws once and keeps. The first seven are the designers'. A question answered in writing is not among them. Under them the recorder: a round button, the time and what to do next.
+1. In onboarding the page is one of the extra questions a new account is asked after the bank ([Onboarding](onboarding.md), step 80), whose button says "Skip" until there is a recording, and goes on. On the profile it is the row "Voice answer" under "Questions", which says the question answered, or "Not recorded"; its page says whether the recording is in review, on the card or not accepted.
+2. "Let them hear you": "Pick a question and answer it out loud, up to 30 seconds." Six questions, each a row with a circle, since one is answered; the button with two arrows in a circle in the corner, "Show other questions" to a screen reader, as the written questions have it, brings six others in their place, in an order this phone draws once and keeps. The designers' seven come before the rest. A question answered in writing is not among them. Under them the recorder: a round button, the time and what to do next.
 3. The person picks one, and the page moves so that the recorder is in view. Until then the recorder says "Pick a question first" and does nothing. Picking another later keeps a recording already made.
 4. The person taps the button, and taps it again to stop.
 5. The first time, the phone asks for the microphone; the app never asks before this press. No: 6. Yes: 7.
 6. "Kumpa can’t use the microphone. Allow it in the phone’s settings and try again.", with a button that opens the settings. A microphone another app holds says so too, and the press can be made again.
 7. The time runs, and a tap stops it. It also stops at thirty seconds, when the app leaves the screen, and when a call takes the microphone; what was said until then is the recording. One shorter than a second is not kept: "That was too short. Try again."
 8. The same place now plays the recording, and "Record again" throws it away for another.
-9. "Continue" in onboarding, or "Save" on the profile, sends it. "Skip", or "Back", on the page in onboarding drops it. Leaving the profile's page with one that is not saved is asked about first.
+9. "Continue" in onboarding, or "Save" on the profile, sends it. "Back", on the page in onboarding, drops it. Leaving the profile's page with one that is not saved is asked about first.
 10. The recording and its question go to the API together, and the screen waits for the answer, in onboarding too: the recording is on this page alone, and one that failed behind the next question would be lost.
 11. Can the API use it: a sound it can read, neither too short nor too long? No, or no answer came: 12. Yes: 13. A recording that an older app took before the bank, and held on the phone as it held the photos, is sent here by itself after the sign-in, and again until it is up, with nothing said of it (Onboarding, step 60); until then the profile says "Not recorded".
 12. The screen says why, and the recording stays on it: sent again with the same button (9), or in onboarding left with "Continue without this".
@@ -181,4 +181,5 @@ flowchart TB
 
 - 2026-12-29 (the designers' "Let them hear you"): the voice answer: recorded in onboarding or from the profile, checked by a machine and, where it is unsure, by a moderator, and heard on the card on a press.
 - 2026-12-29 (#922): a recording that does not go up after the bank is tried again by itself, and no longer lost after the second try.
-- 2027-01-01 (#958): in onboarding the voice answer is recorded after the bank, as one of the extra questions, and goes up on Continue; nothing is recorded before there is an account.
+- 2027-01-01 (#958): in onboarding the voice answer is recorded after the bank, as one of the extra questions, and goes up on Continue; nothing is recorded before there is an account. Other questions come with the written questions' button, two arrows in a circle, where words stood under the list.
+- 2027-01-01 (#973): six questions at a time in place of seven, so that the recorder is in sight without scrolling on an average phone.

@@ -1,6 +1,7 @@
-# The first screen offers every language before sign-in (#55, #960). The choice
-# survives the bank login. Settings changes it again and restores the phone's
-# language for the next flow (#164, #511).
+# The first screen offers Finnish, English and Swedish before sign-in (#55); Stadi
+# is offered in Settings alone (the maintainer, 01/01/2027). The choice survives
+# the bank login. Settings changes it again and restores the phone's language for
+# the next flow (#164, #511).
 appId: fi.kumpa
 name: The language choice in Settings changes the app's language at once
 ---
@@ -9,19 +10,18 @@ name: The language choice in Settings changes the app's language at once
 # Signing out through the app lock can leave us at the bank step.
 - runFlow:
     when:
-      notVisible: "✓ (English|Suomi|Svenska|Stadi)"
+      notVisible: "✓ (English|Suomi|Svenska)"
     commands:
       - tapOn: "Back|Takaisin|Tillbaka"
 # The selected language has a tick even when it comes from the phone.
 - extendedWaitUntil:
-    visible: "✓ (English|Suomi|Svenska|Stadi)"
+    visible: "✓ (English|Suomi|Svenska)"
     timeout: 15000
+- assertVisible: "(✓ )?English"
+- assertVisible: "(✓ )?Svenska"
+- assertNotVisible: "(✓ )?Stadi"
 - tapOn: "(✓ )?Suomi"
 - assertVisible: "✓ Suomi"
-- assertVisible: "Varmempi alku deittailuun"
-# Stadi is chosen like any other, and reads Finnish where there is no slang.
-- tapOn: "Stadi"
-- assertVisible: "✓ Stadi"
 - assertVisible: "Varmempi alku deittailuun"
 - tapOn: "English"
 - assertVisible: "✓ English"
@@ -61,6 +61,12 @@ name: The language choice in Settings changes the app's language at once
 - assertVisible: ".*✓.*Suomi.*"
 - tapOn: ".*Svenska.*"
 - assertVisible: "Utseende och språk"
+# Stadi is chosen like any other, and reads Finnish where there is no slang: the
+# list's own title has it, the section's has not.
+- tapOn: ".*Stadi.*"
+- assertVisible: ".*✓.*Stadi.*"
+- assertVisible: "Säädöt"
+- assertVisible: "Ulkoasu ja kieli"
 - tapOn: ".*English.*"
 - assertVisible: "Appearance and language"
 # Back to the phone's language and the row closed, so the next flow finds the app as a person would.

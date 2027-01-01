@@ -8,6 +8,7 @@ import { AccessibilityInfo, Dimensions } from "react-native";
 import { sayAloud } from "@/components/Notice";
 import { type HostNode, noProblems } from "@/test/a11y";
 import { CROP_CANCELLED, installCropper, openCropper, removeCropper } from "@/test/cropper";
+import { fingerprintOf, installFingerprints, removeFingerprints } from "@/test/fingerprints";
 import { hasCutText } from "@/test/layout";
 import { renderWithTheme } from "@/test/render";
 import { FakeXhr } from "@/test/xhr";
@@ -58,7 +59,7 @@ const press = (name: string) =>
 type HostElement = ReturnType<typeof screen.getByRole>;
 const image = (position: number) => screen.getByLabelText(new RegExp(`^Photo ${position} of `));
 const slot = (position: number) => screen.getByTestId(`photo-tile-${position}`);
-/** The places still empty, which a screen reader does not meet. */
+/** The places still empty, of which a screen reader meets the first alone. */
 const places = () =>
   screen
     .queryAllByTestId("photo-place", { includeHiddenElements: true })
@@ -153,14 +154,15 @@ afterEach(() => {
 });
 
 describe("PickedPhotos: what is drawn", () => {
-  it("starts with a place for each photo there is room for, the way to add one and the count", async () => {
+  it("starts with a place for each photo there is room for, the first of them the one way to add for a screen reader, and no words (the maintainer, 01/01/2027)", async () => {
     await show();
     expect(images()).toEqual([]);
     expect(places()).toHaveLength(6);
-    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.getAllByRole("button")).toEqual([places()[0]]);
     expect(off(ADD)).toBe(false);
-    // Nothing is said of a check that is not there, and nothing explained.
-    expect(screen.getAllByText(/./).map((node) => node.props.children)).toEqual([ADD]);
+    for (const place of places().slice(1)) expect(place.props.accessible).toBe(false);
+    // Nothing is said of a check that is not there, nothing explained, and no button stands under the places.
+    expect(screen.queryAllByText(/./)).toEqual([]);
     noProblems();
   });
 
@@ -172,16 +174,18 @@ describe("PickedPhotos: what is drawn", () => {
     noProblems();
   });
 
-  it("opens the library from an empty place too, which a screen reader leaves to the button", async () => {
+  it("opens the library from any empty place, the one a screen reader meets or another", async () => {
     launch.mockResolvedValueOnce(picked("b"));
     await show([photo("a")], 3);
-    expect(screen.getAllByRole("button", { name: ADD })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: ADD })).toEqual([places()[0]]);
     await act(async () => {
       fireEvent.press(places()[1] as HostElement);
       await new Promise<void>((resolve) => setTimeout(resolve, 10));
     });
     expect(launch).toHaveBeenCalledWith(expect.objectContaining({ selectionLimit: 2 }));
     expect(images()).toHaveLength(2);
+    // The place that is left is the one to add by now.
+    expect(screen.getAllByRole("button", { name: ADD })).toEqual(places());
     expect(places()).toHaveLength(1);
   });
 
@@ -244,9 +248,16 @@ describe("PickedPhotos: what is drawn", () => {
   });
 
   it.each([
-    ["fi-FI", "Kuva 2 / 2", "Siirrä aiemmaksi", "Poista kuva 1", "Rajaa kuva 1"],
-    ["sv-FI", "Foto 2 av 2", "Flytta framåt", "Ta bort foto 1", "Beskär foto 1"],
-  ])("names them for a %s reader", async (tag, name, earlier, remove, crop) => {
+    ["fi-FI", "Kuva 2 / 2", "Siirrä aiemmaksi", "Poista kuva 1", "Rajaa kuva 1", "Lisää kuva"],
+    [
+      "sv-FI",
+      "Foto 2 av 2",
+      "Flytta framåt",
+      "Ta bort foto 1",
+      "Beskär foto 1",
+      "Lägg till ett foto",
+    ],
+  ])("names them for a %s reader", async (tag, name, earlier, remove, crop, add) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
     installCropper();
     try {
@@ -257,6 +268,7 @@ describe("PickedPhotos: what is drawn", () => {
       });
       expect(button(remove)).toBeTruthy();
       expect(button(crop)).toBeTruthy();
+      expect(button(add)).toBe(places()[0]);
     } finally {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
     }
@@ -285,7 +297,7 @@ describe("PickedPhotos: a pick", () => {
     await show();
     await press(ADD);
     expect(onAdd).not.toHaveBeenCalled();
-    expect(screen.getAllByText(/./).map((node) => node.props.children)).toEqual([ADD]);
+    expect(screen.queryAllByText(/./)).toEqual([]);
     expect(off(ADD)).toBe(false);
   });
 
@@ -436,8 +448,120 @@ describe("PickedPhotos: a pick", () => {
   });
 });
 
+// A picture is added once, by mistake or not (the maintainer, 01/01/2027).
+describe("PickedPhotos: a picture that is on the list already", () => {
+  const ONE = "You’ve already added this photo.";
+  const { __files: files } = jest.requireMock("expo-file-system") as {
+    __files: Map<string, string>;
+  };
+  const copy = (name: string) => `file:///cache/ImagePicker/${name}.jpg`;
+  /** The picker's copies of these pictures, each told by what is in it. */
+  const picks = (...names: string[]) => {
+    for (const name of names) files.set(copy(name), name);
+    launch.mockResolvedValueOnce({
+      canceled: false,
+      assets: names.map((name) => ({ uri: copy(name), width: 1200, height: 900 })),
+    });
+  };
+  const from = (name: string): Kept => ({ ...photo(name), source: fingerprintOf(name) });
+  const added = () =>
+    onAdd.mock.calls.flatMap(([more]) => more.map((one: PickedPhoto) => one.source));
+  beforeEach(() => {
+    files.clear();
+    installFingerprints();
+  });
+  afterEach(() => {
+    removeFingerprints();
+    expect([...files.keys()].filter((uri) => uri === copy("lake"))).toEqual([]);
+  });
+
+  it("is not added again, which is said at once and is no trouble", async () => {
+    await show([from("lake")]);
+    picks("lake");
+    await press(ADD);
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(images()).toHaveLength(1);
+    expect(screen.getByText(ONE).props.accessibilityLiveRegion).toBe("assertive");
+    expect(onTrouble).not.toHaveBeenCalled();
+    // The next pick takes the line away.
+    picks("sauna");
+    await press(ADD);
+    expect(screen.queryByText(ONE)).toBeNull();
+    expect(added()).toEqual([fingerprintOf("sauna")]);
+  });
+
+  it.each([
+    ["en-US", ADD, ONE, "You’ve already added 2 of these photos."],
+    ["fi-FI", "Lisää kuva", "Olet jo lisännyt tämän kuvan.", "Olet jo lisännyt näistä kuvista 2."],
+    [
+      "sv-FI",
+      "Lägg till ett foto",
+      "Du har redan lagt till det här fotot.",
+      "Du har redan lagt till 2 av de här fotona.",
+    ],
+  ])("is counted for a %s reader, and the rest of the pick goes on", async (tag, add, one, two) => {
+    (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+    try {
+      await show([from("lake"), from("forest")]);
+      picks("sauna", "lake");
+      await press(add);
+      expect(screen.getByText(one)).toBeTruthy();
+      picks("lake", "forest", "dog");
+      await press(add);
+      expect(screen.getByText(two)).toBeTruthy();
+      expect(added()).toEqual([fingerprintOf("sauna"), fingerprintOf("dog")]);
+      expect(screen.getAllByRole("image")).toHaveLength(4);
+    } finally {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+    }
+  });
+
+  it("gives way to one that cannot be used: one thing is said at a time", async () => {
+    setLocalCheck(async (uri) => (uri.includes("bad") ? "refuse" : "allow"));
+    await show([from("lake")]);
+    picks("lake", "bad");
+    await press(ADD);
+    expect(screen.getByText("This photo cannot be used.")).toBeTruthy();
+    expect(screen.queryByText(/already/)).toBeNull();
+  });
+
+  it("is the same picture still after a crop (#959)", async () => {
+    const CUT = "file:///cache/react-native-image-crop-picker/cut.jpg";
+    installCropper();
+    files.set(CUT, "what was cut");
+    openCropper.mockResolvedValue({ path: CUT });
+    await show([from("lake")]);
+    await press("Crop photo 1");
+    expect(onReplace).toHaveBeenCalledTimes(1);
+    picks("lake");
+    await press(ADD);
+    expect(screen.getByText(ONE)).toBeTruthy();
+    expect(images()).toHaveLength(1);
+  });
+
+  it("is not shown to the check a second time while it stands refused, and can be once it is taken away (ADR-090)", async () => {
+    checks(true);
+    await show();
+    await waitFor(() => expect(screen.getByText(/is sent to us/)).toBeTruthy());
+    verdicts("no_person");
+    picks("lake");
+    await press(ADD);
+    const refused = () => screen.queryAllByTestId(/^photo-refused-\d+$/);
+    await waitFor(() => expect(refused()).toHaveLength(1));
+    picks("lake");
+    await press(ADD);
+    expect(screen.getByText(ONE)).toBeTruthy();
+    expect(FakeXhr.sent).toHaveLength(1);
+    await press("Remove refused photo 1");
+    picks("lake");
+    await press(ADD);
+    await waitFor(() => expect(FakeXhr.sent).toHaveLength(2));
+    expect(screen.queryByText(ONE)).toBeNull();
+  });
+});
+
 describe("PickedPhotos: the captions (#296)", () => {
-  /** What each photo's pencil says to a screen reader. For the eye it is the pencil, with a tick once there is a line. */
+  /** What each photo's plus says to a screen reader. For the eye it is the plus of an empty place, smaller, and a tick once there is a line. */
   const captions = () =>
     screen
       .getAllByRole("button", { name: /^Caption of photo \d+$/ })
@@ -445,7 +569,7 @@ describe("PickedPhotos: the captions (#296)", () => {
   const NONE = "No caption";
   const line = (name: string) => screen.getByRole("radio", { name });
 
-  it("has a pencil on each photo and on no empty place, and no words on the picture", async () => {
+  it("has its plus on each photo and on no empty place, and no words on the picture", async () => {
     await show([photo("a"), photo("b", "summer_day")]);
     expect(captions()).toEqual([NONE, "A summer day"]);
     expect(screen.queryByText("A summer day")).toBeNull();

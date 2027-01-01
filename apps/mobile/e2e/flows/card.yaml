@@ -107,5 +107,5 @@ name: The card reads down one scroll, its photos between her own words and the r
     timeout: 60000
 # Nothing soft, no level of education she has not put there, and nothing missing.
 - assertNotVisible: "(.*: )?(Master's or YAMK|Maisteri tai YAMK|Magister eller högre YH)"
-- assertNotVisible: "(.*: )?(Socially|Seurassa|I sällskap)"
+- assertNotVisible: "(.*: )?(A few times a month|Muutaman kerran kuussa|Några gånger i månaden)"
 - assertNotVisible: "Before your card can be shown|Ennen kuin korttisi voidaan näyttää|Innan ditt kort kan visas"

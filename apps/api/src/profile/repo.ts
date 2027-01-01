@@ -3,6 +3,7 @@ import {
   type Gender,
   HIDDEN_FIELD_KEYS,
   type HiddenField,
+  onOneLine,
   PROFILE_FIELD_KEYS,
   PROFILE_FIELDS,
   type ProfileDocument,
@@ -84,7 +85,8 @@ const profileFrom = (r: Row): ProfileRow => {
   return {
     accountId: r.account_id as string,
     displayName: r.display_name as string,
-    bio: (r.bio as string | null) ?? null,
+    // One written with line breaks before they were taken out is read without them.
+    bio: r.bio == null ? null : onOneLine(r.bio as string),
     fields: fields.fields,
     prompts: prompts.prompts,
     hiddenFields: hideable(r.hidden_fields as string[]),
@@ -105,12 +107,19 @@ export async function findProfile(db: Queryable, accountId: string): Promise<Pro
 /**
  * The fields a save keeps off the card, null where it names none. An app from
  * before the level of education had its box tells the person that it is never
- * on a card (#958): what such a one names gets the education beside it.
+ * on a card (#958): what such a one names gets the education beside it. So
+ * does a refusal to say, which an app from before #973 says is on none.
  */
-const hiddenBy = ({ hiddenFields, educationBox }: ProfileUpdate): HiddenField[] | null => {
-  if (!hiddenFields) return null;
-  const hidden = hideable(hiddenFields);
-  return educationBox || hidden.includes("education") ? hidden : [...hidden, "education"];
+const hiddenBy = (update: ProfileUpdate): HiddenField[] | null => {
+  if (!update.hiddenFields) return null;
+  const hidden = new Set(hideable(update.hiddenFields));
+  if (!update.educationBox) hidden.add("education");
+  if (!update.refusalBox) {
+    for (const field of ["hasKids", "smoking"] as const) {
+      if (update.fields[field] === "prefer_not_to_say") hidden.add(field);
+    }
+  }
+  return [...hidden];
 };
 
 /**

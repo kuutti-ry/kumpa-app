@@ -1,7 +1,6 @@
 import { formatDate } from "@kuutti/i18n";
 import {
   type Gender,
-  type InvitationReward,
   type OnboardingStatus,
   type OnboardingStep,
   PROMPTS_FOR_COMPLETENESS,
@@ -21,11 +20,12 @@ import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { OwnPhoto, PhotosScreen, setPhotoCaption, uploadPhoto } from "@/features/media";
 import {
+  asksDetail,
   CardLine,
   captionOf,
   carriesContact,
   FieldEditor,
-  GenderChips,
+  GenderEditor,
   type HomeAnswer,
   HomeEditor,
   NameEditor,
@@ -41,7 +41,6 @@ import {
   withHeight,
   writtenIn,
 } from "@/features/profile";
-import { fetchInvitations, InvitationStep } from "@/features/rewards";
 import { useT } from "@/lib/locale";
 import { isCurrentSession, sessionGeneration } from "@/lib/session";
 import { within } from "@/lib/within";
@@ -87,9 +86,7 @@ type Step =
   | Exclude<Asked, "terms" | "privacy" | "age_window">
   | "welcome"
   | "verified"
-  | "invitation"
   | "upload"
-  | "identityLabel"
   | "after"
   | "stuck"
   | "done";
@@ -112,13 +109,6 @@ const OF_THE_PROFILE: readonly Asked[] = [
  * send again while their files are still on the phone.
  */
 type Upload = { at: number; total: number; running: boolean; failed: HeldPhoto[] };
-
-/**
- * A friend's invitation code (#107): not asked yet, asked of the API and
- * offered, or done with for this walk (skipped, used, not for this person, or
- * a read that failed, which Settings makes up for).
- */
-type InvitationOffer = "unasked" | "offered" | "done";
 
 /** What the screen keeps between two status reads: what the API's status does not say. */
 type LocalAnswers = {
@@ -143,9 +133,6 @@ type LocalAnswers = {
   letIn: boolean;
   /** The photos from the phone are still going up, or some did not; null with none on their way. */
   upload: "running" | "failed" | null;
-  invitation: InvitationOffer;
-  /** A non-binary gender was just declared: the label is offered once, before the next step. */
-  labelPending: boolean;
   /**
    * The seeks step started from a stored answer, and only Continue ends it:
    * to the API the consent alone answers the step, which would go with a
@@ -164,9 +151,8 @@ type LocalAnswers = {
  * The next screen after the bank, from what the API says is missing (#863,
  * ADR-010 §23): the terms and the privacy notice first, when the acceptances
  * given before the bank did not land or a text has changed since (ADR-010 §15,
- * §26); on a first walk, that the identity is verified, once; a friend's invitation
- * code once, on a first walk, never required (#107); then the questions nobody
- * answered before the bank, in their order there, and the photos screen while
+ * §26); on a first walk, that the identity is verified, once; then the questions
+ * nobody answered before the bank, in their order there, and the photos screen while
  * two are not up; then, for a new account, what nobody has to answer (#958),
  * with the photos from the phone going up behind it, and the wait for those
  * where they are not up by its end. Photos that did not go up are said before
@@ -186,14 +172,10 @@ function nextStep(status: OnboardingStatus, local: LocalAnswers): Step {
     ),
   );
   if (local.first && !local.verified) return "verified";
-  // A walk resumed in another run of the app goes on where it was, and
-  // Settings takes the code (ADR-044).
-  if (local.first && local.invitation !== "done") return "invitation";
   if (local.upload === "failed" || (local.upload === "running" && local.after === null))
     return "upload";
   if (missing.has("name")) return "name";
   if (missing.has("gender")) return "gender";
-  if (local.labelPending) return "identityLabel";
   if (missing.has("height")) return "height";
   if (missing.has("home")) return "home";
   if (missing.has("education")) return "education";
@@ -211,8 +193,8 @@ function nextStep(status: OnboardingStatus, local: LocalAnswers): Step {
 /**
  * The first minutes after the bank login (#46, #146, #681, #863, ADR-010):
  * the questions were asked before it and saved as it ended (`save-held.ts`),
- * so a first walk reads that the identity is verified and may type a friend's
- * code, while its photos go up through the API (rule 4). A new account is then
+ * so a first walk reads that the identity is verified, while its photos go up
+ * through the API (rule 4). A new account is then
  * asked what nobody has to answer (`After`, #958); anybody else waits for the
  * photos. Somebody who signed in with no answers on the phone is asked here
  * what onboarding waits for, one question per screen, the question its heading
@@ -236,12 +218,9 @@ export function OnboardingScreen() {
   const tap = useHapticTap();
   const { state, busy, failed, failedCode, reload, step, dismiss } = useOnboarding();
   const profile = useProfile();
-  const [invitation, setInvitation] = useState<InvitationOffer>("unasked");
-  const [invitationReward, setInvitationReward] = useState<InvitationReward | null>(null);
   const [seeks, setSeeks] = useState<Gender[] | null>(null);
   const [seeksHeld, setSeeksHeld] = useState(false);
   const [photosHeld, setPhotosHeld] = useState(false);
-  const [labelPending, setLabelPending] = useState(false);
   const [home, setHome] = useState<HomeAnswer | null>(null);
   const [arrived, setArrived] = useState(false);
   // What the bank login brought from the phone (#863): that it brought answers
@@ -317,8 +296,6 @@ export function OnboardingScreen() {
           after: after ?? null,
           letIn: through === true,
           upload: upload === null ? null : upload.running ? "running" : "failed",
-          invitation,
-          labelPending,
           seeksHeld,
           photosHeld,
         })
@@ -404,23 +381,6 @@ export function OnboardingScreen() {
     if (photosMissing) void sendPhotos(photos);
     else forgetHeldPhotos();
   }, [termsIn, photosWait, photosMissing, sendPhotos]);
-  // Whether a code may still be typed, asked once the step is reached, which
-  // the API's answer needs the consents for (ADR-044 §6): offered if so, and
-  // otherwise, or when the read fails, the walk goes on without it.
-  useEffect(() => {
-    if (current !== "invitation" || invitation !== "unasked") return;
-    let live = true;
-    fetchInvitations()
-      .then((answer) => {
-        if (!live) return;
-        setInvitationReward(answer.reward);
-        setInvitation(answer.redeemable ? "offered" : "done");
-      })
-      .catch(() => live && setInvitation("done"));
-    return () => {
-      live = false;
-    };
-  }, [current, invitation]);
   // A walk that asked a question ends on a celebration, and home waits for its
   // button. Somebody sent here with nothing missing saw no step, and somebody
   // who only agreed to a new text made no profile now: they go home at once.
@@ -450,7 +410,10 @@ export function OnboardingScreen() {
   // walk: the draft takes it once, as the step opens.
   const heightAsked = current === "height" && profile.status === "ready";
   useEffect(() => {
-    if (heightAsked) profile.update({ fields: withHeight(profile.draft.fields) });
+    if (heightAsked) {
+      const own = state.status === "ready" ? state.onboarding.gender : null;
+      profile.update({ fields: withHeight(profile.draft.fields, own) });
+    }
   }, [heightAsked]);
   // A stored answer is where the step starts: only an outdated consent leaves
   // one here (a withdrawal takes it), and a new wording asks everybody at once.
@@ -505,7 +468,6 @@ export function OnboardingScreen() {
     // What was typed goes too: with it every later save of the profile could be refused.
     profile.update(profile.saved);
     dismiss();
-    setLabelPending(false);
     setSeeksHeld(false);
     setPhotosHeld(false);
     setPassed((before) => new Set([...before, ...steps]));
@@ -523,14 +485,12 @@ export function OnboardingScreen() {
       />
     );
   }
-  const ofTheProfile =
-    current === "identityLabel" || OF_THE_PROFILE.some((asked) => asked === current);
+  const ofTheProfile = OF_THE_PROFILE.some((asked) => asked === current);
   if (
     state.status === "loading" ||
-    (ofTheProfile && profile.status === "loading") ||
-    deciding ||
-    // The invitation's own heading comes only with the answer that offers it.
-    (current === "invitation" && !(invitation === "offered" && invitationReward))
+    // The gender's words in more detail are the profile's too, and it is asked without them where that cannot be read.
+    ((ofTheProfile || current === "gender") && profile.status === "loading") ||
+    deciding
   ) {
     return <LoadingScreen />;
   }
@@ -635,9 +595,8 @@ export function OnboardingScreen() {
 
   /** A step of the profile's own answers, drawn as the walk draws it: it waits for those it needs, the rest may be left. */
   const fieldsStep = (
-    asked: "identityLabel" | "height" | "education" | "languages" | "kids" | "smoking" | "intent",
+    asked: "height" | "education" | "languages" | "kids" | "smoking" | "intent",
     title: string,
-    own: { skip?: Way; go?: () => void } = {},
   ) => {
     const fields = STEP_FIELDS[asked] ?? [];
     const [only] = fields;
@@ -651,7 +610,6 @@ export function OnboardingScreen() {
         title={title}
         // Of several questions each says its own.
         explain={alone && captionOf(t, alone)}
-        skip={own.skip}
         note={
           alone ? (
             <CardLine field={alone} draft={draft} update={update} />
@@ -662,7 +620,7 @@ export function OnboardingScreen() {
         foot={
           <StepFoot
             onward={onward(
-              own.go ?? (() => void saveProfileStep()),
+              () => void saveProfileStep(),
               !profile.saving &&
                 given === needed.length &&
                 !carriesContact(...writtenIn(draft.fields)),
@@ -760,11 +718,6 @@ export function OnboardingScreen() {
         </StepFrame>
       );
 
-    case "invitation":
-      return invitationReward ? (
-        <InvitationStep reward={invitationReward} onDone={() => setInvitation("done")} />
-      ) : null;
-
     case "upload":
       if (!upload) return null;
       return upload.running ? (
@@ -839,40 +792,40 @@ export function OnboardingScreen() {
           {...common}
           title={t("onboarding.gender.title")}
           explain={captionOf(t, "gender")}
-          note={<CardNote kind="always" />}
+          note={!asksDetail(gender) && <CardNote kind="always" />}
           foot={
             <StepFoot
-              onward={onward(() => {
-                if (!gender) return;
-                // The label is offered after a non-binary gender only, by design (ADR-019 §1).
-                setLabelPending(gender === "non_binary");
-                void step(() => saveGender(gender));
-              }, gender !== null)}
+              onward={onward(
+                () => {
+                  if (!gender) return;
+                  const { identityLabel, ...rest } = draft.fields;
+                  // The words picked for another gender go with it.
+                  if (!asksDetail(gender)) update({ fields: rest });
+                  void step(async () => {
+                    await saveGender(gender);
+                    // Behind the gender, which the API holds them to. Refused, the
+                    // step stands: with nothing else missing it is the last one,
+                    // and they would be lost with the screen, unsaid.
+                    if (asksDetail(gender) && identityLabel && (await profile.save()) !== null) {
+                      throw new Error("The words for the gender did not save");
+                    }
+                  });
+                },
+                gender !== null && !profile.saving,
+              )}
               others={without()}
             />
           }
         >
-          <GenderChips chosen={gender} onChoose={setGender} />
+          <GenderEditor
+            chosen={gender}
+            onChoose={setGender}
+            words={profile.status === "ready" ? { draft, update } : null}
+          >
+            {asksDetail(gender) && <CardNote kind="always" />}
+          </GenderEditor>
         </StepFrame>
       );
-
-    case "identityLabel":
-      return fieldsStep("identityLabel", t("onboarding.identityLabel.title"), {
-        skip: {
-          label: t("onboarding.identityLabel.skip"),
-          disabled: busy,
-          onPress: () => {
-            tap();
-            const { identityLabel: _label, ...rest } = draft.fields;
-            update({ fields: rest });
-            setLabelPending(false);
-          },
-        },
-        go: () => {
-          setLabelPending(false);
-          void saveProfileStep();
-        },
-      });
 
     case "height":
       return fieldsStep("height", t("onboarding.height.title"));

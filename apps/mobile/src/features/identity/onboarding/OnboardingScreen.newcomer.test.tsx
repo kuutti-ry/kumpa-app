@@ -73,7 +73,6 @@ function serve() {
     prompts: PROMPTS as unknown[],
     photos: 2,
     terms: TERMS,
-    redeemable: false,
     ageWindow: { min: 18, max: 99 },
     /** Lines the API answers with an error. */
     down: new Set<string>(),
@@ -114,15 +113,6 @@ function serve() {
         photos: Array.from({ length: server.photos }, (_, at) => aPhoto(at)),
         maxPhotos: 6,
         tips: [],
-      });
-    if (line === "GET /invitations")
-      return json({
-        canInvite: false,
-        redeemable: server.redeemable,
-        reward: { inviterFish: 1, friendFish: 1 },
-        open: [],
-        counted: 0,
-        earned: { fish: 0 },
       });
     if (line === "PUT /preferences") {
       if (body.ageWindow) server.ageWindow = body.ageWindow;
@@ -174,8 +164,10 @@ const page = (title: string) => screen.findByRole("heading", { name: title });
 const shown = (title: string) => screen.queryByRole("heading", { name: title }) !== null;
 const disabled = () =>
   screen.getByRole("button", { name: "Continue" }).props.accessibilityState?.disabled;
+/** Through what is left unanswered; the ages open with a range, which is an answer (the maintainer, 01/01/2027). */
 const skipAll = async (from: (typeof AFTER_STEPS)[number] = "ages") => {
-  for (const _ of AFTER_STEPS.slice(AFTER_STEPS.indexOf(from))) await press("Skip");
+  for (const step of AFTER_STEPS.slice(AFTER_STEPS.indexOf(from)))
+    await press(step === "ages" ? "Continue" : "Skip");
 };
 
 const RealXhr = globalThis.XMLHttpRequest;
@@ -205,14 +197,11 @@ afterAll(() => {
 });
 
 describe("a new account after the bank (#958)", () => {
-  it("reads that the identity is verified, may type a friend's code, is asked the extra questions, and ends on Profile ready", async () => {
+  it("reads that the identity is verified, is asked the extra questions, and ends on Profile ready", async () => {
     const { server, sent } = serve();
-    server.redeemable = true;
     await openNew();
     await page("Identity verified");
     await press("Continue");
-    await page("Did a friend invite you?");
-    await press("Skip");
     await page("What age range?");
     expect(screen.getByText("Extra questions 1 of 12")).toBeTruthy();
     await press("Continue");
@@ -233,13 +222,19 @@ describe("a new account after the bank (#958)", () => {
     const first = await openNew();
     await page("Identity verified");
     await press("Continue");
-    for (const [place] of AFTER_STEPS.entries()) {
+    // The ages open with a range and have no Skip: theirs is saved, and nothing of the others.
+    await page("What age range?");
+    expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
+    await press("Continue");
+    for (const place of AFTER_STEPS.keys()) {
+      if (place === 0) continue;
       expect(screen.getByText(`Extra questions ${place + 1} of 12`)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
       await press("Skip");
     }
     await page("Profile ready!");
-    expect(sent).toEqual([]);
-    expect(server.ageWindow).toEqual({ min: 18, max: 99 });
+    expect(sent.map(({ line }) => line)).toEqual(["PUT /preferences"]);
+    expect(server.fields).toEqual(WALKED);
     await press("Continue");
     expect(router.replace).toHaveBeenCalledWith("/");
 
@@ -253,10 +248,9 @@ describe("a new account after the bank (#958)", () => {
 
   it("The questions after the bank go on where they stopped", async () => {
     const { server } = serve();
-    server.redeemable = true;
     const first = await openNew("drinking");
     await page("Drinking and drugs");
-    await answer("Rarely");
+    await answer("Once a month or less");
     await press("Continue");
     await page("Parties you could vote for");
     await act(async () => first.unmount());
@@ -264,8 +258,8 @@ describe("a new account after the bank (#958)", () => {
     // Opened again: the same screen, with nothing said twice and what was answered before it saved.
     const again = await open();
     await page("Parties you could vote for");
-    expect(screen.getByText("Extra questions 8 of 12")).toBeTruthy();
-    expect(server.fields).toMatchObject({ drinking: "rarely" });
+    expect(screen.getByText("Extra questions 7 of 12")).toBeTruthy();
+    expect(server.fields).toMatchObject({ drinking: "monthly_or_less" });
     await skipAll("politics");
     await page("Profile ready!");
 
@@ -363,7 +357,8 @@ describe("what a new account's walk lacked (#958)", () => {
     noProblems();
     expect(disabled()).toBe(true);
     await answer("Prefer not to say");
-    expect(screen.getByText(/In other people’s filters it counts as having kids\.$/)).toBeTruthy();
+    // An answer like any other, with no line of its own under it (the maintainer, 01/01/2027).
+    expect(screen.queryByText(/filters/)).toBeNull();
     expect(screen.getByText("1 of 2 answered")).toBeTruthy();
     expect(disabled()).toBe(true);
     await answer("Want kids");
@@ -543,7 +538,7 @@ describe("the photos of a new account", () => {
     await page("What age range?");
     await act(async () => waiting[0]?.());
     await settle();
-    await press("Skip");
+    await press("Continue");
     await page("Relationship structure");
     await skipAll("monogamy");
     // The second is still on its way at the end, and is waited for there.

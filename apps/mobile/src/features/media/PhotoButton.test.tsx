@@ -1,6 +1,6 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
-import { noProblems } from "@/test/a11y";
+import { type HostNode, noProblems, rootsOf, visit } from "@/test/a11y";
 import { renderWithTheme } from "@/test/render";
 import { TOUCH_TARGET } from "@/theme/a11y";
 import { PhotoButton } from "./PhotoButton";
@@ -13,7 +13,21 @@ const drawn = () => {
   const [circle] = corner().children;
   return String((circle as { props: { className?: unknown } }).props.className).split(" ");
 };
-const KINDS = ["remove", "crop", "caption"] as const;
+/** The icon as it is drawn, a stroke at a time: the eye has one more when it is crossed out. */
+const strokes = () => {
+  const found: string[] = [];
+  for (const root of rootsOf(screen.toJSON() as HostNode)) {
+    visit(root, ({ type, props }) => {
+      if (/^RNSVG(Path|Circle|Line|Rect)$/.test(type)) found.push(String(props.d ?? type));
+    });
+  }
+  return found;
+};
+const KINDS = ["remove", "crop", "caption", "hide", "show"] as const;
+const draw = (kind: (typeof KINDS)[number], props: { done?: boolean; value?: string } = {}) =>
+  renderWithTheme(
+    <PhotoButton kind={kind} label="Photo 2" disabled={false} onPress={jest.fn()} {...props} />,
+  );
 
 it.each(KINDS)(
   "%s is a button of the full size by its name, whatever is drawn in it",
@@ -27,7 +41,14 @@ it.each(KINDS)(
     expect([minWidth, minHeight]).toEqual([TOUCH_TARGET, TOUCH_TARGET]);
     expect(corner().props.accessibilityState).toMatchObject({ disabled: false });
     expect(corner().props.accessibilityValue?.text).toBeUndefined();
-    expect(drawn()).toEqual(expect.arrayContaining(["bg-card", "border-solid", "border-stroke"]));
+    // A caption to add has the plus and the fill of an empty place (the maintainer, 01/01/2027).
+    expect(drawn()).toEqual(
+      expect.arrayContaining([
+        kind === "caption" ? "bg-primary" : "bg-card",
+        "border-solid",
+        "border-stroke",
+      ]),
+    );
     // No words on the picture (the maintainer, 31/12/2026).
     expect(screen.queryAllByText(/./)).toEqual([]);
     fireEvent.press(corner());
@@ -35,43 +56,54 @@ it.each(KINDS)(
   },
 );
 
-it("puts each kind in a corner of its own", async () => {
-  const corners = new Set<string>();
+it("puts each kind in a corner of its own, the two eyes in one", async () => {
+  const corners = new Map<string, string>();
   for (const kind of KINDS) {
-    const view = await renderWithTheme(
-      <PhotoButton kind={kind} label="Photo 2" disabled={false} onPress={jest.fn()} />,
-    );
+    const view = await draw(kind);
     const names = String(corner().props.className).split(" ");
-    corners.add(names.filter((name) => /^(top|bottom|left|right)-0$/.test(name)).join(" "));
+    corners.set(kind, names.filter((name) => /^(top|bottom|left|right)-0$/.test(name)).join(" "));
     await view.unmount();
   }
-  expect(corners.size).toBe(KINDS.length);
+  // One photo never has both: one stands where the other did.
+  expect(corners.get("show")).toBe(corners.get("hide"));
+  expect(new Set(corners.values()).size).toBe(KINDS.length - 1);
 });
 
-it("says what stands there, and draws it with a tick, never by the fill alone", async () => {
-  await renderWithTheme(
-    <PhotoButton
-      kind="caption"
-      label="Photo 2"
-      value="At work"
-      done
-      disabled={false}
-      onPress={jest.fn()}
-    />,
-  );
+it("has an open eye while others see the photo and a crossed one while they don't (the maintainer, 01/01/2027)", async () => {
+  await draw("hide");
+  const open = strokes();
+  // The pupil, which the crossed one has lost to the stroke over it.
+  expect(open).toContain("RNSVGCircle");
+  await draw("show", { value: "Hidden" });
+  expect(corner().props.accessibilityValue).toEqual({ text: "Hidden" });
+  expect(strokes()).not.toContain("RNSVGCircle");
+  expect(strokes().length).toBeGreaterThan(open.length);
+  noProblems();
+});
+
+it("says what stands there, and draws it with a tick in the plus's place, never by the fill alone", async () => {
+  await draw("caption");
+  const plus = strokes();
+  await draw("caption", { done: true, value: "At work" });
   noProblems();
   expect(corner().props.accessibilityValue).toEqual({ text: "At work" });
   expect(drawn()).toEqual(expect.arrayContaining(["bg-chosen"]));
-  const [circle] = corner().children;
-  expect((circle as { children: unknown[] }).children).toHaveLength(2);
+  expect(plus).toHaveLength(2);
+  expect(strokes()).toHaveLength(1);
+  expect(plus).not.toContain(strokes()[0]);
 });
 
-it.each([false, true])(
-  "takes no press while the photo is on its way, and is drawn so: dashed, never faded (done: %s)",
-  async (done) => {
+it.each([
+  ["caption", false],
+  ["caption", true],
+  ["hide", false],
+  ["show", false],
+] as const)(
+  "takes no press while the photo is on its way, and is drawn so: dashed, never faded (%s, done: %s)",
+  async (kind, done) => {
     const onPress = jest.fn();
     await renderWithTheme(
-      <PhotoButton kind="caption" label="Photo 2" done={done} disabled onPress={onPress} />,
+      <PhotoButton kind={kind} label="Photo 2" done={done} disabled onPress={onPress} />,
     );
     noProblems();
     expect(corner().props.accessibilityState).toMatchObject({ disabled: true });

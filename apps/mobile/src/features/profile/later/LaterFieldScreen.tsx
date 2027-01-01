@@ -1,11 +1,13 @@
 import { LATER_COMPANIONS, LATER_FIELD_ORDER, type ProfileFieldKey } from "@kuutti/schema";
 import { useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
+import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { KeyboardScrollView } from "@/components/KeyboardScrollView";
 import { LoadFailedScreen, LoadingScreen } from "@/components/LoadFailed";
 import { sayAloud } from "@/components/Notice";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { StepDots } from "@/components/step-frame";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
@@ -138,7 +140,6 @@ export function LaterFieldScreen({ field, once = false }: { field: string; once?
     return <LoadFailedScreen error={profile.error} onRetry={() => void profile.reload()} />;
   }
   const { draft, saved, update } = profile;
-  const progress = laterProgress(draft.fields);
   // Onward to the next field without an answer; answered ones are the profile screen's to change.
   const moveOn = () => {
     if (once) {
@@ -166,9 +167,20 @@ export function LaterFieldScreen({ field, once = false }: { field: string; once?
           {...scrollProps}
           contentContainerClassName="gap-[14px] px-[20px] pb-[24px] pt-[14px]"
         >
-          <Text variant="muted" accessibilityLiveRegion="polite">
-            {t("profile.later.progress", progress)}
-          </Text>
+          {/* Onboarding's dots in place of the count (the maintainer, 01/01/2027):
+              filled where a question is answered, so one passed over stays open
+              in sight. A screen reader hears the count. */}
+          <View
+            accessible
+            accessibilityLabel={t("profile.later.progress", laterProgress(draft.fields))}
+            accessibilityLiveRegion="polite"
+            className="items-center"
+          >
+            <StepDots
+              current={index}
+              done={LATER_FIELD_ORDER.map((each) => !screenOpen(draft.fields, each))}
+            />
+          </View>
           {laterFieldsShown(saved.fields, key, once).map((shown) => (
             <FieldEditor key={shown} field={shown} draft={draft} update={update} />
           ))}

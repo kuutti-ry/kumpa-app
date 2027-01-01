@@ -1,6 +1,7 @@
 import { Platform } from "react-native";
 import { ApiError } from "@/lib/api";
 import { clearSession, currentSession, saveSession } from "@/lib/session";
+import { fingerprintOf } from "@/test/fingerprints";
 import { FakeXhr, partsOf } from "@/test/xhr";
 import {
   appealPhoto,
@@ -14,6 +15,7 @@ import {
   uploadPicture,
   uploadRefusal,
 } from "./client";
+import { sourcesOf } from "./sources";
 
 const token = (seed: string) => (seed + "x".repeat(43)).slice(0, 43);
 const session = {
@@ -81,6 +83,38 @@ describe("uploading a photo", () => {
       },
     ];
     await expect(uploadPhoto(picked)).rejects.toMatchObject({ status: 409, code: "photo_limit" });
+  });
+
+  it("remembers on the phone which picture the photo came from, and sends nothing of that (the maintainer, 01/01/2027)", async () => {
+    await saveSession(session);
+    const source = fingerprintOf("the lake");
+    FakeXhr.answers = [
+      {
+        status: 409,
+        body: JSON.stringify({ error: { code: "photo_limit", message: "x", requestId: "r" } }),
+      },
+      { status: 201, body: JSON.stringify(stored) },
+    ];
+    await expect(uploadPhoto({ ...picked, source })).rejects.toMatchObject({ status: 409 });
+    expect(await sourcesOf([stored.id])).toEqual([]);
+    await uploadPhoto({ ...picked, source });
+    expect(await sourcesOf([stored.id])).toEqual([source]);
+    for (const sent of FakeXhr.sent) {
+      expect(JSON.stringify([sent.url, sent.headers, partsOf(sent)])).not.toContain(source);
+    }
+  });
+
+  it("remembers nothing of a photo that is up only after the phone signed out", async () => {
+    await saveSession(session);
+    const source = fingerprintOf("the lake");
+    FakeXhr.answers = [{ status: 201, body: JSON.stringify(stored), progress: [50] }];
+    let out: Promise<void> | undefined;
+    // Signed out with the photo half way: what the phone knew of it goes with the session.
+    await uploadPhoto({ ...picked, source }, () => {
+      out = clearSession();
+    }).catch(() => undefined);
+    await out;
+    expect(await sourcesOf([stored.id])).toEqual([]);
   });
 
   it("refuses to upload without a session and sends nothing", async () => {
