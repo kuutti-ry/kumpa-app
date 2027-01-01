@@ -94,7 +94,8 @@ function OnThePhone() {
     // An announcement is read in the home screen's notices (#573, ADR-068 §4);
     // a message or a match in the conversations.
     if (data.data.kind === "announcement") router.dismissTo("/");
-    else router.push("/chats");
+    // Never a second list over the one on screen, which back would then show again.
+    else router.navigate("/chats");
   }, [response, status, holding, router]);
 
   return null;

@@ -291,7 +291,7 @@ profile.field.smoking:
 
 profile.field.nicotine:
   en: "Other nicotine"
-  description: "Label of the nicotine field (#239, #958): nicotine that is not smoked, a vape, snus and nicotine pouches; asked right after smoking and shown after it on the card. Its deal-breaker has a name of its own, profile.filterField.nicotine."
+  description: "Label of the nicotine field (#239, #958): nicotine that is not smoked, a vape, snus and nicotine pouches; asked right after smoking and shown after it on the card. No deal-breaker takes it."
   fi: "Muu nikotiini"
   sv: "Annat nikotin"
 
@@ -775,23 +775,11 @@ profile.dealBreakers.includeUntold:
   fi: "Näytä myös ne, jotka eivät ole vastanneet tai eivät halua kertoa"
   sv: "Visa även de som inte har svarat eller inte vill säga"
 
-profile.filterField.nicotine:
-  en: "Vaping"
-  description: "Name of the deal-breaker on other nicotine (#958): its row on What you seek and the title of its screen. It asks about vaping alone, never snus or pouches, so it has a name of its own."
-  fi: "Sähkötupakointi"
-  sv: "E-cigaretter"
-
 profile.filterField.politics:
   en: "Parties"
   description: "Name of the deal-breaker on the parties one could vote for (#958): its row on What you seek and the title of its screen. The question's own name is in the second person, profile.field.politics."
   fi: "Puolueet"
   sv: "Partier"
-
-profile.filterOption.nicotine.not_vaping:
-  en: "Doesn't vape"
-  description: "The one answer of the deal-breaker on vaping (#958), about somebody else: whoever picked vaping is left out, whatever else they use. Stored as not_vaping."
-  fi: "Ei käytä sähkötupakkaa"
-  sv: "Använder inte e-cigaretter"
 
 profile.dealBreakers.paused:
   en: "Paused until you answer it yourself."
@@ -804,6 +792,30 @@ profile.dealBreakers.limit:
   description: "Said when the person presses an answer that would set one more deal-breaker than allowed (#149)."
   fi: "Rajoja voi olla enintään {max, number}."
   sv: "Du har nått gränsen på {max, number}."
+
+profile.dealBreakers.none:
+  en: "None yet"
+  description: "What you seek, under Deal-breakers, in place of the list while the person has none."
+  fi: "Ei vielä yhtään"
+  sv: "Inga än"
+
+profile.dealBreakers.add:
+  en: "You can add"
+  description: "What you seek, the heading over the questions that could be a deal-breaker and are not one; the ones in use stand above, under Deal-breakers."
+  fi: "Voit lisätä"
+  sv: "Du kan lägga till"
+
+profile.dealBreakers.on:
+  en: "This is a deal-breaker"
+  description: "A deal-breaker's own screen, the tag at its top once some answers are chosen: nobody with another answer comes up."
+  fi: "Tämä on ehdoton raja"
+  sv: "Det här är en absolut gräns"
+
+profile.dealBreakers.off:
+  en: "Not a deal-breaker"
+  description: "A deal-breaker's own screen, the tag at its top while Everyone is chosen: the answer leaves nobody out."
+  fi: "Ei ehdoton raja"
+  sv: "Inte en absolut gräns"
 
 profile.dealBreakers.shareFirst:
   en: "Share yours first"
@@ -1020,12 +1032,6 @@ profile.later.progress:
   description: "How many questions are answered: a line over a step's button, and what a screen reader says of the dots of the later screens (#148; the maintainer, 01/01/2027)."
   fi: "{answered, number} / {total, number} vastattu"
   sv: "{answered, number} av {total, number} besvarade"
-
-profile.later.skip:
-  en: "Ask me later"
-  description: "Button that moves to the next later screen without saving (#148)."
-  fi: "Kysy myöhemmin"
-  sv: "Fråga mig senare"
 
 profile.later.open:
   en: "Fill in the rest when you have a moment"
@@ -3734,13 +3740,13 @@ profile.card.moreHobbies.label:
 
 profile.card.part.picked:
   en: "In your like"
-  description: "Under a photo, a prompt, the bio or a shared chip of a card in the queue that the reader tapped (#463), beside a check mark and inside an outline: the like or flower they send names this part. A short label."
+  description: "Under a photo, a prompt, the bio or a shared chip of a card in the queue that the reader tapped (#463), beside a check mark and inside an outline: the like or star they send names this part. A short label."
   fi: "Tykkäyksessäsi"
   sv: "I din gillning"
 
 profile.card.part.hint:
   en: "Highlights this part of the card when you send a like"
-  description: "What a screen reader hears after a part of a card in the queue that can be picked (#463): tapping it makes the like or flower name it, tapping again clears it."
+  description: "What a screen reader hears after a part of a card in the queue that can be picked (#463): tapping it makes the like or star name it, tapping again clears it."
   fi: "Valitse, jos haluat tykätä juuri tästä"
   sv: "Ta med det här i din gillning"
 
@@ -4138,10 +4144,10 @@ errors.relaxations_changed:
   sv: "Dina undantag för i dag har ändrats. Kontrollera dem och välj på nytt."
 
 errors.fish_budget_exceeded:
-  en: "You cannot send a flower just now."
-  description: "Today's queue (429 with Retry-After, #378, ADR-039): the person has sent matching_config fish_budget flowers within the period of fish_window_days counted from a Monday, the calendar week (#475), and no earned flower waits; Retry-After says when the next can go. The queue screen says it when another phone sent the week's flowers meanwhile, and takes the flower button away; it never names the day of the next, which is Monday. Nothing was saved. Never a number or a period: both are tunables."
-  fi: "Et voi lähettää kukkaa juuri nyt."
-  sv: "Du kan inte skicka en blomma just nu."
+  en: "You cannot send a star just now."
+  description: "Today's queue (429 with Retry-After, #378, ADR-039): the person has sent matching_config fish_budget stars within the period of fish_window_days counted from a Monday, the calendar week (#475), and no earned star waits; Retry-After says when the next can go. The queue screen says it when another phone sent the week's stars meanwhile, and takes the star's button away; it never names the day of the next, which is Monday. Nothing was saved. Never a number or a period: both are tunables."
+  fi: "Et voi lähettää tähdenlentoa juuri nyt."
+  sv: "Du kan inte skicka ett stjärnfall just nu."
 
 errors.like_budget_exceeded:
   en: "You’ve used all your likes for today. You can still pass. You’ll get more likes after midnight."
@@ -8713,10 +8719,10 @@ account.export.queue.relaxation.aside:
   sv: "Filtret gällde inte den dagen"
 
 account.export.queue.reason.fish:
-  en: "Had sent you a flower"
-  description: "Inside the downloaded data file (#378), why a card was in the person's queue: the card's person had sent them a flower, as the card's label said."
-  fi: "Oli lähettänyt sinulle kukan"
-  sv: "Hade skickat en blomma till dig"
+  en: "Had sent you a star"
+  description: "Inside the downloaded data file (#378), why a card was in the person's queue: the card's person had sent them a star, as the card's label said."
+  fi: "Oli lähettänyt sinulle tähdenlennon"
+  sv: "Hade skickat ett stjärnfall till dig"
 
 account.export.queue.decision.like:
   en: "Liked"
@@ -8725,10 +8731,10 @@ account.export.queue.decision.like:
   sv: "Gillade"
 
 account.export.queue.decision.fish:
-  en: "Sent a flower"
-  description: "Inside the downloaded data file (#378), the person's decision on a card of their queue: a flower, a like that says a little more, of which a person may send matching_config fish_budget in each calendar week, Monday to Sunday (fish_window_days counted from a Monday, #475)."
-  fi: "Lähetit kukan"
-  sv: "Skickade en blomma"
+  en: "Sent a star"
+  description: "Inside the downloaded data file (#378), the person's decision on a card of their queue: a star, a like that says a little more, of which a person may send matching_config fish_budget in each calendar week, Monday to Sunday (fish_window_days counted from a Monday, #475)."
+  fi: "Lähetit tähdenlennon"
+  sv: "Skickade ett stjärnfall"
 
 account.export.queue.decision.pass:
   en: "Passed"
@@ -9349,10 +9355,10 @@ queue.reason.seen_before:
   sv: "Visad tidigare"
 
 queue.reason.fish:
-  en: "Sent you a flower"
-  description: "Why a card is in the queue (TD-12, #378, ADR-039): this person sent the reader a flower, a like that goes first; liking back makes a match. The word flower (kukka) is the maintainer's of 18/11/2026 (#681), which settles ADR-039 Open 1; its icon is a dandelion's seed head. A short label."
-  fi: "Lähetti sinulle kukan"
-  sv: "Skickade en blomma till dig"
+  en: "Sent you a star"
+  description: "Why a card is in the queue (TD-12, #378, ADR-039): this person sent the reader a star, a like that goes first; liking back makes a match. The word star, a shooting star (tähdenlento, stjärnfall), is the maintainer's of 01/01/2027, in place of the flower of 18/11/2026 (#681) and the fish before it; its icon is a star with a tail. A short label."
+  fi: "Lähetti sinulle tähdenlennon"
+  sv: "Skickade ett stjärnfall till dig"
 
 queue.reason.relaxedField:
   en: "Relaxed for today: {field}"
@@ -9415,10 +9421,10 @@ queue.short.nobody:
   sv: "Det blev ändå inga nya profiler att visa i dag."
 
 queue.fish:
-  en: "Send a flower"
-  description: "Decision button on a queue card, in the smaller row above like and pass, a filled rounded square with a dandelion (#378, ADR-039, #681): a like with a mark, first in the other person's queue; matching_config fish_budget of them in a calendar week, Monday to Sunday (fish_window_days from a Monday). Not offered on a card that liked the reader or sent a flower, nor with no likes left except on a card already liked (#503), nor once no flower can go (the week's is sent and no earned one waits), except on the card that holds it (#475). Never a number or a period on the button: both are tunables. The word flower (kukka) is the maintainer's of 18/11/2026 (#681), which settles ADR-039 Open 1; its icon is a dandelion's seed head."
-  fi: "Lähetä kukka"
-  sv: "Skicka en blomma"
+  en: "Shoot a star"
+  description: "What a screen reader says for the button over the corner of the first photo on a queue card, a star with its tail and no words, apart from the three decisions at the foot (the maintainer, 01/01/2027) (#378, ADR-039): a like with a mark, first in the other person's queue; matching_config fish_budget of them in a calendar week, Monday to Sunday (fish_window_days from a Monday). Not offered on a card that liked the reader or sent a star, nor with no likes left except on a card already liked (#503), nor once no star can go (the week's is sent and no earned one waits), except on the card that holds it (#475). Never a number or a period on the button: both are tunables. The word star, a shooting star (tähdenlento, stjärnfall), is the maintainer's of 01/01/2027, in place of the flower of 18/11/2026 (#681) and the fish before it; the English is a play on a shooting star."
+  fi: "Lähetä tähdenlento"
+  sv: "Skicka ett stjärnfall"
   max_length: 24
 
 queue.like:
@@ -9465,37 +9471,37 @@ queue.undo.label:
 
 queue.likedYour.photo:
   en: "Liked your photo"
-  description: "On a liked-you or flower card of the queue (#463), under the reason label: the part of the reader's own card this person's like named, one of the reader's photos, shown small beside the line. Never says when."
+  description: "On a liked-you or star card of the queue (#463), under the reason label: the part of the reader's own card this person's like named, one of the reader's photos, shown small beside the line. Never says when."
   fi: "Tykkäsi kuvastasi"
   sv: "Gillade din bild"
 
 queue.likedYour.voice:
   en: "Liked your voice answer"
-  description: "On a liked-you or flower card of the queue (ADR-086): this person's like named the reader's voice answer."
+  description: "On a liked-you or star card of the queue (ADR-086): this person's like named the reader's voice answer."
   fi: "Tykkäsi äänivastauksestasi"
   sv: "Gillade ditt röstsvar"
 
 queue.likedYour.prompt:
   en: "Liked your answer to: {prompt}"
-  description: "On a liked-you or flower card of the queue (#463): this person's like named the reader's answer to a prompt. {prompt} is the prompt's question in the reader's language."
+  description: "On a liked-you or star card of the queue (#463): this person's like named the reader's answer to a prompt. {prompt} is the prompt's question in the reader's language."
   fi: "Tykkäsi vastauksestasi kysymykseen: {prompt}"
   sv: "Gillade ditt svar på: {prompt}"
 
 queue.likedYour.bio:
   en: "Liked your bio"
-  description: "On a liked-you or flower card of the queue (#463): this person's like named the reader's bio."
+  description: "On a liked-you or star card of the queue (#463): this person's like named the reader's bio."
   fi: "Tykkäsi esittelystäsi"
   sv: "Gillade din presentation"
 
 queue.likedYour.shared:
   en: "Liked what you share: {option}"
-  description: "On a liked-you or flower card of the queue (#463): this person's like named an answer both gave, such as a hobby or a language. {option} is the answer in words."
+  description: "On a liked-you or star card of the queue (#463): this person's like named an answer both gave, such as a hobby or a language. {option} is the answer in words."
   fi: "Tykkäsi teille yhteisestä asiasta: {option}"
   sv: "Gillade det ni har gemensamt: {option}"
 
 queue.anchor.photo:
   en: "Liking their photo"
-  description: "Floating above Like and the flower while the reader has picked one of the card's photos (#463): the like or flower they send names that photo. Tap the photo again, or Clear, to name nothing."
+  description: "Floating above Like and the flower while the reader has picked one of the card's photos (#463): the like or star they send names that photo. Tap the photo again, or Clear, to name nothing."
   fi: "Tykkäät kuvasta"
   sv: "Du gillar bilden"
 
@@ -9554,10 +9560,28 @@ queue.revisit.skip:
   sv: "Du sparade den här personen till senare. Du kan ändra det fram till midnatt."
 
 queue.revisit.fish:
-  en: "You sent this person a flower. You can change that until midnight."
-  description: "Above a card the reader brought back with Undo, when its decision is a flower (ADR-034 §5, ADR-039): changed the same day, the flower is given back."
-  fi: "Lähetit tälle henkilölle kukan. Voit muuttaa valintaasi keskiyöhön asti."
-  sv: "Du skickade en blomma till den här personen. Du kan ändra det fram till midnatt."
+  en: "You sent this person a star. You can take it back until midnight."
+  description: "Above a card the reader brought back with Undo, when its decision is a star (ADR-034 §5, ADR-039): the star stands, and only two buttons are under the card, queue.star.takeBack and queue.star.keep (the maintainer, 01/01/2027)."
+  fi: "Lähetit tälle henkilölle tähdenlennon. Voit perua sen keskiyöhön asti."
+  sv: "Du skickade ett stjärnfall till den här personen. Du kan ta tillbaka det fram till midnatt."
+
+queue.revisit.fishBack:
+  en: "Choose Pass, Later or Like to get your star back."
+  description: "In place of queue.revisit.fish once the reader pressed queue.star.takeBack: the star stays sent until one of the three is chosen, and then it can be sent again. The names of the buttons are queue.pass, queue.skip and queue.like."
+  fi: "Valitse Ohita, Myöhemmin tai Tykkää, niin saat tähdenlennon takaisin."
+  sv: "Välj Hoppa över, Senare eller Gilla så får du tillbaka stjärnfallet."
+
+queue.star.takeBack:
+  en: "Take it back"
+  description: "Under a card the reader brought back with Undo after sending a star, in place of Pass, Later and Like, with queue.star.keep beside it: brings those three back, of which one is then chosen. It is the star. A short word under a round button."
+  fi: "Peru"
+  sv: "Ta tillbaka"
+
+queue.star.keep:
+  en: "Keep it"
+  description: "Beside queue.star.takeBack: the star stays sent, and the next card comes. A short word under a round button."
+  fi: "Pidä"
+  sv: "Behåll"
 
 queue.done:
   en: "That's everybody for now."
@@ -9656,27 +9680,39 @@ queue.later.first:
   fi: "Tallennettu Myöhemmin-listallesi. Vain sinä näet sen."
   sv: "Sparad på din Senare-lista. Bara du ser listan."
 
+choices.title:
+  en: "Your choices"
+  description: "Title of the screen that lists the people the person left for later and the people they liked, in two parts, stars.title and choices.liked; and the button into it, on the home screen and where the queue ends, shown only while one of the two has somebody (the maintainer, 01/01/2027). The choices are the person's own, never anybody else's about them. It shrinks to fit one line, and carries no count."
+  fi: "Valintasi"
+  sv: "Dina val"
+
+choices.liked:
+  en: "Liked"
+  description: "Name of the second part of Your choices (choices.title): the people the person liked, for as long as a like waits, matching_config like_expiry_days; and the title of a card opened from it (the maintainer, 01/01/2027). People the reader liked, never people who liked the reader: the Finnish is a plural past participle, the liked ones."
+  fi: "Tykätyt"
+  sv: "Gillade"
+
+choices.star.label:
+  en: "{name}, {years, number}, you sent a star"
+  description: "What a screen reader says for a row of the liked people who was sent a star (queue.fish): the name and the age as on a card (profile.card.nameAge), then what the star at the row's end shows. {name} stays in the nominative."
+  fi: "{name}, {years, number}, lähetit tähdenlennon"
+  sv: "{name}, {years, number}, du skickade ett stjärnfall"
+
 stars.title:
   en: "Later"
-  description: "Title of the Later list, the people the person chose Later on to come back to (#575, ADR-064 §6, #681): the same word as the card's button (queue.skip). A plain name, and it shrinks to fit one line."
+  description: "Name of the Later list, the people the person chose Later on to come back to (#575, ADR-064 §6, #681): the first part of Your choices (choices.title), and the title of a card opened from it. The same word as the card's button (queue.skip)."
   fi: "Myöhemmin"
   sv: "Senare"
 
-stars.home.open:
-  en: "Later list"
-  description: "Button into the Later list, on the home screen and where the queue ends, shown only when somebody is on it (#575, ADR-064 §6, #681). Its words only: no count."
-  fi: "Myöhemmin-lista"
-  sv: "Senare-listan"
-
 stars.back:
   en: "Back to home"
-  description: "Back arrow of the Later list, heard by a screen reader: where it goes (#575, #681)."
+  description: "Back arrow of Your choices, heard by a screen reader: where it goes (#575, #681)."
   fi: "Takaisin alkuun"
   sv: "Tillbaka till start"
 
 stars.none:
   en: "Nobody here right now."
-  description: "The Later list with nobody to show (#575, #681). It may hold people left out for now, so it never says the list is empty, and never why anybody is gone (ADR-064 §6)."
+  description: "Your choices with nobody to show in either part (#575, #681). Its lists may hold people left out for now, so it never says they are empty, and never why anybody is gone (ADR-064 §6)."
   fi: "Täällä ei ole nyt ketään."
   sv: "Ingen här just nu."
 
@@ -9693,10 +9729,10 @@ stars.photo.label:
   sv: "Foto: {name}"
 
 stars.card.back:
-  en: "Back to Later list"
-  description: "The back arrow's spoken name and the button on a card opened from the Later list, once it is decided (#575, #681): where they go. Once the card is gone this button is all that stands, and the screen reader is taken to it (#581)."
-  fi: "Takaisin Myöhemmin-listaan"
-  sv: "Tillbaka till Senare-listan"
+  en: "Back to your choices"
+  description: "The back arrow's spoken name and the button on a card opened from Your choices, and on Kumpa (#575, #681): where they go, choices.title. Once the card is gone this button is all that stands, and the screen reader is taken to it (#581)."
+  fi: "Takaisin valintoihisi"
+  sv: "Tillbaka till dina val"
 
 stars.fresh:
   en: "Not compared yet"
@@ -10728,10 +10764,10 @@ notices.invitationCounted.title:
   sv: "En vän har använt din inbjudan"
 
 notices.invitationCounted.body:
-  en: "Somebody you invited has finished their profile. {fish, plural, =0 {Thank you for inviting them.} one {You earned a flower.} other {You earned # flowers.}}"
-  description: "The home screen's notices (#107, ADR-044 §9), under the title: what the counted invitation earned its inviter. fish is the flowers it earned; =0 when it earned nothing (matching_config invitation_reward switched off). Never who was invited, never when they joined. A flower is the app's like that says a little more (ADR-039, #681)."
-  fi: "Kutsumasi henkilö on saanut profiilinsa valmiiksi. {fish, plural, =0 {Kiitos, että kutsuit hänet.} one {Sait siitä kukan.} other {Sait siitä # kukkaa.}}"
-  sv: "Någon du bjöd in har gjort klart sin profil. {fish, plural, =0 {Tack för att du bjöd in.} one {Du fick en blomma.} other {Du fick # blommor.}}"
+  en: "Somebody you invited has finished their profile. {fish, plural, =0 {Thank you for inviting them.} one {You earned a star.} other {You earned # stars.}}"
+  description: "The home screen's notices (#107, ADR-044 §9), under the title: what the counted invitation earned its inviter. fish is the stars it earned; =0 when it earned nothing (matching_config invitation_reward switched off). Never who was invited, never when they joined. A star is the app's like that says a little more (ADR-039, #681)."
+  fi: "Kutsumasi henkilö on saanut profiilinsa valmiiksi. {fish, plural, =0 {Kiitos, että kutsuit hänet.} one {Sait siitä tähdenlennon.} other {Sait siitä # tähdenlentoa.}}"
+  sv: "Någon du bjöd in har gjort klart sin profil. {fish, plural, =0 {Tack för att du bjöd in.} one {Du fick ett stjärnfall.} other {Du fick # stjärnfall.}}"
 
 notices.invitationFriend.title:
   en: "Your invitation reward"
@@ -10740,10 +10776,10 @@ notices.invitationFriend.title:
   sv: "Du fick en belöning för koden du använde"
 
 notices.invitationFriend.body:
-  en: "The invitation earned you {fish, plural, one {a flower} other {# flowers}}."
-  description: "The home screen's notices (#503, ADR-044 §9), under the title: what the invitation earned the person who used it. The invitation earned it, never the finished profile: finishing one's own profile earns nothing (the maintainer, 31/10/2026). fish is the flowers it earned them, at least one. Never who invited them. A flower is the app's like that says a little more (ADR-039, #681). Nothing here on how a flower is spent, which it does by itself (#581), and never a number of days or a period (tunables)."
-  fi: "Sait kutsukoodilla {fish, plural, one {kukan} other {# kukkaa}}."
-  sv: "Inbjudan gav dig {fish, plural, one {en blomma} other {# blommor}}."
+  en: "The invitation earned you {fish, plural, one {a star} other {# stars}}."
+  description: "The home screen's notices (#503, ADR-044 §9), under the title: what the invitation earned the person who used it. The invitation earned it, never the finished profile: finishing one's own profile earns nothing (the maintainer, 31/10/2026). fish is the stars it earned them, at least one. Never who invited them. A star is the app's like that says a little more (ADR-039, #681). Nothing here on how a star is spent, which it does by itself (#581), and never a number of days or a period (tunables)."
+  fi: "Sait kutsukoodilla {fish, plural, one {tähdenlennon} other {# tähdenlentoa}}."
+  sv: "Inbjudan gav dig {fish, plural, one {ett stjärnfall} other {# stjärnfall}}."
 
 settings.contacts.intro:
   en: "Your contact details stay private until you share them in a conversation. If you change or remove a detail, it updates immediately everywhere you’ve shared it."

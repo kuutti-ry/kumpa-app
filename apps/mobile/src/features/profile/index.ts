@@ -16,6 +16,7 @@ export { NeededNote } from "./NeededNote";
 export { carriesContact, writtenIn } from "./OwnWords";
 export { type HomeAnswer, HomeEditor } from "./PlaceEditor";
 export { PlaceScreen } from "./PlaceScreen";
+export { ProfileButton } from "./ProfileButton";
 export { ProfileCardView } from "./ProfileCardView";
 export { ProfileScreen } from "./ProfileScreen";
 export { usePrompts } from "./PromptsEditor";

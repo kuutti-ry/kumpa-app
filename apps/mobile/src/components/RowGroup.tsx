@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react-native";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import ChevronUp from "lucide-react-native/icons/chevron-up";
+import Plus from "lucide-react-native/icons/plus";
 import { type ReactNode, useEffect, useRef } from "react";
 import { Platform, View } from "react-native";
 import { Button } from "@/components/ui/button";
@@ -42,6 +43,8 @@ export type Row = {
   icon?: LucideIcon;
   /** A fact at the right of a row that opens nothing (a version number). */
   detail?: string;
+  /** Adds what it names: a plus in the chevron's place. */
+  adds?: boolean;
   /** Opens the row's screen, or opens and closes its panel; a row without one is read, not pressed. */
   onPress?: () => void;
   /** What the row holds in place (#511): drawn under it while `expanded`, the press opening and closing it. */
@@ -112,11 +115,11 @@ function RowView({ row, pictured, last }: { row: Row; pictured: boolean; last: b
       <Text wholeWords className="font-semibold text-control">
         {row.needed ? `${row.title}${NEEDED_MARK}` : row.title}
       </Text>
-      {row.summary && (
+      {row.summary ? (
         <Text wholeWords className="font-sans text-small text-muted-foreground">
           {row.summary}
         </Text>
-      )}
+      ) : null}
     </View>
   );
   // The picture and the chevron sit by the title's first line, however many lines the title takes.
@@ -184,7 +187,7 @@ function RowView({ row, pictured, last }: { row: Row; pictured: boolean; last: b
       {words}
       {row.mark}
       <Icon
-        as={holds ? (open ? ChevronUp : ChevronDown) : ChevronRight}
+        as={holds ? (open ? ChevronUp : ChevronDown) : row.adds ? Plus : ChevronRight}
         className={cn("text-muted-foreground", pictured && "mt-0.5")}
       />
     </Button>

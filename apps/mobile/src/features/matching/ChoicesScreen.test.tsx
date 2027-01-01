@@ -7,7 +7,7 @@ import { noProblems } from "@/test/a11y";
 import { FAILED_TO_LOAD } from "@/test/failed";
 import { textsInOrder as said } from "@/test/layout";
 import { renderWithTheme } from "@/test/render";
-import { StarredScreen } from "./StarredScreen";
+import { ChoicesScreen } from "./ChoicesScreen";
 import { StarsButton } from "./StarsButton";
 
 // The Later list on the phone (#575, ADR-064 §6, #681): the people as the API gives
@@ -81,7 +81,7 @@ const list =
 
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
 const show = async () => {
-  await renderWithTheme(<StarredScreen />);
+  await renderWithTheme(<ChoicesScreen />);
   await settle();
 };
 const press = async (name: string) => {
@@ -203,7 +203,7 @@ describe("the Later list", () => {
           answer = resolve;
         }),
     ) as unknown as typeof fetch;
-    await renderWithTheme(<StarredScreen />);
+    await renderWithTheme(<ChoicesScreen />);
     expect(screen.getByText("Loading…").props.accessibilityLiveRegion).toBe("polite");
     await act(async () => {
       answer(json({ items: [] }));

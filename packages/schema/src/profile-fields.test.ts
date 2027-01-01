@@ -80,7 +80,6 @@ describe("the profile field registry (ADR-019)", () => {
       "hasKids",
       "wantsKids",
       "smoking",
-      "nicotine",
       "languages",
       "drugsAttitude",
       "height",
@@ -314,16 +313,8 @@ describe("the profile field registry (ADR-019)", () => {
     expect(ProfileFields.safeParse({ smoking: "regularly", nicotine: ["vaping"] }).success).toBe(
       true,
     );
-    // A filter on it asks one thing, and it is asked beside smoking.
-    expect(PROFILE_FIELDS.nicotine).toMatchObject({
-      role: "info",
-      preferenceAbout: "deal_breaker",
-      relations: ["not_vaping"],
-    });
-    for (const key of PROFILE_FIELD_KEYS) {
-      const spec = PROFILE_FIELDS[key];
-      if (spec.kind === "multi" && key !== "nicotine") expect(spec.relations, key).toBeNull();
-    }
+    // No filter reads it, and it is asked beside smoking.
+    expect(PROFILE_FIELDS.nicotine).toMatchObject({ role: "info", preferenceAbout: "none" });
     expect(LATER_COMPANIONS.smoking).toEqual(["nicotine"]);
     expect(LATER_FIELD_ORDER).not.toContain("nicotine");
   });

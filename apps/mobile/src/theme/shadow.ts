@@ -14,13 +14,9 @@ export const HARD_SHADOW = {
 } as const satisfies Record<string, Offset>;
 
 // NativeWind turns box-shadow into a colour and a blur and drops the offset, so
-// the shadow is React Native's own boxShadow style. Its colour is the ink, the
-// --stroke token: on a phone read from the set the root
-// view carries (NativeWind keeps only a variable some class uses, and
-// border-stroke does), on the web the CSS variable itself, which NativeWind's
-// hook does not read there.
-const useInkChannels: () => unknown =
-  Platform.OS === "web" ? () => undefined : () => useUnstableNativeVariable("--stroke");
+// the shadow is React Native's own boxShadow style, in the ink, the --stroke token.
+const useChannels: (token: string) => unknown =
+  Platform.OS === "web" ? () => undefined : useUnstableNativeVariable;
 
 function hslOf(channels: unknown): string | undefined {
   const text = Array.isArray(channels) ? channels.join(" ") : channels;
@@ -30,9 +26,19 @@ function hslOf(channels: unknown): string | undefined {
   return `hsl(${hue}, ${saturation}, ${lightness})`;
 }
 
+/**
+ * A token as a colour, for what takes no class: on a phone read from the set the
+ * root view carries (NativeWind keeps only a variable some class uses, so one
+ * must), on the web the CSS variable itself, which NativeWind's hook does not
+ * read there. Nothing where the token cannot be read.
+ */
+export function useTokenColour(token: `--${string}`): string | undefined {
+  const channels = useChannels(token);
+  return Platform.OS === "web" ? `hsl(var(${token}))` : hslOf(channels);
+}
+
 /** The hard shadow at an offset, or nothing where the token cannot be read. */
 export function useHardShadow({ x, y }: Offset): ViewStyle {
-  const channels = useInkChannels();
-  const colour = Platform.OS === "web" ? "hsl(var(--stroke))" : hslOf(channels);
+  const colour = useTokenColour("--stroke");
   return colour === undefined ? {} : { boxShadow: `${x}px ${y}px 0px 0px ${colour}` };
 }

@@ -34,8 +34,7 @@ export type DealBreakerField = z.infer<typeof DealBreakerField>;
 
 /**
  * What a deal-breaker on the field may accept: the options of a list, the
- * relations of a number (#508) or of a list that has some (`not_vaping`,
- * #958), the bands of the distance. Never a list's
+ * relations of a number (#508), the bands of the distance. Never a list's
  * "other", which names no answer two people can be known to share: two who
  * chose Something else of the religions may have none in common (#616, #960),
  * and never "Prefer not to say", which the switch for
@@ -47,7 +46,6 @@ export function dealBreakerOptions(field: DealBreakerField): readonly string[] {
   if (field === "distance") return DISTANCE_FILTER_BANDS;
   const spec = PROFILE_FIELDS[field];
   if (spec.kind === "number") return spec.relations;
-  if (spec.kind === "multi" && spec.relations) return spec.relations;
   return spec.kind === "single" || spec.kind === "multi"
     ? spec.options.filter((option) => option !== "other" && option !== NOT_TOLD)
     : [];

@@ -20,6 +20,8 @@ export {
   pausedOf,
   readDealBreakers,
 } from "./deal-breakers.ts";
+// The person's own likes, listed (01/01/2027).
+export { likeRoutes } from "./like-routes.ts";
 export { bandBetween, inEachOthersPool, type PoolPerson, relaxedBy } from "./pool.ts";
 export {
   CHANGE_CADENCE_KEY,

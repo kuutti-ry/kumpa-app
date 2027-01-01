@@ -55,13 +55,11 @@ const single = <T extends Options>(options: T, r: Roles) => ({
  * What a multi-choice list may say beyond its options: `alone` names the
  * options that are an answer only by themselves ("none of them" next to a
  * party says both; the app clears the others and the contract refuses the
- * mix, #239). `relations` are what a deal-breaker on the list may accept where
- * that is not one of its options, as a number's are (#958). `max` is how many
- * of them one may choose, where that is fewer than all.
+ * mix, #239). `max` is how many of them one may choose, where that is fewer
+ * than all.
  */
 type MultiExtra<T extends Options> = {
   alone?: readonly T[number][];
-  relations?: Options;
   max?: number;
 };
 
@@ -79,7 +77,6 @@ const multi = <T extends Options>(options: T, r: Roles, extra: MultiExtra<T> = {
     options,
     alone,
     max,
-    relations: extra.relations ?? null,
     ...roles(r),
     schema: z
       .array(z.enum(options))
@@ -410,14 +407,13 @@ export const PROFILE_FIELDS = {
   /**
    * Nicotine that is not smoked (#239, #958): a vape, snus, pouches, as many
    * as one uses, or none, which stands alone; no frequency. Asked beside
-   * smoking. A deal-breaker on it asks one thing, that the person does not
-   * vape: what else they use passes, so accepting some of the answers would
-   * say neither that nor the opposite.
+   * smoking, for the card alone: no deal-breaker takes it, vaping included
+   * (the maintainer, 01/01/2027).
    */
   nicotine: multi(
     ["vaping", "snus", "pouches", "none"],
-    { role: "info", preferenceAbout: "deal_breaker" },
-    { alone: ["none"], relations: ["not_vaping"] },
+    { role: "info", preferenceAbout: "none" },
+    { alone: ["none"] },
   ),
   languages: multi(LANGUAGES, { role: "info", preferenceAbout: "deal_breaker" }),
   /**
@@ -618,8 +614,17 @@ export const CARD_FIELD_KEYS = PROFILE_FIELD_KEYS.filter((key) => {
   return role === "info" || role === "hard";
 });
 
-/** Whether a word for the gender in more detail says more than "Non-binary", which the card says before it (the maintainer, 01/01/2027). */
+/** Whether a word for the gender in more detail says more than "Non-binary" does (the maintainer, 01/01/2027). */
 export const addsToGender = (word: string): boolean => word !== "other" && word !== "non_binary";
+
+const NON_BINARY_WORDS: readonly string[] = ["agender", "genderfluid", "genderqueer", "bigender"];
+/**
+ * Whether a word says by itself that somebody is non-binary, so that a card says
+ * it in place of "Non-binary" (the maintainer, 01/01/2027). Transfeminine and
+ * transmasculine do not, since a trans woman or man may use them too, and
+ * questioning names no gender.
+ */
+export const saysNonBinary = (word: string): boolean => NON_BINARY_WORDS.includes(word);
 
 /** A field that is part of another's answer: it is asked, shown and kept off the card with that one, never by itself. */
 export const PART_OF: Readonly<Partial<Record<ProfileFieldKey, ProfileFieldKey>>> = {

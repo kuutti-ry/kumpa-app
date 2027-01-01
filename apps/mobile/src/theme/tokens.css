@@ -73,6 +73,9 @@
     --chip-1: 210 40% 96%;
     --chip-2: 210 40% 96%;
     --chip-3: 210 40% 96%;
+    --silver: 225 9% 68%;
+    --silver-shine: 220 20% 98%;
+    --silver-foreground: 222 47% 11%;
   }
 
   .dark:root {
@@ -106,6 +109,9 @@
     --chip-1: 217 33% 17%;
     --chip-2: 217 33% 17%;
     --chip-3: 217 33% 17%;
+    --silver: 225 9% 68%;
+    --silver-shine: 220 20% 98%;
+    --silver-foreground: 222 47% 11%;
   }
 
   .high-contrast {
@@ -139,6 +145,9 @@
     --chip-1: 0 0% 100%;
     --chip-2: 0 0% 100%;
     --chip-3: 0 0% 100%;
+    --silver: 0 0% 100%;
+    --silver-shine: 0 0% 100%;
+    --silver-foreground: 0 0% 0%;
   }
 
   .high-contrast-dark {
@@ -172,6 +181,9 @@
     --chip-1: 0 0% 0%;
     --chip-2: 0 0% 0%;
     --chip-3: 0 0% 0%;
+    --silver: 0 0% 0%;
+    --silver-shine: 0 0% 0%;
+    --silver-foreground: 0 0% 100%;
   }
 
   /* Kumpa, the designers' onboarding wireframe (the maintainer, 27/12/2026): a
@@ -209,6 +221,9 @@
     --chip-1: 25 68% 85%;
     --chip-2: 13 65% 88%;
     --chip-3: 26 42% 86%;
+    --silver: 225 9% 68%;
+    --silver-shine: 220 20% 98%;
+    --silver-foreground: 333 15% 14%;
   }
 
   /* Kumpa in the dark, which the wireframe does not draw: a plum night, the
@@ -244,5 +259,8 @@
     --chip-1: 15 32% 28%;
     --chip-2: 13 30% 24%;
     --chip-3: 333 10% 26%;
+    --silver: 225 9% 68%;
+    --silver-shine: 220 20% 98%;
+    --silver-foreground: 333 15% 14%;
   }
 }

@@ -34,6 +34,7 @@ import {
 import { countPond } from "./jobs/pond-counter.ts";
 import { isComplete, matchingStatusOf } from "./jobs/pool.ts";
 import { fillQueue, fitsNow, relaxationOffers, relaxedCandidates } from "./jobs/queue-builder.ts";
+import { ownLikes } from "./jobs/sent-likes.ts";
 import { starPlace, starredPeople, starsShown } from "./jobs/stars.ts";
 import { requireAdmin } from "./lib/admin-middleware.ts";
 import { requireSession } from "./lib/auth-middleware.ts";
@@ -56,6 +57,7 @@ import type { Pusher } from "./lib/push.ts";
 import { addressOf, limited, personOf, rateLimit } from "./lib/rate-limit.ts";
 import { serverRequestId } from "./lib/request-id.ts";
 import {
+  likeRoutes,
   preferencesRoutes,
   putOnLaterList,
   queueRoutes,
@@ -494,6 +496,11 @@ export function createApp(deps: Deps) {
       queueRead,
       ownFieldsOf,
     ),
+  );
+  // The person's own likes beside that list (01/01/2027), read from the jobs as it is.
+  app.route(
+    "/",
+    likeRoutes(guard, cardOf, (accountId) => ownLikes(builderDeps(), accountId), queueRead),
   );
   // The deal-breakers need the caller's own answers (#149): the profile slice reads them, handed in here.
   app.route(

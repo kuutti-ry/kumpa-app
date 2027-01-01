@@ -125,7 +125,7 @@ jest.mock("@/features/matching", () => {
     KumpaScreen: probe("KumpaScreen"),
     LaterOrderAtSignOut: probe("LaterOrderAtSignOut"),
     QueueScreen: probe("QueueScreen"),
-    StarredScreen: probe("StarredScreen"),
+    ChoicesScreen: probe("ChoicesScreen"),
   };
 });
 jest.mock("@/features/media", () => {
@@ -220,7 +220,7 @@ describe("the screens without params", () => {
     ["/settings/licenses", LicensesRoute, "LicensesScreen"],
     ["/settings/licenses/texts", LicenseTextsRoute, "LicenseTextsScreen"],
     ["/settings/support", SupportRoute, "SupportScreen"],
-    ["/stars", StarredRoute, "StarredScreen"],
+    ["/stars", StarredRoute, "ChoicesScreen"],
     ["/stars/kumpa", KumpaRoute, "KumpaScreen"],
   ] as const)("%s renders its screen, with nothing to hand it", async (_path, Route, name) => {
     await render(<Route />);

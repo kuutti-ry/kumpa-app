@@ -10,11 +10,12 @@ import {
   type ProfileCard,
   type ProfileFieldKey,
   type SharedField,
+  saysNonBinary,
   UNIVERSITY_ABROAD,
 } from "@kuutti/schema";
 import { Image } from "expo-image";
 import Check from "lucide-react-native/icons/check";
-import { Fragment, type ReactNode, type Ref, useState } from "react";
+import { type ReactNode, type Ref, useState } from "react";
 import { type AccessibilityActionEvent, Pressable, View, type ViewStyle } from "react-native";
 import { useInSight } from "@/components/InSight";
 import { CardTitle } from "@/components/ui/card";
@@ -49,11 +50,12 @@ const SAFETY_ACTION = "blockOrReport";
 
 /**
  * The answers the card shows as chips after its first photo (#644, the
- * maintainer's of 07/11/2026): what the person is here for and the six people
+ * maintainer's of 07/11/2026): what the person is here for and the five people
  * care enough about to filter on. Named here and not read from the
- * deal-breakers: a religion, the parties and vaping take one too (#960, #958),
- * and each keeps its place, the beliefs at the card's end since they are
- * sensitive and nobody's first fact.
+ * deal-breakers: a religion, the parties and the views on drug use take one too
+ * (#960, #958), and each keeps its place, the beliefs at the card's end since
+ * they are sensitive and nobody's first fact. The height is under the name, by
+ * the gender and the home (the maintainer, 01/01/2027).
  */
 const KEY_FACTS: readonly ProfileFieldKey[] = [
   "intent",
@@ -62,7 +64,6 @@ const KEY_FACTS: readonly ProfileFieldKey[] = [
   "wantsKids",
   "smoking",
   "languages",
-  "height",
 ];
 
 /** What can be shared (#150), and so named by a like (#463). */
@@ -100,13 +101,14 @@ export type Picking = {
 type PartPress = { picked: boolean; onPress: () => void };
 
 /**
- * The rest of a card's answers, at its end, under four headings of the card's
- * own (#644): the key facts stand above, and the words for one's gender in the
+ * The rest of a card's answers under four headings of the card's own (#644), in
+ * the card's order: the key facts stand above, and the words for one's gender in the
  * header. The level of education, once its owner shows it, stands before the
  * school (#958).
  * The profile's list has a row for each page of onboarding (#912), which over
  * two or three chips each would be more headings than answers.
  */
+const LAST = "beliefs";
 const REST: readonly { id: string; title: PlainMessageKey; fields: readonly ProfileFieldKey[] }[] =
   [
     {
@@ -114,18 +116,25 @@ const REST: readonly { id: string; title: PlainMessageKey; fields: readonly Prof
       title: "profile.card.work",
       fields: ["status", "field", "occupationTitle", "education", "university", "guild"],
     },
+    { id: "hobbies", title: "profile.field.hobbies", fields: ["hobbies"] },
     {
       id: "lifestyle",
       title: "onboarding.about.lifestyle",
       fields: ["nicotine", "exercise", "pets"],
     },
-    { id: "hobbies", title: "profile.field.hobbies", fields: ["hobbies"] },
     {
-      id: "beliefs",
+      id: LAST,
       title: "profile.card.beliefs",
       fields: ["politics", "religion", "zodiac"],
     },
   ];
+
+/** Two lists as one, each in its own order and spread over the other's length, the first list's ahead where they meet. */
+function evenly<T>(one: readonly T[], other: readonly T[]): T[] {
+  const placed = (list: readonly T[]) =>
+    list.map((item, i) => ({ item, at: (i + 0.5) / list.length }));
+  return [...placed(one), ...placed(other)].sort((a, b) => a.at - b.at).map(({ item }) => item);
+}
 
 /** Each hobby's group, whose icon stands before the hobby on its chip. */
 const HOBBY_GROUP_OF: ReadonlyMap<string, HobbyGroup> = new Map(
@@ -151,17 +160,20 @@ type Chip = {
   heard: string;
 };
 type Unheard = Omit<Chip, "heard">;
+/** One of the words under the name, and how it is heard where that is more than it says. */
+type HeaderWord = { text: string; heard?: string };
 
 /**
  * A card as others see it (#47, #150), one scroll the way Hinge has it (the
  * maintainer's of 26/11/2026, after the two depths of #644): the name with the
- * age, then the gender with the person's own words for it after it, the name of the home
- * and, in a queue, how far it is in words (ADR-061 §3, §5), on one line with
- * no digits, no kilometres and no meaning in a colour; the first photo; the key
- * facts as chips; then each further photo with the next of the person's own
- * words after it, the first prompt, the voice answer (ADR-086 §2), the bio, the
- * other prompts (the field sheet's Hinge takeaway, ADR-009 §7); whatever is left of either after the
- * other ran out; and last the rest of the answers under four headings. Nothing
+ * age, then the gender with the person's own words for it after it, or in its place
+ * where one of them says it (`saysNonBinary`), the height, the
+ * name of the home and, in a queue, how far it is in words (ADR-061 §3, §5), on one
+ * line with no kilometres and no meaning in a colour; the first photo; the key
+ * facts as chips; then the voice answer (ADR-086 §2) and the bio, which nobody
+ * has to give and which say the most, and under them the prompts and the other
+ * answers in turn, each group under its heading, the beliefs last. The further
+ * photos stand between them at even distances (the maintainer, 01/01/2027). Nothing
  * is tapped through: the card is read by scrolling, and a new card starts at
  * its top. Only the hobbies past five wait behind "+n more" (the maintainer,
  * 01/01/2027), with those both people have always first.
@@ -199,8 +211,11 @@ export function ProfileCardView({
   onRefused,
   onGone,
   picking,
+  action,
 }: {
   card: ProfileCard;
+  /** What the queue offers on the first photo's corner, the shooting star; none elsewhere. */
+  action?: ReactNode;
   /** The queue's pick of the part a like names (#463); none elsewhere. */
   picking?: Picking;
   /** How far the person lives, as their queue entry froze it (ADR-061 §5); a card outside a queue has none. */
@@ -213,7 +228,6 @@ export function ProfileCardView({
   const { t, locale } = useT();
   const [safetyOpen, setSafetyOpen] = useState(false);
   const described = usePhotoDescriptionText();
-  const [firstPrompt, ...morePrompts] = card.prompts;
   const total = card.photos.length;
   /** A photo's place on the card and the owner's line, as the report step shows it (#476). */
   const photoText = (photo: ProfileCard["photos"][number], position: number) =>
@@ -235,16 +249,22 @@ export function ProfileCardView({
     return { picked, onPress: () => picking.onPick(picked ? null : part) };
   };
   const fields = card.fields as Record<string, unknown>;
+  const cm = card.fields.height === undefined ? null : formatHeight(locale, card.fields.height);
+  /** A number alone does not say of what, so it is heard with its question, as a chip is. */
+  const height = cm && {
+    text: cm,
+    heard: t("profile.card.fact", { question: t(fieldLabelKey("height")), answer: cm }),
+  };
+  // An API from before 01/01/2027 still sends "Just non-binary", which adds nothing.
+  const genderWords = (card.fields.identityLabel ?? []).filter(addsToGender);
   /** The header's one line (#644): each word its own text, heard on its own. */
-  const line = [
-    card.gender ? t(genderKey(card.gender)) : null,
-    // An API from before 01/01/2027 still sends "Just non-binary", which the gender before it has said.
-    ...(card.fields.identityLabel ?? [])
-      .filter(addsToGender)
-      .map((option) => t(optionKey("identityLabel", option))),
+  const line: HeaderWord[] = [
+    card.gender && !genderWords.some(saysNonBinary) ? t(genderKey(card.gender)) : null,
+    ...genderWords.map((option) => t(optionKey("identityLabel", option))),
+    height,
     card.place ? placeName(card.place, locale) : null,
     distance ? t(optionKey("distance", distance)) : null,
-  ].filter((word): word is string => word !== null);
+  ].flatMap((word) => (word === null ? [] : [typeof word === "string" ? { text: word } : word]));
 
   /** One answer as the card says it; null for a hobby outside the list that its owner did not name. */
   const textOf = (key: ProfileFieldKey, option: string): string | null => {
@@ -272,12 +292,10 @@ export function ProfileCardView({
     const answers: { option: string | null; text: string }[] =
       spec.kind === "text"
         ? [{ option: null, text: String(value) }]
-        : spec.kind === "number"
-          ? [{ option: null, text: formatHeight(locale, Number(value)) }]
-          : (Array.isArray(value) ? value : [value]).flatMap((option) => {
-              const text = textOf(key, String(option));
-              return text === null ? [] : [{ option: String(option), text }];
-            });
+        : (Array.isArray(value) ? value : [value]).flatMap((option) => {
+            const text = textOf(key, String(option));
+            return text === null ? [] : [{ option: String(option), text }];
+          });
     // "Another guild" of two schools is one chip: the card does not say whose (#677).
     const once =
       key === "guild"
@@ -333,7 +351,6 @@ export function ProfileCardView({
   })).filter((section) => section.chips.length > 0);
   const { bio } = card;
   const panel = "gap-2 rounded-[16px] border-2 border-solid border-stroke bg-card p-[14px]";
-  /** The person's own words in the card's order: the first prompt, the voice answer, the bio, the other prompts. */
   const prompt = (answer: ProfileCard["prompts"][number]) => (
     <Prompt
       key={answer.key}
@@ -344,8 +361,8 @@ export function ProfileCardView({
   );
   const bioPress = press({ kind: "bio" });
   const { voice } = card;
-  const words: ReactNode[] = [
-    ...(firstPrompt ? [firstPrompt] : []).map(prompt),
+  /** What took the person most to give, and nobody had to: their voice, then their own words. */
+  const own: ReactNode[] = [
     ...(voice
       ? [
           <Voice
@@ -370,7 +387,6 @@ export function ProfileCardView({
           ),
         ]
       : []),
-    ...morePrompts.map(prompt),
   ];
   const photoAt = (at: number) => {
     const photo = card.photos[at];
@@ -400,18 +416,17 @@ export function ProfileCardView({
           shown
         )}
         {under ? <PhotoDescriptionText text={under} /> : null}
+        {/* On the corner of the photo's outline, up into the gap over it and no further,
+            so it covers none of the words there; the picked mark has the other corner. */}
+        {at === 0 && action && (
+          <View pointerEvents="box-none" className="absolute -right-[10px] -top-[14px]">
+            {action}
+          </View>
+        )}
       </View>
     );
   };
-  // The first photo and the key facts, then each further photo with the next of
-  // the person's words under it, then what is left of either: a card with one
-  // photo or none still has its facts and all its words.
-  const stream: ReactNode[] = [photoAt(0)];
-  if (keyChips.length > 0) stream.push(<Chips key="facts" chips={keyChips} press={press} />);
-  for (let at = 1; at < Math.max(total, words.length + 1); at += 1) {
-    stream.push(photoAt(at), words[at - 1] ?? null);
-  }
-  const rest = sections.map((section) => (
+  const answers = (section: (typeof sections)[number]) => (
     <View key={section.id} className="gap-2">
       <Text variant="small" role="heading">
         {t(section.title)}
@@ -423,17 +438,35 @@ export function ProfileCardView({
         <Chips chips={section.chips} press={press} />
       )}
     </View>
-  ));
+  );
+  // The first photo and the key facts, then everything else with the further
+  // photos spread evenly over it, so that no stretch of the card is photos
+  // alone or answers alone. A card with no voice and no bio begins with a prompt.
+  const prompts = card.prompts.map(prompt);
+  const first = own.length > 0 ? own : prompts.splice(0, 1);
+  const blocks = [
+    ...first,
+    ...evenly(sections.filter(({ id }) => id !== LAST).map(answers), prompts),
+    ...sections.filter(({ id }) => id === LAST).map(answers),
+  ];
+  const stream: ReactNode[] = [photoAt(0)];
+  if (keyChips.length > 0) stream.push(<Chips key="facts" chips={keyChips} press={press} />);
+  let at = 1;
+  for (let done = 0; done <= blocks.length; done += 1) {
+    for (; at < total && Math.round((at * blocks.length) / total) === done; at += 1) {
+      stream.push(photoAt(at));
+    }
+    stream.push(blocks[done] ?? null);
+  }
 
-  // The name and the line under it in one column, Block or report beside both,
-  // so its 44 pt target puts no gap between them (#644).
+  // The name with Block or report beside it, and the line close under both (#644).
   const title = (
-    <View className="flex-row items-start gap-2">
-      <View className="flex-1 gap-1.5">
+    <View className="gap-[2px]">
+      <View className="flex-row items-start gap-2">
         {/* The age in the title, as visible as the name: every account is bank-verified,
             so the card does not say so (#239). */}
         <CardTitle
-          className={POSTER_TITLE}
+          className={cn("flex-1", POSTER_TITLE)}
           {...(onGone && {
             // A screen reader reaches block or report from the name too.
             accessibilityActions: [{ name: SAFETY_ACTION, label: t("safety.actions.title") }],
@@ -447,27 +480,28 @@ export function ProfileCardView({
               String(card.age.years)
             : t("profile.card.nameAge", { name: card.displayName, years: card.age.years })}
         </CardTitle>
-        {line.length > 0 && <HeaderLine words={line} />}
+        {onGone && (
+          <SafetyActions
+            accountId={card.accountId}
+            // The report may name one of these (#476): named as here, in the variant
+            // painted here, so the phone's cache has each the card showed and nothing
+            // is signed again; one never shown is its blurhash.
+            photos={card.photos.map((photo, at) => ({
+              id: photo.id,
+              variant: "card",
+              blurhash: photo.blurhash,
+              label: photoLabel(photo, at + 1),
+              text: photoText(photo, at + 1),
+            }))}
+            voiceId={voice?.id}
+            open={safetyOpen}
+            onOpenChange={setSafetyOpen}
+            onGone={onGone}
+          />
+        )}
       </View>
-      {onGone && (
-        <SafetyActions
-          accountId={card.accountId}
-          // The report may name one of these (#476): named as here, in the variant
-          // painted here, so the phone's cache has each the card showed and nothing
-          // is signed again; one never shown is its blurhash.
-          photos={card.photos.map((photo, at) => ({
-            id: photo.id,
-            variant: "card",
-            blurhash: photo.blurhash,
-            label: photoLabel(photo, at + 1),
-            text: photoText(photo, at + 1),
-          }))}
-          voiceId={voice?.id}
-          open={safetyOpen}
-          onOpenChange={setSafetyOpen}
-          onGone={onGone}
-        />
-      )}
+      {/* Under the buttons too, so that a long one has the whole width. */}
+      {line.length > 0 && <HeaderLine words={line} />}
     </View>
   );
 
@@ -480,7 +514,6 @@ export function ProfileCardView({
     <View className="gap-4">
       {title}
       {stream}
-      {rest}
     </View>
   );
 }
@@ -689,24 +722,30 @@ const POSTER_TONES = ["bg-chip-1", "bg-chip-2", "bg-chip-3"] as const;
 
 /**
  * The header's words on one line (#644), apart by a drawn dot that is no
- * text: the gender, the person's own words for it, the home, the band. Each stays a
- * text of its own and no sentence is built around the place's name (TD-17).
+ * text: the gender, the person's own words for it, the height, the home, the band.
+ * Each stays a text of its own and no sentence is built around the place's name (TD-17).
+ * A dot stands in the room before its word, and where the line wraps that room
+ * is outside the edge and cut off, so that no line begins or ends with a dot.
  */
-function HeaderLine({ words }: { words: readonly string[] }) {
+function HeaderLine({ words }: { words: readonly HeaderWord[] }) {
   return (
-    <View testID="card-line" className="flex-row flex-wrap items-center gap-x-2">
-      {words.map((word, at) => (
-        <Fragment key={word}>
-          {at > 0 && (
-            <View
-              testID="card-line-dot"
-              className="h-1 w-1 rounded-full bg-muted-foreground"
-              {...DECORATIVE}
-            />
-          )}
-          <Text variant="muted">{word}</Text>
-        </Fragment>
-      ))}
+    <View testID="card-line" className="overflow-hidden">
+      <View className="-ml-[18px] flex-row flex-wrap">
+        {words.map(({ text, heard }, at) => (
+          <View key={text} className="max-w-full flex-row items-center pl-[18px]">
+            {at > 0 && (
+              <View
+                testID="card-line-dot"
+                className="absolute left-[7px] h-[4px] w-[4px] rounded-full bg-muted-foreground"
+                {...DECORATIVE}
+              />
+            )}
+            <Text variant="muted" className="shrink" accessibilityLabel={heard}>
+              {text}
+            </Text>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }

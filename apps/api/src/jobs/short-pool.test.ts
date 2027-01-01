@@ -1566,33 +1566,28 @@ describe("the routes' edges", () => {
     ]);
   });
 
-  // The two that ask less than the question on the profile does (#958).
-  test.for([
-    ["nicotine", "Vaping"],
-    ["politics", "Parties"],
-  ] as const)(
-    "the person's export calls a deal-breaker on %s what its own screen calls it",
-    async ([field, words], { ctx }) => {
-      const { a } = await pondWith(ctx, [{ fields: {}, count: 1 }]);
-      await opens(ctx.client, a);
-      const app = await appAt(ctx.client);
-      const { headers } = await signInAs(ctx.client, a);
-      await added(await relax(app, headers, UNANSWERED));
-      await ctx.client.query("UPDATE queue_relaxation SET field = $1", [field]);
-      await ctx.client.query(
-        "UPDATE queue_entry SET relaxed_field = $1, relaxed_with = ARRAY[$1]",
-        [field],
-      );
+  // The one that asks less than the question on the profile does (#958).
+  test("the person's export calls a deal-breaker on the parties what its own screen calls it", async ({
+    ctx,
+  }) => {
+    const { a } = await pondWith(ctx, [{ fields: {}, count: 1 }]);
+    await opens(ctx.client, a);
+    const app = await appAt(ctx.client);
+    const { headers } = await signInAs(ctx.client, a);
+    await added(await relax(app, headers, UNANSWERED));
+    await ctx.client.query("UPDATE queue_relaxation SET field = 'politics'");
+    await ctx.client.query(
+      "UPDATE queue_entry SET relaxed_field = 'politics', relaxed_with = '{politics}'",
+    );
 
-      const { document } = await exportAccount(
-        { ...(await deps(ctx.client, NOON)), version: "0.0.0-test" },
-        a,
-        englishT,
-      );
+    const { document } = await exportAccount(
+      { ...(await deps(ctx.client, NOON)), version: "0.0.0-test" },
+      a,
+      englishT,
+    );
 
-      const [day] = document.queue.items;
-      expect(day?.entries.map((entry) => entry.relaxedFieldInWords)).toEqual([words]);
-      expect(day?.relaxations.map((relaxation) => relaxation.fieldInWords)).toEqual([words]);
-    },
-  );
+    const [day] = document.queue.items;
+    expect(day?.entries.map((entry) => entry.relaxedFieldInWords)).toEqual(["Parties"]);
+    expect(day?.relaxations.map((relaxation) => relaxation.fieldInWords)).toEqual(["Parties"]);
+  });
 });

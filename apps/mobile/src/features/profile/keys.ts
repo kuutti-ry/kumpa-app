@@ -112,8 +112,8 @@ export function partWords(
   }
 }
 
-/** The deal-breakers that do not ask what the question of their field asks (#958): one does not filter by other nicotine but by vaping. */
-const FILTER_TITLES: readonly DealBreakerField[] = ["nicotine", "politics"];
+/** The deal-breakers named otherwise than the question of their field (#958). */
+const FILTER_TITLES: readonly DealBreakerField[] = ["politics"];
 
 /** A deal-breaker's name, among the filters and wherever one is spoken of. */
 export const filterLabelKey = (field: DealBreakerField): PlainMessageKey =>
@@ -124,7 +124,6 @@ export const filterLabelKey = (field: DealBreakerField): PlainMessageKey =>
 /** Single answers a filter words anew, in fields whose others it takes as they are. */
 const FILTER_WORDS: readonly string[] = [
   "smoking.never",
-  "nicotine.not_vaping",
   "drugsAttitude.not_ok",
   "drugsAttitude.not_for_me",
 ];

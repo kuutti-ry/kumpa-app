@@ -8,7 +8,7 @@ import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { LoadFailedScreen, LoadingScreen } from "@/components/LoadFailed";
-import { Notice, sayAloud } from "@/components/Notice";
+import { Notice, sayAloud, sayOnIos } from "@/components/Notice";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -51,6 +51,14 @@ export const VOICE_REFUSALS: ReadonlyMap<string, PlainMessageKey> = new Map([
   ["voice_too_long", "errors.voice_too_long"],
   ["voice_unsupported", "errors.voice_unsupported"],
 ]);
+
+/**
+ * While the machine listens the screen asks again, every two seconds for about
+ * a minute: the check takes as long as the recording, thirty seconds at most,
+ * and a little more (ADR-086 §3).
+ */
+const ASK_AGAIN_MS = 2_000;
+const ASK_AGAIN_TIMES = 30;
 
 type State =
   | { status: "loading" }
@@ -95,6 +103,36 @@ export function VoiceScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  /** The recording a machine is listening to; one that waits for a person is not asked about. */
+  const checked =
+    state.status === "ready" && state.voice?.state === "pending" ? state.voice.id : null;
+  useEffect(() => {
+    if (checked === null) return;
+    let left = ASK_AGAIN_TIMES;
+    let gone = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const ask = async () => {
+      // A read that fails leaves the words as they stand, and the next one asks again.
+      const now = await fetchVoice().catch(() => null);
+      if (gone) return;
+      if (now?.id === checked && now.state !== "pending") {
+        setState((was) =>
+          was.status === "ready" && was.voice?.id === checked ? { ...was, voice: now } : was,
+        );
+        // One that goes on to a person is in review as before: nothing new to say.
+        if (now.state === "approved") sayOnIos(t("voice.state.approved"));
+        return;
+      }
+      left -= 1;
+      if (left > 0) timer = setTimeout(() => void ask(), ASK_AGAIN_MS);
+    };
+    timer = setTimeout(() => void ask(), ASK_AGAIN_MS);
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+    };
+  }, [checked, t]);
 
   /** The recording on the screen and its file: another one, or none, takes its place. */
   const file = useRef<Recording | null>(null);

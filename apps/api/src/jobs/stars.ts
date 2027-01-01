@@ -75,36 +75,60 @@ export async function starPlace(
     : { candidateId, reason: "seen_before", distance };
 }
 
+/** What a list's row is read from, beside what names the row (`SHOWN_PHOTO`, `listedPerson`). */
+export type ListedRow = {
+  display_name: string;
+  birth_year: number | null;
+  birth_month: number | null;
+  photo_id: string | null;
+  blurhash: string | null;
+};
+
+/**
+ * The first of the approved photos the viewer was shown and still may see, or
+ * none: a photo never shown has no `card_shown` row and goes nowhere, its
+ * blurhash included (ADR-008 §3). `viewer` and `subject` are columns of the
+ * statement it joins, never a value.
+ */
+export const shownPhoto = (viewer: string, subject: string): string => `LEFT JOIN LATERAL (
+         SELECT p.id, p.blurhash FROM photo p
+          WHERE p.account_id = ${subject} AND p.purpose = 'profile' AND p.state = 'approved'
+            AND NOT p.hidden
+            AND EXISTS (SELECT 1 FROM card_shown c WHERE c.account_id = ${viewer} AND c.photo_id = p.id)
+          ORDER BY p.position, p.id LIMIT 1) ph ON true`;
+
+/** The row as a list says it; null for somebody with no age, who is nobody's to see. */
+export function listedPerson(
+  row: ListedRow,
+  at: Date,
+): Pick<StarredPerson, "name" | "age" | "photo"> | null {
+  if (row.birth_year === null || row.birth_month === null) return null;
+  return {
+    name: row.display_name,
+    age: ageInYears(row.birth_year, row.birth_month, at),
+    photo:
+      row.photo_id !== null && row.blurhash !== null
+        ? { id: row.photo_id, blurhash: row.blurhash }
+        : null,
+  };
+}
+
 /**
  * The Later list (ADR-064 §6), one statement that names the person (rule 6): the
- * latest star first and in no other order, each with a name, an age, and the first
- * of the approved photos the person was shown and still may see, since a photo never shown has no
- * `card_shown` row and goes nowhere (ADR-008 §3), its blurhash included.
+ * latest star first and in no other order, each with a name, an age and a photo the
+ * person was shown (`shownPhoto`).
  */
 export async function starredPeople(
   deps: Pick<BuilderDeps, "db" | "now">,
   accountId: string,
 ): Promise<StarredPerson[]> {
-  const { rows } = await deps.db.query<{
-    id: string;
-    candidate_id: string;
-    display_name: string;
-    birth_year: number | null;
-    birth_month: number | null;
-    photo_id: string | null;
-    blurhash: string | null;
-  }>(
+  const { rows } = await deps.db.query<ListedRow & { id: string; candidate_id: string }>(
     `SELECT s.id, s.candidate_id, pr.display_name, a.birth_year, a.birth_month,
             ph.id AS photo_id, ph.blurhash
        FROM star s
        JOIN account a ON a.id = s.candidate_id
        JOIN profile pr ON pr.account_id = s.candidate_id
-       LEFT JOIN LATERAL (
-         SELECT p.id, p.blurhash FROM photo p
-          WHERE p.account_id = s.candidate_id AND p.purpose = 'profile' AND p.state = 'approved'
-            AND NOT p.hidden
-            AND EXISTS (SELECT 1 FROM card_shown c WHERE c.account_id = s.account_id AND c.photo_id = p.id)
-          ORDER BY p.position, p.id LIMIT 1) ph ON true
+       ${shownPhoto("s.account_id", "s.candidate_id")}
       WHERE s.account_id = $1
       ORDER BY s.created_at DESC, s.id`,
     [accountId],
@@ -116,19 +140,8 @@ export async function starredPeople(
     rows.map((row) => row.candidate_id),
   );
   const at = deps.now();
-  return rows.flatMap((row) =>
-    shown.has(row.candidate_id) && row.birth_year !== null && row.birth_month !== null
-      ? [
-          {
-            id: row.id,
-            name: row.display_name,
-            age: ageInYears(row.birth_year, row.birth_month, at),
-            photo:
-              row.photo_id !== null && row.blurhash !== null
-                ? { id: row.photo_id, blurhash: row.blurhash }
-                : null,
-          },
-        ]
-      : [],
-  );
+  return rows.flatMap((row) => {
+    const person = shown.has(row.candidate_id) ? listedPerson(row, at) : null;
+    return person ? [{ id: row.id, ...person }] : [];
+  });
 }

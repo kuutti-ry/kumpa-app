@@ -641,6 +641,9 @@ export type MessageParams = {
   "chat.unmatch.done": Record<never, never>;
   "chat.unmatch.title": Record<never, never>;
   "chat.unread.badge": { "unread": number };
+  "choices.liked": Record<never, never>;
+  "choices.star.label": { "name": string; "years": number };
+  "choices.title": Record<never, never>;
   "errors.admin_forbidden": Record<never, never>;
   "errors.admin_not_allowed": Record<never, never>;
   "errors.agreement_outdated": Record<never, never>;
@@ -1141,6 +1144,7 @@ export type MessageParams = {
   "profile.dealBreakers.about": Record<never, never>;
   "profile.dealBreakers.aboutClose": Record<never, never>;
   "profile.dealBreakers.accept": Record<never, never>;
+  "profile.dealBreakers.add": Record<never, never>;
   "profile.dealBreakers.answer": Record<never, never>;
   "profile.dealBreakers.back": Record<never, never>;
   "profile.dealBreakers.count": { "filters": number; "max": number };
@@ -1152,6 +1156,9 @@ export type MessageParams = {
   "profile.dealBreakers.includeUntold": Record<never, never>;
   "profile.dealBreakers.limit": { "max": number };
   "profile.dealBreakers.more": { "answers": string; "more": number };
+  "profile.dealBreakers.none": Record<never, never>;
+  "profile.dealBreakers.off": Record<never, never>;
+  "profile.dealBreakers.on": Record<never, never>;
   "profile.dealBreakers.paused": Record<never, never>;
   "profile.dealBreakers.shareFirst": Record<never, never>;
   "profile.dealBreakers.title": Record<never, never>;
@@ -1191,14 +1198,12 @@ export type MessageParams = {
   "profile.field.universityAbroad": Record<never, never>;
   "profile.field.wantsKids": Record<never, never>;
   "profile.field.zodiac": Record<never, never>;
-  "profile.filterField.nicotine": Record<never, never>;
   "profile.filterField.politics": Record<never, never>;
   "profile.filterOption.drugsAttitude.not_for_me": Record<never, never>;
   "profile.filterOption.drugsAttitude.not_ok": Record<never, never>;
   "profile.filterOption.hasKids.no": Record<never, never>;
   "profile.filterOption.hasKids.yes_not_with_me": Record<never, never>;
   "profile.filterOption.hasKids.yes_with_me": Record<never, never>;
-  "profile.filterOption.nicotine.not_vaping": Record<never, never>;
   "profile.filterOption.smoking.never": Record<never, never>;
   "profile.filterOption.wantsKids.dont_want": Record<never, never>;
   "profile.filterOption.wantsKids.not_sure": Record<never, never>;
@@ -1236,7 +1241,6 @@ export type MessageParams = {
   "profile.later.backOnce": Record<never, never>;
   "profile.later.open": Record<never, never>;
   "profile.later.progress": { "answered": number; "total": number };
-  "profile.later.skip": Record<never, never>;
   "profile.later.title": Record<never, never>;
   "profile.needed.hint": Record<never, never>;
   "profile.number.down": Record<never, never>;
@@ -1717,6 +1721,7 @@ export type MessageParams = {
   "queue.reason.seen_before": Record<never, never>;
   "queue.relaxed.undo": { "field": string };
   "queue.revisit.fish": Record<never, never>;
+  "queue.revisit.fishBack": Record<never, never>;
   "queue.revisit.like": Record<never, never>;
   "queue.revisit.pass": Record<never, never>;
   "queue.revisit.skip": Record<never, never>;
@@ -1728,6 +1733,8 @@ export type MessageParams = {
   "queue.short.unanswered": { "field": string };
   "queue.short.unanswered.title": Record<never, never>;
   "queue.skip": Record<never, never>;
+  "queue.star.keep": Record<never, never>;
+  "queue.star.takeBack": Record<never, never>;
   "queue.title": Record<never, never>;
   "queue.undo": Record<never, never>;
   "queue.undo.label": Record<never, never>;
@@ -1924,7 +1931,6 @@ export type MessageParams = {
   "stars.clear.label": { "name": string };
   "stars.fresh": Record<never, never>;
   "stars.fresh.label": { "name": string; "years": number };
-  "stars.home.open": Record<never, never>;
   "stars.kumpa.again": Record<never, never>;
   "stars.kumpa.done": Record<never, never>;
   "stars.kumpa.label": Record<never, never>;

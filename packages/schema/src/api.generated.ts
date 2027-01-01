@@ -8418,6 +8418,132 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/likes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The people the caller liked
+         * @description The caller's own likes and fish of the last matching_config like_expiry_days, the fish first and then the latest first, today's among them, each with a name, an age and the first of the photos the caller was shown. Somebody who passed stays on it, so no absence says a pass. A like that became a match is left out, and so is whoever may not be shown to the caller now, with no word why. It serves no card and signs no photo.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The list, perhaps empty. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SentLikeList"];
+                    };
+                };
+                /** @description unauthenticated, session_expired or session_revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/likes/{day}/{position}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The card of somebody the caller liked
+         * @description To read again: it comes into no day's log and nothing is decided on it. Served as the queue serves a card, and counted as one (ADR-008, ADR-041).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    day: string;
+                    position: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The card. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SentLikeCard"];
+                    };
+                };
+                /** @description Validation failed. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description unauthenticated, session_expired or session_revoked. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description not_found: no such like of the caller's, or somebody the list leaves out now. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description card_budget_exceeded: the day's cards are used up; Retry-After is the wait until the day rolls. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/preferences/deal-breakers": {
         parameters: {
             query?: never;
@@ -8460,7 +8586,7 @@ export interface paths {
         };
         /**
          * Set the caller's deal-breakers
-         * @description The whole set, at most `max`, each on a distinct whitelisted field the person has answered themselves, accepting options the field has, never prefer_not_to_say or a list's other. One on nicotine accepts not_vaping alone, which passes whoever does not vape, whatever else they use. A person already past a lowered `max` may still remove or change what they hold; only a new field past it is refused. One on distance has no field: it accepts the bands up to nearby, close or around, and lets through those who did not answer whatever the request says, since nobody can leave it unanswered. One on religion or on politics is set or changed only with the sensitive-answers consent of the current wording, and goes when that consent is withdrawn; sent back as it stands it is kept. Hard rows: #87 applies them in the pool, both ways.
+         * @description The whole set, at most `max`, each on a distinct whitelisted field the person has answered themselves, accepting options the field has, never prefer_not_to_say or a list's other. A person already past a lowered `max` may still remove or change what they hold; only a new field past it is refused. One on distance has no field: it accepts the bands up to nearby, close or around, and lets through those who did not answer whatever the request says, since nobody can leave it unanswered. One on religion or on politics is set or changed only with the sensitive-answers consent of the current wording, and goes when that consent is withdrawn; sent back as it stands it is kept. Hard rows: #87 applies them in the pool, both ways.
          */
         put: {
             parameters: {
@@ -8768,7 +8894,7 @@ export interface components {
             paused: boolean;
         };
         /** @enum {string} */
-        DealBreakerField: "monogamy" | "hasKids" | "wantsKids" | "smoking" | "nicotine" | "languages" | "drugsAttitude" | "height" | "politics" | "religion" | "distance";
+        DealBreakerField: "monogamy" | "hasKids" | "wantsKids" | "smoking" | "languages" | "drugsAttitude" | "height" | "politics" | "religion" | "distance";
         ConsentRecord: {
             kind: components["schemas"]["ConsentKind"];
             version: string;
@@ -10764,6 +10890,26 @@ export interface components {
                 id: string;
                 blurhash: string;
             } | null;
+        };
+        SentLikeList: {
+            items: components["schemas"]["SentLike"][];
+        };
+        SentLike: {
+            /** Format: date */
+            day: string;
+            position: number;
+            star: boolean;
+            name: string;
+            age: number;
+            photo: {
+                /** Format: uuid */
+                id: string;
+                blurhash: string;
+            } | null;
+        };
+        SentLikeCard: {
+            card: components["schemas"]["ProfileCard"];
+            distance: components["schemas"]["DistanceBand"];
         };
         DealBreakersResponse: {
             dealBreakers: components["schemas"]["StoredDealBreaker"][];

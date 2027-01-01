@@ -42,6 +42,9 @@ const TEXT_PAIRS: ReadonlyArray<readonly [foreground: string, background: string
   ["foreground", "chip-1"],
   ["foreground", "chip-2"],
   ["foreground", "chip-3"],
+  // The shooting star over its metal, where that is darkest and lightest.
+  ["silver-foreground", "silver"],
+  ["silver-foreground", "silver-shine"],
 ];
 
 /**

@@ -10,6 +10,8 @@ import {
   startsWithUnknown,
 } from "@kuutti/schema";
 import { useFocusEffect, useRouter } from "expo-router";
+import Ban from "lucide-react-native/icons/ban";
+import Circle from "lucide-react-native/icons/circle";
 import { type Ref, useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -19,10 +21,12 @@ import { LoadFailedScreen, LoadingScreen } from "@/components/LoadFailed";
 import { Notice, sayAloud } from "@/components/Notice";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
 import { codeOf } from "@/lib/api";
 import { useT } from "@/lib/locale";
+import { cn } from "@/lib/utils";
 import { useHapticTap } from "@/theme/haptics";
 import { ConfirmLeaveDialog } from "./ConfirmLeave";
 import { type DealBreakerFilter, fetchDealBreakers, saveDealBreaker } from "./client";
@@ -57,11 +61,11 @@ const sameFilter = (a: DealBreakerFilter, b: DealBreakerFilter): boolean =>
   a.accept.every((option) => b.accept.includes(option)) &&
   (a.accept.length === 0 || a.includeUnknown === b.includeUnknown);
 
-/** Height, vaping and the distance take one answer, a relation or a band; a list takes as many as are fine. */
+/** Height and the distance take one answer, a relation or a band; a list takes as many as are fine. */
 function takesOne(field: DealBreakerField): boolean {
   if (field === "distance") return true;
   const spec = PROFILE_FIELDS[field];
-  return spec.kind === "number" || (spec.kind === "multi" && spec.relations !== null);
+  return spec.kind === "number";
 }
 
 /** Whether a question can be answered without saying, which its switch then speaks of too (#958). */
@@ -100,7 +104,8 @@ function reachOf(option: string, edges: DistanceEdges | undefined) {
 
 /**
  * One deal-breaker on a screen of its own (#551), saved on leaving as What you
- * seek's other screens are. Everyone comes first, which is having none, then
+ * seek's other screens are. At its top stands whether it is one now, in words
+ * and with a sign of its own. Everyone comes first, which is having none, then
  * the answers that are fine, as whole-width rows unless the list is long (#581):
  * taking back the last one returns to Everyone, which fills by itself and is
  * said to a screen reader, so no filter can stand empty and no switch turns one
@@ -293,6 +298,30 @@ export function DealBreakerFieldScreen({ field: key }: { field: string }) {
     <SafeAreaView className="flex-1 bg-background">
       <ScreenHeader title={t(filterLabelKey(field))} backLabel={t("profile.dealBreakers.back")} />
       <KeyboardScrollView contentContainerClassName="gap-6 p-[20px]">
+        {/* Which of the two it is now, before any answer is read (the maintainer,
+            01/01/2027); while its own answer is missing, the lines under this say how it stands. */}
+        {answered && (
+          <View
+            testID="deal-breaker-state"
+            accessible
+            accessibilityLabel={t(on ? "profile.dealBreakers.on" : "profile.dealBreakers.off")}
+            className={cn(
+              "flex-row items-center gap-[8px] self-start rounded-full border-2 border-stroke px-[12px] py-[6px]",
+              on ? "border-solid bg-chosen" : "border-dashed",
+            )}
+          >
+            <Icon
+              as={on ? Ban : Circle}
+              size={18}
+              strokeWidth={2.5}
+              className={on ? "text-chosen-foreground" : "text-foreground"}
+            />
+            <Text className={cn("shrink font-bold text-label", on && "text-chosen-foreground")}>
+              {t(on ? "profile.dealBreakers.on" : "profile.dealBreakers.off")}
+            </Text>
+          </View>
+        )}
+
         {/* The disclose-to-filter rule, at the moment it matters: the field's own screen is one tap away. */}
         {!answered && field !== "distance" && (
           <View className="gap-2">

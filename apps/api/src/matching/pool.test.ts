@@ -15,7 +15,7 @@ import {
 } from "@kuutti/schema";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { pausedOf } from "./deal-breakers.ts";
+import { dealBreakersFrom, pausedOf } from "./deal-breakers.ts";
 import {
   accepts,
   bandBetween,
@@ -486,23 +486,31 @@ describe("the pool, for any two people", () => {
     }
   });
 
-  it("lets through a filter on vaping exactly those who do not vape, for any other nicotine (#958)", async () => {
+  it("What one uses of other nicotine changes nobody's pool", async () => {
+    const uses = fc.option(answerArb("nicotine"), { nil: undefined });
+    const using = (person: PoolPerson, nicotine: unknown): PoolPerson => {
+      const { nicotine: _was, ...fields } = person.fields;
+      return {
+        ...person,
+        fields: (nicotine === undefined ? fields : { ...fields, nicotine }) as ProfileFields,
+      };
+    };
     await fc.assert(
-      fc.property(answerArb("nicotine"), fc.boolean(), (nicotine, includeUnknown) => {
-        const holder: PoolPerson = {
-          ...person("woman", 30, "woman", 25, 40),
-          fields: { nicotine: ["vaping"] },
-          dealBreakers: [{ field: "nicotine", accept: ["not_vaping"], includeUnknown }],
-        };
-        const other: PoolPerson = {
-          ...person("woman", 30, "woman", 25, 40),
-          fields: { nicotine } as ProfileFields,
-        };
-        const expected = !(nicotine as string[]).includes("vaping");
-        expect(inEachOthersPool(holder, other)).toBe(expected);
-        expect(inEachOthersPool(other, holder)).toBe(expected);
+      fc.property(twoArb, uses, uses, ([a, b], ofA, ofB) => {
+        expect(inEachOthersPool(using(a, ofA), using(b, ofB))).toBe(inEachOthersPool(a, b));
       }),
     );
+    // Nor does a filter on it that one of them had set before it stopped being one.
+    const stored = { field: "nicotine", value: ["not_vaping", "none"], include_unknown: false };
+    const holder: PoolPerson = {
+      ...using(person("woman", 30, "woman", 25, 40), ["none"]),
+      dealBreakers: dealBreakersFrom([stored]),
+    };
+    const other = person("woman", 30, "woman", 25, 40);
+    for (const used of [["vaping"], ["vaping", "snus"], ["pouches"], ["none"], undefined]) {
+      expect(inEachOthersPool(holder, using(other, used))).toBe(true);
+      expect(inEachOthersPool(using(other, used), holder)).toBe(true);
+    }
   });
 
   it("holds both people's filters on the views on drug use, whoever of the two comes first (the maintainer, 01/01/2027)", () => {
@@ -846,44 +854,6 @@ describe("deal-breakers", () => {
     // Whatever they answer, it is asked again.
     const again: PoolPerson = { ...holder, fields: { ...holder.fields, hasKids: "yes_with_me" } };
     expectPool(again, parent, false);
-  });
-
-  describe("A deal-breaker on vaping leaves out whoever vapes, whatever else they use", () => {
-    it.each([
-      ["with", "vaping", "not in"],
-      ["with", "vaping,snus", "not in"],
-      ["with", "vaping,snus,pouches", "not in"],
-      ["without", "snus", "in"],
-      ["without", "snus,pouches", "in"],
-      ["without", "none", "in"],
-      ["without", "nothing", "not in"],
-      ["with", "nothing", "in"],
-    ] as const)(
-      "%s people who did not answer, and other nicotine %s: %s",
-      (unknown, answer, expected) => {
-        const [first, second] = pair();
-        if (!first || !second) throw new Error("no pair");
-        const dealBreakers: DealBreaker[] = [
-          { field: "nicotine", accept: ["not_vaping"], includeUnknown: unknown === "with" },
-        ];
-        // Whichever of the two holds it; the holder's own vaping is an answer, and asks nothing of them.
-        for (const [one, two] of [
-          [first, second],
-          [second, first],
-        ] as const) {
-          const holder: PoolPerson = {
-            ...one,
-            fields: { ...one.fields, nicotine: ["vaping"] },
-            dealBreakers,
-          };
-          const other: PoolPerson = {
-            ...two,
-            fields: { ...two.fields, ...answered("nicotine", answer) },
-          };
-          expectPool(holder, other, expected === "in");
-        }
-      },
-    );
   });
 
   describe("A height deal-breaker compares the other person's height with the holder's own, asked from either side", () => {
