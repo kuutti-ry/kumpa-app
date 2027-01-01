@@ -29,7 +29,7 @@ const auth = jest.requireMock("expo-local-authentication") as Record<
   jest.Mock
 >;
 const { __router: router } = jest.requireMock("expo-router") as {
-  __router: { replace: jest.Mock; back: jest.Mock };
+  __router: { dismissTo: jest.Mock; back: jest.Mock };
 };
 
 type StoredLock = {
@@ -122,7 +122,7 @@ beforeEach(async () => {
   rememberOpenRow(null, null);
   store.clear();
   (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
-  router.replace.mockReset();
+  router.dismissTo.mockReset();
   (AccessibilityInfo.announceForAccessibility as jest.Mock).mockClear();
   (AccessibilityInfo.announceForAccessibilityWithOptions as jest.Mock).mockClear();
   (Sentry.captureException as jest.Mock).mockClear();
@@ -811,7 +811,7 @@ describe("the lock's one offer, after the e-mail", () => {
     await show(<LockOfferScreen />);
     expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
     await press(button("Not now"));
-    expect(router.replace).toHaveBeenCalledWith("/");
+    expect(router.dismissTo.mock.calls).toEqual([["/"]]);
     expect(stored()).toBeNull();
   });
 
@@ -821,7 +821,7 @@ describe("the lock's one offer, after the e-mail", () => {
     await press(biometricsSwitch());
     expect(screen.queryByRole("button", { name: "Not now" })).toBeNull();
     await press(button("Done"));
-    expect(router.replace).toHaveBeenLastCalledWith("/");
+    expect(router.dismissTo.mock.calls).toEqual([["/"]]);
     expect(stored()?.biometrics).toBe(true);
     await press(biometricsSwitch());
     expect(button("Not now")).toBeTruthy();

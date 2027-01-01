@@ -174,6 +174,7 @@ jest.mock("expo-router", () => {
   const { useEffect } = require("react");
   const router = {
     push: jest.fn(),
+    navigate: jest.fn(),
     replace: jest.fn(),
     back: jest.fn(),
     dismissTo: jest.fn(),

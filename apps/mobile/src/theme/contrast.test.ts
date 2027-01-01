@@ -109,6 +109,18 @@ describe("contrast", () => {
     expect(failures.every((f) => f.required === 3 && f.ratio < 3)).toBe(true);
   });
 
+  // The shooting star lies over a sheen, and is held where that is darkest and where it is lightest.
+  it.each(["silver", "silver-shine"])("fails a shooting star too faint over its %s", (metal) => {
+    const light = parseTokenSets(TOKENS)[":root"];
+    if (!light) throw new Error("no :root set");
+    // The same grey at 40% lightness: about 3:1 under the dark ink.
+    const failures = checkContrast({ ":root": { ...light, [metal]: "225 9% 40%" } });
+    expect(failures.map((f) => `${f.foreground}/${f.background}`)).toEqual([
+      `silver-foreground/${metal}`,
+    ]);
+    expect(failures.every((f) => f.required === 4.5 && f.ratio < 4.5)).toBe(true);
+  });
+
   it("fails a seeks bar that misses a band", () => {
     const light = parseTokenSets(TOKENS)[":root"];
     if (!light) throw new Error("no :root set");

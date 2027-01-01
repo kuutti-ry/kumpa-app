@@ -28,7 +28,7 @@ jest.mock("@/theme/ThemeProvider", () => {
 });
 
 const { __router: router } = jest.requireMock("expo-router") as {
-  __router: { push: jest.Mock; replace: jest.Mock; setParams: jest.Mock };
+  __router: { push: jest.Mock; dismissTo: jest.Mock; setParams: jest.Mock };
 };
 // Safari's sheet inside the app, where an iPhone opens the bank, and on
 // Android the tab of the phone's browser, by the same call (browser.ts,
@@ -125,7 +125,7 @@ const remember = () => store.set(AGREED, "true");
 beforeEach(async () => {
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   fetchMock.mockReset();
-  router.replace.mockReset();
+  router.dismissTo.mockReset();
   router.setParams.mockReset();
   await clearSession();
   await takeLoginStarted();
@@ -382,7 +382,7 @@ describe("SignInScreen", () => {
     // The sheet goes as the app asked: that is no failure and no second start.
     await act(async () => up.resolve({ type: "dismiss" }));
     if ("code" in params) {
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
       expect(screen.queryByText(REFUSED)).toBeNull();
     } else {
       expect(await screen.findByText("Nothing was saved.")).toBeTruthy();
@@ -424,7 +424,7 @@ describe("SignInScreen", () => {
     expect(second).not.toBe(first);
 
     await view.rerender(underProviders(<SignInScreen code={CODE} />));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
     const sent = fetchMock.mock.calls[0]?.[0] as Request;
     const body = JSON.parse(await sent.text());
     expect(body).toEqual({ code: CODE, verifier: expect.stringMatching(HEX_64) });
@@ -452,14 +452,14 @@ describe("SignInScreen", () => {
     expect(drawn()).toEqual(BARE_REFUSAL);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(currentSession()).toBeNull();
-    expect(router.replace).not.toHaveBeenCalled();
+    expect(router.dismissTo).not.toHaveBeenCalled();
   });
 
   it("exchanges the code the deep link carried, keeps the session and goes home", async () => {
     await markLoginStarted(VERIFIER);
     fetchMock.mockResolvedValueOnce(json(tokens));
     await renderWithTheme(<SignInScreen code={CODE} />);
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
     const sent = fetchMock.mock.calls[0]?.[0] as Request;
     expect(sent.url).toBe(`${apiBaseUrl()}/auth/exchange`);
     expect(JSON.parse(await sent.text())).toEqual({ code: CODE, verifier: VERIFIER });
@@ -540,7 +540,7 @@ describe("SignInScreen", () => {
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(currentSession()).toBeNull();
-    expect(router.replace).not.toHaveBeenCalled();
+    expect(router.dismissTo).not.toHaveBeenCalled();
   });
 
   it("shows the refusal the deep link carried", async () => {
@@ -1215,7 +1215,7 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
       order.push(`consent ${body.kind}`);
       return (options.consent ?? consentsAnswer)(String(body.kind));
     });
-    router.replace.mockImplementation((to: string) => order.push(`replace ${to}`));
+    router.dismissTo.mockImplementation((to: string) => order.push(`dismissTo ${to}`));
     return { calls, order };
   }
   const posted = (calls: Call[]) => calls.filter((call) => call.path === "/consents");
@@ -1341,9 +1341,9 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
     expect(await screen.findByRole("button", { name: "Sign in with your bank" })).toBeTruthy();
     expect(screen.queryByText(TERMS_TITLE)).toBeNull();
     await throughTheBank(view);
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
     // The held answers are what becomes rows, not the phone's memory: none were given here.
-    expect(order).toEqual(["exchange", "replace /"]);
+    expect(order).toEqual(["exchange", "dismissTo /"]);
     expect(posted(calls)).toEqual([]);
   });
 
@@ -1368,9 +1368,9 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
     const view = await atTheBank(<SignInScreen />);
     await agree();
     await throughTheBank(view);
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
     // In order, all before the screen goes home: onboarding then finds them given.
-    expect(order).toEqual(["exchange", "consent terms", "consent privacy", "replace /"]);
+    expect(order).toEqual(["exchange", "consent terms", "consent privacy", "dismissTo /"]);
     // Bound to the account the exchange made, in the language the texts were shown in.
     expect(posted(calls)).toEqual(
       // With no version: which text is in force is the API's to say (#911).
@@ -1399,7 +1399,7 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
       await waitFor(() => expect(sheet).toHaveBeenCalledTimes(1));
       expect(lastStart().url).toBe(`${apiBaseUrl()}/auth/start?platform=ios&locale=fi`);
       await view.rerender(underProviders(<SignInScreen code={CODE} />));
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
       expect(posted(calls).map((call) => [call.kind, call.locale])).toEqual([
         ["terms", "fi"],
         ["privacy", "fi"],
@@ -1427,9 +1427,9 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
       const view = await atTheBank(<SignInScreen />);
       await agree();
       await throughTheBank(view);
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
       // The terms did not land, so the privacy summary waits.
-      expect(order).toEqual(["exchange", "consent terms", "replace /"]);
+      expect(order).toEqual(["exchange", "consent terms", "dismissTo /"]);
       expect(posted(calls)).toHaveLength(1);
       expect(currentSession()?.sessionId).toBe(tokens.sessionId);
       expect(screen.queryByText(REFUSED)).toBeNull();
@@ -1449,8 +1449,8 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
     const view = await atTheBank(<SignInScreen />);
     await agree();
     await throughTheBank(view);
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
-    expect(order).toEqual(["exchange", "consent terms", "consent privacy", "replace /"]);
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
+    expect(order).toEqual(["exchange", "consent terms", "consent privacy", "dismissTo /"]);
     expect(store.has(AGREED)).toBe(false);
   });
 
@@ -1475,13 +1475,13 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
     expect(await screen.findByText(TERMS_TITLE)).toBeTruthy();
     await agree();
     await throughTheBank(view, "d".repeat(43));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
     expect(order).toEqual([
       "exchange",
       "exchange",
       "consent terms",
       "consent privacy",
-      "replace /",
+      "dismissTo /",
     ]);
   });
 
@@ -1531,13 +1531,13 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
     expect(heldAgreements()).not.toBeNull();
 
     await act(async () => answers[1].resolve(json(tokens)));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
     expect(order).toEqual([
       "exchange",
       "exchange",
       "consent terms",
       "consent privacy",
-      "replace /",
+      "dismissTo /",
     ]);
   });
 
@@ -1592,7 +1592,7 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
     // Another attempt's mark, as if started elsewhere since: its code is exchanged, the answers are not its.
     await markLoginStarted("e".repeat(64));
     await view.rerender(underProviders(<SignInScreen code={CODE} />));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
     expect(posted(calls)).toEqual([]);
   });
 
@@ -1634,8 +1634,8 @@ describe("SignInScreen: the terms before the bank (#418, #681, ADR-010 §15)", (
     const { calls, order } = serve();
     await markLoginStarted(VERIFIER);
     await renderWithTheme(<SignInScreen code={CODE} />);
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
-    expect(order).toEqual(["exchange", "replace /"]);
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
+    expect(order).toEqual(["exchange", "dismissTo /"]);
     expect(posted(calls)).toEqual([]);
     expect(screen.queryByText(TERMS_TITLE)).toBeNull();
     expect(store.has(AGREED)).toBe(false);
