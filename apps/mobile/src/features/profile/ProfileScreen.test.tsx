@@ -24,7 +24,7 @@ function answerOf(key: ProfileFieldKey): unknown {
   return true;
 }
 
-const NEEDED = "Needed before your card can be shown";
+const NEEDED = "Required";
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 10));
 const show = (ui: React.ReactElement) =>
   act(async () => {
@@ -205,6 +205,22 @@ describe("ProfileScreen", () => {
       expect(router.push).toHaveBeenCalledWith("/profile/voice");
     });
 
+    it.each([
+      ["approved", "My worst joke, Done", true],
+      ["pending", undefined, false],
+      ["queued", undefined, false],
+      ["rejected", undefined, false],
+    ])(
+      "has the check mark once it is approved, and none before (the maintainer, 01/01/2027): %s",
+      async (state, heard, marked) => {
+        fakeApi([[]], { voice: { ...answer, state } });
+        await show(<ProfileScreen />);
+        await screen.findByText("My worst joke");
+        expect(progressValue("Voice answer")).toBe(heard);
+        expect(isMarkedDone("Voice answer")).toBe(marked);
+      },
+    );
+
     it("reads it again when the list is back in front", async () => {
       fakeApi([[]], { voice: null });
       await show(<ProfileScreen />);
@@ -293,7 +309,7 @@ describe("ProfileScreen", () => {
     expectPinnedHeader("Your profile", "See your card");
   });
 
-  it("has onboarding's four parts and order, a row for each page, with the voice answer and the later questions (#912)", async () => {
+  it("has everything about oneself under one heading, then whom one looks for, then the later questions, in onboarding's order with a row for each page (#912; the maintainer, 01/01/2027)", async () => {
     fakeApi([["display_name", "photos"]]);
     await show(<ProfileScreen />);
     await waitFor(() => expect(screen.getByText("Interests")).toBeTruthy());
@@ -309,10 +325,8 @@ describe("ProfileScreen", () => {
       "Languages",
       "Kids",
       "Smoking and nicotine",
-      "LOOKING FOR",
-      "What you seek",
-      "Relationship structure",
-      "MORE ABOUT YOU",
+      "Photos",
+      "Questions",
       "Interests",
       "Religion",
       "Work",
@@ -321,11 +335,11 @@ describe("ProfileScreen", () => {
       "Exercise",
       "Star sign",
       "Pets",
-      "PHOTOS AND WORDS",
-      "Photos",
-      "Questions",
       "Voice answer",
       "About me",
+      "LOOKING FOR",
+      "What you seek",
+      "Relationship structure",
       "Fill in the rest when you have a moment",
     ]);
     expect(screen.getByText("Before your card can be shown")).toBeTruthy();
@@ -348,7 +362,6 @@ describe("ProfileScreen", () => {
     };
     const HINTS = [
       ["Politics", "Parties you could vote for"],
-      ["Smoking and nicotine", "Smoking, vaping, snus and nicotine pouches"],
       ["Drinking and drugs", "How often you drink and your views on drug use"],
       ["Work", "Work status, field and job title"],
       ["Interests", "Things you like doing"],
@@ -364,29 +377,27 @@ describe("ProfileScreen", () => {
       },
     );
 
-    it("says it after what the star means, where a row has both", async () => {
+    it.each([
+      ["Education", "Education level, school and guild"],
+      ["Smoking and nicotine", "Smoking, vaping, snus and nicotine pouches"],
+    ])("says it after what the star means, where a row has both: %s", async (title, hint) => {
       await ready();
-      expect(row("Education").props.accessibilityHint).toBe(
-        `${NEEDED}, Education level, school and guild`,
-      );
+      expect(row(title).props.accessibilityHint).toBe(`${NEEDED}, ${hint}`);
+      expect(screen.queryByText(hint, { includeHiddenElements: true })).toBeNull();
     });
 
-    it.each([
-      "Relationship structure",
-      "Religion",
-      "Kids",
-      "Exercise",
-      "Pets",
-      "Star sign",
-      "About me",
-    ])("has none on %s, which its title says", async (title) => {
-      await ready();
-      expect(row(title).props.accessibilityHint).toBeUndefined();
-    });
+    it.each(["Relationship structure", "Religion", "Exercise", "Pets", "Star sign", "About me"])(
+      "has none on %s, which its title says",
+      async (title) => {
+        await ready();
+        expect(row(title).props.accessibilityHint).toBeUndefined();
+      },
+    );
 
     it.each([
       ["Questions", "Pick 3 to 6 questions and answer each in a sentence or two."],
       ["Photos", "What others see first on your card"],
+      ["Kids", "Pick the one that is true for you now."],
       ["What you seek", "Whom, what ages, what you are here for and your deal-breakers"],
     ])("has only what the star says as the hint on %s, and no line (#616)", async (title, line) => {
       await ready();
@@ -412,14 +423,14 @@ describe("ProfileScreen", () => {
         "Alkoholi ja huumeet",
         "Alkoholin käyttösi ja suhtautumisesi huumeisiin",
         "Kysymykset",
-        "Tarvitaan, ennen kuin korttisi voidaan näyttää",
+        "Pakollinen tieto",
       ],
       [
         "sv-FI",
         "Alkohol och droger",
         "Hur ofta du dricker och din inställning till droger",
         "Frågor",
-        "Behövs innan ditt kort kan visas",
+        "Obligatorisk uppgift",
       ],
     ])("says it in %s", async (tag, title, hint, questions, needed) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
@@ -446,9 +457,11 @@ describe("ProfileScreen", () => {
         "Home",
         "Education",
         "Languages",
-        "What you seek",
+        "Kids",
+        "Smoking and nicotine",
         "Photos",
         "Questions",
+        "What you seek",
       ],
       NEEDED,
     ],
@@ -461,11 +474,13 @@ describe("ProfileScreen", () => {
         "Koti",
         "Koulutus",
         "Kielet",
-        "Mitä etsit",
+        "Lapset",
+        "Tupakka ja nikotiini",
         "Kuvat",
         "Kysymykset",
+        "Mitä etsit",
       ],
-      "Tarvitaan, ennen kuin korttisi voidaan näyttää",
+      "Pakollinen tieto",
     ],
     [
       "sv-FI",
@@ -476,14 +491,16 @@ describe("ProfileScreen", () => {
         "Bostadsort",
         "Utbildning",
         "Språk",
-        "Vad du söker",
+        "Barn",
+        "Rökning och nikotin",
         "Foton",
         "Frågor",
+        "Vad du söker",
       ],
-      "Behövs innan ditt kort kan visas",
+      "Obligatorisk uppgift",
     ],
   ])(
-    "stars in %s what onboarding cannot be left without, and nothing else, and says under the list what the star means, complete or not (#616, #912)",
+    "stars in %s what onboarding cannot be left without, and nothing else, and says under the list what the star means, complete or not (#616, #912; the maintainer, 01/01/2027)",
     async (tag, titles, words) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
       try {
@@ -580,6 +597,8 @@ describe("ProfileScreen", () => {
     expect(screen.getAllByText(/^\d+\/\d+$/, hidden).map((node) => node.props.children)).toEqual([
       "0/1", // Education
       "1/2", // Smoking and nicotine
+      "1/2", // Photos
+      "1/3", // Questions
       "0/1", // Religion
       "1/2", // Work
       "0/2", // Drinking and drugs
@@ -587,15 +606,13 @@ describe("ProfileScreen", () => {
       "0/1", // Exercise
       "0/1", // Star sign
       "0/1", // Pets
-      "1/2", // Photos
-      "1/3", // Questions
     ]);
     expect(screen.queryAllByText(/^\d+\/\d+$/)).toEqual([]);
     for (const name of ["Name", "Gender", "What you seek", "Kids", "Interests", "About me"]) {
       expect(isMarkedDone(name)).toBe(true);
     }
     expect(screen.queryAllByTestId("progress-done")).toEqual([]);
-    // Nobody is asked for a voice answer, so nothing counts it (ADR-086), and the later questions are no part one fills.
+    // Nobody has to give a voice answer, so nothing counts one that is not there (ADR-086), and the later questions are no part one fills.
     expect(progressValue("Voice answer")).toBeUndefined();
     expect(isMarkedDone("Voice answer")).toBe(false);
     expect(progressValue("Fill in the rest when you have a moment")).toBeUndefined();

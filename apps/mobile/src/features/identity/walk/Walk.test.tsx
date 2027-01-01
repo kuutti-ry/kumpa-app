@@ -741,10 +741,8 @@ describe("what each screen waits for (#958)", () => {
 
   it("waits for the level of education alone, and says which that is", async () => {
     await openAt("education", without("education"));
-    expect(
-      screen.getByLabelText("Education level, Needed before your card can be shown"),
-    ).toBeTruthy();
-    expect(screen.getByText("* Needed before your card can be shown")).toBeTruthy();
+    expect(screen.getByLabelText("Education level, Required")).toBeTruthy();
+    expect(screen.getByText("* Required")).toBeTruthy();
     expect(disabled("Continue")).toBe(true);
     await fireEvent.press(row("Doctorate"));
     // The school is asked once there is a level, and may be left.

@@ -687,10 +687,11 @@ export function hiddenAtStart(
 }
 
 /**
- * What a person fills in, a page each, in four parts (#863, ADR-010 §23; the
- * maintainer, 28/12/2026): about oneself, whom one looks for, more about
- * oneself, and what others see, read and hear. Written once: the profile's
- * list has them under these headings (#912), and the later questions follow.
+ * What a person fills in, a page each, in onboarding's four parts (#863,
+ * ADR-010 §23; the maintainer, 28/12/2026): about oneself, whom one looks for,
+ * more about oneself, and what others see, read and hear. Written once: the
+ * profile's list puts them together again, about oneself and then whom one
+ * looks for (the maintainer, 01/01/2027), and the later questions follow.
  * Inside each part they stand in the order onboarding asks them (#958): first
  * what it waits for, then the rest by how much an answer is worth to somebody
  * reading the card.
@@ -701,8 +702,7 @@ export const PROFILE_PARTS = {
   more: ["hobbies", "religion", "work", "drinking", "politics", "exercise", "zodiac", "pets"],
   words: ["photos", "prompts", "voice", "bio"],
 } as const;
-export type ProfilePart = keyof typeof PROFILE_PARTS;
-export type ProfilePage = (typeof PROFILE_PARTS)[ProfilePart][number];
+export type ProfilePage = (typeof PROFILE_PARTS)[keyof typeof PROFILE_PARTS][number];
 
 /**
  * The fields a page asks, in the order it asks them; a page of something else

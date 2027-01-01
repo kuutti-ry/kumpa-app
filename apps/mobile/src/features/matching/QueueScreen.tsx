@@ -19,6 +19,7 @@ import {
   ProfileCardView,
   partWords,
   SEEK_PATH,
+  SeekButton,
 } from "@/features/profile";
 import { useDecisionButtons } from "@/lib/decision-buttons";
 import { useT } from "@/lib/locale";
@@ -78,7 +79,8 @@ const NAMES_A_PART: ReadonlySet<QueueChoice> = new Set(["like", "fish"]);
  * brings the last card back, and the button whose choice stands carries a check
  * until another is pressed, since Undo alone takes nothing back. Where they sit
  * is the person's (#82), Undo too in one-handed mode. In the header's corner is
- * the person's own photo, the way to their profile. A like that makes a match
+ * the person's own photo, the way to their profile, and left of it the way to
+ * What you seek, but on a card of the Later list. A like that makes a match
  * says so and leads to the
  * conversation; one refused over the conversations waiting says how many, and
  * the card stays (ADR-062 §5). The match is a hello (`MatchPop`), with the
@@ -231,6 +233,7 @@ export function QueueScreen({ star }: { star?: string }) {
             <Icon as={Undo2} />
           </Button>
         )}
+        {!star && <SeekButton />}
         <ProfileButton />
       </ScreenHeader>
       {words !== null && (

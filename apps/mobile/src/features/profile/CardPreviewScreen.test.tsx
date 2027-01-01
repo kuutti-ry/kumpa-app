@@ -230,8 +230,9 @@ describe("CardPreviewScreen", () => {
     // prompts in turn, the beliefs last (the maintainer, 01/01/2027).
     const order = textsOf(screen.toJSON());
     const places = [
-      "Genderfluid",
       "Espoo",
+      "171\u00a0cm",
+      "Genderfluid",
       "Something long-term",
       "I own too many plants.",
       "Architect",

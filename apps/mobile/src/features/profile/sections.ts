@@ -47,10 +47,24 @@ export function sectionOf(item: SectionItem | ProfileFieldKey): SectionId {
   return id;
 }
 
-const NEEDED: readonly SectionItem[] = ["displayName", ...FIELDS_FOR_COMPLETENESS, "prompts"];
+const NEEDED: readonly SectionItem[] = [
+  "displayName",
+  ...FIELDS_FOR_COMPLETENESS,
+  // A card is shown without these three, and a filter reads the silence (#958).
+  "hasKids",
+  "wantsKids",
+  "smoking",
+  "intent",
+  "prompts",
+];
 
-/** What a card is not shown without (#863): starred on its row of the profile's list, and on a page that asks more beside it. */
-export const isNeeded = (item: SectionItem): boolean => NEEDED.includes(item);
+/**
+ * What everybody has to answer: onboarding's way on waits for it
+ * (`walk/steps.ts` reads this too), and the profile stars it, on its row of the
+ * list and on a page that asks more beside it (the maintainer, 01/01/2027).
+ */
+export const isNeeded = (item: SectionItem | ProfileFieldKey): boolean =>
+  (NEEDED as readonly string[]).includes(item);
 
 /** What one is here for: What you seek opens it, one door, so the profile's list has no row for it (#542). */
 export const INTENT_SECTION = "intent" satisfies SectionId;

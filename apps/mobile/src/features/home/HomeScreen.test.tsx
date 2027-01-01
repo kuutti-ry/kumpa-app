@@ -30,7 +30,7 @@ const { __router: router } = jest.requireMock("expo-router") as {
   __router: { push: jest.Mock; replace: jest.Mock };
 };
 
-/** What the row above the screen holds, left to right, as drawn. */
+/** The buttons of the row above the screen, left to right, as drawn. */
 function topRow(): HostNode[] {
   const find = (node: HostNode | string): HostNode | null => {
     if (typeof node === "string") return null;
@@ -42,7 +42,7 @@ function topRow(): HostNode[] {
     return null;
   };
   const row = find(screen.toJSON() as HostNode);
-  return (row?.children ?? []).filter((child): child is HostNode => typeof child !== "string");
+  return row ? pressables(row) : [];
 }
 
 const counter: PondCounterResponse = { k: 10, day: "2026-10-05", finished: 150, seeks: null };
@@ -102,7 +102,7 @@ beforeEach(async () => {
 });
 
 describe("HomeScreen", () => {
-  it("shows the pond, the gate and the profile, and the two buttons at the top", async () => {
+  it("shows the pond and the gate, and at the top the settings, what one seeks and the profile", async () => {
     await renderWithTheme(<HomeScreen />);
     expect(screen.getByRole("heading", { name: "Kumpa" })).toBeTruthy();
     // Both cards have fetched and painted before anything is pressed.
@@ -113,8 +113,13 @@ describe("HomeScreen", () => {
     ).toBeTruthy();
     const user = userEvent.setup();
     await user.press(screen.getByRole("button", { name: "Your profile" }));
+    await user.press(screen.getByRole("button", { name: "What you seek" }));
     await user.press(screen.getByRole("button", { name: "Settings" }));
-    expect(router.push.mock.calls.map((c) => c[0])).toEqual(["/profile", "/settings"]);
+    expect(router.push.mock.calls.map((c) => c[0])).toEqual([
+      "/profile",
+      "/profile/seek",
+      "/settings",
+    ]);
     // Nothing of the old smoke screen: no API card, no Retry.
     expect(screen.queryByText(/git commit/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
@@ -127,12 +132,13 @@ describe("HomeScreen", () => {
     ["a dev build", false],
     ["the store's build", true],
   ])(
-    "has the settings at the top left and the person's own photo at the top right, and nothing else there, in %s (#511, #861; the maintainer, 01/01/2027)",
+    "has the settings at the top left, what one seeks and the person's own photo at the top right, and nothing else there, in %s (#511, #861; the maintainer, 01/01/2027)",
     async (_, store) => {
       mockProduction = store;
       await renderWithTheme(<HomeScreen />);
       expect(topRow().map((place) => place.props.accessibilityLabel)).toEqual([
         "Settings",
+        "What you seek",
         "Your profile",
       ]);
     },
@@ -145,7 +151,7 @@ describe("HomeScreen", () => {
 
   // The profile is for whoever has finished the start; the settings' way out is for everybody.
   it.each(["checking", "unknown", "incomplete"] as const)(
-    "has no photo in its corner while the gate is %s, and the settings all the same",
+    "has neither in that corner while the gate is %s, and the settings all the same",
     async (status) => {
       mockGate = { status };
       await renderWithTheme(<HomeScreen />);
@@ -163,14 +169,10 @@ describe("HomeScreen", () => {
     expect(screen.queryByText("People on Kumpa")).toBeNull();
   });
 
-  it("leaves the photos, the later questions and what one seeks to the profile, which holds them (#239, ADR-062 §11)", async () => {
+  it("leaves the photos and the later questions to the profile, which holds them (#239)", async () => {
     await renderWithTheme(<HomeScreen />);
     expect(await screen.findByRole("button", { name: "Your profile" })).toBeTruthy();
-    for (const name of [
-      "Your photos",
-      "Fill in the rest when you have a moment",
-      "What you seek",
-    ]) {
+    for (const name of ["Your photos", "Fill in the rest when you have a moment"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
   });

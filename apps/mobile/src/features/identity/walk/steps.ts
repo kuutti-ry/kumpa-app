@@ -6,6 +6,7 @@ import {
   type ProfileFieldKey,
   type ProfilePage,
 } from "@kuutti/schema";
+import { isNeeded } from "@/features/profile";
 import type { HeldAnswers } from "../held-answers";
 
 /**
@@ -63,17 +64,11 @@ export const STEP_FIELDS: Partial<Record<WalkStep, readonly ProfileFieldKey[]>> 
 };
 
 /**
- * Those of them its way on waits for; the rest may be left empty. Only this
- * walk waits for having kids, wanting them and smoking: a card without them is
- * shown, and a filter reads the silence (#958; the maintainer, 31/12/2026).
- * "Prefer not to say" is an answer.
+ * Those of them its way on waits for, which the profile stars; the rest may be
+ * left empty. "Prefer not to say" is an answer.
  */
-const NEEDED: Partial<Record<WalkStep, readonly ProfileFieldKey[]>> = {
-  ...STEP_FIELDS,
-  education: ["education"],
-  smoking: ["smoking"],
-};
-export const neededOf = (step: WalkStep): readonly ProfileFieldKey[] => NEEDED[step] ?? [];
+export const neededOf = (step: WalkStep): readonly ProfileFieldKey[] =>
+  (STEP_FIELDS[step] ?? []).filter(isNeeded);
 
 /** The screen after this one, or "done" after the last: the terms come next. */
 export const stepAfter = (step: WalkStep): WalkStep | "done" =>

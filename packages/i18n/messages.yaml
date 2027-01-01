@@ -123,7 +123,7 @@ profile.section.photos.title:
 
 profile.part.about:
   en: "About you"
-  description: "Heading over the first group of rows on the profile list (#912): name, gender, height, home, education, languages, kids and smoking (#958). The words of onboarding.aboutProgress."
+  description: "Heading over the first group of rows on the profile list (#912): everything the person says about themself, from the name to About me, the photos and the questions among them. The words of onboarding.aboutProgress."
   fi: "Sinusta"
   sv: "Om dig"
 
@@ -132,18 +132,6 @@ profile.part.seek:
   description: "Heading over the second group of rows on the profile list (#912): whom the person seeks, what for, the ages and the relationship structure. The words of onboarding.seekProgress."
   fi: "Mitä etsit"
   sv: "Vad du söker"
-
-profile.part.more:
-  en: "More about you"
-  description: "Heading over the third group of rows on the profile list (#912): hobbies to pets, which nobody has to answer (#958)."
-  fi: "Lisää sinusta"
-  sv: "Mer om dig"
-
-profile.part.words:
-  en: "Photos and words"
-  description: "Heading over the last group of rows on the profile list (#912): photos, questions, the voice answer and the words about oneself. The words of onboarding.wordsProgress."
-  fi: "Kuvat ja sanat"
-  sv: "Foton och ord"
 
 profile.section.name.title:
   en: "Name"
@@ -3601,10 +3589,10 @@ profile.completeness.intent:
   sv: "Vad du är här för"
 
 profile.needed.hint:
-  en: "Needed before your card can be shown"
-  description: "What a star after a field or a row of the profile means (#616): the footnote under the starred rows, and what a screen reader hears on each starred one in place of the star. The same words as the completeness checklist's heading. Nothing is refused for it: an unfinished card is only not shown."
-  fi: "Tarvitaan, ennen kuin korttisi voidaan näyttää"
-  sv: "Behövs innan ditt kort kan visas"
+  en: "Required"
+  description: "What a star after a field or a row of the profile means (#616): the footnote under the starred rows, and what a screen reader hears on each starred one in place of the star. Everything onboarding waits for has one, whether a card is shown without it (kids, smoking) or not."
+  fi: "Pakollinen tieto"
+  sv: "Obligatorisk uppgift"
 
 profile.tip.title:
   en: "A tip for your photos"
@@ -5724,9 +5712,15 @@ photos.zoom.label:
   fi: "Kuva {position, number} / {total, number}, täysikokoinen"
   sv: "Foto {position, number} av {total, number}, i full storlek"
 
+photos.zoom.title:
+  en: "Photo"
+  description: "Title of the full-size screen of one of the person's own photos, in its header beside the back arrow. The same word as chat.photo.photo."
+  fi: "Kuva"
+  sv: "Foto"
+
 photos.zoom.back:
   en: Back to your photos
-  description: Zoom screen, the button that returns to the photos screen.
+  description: What a screen reader says for the back arrow of the full-size screen of one of the person's own photos.
   fi: Takaisin kuviisi
   sv: Tillbaka till dina foton
 

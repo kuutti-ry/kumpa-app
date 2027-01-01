@@ -54,8 +54,8 @@ const SAFETY_ACTION = "blockOrReport";
  * care enough about to filter on. Named here and not read from the
  * deal-breakers: a religion, the parties and the views on drug use take one too
  * (#960, #958), and each keeps its place, the beliefs at the card's end since
- * they are sensitive and nobody's first fact. The height is under the name, by
- * the gender and the home (the maintainer, 01/01/2027).
+ * they are sensitive and nobody's first fact. The height is under the name,
+ * between the home and the gender (the maintainer, 01/01/2027).
  */
 const KEY_FACTS: readonly ProfileFieldKey[] = [
   "intent",
@@ -166,10 +166,10 @@ type HeaderWord = { text: string; heard?: string };
 /**
  * A card as others see it (#47, #150), one scroll the way Hinge has it (the
  * maintainer's of 26/11/2026, after the two depths of #644): the name with the
- * age, then the gender with the person's own words for it after it, or in its place
- * where one of them says it (`saysNonBinary`), the height, the
- * name of the home and, in a queue, how far it is in words (ADR-061 §3, §5), on one
- * line with no kilometres and no meaning in a colour; the first photo; the key
+ * age, then the name of the home and, in a queue, how far it is in words (ADR-061
+ * §3, §5), the height, and the gender with the person's own words for it after it,
+ * or in its place where one of them says it (`saysNonBinary`), on one line
+ * with no kilometres and no meaning in a colour; the first photo; the key
  * facts as chips; then the voice answer (ADR-086 §2) and the bio, which nobody
  * has to give and which say the most, and under them the prompts and the other
  * answers in turn, each group under its heading, the beliefs last. The further
@@ -257,13 +257,18 @@ export function ProfileCardView({
   };
   // An API from before 01/01/2027 still sends "Just non-binary", which adds nothing.
   const genderWords = (card.fields.identityLabel ?? []).filter(addsToGender);
-  /** The header's one line (#644): each word its own text, heard on its own. */
+  /**
+   * The header's one line (#644): each word its own text, heard on its own. What
+   * every card has in one form comes first, and the gender, which may be many
+   * words, last, so the line starts the same way from card to card (the
+   * maintainer, 01/01/2027).
+   */
   const line: HeaderWord[] = [
-    card.gender && !genderWords.some(saysNonBinary) ? t(genderKey(card.gender)) : null,
-    ...genderWords.map((option) => t(optionKey("identityLabel", option))),
-    height,
     card.place ? placeName(card.place, locale) : null,
     distance ? t(optionKey("distance", distance)) : null,
+    height,
+    card.gender && !genderWords.some(saysNonBinary) ? t(genderKey(card.gender)) : null,
+    ...genderWords.map((option) => t(optionKey("identityLabel", option))),
   ].flatMap((word) => (word === null ? [] : [typeof word === "string" ? { text: word } : word]));
 
   /** One answer as the card says it; null for a hobby outside the list that its owner did not name. */
@@ -722,7 +727,7 @@ const POSTER_TONES = ["bg-chip-1", "bg-chip-2", "bg-chip-3"] as const;
 
 /**
  * The header's words on one line (#644), apart by a drawn dot that is no
- * text: the gender, the person's own words for it, the height, the home, the band.
+ * text: the home, the band, the height, the gender, the person's own words for it.
  * Each stays a text of its own and no sentence is built around the place's name (TD-17).
  * A dot stands in the room before its word, and where the line wraps that room
  * is outside the edge and cut off, so that no line begins or ends with a dot.

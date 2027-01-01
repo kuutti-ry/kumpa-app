@@ -224,7 +224,7 @@ describe("SeekScreen", () => {
 
   it("stars its three questions, what the card needs, and says what the star means under them (#616, #912)", async () => {
     await opened();
-    const needed = "Needed before your card can be shown";
+    const needed = "Required";
     for (const name of [WHOM, AGES, INTENT]) {
       expect(screen.getByRole("button", { name }).props.accessibilityHint).toMatch(
         new RegExp(`^${needed}`),
@@ -433,7 +433,7 @@ describe("SeekScreen", () => {
   it("has only its star's hint and no value while what one is here for is unanswered", async () => {
     await opened({ fields: {} });
     expect(heard(INTENT)).toBeUndefined();
-    expect(row(INTENT).props.accessibilityHint).toBe("Needed before your card can be shown");
+    expect(row(INTENT).props.accessibilityHint).toBe("Required");
     // The title is the row's one text.
     expect(within(row(INTENT)).getAllByText(/./)).toHaveLength(1);
     await press(row(INTENT));
@@ -693,7 +693,7 @@ describe("SeekScreen", () => {
       [INTENT, "/profile/section/intent"],
     ] as const) {
       expect(heard(title)).toBeUndefined();
-      expect(row(title).props.accessibilityHint).toBe("Needed before your card can be shown");
+      expect(row(title).props.accessibilityHint).toBe("Required");
       await press(row(title));
       expect(router.push).toHaveBeenLastCalledWith(path);
     }

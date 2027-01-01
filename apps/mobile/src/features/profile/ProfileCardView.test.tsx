@@ -106,7 +106,7 @@ describe("ProfileCardView", () => {
   describe("the place and how far (#514, ADR-061)", () => {
     const place = { fi: "Kallio", sv: "Berghäll" };
 
-    it("says the gender, the words for it, the height, the place and the band on one line under the name, apart by a drawn dot, before the words (#644)", async () => {
+    it("says the place, the band, the height, the gender and the words for it on one line under the name, apart by a drawn dot, before the words (#644; the maintainer, 01/01/2027)", async () => {
       await renderWithTheme(
         <ProfileCardView
           card={{
@@ -119,7 +119,7 @@ describe("ProfileCardView", () => {
           distance="close"
         />,
       );
-      const words = ["Non-binary", "Questioning", "168\u00a0cm", "Kallio", "Close"];
+      const words = ["Kallio", "Close", "168\u00a0cm", "Non-binary", "Questioning"];
       expect(texts(screen.toJSON())).toEqual(["Aino, 36", ...words, "Long walks."]);
       // One line, each word a text of its own and heard on its own; the dots are no text.
       const line = screen.getByTestId("card-line");
@@ -148,13 +148,13 @@ describe("ProfileCardView", () => {
             .find((each) => each.startsWith(`${name}-[`))
             ?.match(/\[(\d+)px\]/)?.[1],
         );
-      const row = screen.getByText("Woman").parent?.parent ?? null;
+      const row = screen.getByText("Kallio").parent?.parent ?? null;
       expect(row?.parent).toBe(line);
       expect(classes(row)).toContain("flex-wrap");
       // Every word starts as far in as the row starts out, past the edge that cuts.
       expect(classes(line)).toContain("overflow-hidden");
       const room = px(row, "-ml");
-      for (const [at, word] of ["Woman", "168\u00a0cm", "Kallio", "Close"].entries()) {
+      for (const [at, word] of ["Kallio", "Close", "168\u00a0cm", "Woman"].entries()) {
         const box = screen.getByText(word).parent;
         expect(px(box, "pl")).toBe(room);
         const dots = within(box as typeof line).queryAllByTestId("card-line-dot", {
@@ -241,14 +241,14 @@ describe("ProfileCardView", () => {
       ["fi-FI", "Nainen", "Kallio", "Pituus: 168\u00a0cm"],
       ["sv-FI", "Kvinna", "Berghäll", "Längd: 168\u00a0cm"],
     ])(
-      "says the height between the gender and the place, heard with its question, and on no chip, for a %s reader (the maintainer, 01/01/2027)",
+      "says the height between the place and the gender, heard with its question, and on no chip, for a %s reader (the maintainer, 01/01/2027)",
       async (tag, gender, home, heard) => {
         (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
         try {
           await renderWithTheme(
             <ProfileCardView card={{ ...bare, gender: "woman", fields: { height: 168 }, place }} />,
           );
-          expect(texts(screen.toJSON())).toEqual(["Aino, 36", gender, "168\u00a0cm", home]);
+          expect(texts(screen.toJSON())).toEqual(["Aino, 36", home, "168\u00a0cm", gender]);
           expect(texts(screen.getByLabelText(heard))).toEqual(["168\u00a0cm"]);
           // The words say by themselves of what they are.
           for (const word of [gender, home]) {
@@ -813,7 +813,7 @@ describe("ProfileCardView", () => {
       ]);
     });
 
-    it("has every answer a card carries once, the word for one's gender and the height in the line under the name (#912)", async () => {
+    it("has every answer a card carries once, the height and the word for one's gender in the line under the name (#912)", async () => {
       const fields = Object.fromEntries(
         CARD_FIELD_KEYS.map((key) => {
           const spec = PROFILE_FIELDS[key];
@@ -833,8 +833,8 @@ describe("ProfileCardView", () => {
         CARD_FIELD_KEYS.filter((key) => !inAnother.includes(key)).sort(),
       );
       expect(texts(screen.getByTestId("card-line"))).toEqual([
-        "Agender",
         `${PROFILE_FIELDS.height.min}\u00a0cm`,
+        "Agender",
       ]);
     });
 

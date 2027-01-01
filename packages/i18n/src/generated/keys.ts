@@ -1062,6 +1062,7 @@ export type MessageParams = {
   "photos.zoom.back": Record<never, never>;
   "photos.zoom.label": { "position": number; "total": number };
   "photos.zoom.labelCaption": { "position": number; "total": number; "caption": string };
+  "photos.zoom.title": Record<never, never>;
   "pond.counter.finished": { "people": number };
   "pond.counter.seeks.everyone": { "share": number };
   "pond.counter.seeks.finished": { "people": number };
@@ -1517,9 +1518,7 @@ export type MessageParams = {
   "profile.optionWithKids.wantsKids.not_sure": Record<never, never>;
   "profile.optionWithKids.wantsKids.want": Record<never, never>;
   "profile.part.about": Record<never, never>;
-  "profile.part.more": Record<never, never>;
   "profile.part.seek": Record<never, never>;
-  "profile.part.words": Record<never, never>;
   "profile.place.back": Record<never, never>;
   "profile.place.choice": Record<never, never>;
   "profile.place.code": Record<never, never>;

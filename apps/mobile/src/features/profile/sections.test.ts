@@ -69,14 +69,18 @@ describe("sectionOf", () => {
 });
 
 describe("isNeeded", () => {
-  it("is what a card is not shown without, of what the list has a section for", () => {
+  it("is what everybody has to answer, of what the list has a section for", () => {
     const items = SECTION_IDS.flatMap((id) => [...sectionItems(id)]);
     expect(items.filter(isNeeded).sort()).toEqual([
       "displayName",
       "education",
+      "hasKids",
       "height",
+      "intent",
       "languages",
       "prompts",
+      "smoking",
+      "wantsKids",
     ]);
   });
 });
