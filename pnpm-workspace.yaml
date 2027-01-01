@@ -14,7 +14,7 @@ autoInstallPeers: false
 # One version of each shared tool across the workspace. Expo SDK 57 pins react,
 # react-native and typescript; everything else follows those.
 catalog:
-  typescript: ~6.0.3
+  typescript: ~7.1.2
   vitest: ^5.1.2
   # Its peer is the exact vitest version: the two move together.
   "@vitest/coverage-v8": ^5.1.2
