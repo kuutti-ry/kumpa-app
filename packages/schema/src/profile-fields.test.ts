@@ -29,6 +29,7 @@ import {
   ProfileFields,
   SPECIAL_CATEGORY_FIELDS,
   STARTS_OFF_CARD,
+  saysNonBinary,
   tells,
 } from "./profile-fields.ts";
 import { SCHOOLS } from "./schools.ts";
@@ -121,6 +122,26 @@ describe("the profile field registry (ADR-019)", () => {
   ] as const)("knows whether %s says more than Non-binary: %s, %s", (_, word, adds) => {
     expect(PROFILE_FIELDS.identityLabel.options).toContain(word);
     expect(addsToGender(word)).toBe(adds);
+  });
+
+  it("knows which words for a gender say Non-binary by themselves (the maintainer, 01/01/2027)", () => {
+    const says = PROFILE_FIELDS.identityLabel.options.map((word) => [word, saysNonBinary(word)]);
+    expect(Object.fromEntries(says)).toEqual({
+      agender: true,
+      genderfluid: true,
+      genderqueer: true,
+      bigender: true,
+      // A trans woman or man may use these too, and questioning names no gender.
+      transfeminine: false,
+      transmasculine: false,
+      questioning: false,
+      other: false,
+      non_binary: false,
+    });
+    // Only the option's own key, letter for letter.
+    for (const none of ["", "woman", "Agender", "agender "]) {
+      expect(saysNonBinary(none), none).toBe(false);
+    }
   });
 
   it("lets a person hide every field a card carries but the height, and nothing else (#515, #960)", () => {

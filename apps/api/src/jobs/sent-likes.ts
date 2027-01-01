@@ -25,7 +25,8 @@ export type OwnLike = { like: SentLike; candidateId: string; distance: DistanceB
  * Nothing of what the other did is asked, so a pass changes nothing here: the row
  * stays its days out, and no absence says that somebody passed (ADR-034 §5,
  * CLAUDE.md's Product constraints). What takes a row out is the person's own, a
- * later choice on the same person or a match, which says itself; or what takes
+ * later choice on the same person or a match, which says itself, and as long as the
+ * two can write to each other whenever it began; or what takes
  * somebody out of every list and queue alike, with no word why: a block, an account
  * that is gone, paused or sanctioned, a profile no longer complete, or filters
  * that no longer let the two meet, asked with the deal-breakers the like was given
@@ -74,7 +75,8 @@ export async function ownLikes(
               ON other.conversation_id = mine.conversation_id AND other.account_id = e.candidate_id
             JOIN conversation c ON c.id = mine.conversation_id
            WHERE mine.account_id = $1
-             AND (c.opened_at AT TIME ZONE 'Europe/Helsinki')::date >= r.day)
+             AND ((c.closed_at IS NULL AND c.archived_at IS NULL)
+               OR (c.opened_at AT TIME ZONE 'Europe/Helsinki')::date >= r.day))
       ORDER BY e.fish DESC, e.decided_at DESC, e.position DESC
       LIMIT $4`,
     [accountId, finnishDay(at), expiry, SENT_LIKES_CEILING],

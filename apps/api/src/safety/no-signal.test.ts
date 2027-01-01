@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { readersOf } from "../test/sources.ts";
+import { readersOf, withoutComments } from "../test/sources.ts";
 import {
   readsBlock,
   readsMessage,
@@ -128,5 +130,26 @@ describe("blocks and reports", () => {
       // The photos a copy holds through an erasure, and the night's prune of them.
       "apps/api/src/safety/reports.ts",
     ]);
+  });
+});
+
+// The list of whom a person liked would tell of a pass if it read the other's
+// day at all (the maintainer, 01/01/2027; ADR-034 §5). What it answers is held in
+// matching/like-routes.test.ts; here, that no statement of it can know.
+describe("one's own likes", () => {
+  it("are read from the person's own days alone, so a pass of the other's cannot show there", () => {
+    const source = withoutComments(
+      readFileSync(resolve(import.meta.dirname, "../jobs/sent-likes.ts"), "utf8"),
+    );
+    const days = [...source.matchAll(/\bqueue_day\s+(\w+)/g)].map(([, name]) => name);
+    const entries = [
+      ...source.matchAll(/\bqueue_entry\s+(\w+)\s+ON\s+\1\.queue_day_id = (\w+)\.id/g),
+    ].map(([, , day]) => day);
+
+    expect(days.length).toBeGreaterThan(0);
+    for (const day of days) expect(source, day).toContain(`${day}.account_id = $1`);
+    // Every entry through one of those days, and the tables named in no other way.
+    expect(entries.filter((day) => !days.includes(day))).toEqual([]);
+    expect(source.match(/\bqueue_(day|entry)\b/g)).toHaveLength(days.length + entries.length);
   });
 });

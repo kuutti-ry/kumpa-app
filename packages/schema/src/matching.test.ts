@@ -22,6 +22,10 @@ import {
   RelaxationParams,
   RelaxationsResponse,
   RelaxationUndone,
+  SENT_LIKES_CEILING,
+  SentLike,
+  SentLikeCard,
+  SentLikeList,
   STARS_CEILING,
   StarList,
   StarParams,
@@ -274,6 +278,85 @@ describe("a star (#575, ADR-064)", () => {
     expect(codes(ExportedStars, { about: "x", items: [{ at: "yesterday" }] })).toEqual([
       "invalid_format",
     ]);
+  });
+});
+
+describe("the person's own likes (the maintainer, 01/01/2027)", () => {
+  const like = {
+    day: "2026-10-19",
+    position: 3,
+    star: true,
+    name: "Katja",
+    age: 44,
+    photo: null,
+  };
+  const photo = { id: "7a1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a01", blurhash: "LEHV6nWB2yk8pyo0adR*" };
+
+  it("are each a day, a place, a star or none, a name, an age and perhaps a photo", () => {
+    for (const row of [
+      like,
+      { ...like, star: false, photo },
+      { ...like, position: 1, age: 18 },
+      { ...like, position: QUEUE_POSITION_MAX, age: 130, name: "x".repeat(100) },
+    ]) {
+      expect(SentLike.parse(row)).toEqual(row);
+    }
+  });
+
+  it.each([
+    ["an account's id", { accountId: photo.id }, "unrecognized_keys"],
+    ["what became of it", { passed: true }, "unrecognized_keys"],
+    ["a day that is no date", { day: "2026-02-30" }, "invalid_format"],
+    ["a day with its time", { day: "2026-10-19T09:00:00Z" }, "invalid_format"],
+    ["a place before the first", { position: 0 }, "too_small"],
+    ["a place past the column's range", { position: QUEUE_POSITION_MAX + 1 }, "too_big"],
+    ["a place between two", { position: 1.5 }, "invalid_type"],
+    ["no word of the star", { star: undefined }, "invalid_type"],
+    ["a star as a number", { star: 1 }, "invalid_type"],
+    ["a name past a hundred characters", { name: "x".repeat(101) }, "too_big"],
+    ["an age under 18", { age: 17 }, "too_small"],
+    ["an age past any", { age: 131 }, "too_big"],
+    ["no word of the photo", { photo: undefined }, "invalid_type"],
+    ["a photo by its address", { photo: { ...photo, url: "x" } }, "unrecognized_keys"],
+    ["a photo with no id", { photo: { blurhash: photo.blurhash } }, "invalid_type"],
+  ])("refuse %s", (_, change, code) => {
+    expect(codes(SentLike, { ...like, ...change })).toEqual([code]);
+  });
+
+  it("are a list, perhaps empty, to the contract's ceiling and with no count beside it", () => {
+    const at = (length: number) => ({ items: Array.from({ length }, () => like) });
+    expect(SentLikeList.parse(at(0)).items).toEqual([]);
+    expect(SentLikeList.parse(at(SENT_LIKES_CEILING)).items).toHaveLength(SENT_LIKES_CEILING);
+    expect(codes(SentLikeList, at(SENT_LIKES_CEILING + 1))).toEqual(["too_big"]);
+    expect(codes(SentLikeList, { items: [], gone: 1 })).toEqual(["unrecognized_keys"]);
+    expect(codes(SentLikeList, {})).toEqual(["invalid_type"]);
+  });
+
+  it("open as a card and how far they were, and nothing to decide on", () => {
+    const card = {
+      accountId: photo.id,
+      displayName: "Katja",
+      age: { years: 44, verifiedByBank: true },
+      gender: null,
+      place: null,
+      photos: [],
+      fields: {},
+      bio: null,
+      prompts: [],
+      voice: null,
+      shared: { hobbies: [], languages: [], university: [], guild: [] },
+    };
+    for (const distance of ["nearby", "far", null]) {
+      expect(SentLikeCard.parse({ card, distance })).toEqual({ card, distance });
+    }
+    expect(codes(SentLikeCard, { card, distance: 12 })).toEqual(["invalid_value"]);
+    expect(codes(SentLikeCard, { card })).toEqual(["invalid_value"]);
+    expect(codes(SentLikeCard, { card: null, distance: null })).toEqual(["invalid_type"]);
+    for (const key of ["decision", "position", "likedYour"]) {
+      expect(codes(SentLikeCard, { card, distance: null, [key]: null }), key).toEqual([
+        "unrecognized_keys",
+      ]);
+    }
   });
 });
 
