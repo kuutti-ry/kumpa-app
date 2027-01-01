@@ -16,10 +16,11 @@ export type OwnLike = { like: SentLike; candidateId: string; distance: DistanceB
 
 /**
  * The likes a person gave within `like_expiry_days`, those sent with a star first,
- * then the latest first, today's among them (the maintainer, 01/01/2027): the days a like waits, counted as
- * `waitingOn` counts them. One statement that names the person (rule 6), with the
- * jobs for the reason the Later list is: it reads accounts, profiles, photos and
- * conversations. Nothing here writes, and nothing it reads is logged.
+ * then the latest first, today's among them (the maintainer, 01/01/2027): the days
+ * a like waits, counted as `waitingOn` counts them. One statement that names the
+ * person (rule 6), with the jobs for the reason the Later list is: it reads
+ * accounts, profiles, photos and conversations. Nothing here writes, and nothing it
+ * reads is logged.
  *
  * Nothing of what the other did is asked, so a pass changes nothing here: the row
  * stays its days out, and no absence says that somebody passed (ADR-034 §5,
@@ -29,8 +30,10 @@ export type OwnLike = { like: SentLike; candidateId: string; distance: DistanceB
  * that is gone, paused or sanctioned, a profile no longer complete, or filters
  * that no longer let the two meet, asked with the deal-breakers the like was given
  * past set aside, as its person's queue asks them (ADR-042 §7). The inbox stop is
- * not asked: it would say that somebody's likes pile up. A shadow-banned person
- * reads their own list as ever (ADR-024 §7).
+ * not asked: it would say that somebody's likes pile up. Nor is somebody listed
+ * whose card was never served, as on the Later list: a name and an age no budget
+ * would count (ADR-008). A shadow-banned person reads their own list as ever
+ * (ADR-024 §7).
  */
 export async function ownLikes(
   deps: Pick<BuilderDeps, "db" | "now">,
@@ -58,6 +61,9 @@ export async function ownLikes(
        JOIN profile pr ON pr.account_id = e.candidate_id
        ${shownPhoto("r.account_id", "e.candidate_id")}
       WHERE r.account_id = $1 AND e.decision = 'like' AND r.day > $2::date - $3::int
+        AND EXISTS (
+          SELECT 1 FROM card_shown c JOIN photo p ON p.id = c.photo_id
+           WHERE c.account_id = $1 AND p.account_id = e.candidate_id)
         AND NOT EXISTS (
           SELECT 1 FROM queue_day later JOIN queue_entry again ON again.queue_day_id = later.id
            WHERE later.account_id = $1 AND later.day > r.day AND again.candidate_id = e.candidate_id
