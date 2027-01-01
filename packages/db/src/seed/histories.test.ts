@@ -1,4 +1,10 @@
-import { FIELDS_FOR_COMPLETENESS, fieldAnswered, PROMPTS_FOR_COMPLETENESS } from "@kuutti/schema";
+import {
+  FIELDS_FOR_COMPLETENESS,
+  fieldAnswered,
+  PROMPTS_FOR_COMPLETENESS,
+  ProfileUpdate,
+  schoolsFor,
+} from "@kuutti/schema";
 import { postalMatches } from "@kuutti/schema/postal-areas";
 import { ageFromYearMonth } from "@kuutti-ry/tunnistus-oidc/hetu";
 import { describe, expect, it } from "vitest";
@@ -75,6 +81,37 @@ describe("the stories of the personas", () => {
     for (const history of PERSONA_HISTORIES) {
       if (history.onboarding === null || ["banned", "deleted"].includes(history.afterwards)) {
         expect(personaOf(history).bank, history.key).toBeUndefined();
+      }
+    }
+  });
+
+  it("answer kids, kids in the future and smoking, which onboarding asks of everybody, but for the six whose silence a flow needs (#958)", () => {
+    const silent = PERSONA_HISTORIES.flatMap(({ key, profile, afterwards }) => {
+      if (!profile || afterwards === "deleted") return [];
+      const without = (["hasKids", "wantsKids", "smoking"] as const).filter(
+        (field) => profile.fields[field] === undefined,
+      );
+      return without.length > 0 ? [[key, without]] : [];
+    });
+    expect(Object.fromEntries(silent)).toEqual({
+      // deal-breakers-own-answer.yaml: a filter on what one has not answered says to share it first.
+      noa: ["hasKids", "wantsKids", "smoking"],
+      // short-pool.yaml: Riikka's filter on smoking leaves out everybody of her pool.
+      iida: ["smoking"],
+      henna: ["smoking"],
+      katja: ["smoking"],
+      minna: ["smoking"],
+      riikka: ["smoking"],
+    });
+  });
+
+  it("send a profile the contract takes, with no school of another level than the education (#958)", () => {
+    for (const { key, profile } of PERSONA_HISTORIES) {
+      if (!profile) continue;
+      expect(ProfileUpdate.safeParse(profile).data, key).toEqual(profile);
+      const offered = schoolsFor(profile.fields.education)?.first ?? [];
+      for (const school of profile.fields.university ?? []) {
+        expect(offered, key).toContain(school);
       }
     }
   });

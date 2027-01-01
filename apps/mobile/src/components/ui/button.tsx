@@ -64,7 +64,7 @@ const buttonVariants = cva(
         icon: "rounded-[12px] p-[8px]",
         // Its words from the start, however wide it stands, so an option's mark
         // is at the same place in every one (the maintainer, 27/12/2026).
-        pill: "justify-start rounded-full px-[15px] py-[8px]",
+        pill: "max-w-full justify-start rounded-full px-[15px] py-[8px]",
         // An option over the whole width, where a screen asks one thing.
         row: "justify-start rounded-[12px] px-[16px] py-[12px]",
       },

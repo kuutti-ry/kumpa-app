@@ -4,7 +4,11 @@ import { createApp } from "../app.ts";
 import { consentedAccount, signedInAccount } from "../test/account.ts";
 import { captureLogger, type TestContext, test, testConfig } from "../test/harness.ts";
 
-// features/matching/preferences.feature (#46): the two hard rows.
+// features/matching/preferences.feature (#46): the two hard rows. Every account
+// has the ages from its sign-in (#958), so a refused save leaves those.
+
+/** The ages everybody starts with. */
+const EVERY_AGE = { min: 18, max: 99 };
 
 async function appWith(ctx: TestContext) {
   const { logger, lines } = await captureLogger();
@@ -35,10 +39,11 @@ describe("The hard rows refuse what matching cannot use", () => {
     };
     const response = await put(app, a.headers, body);
     expect(response.status).toBe(400);
-    const { rows } = await ctx.client.query("SELECT 1 FROM preferences WHERE account_id = $1", [
-      a.accountId,
-    ]);
-    expect(rows).toHaveLength(0);
+    const read = await app.request("/preferences", { headers: a.headers });
+    expect(PreferencesResponse.parse(await read.json())).toEqual({
+      seeks: null,
+      ageWindow: EVERY_AGE,
+    });
   });
 });
 
@@ -80,7 +85,7 @@ describe("preferences", () => {
       );
     const seeks = await put(app, a.headers, { seeks: ["non_binary"] });
     expect(seeks.status).toBe(200);
-    expect(await read()).toEqual({ seeks: ["non_binary"], ageWindow: null });
+    expect(await read()).toEqual({ seeks: ["non_binary"], ageWindow: EVERY_AGE });
     const ages = await put(app, a.headers, { ageWindow: { min: 25, max: 35 } });
     expect(ages.status).toBe(200);
     expect(await read()).toEqual({ seeks: ["non_binary"], ageWindow: { min: 25, max: 35 } });
@@ -112,19 +117,11 @@ describe("preferences", () => {
     const theirs = await app.request("/preferences", { headers: b.headers });
     expect(PreferencesResponse.parse(await theirs.json())).toEqual({
       seeks: null,
-      ageWindow: null,
+      ageWindow: EVERY_AGE,
     });
     expect((await app.request("/preferences")).status).toBe(401);
   });
 });
-
-const stored = async (ctx: TestContext, accountId: string) =>
-  (
-    await ctx.client.query<{ field: string }>(
-      "SELECT field FROM preferences WHERE account_id = $1 ORDER BY field",
-      [accountId],
-    )
-  ).rows.map((row) => row.field);
 
 describe("Whom one seeks needs the consent of the current wording", () => {
   test.for(["never given", "given for an older wording", "withdrawn"] as const)(
@@ -156,7 +153,11 @@ describe("Whom one seeks needs the consent of the current wording", () => {
       expect(((await refused.json()) as { error: { code: string } }).error.code).toBe(
         "consent_required",
       );
-      expect(await stored(ctx, a.accountId)).toEqual([]);
+      const read = await app.request("/preferences", { headers: a.headers });
+      expect(PreferencesResponse.parse(await read.json())).toEqual({
+        seeks: null,
+        ageWindow: EVERY_AGE,
+      });
       expect(JSON.stringify(logs())).not.toContain("non_binary");
     },
   );
@@ -165,8 +166,10 @@ describe("Whom one seeks needs the consent of the current wording", () => {
 test("The age window needs no consent", async ({ ctx }) => {
   const { app } = await appWith(ctx);
   const a = await signedInAccount(ctx.client);
-  expect((await put(app, a.headers, { ageWindow: { min: 25, max: 35 } })).status).toBe(200);
-  expect(await stored(ctx, a.accountId)).toEqual(["age_window"]);
+  const ageWindow = { min: 25, max: 35 };
+  expect((await put(app, a.headers, { ageWindow })).status).toBe(200);
+  const read = await app.request("/preferences", { headers: a.headers });
+  expect(PreferencesResponse.parse(await read.json())).toEqual({ seeks: null, ageWindow });
 });
 
 test("another account's consent does not count", async ({ ctx }) => {
@@ -174,7 +177,8 @@ test("another account's consent does not count", async ({ ctx }) => {
   await consentedAccount(ctx.client);
   const a = await signedInAccount(ctx.client);
   expect((await put(app, a.headers, { seeks: ["man"] })).status).toBe(403);
-  expect(await stored(ctx, a.accountId)).toEqual([]);
+  const read = await app.request("/preferences", { headers: a.headers });
+  expect(PreferencesResponse.parse(await read.json()).seeks).toBeNull();
 });
 
 test("the reads that carry whom one seeks are kept by nobody on the way", async ({ ctx }) => {

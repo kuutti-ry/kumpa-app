@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Queryable } from "@kuutti/db";
 import type { ModeratorRole } from "@kuutti/schema";
 import { hashToken } from "../lib/auth-middleware.ts";
+import { startWithEveryAge } from "../matching/index.ts";
 import { SPECIAL_CATEGORY_CONSENT_VERSION } from "../profile/index.ts";
 
 /**
@@ -71,6 +72,8 @@ export async function signedInAccount(
   );
   const accountId = account.rows[0]?.id;
   if (!accountId) throw new Error("test account not written");
+  // As the sign-in leaves one (#958).
+  await startWithEveryAge(db, [accountId], new Date());
 
   const { sessionId, accessToken, refreshToken } = await deviceSession(db, accountId);
   return {

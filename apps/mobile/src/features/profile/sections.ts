@@ -71,7 +71,10 @@ export const SECTION_TITLES: Readonly<Record<SectionId, PlainMessageKey>> = {
   monogamy: "profile.field.monogamy",
   religion: "profile.field.religion",
   politics: "profile.section.politics.title",
-  lifestyle: "onboarding.about.lifestyle",
+  smoking: "onboarding.about.smoking",
+  drinking: "onboarding.about.drinking",
+  exercise: "profile.field.exercise",
+  pets: "profile.field.pets",
   kids: "onboarding.about.kids",
   work: "onboarding.about.work",
   hobbies: "profile.field.hobbies",
@@ -87,7 +90,8 @@ export const SECTION_TITLES: Readonly<Record<SectionId, PlainMessageKey>> = {
 export const SECTION_HINTS: Readonly<Partial<Record<SectionId, PlainMessageKey>>> = {
   education: "profile.section.education.summary",
   politics: "profile.field.politics",
-  lifestyle: "profile.section.lifestyle.summary",
+  smoking: "profile.section.smoking.summary",
+  drinking: "profile.section.drinking.summary",
   work: "profile.section.work.summary",
   hobbies: "profile.section.hobbies.summary",
 };

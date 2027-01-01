@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { LoadFailedScreen, LoadingScreen } from "@/components/LoadFailed";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useT } from "@/lib/locale";
+import { Caption } from "../Caption";
 import { ConfirmLeaveDialog } from "../ConfirmLeave";
 import { useRefusedDraft, useSaveOnLeave } from "../useSaveOnLeave";
 import { AgeWindowPicker } from "./AgeWindowPicker";
@@ -50,6 +51,7 @@ export function SeekAgesScreen() {
     <SafeAreaView className="flex-1 bg-background">
       <ScreenHeader title={t("onboarding.age.title")} backLabel={t("profile.seek.back")} />
       <ScrollView contentContainerClassName="flex-grow gap-6 p-[20px]" alwaysBounceVertical={false}>
+        <Caption asked="ages" />
         <AgeWindowPicker ages={ages} onChange={setDraft} />
       </ScrollView>
       <ConfirmLeaveDialog {...leaving} reason={t("load.failed.press")} />

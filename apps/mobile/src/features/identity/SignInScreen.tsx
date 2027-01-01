@@ -25,6 +25,7 @@ import {
 } from "@/lib/session";
 import { within } from "@/lib/within";
 import { useHapticTap } from "@/theme/haptics";
+import { markAfter } from "./after/mark";
 import {
   agreedOnThisPhone,
   bindAgreements,
@@ -329,7 +330,9 @@ export function SignInScreen({ code, error, until, reason, caseNumber }: SignInP
       reclaim(attempt);
       const bringsNothing = expectHeldAnswers();
       try {
-        await signIn(code, verifier);
+        // What nobody has to answer is asked of a new account alone (#958): said
+        // before anything is waited for, since onboarding can open meanwhile.
+        if ((await signIn(code, verifier)) === "created") void markAfter("start");
         const owner = sessionGeneration();
         // Both taken off the phone before the first request, which can hang past
         // a sign-out: by then the next person's could be held there (#880).

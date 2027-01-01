@@ -39,9 +39,9 @@ name: With few people left, the queue's end offers the deal-breakers to relax fo
     notVisible: "Smoking|Tupakointi|Rökning"
     timeout: 15000
 
-# The deal-breaker, whose switch for those who did not answer begins off on
-# smoking and on no other question (#861; README: a switch whose label repeats
-# the words beside it). Going back saves it.
+# The deal-breaker, whose switch for those who did not answer or would not say
+# begins off on smoking and on kids, and on no other question (#861, #958;
+# README: a switch whose label repeats the words beside it). Going back saves it.
 - openLink: fi.kumpa://profile/deal-breakers/smoking
 - extendedWaitUntil:
     visible: "✓ Everyone|✓ Kaikki|✓ Alla"
@@ -50,8 +50,8 @@ name: With few people left, the queue's end offers the deal-breakers to relax fo
 - tapOn: "Never|Ei koskaan|Aldrig"
 - extendedWaitUntil:
     visible:
-      text: "0|(Also show people who haven’t answered this|Näytä myös ne, jotka eivät ole vastanneet tähän|Visa även de som inte har svarat på detta), off"
-      rightOf: "Also show people who haven’t answered this|Näytä myös ne, jotka eivät ole vastanneet tähän|Visa även de som inte har svarat på detta"
+      text: "0|(Also show people who haven’t answered or prefer not to say|Näytä myös ne, jotka eivät ole vastanneet tai eivät halua kertoa|Visa även de som inte har svarat eller inte vill säga), off"
+      rightOf: "Also show people who haven’t answered or prefer not to say|Näytä myös ne, jotka eivät ole vastanneet tai eivät halua kertoa|Visa även de som inte har svarat eller inte vill säga"
     timeout: 15000
 - tapOn: "Back|Takaisin|Tillbaka"
 - extendedWaitUntil:

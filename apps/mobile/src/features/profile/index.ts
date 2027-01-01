@@ -7,9 +7,9 @@ export { inTurn, saveGender, saveHome, savePreferences } from "./client";
 export { DealBreakerFieldScreen } from "./DealBreakerFieldScreen";
 export { profileErrorText } from "./errorText";
 export { CardLine, FieldEditor, withHeight } from "./FieldEditor";
-export { GenderChips, IdentityLabelChips } from "./gender/GenderChips";
+export { GenderChips } from "./gender/GenderChips";
 export { GenderScreen } from "./gender/GenderScreen";
-export { fieldLabelKey, partWords } from "./keys";
+export { captionOf, filterLabelKey, partWords } from "./keys";
 export { LaterFieldScreen } from "./later/LaterFieldScreen";
 export { MissingFromProfile } from "./MissingFromProfile";
 export { NeededNote } from "./NeededNote";
@@ -26,5 +26,11 @@ export { SeekAgesScreen } from "./seek/SeekAgesScreen";
 export { SEEK_PATH, SeekScreen } from "./seek/SeekScreen";
 export { SeeksChips } from "./seek/SeeksChips";
 export { SeekWhomScreen } from "./seek/SeekWhomScreen";
-export { type ProfileChanges, saveWhereMissing, useProfile, withField } from "./useProfile";
-export { VoiceScreen } from "./VoiceScreen";
+export {
+  changesOf,
+  type ProfileChanges,
+  saveWhereMissing,
+  useProfile,
+  withChanges,
+} from "./useProfile";
+export { VOICE_REFUSALS, VoiceScreen } from "./VoiceScreen";

@@ -35,6 +35,12 @@ Feature: A like that names the part of the card it is for
       | a prompt "B" has not answered    |
       | the bio of a card without one    |
       | a hobby "B" has and "A" has not  |
+      | Something else among the hobbies of both |
+
+  Scenario: A typed hobby stands in place of Something else and is never shared
+    Given "A", "B" and "C" each chose Something else among their hobbies, "A" and "B" typed the same words under it and "C" typed none
+    When "A" reads the queue
+    Then "B"'s card carries the words "B" typed and "C"'s no hobby at all, and neither marks one as both people's
 
   Scenario: A pass or a skip names no part
     Given "A"'s queue today holds "B"

@@ -144,7 +144,7 @@ describe("hard-filter property attacks (#380)", () => {
 
   const rejectedSmoking = fc.tuple(
     source,
-    fc.constantFrom("sometimes", "regularly", "quitting", "vaping"),
+    fc.constantFrom("sometimes", "regularly", "quitting", "while_drinking"),
   );
   function relaxUnknown([input, smoking]: Generated<typeof rejectedSmoking>, explicit: boolean) {
     const [a, b] = pair(input);

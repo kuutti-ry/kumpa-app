@@ -16,6 +16,10 @@ import { DEMO_PERSONAS, type DemoPersona } from "./personas.ts";
  * person to be, not a state to look at. The states live on people of the mock
  * bank alone (Otto, Reijo, Marjatta, Aune).
  *
+ * Kids, kids in the future and smoking are steps of onboarding (#958), so every
+ * story with a profile answers them, but for six whose silence a flow needs:
+ * Noa on all three, and Iida, Henna, Katja, Minna and Riikka on smoking.
+ *
  * The three newcomers and the four ages have no history: they begin as people
  * Kuutti has never seen. Aino, Nordea's `DEMOUSER2`, is the newcomer of the
  * bed (the maintainer, 20/12/2026): a member with a story until then, she has
@@ -121,12 +125,16 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
         status: ["at_work"],
         field: ["tech", "arts", "media"],
         occupationTitle: "Sound engineer",
-        hobbies: ["making_music", "swimming", "sauna", "concerts", "electronics"],
+        hobbies: ["making_music", "swimming", "sauna", "concerts", "electronics", "other"],
+        hobbyOther: "Disc golf",
         exercise: "weekly",
         pets: ["none"],
         height: 181,
         zodiac: "leo",
       },
+      // His card says his education, which starts off everybody's (`STARTS_OFF_CARD`).
+      hiddenFields: [],
+      educationBox: true,
       prompts: [
         {
           key: "first_date",
@@ -143,7 +151,7 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
         { key: "train_ride", answer: "I listen to the rails and pretend it is work." },
       ],
     },
-    // Four of the eight: the onboarding's flow uploads others of the roll as Otto.
+    // Four of the eight: the age window's flow uploads 6 and 7 as Siiri.
     photos: 4,
     afterwards: "nothing",
   },
@@ -159,6 +167,8 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
     profile: {
       displayName: "Noa",
       bio: "Doctoral student by day, bouldering by night. I cook one dish very well and I am working on a second. Tell me what you are reading.",
+      // Silent on kids and smoking: a filter on what one has not answered says to
+      // share it first, which the flow deal-breakers-own-answer.yaml reads.
       fields: {
         languages: ["en", "fi"],
         intent: "open_to_either",
@@ -210,6 +220,7 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
         intent: "long_term",
         hasKids: "yes_not_with_me",
         wantsKids: "dont_want",
+        smoking: "never",
         hobbies: ["reading", "coffee", "forest_walks"],
         education: "toinen_aste",
         height: 166,
@@ -249,6 +260,7 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
         drinking: "socially",
         drugsAttitude: "not_my_thing",
         education: "toinen_aste",
+        university: ["voc_tredu"],
         status: ["at_work"],
         field: ["trades"],
         occupationTitle: "Koneistaja",
@@ -331,6 +343,9 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
       bio: null,
       fields: {
         intent: "long_term",
+        hasKids: "yes_not_with_me",
+        wantsKids: "dont_want",
+        smoking: "never",
         languages: ["fi"],
         education: "peruskoulu",
         height: 160,
@@ -395,6 +410,9 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
       bio: null,
       fields: {
         intent: "long_term",
+        hasKids: "yes_not_with_me",
+        wantsKids: "dont_want",
+        smoking: "never",
         languages: ["fi", "sv"],
         education: "toinen_aste",
         height: 163,
@@ -426,6 +444,9 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
       fields: {
         languages: ["fi", "en"],
         intent: "long_term",
+        hasKids: "no",
+        wantsKids: "not_sure",
+        smoking: "never",
         hobbies: ["baking", "forest_walks", "board_games"],
         education: "maisteri",
         height: 183,
@@ -454,6 +475,9 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
       fields: {
         languages: ["fi", "sv", "en"],
         intent: "long_term",
+        hasKids: "no",
+        wantsKids: "dont_want",
+        smoking: "sometimes",
         hobbies: ["sailing", "winter_swimming", "sauna"],
         education: "maisteri",
         height: 186,
@@ -486,6 +510,9 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
       fields: {
         languages: ["fi", "en"],
         intent: "long_term",
+        hasKids: "no",
+        wantsKids: "want",
+        smoking: "never",
         hobbies: ["reading", "gardening", "gym"],
         education: "kandi",
         height: 168,
@@ -514,6 +541,9 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
       fields: {
         languages: ["fi", "sv"],
         intent: "long_term",
+        hasKids: "no",
+        wantsKids: "want",
+        smoking: "never",
         hobbies: ["cottage", "reading", "fishing"],
         education: "maisteri",
         height: 179,
@@ -546,6 +576,9 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
       fields: {
         languages: ["fi", "en"],
         intent: "long_term",
+        hasKids: "no",
+        wantsKids: "not_sure",
+        smoking: "never",
         hobbies: ["drawing", "climbing", "museums"],
         education: "kandi",
         height: 170,
@@ -574,6 +607,9 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
       fields: {
         languages: ["fi", "sv"],
         intent: "long_term",
+        hasKids: "no",
+        wantsKids: "want",
+        smoking: "never",
         hobbies: ["forest_walks", "board_games", "baking"],
         education: "kandi",
         height: 165,
@@ -594,7 +630,9 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
   // Iida's queue holds the other four, Henna first, who liked her yesterday
   // (queue.ts). Complete profiles: the release's faces of them (#142). Each
   // of the four is in a band of her own from Iida's home, nearest first
-  // (ADR-061 §5, §6; a test holds them to the list).
+  // (ADR-061 §5, §6; a test holds them to the list). None of the five has
+  // answered smoking: the flow short-pool.yaml has Riikka filter on it, and
+  // everybody of her pool is left out.
   {
     key: "iida",
     locale: "fi",
@@ -610,6 +648,8 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
       fields: {
         languages: ["fi", "en"],
         intent: "long_term",
+        hasKids: "no",
+        wantsKids: "want",
         hobbies: ["cycling", "baking", "making_music"],
         education: "maisteri",
         height: 167,
@@ -638,6 +678,8 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
       fields: {
         languages: ["fi", "sv", "en"],
         intent: "long_term",
+        hasKids: "no",
+        wantsKids: "not_sure",
         hobbies: ["sailing", "swimming", "baking"],
         education: "tohtori",
         height: 172,
@@ -666,6 +708,8 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
       fields: {
         languages: ["fi", "en"],
         intent: "long_term",
+        hasKids: "no",
+        wantsKids: "want",
         hobbies: ["making_music", "dogs", "forest_walks"],
         education: "maisteri",
         height: 169,
@@ -694,6 +738,8 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
       fields: {
         languages: ["en", "fi"],
         intent: "open_to_either",
+        hasKids: "no",
+        wantsKids: "not_sure",
         hobbies: ["running", "video_games", "coffee"],
         education: "kandi",
         height: 163,
@@ -722,6 +768,8 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
       fields: {
         languages: ["fi"],
         intent: "long_term",
+        hasKids: "no",
+        wantsKids: "want",
         hobbies: ["diy", "cooking", "sauna"],
         education: "toinen_aste",
         height: 174,
@@ -753,6 +801,9 @@ export const PERSONA_HISTORIES: readonly PersonaHistory[] = [
       fields: {
         languages: ["fi", "en"],
         intent: "long_term",
+        hasKids: "yes_not_with_me",
+        wantsKids: "dont_want",
+        smoking: "never",
         hobbies: ["reading", "gardening"],
         education: "maisteri",
         height: 161,

@@ -32,8 +32,10 @@ const ANSWERED = {
   hasKids: "no",
   wantsKids: "want",
   smoking: "never",
+  nicotine: ["none"],
   languages: ["fi"],
   height: 170,
+  politics: ["none_of_them"],
   religion: "agnostic",
 } as ProfileFields;
 
@@ -42,8 +44,10 @@ const TITLES = [
   "Kids",
   "Kids in the future",
   "Smoking",
+  "Vaping",
   "Languages",
   "Height",
+  "Parties",
   "Religion",
   "Distance",
 ];
@@ -110,6 +114,8 @@ describe("DealBreakerRows", () => {
         "Kids in the future",
         "Wants kids",
       ],
+      ["vaping as the one relation it has", "nicotine", ["not_vaping"], "Vaping", "Doesn't vape"],
+      ["the parties", "politics", ["vihr", "none_of_them"], "Parties", "Greens, None of them"],
       ["two beliefs", "religion", ["atheist", "agnostic"], "Religion", "Agnostic, Atheist"],
       ["a relation in its button's words", "height", ["taller"], "Height", "Taller than me"],
       ["a band alone", "distance", ["nearby"], "Distance", "Nearby"],
@@ -148,6 +154,17 @@ describe("DealBreakerRows", () => {
       expect(screen.queryByText("Never")).toBeNull();
     });
 
+    it("asks for the own answer of somebody who would not say: a refusal is none (#958)", async () => {
+      await show(held(), {
+        ...ANSWERED,
+        hasKids: "prefer_not_to_say",
+        smoking: "prefer_not_to_say",
+      } as ProfileFields);
+      expectValue("Kids", "Share yours first");
+      expectValue("Smoking", "Share yours first");
+      expectValue("Kids in the future", "Everyone");
+    });
+
     it("says nothing when the deal-breakers could not be read: a row's screen says why", async () => {
       await show(null);
       for (const title of TITLES) {
@@ -175,8 +192,10 @@ describe("DealBreakerRows", () => {
         "/profile/deal-breakers/hasKids",
         "/profile/deal-breakers/wantsKids",
         "/profile/deal-breakers/smoking",
+        "/profile/deal-breakers/nicotine",
         "/profile/deal-breakers/languages",
         "/profile/deal-breakers/height",
+        "/profile/deal-breakers/politics",
         "/profile/deal-breakers/religion",
         "/profile/deal-breakers/distance",
       ]);
@@ -189,8 +208,11 @@ describe("DealBreakerRows", () => {
         later("hasKids"),
         later("wantsKids"),
         later("smoking"),
+        // Asked beside smoking, which the later screens ask first.
+        { pathname: "/profile/section/[id]", params: { id: "smoking", once: "1" } },
         later("languages"),
         later("height"),
+        later("politics"),
         later("religion"),
         "/profile/deal-breakers/distance",
       ]);
@@ -284,5 +306,10 @@ describe("isOpenToFilter", () => {
     expect(isOpenToFilter("smoking", {})).toBe(false);
     expect(isOpenToFilter("smoking", { smoking: "never" })).toBe(true);
     expect(isOpenToFilter("distance", {})).toBe(true);
+  });
+
+  it("takes no refusal to say for an answer (#958)", () => {
+    expect(isOpenToFilter("smoking", { smoking: "prefer_not_to_say" })).toBe(false);
+    expect(isOpenToFilter("hasKids", { hasKids: "prefer_not_to_say" })).toBe(false);
   });
 });

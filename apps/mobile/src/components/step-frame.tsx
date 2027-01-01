@@ -23,6 +23,17 @@ import { useHapticTap } from "@/theme/haptics";
 /** From this text size on, what stands side by side at a step's top and foot stands in lines. */
 const STACKED_FROM = 1.35;
 
+/**
+ * What stands in the top's line beside where the step stands, in points: the
+ * page's two edges, the way back and a gap on each side, then the way past,
+ * whose words grow with the text ("Hoppa över" is the longest).
+ */
+const BESIDE = 2 * 24 + 44 + 2 * 8;
+const WAY_PAST = 90;
+
+/** How wide a run's dots are: 7 points each, this step's 18, 5 between two. */
+const dotsWidth = (total: number): number => 18 + (total - 1) * (7 + 5);
+
 /** Between a field and the edge of the room it is brought into. */
 const SPARE = 16;
 
@@ -62,7 +73,7 @@ export type Way = {
 export function StepProgress({ step, total, kind }: Progress) {
   const { t } = useT();
   return (
-    <View className="items-center gap-[6px]">
+    <View className="shrink items-center gap-[6px]">
       <Text variant="muted" className="text-center text-caption" accessibilityLiveRegion="polite">
         {t(PROGRESS_WORDS[kind], { step, total })}
       </Text>
@@ -83,13 +94,22 @@ export function StepProgress({ step, total, kind }: Progress) {
 }
 
 /** The way back, the wireframe's: a white block with a chevron. Its label says where it goes. */
-export function BackButton({ label, onPress }: { label: string; onPress: () => void }) {
+export function BackButton({
+  label,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
   const tap = useHapticTap();
   return (
     <Button
       variant="outline"
       size="icon"
       accessibilityLabel={label}
+      disabled={disabled}
       onPress={() => {
         tap();
         onPress();
@@ -178,7 +198,7 @@ export function StepFrame({
   scrollEnabled = true,
   children,
 }: {
-  back?: { label: string; onPress: () => void };
+  back?: { label: string; disabled?: boolean; onPress: () => void };
   progress?: Progress | null;
   /** The way past an optional question. */
   skip?: Way;
@@ -203,8 +223,11 @@ export function StepFrame({
   scrollEnabled?: boolean;
   children?: ReactNode;
 }) {
-  const { fontScale } = useWindowDimensions();
-  const stacked = fontScale > STACKED_FROM;
+  const { fontScale, width } = useWindowDimensions();
+  // A long run's dots do not fit between the two ways on a small phone (#958).
+  const stacked =
+    fontScale > STACKED_FROM ||
+    (progress != null && dotsWidth(progress.total) > width - BESIDE - WAY_PAST * fontScale);
   const own = useRef<ScrollView>(null);
   const list = scroll ?? own;
   const offset = useRef(0);
@@ -248,7 +271,7 @@ export function StepFrame({
         {(back || progress || skip || corner) && (
           <View className="px-[24px] pb-[8px] pt-[12px]">
             <View className="flex-row items-center justify-between gap-[8px]">
-              {back ? <BackButton label={back.label} onPress={back.onPress} /> : SPACER}
+              {back ? <BackButton {...back} /> : SPACER}
               {progress && !stacked && <StepProgress {...progress} />}
               {skip ? (
                 <Button

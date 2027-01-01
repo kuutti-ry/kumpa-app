@@ -1,4 +1,6 @@
 import {
+  AGE_MAX,
+  AGE_MIN,
   FIELDS_FOR_COMPLETENESS,
   type OnboardingStatus,
   type OnboardingStep,
@@ -22,6 +24,9 @@ import { isCurrentSession, onSessionChange, sessionGeneration } from "@/lib/sess
 import { forgetPhotos, type HeldAnswers, type HeldPhoto } from "../held-answers";
 import { fetchOnboarding, giveConsent } from "./client";
 
+/** What the phone asks a new account for: onboarding's steps, and the two pages the API waits for nowhere (ADR-010 §28). */
+type Given = OnboardingStep | "kids" | "smoking";
+
 /**
  * What a sign-in brings from the phone, in memory for onboarding, and whose
  * session brought it: the answers that are not saved yet (the terms did not
@@ -36,7 +41,7 @@ let brought: {
   /** The consent for sensitive answers, until it is the account's or taken back in Settings. */
   consent: HeldAnswers["specialCategory"] | null;
   /** What the person had answered before the bank, which is not asked again (#922). */
-  given: ReadonlySet<OnboardingStep>;
+  given: ReadonlySet<Given>;
   /** The terms and the privacy notice were the account's when it was last read: nothing is sent before. */
   agreed: boolean;
   /** How many tries in a row saved nothing, which is how long the next one waits. */
@@ -101,13 +106,13 @@ export function takeArrival(): boolean {
 }
 
 /** The steps the person answered before the bank, saved or not: onboarding asks none of them again (#922). */
-export const givenBeforeBank = (): ReadonlySet<OnboardingStep> => own()?.given ?? NONE;
-const NONE: ReadonlySet<OnboardingStep> = new Set();
+export const givenBeforeBank = (): ReadonlySet<Given> => own()?.given ?? NONE;
+const NONE: ReadonlySet<Given> = new Set();
 
-/** Which of onboarding's steps the phone's answers give. */
-function stepsGiven(held: HeldAnswers): Set<OnboardingStep> {
+/** Which of onboarding's steps and pages the phone's answers give. */
+function stepsGiven(held: HeldAnswers): Set<Given> {
   const fields = held.fields ?? {};
-  const given: Partial<Record<OnboardingStep, boolean>> = {
+  const given: Partial<Record<Given, boolean>> = {
     name: (held.name ?? "").trim() !== "",
     gender: held.gender !== undefined,
     home: held.postalCode !== undefined,
@@ -116,10 +121,12 @@ function stepsGiven(held: HeldAnswers): Set<OnboardingStep> {
     age_window: held.ageWindow !== undefined,
     intent: fields.intent !== undefined,
     ...Object.fromEntries(FIELDS_FOR_COMPLETENESS.map((key) => [key, fields[key] !== undefined])),
+    kids: fields.hasKids !== undefined && fields.wantsKids !== undefined,
+    smoking: fields.smoking !== undefined,
     photos: (held.photos?.length ?? 0) > 0 || held.withoutPhotos === true,
     prompts: (held.prompts?.length ?? 0) >= PROMPTS_FOR_COMPLETENESS,
   };
-  return new Set((Object.keys(given) as OnboardingStep[]).filter((step) => given[step]));
+  return new Set((Object.keys(given) as Given[]).filter((step) => given[step]));
 }
 
 /** Whether photos picked before the bank wait for onboarding to take them. */
@@ -304,6 +311,14 @@ export async function saveHeldAnswers(
 
 type Saves = Parameters<Parameters<typeof inTurn>[0]>[0];
 
+/**
+ * Whether the account's age window is the one it was made with, 18 to 99
+ * (#958), which says nothing of the person yet. Ages an app from before then
+ * asked before the bank take its place.
+ */
+const untouched = (ages: OnboardingStatus["preferences"]["ageWindow"]): boolean =>
+  ages === null || (ages.min === AGE_MIN && ages.max === AGE_MAX);
+
 /** Whether answers from the phone still wait for a save: the terms were not in, or something did not get through. */
 export function answersWaiting(): boolean {
   return (own()?.waiting ?? null) !== null;
@@ -358,8 +373,9 @@ export async function saveWaitingAnswers(): Promise<void> {
   const fields: Record<string, unknown> = { ...held.fields };
   /** The account's own answers, where it has none. */
   const fillIn = async (status: OnboardingStatus, save: Saves) => {
-    // The label goes with the gender it was offered after (ADR-019 §1), once that
-    // is saved: by this try, or by an earlier one, which then holds no gender.
+    // The gender in more detail goes with the gender it was asked after
+    // (ADR-019 §1), once that is saved: by this try, or by an earlier one,
+    // which then holds no gender.
     let labelled = gender === undefined ? status.gender : null;
     if (status.gender === null && gender !== undefined) {
       const { identityLabel } = held.fields ?? {};
@@ -391,7 +407,7 @@ export async function saveWaitingAnswers(): Promise<void> {
 
     const preferences: PreferencesUpdate = {};
     if (wantsSeeks && consented) preferences.seeks = seeks;
-    if (status.preferences.ageWindow === null && ageWindow) preferences.ageWindow = ageWindow;
+    if (ageWindow && untouched(status.preferences.ageWindow)) preferences.ageWindow = ageWindow;
     if (preferences.seeks || preferences.ageWindow) {
       await tried(preferences, () => save.preferences(preferences));
     }
@@ -435,7 +451,7 @@ export async function saveWaitingAnswers(): Promise<void> {
     ...(bio !== undefined ? { bio } : {}),
     ...(prompts !== undefined ? { prompts } : {}),
     fields,
-    // The two that start off the card are said either way: a box ticked in the walk shows them (#960).
+    // Those that start off the card are said either way: a box ticked in the walk shows them (#960).
     hidden: Object.fromEntries([
       ...STARTS_OFF_CARD.map((key) => [key, false]),
       ...(hiddenFields ?? []).map((key) => [key, true]),

@@ -331,6 +331,17 @@ describe("Button's look", () => {
     },
   );
 
+  // A shrink-0 pill in a wrapping row was as wide as its words, and a long
+  // answer ran out of its card: "Upper secondary or vocational school" (#958).
+  it("keeps a pill within its row, whose words then wrap inside it", async () => {
+    await renderWithTheme(
+      <Button size="pill" variant="option">
+        Upper secondary or vocational school
+      </Button>,
+    );
+    expect(boxOf("Upper secondary or vocational school")).toContain("max-w-full");
+  });
+
   it("lies on its hard shadow, and pressed moves down into it", async () => {
     const button = await shown(<Button>Send</Button>, "Send");
     expect(StyleSheet.flatten(button().props.style)).toMatchObject({

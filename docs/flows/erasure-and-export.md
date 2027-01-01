@@ -71,7 +71,7 @@ flowchart TB
 
 ### Steps
 
-1. The person opens Settings with the gear on home, and the row "Your account", there while they are signed in. Somebody who is asked to agree to a new version of the terms or the privacy notice, and does not, finds the same button under "Other options" on that step, without Settings: 2 ([Onboarding](onboarding.md), step 48).
+1. The person opens Settings with the gear on home, and the row "Your account", there while they are signed in. Somebody who is asked to agree to a new version of the terms or the privacy notice, and does not, finds the same button under "Other options" on that step, without Settings: 2 ([Onboarding](onboarding.md), step 47).
 2. They choose "Delete my account", the last button there, below a line, after "I found someone" and "Take a break".
 3. The app asks "Delete your account?" It explains that confirming permanently removes the profile, photos, matches and contacts. Recipients can still read messages under “Deleted user”. The confirmation explains why some data is kept temporarily and how many days the person must wait to create a new account.
 4. The person chooses "Keep my account" (5) or "Delete account" (6).
@@ -134,7 +134,7 @@ flowchart TB
 
 ### Steps
 
-19. The person opens Settings and chooses "Download my data" (where it sits: see Open). There is no line over it. The same button stands under "Other options" for somebody who does not agree to a new version of the terms ([Onboarding](onboarding.md), step 48).
+19. The person opens Settings and chooses "Download my data" (where it sits: see Open). There is no line over it. The same button stands under "Other options" for somebody who does not agree to a new version of the terms ([Onboarding](onboarding.md), step 47).
 20. An iPhone: 24. Android: 21. In the web preview the file downloads in the browser.
 21. On Android the app first opens the system's folder picker, before anything is asked of the API.
 22. The person chooses a folder (24) or backs out (23).

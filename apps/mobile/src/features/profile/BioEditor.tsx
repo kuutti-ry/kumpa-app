@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
 import { UNSPOKEN } from "@/theme/a11y";
+import { captionOf } from "./keys";
 import { OwnWords } from "./OwnWords";
 
 /** A few words about oneself (#47), nobody's to need: the basics' and onboarding's page for them (#146) share it. */
@@ -13,13 +14,18 @@ export function BioEditor({
 }: {
   draft: Pick<ProfileUpdate, "bio">;
   update: (patch: Pick<ProfileUpdate, "bio">) => void;
-  /** Its screen's own title names it, so the field's name is not written over it again. */
+  /** Its screen's own title names it and its caption stands there, so neither is written over it again. */
   untitled?: boolean;
 }) {
   const { t } = useT();
   return (
     <View className="gap-[10px]">
-      {!untitled && <Text variant="question">{t("profile.bio.label")}</Text>}
+      {!untitled && (
+        <View className="gap-[4px]">
+          <Text variant="question">{t("profile.bio.label")}</Text>
+          <Text variant="muted">{captionOf(t, "bio")}</Text>
+        </View>
+      )}
       <OwnWords
         accessibilityLabel={t("profile.bio.label")}
         placeholder={t("profile.bio.placeholder")}

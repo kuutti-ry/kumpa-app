@@ -1,4 +1,5 @@
 import { CONSENT_VERSIONS } from "@kuutti/i18n";
+import { STARTS_OFF_CARD } from "@kuutti/schema";
 import { waitFor } from "@testing-library/react-native";
 import { Directory, Paths } from "expo-file-system";
 import { saveGender, saveHome, savePreferences } from "@/features/profile";
@@ -46,12 +47,14 @@ const PHOTOS = [1, 2].map((n) => ({
 const CHOICES = {
   intent: "long_term",
   height: 172,
+  education: "kandi",
   smoking: "never",
   occupationTitle: "Baker",
 } as const;
-/** What starts off the card until its box is ticked, answered or not (#960). */
-const OFF = ["religion", "politics"];
+/** What starts off the card until its box is ticked, answered or not (#960, #958). */
+const OFF = [...STARTS_OFF_CARD];
 const SENSITIVE = { religion: "agnostic", politics: ["vihr"] } as const;
+/** Everything an app has asked before the bank, the ages and the words about oneself too (#958). */
 const ALL: HeldAnswers = {
   name: "Aino",
   gender: "woman",
@@ -282,6 +285,7 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       ageWindow: { min: 28, max: 40 },
     });
     expect(sent(calls, "PUT /profile")).toEqual({
+      educationBox: true,
       displayName: "Aino",
       bio: "I bake.",
       fields: { ...CHOICES, ...SENSITIVE },
@@ -346,13 +350,13 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
     await saveHeldAnswers({
       ...ALL,
       gender: "non_binary",
-      fields: { ...CHOICES, identityLabel: "two_spirit" },
+      fields: { ...CHOICES, identityLabel: ["transmasculine", "questioning"] },
       hiddenFields: ["identityLabel"],
     });
     expect(sent(calls, "PUT /account/gender")).toEqual({ gender: "non_binary" });
     expect(sent(calls, "PUT /profile")).toMatchObject({
-      fields: { identityLabel: "two_spirit" },
-      hiddenFields: [...OFF, "identityLabel"],
+      fields: { identityLabel: ["transmasculine", "questioning"] },
+      hiddenFields: ["religion", "politics", "identityLabel"],
     });
   });
 
@@ -360,7 +364,7 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
     const calls = serve();
     await saveHeldAnswers({
       ...ALL,
-      fields: { height: 172, identityLabel: "agender" },
+      fields: { height: 172, identityLabel: ["agender"] },
       hiddenFields: ["identityLabel"],
     });
     expect(sent(calls, "PUT /profile")).toMatchObject({
@@ -376,7 +380,8 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       fields: {
         intent: "casual",
         height: 160,
-        smoking: "vaping",
+        education: "tohtori",
+        smoking: "regularly",
         religion: "lutheran",
         politics: ["kok"],
       },
@@ -396,12 +401,13 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       await saveHeldAnswers({
         ...ALL,
         gender: "non_binary",
-        fields: { ...ALL.fields, identityLabel: "agender" },
+        fields: { ...ALL.fields, identityLabel: ["agender"] },
         hiddenFields: ["smoking", "religion", "occupationTitle"],
       });
       expect(lines(calls)).toEqual(["GET /onboarding", "GET /profile", "PUT /profile"]);
       // The job title is all the account had not answered; its place on the card goes with it.
       expect(sent(calls, "PUT /profile")).toEqual({
+        educationBox: true,
         ...EMPTY,
         ...THEIRS,
         fields: { ...THEIRS.fields, occupationTitle: "Baker" },
@@ -463,10 +469,10 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       ],
       [
         "one of the profile's answers",
-        { profile: { fields: { smoking: "vaping" } } },
+        { profile: { fields: { smoking: "regularly" } } },
         (calls) =>
           expect(sent(calls, "PUT /profile")).toMatchObject({
-            fields: { smoking: "vaping", intent: "long_term" },
+            fields: { smoking: "regularly", intent: "long_term" },
             hiddenFields: [],
           }),
       ],
@@ -485,6 +491,24 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       holds(calls);
     });
 
+    // An account is made with the whole range (#958): that is nobody's choice,
+    // and the ages an app from before then asked are.
+    it.each([
+      ["held ages over the 18 to 99", { min: 18, max: 99 }, { ageWindow: { min: 28, max: 40 } }],
+      ["account's own over the held, from 18 on", { min: 18, max: 98 }, {}],
+      ["account's own over the held, up to 99", { min: 19, max: 99 }, {}],
+    ])("takes the %s", async (_, ageWindow, saved) => {
+      const calls = serve({ ageWindow });
+      await saveHeldAnswers(ALL);
+      expect(sent(calls, "PUT /preferences")).toEqual({ seeks: ["man"], ...saved });
+    });
+
+    it("leaves the ages an account starts with where none are held, as every walk since leaves them", async () => {
+      const calls = serve({ ageWindow: { min: 18, max: 99 } });
+      await saveHeldAnswers({ ...ALL, ageWindow: undefined });
+      expect(sent(calls, "PUT /preferences")).toEqual({ seeks: ["man"] });
+    });
+
     it("writes no profile when nothing of it is held", async () => {
       const calls = serve();
       await saveHeldAnswers({ at: NOW, gender: "woman", photos: PHOTOS });
@@ -500,7 +524,12 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       const calls = serve();
       await saveHeldAnswers({ at: NOW, ...held } as HeldAnswers);
       expect(lines(calls)).toEqual(["GET /onboarding", "GET /profile", "PUT /profile"]);
-      expect(sent(calls, "PUT /profile")).toEqual({ ...EMPTY, hiddenFields: OFF, ...saved });
+      expect(sent(calls, "PUT /profile")).toEqual({
+        ...EMPTY,
+        educationBox: true,
+        hiddenFields: OFF,
+        ...saved,
+      });
     });
 
     it.each([
@@ -525,7 +554,9 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       expect(sent(calls, "PUT /preferences")).toEqual({ ageWindow: { min: 28, max: 40 } });
       expect(sent(calls, "PUT /profile")).toMatchObject({ displayName: "Aino", fields: CHOICES });
       // Off the card, as everybody's are who has not answered: it says nothing of theirs (#960).
-      expect(sent(calls, "PUT /profile")).toMatchObject({ hiddenFields: [...OFF, "smoking"] });
+      expect(sent(calls, "PUT /profile")).toMatchObject({
+        hiddenFields: ["religion", "politics", "smoking"],
+      });
       const all = JSON.stringify(calls, (key, value) =>
         key === "hiddenFields" ? undefined : value,
       );
@@ -536,12 +567,14 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
 
     it.each([
       ["off the card as they start", OFF],
-      ["on it, both boxes ticked", []],
+      ["on it, their boxes ticked", []],
       ["one of them on it", ["politics"]],
     ])("are saved %s (#960)", async (_, hiddenFields) => {
       const calls = serve();
       await saveHeldAnswers({ ...ALL, hiddenFields } as HeldAnswers);
-      expect(sent(calls, "PUT /profile")).toMatchObject({ fields: SENSITIVE, hiddenFields });
+      const saved = sent(calls, "PUT /profile");
+      expect(saved).toMatchObject({ fields: SENSITIVE });
+      expect(new Set(saved?.hiddenFields as string[])).toEqual(new Set(hiddenFields));
     });
 
     it("Sensitive answers are saved only under the consent", async () => {
@@ -594,6 +627,7 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       expect(puts).toHaveLength(2);
       const { occupationTitle: _title, ...choices } = CHOICES;
       expect(puts[1]?.body).toEqual({
+        educationBox: true,
         ...EMPTY,
         displayName: "Aino",
         fields: { ...choices, ...SENSITIVE },
@@ -684,6 +718,45 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       stop();
     });
 
+    it("keeps what an app from before #958 asked besides, and saves it once it can", async () => {
+      // No screen asks these before the bank any more, so nobody else would bring them.
+      const optional: HeldAnswers["fields"] = {
+        monogamy: "monogamous",
+        pets: ["cat"],
+        nicotine: ["vaping"],
+        hobbies: ["yoga", "other"],
+        hobbyOther: "Beekeeping",
+      };
+      const api = down("PUT /profile", "PUT /preferences");
+      serve({ ageWindow: { min: 18, max: 99 } }, api.refuse);
+      await saveHeldAnswers({
+        ...ALL,
+        fields: { ...CHOICES, ...optional },
+        hiddenFields: ["education", "nicotine"],
+      });
+      expect(answersWaiting()).toBe(true);
+      const calls = serve({
+        gender: "woman",
+        home: KALLIO,
+        specialCategory: true,
+        ageWindow: { min: 18, max: 99 },
+      });
+      await pass(3_000);
+      expect(sent(calls, "PUT /preferences")).toEqual({
+        seeks: ["man"],
+        ageWindow: { min: 28, max: 40 },
+      });
+      expect(sent(calls, "PUT /profile")).toEqual({
+        educationBox: true,
+        displayName: "Aino",
+        bio: "I bake.",
+        fields: { ...CHOICES, ...optional },
+        prompts: ALL.prompts,
+        hiddenFields: ["religion", "politics", "education", "nicotine"],
+      });
+      expect(answersWaiting()).toBe(false);
+    });
+
     it("waits longer each time nothing gets through, and begins anew once something has", async () => {
       const api = down("GET /onboarding");
       const calls = serve({}, api.refuse);
@@ -732,13 +805,13 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       await saveHeldAnswers({
         ...ALL,
         gender: "non_binary",
-        fields: { ...ALL.fields, identityLabel: "agender" },
+        fields: { ...ALL.fields, identityLabel: ["agender"] },
       });
       const calls = serve({ profile: { displayName: "Aino", fields: CHOICES } });
       await pass(3_000);
       // The label waited for the gender, the religion and the parties for the consent.
       expect(sent(calls, "PUT /profile")).toMatchObject({
-        fields: { ...CHOICES, ...SENSITIVE, identityLabel: "agender" },
+        fields: { ...CHOICES, ...SENSITIVE, identityLabel: ["agender"] },
       });
     });
 
@@ -762,14 +835,14 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
         gender: "man",
         home: KALLIO,
         specialCategory: true,
-        profile: { displayName: "Aino K", fields: { smoking: "vaping" } },
+        profile: { displayName: "Aino K", fields: { smoking: "regularly" } },
       });
       await pass(3_000);
       expect(lines(calls)).not.toContain("PUT /account/gender");
       expect(lines(calls)).not.toContain("PUT /account/home");
       expect(sent(calls, "PUT /profile")).toMatchObject({
         displayName: "Aino K",
-        fields: { ...CHOICES, ...SENSITIVE, smoking: "vaping" },
+        fields: { ...CHOICES, ...SENSITIVE, smoking: "regularly" },
         // Left as the person has it: the answer it hid was not taken.
         hiddenFields: [],
       });
@@ -952,7 +1025,7 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       const held: HeldAnswers = {
         name: "Noa",
         gender: "non_binary",
-        fields: { height: 170, identityLabel: "genderfluid" },
+        fields: { height: 170, identityLabel: ["genderfluid"] },
         at: NOW,
       };
       const api = down("PUT /account/gender");
@@ -965,7 +1038,7 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       await pass(3_000);
       expect(sent(calls, "PUT /account/gender")).toEqual({ gender: "non_binary" });
       expect(sent(calls, "PUT /profile")).toMatchObject({
-        fields: { height: 170, identityLabel: "genderfluid" },
+        fields: { height: 170, identityLabel: ["genderfluid"] },
       });
     });
 
@@ -974,14 +1047,14 @@ describe("saveHeldAnswers (#863, ADR-010 §23)", () => {
       serve({}, api.refuse);
       await saveHeldAnswers({
         gender: "non_binary",
-        fields: { identityLabel: "genderfluid" },
+        fields: { identityLabel: ["genderfluid"] },
         at: NOW,
       });
       const calls = serve({ gender: "non_binary" });
       await pass(3_000);
       expect(lines(calls)).not.toContain("PUT /account/gender");
       expect(sent(calls, "PUT /profile")).toMatchObject({
-        fields: { identityLabel: "genderfluid" },
+        fields: { identityLabel: ["genderfluid"] },
       });
     });
 

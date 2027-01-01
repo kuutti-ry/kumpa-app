@@ -1,0 +1,54 @@
+# Three questions picked and answered on the questions' step, from its opening to
+# "3 of 3 answered", with the way on left to the caller (#891, #958). The phone
+# draws ten of a hundred in an order of its own, so the first in sight is taken,
+# whichever it is, under the page's line; the button in the corner shows ten
+# others. A question taken has the keyboard at once. The same before the bank
+# (onboarding.yaml) and after it (age-window-bounds.yaml).
+appId: fi.kumpa
+---
+- tapOn: "Show other questions|Näytä muita kysymyksiä|Visa andra frågor"
+- waitForAnimationToEnd
+- tapOn:
+    below: "Pick 3 to 6 questions and answer each in a sentence or two\\.|Valitse 3–6 kysymystä ja vastaa kuhunkin lauseella tai parilla\\.|Välj 3–6 frågor och svara på var och en med en mening eller två\\."
+- extendedWaitUntil:
+    visible: "Your answer to: .*|Vastauksesi kysymykseen: .*|Ditt svar på: .*"
+    timeout: 15000
+- waitForAnimationToEnd
+- inputText: "The first answer"
+- tapOn: "Questions|Kysymykset|Frågor"
+- assertVisible:
+    text: "Continue|Jatka|Fortsätt"
+    enabled: false
+- repeat:
+    times: 2
+    commands:
+      - tapOn: "Add a question|Lisää kysymys|Lägg till en fråga"
+      # The list has opened once its corner button stands; the button pressed has the list's own title.
+      - extendedWaitUntil:
+          visible: "Show other questions|Näytä muita kysymyksiä|Visa andra frågor"
+          timeout: 15000
+      - tapOn:
+          below: "Add a question|Lisää kysymys|Lägg till en fråga"
+      - extendedWaitUntil:
+          visible: "Your answer to: .*|Vastauksesi kysymykseen: .*|Ditt svar på: .*"
+          timeout: 15000
+      - waitForAnimationToEnd
+      - inputText: "Another answer"
+      # On Android the title may have gone up out of sight over the keyboard: a finger down the page
+      # puts the keyboard away and brings back the page's top, where the next question is added.
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - tapOn: "Questions|Kysymykset|Frågor"
+      - runFlow:
+          when:
+            platform: Android
+          commands:
+            - swipe:
+                start: "50%, 25%"
+                end: "50%, 50%"
+            - waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "3 of 3 answered|3 / 3 vastattu|3 av 3 besvarade"
+    timeout: 15000

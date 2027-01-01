@@ -105,6 +105,12 @@ describe("registerArtificial", () => {
     expect(rows.map(({ subject, authenticated }) => ({ subject, authenticated }))).toEqual([
       { subject: "test:one", authenticated: null },
     ]);
+    // The ages everybody starts with (#958), as the callback's account has them.
+    const ages = await ctx.client.query(
+      "SELECT field, value FROM preferences WHERE account_id = $1",
+      [(first as { accountId: string }).accountId],
+    );
+    expect(ages.rows).toEqual([{ field: "age_window", value: { min: 18, max: 99 } }]);
     const again = await registerArtificial(ctx.client, { hetu, key, subject: "test:one", now: AT });
     expect(again).toEqual({
       kind: "resumed",

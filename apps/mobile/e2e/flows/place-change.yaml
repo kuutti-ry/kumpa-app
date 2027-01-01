@@ -18,7 +18,7 @@ name: The home changes by a new postal code, the card says the name chosen, and 
 - extendedWaitUntil:
     visible: "What should your card show\\?|Mitä haluat näyttää kortillasi\\?|Vad ska ditt kort visa\\?"
     timeout: 15000
-# The second sentence of onboarding's two, the one that is still news here.
+# The screen's one line: who sees what, where onboarding's says how to fill it in (#958).
 - assertVisible: "Others see your town or area by name\\. Your postal code stays private\\.|Muut näkevät vain kaupungin tai alueen nimen, eivät postinumeroasi\\.|Andra ser namnet på din ort eller ditt område, aldrig ditt postnummer\\."
 - assertVisible: "✓ Espoo|✓ Esbo"
 - assertNotVisible: "On your card: .*|Kortillasi: .*|På ditt kort: .*"

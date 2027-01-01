@@ -760,7 +760,7 @@ describe.skipIf(!reachable)("the personas, through the mock bank", () => {
     expect(sanna.profile.profile?.displayName).toBe("Sanna");
     expect(sanna.profile.completeness.missing).toEqual(["photos"]);
 
-    // Registered and gone: nothing answered, the home among it (ADR-061 §1).
+    // Registered and gone: nothing answered, the home among it (ADR-061 §1); the ages came with the account (#958).
     expect((await as("otto")).onboarding.missing).toEqual([
       "name",
       "gender",
@@ -769,7 +769,6 @@ describe.skipIf(!reachable)("the personas, through the mock bank", () => {
       "education",
       "languages",
       "seeks",
-      "age_window",
       "intent",
       "photos",
       "prompts",

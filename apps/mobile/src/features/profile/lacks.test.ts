@@ -48,8 +48,8 @@ describe("lacksOf", () => {
       "education",
       "languages",
       "seeks",
-      "age_window",
       "intent",
+      "age_window",
       "photos",
       "prompts",
     ]);

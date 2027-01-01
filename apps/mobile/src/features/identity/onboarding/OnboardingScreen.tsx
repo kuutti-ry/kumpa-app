@@ -5,7 +5,6 @@ import {
   type OnboardingStatus,
   type OnboardingStep,
   PROMPTS_FOR_COMPLETENESS,
-  type ProfileFieldKey,
   type ProfileFields,
 } from "@kuutti/schema";
 import { useRouter } from "expo-router";
@@ -22,15 +21,13 @@ import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { OwnPhoto, PhotosScreen, setPhotoCaption, uploadPhoto } from "@/features/media";
 import {
-  AgeWindowPicker,
   CardLine,
+  captionOf,
   carriesContact,
-  defaultAgeWindow,
   FieldEditor,
   GenderChips,
   type HomeAnswer,
   HomeEditor,
-  IdentityLabelChips,
   NameEditor,
   NeededNote,
   profileErrorText,
@@ -41,8 +38,8 @@ import {
   savePreferences,
   useProfile,
   usePrompts,
-  withField,
   withHeight,
+  writtenIn,
 } from "@/features/profile";
 import { fetchInvitations, InvitationStep } from "@/features/rewards";
 import { useT } from "@/lib/locale";
@@ -52,11 +49,14 @@ import { UNSPOKEN } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
 import { HARD_SHADOW, useHardShadow } from "@/theme/shadow";
 import { useReducedMotion } from "@/theme/useReducedMotion";
+import { After } from "../after/After";
+import { afterAt } from "../after/mark";
+import type { AfterAt } from "../after/steps";
 import { giveAgreements } from "../agreements";
 import type { HeldPhoto } from "../held-answers";
 import { SensitiveConsent } from "../SensitiveConsent";
 import { AcceptLine, TermsOfUse } from "../TermsOfUse";
-import { STEP_FIELDS } from "../walk/steps";
+import { neededOf, STEP_FIELDS } from "../walk/steps";
 import { bundledVersion, consentLocale, giveConsent } from "./client";
 import { letIn, wasLetIn } from "./let-in";
 import { OtherOptions } from "./OtherOptions";
@@ -76,35 +76,32 @@ import {
 } from "./save-held";
 import { useOnboarding } from "./useOnboarding";
 
+/**
+ * What can be asked here: what the API says is missing, and having kids,
+ * wanting them and smoking, which the phone alone waits for (#958). The API
+ * never names those: every account from before would be sent back here.
+ */
+type Asked = OnboardingStep | "kids" | "smoking";
+
 type Step =
+  | Exclude<Asked, "terms" | "privacy" | "age_window">
   | "welcome"
   | "verified"
   | "invitation"
   | "upload"
-  | "name"
-  | "gender"
   | "identityLabel"
-  | "height"
-  | "home"
-  | "education"
-  | "languages"
-  | "seeks"
-  | "age"
-  | "intent"
-  | "photos"
-  | "prompts"
+  | "after"
   | "stuck"
   | "done";
 
-/** The step of the API's status that each question answers, where their names differ. */
-const ANSWERS: Partial<Record<Step, OnboardingStep>> = { age: "age_window" };
-
 /** The questions the profile's own document answers: none can be drawn or saved while it cannot be read. */
-const OF_THE_PROFILE: readonly OnboardingStep[] = [
+const OF_THE_PROFILE: readonly Asked[] = [
   "name",
   "height",
   "education",
   "languages",
+  "kids",
+  "smoking",
   "intent",
   "prompts",
 ];
@@ -126,8 +123,8 @@ type InvitationOffer = "unasked" | "offered" | "done";
 /** What the screen keeps between two status reads: what the API's status does not say. */
 type LocalAnswers = {
   /**
-   * A first walk: answers came with this sign-in from the phone, or nobody
-   * has ever answered the ages, which everybody is asked once.
+   * A first walk: answers came with this sign-in from the phone, the account
+   * was made by it, or nobody has come through here on it yet.
    */
   first: boolean;
   /** "Identity verified" has been read and left. */
@@ -137,11 +134,15 @@ type LocalAnswers = {
    * answered before the bank, which the phone goes on saving by itself, and
    * what they went on without after it could not be saved.
    */
-  passed: ReadonlySet<OnboardingStep>;
+  passed: ReadonlySet<Asked>;
+  /** What the phone alone waits for and this new account has no answer to (#958). */
+  phoneAsks: readonly Asked[];
+  /** Where a new account stands in the screens after the bank, until they are through (`after/mark.ts`); null for everybody else. */
+  after: AfterAt | null;
   /** Came through before in this session: only the terms and the privacy notice are asked again. */
   letIn: boolean;
-  /** The photos from the phone are still going up, or some did not. */
-  uploading: boolean;
+  /** The photos from the phone are still going up, or some did not; null with none on their way. */
+  upload: "running" | "failed" | null;
   invitation: InvitationOffer;
   /** A non-binary gender was just declared: the label is offered once, before the next step. */
   labelPending: boolean;
@@ -164,23 +165,32 @@ type LocalAnswers = {
  * ADR-010 §23): the terms and the privacy notice first, when the acceptances
  * given before the bank did not land or a text has changed since (ADR-010 §15,
  * §26); on a first walk, that the identity is verified, once; a friend's invitation
- * code once, on a first walk, never required (#107); the photos from the phone
- * going up, while they are; then the questions nobody answered before the
- * bank, in their order there, each with what the account alone can add
- * (the ages start around the bank's age), and the photos screen while two are
- * not up. What was answered and did not save is not asked again (#922): home
- * opens and says what is missing.
- * A step of the contract this screen has no question for is "stuck".
+ * code once, on a first walk, never required (#107); then the questions nobody
+ * answered before the bank, in their order there, and the photos screen while
+ * two are not up; then, for a new account, what nobody has to answer (#958),
+ * with the photos from the phone going up behind it, and the wait for those
+ * where they are not up by its end. Photos that did not go up are said before
+ * it, while the phone still has them. An app closed among those screens opens
+ * on the same one, before anything that is missing. What was answered and did
+ * not save is not asked again (#922): home opens and says what is missing. The
+ * ages are in no step: every account has some (#958). A step of the contract
+ * this screen has no question for is "stuck".
  */
 function nextStep(status: OnboardingStatus, local: LocalAnswers): Step {
   if (status.missing.includes("terms") || status.missing.includes("privacy")) return "welcome";
+  if (local.after !== null && local.after !== "start") return "after";
   if (local.letIn) return "done";
-  const missing = new Set(status.missing.filter((step) => !local.passed.has(step)));
+  const missing = new Set<Asked>(
+    [...status.missing, ...local.phoneAsks].filter(
+      (step) => step !== "age_window" && !local.passed.has(step),
+    ),
+  );
   if (local.first && !local.verified) return "verified";
   // A walk resumed in another run of the app goes on where it was, and
   // Settings takes the code (ADR-044).
   if (local.first && local.invitation !== "done") return "invitation";
-  if (local.uploading) return "upload";
+  if (local.upload === "failed" || (local.upload === "running" && local.after === null))
+    return "upload";
   if (missing.has("name")) return "name";
   if (missing.has("gender")) return "gender";
   if (local.labelPending) return "identityLabel";
@@ -188,33 +198,37 @@ function nextStep(status: OnboardingStatus, local: LocalAnswers): Step {
   if (missing.has("home")) return "home";
   if (missing.has("education")) return "education";
   if (missing.has("languages")) return "languages";
+  if (missing.has("kids")) return "kids";
+  if (missing.has("smoking")) return "smoking";
   if (missing.has("seeks") || local.seeksHeld) return "seeks";
-  if (missing.has("age_window")) return "age";
   if (missing.has("intent")) return "intent";
   if (missing.has("photos") || local.photosHeld) return "photos";
   if (missing.has("prompts")) return "prompts";
   if (missing.size > 0) return "stuck";
-  return "done";
+  return local.after === null ? "done" : "after";
 }
 
 /**
  * The first minutes after the bank login (#46, #146, #681, #863, ADR-010):
  * the questions were asked before it and saved as it ended (`save-held.ts`),
- * so a first walk reads that the identity is verified, may type a friend's
- * code, and waits while its photos go up through the API (rule 4). Somebody who
- * signed in with no answers on the phone is asked them here, one question per
- * screen, the question its heading (#581), every answer a button. Nothing that
- * fails to save keeps anybody here (#922): what was answered before the bank is
- * not asked again, a question whose save fails has "Continue without this", and
- * home opens either way, once the terms and the privacy notice are in;
- * the terms are asked again as links to the newest texts, the article 9
- * consent stands on the screen that collects whom one seeks, and
- * the photos step is the photos screen itself. The API decides what is still
- * missing; this screen shows the next thing and leaves when nothing is. No
- * step is numbered after the bank. The profile's own draft carries the name
- * and every answer of the profile (#47). A walk that asked a question and left
- * nothing missing ends on `ProfileReady`. Whoever does not want to agree finds
- * the ways out behind "Other options" (#911, ADR-010 §26).
+ * so a first walk reads that the identity is verified and may type a friend's
+ * code, while its photos go up through the API (rule 4). A new account is then
+ * asked what nobody has to answer (`After`, #958); anybody else waits for the
+ * photos. Somebody who signed in with no answers on the phone is asked here
+ * what onboarding waits for, one question per screen, the question its heading
+ * (#581), every answer a button, none of them numbered. Nothing that fails to
+ * save keeps anybody here (#922): what was answered before the bank is not
+ * asked again, a question whose save fails has "Continue without this", and
+ * home opens either way, once the terms and the privacy notice are in; the
+ * terms are asked again as links to the newest texts, the article 9 consent
+ * stands on the screen that collects whom one seeks, and the photos step is the
+ * photos screen itself. The API decides what is still missing, but for having
+ * kids, wanting them and smoking, which only a new account is asked; this
+ * screen shows the next thing and leaves when nothing is. The profile's own
+ * draft carries the name and every answer of the profile (#47). A walk that
+ * asked a question and left nothing missing ends on `ProfileReady`. Whoever
+ * does not want to agree finds the ways out behind "Other options" (#911,
+ * ADR-010 §26).
  */
 export function OnboardingScreen() {
   const { t, locale } = useT();
@@ -237,16 +251,25 @@ export function OnboardingScreen() {
   // by an app the system ended on its way here go.
   const photosWait = useSyncExternalStore(onBrought, heldPhotosWait);
   const given = useSyncExternalStore(onBrought, givenBeforeBank);
-  const [passed, setPassed] = useState<ReadonlySet<OnboardingStep>>(new Set());
+  const [passed, setPassed] = useState<ReadonlySet<Asked>>(new Set());
   /** Whether they came through before in this session; null until the phone has said so. */
   const [through, setThrough] = useState<boolean | null>(null);
   useEffect(() => {
     void wasLetIn().then(setThrough);
   }, []);
+  /** Where a new account stands in the screens after the bank (#958); null for everybody else, undefined until the phone has said so. */
+  const [after, setAfter] = useState<AfterAt | null | undefined>(undefined);
+  /** They are on the screen, and stand until their end: a status read behind them, or one that fails, takes nothing typed away. */
+  const [afterOpen, setAfterOpen] = useState(false);
+  const afterNow = useRef(afterOpen);
+  afterNow.current = afterOpen;
   useEffect(() => {
     const look = () => {
       if (takeArrival()) setArrived(true);
-      forgetStrayFiles();
+      // Again with each: this screen can open before the sign-in has said that it made the account.
+      void afterAt().then(setAfter);
+      // A save that lands late tells this too, and a voice answer may be being recorded by then.
+      if (!afterNow.current) forgetStrayFiles();
     };
     look();
     return onBrought(() => {
@@ -255,41 +278,62 @@ export function OnboardingScreen() {
     });
   }, [reload]);
   const [gender, setGender] = useState<Gender | null>(null);
-  const [ages, setAges] = useState<{ min: number; max: number } | null>(null);
   const [verified, setVerified] = useState(false);
   const [upload, setUpload] = useState<Upload | null>(null);
   // Whether this is a first walk, decided once, by the first status that has
-  // the terms: the ages are asked of everybody once, and a phone that brought
-  // answers has just saved them.
+  // the terms: the phone brought answers, the sign-in made the account and its
+  // screens after the bank have not begun, or the account was never through
+  // here and this phone knows nothing of how it came to be.
   const [first, setFirst] = useState<boolean | null>(null);
   const termsIn =
     state.status === "ready" &&
     !state.onboarding.missing.includes("terms") &&
     !state.onboarding.missing.includes("privacy");
-  const agesMissing = state.status === "ready" && state.onboarding.missing.includes("age_window");
+  const registered = state.status === "ready" && state.onboarding.state === "registered";
   const photosMissing = state.status === "ready" && state.onboarding.missing.includes("photos");
   useEffect(() => {
-    if (termsIn && first === null) setFirst(arrived || agesMissing);
-  }, [termsIn, first, arrived, agesMissing]);
+    if (!termsIn || first !== null || after === undefined) return;
+    setFirst(arrived || after === "start" || (after === null && registered));
+  }, [termsIn, first, arrived, after, registered]);
   // Known a moment after the terms are. Until then there is no step: one
   // worked out without it would pass "Identity verified", and the photos
   // step, reached that way before the upload starts, would stand (it stands
   // until its Continue) for somebody whose photos then go up.
-  const deciding = termsIn && (first === null || through === null);
-  const current: Step | null =
-    state.status === "ready" && !deciding
+  const deciding =
+    !afterOpen && termsIn && (first === null || through === null || after === undefined);
+  // Until the profile is read they count as open, and its loading is what shows.
+  const answered: ProfileFields = profile.status === "ready" ? profile.saved.fields : {};
+  const phoneAsks = (["kids", "smoking"] as const).filter((asked) =>
+    neededOf(asked).some((field) => answered[field] === undefined),
+  );
+  const current: Step | null = afterOpen
+    ? "after"
+    : state.status === "ready" && !deciding
       ? nextStep(state.onboarding, {
           first: first === true,
           verified,
-          passed: new Set([...given, ...passed]),
+          passed: new Set<Asked>([...given, ...passed]),
+          phoneAsks: after === "start" ? phoneAsks : [],
+          after: after ?? null,
           letIn: through === true,
-          uploading: upload !== null && (upload.running || upload.failed.length > 0),
+          upload: upload === null ? null : upload.running ? "running" : "failed",
           invitation,
           labelPending,
           seeksHeld,
           photosHeld,
         })
       : null;
+  const lacking = state.status === "ready" && state.onboarding.missing.length > 0;
+  useEffect(() => {
+    if (current !== "after" || afterOpen) return;
+    setAfterOpen(true);
+    // What onboarding waits for is behind them: an app closed from here on asks
+    // none of it again, and home says what is missing (#922).
+    if (lacking) void letIn();
+  }, [current, afterOpen, lacking]);
+  /** The last status that could be read, which the screens after the bank go by. */
+  const known = useRef<OnboardingStatus | null>(null);
+  if (state.status === "ready") known.current = state.onboarding;
   /**
    * Sends the photos up one after another, in the order the card is to show
    * them, each with the caption picked for it right behind it. One the API
@@ -389,7 +433,6 @@ export function OnboardingScreen() {
   const still = useReducedMotion();
   const [celebrated, setCelebrated] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const lacking = state.status === "ready" && state.onboarding.missing.length > 0;
   const ready = current === "done" && walked && !celebrated && !lacking;
   useEffect(() => {
     if (current !== "done" || ready) return;
@@ -421,18 +464,9 @@ export function OnboardingScreen() {
   useEffect(() => {
     if (current === "photos") setPhotosHeld(true);
   }, [current]);
-  const age = state.status === "ready" ? state.onboarding.age : null;
   // From when a refused change of gender is possible (#147).
   const changeFrom = state.status === "ready" ? state.onboarding.nextChange.gender : null;
-  // The age step is open only while no window is stored (ADR-010 §13): a
-  // withdrawal asks whom one seeks again and keeps the window, so the default
-  // around the person's age is all this step ever starts from.
-  useEffect(() => {
-    if (current === "age" && ages === null && age !== null) setAges(defaultAgeWindow(age));
-  }, [current, ages, age]);
 
-  const setField = (key: keyof ProfileFields, value: string | undefined) =>
-    profile.update({ fields: withField(profile.draft.fields, key, value) });
   /** A profile step: the draft is saved, then the status read again. */
   const saveProfileStep = () => step(() => profile.save());
   /** The code the API's list lacks, sent last: no answer to send again. */
@@ -466,7 +500,7 @@ export function OnboardingScreen() {
     if (failed || profileFailed) setTripped(sentFrom.current);
   }, [failed, profileFailed]);
   /** On from questions without their answers: home says what is missing. */
-  const goWithout = (steps: readonly OnboardingStep[]) => {
+  const goWithout = (steps: readonly Asked[]) => {
     tap();
     // What was typed goes too: with it every later save of the profile could be refused.
     profile.update(profile.saved);
@@ -477,6 +511,18 @@ export function OnboardingScreen() {
     setPassed((before) => new Set([...before, ...steps]));
   };
 
+  if (current === "after" && after && known.current) {
+    return (
+      <After
+        at={after}
+        status={known.current}
+        onEnd={() => {
+          setAfter(null);
+          setAfterOpen(false);
+        }}
+      />
+    );
+  }
   const ofTheProfile =
     current === "identityLabel" || OF_THE_PROFILE.some((asked) => asked === current);
   if (
@@ -488,7 +534,7 @@ export function OnboardingScreen() {
   ) {
     return <LoadingScreen />;
   }
-  if (state.status === "error" || current === null || current === "stuck") {
+  if (state.status === "error" || current === null || current === "after" || current === "stuck") {
     return (
       <LoadFailedScreen
         // A status that has no step for this person (`stuck`) is no failed
@@ -582,31 +628,50 @@ export function OnboardingScreen() {
           {
             label: t("onboarding.without"),
             disabled: busy || profile.saving,
-            onPress: () => goWithout([ANSWERS[current] ?? (current as OnboardingStep)]),
+            onPress: () => goWithout([current as Asked]),
           },
         ]
       : [];
 
-  /** A step of the profile's own answers, drawn as the walk draws it: it waits for the first, the rest may be left. */
+  /** A step of the profile's own answers, drawn as the walk draws it: it waits for those it needs, the rest may be left. */
   const fieldsStep = (
-    asked: "height" | "education" | "languages" | "intent",
+    asked: "identityLabel" | "height" | "education" | "languages" | "kids" | "smoking" | "intent",
     title: string,
-    explain?: string,
+    own: { skip?: Way; go?: () => void } = {},
   ) => {
-    const fields: readonly ProfileFieldKey[] = STEP_FIELDS[asked] ?? [];
-    const alone = fields.length === 1;
+    const fields = STEP_FIELDS[asked] ?? [];
+    const [only] = fields;
+    const alone = fields.length === 1 ? only : undefined;
+    const needed = neededOf(asked);
+    const answers = draft.fields as Record<string, unknown>;
+    const given = needed.filter((field) => answers[field] !== undefined).length;
     return (
       <StepFrame
         {...common}
         title={title}
-        explain={explain}
-        note={alone ? <CardLine field={asked} draft={draft} update={update} /> : <NeededNote />}
+        // Of several questions each says its own.
+        explain={alone && captionOf(t, alone)}
+        skip={own.skip}
+        note={
+          alone ? (
+            <CardLine field={alone} draft={draft} update={update} />
+          ) : (
+            asked === "education" && <NeededNote />
+          )
+        }
         foot={
           <StepFoot
             onward={onward(
-              () => void saveProfileStep(),
-              !profile.saving && draft.fields[asked] !== undefined,
+              own.go ?? (() => void saveProfileStep()),
+              !profile.saving &&
+                given === needed.length &&
+                !carriesContact(...writtenIn(draft.fields)),
             )}
+            answered={
+              needed.length > 1
+                ? { answered: given, total: needed.length, needed: true }
+                : undefined
+            }
             others={without()}
           />
         }
@@ -617,9 +682,9 @@ export function OnboardingScreen() {
             field={field}
             draft={draft}
             update={update}
-            untitled={alone}
-            lineApart={alone}
-            needed={!alone && field === asked}
+            untitled={field === alone}
+            lineApart={field === alone}
+            needed={asked === "education" && field === only}
           />
         ))}
       </StepFrame>
@@ -747,6 +812,7 @@ export function OnboardingScreen() {
         <StepFrame
           {...common}
           title={t("onboarding.name.title")}
+          explain={captionOf(t, "name")}
           note={<CardNote kind="always" />}
           foot={
             <StepFoot
@@ -772,7 +838,7 @@ export function OnboardingScreen() {
         <StepFrame
           {...common}
           title={t("onboarding.gender.title")}
-          explain={t("onboarding.gender.explain")}
+          explain={captionOf(t, "gender")}
           note={<CardNote kind="always" />}
           foot={
             <StepFoot
@@ -791,38 +857,22 @@ export function OnboardingScreen() {
       );
 
     case "identityLabel":
-      return (
-        <StepFrame
-          {...common}
-          title={t("onboarding.identityLabel.title")}
-          explain={t("onboarding.identityLabel.explain")}
-          skip={{
-            label: t("onboarding.identityLabel.skip"),
-            disabled: busy,
-            onPress: () => {
-              tap();
-              setField("identityLabel", undefined);
-              setLabelPending(false);
-            },
-          }}
-          foot={
-            <StepFoot
-              onward={onward(
-                () => {
-                  setLabelPending(false);
-                  void saveProfileStep();
-                },
-                !profile.saving && draft.fields.identityLabel !== undefined,
-              )}
-            />
-          }
-        >
-          <IdentityLabelChips
-            chosen={draft.fields.identityLabel}
-            onChange={(label) => setField("identityLabel", label)}
-          />
-        </StepFrame>
-      );
+      return fieldsStep("identityLabel", t("onboarding.identityLabel.title"), {
+        skip: {
+          label: t("onboarding.identityLabel.skip"),
+          disabled: busy,
+          onPress: () => {
+            tap();
+            const { identityLabel: _label, ...rest } = draft.fields;
+            update({ fields: rest });
+            setLabelPending(false);
+          },
+        },
+        go: () => {
+          setLabelPending(false);
+          void saveProfileStep();
+        },
+      });
 
     case "height":
       return fieldsStep("height", t("onboarding.height.title"));
@@ -832,7 +882,7 @@ export function OnboardingScreen() {
         <StepFrame
           {...common}
           title={t("onboarding.home.title")}
-          explain={t("profile.place.explain")}
+          explain={captionOf(t, "home")}
           foot={
             <StepFoot
               onward={onward(
@@ -857,15 +907,21 @@ export function OnboardingScreen() {
     case "languages":
       return fieldsStep("languages", t("onboarding.languages.title"));
 
+    case "kids":
+      return fieldsStep("kids", t("onboarding.about.kids"));
+
+    case "smoking":
+      return fieldsStep("smoking", t("onboarding.about.smoking"));
+
     case "seeks":
       return (
         <StepFrame
           {...common}
           title={t("onboarding.seeks.title")}
-          explain={t("onboarding.seeks.explain")}
+          explain={captionOf(t, "seeks")}
           note={<CardNote kind="nobody" />}
           foot={
-            // Saved on leaving the screen (ADR-010 §13): an app closed before the ages keeps it.
+            // Saved on leaving the screen (ADR-010 §13): an app closed before the next one keeps it.
             <StepFoot
               onward={onward(
                 () =>
@@ -903,25 +959,8 @@ export function OnboardingScreen() {
         </StepFrame>
       );
 
-    case "age":
-      return ages ? (
-        <StepFrame
-          {...common}
-          title={t("onboarding.age.title")}
-          note={<CardNote kind="nobody" />}
-          foot={
-            <StepFoot
-              onward={onward(() => void step(() => savePreferences({ ageWindow: ages })))}
-              others={without()}
-            />
-          }
-        >
-          <AgeWindowPicker ages={ages} onChange={setAges} />
-        </StepFrame>
-      ) : null;
-
     case "intent":
-      return fieldsStep("intent", t("onboarding.intent.title"), t("onboarding.intent.explain"));
+      return fieldsStep("intent", t("onboarding.intent.title"));
 
     case "prompts": {
       const { answered, total } = promptsProgress(draft.prompts);
@@ -939,7 +978,7 @@ export function OnboardingScreen() {
           {...common}
           corner={prompts.open ? prompts.corner : undefined}
           title={t("profile.section.prompts.title")}
-          explain={t("profile.prompts.explain")}
+          explain={captionOf(t, "prompts")}
           note={<CardNote kind="words" />}
           foot={
             <StepFoot

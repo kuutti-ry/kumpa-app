@@ -33,7 +33,7 @@ const KEY = "kuutti.heldAnswers";
 const FOLDER = "file:///cache/kumpa-held-photos/";
 const NOW = Date.parse("2026-11-19T10:00:00.000Z");
 const CONSENT = { version: "2026-10-1", locale: "fi" } as const;
-/** Every answer the walk asks, as the keychain keeps them: the consent is never there. */
+/** Every answer an app has asked before the bank, as the keychain keeps them: the consent is never there. */
 const STORED = {
   name: "Aino",
   gender: "non_binary",
@@ -43,7 +43,7 @@ const STORED = {
   showArea: true,
   fields: {
     intent: "long_term",
-    identityLabel: "agender",
+    identityLabel: ["agender", "questioning"],
     monogamy: "monogamous",
     height: 172,
     religion: "agnostic",
@@ -59,7 +59,6 @@ const STORED = {
   bio: "I bake and I row.",
   prompts: [{ key: "sunday", answer: "Rye bread" }],
   step: "photos",
-  passed: true,
 } satisfies Omit<HeldAnswers, "at">;
 const ALL: Omit<HeldAnswers, "at"> = { ...STORED, specialCategory: CONSENT };
 const picked = (n: number): HeldPhoto => ({
@@ -79,11 +78,18 @@ const SAID = {
 } as const;
 const A = "a".repeat(64);
 const B = "b".repeat(64);
+/** The mark of the shape the store's answers are in (#958). */
+const MARK = { version: 2 };
+/** What the store holds, without the mark that every write leaves. */
 const stored = () => {
   const raw = store.get(KEY);
-  return raw === undefined ? undefined : (JSON.parse(raw) as Record<string, unknown>);
+  if (raw === undefined) return undefined;
+  const { version, ...answers } = JSON.parse(raw) as Record<string, unknown>;
+  expect({ version }).toEqual(MARK);
+  return answers;
 };
-const keep = (value: unknown) => store.set(KEY, JSON.stringify(value));
+const keepAsIs = (value: unknown) => store.set(KEY, JSON.stringify(value));
+const keep = (answers: object) => keepAsIs({ ...MARK, ...answers });
 
 beforeEach(async () => {
   // The consent lives in the module: each test starts with none.
@@ -218,7 +224,7 @@ describe("held answers (#863, ADR-010 §23)", () => {
     ],
     [
       "an answer no card carries, and one twice, among those left off the card",
-      { hiddenFields: ["smoking", "education", "smoking", 7] },
+      { hiddenFields: ["smoking", "drinking", "smoking", 7] },
       { hiddenFields: ["smoking"] },
     ],
     [
@@ -239,6 +245,21 @@ describe("held answers (#863, ADR-010 §23)", () => {
     [
       "the name of a school abroad with no school",
       { fields: { height: 172, universityAbroad: "Tartu" } },
+      { fields: { height: 172 } },
+    ],
+    [
+      "a hobby in the person's words with Something else",
+      { fields: { hobbies: ["yoga", "other"], hobbyOther: "Beekeeping" } },
+      { fields: { hobbies: ["yoga", "other"], hobbyOther: "Beekeeping" } },
+    ],
+    [
+      "a hobby in the person's words with others alone",
+      { fields: { hobbies: ["yoga"], hobbyOther: "Beekeeping" } },
+      { fields: { hobbies: ["yoga"] } },
+    ],
+    [
+      "a hobby in the person's words with no hobby",
+      { fields: { height: 172, hobbyOther: "Beekeeping" } },
       { fields: { height: 172 } },
     ],
     [
@@ -282,10 +303,6 @@ describe("held answers (#863, ADR-010 §23)", () => {
       { prompts: SIX.map((key) => ({ key, answer: "x" })) },
     ],
     ["a screen's name longer than any", { step: "x".repeat(41) }, {}],
-    ["the offer turned down", { passed: true }, { passed: true }],
-    ["the offer turned down in a word", { passed: "yes" }, {}],
-    ["the offer turned down as a number", { passed: 1 }, {}],
-    ["the offer not turned down", { passed: false }, {}],
     ["the photos gone past without", { withoutPhotos: true }, { withoutPhotos: true }],
     ["the photos gone past in a word", { withoutPhotos: "yes" }, {}],
     ["the photos not gone past", { withoutPhotos: false }, {}],
@@ -334,6 +351,8 @@ describe("held answers (#863, ADR-010 §23)", () => {
     const shaped = fc.record(
       {
         ...Object.fromEntries([...KEYS, "specialCategory"].map((key) => [key, answer])),
+        // Marked as this app marks them, in another way, or not at all.
+        version: fc.oneof(fc.constant<unknown>(MARK.version), fc.jsonValue()),
         at: fc.oneof({ weight: 4, arbitrary: fc.constant<unknown>(NOW) }, fc.jsonValue()),
         fields: fc.oneof(fields, answer),
       },
@@ -346,7 +365,7 @@ describe("held answers (#863, ADR-010 §23)", () => {
     let kept = 0;
     await fc.assert(
       fc.property(fc.oneof(fc.jsonValue(), shaped, withOthers), async (value) => {
-        keep(value);
+        keepAsIs(value);
         // The read that does not wait says the same, and leaves the store as it is.
         const now = heldAnswersNow(NOW);
         expect(store.get(KEY)).toBe(JSON.stringify(value));
@@ -371,6 +390,116 @@ describe("held answers (#863, ADR-010 §23)", () => {
     );
     // Not a property of reads that all came to nothing.
     expect(kept).toBeGreaterThan(50);
+  });
+
+  // What the app of 31/12/2026 and before wrote: no mark, and the answers in
+  // the words of its own questions (#958; migration 0033 does the same to the
+  // API's).
+  describe("answers an app from before #958 held", () => {
+    const older = async (answers: object) => {
+      keepAsIs({ at: NOW, ...answers });
+      const now = heldAnswersNow(NOW);
+      const read = await readHeldAnswers(NOW);
+      expect(now).toEqual(read);
+      return read;
+    };
+
+    it("are all read, those it asked and this app asks after the bank among them", async () => {
+      files.set(SAID.uri, "sound");
+      const fields = {
+        ...STORED.fields,
+        drinking: "rarely",
+        hobbies: ["yoga"],
+        zodiac: "leo",
+        nicotine: ["snus"],
+      };
+      const answers = { ...STORED, step: "bio", voice: SAID };
+      const read = await older({
+        ...answers,
+        passed: true,
+        fields: { ...fields, identityLabel: "agender" },
+      });
+      expect(read).toEqual({
+        ...answers,
+        fields: { ...fields, identityLabel: ["agender"] },
+        hiddenFields: [...STORED.hiddenFields, "education"],
+        at: NOW,
+      });
+    });
+
+    it.each<[string, object, object]>([
+      [
+        "one's gender in more detail as a word of its own",
+        { identityLabel: "non_binary" },
+        { identityLabel: ["non_binary"] },
+      ],
+      ["a word that left the list, as no answer", { identityLabel: "two_spirit" }, {}],
+      ["no such word at all", { identityLabel: 7 }, {}],
+      [
+        "vaping as other nicotine, and smoking unanswered",
+        { smoking: "vaping" },
+        { nicotine: ["vaping"] },
+      ],
+      [
+        "vaping beside what was said of other nicotine",
+        { smoking: "vaping", nicotine: ["snus", "pouches"] },
+        { nicotine: ["vaping", "snus", "pouches"] },
+      ],
+      [
+        "vaping in the place of no other nicotine",
+        { smoking: "vaping", nicotine: ["none"] },
+        { nicotine: ["vaping"] },
+      ],
+      [
+        "how one smokes as it was",
+        { smoking: "quitting", nicotine: ["none"] },
+        { smoking: "quitting", nicotine: ["none"] },
+      ],
+    ])("read %s", async (_, was, is) => {
+      const read = await older({ fields: { height: 172, ...was } });
+      // And so once it is written in today's shape.
+      await holdAnswers({ name: "Aino" }, NOW);
+      expect(read?.fields).toEqual({ height: 172, ...is });
+      expect((await readHeldAnswers(NOW))?.fields).toEqual(read?.fields);
+    });
+
+    it("keep the level of education off the card, which no card of that app had", async () => {
+      expect((await older({ fields: { education: "kandi" } }))?.hiddenFields).toEqual([
+        "education",
+      ]);
+      // A box ticked since is the person's word, and no later read unticks it.
+      await holdAnswers({ hiddenFields: ["religion"] }, NOW);
+      expect((await readHeldAnswers(NOW))?.hiddenFields).toEqual(["religion"]);
+    });
+
+    it.each<[string, string[], string[]]>([
+      ["with smoking", ["smoking"], ["smoking", "education", "nicotine"]],
+      [
+        "once where it was off already",
+        ["smoking", "nicotine"],
+        ["smoking", "nicotine", "education"],
+      ],
+      ["not at all where smoking is on it", [], ["education"]],
+    ])("keep vaping off the card %s", async (_, was, is) => {
+      const read = await older({ fields: { smoking: "vaping" }, hiddenFields: was });
+      expect(read?.hiddenFields).toEqual(is);
+    });
+
+    it("lose nothing else to an answer this app refuses", async () => {
+      const read = await older({
+        name: "Aino",
+        bio: "I bake.",
+        fields: { identityLabel: "two_spirit", intent: "casual", zodiac: "ophiuchus" },
+        hiddenFields: "smoking",
+      });
+      expect(read).toEqual({
+        name: "Aino",
+        bio: "I bake.",
+        fields: { intent: "casual" },
+        hiddenFields: ["education"],
+        at: NOW,
+      });
+    });
   });
 
   describe("the voice answer held before the bank (ADR-086)", () => {

@@ -57,7 +57,7 @@ const dealBreakersRoute = createRoute({
   path: "/preferences/deal-breakers",
   summary: "The caller's deal-breakers",
   description:
-    "Each with whether it is paused: a deal-breaker waits while the person's own answer on its field is missing (#149, the disclose-to-filter rule). One on distance has no field and is never paused. `max` is how many a person may have. `distanceKm` is where each band of the distance ends now, in kilometres, for what the filter's own buttons say; it tells of no person.",
+    "Each with whether it is paused: a deal-breaker waits while the person's own answer on its field is missing, or is prefer_not_to_say, which counts as none (#149, #958, the disclose-to-filter rule). One on distance has no field and is never paused. `max` is how many a person may have. `distanceKm` is where each band of the distance ends now, in kilometres, for what the filter's own buttons say; it tells of no person.",
   ...bearer,
   responses: {
     200: { description: "The deal-breakers.", ...json(DealBreakersResponse) },
@@ -70,7 +70,7 @@ const saveDealBreakersRoute = createRoute({
   path: "/preferences/deal-breakers",
   summary: "Set the caller's deal-breakers",
   description:
-    "The whole set, at most `max`, each on a distinct whitelisted field the person has answered themselves, accepting options the field has. A person already past a lowered `max` may still remove or change what they hold; only a new field past it is refused. One on distance has no field: it accepts the bands up to nearby, close or around, and lets through those who did not answer whatever the request says, since nobody can leave it unanswered. One on religion is set or changed only with the sensitive-answers consent of the current wording, and goes when that consent is withdrawn; sent back as it stands it is kept. Hard rows: #87 applies them in the pool, both ways.",
+    "The whole set, at most `max`, each on a distinct whitelisted field the person has answered themselves, accepting options the field has, never prefer_not_to_say or a list's other. One on nicotine accepts not_vaping alone, which passes whoever does not vape, whatever else they use. A person already past a lowered `max` may still remove or change what they hold; only a new field past it is refused. One on distance has no field: it accepts the bands up to nearby, close or around, and lets through those who did not answer whatever the request says, since nobody can leave it unanswered. One on religion or on politics is set or changed only with the sensitive-answers consent of the current wording, and goes when that consent is withdrawn; sent back as it stands it is kept. Hard rows: #87 applies them in the pool, both ways.",
   ...bearer,
   request: { body: { required: true, ...json(DealBreakersUpdate) } },
   responses: {
@@ -80,7 +80,7 @@ const saveDealBreakersRoute = createRoute({
     ),
     401: unauthenticated,
     403: errorContent(
-      "consent_required: a new or changed deal-breaker on religion without the sensitive-answers consent of the current wording; nothing was saved.",
+      "consent_required: a new or changed deal-breaker on religion or politics without the sensitive-answers consent of the current wording; nothing was saved.",
     ),
     404: errorContent("No live account (erased meanwhile)."),
     409: errorContent(
@@ -92,7 +92,7 @@ const saveDealBreakersRoute = createRoute({
 /**
  * `readOwnFields` hands in the caller's own profile answers and
  * `sensitiveConsent` their consent to the sensitive answers, whom they seek
- * and a filter on religion among them; the app wires them from the profile and
+ * and a filter on religion or the parties among them; the app wires them from the profile and
  * the identity slices.
  */
 export function preferencesRoutes(

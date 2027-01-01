@@ -1,9 +1,6 @@
 import { formatHeight, type PlainMessageKey, voiceQuestion } from "@kuutti/i18n";
 import {
-  CARD_FIELD_KEYS,
-  DEAL_BREAKER_FIELDS,
   type DistanceBand,
-  type GuildOption,
   HOBBY_GROUPS,
   type HobbyGroup,
   type LikeAnchor,
@@ -11,6 +8,7 @@ import {
   type ProfileCard,
   type ProfileFieldKey,
   type SharedField,
+  tells,
   UNIVERSITY_ABROAD,
 } from "@kuutti/schema";
 import { Image } from "expo-image";
@@ -35,22 +33,28 @@ import { cn } from "@/lib/utils";
 import { DECORATIVE, hitSlopFor, MINIMUM_TARGET, TOUCH_TARGET, UNSPOKEN } from "@/theme/a11y";
 import { FIELD_ICONS, HOBBY_GROUP_ICONS } from "./fieldIcons";
 import { OptionGlyph, optionGlyph } from "./glyphs";
-import { fieldLabelKey, genderKey, guildWords, optionKey, placeName, promptKey } from "./keys";
+import { fieldLabelKey, genderKey, optionKey, optionWords, placeName, promptKey } from "./keys";
 
 /** The card's own accessibility action, by name; its label is the heard one. */
 const SAFETY_ACTION = "blockOrReport";
 
 /**
  * The answers the card shows as chips after its first photo (#644, the
- * maintainer's of 07/11/2026): what the person is here for and the six a
- * deal-breaker can be set on, the answers people care enough about to filter
- * on, in the registry's order. A religion, which takes one too since #960,
- * stays at the card's end with the other beliefs: it is a sensitive answer,
- * and nobody's first fact.
+ * maintainer's of 07/11/2026): what the person is here for and the six people
+ * care enough about to filter on. Named here and not read from the
+ * deal-breakers: a religion, the parties and vaping take one too (#960, #958),
+ * and each keeps its place, the beliefs at the card's end since they are
+ * sensitive and nobody's first fact.
  */
-const KEY_FACTS: readonly ProfileFieldKey[] = CARD_FIELD_KEYS.filter(
-  (key) => key === "intent" || (DEAL_BREAKER_FIELDS.includes(key) && key !== "religion"),
-);
+const KEY_FACTS: readonly ProfileFieldKey[] = [
+  "intent",
+  "monogamy",
+  "hasKids",
+  "wantsKids",
+  "smoking",
+  "languages",
+  "height",
+];
 
 /** What can be shared (#150), and so named by a like (#463). */
 const SHARED_FIELDS: readonly ProfileFieldKey[] = ["hobbies", "languages", "university", "guild"];
@@ -88,7 +92,9 @@ type PartPress = { picked: boolean; onPress: () => void };
 
 /**
  * The rest of a card's answers, at its end, under four headings of the card's
- * own (#644): the key facts stand above, and the identity label in the header.
+ * own (#644): the key facts stand above, and the words for one's gender in the
+ * header. The level of education, once its owner shows it, stands before the
+ * school (#958).
  * The profile's list has a row for each page of onboarding (#912), which over
  * two or three chips each would be more headings than answers.
  */
@@ -97,7 +103,7 @@ const REST: readonly { id: string; title: PlainMessageKey; fields: readonly Prof
     {
       id: "work",
       title: "profile.card.work",
-      fields: ["status", "field", "occupationTitle", "university", "guild"],
+      fields: ["status", "field", "occupationTitle", "education", "university", "guild"],
     },
     {
       id: "lifestyle",
@@ -140,7 +146,7 @@ type Unheard = Omit<Chip, "heard">;
 /**
  * A card as others see it (#47, #150), one scroll the way Hinge has it (the
  * maintainer's of 26/11/2026, after the two depths of #644): the name with the
- * age, then the gender with the identity label after it, the name of the home
+ * age, then the gender with the person's own words for it after it, the name of the home
  * and, in a queue, how far it is in words (ADR-061 §3, §5), on one line with
  * no digits, no kilometres and no meaning in a colour; the first photo; the key
  * facts as chips; then each further photo with the next of the person's own
@@ -218,35 +224,42 @@ export function ProfileCardView({
     return { picked, onPress: () => picking.onPick(picked ? null : part) };
   };
   const fields = card.fields as Record<string, unknown>;
-  const identityLabel = typeof fields.identityLabel === "string" ? fields.identityLabel : null;
   /** The header's one line (#644): each word its own text, heard on its own. */
   const line = [
     card.gender ? t(genderKey(card.gender)) : null,
-    identityLabel ? t(optionKey("identityLabel", identityLabel)) : null,
+    // "Something else" names no word: the gender before it has said all there is (#958).
+    ...(card.fields.identityLabel ?? [])
+      .filter((option) => option !== "other")
+      .map((option) => t(optionKey("identityLabel", option))),
     card.place ? placeName(card.place, locale) : null,
     distance ? t(optionKey("distance", distance)) : null,
   ].filter((word): word is string => word !== null);
 
-  /** A field's answers as chips, one an option; none for what the card never shows (a setting). */
+  /** One answer as the card says it; null for a hobby outside the list that its owner did not name. */
+  const textOf = (key: ProfileFieldKey, option: string): string | null => {
+    // A school abroad by the name the person typed, if they did (#960), and their own hobby the same way (#958).
+    if (option === UNIVERSITY_ABROAD && card.fields.universityAbroad) {
+      return card.fields.universityAbroad;
+    }
+    if (key === "hobbies" && option === "other") return card.fields.hobbyOther ?? null;
+    // "None of these" answers a list, which a chip does not show.
+    if (key === "nicotine" && option === "none") return t("profile.cardOption.nicotine.none");
+    return optionWords(t, key, option);
+  };
+  /** A field's answers as chips, one an option; none for what the card never shows (a setting, a refusal to say). */
   const chipsOf = (key: ProfileFieldKey): Unheard[] => {
     const value = fields[key];
     const spec = PROFILE_FIELDS[key];
-    if (value === undefined || spec.kind === "flag") return [];
+    if (!tells(value) || spec.kind === "flag") return [];
     const answers: { option: string | null; text: string }[] =
       spec.kind === "text"
         ? [{ option: null, text: String(value) }]
         : spec.kind === "number"
           ? [{ option: null, text: formatHeight(locale, Number(value)) }]
-          : (Array.isArray(value) ? value : [value]).map((option) => ({
-              option: String(option),
-              text:
-                key === "guild"
-                  ? guildWords(t, option as GuildOption)
-                  : // A school abroad by the name the person typed, if they did (#960).
-                    option === UNIVERSITY_ABROAD && typeof fields.universityAbroad === "string"
-                    ? fields.universityAbroad
-                    : t(optionKey(key, String(option))),
-            }));
+          : (Array.isArray(value) ? value : [value]).flatMap((option) => {
+              const text = textOf(key, String(option));
+              return text === null ? [] : [{ option: String(option), text }];
+            });
     // "Another guild" of two schools is one chip: the card does not say whose (#677).
     const once =
       key === "guild"
@@ -647,7 +660,7 @@ const POSTER_TONES = ["bg-chip-1", "bg-chip-2", "bg-chip-3"] as const;
 
 /**
  * The header's words on one line (#644), apart by a drawn dot that is no
- * text: the gender, the identity label, the home, the band. Each stays a
+ * text: the gender, the person's own words for it, the home, the band. Each stays a
  * text of its own and no sentence is built around the place's name (TD-17).
  */
 function HeaderLine({ words }: { words: readonly string[] }) {

@@ -89,7 +89,7 @@ const withdrawRoute = createRoute({
   path: "/consents/{kind}",
   summary: "Withdraw the special-category consent",
   description:
-    "The one consent a person withdraws; terms and privacy end with the account. Withdrawing special_category takes whom the person seeks, the politics and religion of the profile and a deal-breaker on religion with it, and onboarding asks the seek question again. The rows stay as the record of what was agreed and when.",
+    "The one consent a person withdraws; terms and privacy end with the account. Withdrawing special_category takes whom the person seeks, the politics and religion of the profile and the deal-breakers on the two with it, and onboarding asks the seek question again. The rows stay as the record of what was agreed and when.",
   ...bearer,
   request: { params: z.object({ kind: WithdrawableConsentKind }).strict() },
   responses: {

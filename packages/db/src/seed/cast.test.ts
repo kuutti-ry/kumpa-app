@@ -1,8 +1,11 @@
 import { resolve } from "node:path";
 import {
+  OTHER_VOCATIONAL_SCHOOL,
   PROFILE_FIELD_KEYS,
   PROMPTS_FOR_COMPLETENESS,
+  ProfileUpdate,
   SPECIAL_CATEGORY_FIELDS,
+  schoolsFor,
 } from "@kuutti/schema";
 import { describe, expect, it } from "vitest";
 import { migrate } from "../migrate.ts";
@@ -37,9 +40,9 @@ const NOW = new Date(Date.UTC(2026, 10, 5, 12));
 
 /**
  * What a whole card may still leave out: the identity label follows a
- * non-binary gender alone (#146), a school, a guild and a sign are for those
- * who have one, the special categories need their consent (ADR-019 §4), and
- * hiding the field is a setting, not an answer.
+ * non-binary gender alone (#146), a school, a guild, a sign and a hobby in one's
+ * own words (#958) are for those who have one, the special categories need their
+ * consent (ADR-019 §4), and hiding the field is a setting, not an answer.
  */
 const LEFT_TO_SOME: ReadonlySet<string> = new Set([
   "identityLabel",
@@ -47,6 +50,7 @@ const LEFT_TO_SOME: ReadonlySet<string> = new Set([
   "universityAbroad",
   "guild",
   "zodiac",
+  "hobbyOther",
   "hideFromField",
   ...SPECIAL_CATEGORY_FIELDS,
 ]);
@@ -75,6 +79,34 @@ describe("the cast", () => {
       expect(profile.bio?.length ?? 0, label).toBeGreaterThanOrEqual(LONG_BIO);
       expect(profile.fields.hobbies?.length ?? 0, label).toBeGreaterThanOrEqual(MANY_HOBBIES);
     }
+  });
+
+  it("have a profile the contract takes, the education on some cards and off most, and a school of their own level (#958)", () => {
+    const people = castPeople(keep).map(({ label, profile }) => {
+      if (!profile) throw new Error(`${label} has no profile`);
+      const { specialCategoryConsentedAt: _, ...document } = profile;
+      return { label, document };
+    });
+    for (const { label, document } of people) {
+      // An identity label is a list, and a typed hobby stands beside "Something else".
+      expect(ProfileUpdate.safeParse(document).data, label).toEqual(document);
+      const { education, university = [] } = document.fields;
+      const offered = schoolsFor(education)?.first ?? [];
+      expect(
+        university.filter((school) => !offered.includes(school)),
+        label,
+      ).toEqual([]);
+    }
+    const hidden = people.map(({ document }) => document.hiddenFields.join());
+    expect(new Set(hidden)).toEqual(new Set(["", "education"]));
+    const shown = hidden.filter((fields) => fields === "").length;
+    expect(shown).toBeGreaterThan(5);
+    expect(shown).toBeLessThan(CAST.length / 2);
+    // What the sheet added is on somebody's card: a vocational school, another one and a typed hobby.
+    const schools = people.flatMap(({ document }) => document.fields.university ?? []);
+    expect(schools).toEqual(expect.arrayContaining(["voc_tredu", OTHER_VOCATIONAL_SCHOOL]));
+    expect(people.some(({ document }) => document.fields.hobbyOther)).toBe(true);
+    expect(people.some(({ document }) => document.fields.nicotine?.includes("vaping"))).toBe(true);
   });
 
   it("are forty-eight people with keys of their own, none of them a persona's", () => {

@@ -1,6 +1,6 @@
 import { describe, expect } from "vitest";
 import { createApp } from "../app.ts";
-import { signedInAccount } from "../test/account.ts";
+import { signedInAccount, signInAs } from "../test/account.ts";
 import { captureLogger, type TestContext, test, testConfig } from "../test/harness.ts";
 import { pauseAccount, resumeAccount } from "./pause.ts";
 
@@ -72,12 +72,7 @@ describe("taking a break", () => {
     const { app, logs } = await appWith(ctx);
     const a = await signedInAccount(ctx.client, "a");
     // The second device: another session row of the same account.
-    const second = await signedInAccount(ctx.client, "a2");
-    await ctx.client.query("UPDATE session SET account_id = $1 WHERE id = $2", [
-      a.accountId,
-      second.sessionId,
-    ]);
-    await ctx.client.query("DELETE FROM account WHERE id = $1", [second.accountId]);
+    const second = await signInAs(ctx.client, a.accountId);
     await ctx.client.query(
       "UPDATE account SET gender = 'woman', home_place = '00530' WHERE id = $1",
       [a.accountId],
@@ -94,7 +89,7 @@ describe("taking a break", () => {
     );
     await ctx.client.query(
       `INSERT INTO preferences (account_id, field, value, mode)
-       VALUES ($1, 'seeks', '["man"]'::jsonb, 'hard'), ($1, 'age_window', '{"min":25,"max":35}'::jsonb, 'hard')`,
+       VALUES ($1, 'seeks', '["man"]'::jsonb, 'hard')`,
       [a.accountId],
     );
     await ctx.client.query(

@@ -10,8 +10,13 @@ Feature: The filters, hard both ways, and the soft preferences that only order
   deal-breaker (#149) filters on a field the holder answered themselves; with
   that answer taken back it is paused and filters nothing. An answer the
   person hid from their card is still an answer (#515): only the card leaves it
-  out. One on height (#508) accepts no list of answers: it is one relation of
-  the other person's height to the holder's own, and everyone is having none.
+  out. "Prefer not to say" is no answer, here and wherever one is read (#958;
+  the maintainer, 31/12/2026). One on height (#508) accepts no list of answers:
+  it is one relation of the other person's height to the holder's own, and
+  everyone is having none. One on other nicotine asks one thing, that somebody
+  does not vape (#958). There is none on the words for one's gender: anybody
+  may say that they are non-binary, so one would let them pick out trans people
+  or leave them out (#958; the maintainer, 01/01/2027).
   One on distance (#514, ADR-061 §7) has no field: it accepts the bands of the
   pair's distance (queue.feature) up to nearby, close or around, since far
   accepted is no filter. Everybody has a home, so it is never paused and nobody
@@ -33,7 +38,6 @@ Feature: The filters, hard both ways, and the soft preferences that only order
       | smoking   | never,quitting | without | quitting        | in     |
       | smoking   | never          | without | nothing         | not in |
       | smoking   | never          | with    | nothing         | in     |
-      | smoking   | never          | with    | vaping          | not in |
       | languages | fi             | without | sv,fi           | in     |
       | languages | fi,sv          | without | en              | not in |
       | languages | fi             | with    | nothing         | in     |
@@ -47,6 +51,56 @@ Feature: The filters, hard both ways, and the soft preferences that only order
       | religion  | atheist        | without | lutheran        | not in |
       | religion  | atheist        | without | nothing         | not in |
       | religion  | atheist        | with    | nothing         | in     |
+      | politics  | vihr,vas       | without | sdp,vas         | in     |
+      | politics  | vihr,vas       | without | sdp             | not in |
+      | politics  | vihr           | with    | none_of_them    | not in |
+      | politics  | none_of_them   | without | none_of_them    | in     |
+      | politics  | vihr           | without | nothing         | not in |
+      | politics  | vihr           | with    | nothing         | in     |
+
+  Scenario Outline: Prefer not to say counts as no answer under a deal-breaker
+    Given a person with a deal-breaker on <field> accepting <accept>, <unknown> people who did not answer
+    And another person who preferred not to say, the two otherwise in each other's pool
+    Then they are <in> each other's pool, asked from either side, as with somebody who did not answer at all
+
+    Examples:
+      | field   | accept | unknown | in     |
+      | hasKids | no     | without | not in |
+      | hasKids | no     | with    | in     |
+      | smoking | never  | without | not in |
+      | smoking | never  | with    | in     |
+
+  Scenario: Preferring not to say pauses one's own deal-breaker
+    Given a person with a deal-breaker on kids accepting no, and another who has kids
+    When the first changes their own answer on kids to prefer not to say
+    Then the two are in each other's pool, asked from either side
+    And answering again takes them out of it once more
+
+  Scenario: Somebody who has not answered about kids is still matched
+    Given "A" with no deal-breaker, and "B", whose profile says nothing of kids nor of smoking
+    When "A" reads the queue
+    Then "B" is in it, and "A" in "B"'s
+
+  Scenario Outline: A deal-breaker on vaping leaves out whoever vapes, whatever else they use
+    Given a person with a deal-breaker on vaping, <unknown> people who did not answer
+    And another person whose other nicotine is <answer>, the two otherwise in each other's pool
+    Then they are <in> each other's pool, asked from either side, whichever of them holds it
+
+    Examples:
+      | unknown | answer              | in     |
+      | with    | vaping              | not in |
+      | with    | vaping,snus         | not in |
+      | with    | vaping,snus,pouches | not in |
+      | without | snus                | in     |
+      | without | snus,pouches        | in     |
+      | without | none                | in     |
+      | without | nothing             | not in |
+      | with    | nothing             | in     |
+
+  Scenario: The words for one's gender change nobody's pool
+    Given any two people, whatever their genders, their answers and their deal-breakers
+    When either of them describes their gender in other words, or in none
+    Then they are in each other's pool exactly as before
 
   Scenario Outline: A height deal-breaker compares the other person's height with the holder's own, asked from either side
     Given a person of 170 cm with a deal-breaker on height, <relation>, <unknown> people who did not answer
@@ -103,6 +157,12 @@ Feature: The filters, hard both ways, and the soft preferences that only order
       | unknown |
       | with    |
       | without |
+
+  Scenario: A hidden party counts under a deal-breaker as a shown one does
+    Given "A"'s deal-breaker on the parties accepts the Greens, and lets nobody through who did not answer
+    And "B" could vote for the Greens and "C" for the Left Alliance, and both hid it from their cards
+    When "A" reads the queue
+    Then "B" is in "A"'s queue, with no party on the card, and "C" is not
 
   Scenario: Hiding one's own answer leaves a deal-breaker on it in force
     Given "A"'s deal-breaker on smoking accepts never, and "B" smokes regularly and "C" never

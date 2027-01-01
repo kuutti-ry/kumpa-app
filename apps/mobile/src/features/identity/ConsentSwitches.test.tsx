@@ -113,7 +113,7 @@ describe("ConsentSwitch", () => {
     expect(toggle.props.accessibilityState?.checked).toBe(true);
     expect(
       screen.getByText(
-        /Turning it off deletes these answers and your deal-breaker on religion, and pauses matching/,
+        /Turning it off deletes these answers and your deal-breakers on parties and religion, and pauses matching/,
       ),
     ).toBeTruthy();
     await fireEvent(toggle, "press");

@@ -33,7 +33,7 @@ const card = {
     { id: PHOTO_B, blurhash: "LEHV6nWB2yk8pyo0adR*.7kCMdnj", width: 1200, height: 1600 },
   ],
   fields: {
-    identityLabel: "genderfluid",
+    identityLabel: ["genderfluid"],
     languages: ["fi", "en"],
     intent: "long_term",
     hobbies: ["yoga", "hiking"],

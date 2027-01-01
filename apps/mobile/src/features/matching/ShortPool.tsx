@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
-import { fieldLabelKey } from "@/features/profile";
+import { filterLabelKey } from "@/features/profile";
 import { useT } from "@/lib/locale";
 import { useHapticTap } from "@/theme/haptics";
 import { fetchRelaxations } from "./client";
@@ -60,7 +60,7 @@ export function ShortPool({
   }, [day, asked]);
 
   if (!pool || (pool.offers.length === 0 && pool.relaxed.length === 0)) return null;
-  const field = (key: DealBreakerField) => t(fieldLabelKey(key));
+  const field = (key: DealBreakerField) => t(filterLabelKey(key));
   const then = (done: Promise<void>) => {
     void done.finally(() => setAsked((n) => n + 1));
   };

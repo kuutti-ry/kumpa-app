@@ -19,11 +19,13 @@ import { Platform } from "react-native";
  * a friend's invitation code that came by a link or with the install, until
  * it is used, and whether Play was asked what the install came with (#184,
  * ADR-044 §13), the session that came through onboarding with an answer
- * missing (#922), the style tried on the tech screen outside production, and
- * the order the person gave their Later list with Kumpa, until the phone signs
- * out (ADR-064 §6). expo-secure-store
- * is already in the binary, so no storage module is added for a few strings; the web preview uses localStorage. Session
- * tokens and the lock itself do not go through here (rules/mobile.md).
+ * missing (#922), the session of a new account that is still to be asked the
+ * screens after the bank and which of them it stands on (#958), the style tried
+ * on the tech screen outside production, and the order the person gave their
+ * Later list with Kumpa, until the phone signs out (ADR-064 §6).
+ * expo-secure-store is already in the binary, so no storage module is added for
+ * a few strings; the web preview uses localStorage. Session tokens and the lock
+ * itself do not go through here (rules/mobile.md).
  */
 export type PreferenceKey =
   | "locale"
@@ -43,6 +45,7 @@ export type PreferenceKey =
   | "invitationCode"
   | "referrerRead"
   | "letIn"
+  | "afterBank"
   | "laterOrder";
 
 const storageKey = (key: PreferenceKey): string => `kuutti.preference.${key}`;

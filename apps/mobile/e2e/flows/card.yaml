@@ -5,8 +5,9 @@
 # as chips in the person's own words with no label line, then each further photo
 # with the next of her own words under it (the first prompt, the bio, the other
 # prompt), her last photo, and the rest of the answers under the profile's
-# section titles. Nothing is tapped open or through. Soft fields (education,
-# drinking) never show, and a finished profile has no list of what is missing.
+# section titles. Nothing is tapped open or through. Drinking, a soft field,
+# never shows, and the level of education only once she ticks its box, which
+# starts unticked (#958); a finished profile has no list of what is missing.
 # Her home is a name, never digits, and how far is a queue's to say, so her own
 # card has no band (ADR-061 §3, §5). A chip is one element to a screen reader,
 # heard with its question ("Looking for: ..."), so on iOS its label carries the
@@ -104,7 +105,7 @@ name: The card reads down one scroll, its photos between her own words and the r
     direction: DOWN
     centerElement: true
     timeout: 60000
-# Nothing soft, and nothing missing.
+# Nothing soft, no level of education she has not put there, and nothing missing.
 - assertNotVisible: "(.*: )?(Master's or YAMK|Maisteri tai YAMK|Magister eller högre YH)"
 - assertNotVisible: "(.*: )?(Socially|Seurassa|I sällskap)"
 - assertNotVisible: "Before your card can be shown|Ennen kuin korttisi voidaan näyttää|Innan ditt kort kan visas"

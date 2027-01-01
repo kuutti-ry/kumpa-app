@@ -60,6 +60,6 @@ name: Taking a break signs the person out everywhere, and the next bank login br
     env:
       PERSONA: Aune Rinne
 - extendedWaitUntil:
-    visible: "Two photos of you|Kaksi kuvaa sinusta|Två bilder på dig"
+    visible: "Your photos|Kuvasi|Dina foton"
     timeout: 15000
 - assertNotVisible: "Your account is on a break|Tilisi on tauolla|Ditt konto är på paus"

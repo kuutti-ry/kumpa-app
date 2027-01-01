@@ -5,6 +5,7 @@ import {
   LATER_FIELD_ORDER,
   type ProfileFields,
   type StoredDealBreaker,
+  tells,
 } from "@kuutti/schema";
 import { useRouter } from "expo-router";
 import { useCallback, useState } from "react";
@@ -13,7 +14,7 @@ import { useT } from "@/lib/locale";
 import { useHapticTap } from "@/theme/haptics";
 import { fetchDealBreakers } from "./client";
 import { FIELD_ICONS } from "./fieldIcons";
-import { fieldLabelKey, filterOptionKey } from "./keys";
+import { filterLabelKey, filterOptionKey } from "./keys";
 import { laterAnswerPath } from "./later/LaterFieldScreen";
 import { sectionAnswerPath, sectionOf } from "./sections";
 
@@ -22,9 +23,9 @@ export const dealBreakerPath = (field: DealBreakerField) =>
 
 /**
  * Where the own answer a deal-breaker asks for is given, which comes back (#542):
- * a field of the later screens opens its own; the rest (monogamy) is answered
- * in the section that holds it (10/10/2026: its "Answer it" opened the first
- * unanswered later field instead).
+ * a field of the later screens opens its own; the rest (monogamy, vaping) is
+ * answered in the section that holds it (10/10/2026: its "Answer it" opened the
+ * first unanswered later field instead).
  */
 export const ownAnswerPath = (field: Exclude<DealBreakerField, "distance">) =>
   (LATER_FIELD_ORDER as readonly string[]).includes(field)
@@ -34,9 +35,9 @@ export const ownAnswerPath = (field: Exclude<DealBreakerField, "distance">) =>
 /** How many answers a row names before it says how many more: a filter takes sixty (#551). */
 const ROW_ANSWERS = 3;
 
-/** The own answer a deal-breaker asks for is given; the distance asks for none, since everybody has a home (ADR-061 §7). */
+/** The own answer a deal-breaker asks for is given, and tells something (#958); the distance asks for none, since everybody has a home (ADR-061 §7). */
 export const isOpenToFilter = (field: DealBreakerField, own: ProfileFields): boolean =>
-  field === "distance" || own[field] !== undefined;
+  field === "distance" || tells(own[field]);
 
 /**
  * The deal-breakers as stored; null until known, and when they could not be
@@ -104,7 +105,7 @@ export function DealBreakerRows({
         return {
           key: field,
           icon: FIELD_ICONS[field] ?? undefined,
-          title: t(fieldLabelKey(field)),
+          title: t(filterLabelKey(field)),
           summary: words,
           value: words,
           onPress: () => {

@@ -5,6 +5,7 @@ import {
   type Gender,
   type GuildSchool,
   guildsOf,
+  type HiddenField,
   HOBBIES,
   hasGuilds,
   otherGuildOf,
@@ -14,13 +15,21 @@ import {
   type PromptAnswer,
   type PromptKey,
   type SeeksBands,
+  schoolsFor,
   seeksBand,
   type University,
 } from "@kuutti/schema";
 import { POSTAL_CODE_LENGTH } from "@kuutti/schema/postal-areas";
 import { ageFromYearMonth } from "@kuutti-ry/tunnistus-oidc/hetu";
 import { createRandom, type Random } from "./rng.ts";
-import { BIOS, type Language, NAMES, OCCUPATION_TITLES, PROMPT_ANSWERS } from "./words.ts";
+import {
+  BIOS,
+  type Language,
+  NAMES,
+  OCCUPATION_TITLES,
+  OTHER_HOBBIES,
+  PROMPT_ANSWERS,
+} from "./words.ts";
 
 /**
  * The synthetic population (#73, ADR-014): a few hundred people who never
@@ -107,6 +116,8 @@ export type SyntheticProfile = {
   displayName: string;
   bio: string | null;
   fields: ProfileFields;
+  /** What is kept off the card. */
+  hiddenFields: HiddenField[];
   prompts: PromptAnswer[];
   /** When the special-category consent was given, with the other consents; null for most. A politics or religion answer needs it (ADR-019 §4). */
   specialCategoryConsentedAt: Date | null;
@@ -196,6 +207,22 @@ function drawAge(random: Random): number {
   return random.int(from, to);
 }
 
+/**
+ * Kids, kids in the future and smoking: each is a step of onboarding (#958; the
+ * maintainer, 31/12/2026), so everybody with a profile has an answer, and "Prefer
+ * not to say" is one. Whoever the main stream leaves without gets theirs in
+ * `giveSheetAnswers`, by the same shares.
+ */
+const HAS_KIDS = { no: 70, yes_with_me: 17, yes_not_with_me: 10, prefer_not_to_say: 3 } as const;
+const SMOKING = {
+  never: 58,
+  sometimes: 14,
+  while_drinking: 6,
+  regularly: 9,
+  quitting: 8,
+  prefer_not_to_say: 5,
+} as const;
+
 /** How many of those with a profile answered each field; docs/demo/population.md says the same in words. */
 const SPECIAL_CATEGORY_CONSENT_SHARE = 0.35;
 
@@ -211,24 +238,20 @@ function drawFields(random: Random, language: Language, consented: boolean): Pro
       figuring_out: 6,
     });
   }
-  if (random.chance(0.6)) {
-    fields.hasKids = random.weighted({ no: 70, yes_with_me: 18, yes_not_with_me: 12 });
-  }
+  if (random.chance(0.6)) fields.hasKids = random.weighted(HAS_KIDS);
   if (random.chance(0.55)) fields.wantsKids = random.pick(PROFILE_FIELDS.wantsKids.options);
-  if (random.chance(0.65)) {
-    fields.smoking = random.weighted({
-      never: 58,
-      sometimes: 14,
-      while_drinking: 6,
-      regularly: 9,
-      quitting: 6,
-      vaping: 7,
-    });
-  }
-  // Other nicotine (#239): neither stands alone, so it is never drawn with the others.
+  if (random.chance(0.65)) fields.smoking = random.weighted(SMOKING);
+  // Other nicotine (#239): "none" stands alone, so it is never drawn with the others.
   if (random.chance(0.5)) {
     fields.nicotine = random
-      .weighted({ none: 70, snus: 15, pouches: 10, "snus,pouches": 5 })
+      .weighted({
+        none: 65,
+        snus: 14,
+        pouches: 9,
+        "snus,pouches": 4,
+        vaping: 6,
+        "vaping,snus": 2,
+      })
       .split(",") as ProfileFields["nicotine"];
   }
   const others = PROFILE_FIELDS.languages.options.filter((l) => l !== language && l !== "other");
@@ -299,6 +322,7 @@ function drawProfile(
     displayName: random.pick(NAMES[gender]),
     bio: random.chance(0.65) ? random.pick(BIOS[language]) : null,
     fields: drawFields(random, language, consentedAt !== null),
+    hiddenFields: ["education"],
     prompts,
     specialCategoryConsentedAt: consentedAt,
   };
@@ -474,6 +498,41 @@ function giveSchools(people: readonly SyntheticPerson[], seed: number): void {
   }
 }
 
+/** Of those whose education ended at upper secondary, how many name a vocational school (#958). */
+const VOCATIONAL_SCHOOL_SHARE = 0.4;
+/** Of those with "Something else" among their hobbies, how many say what it is. */
+const OTHER_HOBBY_SHARE = 0.7;
+/** The level of education starts off the card (`STARTS_OFF_CARD`), and a few put it there. */
+const SHOWS_EDUCATION_SHARE = 0.2;
+
+/**
+ * What the maintainer's sheet of the onboarding added (#958): an answer on kids,
+ * kids in the future and smoking for whoever had none, a vocational school, the
+ * hobby in one's own words and the education on some cards. A stream of its own
+ * and last, as the schools have, so nobody is anybody else for it.
+ */
+function giveSheetAnswers(people: readonly SyntheticPerson[], seed: number): void {
+  const random = createRandom((seed ^ 0x27d4eb2f) >>> 0);
+  for (const { profile, consents } of people) {
+    if (!profile) continue;
+    const { fields } = profile;
+    fields.hasKids ??= random.weighted(HAS_KIDS);
+    fields.wantsKids ??= random.pick(PROFILE_FIELDS.wantsKids.options);
+    fields.smoking ??= random.weighted(SMOKING);
+    if (fields.education === "toinen_aste" && random.chance(VOCATIONAL_SCHOOL_SHARE)) {
+      // The list is biggest first, and a big school is the likelier one.
+      const schools = schoolsFor(fields.education)?.first ?? [];
+      const school = schools[random.int(0, random.int(0, schools.length - 1))];
+      if (school) fields.university = [school];
+    }
+    const language = consents[0]?.localeShown;
+    if (language && fields.hobbies?.includes("other") && random.chance(OTHER_HOBBY_SHARE)) {
+      fields.hobbyOther = random.pick(OTHER_HOBBIES[language]);
+    }
+    if (random.chance(SHOWS_EDUCATION_SHARE)) profile.hiddenFields = [];
+  }
+}
+
 /** The same people for the same size, seed and epoch, on every machine. */
 export function generatePopulation(options: PopulationOptions = {}): SyntheticPerson[] {
   const size = options.size ?? DEMO_SIZE;
@@ -514,6 +573,7 @@ export function generatePopulation(options: PopulationOptions = {}): SyntheticPe
   fillTheBar(people);
   if (options.homes) giveHomes(people, options.homes, seed);
   giveSchools(people, seed);
+  giveSheetAnswers(people, seed);
   return people;
 }
 

@@ -127,8 +127,8 @@ export const DEMO_PERSONAS: readonly DemoPersona[] = [
       note: "password 123456, code card 1234; S-Pankki returns the same person",
     },
   },
-  // The newcomer of the flows (#560): two of them end with her account deleted, so she is the
-  // mock bank's alone, and Aino, the bed's newcomer, is left to people.
+  // The newcomer of the flows (#560): the onboarding's makes her account and the last of them
+  // deletes it, so she is the mock bank's alone, and Aino, the bed's newcomer, is left to people.
   {
     key: "sofia",
     given: "Sofia",
@@ -136,7 +136,7 @@ export const DEMO_PERSONAS: readonly DemoPersona[] = [
     born: { year: 1993, month: 4, day: 18 },
     individual: 975,
     group: "walkthrough",
-    note: "The walkthrough: registers, onboards, fills in a profile, uploads photos. The flows of Found someone and of deleting the account sign in as her.",
+    note: "The walkthrough: registers, onboards, fills in a profile, uploads photos. The flows of the onboarding, of Found someone and of deleting the account sign in as her.",
   },
   {
     key: "sanna",
@@ -218,11 +218,11 @@ export const DEMO_PERSONAS: readonly DemoPersona[] = [
     key: "otto",
     given: "Otto",
     family: "Ahonen",
-    // Onni's day, so the ages the onboarding offers are the ones its flow has always read.
+    // Onni's day.
     born: { year: 2000, month: 2, day: 1 },
     individual: 973,
     group: "history",
-    note: "Registered and never onboarded: the app starts at the first step. The onboarding's flow signs in as him.",
+    note: "Registered and never onboarded: the app starts at the first step.",
   },
   {
     key: "reijo",

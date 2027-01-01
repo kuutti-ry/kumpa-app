@@ -17,10 +17,10 @@ Chosen 09/10/2026.
 
 | path | for | pictures | who |
 |---|---|---|---|
-| `faces/aino/1.jpg` … `5.jpg` | the camera roll of scene 2 of the storyboard, where the newcomer picks three or more: Aino's own, the newcomer of the bed (#560), and Sofia's until a release carries hers. No story uploads them since 20/12/2026 | 5 | a woman of 33 |
+| `faces/aino/1.jpg` … `5.jpg` | the camera roll of scene 2 of the storyboard, where the newcomer picks three or more: Aino's own, the newcomer of the bed (#560), and Sofia's until a release carries hers. No story uploads them since 20/12/2026; the onboarding's flow picks 1 and 2, as Sofia (`apps/mobile/e2e/flows/onboarding.yaml`) | 5 | a woman of 33 |
 | `faces/mikael/1.jpg` … `4.jpg` | Mikael's camera roll: the walkthrough in Swedish | 4 | a man of 56, Swedish-speaking |
 | `faces/sanna/1.jpg` … `5.jpg` | Sanna's profile (complete) | 5 | a woman of 49, an architect who birdwatches |
-| `faces/onni/1.jpg` … `8.jpg` | Onni's profile (complete; a member to explore, #560): the first four; the last three are the camera roll of the onboarding flow, whose newcomer is Otto (`apps/mobile/e2e/flows/onboarding.yaml`) | 8 | a man of 26 |
+| `faces/onni/1.jpg` … `8.jpg` | Onni's profile (complete; a member to explore, #560): the first four; 6 and 7 are the camera roll of the age window's flow, as Siiri (`apps/mobile/e2e/flows/age-window-bounds.yaml`) | 8 | a man of 26 |
 | `faces/noa/1.jpg` … `2.jpg` | Noa's profile (incomplete: the second face waits in review) | 2 | a non-binary person of 43, a doctoral researcher who climbs |
 | `faces/kerttu/1.jpg` … `4.jpg` | Kerttu's profile | 4 | a woman of 46, Swedish-speaking, by the sea with a book and coffee |
 | `faces/tapio/1.jpg` … `3.jpg` | Tapio's profile (complete; a member to explore, #560). Until 21/11/2026 nothing used the set: he was the banned persona, which Reijo of the mock bank is now | 3 | a man of 56 |

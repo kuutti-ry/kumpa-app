@@ -91,3 +91,9 @@ Feature: The short pool: coming back, relaxing a deal-breaker for the day, and w
     Given "A"'s deal-breaker on smoking lets through those who did not answer, "B" did not answer it and "C" answered it and hid it
     When "A" reads the queue
     Then neither card shows an answer on smoking, and both say so in the same words
+
+  Scenario: Prefer not to say reads on a card as an answer not given
+    Given "A"'s deal-breaker on smoking lets through those who did not answer, "B" did not answer it and "C" preferred not to say
+    When "A" reads the queue
+    Then neither card shows an answer on smoking, and both say so in the same words
+

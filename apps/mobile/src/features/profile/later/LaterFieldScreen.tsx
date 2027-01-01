@@ -29,8 +29,8 @@ export const laterAnswerPath = (field: ProfileFieldKey) =>
 /**
  * Whether a later screen still asks something: its field is unanswered, or a
  * companion whose answer counts is (other nicotine on the smoking screen; not
- * the job title, hide-me-from-my-field, or the school and the guild beside
- * the education, #677). Without the companion, someone who had answered
+ * the job title, a typed hobby, hide-me-from-my-field, or the school and the
+ * guild beside the education, #677). Without the companion, someone who had answered
  * smoking before other nicotine existed was never asked it here (#239).
  */
 export function screenOpen(fields: Record<string, unknown>, key: ProfileFieldKey): boolean {
@@ -43,9 +43,12 @@ export function screenOpen(fields: Record<string, unknown>, key: ProfileFieldKey
 
 /**
  * The fields a later screen draws: its own and its companions, or only the
- * part still open where all of them count and some are answered (#616):
+ * companions still open where all of them count and its own is answered (#616):
  * someone who answered smoking before other nicotine existed is asked other
  * nicotine alone, and took smoking shown again, already chosen, for a mistake.
+ * With its own still open it draws them all: that question leads to the others
+ * in its words ("Vapes, snus and pouches come next."), and vaping moved from
+ * the one to the other (#958).
  * Read off the stored document, so that a half answered on the screen stays
  * in view. A screen opened for its one answer (`once`) draws them all, its
  * field being the reason it was opened, as does the profile's own section.
@@ -58,7 +61,7 @@ export function laterFieldsShown(
   const all = [key, ...(LATER_COMPANIONS[key] ?? [])];
   if (once || !all.slice(1).every(countsAsAnswer)) return all;
   const open = all.filter((field) => saved[field] === undefined);
-  return open.length > 0 && open.length < all.length ? open : all;
+  return open.length > 0 && open[0] !== key ? open : all;
 }
 
 /** The first later screen after the index that still asks something; none when every one is done. */
@@ -81,10 +84,11 @@ export function laterProgress(fields: Record<string, unknown>): {
 }
 
 /**
- * The optional fields, one per screen, in the field sheet's order (#148,
- * TD-16): asked after onboarding, each with "Ask me
- * later", which writes nothing, and "Continue", which saves the
- * whole document and moves on. The article 9 fields carry no note on their
+ * What one says about oneself, one question per screen, in the profile's order
+ * (#148, #912, TD-16), for whoever has not answered it: what was skipped after
+ * the bank (`identity/after`), and having kids, wanting them and smoking for
+ * somebody from before #958. Each has "Ask me later", which writes nothing, and
+ * "Continue", which saves the whole document and moves on. The article 9 fields carry no note on their
  * consent: Settings is the one place for it (#239). The last screen leads to
  * the optional e-mail, which is the account's. Opened for one answer (`once`,
  * from a deal-breaker's row or its "Answer it"), either button and the arrow go
@@ -165,12 +169,6 @@ export function LaterFieldScreen({ field, once = false }: { field: string; once?
           <Text variant="muted" accessibilityLiveRegion="polite">
             {t("profile.later.progress", progress)}
           </Text>
-          {/* Decided from the stored document, not the draft: from the draft the
-            line left on the first choice and the buttons jumped (10/10/2026). */}
-          {(index === 0 || key === nextUnanswered(saved.fields, -1)) && (
-            <Text>{t("profile.later.explain")}</Text>
-          )}
-
           {laterFieldsShown(saved.fields, key, once).map((shown) => (
             <FieldEditor key={shown} field={shown} draft={draft} update={update} />
           ))}

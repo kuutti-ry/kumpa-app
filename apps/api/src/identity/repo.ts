@@ -8,6 +8,7 @@ import {
 import type { IdentityStanding, ModeratorRole, SanctionReason } from "@kuutti/schema";
 import type { SessionLookup, SessionStanding } from "../lib/auth-middleware.ts";
 import { advisoryLock, lockLiveAccount } from "../lib/db.ts";
+import { startWithEveryAge } from "../matching/index.ts";
 
 // Parameterised SQL (rules/api.md). `Deps.db` is the `Queryable` seam through which the test harness
 // hands in one rolled-back transaction per test, and Drizzle's node-postgres
@@ -401,21 +402,26 @@ export async function standingSanctionOf(
  * login's read of the identity and its read of the live account, so the
  * decision held an identity without a cooldown and found no account to
  * resume (TD-7; the audit of #609, run 1, record 1). Refused here, the
- * caller decides again and reads the cooldown.
+ * caller decides again and reads the cooldown. The ages everybody starts with
+ * are written in the same transaction (#958), so no account is without them.
  */
 export async function insertAccount(
   db: Queryable,
   input: { identityId: string; birthYear: number; birthMonth: number; now: Date },
 ): Promise<Account | null> {
-  const { rows } = await db.query<Row>(
-    `INSERT INTO account (identity_id, state, birth_year, birth_month)
-     SELECT i.id, 'registered', $2, $3 FROM identity i
-     WHERE i.id = $1 AND (i.reregister_after IS NULL OR i.reregister_after <= $4)
-     ON CONFLICT (identity_id) WHERE state <> 'deleted' DO NOTHING RETURNING *`,
-    [input.identityId, input.birthYear, input.birthMonth, input.now],
-  );
-  const row = rows[0];
-  return row ? accountFrom(row) : null;
+  return transaction(db, async (tx) => {
+    const { rows } = await tx.query<Row>(
+      `INSERT INTO account (identity_id, state, birth_year, birth_month)
+       SELECT i.id, 'registered', $2, $3 FROM identity i
+       WHERE i.id = $1 AND (i.reregister_after IS NULL OR i.reregister_after <= $4)
+       ON CONFLICT (identity_id) WHERE state <> 'deleted' DO NOTHING RETURNING *`,
+      [input.identityId, input.birthYear, input.birthMonth, input.now],
+    );
+    if (!rows[0]) return null;
+    const account = accountFrom(rows[0]);
+    await startWithEveryAge(tx, [account.id], input.now);
+    return account;
+  });
 }
 
 // Sessions (#35). Every read is keyed by a token hash or by (session id,

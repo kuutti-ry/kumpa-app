@@ -177,9 +177,8 @@ export const MATCHING_CONFIG_V1 = {
   // this many days.
   change_cadence_days: 30,
   // #149 (TD-16, the disclose-to-filter rule), #508 (ADR-009 History), #514 (ADR-061
-  // §7): how many deal-breakers a person may set: seven, one on every field a
-  // deal-breaker can be set on and the distance, which is no field; the
-  // maintainer's of 31/10/2026.
+  // §7): how many deal-breakers a person may set, on the fields that take one and
+  // the distance, which is no field; seven, the maintainer's of 31/10/2026.
   deal_breakers_max: 7,
   // #514 (ADR-061 §2, §3): a place kept has at least this many
   // people, the one number no name, band or probe narrows anybody below; a

@@ -130,8 +130,8 @@ export const UNIVERSITIES = [
 export type University = (typeof UNIVERSITIES)[number];
 
 /** Whether a school is one of the ten that have guilds here. */
-export const hasGuilds = (university: University): university is GuildSchool =>
-  (GUILD_SCHOOLS as readonly string[]).includes(university);
+export const hasGuilds = (school: string): school is GuildSchool =>
+  (GUILD_SCHOOLS as readonly string[]).includes(school);
 
 /**
  * The University of Helsinki's faculties and its Swedish School of Social

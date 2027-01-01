@@ -34,9 +34,9 @@ describe("SensitiveConsent", () => {
       screen.getByText(/^These answers are special categories of personal data\./),
     ).toBeTruthy();
     // What else is done with an answer than showing it (GDPR art. 13): matching, and what one may infer.
-    expect(screen.getByText(/other users can filter by religion, and so can you/)).toBeTruthy();
+    expect(screen.getByText(/other users can filter by them, and so can you/)).toBeTruthy();
     expect(
-      screen.getByText(/withdrawal erases the answers and your filter by religion/),
+      screen.getByText(/withdrawal erases the answers and your filters by party and religion/),
     ).toBeTruthy();
     const agree = screen.getByRole("switch", { name: AGREE });
     expect(agree.props.accessibilityState?.checked).toBe(false);

@@ -2,24 +2,28 @@ import { formatHeight, type PlainMessageKey } from "@kuutti/i18n";
 import {
   ALWAYS_ON_CARD,
   CARD_FIELD_KEYS,
+  type EducationLevel,
   GUILD_GROUP_KEYS,
   GUILD_SCHOOLS,
-  type GuildOption,
   type GuildSchool,
   guildsOf,
   HOBBY_PART_KEYS,
   hobbiesOf,
+  NOT_TOLD,
   otherGuildOf,
   PART_OF,
   PROFILE_FIELDS,
   type ProfileFieldKey,
   type ProfileFields,
   type ProfileUpdate,
+  SCHOOLS,
+  schoolsFor,
+  tells,
   UNIVERSITY_ABROAD,
   universityOfGuild,
 } from "@kuutti/schema";
 import type React from "react";
-import { type Ref, useCallback, useState } from "react";
+import { Fragment, type Ref, useCallback, useState } from "react";
 import { AccessibilityInfo, View } from "react-native";
 import { CardNote } from "@/components/CardNote";
 import { Choice } from "@/components/Choice";
@@ -35,10 +39,11 @@ import { Text } from "@/components/ui/text";
 import { Wheel } from "@/components/ui/wheel";
 import { useT } from "@/lib/locale";
 import { usePlainButtons } from "@/lib/plain-buttons";
+import { useRevealOn } from "@/lib/reveal";
 import { cn } from "@/lib/utils";
 import { useHapticTap } from "@/theme/haptics";
 import { OptionGlyph, optionGlyph } from "./glyphs";
-import { fieldLabelKey, guildWords, optionKey } from "./keys";
+import { captionOf, fieldLabelKey, optionKey, optionWords } from "./keys";
 import { OwnWords } from "./OwnWords";
 import { Folds, OptionPills, Pills } from "./options";
 import { withField } from "./useProfile";
@@ -60,18 +65,36 @@ export function toggled(
 }
 
 /**
- * The fields after a change of the schools (#677): a guild goes with its
- * school, and the typed name with the school abroad (#960), since an update
- * names neither of a school it does not name.
+ * The fields without what only went with an answer that is no longer there: a
+ * guild goes with its school (#677), and the person's own words with the
+ * option that asked for them, a school abroad (#960) or another hobby (#958).
+ * An update that names one without the other is refused.
  */
 export function withoutStrays(fields: ProfileFields): ProfileFields {
-  const kept = (fields.guild ?? []).filter((guild) =>
+  const guilds = (fields.guild ?? []).filter((guild) =>
     fields.university?.includes(universityOfGuild(guild)),
   );
-  const guilds = withField(fields, "guild", kept.length > 0 ? kept : undefined);
-  return fields.university?.includes(UNIVERSITY_ABROAD)
-    ? guilds
-    : withField(guilds, "universityAbroad", undefined);
+  let kept = withField(fields, "guild", guilds.length > 0 ? guilds : undefined);
+  if (!fields.university?.includes(UNIVERSITY_ABROAD)) {
+    kept = withField(kept, "universityAbroad", undefined);
+  }
+  return fields.hobbies?.includes("other") ? kept : withField(kept, "hobbyOther", undefined);
+}
+
+/**
+ * The fields once a question is answered, or its answer taken back. Nobody is
+ * asked which comprehensive school they went to, so that level takes the
+ * schools with it (#958).
+ */
+export function withAnswer(
+  fields: ProfileFields,
+  field: ProfileFieldKey,
+  answer: unknown,
+): ProfileFields {
+  const next = withField(fields, field, answer);
+  const schoolless =
+    field === "education" && answer !== undefined && schoolsFor(answer as EducationLevel) === null;
+  return withoutStrays(schoolless ? withField(next, "university", undefined) : next);
 }
 
 type Draft = Pick<ProfileUpdate, "fields" | "hiddenFields">;
@@ -79,15 +102,15 @@ type Update = (patch: Partial<Draft>) => void;
 
 /**
  * The text of an option, adapted to another answer where the sheet says so
- * (#148): once there are kids, wanting them reads "want more", "no more",
- * "not sure anymore". The value stored is the same.
+ * (#148): once there are kids, wanting them reads "want more", "no more". The
+ * value stored is the same. Somebody who would not say has said neither (#958).
  */
 export function optionTextKey(
   field: ProfileFieldKey,
   option: string,
   fields: ProfileFields,
 ): PlainMessageKey {
-  if (field === "wantsKids" && fields.hasKids !== undefined && fields.hasKids !== "no") {
+  if (field === "wantsKids" && tells(fields.hasKids) && fields.hasKids !== "no") {
     return `profile.optionWithKids.wantsKids.${option}` as PlainMessageKey;
   }
   return optionKey(field, option);
@@ -97,14 +120,16 @@ export function optionTextKey(
  * What the card does with a field's answer, under its options (#515; as a
  * line of its own since #863, the maintainer's word of 26/12/2026 after
  * Gaiane's screens). Everything a card can carry shows until the person says
- * otherwise: a tick box, "Show on my card", ticked. The religion and the
- * parties alone start unticked (`STARTS_OFF_CARD`), and the height has no box:
- * it is always on the card (the maintainer, 31/12/2026). Unticked, the answer
- * says that matching still reads it only where it does: nothing reads a hobby
- * or the parties. A soft field never reaches a card, by the service's decision
- * (ADR-019 §2), and says that with a crossed eye, since it has no box to tick;
- * so does the field under "hide me from my field", which the card leaves out
- * whatever the box would say (#150).
+ * otherwise: a tick box, "Show on my card", ticked. The religion, the parties
+ * and the level of education alone start unticked (`STARTS_OFF_CARD`), and the
+ * height has no box: it is always on the card (the maintainer, 31/12/2026).
+ * Unticked, the answer says that matching still reads it only where it does:
+ * nothing reads a hobby. "Prefer not to say" has nothing to show, so what it
+ * does in other people's filters stands in the box's place (#958). A soft field
+ * never reaches a card, by the service's decision (ADR-019 §2), and says that
+ * with a crossed eye, since it has no box to tick; so does the field under
+ * "hide me from my field", which the card leaves out whatever the box would
+ * say (#150).
  */
 export function CardLine({
   field,
@@ -118,7 +143,7 @@ export function CardLine({
   const { t } = useT();
   const tap = useHapticTap();
   const onCards = (CARD_FIELD_KEYS as readonly ProfileFieldKey[]).includes(field);
-  const answered = (draft.fields as Record<string, unknown>)[field] !== undefined;
+  const answer = (draft.fields as Record<string, unknown>)[field];
   const hiddenFields = draft.hiddenFields ?? [];
   const chose = hiddenFields.includes(field);
   const bySetting = field === "field" && draft.fields.hideFromField === true;
@@ -128,6 +153,14 @@ export function CardLine({
       : t("profile.hide.hiddenMatching");
   if (!onCards) return <CardNote kind="never" />;
   if (ALWAYS_ON_CARD.includes(field)) return <CardNote kind="always" />;
+  if (answer === NOT_TOLD) {
+    return (
+      <Notice
+        className="text-small text-muted-foreground"
+        words={t(`profile.notTold.${field}` as PlainMessageKey)}
+      />
+    );
+  }
   if (bySetting) return <Text variant="muted">{hiddenNote}</Text>;
   const toggle = () => {
     tap();
@@ -153,7 +186,7 @@ export function CardLine({
           <Text className="shrink font-sans text-label">{t("profile.onCard.show")}</Text>
         </View>
       </Button>
-      {answered && chose && <Text variant="muted">{hiddenNote}</Text>}
+      {answer !== undefined && chose && <Text variant="muted">{hiddenNote}</Text>}
     </>
   );
 }
@@ -164,6 +197,44 @@ function Question({ className, children }: { className?: string; children: React
     <Card>
       <CardContent className={cn("gap-[12px]", className)}>{children}</CardContent>
     </Card>
+  );
+}
+
+/**
+ * The person's own words that are part of an answer (`PART_OF`), under the
+ * option that asks for them: a school abroad (#960), another hobby (#958).
+ */
+function OwnPart({
+  part,
+  opened,
+  draft,
+  update,
+}: {
+  part: "hobbyOther" | "universityAbroad";
+  /** The option was pressed on this visit: the page brings the field it opened into sight. */
+  opened: boolean;
+  draft: Draft;
+  update: Update;
+}) {
+  const { t } = useT();
+  const label = t(fieldLabelKey(part));
+  const view = useRevealOn(opened ? part : null);
+  return (
+    <View ref={view} className="gap-[8px]">
+      <Label>{label}</Label>
+      {part === "universityAbroad" && <Text variant="muted">{captionOf(t, part)}</Text>}
+      <OwnWords
+        accessibilityLabel={label}
+        placeholder={part === "hobbyOther" ? t("profile.hobbyOther.placeholder") : undefined}
+        value={draft.fields[part] ?? ""}
+        maxLength={PROFILE_FIELDS[part].maxLength}
+        onChangeText={(text) =>
+          update({
+            fields: withField(draft.fields, part, text.trim().length > 0 ? text : undefined),
+          })
+        }
+      />
+    </View>
   );
 }
 
@@ -181,9 +252,10 @@ export const withHeight = (fields: ProfileFields): ProfileFields =>
 
 /**
  * One field of the registry as the person answers it (#47, #148, ADR-019):
- * a card with its name, its choices as pills, a long list a batch at a time
+ * a card with its name and the line that says how to fill it in (`captionOf`,
+ * #958), its choices as pills, a long list a batch at a time
  * (`OptionPills`), the hobbies in groups that open one at a time
- * (`Folds`); what one is here for and the word for one's gender as
+ * (`Folds`); what one is here for and the words for one's gender as
  * whole-width rows instead; the height on a wheel, or between a minus and a
  * plus (`usePlainButtons`, #861); a short text; a setting as a switch; with
  * each option's mark (`ChoiceMark`) and, under them, what the card does with
@@ -193,10 +265,14 @@ export const withHeight = (fields: ProfileFields): ProfileFields =>
  * and the one adaptive text of the sheet, but for the guilds (#677): they are
  * asked only of the schools named, under each school's name and by faculty
  * where its register has them, by their own names, and a school taken back
- * takes its guilds along; and for the school abroad (#960), which looks like
- * any other and, once chosen, has a field under the schools for its name,
- * drawn here and not where the registry has the name. The profile screen and
- * the later screens share it; the draft and its update are the caller's.
+ * takes its guilds along; for the schools themselves (#958), which follow the
+ * level of education: those that give it first, the others behind a row under
+ * them, and no question after comprehensive school or before there is a level,
+ * though a school already named can always be taken back; and for the school
+ * abroad (#960) and the hobby the list lacks (#958), which look like any other
+ * option and, once chosen, have a field under them for the person's words,
+ * drawn here and not where the registry has them. The profile screen and the
+ * later screens share it; the draft and its update are the caller's.
  */
 export function FieldEditor({
   field,
@@ -209,7 +285,7 @@ export function FieldEditor({
   field: ProfileFieldKey;
   draft: Draft;
   update: Update;
-  /** Its screen's own title asks it, so its name is not written over it again. */
+  /** Its screen's own title asks it and its caption stands there, so neither is written over it again. */
   untitled?: boolean;
   /** Its screen asks this alone and draws the CardLine over its way on, where a long list cannot hide it. */
   lineApart?: boolean;
@@ -228,18 +304,12 @@ export function FieldEditor({
   // An option once pressed stays in view while the editor is open, chosen or not (`inSight`).
   const [seen, setSeen] = useState<readonly string[]>([]);
   const label = t(fieldLabelKey(field));
-  // Said to whoever has not answered, and left standing on this visit, so that
-  // the choices do not jump under the finger that picks one.
-  const [unanswered] = useState(value === undefined);
-  const skipped = field === "smoking" && (unanswered || value === undefined);
-  const setField = (next: unknown) => {
-    const fields = withField(draft.fields, field, next);
-    update({ fields: field === "university" ? withoutStrays(fields) : fields });
-  };
+  const setField = (next: unknown) => update({ fields: withAnswer(draft.fields, field, next) });
   const wordsOf = (option: string) =>
-    field === "guild"
-      ? guildWords(t, option as GuildOption)
-      : t(optionTextKey(field, option, draft.fields));
+    field === "wantsKids"
+      ? t(optionTextKey(field, option, draft.fields))
+      : optionWords(t, field, option);
+  const offered = field === "university" ? schoolsFor(draft.fields.education) : null;
   // The schools whose guilds are asked: those named that have guilds, the ten, in the list's order.
   const schools: readonly GuildSchool[] =
     field === "guild" ? GUILD_SCHOOLS.filter((u) => draft.fields.university?.includes(u)) : [];
@@ -247,13 +317,26 @@ export function FieldEditor({
   if (PART_OF[field] !== undefined) return null;
   // With no such school named there is no guild to ask about.
   if (field === "guild" && schools.length === 0) return null;
+  if (field === "university" && offered === null && chosen.length === 0) return null;
+
+  const heading = !untitled && (
+    <View className="gap-[4px]">
+      {needed ? (
+        <Text variant="question" accessibilityLabel={`${label}, ${t("profile.needed.hint")}`}>
+          {label}
+          {NEEDED_MARK}
+        </Text>
+      ) : (
+        <Text variant="question">{label}</Text>
+      )}
+      <Text variant="muted">{captionOf(t, field)}</Text>
+    </View>
+  );
 
   if (spec.kind === "flag") {
     return (
       <Question className="flex-row items-center justify-between">
-        <Text variant="question" className="flex-1">
-          {label}
-        </Text>
+        <View className="flex-1">{heading}</View>
         <Switch
           accessibilityLabel={label}
           checked={value === true}
@@ -267,7 +350,8 @@ export function FieldEditor({
   }
 
   // The two questions the wireframe asks on a page of their own in few, whole answers.
-  const rows = spec.kind === "single" && (spec.role === "hard" || field === "identityLabel");
+  const rows = spec.role === "hard" || field === "identityLabel";
+  const oneOf = spec.kind === "single" ? label : undefined;
   const choice = (option: string, ref?: Ref<View>) => {
     const selected =
       spec.kind === "multi" ? Array.isArray(value) && value.includes(option) : value === option;
@@ -321,20 +405,16 @@ export function FieldEditor({
     panel: <OptionPills options={options} kept={kept} draw={choice} />,
   });
 
-  const name = needed ? (
-    <Text variant="question" accessibilityLabel={`${label}, ${t("profile.needed.hint")}`}>
-      {label}
-      {NEEDED_MARK}
-    </Text>
-  ) : (
-    <Text variant="question">{label}</Text>
-  );
   const cardLine = !lineApart && <CardLine field={field} draft={draft} update={update} />;
-  if (rows) {
+  if (rows && (spec.kind === "single" || spec.kind === "multi")) {
     return (
       <View className="gap-[10px]">
-        {!untitled && name}
-        <View accessibilityRole="radiogroup" accessibilityLabel={label} className="gap-[10px]">
+        {heading}
+        <View
+          accessibilityRole={oneOf ? "radiogroup" : undefined}
+          accessibilityLabel={oneOf}
+          className="gap-[10px]"
+        >
           {(spec.options as readonly string[]).map((option) => choice(option))}
         </View>
         {cardLine}
@@ -344,13 +424,21 @@ export function FieldEditor({
   if (field === "hobbies") {
     return (
       <View className="gap-[14px]">
-        {!untitled && name}
+        {heading}
         <Folds
           folds={HOBBY_PART_KEYS.map((part) =>
             foldOf(part, t(`profile.hobbyPart.${part}`), hobbiesOf(part)),
           )}
         />
         <Pills>{choice("other")}</Pills>
+        {chosen.includes("other") && (
+          <OwnPart
+            part="hobbyOther"
+            opened={seen.includes("other")}
+            draft={draft}
+            update={update}
+          />
+        )}
         {cardLine}
       </View>
     );
@@ -386,7 +474,7 @@ export function FieldEditor({
     );
     return (
       <Question>
-        {!untitled && name}
+        {heading}
         {control}
         {cardLine}
       </Question>
@@ -394,22 +482,17 @@ export function FieldEditor({
   }
   return (
     <Question>
-      {!untitled && name}
-      {/* Silence under a deal-breaker on smoking may mean smoking (#861). */}
-      {skipped && <Text variant="muted">{t("profile.smoking.skipped")}</Text>}
+      {heading}
       {spec.kind === "text" && (
-        <>
-          <OwnWords
-            accessibilityLabel={label}
-            placeholder={
-              field === "occupationTitle" ? t("profile.occupationTitle.placeholder") : undefined
-            }
-            value={typeof value === "string" ? value : ""}
-            maxLength={spec.maxLength}
-            onChangeText={(text) => setField(text.trim().length > 0 ? text : undefined)}
-          />
-          <Text variant="muted">{t("profile.text.hint")}</Text>
-        </>
+        <OwnWords
+          accessibilityLabel={label}
+          placeholder={
+            field === "occupationTitle" ? t("profile.occupationTitle.placeholder") : undefined
+          }
+          value={typeof value === "string" ? value : ""}
+          maxLength={spec.maxLength}
+          onChangeText={(text) => setField(text.trim().length > 0 ? text : undefined)}
+        />
       )}
       {field === "guild" && (
         <View className="gap-[20px]">
@@ -452,33 +535,31 @@ export function FieldEditor({
           })}
         </View>
       )}
-      {(spec.kind === "single" || spec.kind === "multi") && field !== "guild" && (
-        <OptionPills
-          options={spec.options}
-          kept={kept}
-          oneOf={spec.kind === "single" ? label : undefined}
-          draw={choice}
-        />
-      )}
-      {field === "university" && chosen.includes(UNIVERSITY_ABROAD) && (
-        <View className="gap-[8px]">
-          <Label>{t("profile.field.universityAbroad")}</Label>
-          <OwnWords
-            accessibilityLabel={t("profile.field.universityAbroad")}
-            placeholder={t("profile.universityAbroad.placeholder")}
-            value={draft.fields.universityAbroad ?? ""}
-            maxLength={PROFILE_FIELDS.universityAbroad.maxLength}
-            onChangeText={(text) =>
-              update({
-                fields: withField(
-                  draft.fields,
-                  "universityAbroad",
-                  text.trim().length > 0 ? text : undefined,
-                ),
-              })
-            }
+      {field === "university" && (
+        // Another level is another list: it starts from its own first ten, its others closed.
+        <Fragment key={draft.fields.education}>
+          <OptionPills
+            options={offered?.first ?? SCHOOLS.filter((school) => kept.includes(school))}
+            kept={kept}
+            draw={choice}
           />
-        </View>
+          {offered && (
+            <Folds folds={[foldOf("others", t("profile.schools.other"), offered.others)]} />
+          )}
+        </Fragment>
+      )}
+      {(spec.kind === "single" || spec.kind === "multi") &&
+        field !== "guild" &&
+        field !== "university" && (
+          <OptionPills options={spec.options} kept={kept} oneOf={oneOf} draw={choice} />
+        )}
+      {field === "university" && chosen.includes(UNIVERSITY_ABROAD) && (
+        <OwnPart
+          part="universityAbroad"
+          opened={seen.includes(UNIVERSITY_ABROAD)}
+          draft={draft}
+          update={update}
+        />
       )}
       {keptOne > 0 && <Notice words={t("profile.seek.whom.keepOne")} answer={keptOne} refused />}
       {cardLine}

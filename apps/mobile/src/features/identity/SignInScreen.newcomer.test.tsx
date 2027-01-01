@@ -17,6 +17,7 @@ import { a11yProblems, type HostNode, pressables, visit } from "@/test/a11y";
 import { deferred } from "@/test/deferred";
 import { renderWithTheme, underProviders } from "@/test/render";
 import { FakeXhr, partsOf } from "@/test/xhr";
+import { afterAt, endAfter } from "./after/mark";
 import { dropAgreements, heldAgreements } from "./agreements";
 import {
   consentHeld,
@@ -150,7 +151,8 @@ function serve(options: { exchange?: () => Response | Promise<Response>; name?: 
     name: options.name ?? null,
     gender: null as string | null,
     seeks: null as string[] | null,
-    ageWindow: null as unknown,
+    // As every account is made (#958).
+    ageWindow: { min: 18, max: 99 } as unknown,
     fields: {} as Record<string, unknown>,
     prompts: [] as unknown[],
     consents: [] as string[],
@@ -165,7 +167,6 @@ function serve(options: { exchange?: () => Response | Promise<Response>; name?: 
       ...(account.fields.education ? [] : ["education"]),
       ...(account.fields.languages ? [] : ["languages"]),
       ...(account.seeks ? [] : ["seeks"]),
-      ...(account.ageWindow ? [] : ["age_window"]),
       ...(account.fields.intent ? [] : ["intent"]),
       "photos",
       ...(account.prompts.length >= 3 ? [] : ["prompts"]),
@@ -261,7 +262,7 @@ async function giveAName() {
   await heading("How do you describe yourself?");
 }
 
-/** From the height to whom one seeks: as tall as the wheel stands, at home in Kallio, with a degree and Finnish. */
+/** From the height to whom one seeks: as tall as the wheel stands, at home in Kallio, with a degree and Finnish, no kids yet and no smoke. */
 async function tellOfOneself() {
   await heading("How tall are you?");
   await press("Continue");
@@ -273,6 +274,15 @@ async function tellOfOneself() {
   await press("Continue");
   await heading("Which languages do you speak?");
   await fireEvent.press(row("Finnish"));
+  await press("Continue");
+  await heading("Kids");
+  await fireEvent.press(row("No kids"));
+  await fireEvent.press(row("Want kids"));
+  await press("Continue");
+  await heading("Smoking and nicotine");
+  await fireEvent.press(row("Never"));
+  await press("Continue");
+  await heading("Nice to meet you");
   await press("Continue");
   await heading("Who are you looking for?");
 }
@@ -288,7 +298,7 @@ async function answerThree() {
   }
 }
 
-/** What the app cannot do without, answered as a woman who seeks men and lives in Kallio; the rest left for later. */
+/** Every question before the bank, answered as a woman who seeks men and lives in Kallio. */
 async function walkTheQuestions() {
   await giveAName();
   await fireEvent.press(row("Woman"));
@@ -297,37 +307,34 @@ async function walkTheQuestions() {
   await fireEvent.press(row("Men"));
   await fireEvent.press(consent());
   await press("Continue");
-  await heading("What age range?");
-  await press("Continue");
   await heading("What are you here for?");
   await fireEvent.press(row("Something casual"));
   await press("Continue");
-  await heading("Relationship structure");
-  await press("Ask me later");
-  await heading("Tell a little more?");
-  await press("Not now");
-  await heading("Two photos of you");
+  await heading("Now the fun part");
+  await press("Continue");
+  await heading("Your photos");
   choosePhotos();
   await press("Add a photo");
   await screen.findByLabelText("Photo 2 of 2");
   await press("Continue");
   await answerThree();
   await press("Continue");
+  await heading("That’s your profile");
+  await press("Continue");
   await heading(TERMS_TITLE);
 }
 
-/** The walk's screens from the terms back to whom one seeks, as "Not now" at the offer leaves them. */
+/** The walk's screens from the terms back to whom one seeks: Back passes those that ask nothing. */
 const BACK_TO_SEEKS = [
   "Questions",
-  "Two photos of you",
-  "Tell a little more?",
-  "Relationship structure",
+  "Your photos",
   "What are you here for?",
-  "What age range?",
   "Who are you looking for?",
 ];
 /** And from there back to the walk's first question. */
 const BACK_TO_THE_NAME = [
+  "Smoking and nicotine",
+  "Kids",
   "Which languages do you speak?",
   "Education",
   "Where do you live?",
@@ -356,11 +363,13 @@ const WALKED = {
   name: "Aino",
   gender: "woman" as const,
   seeks: ["man"] as const,
-  ageWindow: { min: 18, max: 99 },
   fields: {
     height: 175,
     education: "maisteri" as const,
     languages: ["fi" as const],
+    hasKids: "no" as const,
+    wantsKids: "want" as const,
+    smoking: "never" as const,
     intent: "casual" as const,
   },
   postalCode: "00530",
@@ -369,8 +378,8 @@ const WALKED = {
     { key: "teach_me" as const, answer: ANSWERS[1][1] },
     { key: "overrated" as const, answer: ANSWERS[2][1] },
   ],
-  // What starts off the card, said with the answers though neither was given (#960).
-  hiddenFields: ["religion" as const, "politics" as const],
+  // What starts off the card, said with the answers though not all were given (#960).
+  hiddenFields: ["religion" as const, "politics" as const, "education" as const],
 };
 /** The consent the walk gives, held in memory for this run. */
 const CONSENTED = { version: SPECIAL, locale: "en" } as const;
@@ -456,6 +465,7 @@ beforeEach(async () => {
   router.replace.mockReset();
   router.setParams.mockReset();
   await clearSession();
+  await endAfter();
   await takeLoginStarted();
   store.delete(AGREED);
   // The questions in the order of their list, and not shuffled: the walk names those it picks.
@@ -503,7 +513,7 @@ describe("SignInScreen: the first screen while the phone's native calls wait", (
     expect(screen.getByRole("button", { name: "Start over" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Get started" })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Continue where you left off" }));
-    expect(screen.getByText("About you 3 of 6")).toBeTruthy();
+    expect(screen.getByText("About you 3 of 8")).toBeTruthy();
   });
 
   it("shows nothing of answers started over from, though their removal still waits", async () => {
@@ -522,8 +532,8 @@ describe("SignInScreen: the first screen while the phone's native calls wait", (
   });
 
   it("stays at the first question when the walk's last screen is left after the answers were started over", async () => {
-    // The questions are the last screen after "Not now" at the offer: its Continue leads to the terms.
-    await answeredInThisRun({ step: "prompts", passed: true });
+    // The screen after the questions asks nothing: its Continue leads to the terms.
+    await answeredInThisRun({ step: "prompts" });
     const release = holdTheQueue();
     await renderWithTheme(<SignInScreen />);
     await press("Continue where you left off");
@@ -539,7 +549,7 @@ describe("SignInScreen: the first screen while the phone's native calls wait", (
     await release();
     expect(held()).toBeNull();
     expect(files.size).toBe(0);
-    expect(screen.getByText("About you 1 of 6")).toBeTruthy();
+    expect(screen.getByText("About you 1 of 8")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Accept terms of use" })).toBeNull();
   });
 
@@ -556,7 +566,7 @@ describe("SignInScreen: the first screen while the phone's native calls wait", (
     );
     await press("Continue");
     // Its turn has not come, and the way back is open all the while.
-    expect(screen.getByText("Looking for 1 of 4")).toBeTruthy();
+    expect(screen.getByText("Looking for 1 of 2")).toBeTruthy();
     for (const title of BACK_TO_THE_NAME) {
       await press("Back");
       await heading(title);
@@ -565,7 +575,7 @@ describe("SignInScreen: the first screen while the phone's native calls wait", (
     await press("Start over");
     await release();
     expect(held()).toBeNull();
-    expect(screen.getByText("About you 1 of 6")).toBeTruthy();
+    expect(screen.getByText("About you 1 of 8")).toBeTruthy();
     expect(screen.getByLabelText("Name on your card").props.value).toBe("");
     await press("Back");
     expect(screen.getByRole("button", { name: "Get started" })).toBeTruthy();
@@ -645,7 +655,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       ...WALKED,
       photos,
       step: "terms",
-      passed: true,
+      version: expect.any(Number),
       at: expect.any(Number),
     });
     expect(photos).toHaveLength(2);
@@ -673,7 +683,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     await heading("Questions");
     expect(screen.getByText("3 of 3 answered")).toBeTruthy();
     await press("Back");
-    await heading("Two photos of you");
+    await heading("Your photos");
     expect(screen.getByLabelText("Photo 2 of 2")).toBeTruthy();
     for (let screens = 0; screens < 30; screens += 1) {
       if (screen.queryByRole("heading", { name: "What should we call you?" })) break;
@@ -740,7 +750,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     store.set(HELD, JSON.stringify({ name: "Aino", gender: "woman", at: Date.now() }));
     const view = await renderWithTheme(<SignInScreen />);
     await press("Continue where you left off");
-    expect(await screen.findByText("About you 3 of 6")).toBeTruthy();
+    expect(await screen.findByText("About you 3 of 8")).toBeTruthy();
     expect(screen.getByText("How tall are you?")).toBeTruthy();
     await view.unmount();
 
@@ -750,7 +760,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     await answeredInThisRun({ photos: [one], step: "photos" });
     const again = await renderWithTheme(<SignInScreen />);
     await press("Continue where you left off");
-    await heading("Two photos of you");
+    await heading("Your photos");
     expect(onwardDisabled()).toBe(true);
     await again.unmount();
 
@@ -758,7 +768,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     await answeredInThisRun({ photos: [one] });
     const short = await renderWithTheme(<SignInScreen />);
     await press("Continue where you left off");
-    await heading("Two photos of you");
+    await heading("Your photos");
     expect(onwardDisabled()).toBe(true);
     await short.unmount();
 
@@ -766,7 +776,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     await answeredInThisRun({ step: "prompts" });
     const words = await renderWithTheme(<SignInScreen />);
     await press("Continue where you left off");
-    expect(await screen.findByText("Photos and words 2 of 4")).toBeTruthy();
+    expect(await screen.findByText("Photos and words 2 of 2")).toBeTruthy();
     expect(onwardDisabled()).toBe(false);
     await words.unmount();
 
@@ -790,19 +800,17 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     await answeredInThisRun({ step: "photos", prompts: undefined });
     await renderWithTheme(<SignInScreen />);
     await press("Continue where you left off");
-    await heading("Two photos of you");
+    await heading("Your photos");
     expect(screen.getByLabelText("Photo 2 of 2")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Remove photo 2" })).toBeTruthy();
     expect(onwardDisabled()).toBe(false);
     await press("Continue");
-    // The offer was taken: the questions, the voice answer, the few words about oneself, and only then the terms.
-    expect(await screen.findByText("Photos and words 2 of 4")).toBeTruthy();
+    // The questions, and only then the terms: the voice answer and the few words about oneself come after the bank (#958).
+    expect(await screen.findByText("Photos and words 2 of 2")).toBeTruthy();
     await answerThree();
     await press("Continue");
-    expect(await screen.findByText("Photos and words 3 of 4")).toBeTruthy();
-    await press("Ask me later");
-    expect(await screen.findByText("Photos and words 4 of 4")).toBeTruthy();
-    await press("Ask me later");
+    await heading("That’s your profile");
+    await press("Continue");
     await heading(TERMS_TITLE);
     expect(held()).toMatchObject({ step: "terms", prompts: WALKED.prompts });
     expect(held()?.photos).toHaveLength(2);
@@ -828,14 +836,14 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     // Given again and held with the answer: closed with the app, it is asked again too.
     await fireEvent.press(consent());
     await press("Continue");
-    await heading("What age range?");
+    await heading("What are you here for?");
     expect((await readHeldAnswers())?.specialCategory).toEqual(CONSENTED);
     expect(held()).not.toHaveProperty("specialCategory");
     await view.unmount();
     dropUnboundConsent();
     await renderWithTheme(<SignInScreen />);
     await press("Continue where you left off");
-    await heading("What age range?");
+    await heading("What are you here for?");
     await press("Back");
     await heading("Who are you looking for?");
     expect(row("Men").props.accessibilityState?.checked).toBe(true);
@@ -890,8 +898,10 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     expect(consentOn()).toBe(true);
     // Back to the walk's last screen, and on to the terms again.
     await press("Back");
-    await heading("About you");
-    await press("Ask me later");
+    await heading("Questions");
+    await press("Continue");
+    await heading("That’s your profile");
+    await press("Continue");
     await heading(TERMS_TITLE);
     expect(consentOn()).toBe(false);
     expect(
@@ -1091,7 +1101,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
           await of.findByRole("heading", { name: "Identification" });
           await backTo(TERMS_TITLE);
         },
-        /** From the terms back to whom one seeks: the questions, the photos, the offer and the steps between. */
+        /** From the terms back to whom one seeks: the questions, the photos and what one is here for. */
         toSeeks: () => backTo(...BACK_TO_SEEKS),
         consent,
         agreed: () => consent().props.accessibilityState?.checked,
@@ -1200,6 +1210,17 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
         expect(checked("Finnish")).toBe(false);
         await fireEvent.press(row("Swedish"));
         await press("Continue");
+        await heading("Kids");
+        expect(checked("No kids")).toBe(false);
+        await fireEvent.press(row("No kids"));
+        await fireEvent.press(row("Want kids"));
+        await press("Continue");
+        await heading("Smoking and nicotine");
+        expect(checked("Never")).toBe(false);
+        await fireEvent.press(row("Never"));
+        await press("Continue");
+        await heading("Nice to meet you");
+        await press("Continue");
         await heading(SEEKS);
         expect(checked("Men")).toBe(false);
         expect(consentOn()).toBe(false);
@@ -1216,7 +1237,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
         await within(screen.getByTestId("return")).findByText("Couldn’t sign in");
         await startOver(view);
         await press("Continue where you left off");
-        expect(await screen.findByText("About you 2 of 6")).toBeTruthy();
+        expect(await screen.findByText("About you 2 of 8")).toBeTruthy();
         expect(checked("Woman")).toBe(false);
       });
     });
@@ -1344,7 +1365,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     });
 
     it("withdraws the consent an attempt still carries when the switch is turned on and off again", async () => {
-      const { order, calls } = serve();
+      const { order } = serve();
       const appState = appStates();
       const view = await renderWithTheme(<SignInScreen />);
       await walkTheQuestions();
@@ -1359,10 +1380,8 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       await view.rerender(underProviders(<SignInScreen code={CODE} />));
       await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
       expect(order).not.toContain("POST /consents special_category");
-      // The ages are saved; whom one seeks is not, without the consent.
-      expect(calls.find((call) => call.line === "PUT /preferences")?.body).toEqual({
-        ageWindow: WALKED.ageWindow,
-      });
+      // Whom one seeks is not saved without the consent.
+      expect(order).not.toContain("PUT /preferences");
       expect(order).toContain("PUT /account/home");
     });
 
@@ -1468,12 +1487,12 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       await appState("background");
       await appState("active");
       await release();
-      await heading("What age range?");
+      await heading("What are you here for?");
       await backThrough([...BACK_TO_SEEKS.slice(-1), ...BACK_TO_THE_NAME]);
       await press("Back");
       // The walk opens where it stood, and the question before it has the consent off.
       await press("Continue where you left off");
-      expect(await screen.findByText("Looking for 2 of 4")).toBeTruthy();
+      expect(await screen.findByText("Looking for 2 of 2")).toBeTruthy();
       await press("Back");
       await heading("Who are you looking for?");
       expect(checked("Men")).toBe(true);
@@ -1495,10 +1514,10 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       await press("Get started");
       fireEvent.changeText(await screen.findByLabelText("Name on your card"), "Aino");
       await press("Continue");
-      await screen.findByText("About you 2 of 6");
+      await screen.findByText("About you 2 of 8");
       // Still held: the screen stays where it is.
       await back(appState);
-      expect(screen.getByText("About you 2 of 6")).toBeTruthy();
+      expect(screen.getByText("About you 2 of 8")).toBeTruthy();
       // The bank's screen over this one removed them, or their thirty days ran out.
       store.delete(HELD);
       await back(appState);
@@ -1533,7 +1552,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       });
       await appState("active");
       await act(async () => turn.resolve());
-      expect(await screen.findByText("About you 3 of 6")).toBeTruthy();
+      expect(await screen.findByText("About you 3 of 8")).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Start over" })).toBeNull();
     });
 
@@ -1552,7 +1571,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     expect(files.size).toBe(2);
     await renderWithTheme(<SignInScreen />);
     await press("Start over");
-    expect(await screen.findByText("About you 1 of 6")).toBeTruthy();
+    expect(await screen.findByText("About you 1 of 8")).toBeTruthy();
     expect(screen.getByLabelText("Name on your card").props.value).toBe("");
     await waitFor(() => expect(store.has(HELD)).toBe(false));
     expect(files.size).toBe(0);
@@ -1567,7 +1586,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     // The next person on the phone.
     await renderWithTheme(<SignInScreen />);
     await press("Start over");
-    await screen.findByText("About you 1 of 6");
+    await screen.findByText("About you 1 of 8");
     expect(await readHeldAnswers()).toBeNull();
     await press("Back");
     await press("I already have an account");
@@ -1632,10 +1651,8 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       version: SPECIAL,
       locale: "en",
     });
-    expect(sent("PUT /preferences")?.body).toEqual({
-      seeks: ["man"],
-      ageWindow: { min: 18, max: 99 },
-    });
+    // The ages are the account's own already, and asked after the bank (#958).
+    expect(sent("PUT /preferences")?.body).toEqual({ seeks: ["man"] });
     expect(sent("PUT /account/home")?.body).toEqual({ postalCode: "00530", showArea: true });
     // Each in the new account's name.
     for (const call of calls.filter((c) => c.line !== "POST /auth/exchange")) {
@@ -1920,9 +1937,46 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     });
   });
 
+  describe("what nobody has to answer, after the bank (#958)", () => {
+    const AFTER = "kuutti.preference.afterBank";
+
+    it("waits for the account the bank login made, from its first screen", async () => {
+      serve();
+      await answeredInThisRun();
+      const view = await renderWithTheme(<SignInScreen />);
+      await press("Continue where you left off");
+      await toTheBrowser();
+      expect(store.has(AFTER)).toBe(false);
+      await view.rerender(underProviders(<SignInScreen code={CODE} />));
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      expect(store.get(AFTER)).toBe(`${tokens.sessionId} start`);
+      expect(await afterAt()).toBe("start");
+    });
+
+    it("waits for one that brought no answers too", async () => {
+      serve();
+      aLogin();
+      await renderWithTheme(<SignInScreen code={CODE} />);
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      expect(await afterAt()).toBe("start");
+    });
+
+    it.each(["resumed", "unpaused"])(
+      "is never asked of somebody who comes back: %s",
+      async (outcome) => {
+        serve({ exchange: () => json({ ...tokens, outcome }), name: "Aino" });
+        aLogin();
+        await renderWithTheme(<SignInScreen code={CODE} />);
+        await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+        expect(store.has(AFTER)).toBe(false);
+        expect(await afterAt()).toBeNull();
+      },
+    );
+  });
+
   it("saves the word given after a non-binary gender with the name", async () => {
     const { calls } = serve();
-    const fields = { ...WALKED.fields, identityLabel: "agender" as const };
+    const fields = { ...WALKED.fields, identityLabel: ["agender" as const] };
     await answeredInThisRun({ gender: "non_binary", fields });
     const again = await renderWithTheme(<SignInScreen />);
     await press("Continue where you left off");

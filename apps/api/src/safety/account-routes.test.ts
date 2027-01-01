@@ -67,7 +67,7 @@ const PROMPTS: PromptAnswer[] = [
 const BUG_TEXT = "The photos screen shows yesterday's tip again.";
 const IDEA_TEXT = "Let me pick the language of the app myself.";
 
-/** Card fields, special-category ones among them, and three the card leaves out (soft, soft, a setting). */
+/** Card fields, special-category ones among them, and two the card leaves out (soft, a setting). */
 const FIELDS = ProfileFields.parse({
   intent: "long_term",
   languages: ["fi", "en"],
@@ -83,6 +83,7 @@ const FIELDS = ProfileFields.parse({
 /** What the card shows of FIELDS (ADR-019 §2): what is there to be seen and what both sides matched on. */
 const CARD = {
   intent: "long_term",
+  education: "kandi",
   languages: ["fi", "en"],
   height: 172,
   field: ["science"],

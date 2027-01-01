@@ -33,12 +33,17 @@ describe("the sections", () => {
       "guild",
     ]);
     expect(sectionItems("kids")).toEqual(["hasKids", "wantsKids"]);
+    expect(sectionItems("smoking")).toEqual(["smoking", "nicotine"]);
+    expect(sectionItems("drinking")).toEqual(["drinking", "drugsAttitude"]);
+    expect(sectionItems("exercise")).toEqual(["exercise"]);
+    expect(sectionItems("pets")).toEqual(["pets"]);
+    expect(sectionItems("hobbies")).toEqual(["hobbies", "hobbyOther"]);
     expect(sectionItems("work")).toEqual(["status", "field", "hideFromField", "occupationTitle"]);
   });
 
   it("know their own addresses from the ones that are gone", () => {
     expect(isSection("height")).toBe(true);
-    const others = ["basics", "relationship", "beliefs", "gender", "", "constructor"];
+    const others = ["basics", "relationship", "beliefs", "lifestyle", "gender", "", "constructor"];
     expect(others.filter(isSection)).toEqual([]);
   });
 

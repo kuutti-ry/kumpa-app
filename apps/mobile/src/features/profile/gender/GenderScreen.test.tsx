@@ -36,7 +36,8 @@ const press = (element: ReturnType<typeof screen.getByRole>) =>
     await settle();
   });
 /** An answer by its word, chosen or not: the chosen one's name carries its mark. */
-const option = (name: string) => screen.getByRole("radio", { name: new RegExp(`^(✓ )?${name}$`) });
+const option = (name: string) =>
+  screen.getByRole(/^(radio|checkbox)$/, { name: new RegExp(`^(✓ )?${name}$`) });
 const choose = (name: string) => press(option(name));
 const selected = (name: string) => option(name).props.accessibilityState?.checked;
 
@@ -61,7 +62,7 @@ const envelope = (code: string, status: number) =>
 const FROM = "2026-12-01T12:00:00.000Z";
 const WHEN = (locale: "en" | "fi" | "sv") => formatDateTime(locale, new Date(FROM));
 const WAITING = `You changed this recently. Next change possible: ${WHEN("en")}.`;
-const LABEL_GOES = "Changing your gender also clears the identity label you chose.";
+const LABEL_GOES = "Changing your gender also clears the identities you picked.";
 const LEAD =
   "Your gender appears on your card. After you change it, you’ll need to wait before changing it again.";
 
@@ -69,7 +70,7 @@ const LEAD =
 type Server = {
   gender: string | null;
   nextChange: string | null;
-  label: string | undefined;
+  label: string[] | undefined;
   hidden: string[];
   /** The answer to a change of gender instead of taking it. */
   genderRefusal: (() => Response) | null;
@@ -150,7 +151,7 @@ function fakeApi(start: Partial<Server> = {}) {
       return new Response(null, { status: 204 });
     }
     if (path === "/profile" && request.method === "PUT") {
-      const body = (await request.json()) as { fields: { identityLabel?: string } };
+      const body = (await request.json()) as { fields: { identityLabel?: string[] } };
       writes.push({ path, body });
       if (server.profileRefusal) return server.profileRefusal();
       server.label = body.fields.identityLabel;
@@ -193,6 +194,8 @@ describe("GenderScreen", () => {
     };
     expect(scrolls(screen.getByRole("heading", { name: "Gender" }))).toBe(false);
     expect(scrolls(screen.getByRole("button", { name: "Back to your profile" }))).toBe(false);
+    // How to answer, then what an answer does (#958).
+    expect(screen.getByText("Pick the one that fits you best.")).toBeTruthy();
     expect(screen.getByText(LEAD)).toBeTruthy();
     expect(selected("Woman")).toBe(true);
     expect(selected("Man")).toBe(false);
@@ -416,7 +419,7 @@ describe("GenderScreen", () => {
       await press(screen.getByRole("button", { name: "Keep editing" }));
       api.server.profileRefusal = null;
       await leaveAndGo(again);
-      expect(api.server.label).toBe("agender");
+      expect(api.server.label).toEqual(["agender"]);
     });
 
     it("sends a held word after its gender, with the profile unread on the way back", async () => {
@@ -432,7 +435,7 @@ describe("GenderScreen", () => {
       api.server.genderRefusal = null;
       await leaveAndGo(again);
       expect(api.server.gender).toBe("non_binary");
-      expect(api.server.label).toBe("genderfluid");
+      expect(api.server.label).toEqual(["genderfluid"]);
     });
 
     it("holds the last word pressed, never an older one", async () => {
@@ -446,6 +449,7 @@ describe("GenderScreen", () => {
       const again = await show();
       await press(screen.getByRole("button", { name: "Keep editing" }));
       await choose("Agender");
+      await choose("Genderfluid");
       await leaveAndGo(again);
       const last = await show();
       expect(selected("Agender")).toBe(true);
@@ -453,7 +457,7 @@ describe("GenderScreen", () => {
       await press(screen.getByRole("button", { name: "Keep editing" }));
       api.server.genderRefusal = null;
       await leaveAndGo(last);
-      expect(api.server.label).toBe("agender");
+      expect(api.server.label).toEqual(["agender"]);
     });
 
     it("keeps a held word when somebody leaves while the reads are on their way", async () => {
@@ -476,7 +480,7 @@ describe("GenderScreen", () => {
         await settle();
       });
       expect(api.server.gender).toBe("non_binary");
-      expect(api.server.label).toBe("genderfluid");
+      expect(api.server.label).toEqual(["genderfluid"]);
     });
 
     it("brings the word back with a refused gender, and neither went through", async () => {
@@ -506,26 +510,44 @@ describe("GenderScreen", () => {
       await press(screen.getByRole("button", { name: "Keep editing" }));
       api.server.profileRefusal = null;
       await leaveAndGo(again);
-      expect(api.server.label).toBe("genderfluid");
+      expect(api.server.label).toEqual(["genderfluid"]);
       expect(api.writes.filter((w) => w.path === "/account/gender")).toHaveLength(1);
     });
   });
 
   describe("the identity label", () => {
     const WORD = "Would you like to describe your gender in more detail?";
-    const EXPLAINED = "The word is never used for matching.";
+    const EXPLAINED = "Pick all that fit.";
     const cardBox = () => screen.getByRole("checkbox", { name: "Show on my card: Identity" });
 
-    it("is whole-width rows too, radios in a group of their own named by its heading, every one labelled (#581)", async () => {
+    it("is whole-width rows too, a checkbox a word since several may fit, every one labelled (#581, #958)", async () => {
       fakeApi({ gender: "non_binary" });
       await show();
-      const group = screen.getByLabelText(WORD);
-      expect(group.props.accessibilityRole).toBe("radiogroup");
-      expect(group.props.className).not.toMatch(/\bflex-row\b/);
-      // The three genders, and the seven words.
-      expect(screen.getAllByRole("radio")).toHaveLength(10);
-      expect(option("Genderfluid").parent).toBe(group);
+      expect(screen.getByRole("heading", { name: WORD })).toBeTruthy();
+      expect(option("Genderfluid").parent?.props.className).not.toMatch(/\bflex-row\b/);
+      // The three genders are one answer; the nine words are not, and the card's own box is the tenth.
+      expect(screen.getAllByRole("radio")).toHaveLength(3);
+      expect(screen.getAllByRole("checkbox")).toHaveLength(9 + 1);
+      // The line over them says it, so the question's caption does not say it again.
+      expect(screen.queryByText("Pick all that fit, or skip this.")).toBeNull();
+      expect(screen.queryByText("Identity")).toBeNull();
       expect(pressables(screen.toJSON() as HostNode).flatMap((n) => a11yProblems(n))).toEqual([]);
+    });
+
+    it("takes as many as fit, and 'Just non-binary' alone (#958)", async () => {
+      const { server } = fakeApi({ gender: "non_binary" });
+      const view = await show();
+      await choose("Agender");
+      await choose("Questioning");
+      expect(selected("Agender")).toBe(true);
+      expect(selected("Questioning")).toBe(true);
+      await leaveAndGo(view);
+      expect(server.label).toEqual(["agender", "questioning"]);
+      const again = await show();
+      await choose("Just non-binary");
+      expect(selected("Agender")).toBe(false);
+      await leaveAndGo(again);
+      expect(server.label).toEqual(["non_binary"]);
     });
 
     it("is not offered to a woman or a man", async () => {
@@ -534,7 +556,7 @@ describe("GenderScreen", () => {
       expect(screen.queryByText(WORD)).toBeNull();
       await choose("Man");
       expect(screen.queryByText(WORD)).toBeNull();
-      expect(screen.queryByLabelText(WORD)).toBeNull();
+      expect(screen.queryByRole("checkbox")).toBeNull();
     });
 
     it("is offered on a change to non-binary, sent after the gender was accepted", async () => {
@@ -547,7 +569,7 @@ describe("GenderScreen", () => {
       expect(selected("Genderfluid")).toBe(true);
       await leaveAndGo(view);
       expect(writes.map((w) => w.path)).toEqual(["/account/gender", "/profile"]);
-      expect(writes[1]?.body.fields).toEqual({ intent: "casual", identityLabel: "genderfluid" });
+      expect(writes[1]?.body.fields).toEqual({ intent: "casual", identityLabel: ["genderfluid"] });
     });
 
     it("sends the gender alone when no word was chosen, or a chosen one was taken back", async () => {
@@ -570,24 +592,26 @@ describe("GenderScreen", () => {
       expect(writes.map((w) => w.path)).toEqual(["/profile"]);
     });
 
-    it("stands chosen for somebody who has one, and is changed here, its one door (#912)", async () => {
-      const { writes } = fakeApi({ gender: "non_binary", label: "genderfluid" });
+    it("stands chosen for somebody who has one, and another joins it here, its one door (#912)", async () => {
+      const { writes } = fakeApi({ gender: "non_binary", label: ["genderfluid"] });
       const view = await show();
       expect(selected("Genderfluid")).toBe(true);
       expect(screen.queryByText(LABEL_GOES)).toBeNull();
       await choose("Agender");
-      expect(selected("Genderfluid")).toBe(false);
+      expect(selected("Genderfluid")).toBe(true);
       await leaveAndGo(view);
       expect(writes).toEqual([
         {
           path: "/profile",
-          body: expect.objectContaining({ fields: { intent: "casual", identityLabel: "agender" } }),
+          body: expect.objectContaining({
+            fields: { intent: "casual", identityLabel: ["genderfluid", "agender"] },
+          }),
         },
       ]);
     });
 
     it("is taken back by pressing it again, and the gender stays (#912)", async () => {
-      const { writes, server } = fakeApi({ gender: "non_binary", label: "genderfluid" });
+      const { writes, server } = fakeApi({ gender: "non_binary", label: ["genderfluid"] });
       const view = await show();
       await choose("Genderfluid");
       expect(selected("Genderfluid")).toBe(false);
@@ -598,16 +622,16 @@ describe("GenderScreen", () => {
     });
 
     it("saves nothing when the stored word was pressed twice", async () => {
-      const { writes } = fakeApi({ gender: "non_binary", label: "genderfluid" });
+      const { writes } = fakeApi({ gender: "non_binary", label: ["genderfluid"] });
       const view = await show();
-      await choose("Agender");
+      await choose("Genderfluid");
       await choose("Genderfluid");
       await leaveAndGo(view);
       expect(writes).toEqual([]);
     });
 
     it("says beforehand that a change away from non-binary takes it, and leaves that to the API", async () => {
-      const { writes, server } = fakeApi({ gender: "non_binary", label: "genderfluid" });
+      const { writes, server } = fakeApi({ gender: "non_binary", label: ["genderfluid"] });
       const view = await show();
       await choose("Man");
       expect(screen.getByText(LABEL_GOES).props.accessibilityLiveRegion).toBe("polite");
@@ -628,7 +652,7 @@ describe("GenderScreen", () => {
 
     it("says nothing of a word the change leaves where it is", async () => {
       // The screens never offer one here, the API lets it through, and only leaving non-binary takes it.
-      fakeApi({ label: "genderfluid" });
+      fakeApi({ label: ["genderfluid"] });
       await show();
       await choose("Man");
       expect(screen.queryByText(LABEL_GOES)).toBeNull();
@@ -646,8 +670,8 @@ describe("GenderScreen", () => {
         {
           path: "/profile",
           body: expect.objectContaining({
-            fields: { intent: "casual", identityLabel: "agender" },
-            hiddenFields: ["religion", "politics", "identityLabel"],
+            fields: { intent: "casual", identityLabel: ["agender"] },
+            hiddenFields: ["religion", "politics", "education", "identityLabel"],
           }),
         },
       ]);
@@ -656,7 +680,7 @@ describe("GenderScreen", () => {
     it("shows a stored hide as the box unticked, and saves it ticked again", async () => {
       const { writes } = fakeApi({
         gender: "non_binary",
-        label: "agender",
+        label: ["agender"],
         hidden: ["identityLabel"],
       });
       const view = await show();
@@ -666,7 +690,7 @@ describe("GenderScreen", () => {
       expect(writes).toEqual([
         {
           path: "/profile",
-          body: expect.objectContaining({ hiddenFields: ["religion", "politics"] }),
+          body: expect.objectContaining({ hiddenFields: ["religion", "politics", "education"] }),
         },
       ]);
     });

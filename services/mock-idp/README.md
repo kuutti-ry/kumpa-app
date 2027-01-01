@@ -14,7 +14,7 @@ One tap logs a persona in. Nothing in the API or the app knows about them: the b
 |---|---|---|---|
 | Aino Virtanen | 29/12/1992 | Nordea, DEMOUSER2 | the newcomer of Telia's bed (#560, the maintainer, 20/12/2026): begins at the first screen, on staging too, and every reset makes her new again; no flow signs in as her |
 | Mikael Lindqvist | 01/01/1970 | Ålandsbanken, 12345678 (password 123456, code card 1234; S-Pankki returns the same person) | a second newcomer, for the walkthrough in Swedish |
-| Sofia Heino | 18/04/1993 | mock bank only | the walkthrough: registers, onboards, fills in a profile, uploads photos; the flows of Found someone and of deleting the account sign in as her (#560) |
+| Sofia Heino | 18/04/1993 | mock bank only | the walkthrough: registers, onboards, fills in a profile, uploads photos; the flows of the onboarding, of Found someone and of deleting the account sign in as her (#560) |
 | Sanna Korhonen | 17/06/1977 | Nordea, DEMOUSER4 | onboarded, with a complete profile: five photos once the release of pictures is loaded |
 | Onni Korhonen | 01/02/2000 | Nordea, DEMOUSER1 | a member to explore (#560): a whole profile in English with four photos; where the cast is written, people to go through, a fish and two likes waiting, and two conversations |
 | Noa Salmi | 03/08/1983 | Nordea, DEMOUSER3 | onboarded, with a profile; two photos and four more pictures for the check: locally all but one face wait in review, so the profile says what is missing; on staging the check approves her faces and the EXIF one and rejects the landscape, the page of text and the group picture with their reasons, so her profile is complete and nothing waits for a moderator |
@@ -22,7 +22,7 @@ One tap logs a persona in. Nothing in the API or the app knows about them: the b
 | Tapio Heikkinen | 07/07/1970 | OP, prefilled | a member to explore (#560): a whole profile with three photos; where the cast is written, a few people to go through, a fish and a like waiting, and a conversation; Sanna, Ilona and Kerttu are his cards too, and he theirs |
 | Ilona Öhman | 01/01/1970 | Aktia, prefilled | a member to explore (#560): a whole profile in Swedish with three photos; where the cast is written, people to go through, a fish and two likes waiting, and two conversations |
 | Helmi Mäkelä | 01/01/1932 | Mobiilivarmenne emulator, prefilled | a member to explore (#560), onboarded and still without photos: the release of pictures has none of her yet, so her profile says what it lacks |
-| Otto Ahonen | 01/02/2000 | mock bank only | registered and never onboarded: the app starts at the first step; the onboarding's flow signs in as him (#560) |
+| Otto Ahonen | 01/02/2000 | mock bank only | registered and never onboarded: the app starts at the first step (#560) |
 | Reijo Salonen | 09/09/1968 | mock bank only | a banned identity: the login is refused (#560) |
 | Marjatta Lund | 23/03/1969 | mock bank only | deleted her account: refused until the waiting time is over (#560) |
 | Aune Rinne | 06/06/1940 | mock bank only | onboarded without photos: the persona of the break's flow (#170), who takes a break and comes back |

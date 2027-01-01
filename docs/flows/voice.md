@@ -2,6 +2,7 @@
 
 <!-- draws
 apps/mobile/app/profile/voice.tsx
+apps/mobile/src/features/identity/after/
 apps/mobile/src/features/media/voice/
 apps/mobile/src/features/profile/VoiceScreen.tsx
 apps/mobile/src/lib/question-deck.ts
@@ -18,16 +19,16 @@ packages/schema/src/voice.ts
 packages/i18n/src/voice.ts
 -->
 
-One question answered aloud, in up to thirty seconds: how a person records it, in onboarding or from their profile, who listens to it before anybody else can, and how others hear it on the card. Nobody has to record one.
+One question answered aloud, in up to thirty seconds: how a person records it, among onboarding's extra questions or from their profile, who listens to it before anybody else can, and how others hear it on the card. Nobody has to record one.
 
 ## Part 1: recording it
 
 ```mermaid
 flowchart TB
   accTitle: The voice answer, part 1: recording it
-  accDescr: The person picks one of the questions, records up to thirty seconds and listens to it before it goes anywhere. In onboarding the recording stays on the phone until the bank login has made an account, then goes up by itself; from the profile it goes up on Save. The API keeps the sound alone, in the place of any earlier recording, and hands it to the check of part 2. Until then only its owner hears it.
+  accDescr: The person picks one of the questions, records up to thirty seconds and listens to it before it goes anywhere. Among onboarding's extra questions, which come after the bank, it goes up on Continue, and Skip leaves the page without one; from the profile it goes up on Save. One the API does not take stays on the screen to be sent again. The API keeps the sound alone, in the place of any earlier recording, and hands it to the check of part 2. Until then only its owner hears it.
   subgraph person["The person"]
-    s1(["Reaches Let them hear you in onboarding, or opens Voice answer on the profile"])
+    s1(["Reaches Let them hear you among the extra questions, or opens Voice answer on the profile"])
     s3["Picks a question, or asks for others"]
     s4["Taps to record, and taps again to stop"]
     s8["Listens to it; keeps it, or records again"]
@@ -38,11 +39,11 @@ flowchart TB
     s5{"May it use the microphone?"}
     s6["Says so, with the way to the phone's settings"]
     s7["Records on the phone, and stops by itself at thirty seconds"]
-    s10{"An account yet?"}
-    s11["Holds it on this phone until the bank login, as the photos are"]
-    s12["Sends the recording and its question to the API"]
+    s10["Sends the recording and its question to the API"]
+    s12["Says why not, and keeps the recording on the screen"]
   end
   subgraph api["The API"]
+    s11{"Did it arrive, and is it a recording it can use?"}
     s13["Keeps the sound alone, in the place of an earlier one"]
     s14(["Part 2: somebody listens first"])
   end
@@ -56,29 +57,29 @@ flowchart TB
   s7 --> s8
   s8 --> s9
   s9 --> s10
-  s10 -->|"no"| s11
-  s11 --> s12
-  s10 -->|"yes"| s12
-  s12 --> s13
+  s10 --> s11
+  s11 -->|"no"| s12
+  s12 -->|"tries again"| s9
+  s11 -->|"yes"| s13
   s13 --> s14
 ```
 
 ### Steps
 
-1. In onboarding the page comes after the questions answered in writing ([Onboarding](onboarding.md), step 33), for whoever took the offer to tell more, with "Ask me later" at the top. On the profile it is the row "Voice answer" under "Questions", which says the question answered, or "Not recorded"; its page says whether the recording is in review, on the card or not accepted.
-2. "Let them hear you": "Pick a question and record up to 30 seconds." Seven questions, each a row with a circle, since one is answered; "Show other questions" brings seven others in their place, in an order this phone draws once and keeps. The first seven are the designers'. A question answered in writing is not among them. Under them the recorder: a round button, the time and what to do next.
+1. In onboarding the page is one of the extra questions a new account is asked after the bank ([Onboarding](onboarding.md), step 80), with "Skip" at the top, which goes on with nothing recorded. On the profile it is the row "Voice answer" under "Questions", which says the question answered, or "Not recorded"; its page says whether the recording is in review, on the card or not accepted.
+2. "Let them hear you": "Pick a question and answer it out loud, up to 30 seconds." Seven questions, each a row with a circle, since one is answered; "Show other questions" brings seven others in their place, in an order this phone draws once and keeps. The first seven are the designers'. A question answered in writing is not among them. Under them the recorder: a round button, the time and what to do next.
 3. The person picks one, and the page moves so that the recorder is in view. Until then the recorder says "Pick a question first" and does nothing. Picking another later keeps a recording already made.
 4. The person taps the button, and taps it again to stop.
 5. The first time, the phone asks for the microphone; the app never asks before this press. No: 6. Yes: 7.
 6. "Kumpa can’t use the microphone. Allow it in the phone’s settings and try again.", with a button that opens the settings. A microphone another app holds says so too, and the press can be made again.
 7. The time runs, and a tap stops it. It also stops at thirty seconds, when the app leaves the screen, and when a call takes the microphone; what was said until then is the recording. One shorter than a second is not kept: "That was too short. Try again."
 8. The same place now plays the recording, and "Record again" throws it away for another.
-9. "Continue" goes on; "Save" on the profile sends it. Leaving the profile's page with one that is not saved is asked about first.
-10. No account yet, in onboarding before the bank: 11. An account: 12.
-11. The recording lies in a folder of the app's own, in no backup, for the same thirty days as the photos, and goes with them (Onboarding, step 39). Once the bank login has made an account and the terms are on it, it goes up behind whatever the person is reading. One that does not get through is tried again by itself while the app runs (Onboarding, step 65), and until it is up the profile says "Not recorded".
-12. The recording and its question go to the API together. A refusal says why, and the recording stays on the screen to be sent again.
+9. "Continue" in onboarding, or "Save" on the profile, sends it. "Skip", or "Back", on the page in onboarding drops it. Leaving the profile's page with one that is not saved is asked about first.
+10. The recording and its question go to the API together, and the screen waits for the answer, in onboarding too: the recording is on this page alone, and one that failed behind the next question would be lost.
+11. Can the API use it: a sound it can read, neither too short nor too long? No, or no answer came: 12. Yes: 13. A recording that an older app took before the bank, and held on the phone as it held the photos, is sent here by itself after the sign-in, and again until it is up, with nothing said of it (Onboarding, step 60); until then the profile says "Not recorded".
+12. The screen says why, and the recording stays on it: sent again with the same button (9), or in onboarding left with "Continue without this".
 13. The API copies the sound into a file of its own and lets the sent one go, so nothing a phone wrote beside the sound is kept. A new recording takes the place of the old one at once, which nobody hears any more, and whatever a like or a report named of the old one is gone.
-14. The app says "Saved. Others can hear it once it’s approved." On to part 2.
+14. The profile says "Saved. Others can hear it once it’s approved."; onboarding shows the next question. On to part 2.
 
 ## Part 2: somebody listens first
 
@@ -169,14 +170,15 @@ flowchart TB
 
 ## Where it lives
 
-- Screens: the walk's page in [Walk.tsx](../../apps/mobile/src/features/identity/walk/Walk.tsx), the profile's [profile/voice.tsx](../../apps/mobile/app/profile/voice.tsx) ([VoiceScreen.tsx](../../apps/mobile/src/features/profile/VoiceScreen.tsx)), the recorder and the player in [media/voice](../../apps/mobile/src/features/media/voice/VoiceRecorder.tsx), the card in [ProfileCardView.tsx](../../apps/mobile/src/features/profile/ProfileCardView.tsx)
+- Screens: the page among the extra questions in [After.tsx](../../apps/mobile/src/features/identity/after/After.tsx), the profile's [profile/voice.tsx](../../apps/mobile/app/profile/voice.tsx) ([VoiceScreen.tsx](../../apps/mobile/src/features/profile/VoiceScreen.tsx)), the recorder and the player in [media/voice](../../apps/mobile/src/features/media/voice/VoiceRecorder.tsx), the card in [ProfileCardView.tsx](../../apps/mobile/src/features/profile/ProfileCardView.tsx)
 - Panel: [VoiceQueue.tsx](../../apps/admin/src/features/media/VoiceQueue.tsx)
 - API: `GET`, `PUT` and `DELETE /voice` and `GET /voice/{id}/url` in [voice-routes.ts](../../apps/api/src/media/voice-routes.ts); the panel's `/admin/voices` routes in [voice-admin-routes.ts](../../apps/api/src/media/voice-admin-routes.ts); the file in [voice-file.ts](../../apps/api/src/media/voice-file.ts), the check in [voice-check.ts](../../apps/api/src/media/voice-check.ts)
 - Spec: [voice.feature](../../features/media/voice.feature)
-- ADRs: [ADR-086](../adr/086-the-voice-answer.md), [ADR-077](../adr/077-the-anchored-like.md) (a like names a part), [ADR-010](../adr/010-onboarding-and-consents.md) §23 (what is held before the bank)
+- ADRs: [ADR-086](../adr/086-the-voice-answer.md), [ADR-077](../adr/077-the-anchored-like.md) (a like names a part), [ADR-010](../adr/010-onboarding-and-consents.md) §28 (the extra questions after the bank)
 - Rules: the register's [Voice answer](../decisions.md#voice-answer) rows
 
 ## History
 
 - 2026-12-29 (the designers' "Let them hear you"): the voice answer: recorded in onboarding or from the profile, checked by a machine and, where it is unsure, by a moderator, and heard on the card on a press.
 - 2026-12-29 (#922): a recording that does not go up after the bank is tried again by itself, and no longer lost after the second try.
+- 2027-01-01 (#958): in onboarding the voice answer is recorded after the bank, as one of the extra questions, and goes up on Continue; nothing is recorded before there is an account.

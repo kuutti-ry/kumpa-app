@@ -183,14 +183,17 @@ export const ConsentsResponse = z
 export type ConsentsResponse = z.infer<typeof ConsentsResponse>;
 
 /**
- * The steps of onboarding in the order the app asks them (#146, #681, #863,
- * ADR-010 §23), all of them before the bank: about oneself, the name, the
+ * What an account cannot be without, in the order the app asks it (#146, #681,
+ * #863, ADR-010 §23), all of it before the bank: about oneself, the name, the
  * gender, the height, the home, the education and the languages; about whom
- * one seeks (with the special-category consent), the ages and the intent; the
- * photos and the prompts; then the terms and the privacy notice. After the
- * bank the app saves what it held and asks what is still missing, the terms
- * first. The height, the education, the languages and the prompts are steps
- * since 28/12/2026 (the maintainer); the bio is none.
+ * one seeks (with the special-category consent) and the intent; the photos
+ * and the prompts; then the terms and the privacy notice. After the bank the
+ * app saves what it held and asks what is still missing, the terms first. The
+ * age window is written with the account (#958), so only one from before that
+ * could lack it. The height, the education, the languages and the prompts are
+ * steps since 28/12/2026 (the maintainer); the bio is none. Having kids,
+ * wanting them and smoking are none either: the phone waits for them before
+ * the bank, and a card without them is shown all the same.
  */
 export const ONBOARDING_STEPS = [
   "name",

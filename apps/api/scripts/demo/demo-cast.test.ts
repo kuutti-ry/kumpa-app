@@ -169,6 +169,7 @@ describe("the cast", () => {
         person.profile?.displayName,
         person.profile?.bio,
         person.profile?.fields.occupationTitle,
+        person.profile?.fields.hobbyOther,
         ...(person.profile?.prompts ?? []).map((prompt) => prompt.answer),
       ];
       for (const text of texts) {

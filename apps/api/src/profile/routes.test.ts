@@ -12,6 +12,7 @@ import {
   PROMPT_KEYS,
   ProfileResponse,
   type ProfileUpdate,
+  STARTS_OFF_CARD,
 } from "@kuutti/schema";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
@@ -37,6 +38,7 @@ async function appWith(ctx: TestContext) {
 type App = Awaited<ReturnType<typeof appWith>>["app"];
 
 const update: ProfileUpdate = {
+  educationBox: true,
   displayName: "Aino",
   bio: null,
   fields: {
@@ -54,7 +56,7 @@ const update: ProfileUpdate = {
   ],
 };
 
-/** What the card carries of them: the education is a soft value and stays off it (ADR-019 §2). */
+/** What the card carries of them while its owner has said nothing of it: the education starts off it (#958). */
 const { education: _, ...onTheCard } = update.fields;
 
 const put = (app: App, headers: Record<string, string>, body: unknown) =>
@@ -94,7 +96,8 @@ describe("profile routes", () => {
     expect(body.profile).toBeNull();
     expect(body.completeness).toEqual({
       complete: false,
-      missing: [...CompletenessItem.options],
+      // The ages are there from the sign-in (#958).
+      missing: CompletenessItem.options.filter((item) => item !== "age_window"),
     });
   });
 
@@ -114,7 +117,7 @@ describe("profile routes", () => {
       specialCategoryConsent: null,
     });
     // Photos and onboarding are still missing.
-    expect(body.completeness.missing).toEqual(["seeks", "age_window", "photos"]);
+    expect(body.completeness.missing).toEqual(["seeks", "photos"]);
     const again = await put(app, a.headers, { ...update, displayName: "Aino V.", fields: {} });
     const answered = ProfileResponse.parse(await again.json());
     expect(answered.profile?.displayName).toBe("Aino V.");
@@ -124,7 +127,6 @@ describe("profile routes", () => {
       "education",
       "languages",
       "seeks",
-      "age_window",
       "photos",
     ]);
     const { rows } = await ctx.client.query<{ n: string }>(
@@ -146,7 +148,7 @@ describe("profile routes", () => {
       expect(nameless.status).toBe(200);
       const body = ProfileResponse.parse(await nameless.json());
       expect(body.profile).toMatchObject({ displayName: "", fields: update.fields });
-      expect(body.completeness.missing).toEqual(["display_name", "seeks", "age_window", "photos"]);
+      expect(body.completeness.missing).toEqual(["display_name", "seeks", "photos"]);
     }
     // The owner's preview reads it, with no name on the card.
     const preview = await app.request("/profile/card", { headers: a.headers });
@@ -234,7 +236,7 @@ describe("profile routes", () => {
     expect(ProfileResponse.parse(await saved.json()).profile?.fields).toEqual(fields);
     const read = await app.request("/profile", { headers: a.headers });
     expect(ProfileResponse.parse(await read.json()).profile?.fields).toEqual(fields);
-    // On the card as given; the education beside them is a soft value and stays off it.
+    // On the card as given; the education beside them starts off it (#958).
     const preview = await app.request("/profile/card", { headers: a.headers });
     expect(CardPreviewResponse.parse(await preview.json()).card?.fields).toEqual({
       ...onTheCard,
@@ -305,17 +307,13 @@ describe("profile routes", () => {
       const preview = await app.request("/profile/card", { headers: a.headers });
       return CardPreviewResponse.parse(await preview.json()).card?.fields;
     };
-    expect(await cardWith(["university"])).toEqual({ ...onTheCard, guild: fields.guild });
+    expect(await cardWith(["university"])).toEqual({ ...update.fields, guild: fields.guild });
     expect(await cardWith(["guild"])).toEqual({
-      ...onTheCard,
+      ...update.fields,
       university: fields.university,
     });
-    expect(await cardWith(["university", "guild"])).toEqual(onTheCard);
-    expect(await cardWith([])).toEqual({
-      ...onTheCard,
-      university: fields.university,
-      guild: fields.guild,
-    });
+    expect(await cardWith(["university", "guild"])).toEqual(update.fields);
+    expect(await cardWith([])).toEqual(fields);
   });
 
   test("the name of a school abroad is on the card with its school, and hidden with it (#960)", async ({
@@ -335,12 +333,8 @@ describe("profile routes", () => {
       const preview = await app.request("/profile/card", { headers: a.headers });
       return CardPreviewResponse.parse(await preview.json()).card?.fields;
     };
-    expect(await cardWith([])).toEqual({
-      ...onTheCard,
-      university: fields.university,
-      universityAbroad: "Tartu Ülikool",
-    });
-    expect(await cardWith(["university"])).toEqual(onTheCard);
+    expect(await cardWith([])).toEqual(fields);
+    expect(await cardWith(["university"])).toEqual(update.fields);
   });
 
   test.for([
@@ -376,6 +370,116 @@ describe("profile routes", () => {
       expect(JSON.stringify(logs())).not.toContain("Tartu");
     },
   );
+
+  test("a typed hobby takes the place of Something else on the card, and is hidden with the hobbies (#958)", async ({
+    ctx,
+  }) => {
+    const { app } = await appWith(ctx);
+    const a = await signedInAccount(ctx.client);
+    const cardWith = async (hobbies: ProfileUpdate["fields"], hiddenFields: string[] = []) => {
+      const fields = { ...update.fields, ...hobbies };
+      const saved = await put(app, a.headers, { ...update, fields, hiddenFields });
+      expect(saved.status).toBe(200);
+      // The profile keeps the answer as it was given; only the card leaves some of it out.
+      expect(ProfileResponse.parse(await saved.json()).profile?.fields).toEqual(fields);
+      const preview = await app.request("/profile/card", { headers: a.headers });
+      return CardPreviewResponse.parse(await preview.json()).card?.fields;
+    };
+    const typed = { hobbies: ["yoga", "other"], hobbyOther: "Keinukiikkuri" } as const;
+    expect(await cardWith({ ...typed, hobbies: [...typed.hobbies] })).toEqual({
+      ...update.fields,
+      ...typed,
+    });
+    expect(await cardWith({ hobbies: ["other"], hobbyOther: "Keinukiikkuri" })).toEqual({
+      ...update.fields,
+      hobbies: ["other"],
+      hobbyOther: "Keinukiikkuri",
+    });
+    expect(await cardWith({ ...typed, hobbies: [...typed.hobbies] }, ["hobbies"])).toEqual(
+      update.fields,
+    );
+    // Nothing typed yet: Something else says nothing, and alone it leaves no hobby at all.
+    expect(await cardWith({ hobbies: ["yoga", "other"] })).toEqual({
+      ...update.fields,
+      hobbies: ["yoga"],
+    });
+    expect(await cardWith({ hobbies: ["other"] })).toEqual(update.fields);
+    expect((await exportOf(app, a.headers)).profile?.fields).toMatchObject({ hobbies: ["other"] });
+  });
+
+  test.for([
+    ["a phone number", "Call me 040 1234567", "text_contact_details"],
+    ["a link", "See keinu.fi/aino", "text_contact_details"],
+    ["a handle", "@aino.keinu", "text_contact_details"],
+    ["the name of a messenger with a handle", "aino_k on Instagram", "text_contact_details"],
+    ["words past 40 characters", "x".repeat(41), "validation_failed"],
+    ["words of spaces", "   ", "validation_failed"],
+  ] as const)(
+    "PUT /profile refuses %s for a typed hobby and stores nothing (#958)",
+    async ([, hobbyOther, code], { ctx }) => {
+      const { app, logs } = await appWith(ctx);
+      const a = await signedInAccount(ctx.client);
+      const response = await put(app, a.headers, {
+        ...update,
+        fields: { ...update.fields, hobbies: ["other"], hobbyOther },
+      });
+      expect(response.status).toBe(400);
+      expect(await errorCode(response)).toBe(code);
+      const { rows } = await ctx.client.query("SELECT 1 FROM profile WHERE account_id = $1", [
+        a.accountId,
+      ]);
+      expect(rows).toHaveLength(0);
+      // What was typed reaches no log line.
+      if (hobbyOther.trim() !== "") expect(JSON.stringify(logs())).not.toContain(hobbyOther);
+    },
+  );
+
+  test.for([
+    ["with no hobby", {}],
+    ["with hobbies of the list alone", { hobbies: ["yoga"] }],
+  ] as const)("PUT /profile refuses a typed hobby %s (#958)", async ([, hobbies], { ctx }) => {
+    const { app } = await appWith(ctx);
+    const a = await signedInAccount(ctx.client);
+    const response = await put(app, a.headers, {
+      ...update,
+      fields: { ...update.fields, ...hobbies, hobbyOther: "Keinukiikkuri" },
+    });
+    expect(response.status).toBe(400);
+    expect(await errorCode(response)).toBe("validation_failed");
+  });
+
+  test("Prefer not to say and Something else for a gender stay on the profile, and the card says nothing of them (#958)", async ({
+    ctx,
+  }) => {
+    const { app } = await appWith(ctx);
+    const a = await signedInAccount(ctx.client);
+    await ctx.client.query("UPDATE account SET gender = 'non_binary' WHERE id = $1", [a.accountId]);
+    const cardWith = async (answers: ProfileUpdate["fields"]) => {
+      const fields = { ...update.fields, ...answers };
+      const saved = await put(app, a.headers, { ...update, fields, hiddenFields: [] });
+      expect(saved.status).toBe(200);
+      expect(ProfileResponse.parse(await saved.json()).profile?.fields).toEqual(fields);
+      const preview = await app.request("/profile/card", { headers: a.headers });
+      return CardPreviewResponse.parse(await preview.json()).card?.fields;
+    };
+    const { smoking: _smoking, ...rest } = update.fields;
+    expect(
+      await cardWith({
+        smoking: "prefer_not_to_say",
+        hasKids: "prefer_not_to_say",
+        identityLabel: ["other"],
+      }),
+    ).toEqual(rest);
+    expect(await cardWith({ identityLabel: ["agender", "other", "questioning"] })).toEqual({
+      ...update.fields,
+      identityLabel: ["agender", "questioning"],
+    });
+    // "Just non-binary" is a word of its own.
+    expect(await cardWith({ identityLabel: ["non_binary"] })).toEqual({
+      ...update.fields,
+      identityLabel: ["non_binary"],
+    });
+  });
 
   test("PUT /profile takes a height from 90 to 260 cm, both ends included (#287)", async ({
     ctx,
@@ -499,12 +603,20 @@ describe("profile routes", () => {
     });
     // The document echoes the consent row, never a copy of its own.
     expect(stored.profile?.specialCategoryConsent?.version).toBe(SPECIAL_CATEGORY_CONSENT_VERSION);
-    // Shown on the card, as an answered info field is (ADR-019 §2).
-    const preview = await app.request("/profile/card", { headers: a.headers });
-    expect(CardPreviewResponse.parse(await preview.json()).card?.fields).toMatchObject({
-      politics: ["vihr", "vas"],
-      religion: "agnostic",
+    // Off the card until its owner says otherwise, then on it as an answered info field is (#960).
+    const onCard = async () =>
+      CardPreviewResponse.parse(
+        await (await app.request("/profile/card", { headers: a.headers })).json(),
+      ).card?.fields;
+    expect(await onCard()).toEqual(onTheCard);
+    const sensitive = { politics: ["vihr", "vas"], religion: "agnostic" };
+    const shown = await put(app, a.headers, {
+      ...answered,
+      fields: { ...answered.fields, ...sensitive },
+      hiddenFields: [],
     });
+    expect(shown.status).toBe(200);
+    expect(await onCard()).toEqual({ ...update.fields, ...sensitive });
   });
 
   test("PUT /profile refuses a consent in the body: the consent is the consent routes' (ADR-019 §4)", async ({
@@ -558,7 +670,7 @@ describe("profile routes", () => {
     const { app } = await appWith(ctx);
     const a = await signedInAccount(ctx.client);
     const fields = { ...update.fields, hobbies: ["yoga"] };
-    await put(app, a.headers, { ...update, fields });
+    await put(app, a.headers, { ...update, fields, hiddenFields: [] });
     const before = await app.request("/profile/card", { headers: a.headers });
 
     const saved = await put(app, a.headers, {
@@ -579,7 +691,7 @@ describe("profile routes", () => {
     const preview = CardPreviewResponse.parse(
       await (await app.request("/profile/card", { headers: a.headers })).json(),
     );
-    const { smoking: __, ...without } = onTheCard;
+    const { smoking: __, ...without } = update.fields;
     expect(preview.card?.fields).toEqual(without);
     expect(preview.completeness).toEqual(
       CardPreviewResponse.parse(await before.json()).completeness,
@@ -588,27 +700,55 @@ describe("profile routes", () => {
     expect(JSON.stringify(preview.card)).not.toContain("hiddenFields");
   });
 
-  test("a save that names no hidden fields keeps them, and an empty list shows them again (#515)", async ({
+  test("a first save hides what starts off the card, a later one that names none keeps them, and an empty list shows them again (#515, #958)", async ({
     ctx,
   }) => {
     const { app } = await appWith(ctx);
     const a = await signedInAccount(ctx.client);
     const hiddenOf = async (response: Response) =>
       ProfileResponse.parse(await response.json()).profile?.hiddenFields;
-    // A first save without the key stores none.
-    expect(await hiddenOf(await put(app, a.headers, update))).toEqual([]);
+    // A first save without the key: nobody has chosen to show these.
+    expect(await hiddenOf(await put(app, a.headers, update))).toEqual([...STARTS_OFF_CARD]);
     await put(app, a.headers, { ...update, hiddenFields: ["languages"] });
 
     // An app from before the key must not put a hidden answer back on a card.
     expect(await hiddenOf(await put(app, a.headers, update))).toEqual(["languages"]);
 
     expect(await hiddenOf(await put(app, a.headers, { ...update, hiddenFields: [] }))).toEqual([]);
+    expect(await hiddenOf(await put(app, a.headers, update))).toEqual([]);
+
+    // A first save that names them, an empty list too, is its person's own word.
+    const b = await signedInAccount(ctx.client);
+    expect(await hiddenOf(await put(app, b.headers, { ...update, hiddenFields: [] }))).toEqual([]);
+  });
+
+  test("an app from before the education had a box keeps it off the card, whatever it names (#958)", async ({
+    ctx,
+  }) => {
+    const { app } = await appWith(ctx);
+    const a = await signedInAccount(ctx.client);
+    const { educationBox: _, ...old } = update;
+    const hiddenOf = async (body: unknown) =>
+      ProfileResponse.parse(await (await put(app, a.headers, body)).json()).profile?.hiddenFields;
+    // Its first save names all that it knew to hide, and it says "Never on your card" of this one.
+    expect(await hiddenOf({ ...old, hiddenFields: ["religion", "politics"] })).toEqual([
+      "religion",
+      "politics",
+      "education",
+    ]);
+    // Shown from a newer app, and hidden again by an older one's save.
+    expect(await hiddenOf({ ...update, hiddenFields: ["religion"] })).toEqual(["religion"]);
+    expect(await hiddenOf(old)).toEqual(["religion"]);
+    expect(await hiddenOf({ ...old, hiddenFields: [] })).toEqual(["education"]);
+    // Named by it all the same, it is there once.
+    expect(await hiddenOf({ ...old, hiddenFields: ["education"] })).toEqual(["education"]);
   });
 
   test.for([
-    ["a soft field, which no card carries", ["education"]],
+    ["a soft field, which no card carries", ["drinking"]],
     ["a setting", ["hideFromField"]],
     ["the name of a school abroad, which goes with its school", ["universityAbroad"]],
+    ["a typed hobby, which goes with the hobbies", ["hobbyOther"]],
     ["what is no field, however a card needs it", ["displayName"]],
     ["the gender", ["gender"]],
     ["the wrong type", ["smoking", 7]],
@@ -656,7 +796,7 @@ describe("profile routes", () => {
     const a = await signedInAccount(ctx.client);
     await put(app, a.headers, { ...update, hiddenFields: ["languages"] });
     await ctx.client.query(
-      "UPDATE profile SET hidden_fields = '{education,height,languages}' WHERE account_id = $1",
+      "UPDATE profile SET hidden_fields = '{drinking,height,languages}' WHERE account_id = $1",
       [a.accountId],
     );
     const read = await app.request("/profile", { headers: a.headers });
@@ -695,7 +835,9 @@ describe("profile routes", () => {
     // The name of a school abroad goes with that school alone.
     everything.university = ["abroad"];
     delete everything.guild;
-    const saved = await put(app, a.headers, { ...update, fields: everything });
+    // And a typed hobby with "Something else" among them.
+    everything.hobbies = ["other"];
+    const saved = await put(app, a.headers, { ...update, fields: everything, hiddenFields: [] });
     expect(saved.status).toBe(200);
     const preview = await app.request("/profile/card", { headers: a.headers });
     const card = CardPreviewResponse.parse(await preview.json()).card;
@@ -864,7 +1006,7 @@ describe("profile routes", () => {
     });
     expect(body.card?.photos.map((p) => p.id)).toEqual([approved]);
     expect(body.card?.place).toBeNull();
-    expect(body.completeness.missing).toEqual(["seeks", "age_window", "photos"]);
+    expect(body.completeness.missing).toEqual(["seeks", "photos"]);
     // The pending upload becomes the second approved photo: enough for
     // completeness on photos; the tip for one more is on GET /photos (#287).
     await ctx.client.query("UPDATE photo SET state = 'approved' WHERE account_id = $1", [
@@ -878,7 +1020,7 @@ describe("profile routes", () => {
       PhotoList.parse(await (await app.request("/photos", { headers: a.headers })).json());
     const two = await preview();
     expect(two.card?.photos).toHaveLength(2);
-    expect(two.completeness.missing).toEqual(["seeks", "age_window"]);
+    expect(two.completeness.missing).toEqual(["seeks"]);
     expect((await photoList()).tips).toEqual(["few_photos"]);
     // A third clears it.
     await approvedPhotos(ctx, app, a.headers, 1);
@@ -1039,7 +1181,7 @@ describe("profile routes", () => {
       ...update,
       fields,
       bio: "x".repeat(60),
-      hiddenFields: ["hobbies"],
+      hiddenFields: ["hobbies", "education"],
     });
     const { card } = await buildCard(
       {
@@ -1100,8 +1242,7 @@ describe("profile routes", () => {
       return card;
     };
     const shown = await cardWith([]);
-    const { education: __, ...seen } = fields;
-    expect(shown?.fields).toEqual(seen);
+    expect(shown?.fields).toEqual(fields);
     // In the subject's order, and "another guild" of the same school is no shared guild.
     expect(shown?.shared).toEqual({
       hobbies: [],
@@ -1110,7 +1251,7 @@ describe("profile routes", () => {
       guild: ["aalto_fyysikkokilta"],
     });
     const hidden = await cardWith(["university"]);
-    expect(hidden?.fields).toEqual({ ...onTheCard, guild: fields.guild });
+    expect(hidden?.fields).toEqual({ ...update.fields, guild: fields.guild });
     expect(hidden?.shared).toEqual({
       hobbies: [],
       languages: ["fi", "en"],
@@ -1118,7 +1259,7 @@ describe("profile routes", () => {
       guild: ["aalto_fyysikkokilta"],
     });
     const neither = await cardWith(["university", "guild"]);
-    expect(neither?.fields).toEqual(onTheCard);
+    expect(neither?.fields).toEqual(update.fields);
     expect(neither?.shared).toEqual({
       hobbies: [],
       languages: ["fi", "en"],
@@ -1235,7 +1376,7 @@ describe("the profile routes' remaining branches", () => {
       card: null,
       completeness: {
         complete: false,
-        missing: [...CompletenessItem.options],
+        missing: CompletenessItem.options.filter((item) => item !== "age_window"),
       },
     });
   });

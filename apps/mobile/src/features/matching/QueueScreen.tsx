@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { CachedPhoto, OwnPhoto, PhotoImage, photoRefusalKey } from "@/features/media";
-import { fieldLabelKey, ProfileCardView, partWords, SEEK_PATH } from "@/features/profile";
+import { filterLabelKey, ProfileCardView, partWords, SEEK_PATH } from "@/features/profile";
 import { useDecisionButtons } from "@/lib/decision-buttons";
 import { useT } from "@/lib/locale";
 import { cn } from "@/lib/utils";
@@ -320,7 +320,7 @@ export function QueueScreen({ star }: { star?: string }) {
                   >
                     {current.entry.relaxedField
                       ? t("queue.reason.relaxedField", {
-                          field: t(fieldLabelKey(current.entry.relaxedField)),
+                          field: t(filterLabelKey(current.entry.relaxedField)),
                         })
                       : t(REASON[current.entry.reason as Exclude<QueueReason, "relaxed">])}
                   </Text>
@@ -330,7 +330,7 @@ export function QueueScreen({ star }: { star?: string }) {
                 )}
                 {(current.entry.notAnswered ?? []).map((field) => (
                   <Text key={field} variant="muted">
-                    {t("queue.notAnswered", { field: t(fieldLabelKey(field)) })}
+                    {t("queue.notAnswered", { field: t(filterLabelKey(field)) })}
                   </Text>
                 ))}
                 {current.entry.relaxedField && current.entry.decision === null && (
@@ -339,7 +339,7 @@ export function QueueScreen({ star }: { star?: string }) {
                     className="self-start"
                     disabled={queue.busy}
                     accessibilityLabel={t("queue.relaxed.undo", {
-                      field: t(fieldLabelKey(current.entry.relaxedField)),
+                      field: t(filterLabelKey(current.entry.relaxedField)),
                     })}
                     onPress={() => {
                       tap();
@@ -348,7 +348,7 @@ export function QueueScreen({ star }: { star?: string }) {
                     }}
                   >
                     {t("queue.relaxed.undo", {
-                      field: t(fieldLabelKey(current.entry.relaxedField)),
+                      field: t(filterLabelKey(current.entry.relaxedField)),
                     })}
                   </Button>
                 )}

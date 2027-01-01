@@ -60,13 +60,13 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 - waitForAnimationToEnd
 
 - scrollUntilVisible:
-    element: "(Lifestyle|Elämäntavat|Livsstil)(, .*)?"
+    element: "(Exercise|Liikunta|Motion)(, .*)?"
     direction: UP
     centerElement: true
     timeout: 60000
-- tapOn: "(Lifestyle|Elämäntavat|Livsstil)(, .*)?"
+- tapOn: "(Exercise|Liikunta|Motion)(, .*)?"
 - extendedWaitUntil:
-    visible: "Smoking|Tupakointi|Rökning"
+    visible: "Pick how often you exercise\\.|Valitse, kuinka usein liikut\\.|Välj hur ofta du motionerar\\."
     timeout: 15000
 - waitForAnimationToEnd
 - assertNotVisible: "Save|Tallenna|Spara"
@@ -78,7 +78,8 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 - tapOn: "Weekly|Viikoittain|Varje vecka"
 - assertVisible: "✓ Weekly|✓ Viikoittain|✓ Varje vecka"
 
-# Back to the list: the answer is saved on the way. The arrow is pinned above
+# Back to the list, whose rows are onboarding's pages (#958): Politics stands over
+# Exercise. The answer is saved on the way. The arrow is pinned above
 # the scroll, so it is in view however far the section was scrolled.
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:
@@ -103,20 +104,20 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 # Hidden: under each answer a card can show stands a box, Show on my card,
 # ticked (#863); unticked, the section keeps the answer and says what that
 # did, saved by going back like any answer, and the card has no Exercise any
-# more.
+# more. Nothing is matched by it, so the line stops at the card (#958).
 - openLink: fi.kumpa://profile
 - extendedWaitUntil:
     visible: "(Name|Nimi|Namn)(, .*)?"
     timeout: 15000
 - waitForAnimationToEnd
 - scrollUntilVisible:
-    element: "(Lifestyle|Elämäntavat|Livsstil)(, .*)?"
+    element: "(Exercise|Liikunta|Motion)(, .*)?"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- tapOn: "(Lifestyle|Elämäntavat|Livsstil)(, .*)?"
+- tapOn: "(Exercise|Liikunta|Motion)(, .*)?"
 - extendedWaitUntil:
-    visible: "Smoking|Tupakointi|Rökning"
+    visible: "Pick how often you exercise\\.|Valitse, kuinka usein liikut\\.|Välj hur ofta du motionerar\\."
     timeout: 15000
 - waitForAnimationToEnd
 - scrollUntilVisible:
@@ -156,13 +157,13 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     timeout: 15000
 - waitForAnimationToEnd
 - scrollUntilVisible:
-    element: "(Lifestyle|Elämäntavat|Livsstil)(, .*)?"
+    element: "(Exercise|Liikunta|Motion)(, .*)?"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- tapOn: "(Lifestyle|Elämäntavat|Livsstil)(, .*)?"
+- tapOn: "(Exercise|Liikunta|Motion)(, .*)?"
 - extendedWaitUntil:
-    visible: "Smoking|Tupakointi|Rökning"
+    visible: "Pick how often you exercise\\.|Valitse, kuinka usein liikut\\.|Välj hur ofta du motionerar\\."
     timeout: 15000
 - waitForAnimationToEnd
 - scrollUntilVisible:
@@ -200,13 +201,13 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     timeout: 15000
 - waitForAnimationToEnd
 - scrollUntilVisible:
-    element: "(Lifestyle|Elämäntavat|Livsstil)(, .*)?"
+    element: "(Exercise|Liikunta|Motion)(, .*)?"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- tapOn: "(Lifestyle|Elämäntavat|Livsstil)(, .*)?"
+- tapOn: "(Exercise|Liikunta|Motion)(, .*)?"
 - extendedWaitUntil:
-    visible: "Smoking|Tupakointi|Rökning"
+    visible: "Pick how often you exercise\\.|Valitse, kuinka usein liikut\\.|Välj hur ofta du motionerar\\."
     timeout: 15000
 - waitForAnimationToEnd
 - scrollUntilVisible:
@@ -222,9 +223,9 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     timeout: 15000
 # Opened again, the section reads what was stored: nothing chosen.
 - waitForAnimationToEnd
-- tapOn: "(Lifestyle|Elämäntavat|Livsstil)(, .*)?"
+- tapOn: "(Exercise|Liikunta|Motion)(, .*)?"
 - extendedWaitUntil:
-    visible: "Smoking|Tupakointi|Rökning"
+    visible: "Pick how often you exercise\\.|Valitse, kuinka usein liikut\\.|Välj hur ofta du motionerar\\."
     timeout: 15000
 - scrollUntilVisible:
     element: "Weekly|Viikoittain|Varje vecka"

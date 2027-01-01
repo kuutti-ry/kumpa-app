@@ -1,3 +1,4 @@
+import { tells } from "@kuutti/schema";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
 import type * as React from "react";
@@ -67,8 +68,10 @@ const ANSWERED = {
   hasKids: "no",
   wantsKids: "want",
   smoking: "never",
+  nicotine: ["none"],
   languages: ["fi"],
   height: 170,
+  politics: ["none_of_them"],
   religion: "agnostic",
 };
 
@@ -89,7 +92,7 @@ function fakeApi(start: Partial<Server> = {}) {
   const stored = () => ({
     dealBreakers: server.dealBreakers.map((d) => ({
       ...d,
-      paused: d.field !== "distance" && server.fields[d.field] === undefined,
+      paused: d.field !== "distance" && !tells(server.fields[d.field]),
     })),
     max: server.max,
     distanceKm: server.distanceKm,
@@ -165,9 +168,11 @@ const backInFront = () =>
   });
 
 const EVERYONE = "Everyone";
+/** The switch of a question anybody may leave unanswered, and of one that can be declined (#958). */
 const UNKNOWN = "Also show people who haven’t answered this";
+const UNTOLD = "Also show people who haven’t answered or prefer not to say";
 const AGAIN = "Back to Everyone.";
-const GATED = "Answer this question before using it as a filter.";
+const GATED = "Share your own answer before using it as a filter.";
 const PAUSED = "Paused until you answer it yourself.";
 const ANSWER = "Answer it";
 const FAILED = "That didn’t work. Try again.";
@@ -181,7 +186,7 @@ const answer = (name: string) =>
   screen.getByRole(/^(checkbox|radio)$/, { name: new RegExp(`^(✓ )?${name}$`) });
 const chosen = (name: string) => answer(name).props.accessibilityState?.checked;
 const disabled = (name: string) => answer(name).props.accessibilityState?.disabled;
-const unknownSwitch = () => screen.getByLabelText(UNKNOWN);
+const unknownSwitch = () => screen.getByRole("switch");
 /** Everything to press, in order, by what a screen reader names it. */
 const controls = () =>
   screen
@@ -227,7 +232,7 @@ const opened = async (field: string, start?: Partial<Server>) => {
 };
 
 const smoking: Filter = { field: "smoking", accept: ["never"], includeUnknown: false };
-const kids: Filter = { field: "hasKids", accept: ["no"], includeUnknown: true };
+const kids: Filter = { field: "hasKids", accept: ["no"], includeUnknown: false };
 const taller: Filter = { field: "height", accept: ["taller"], includeUnknown: true };
 
 beforeEach(async () => {
@@ -263,7 +268,6 @@ describe("DealBreakerFieldScreen", () => {
       "While drinking",
       "Regularly",
       "Quitting",
-      "Vaping",
     ]);
     expect(JSON.stringify(screen.toJSON())).not.toMatch(/\b\d+ (people|more)\b/);
   });
@@ -273,7 +277,7 @@ describe("DealBreakerFieldScreen", () => {
 
     it("a list that takes several as whole-width checkboxes, one after another, with no group that says one goes", async () => {
       await opened("smoking");
-      expect(screen.getAllByRole("checkbox")).toHaveLength(7);
+      expect(screen.getAllByRole("checkbox")).toHaveLength(6);
       expect(screen.queryByRole("radio")).toBeNull();
       expect(radioGroups()).toEqual([]);
       expect(parent("Never")?.props.className).not.toMatch(/\bflex-row\b/);
@@ -284,6 +288,7 @@ describe("DealBreakerFieldScreen", () => {
     it.each([
       ["height", "Taller than me"],
       ["distance", "Close"],
+      ["nicotine", "Doesn't vape"],
     ])(
       "%s, which takes one, as radios in a group named by the line above them",
       async (field, word) => {
@@ -335,16 +340,8 @@ describe("DealBreakerFieldScreen", () => {
       "While drinking",
       "Regularly",
       "Quitting",
-      "Vaping",
     ]);
-    for (const name of [
-      "Never",
-      "Sometimes",
-      "While drinking",
-      "Regularly",
-      "Quitting",
-      "Vaping",
-    ]) {
+    for (const name of ["Never", "Sometimes", "While drinking", "Regularly", "Quitting"]) {
       expect(chosen(name)).toBe(false);
     }
     expect(screen.getByText("Fine with me")).toBeTruthy();
@@ -356,34 +353,73 @@ describe("DealBreakerFieldScreen", () => {
   });
 
   it("takes answers, which takes Everyone off, and the switch comes on by default (ADR-042 §8)", async () => {
-    await opened("hasKids");
-    await press(answer("No kids"));
-    await press(answer("Kids living elsewhere"));
+    await opened("wantsKids");
+    await press(answer("Wants kids"));
+    await press(answer("Hasn't decided yet"));
     expect(chosen(EVERYONE)).toBe(false);
-    expect(chosen("No kids")).toBe(true);
-    expect(chosen("Kids living elsewhere")).toBe(true);
-    expect(chosen("Kids at home")).toBe(false);
+    expect(chosen("Wants kids")).toBe(true);
+    expect(chosen("Hasn't decided yet")).toBe(true);
+    expect(chosen("Doesn't want kids")).toBe(false);
     expect(unknownSwitch().props.accessibilityState?.checked).toBe(true);
     expect(unknownSwitch().props.accessibilityState?.disabled).toBe(false);
     checkA11y();
   });
 
-  // Whichever answers it accepts: no answer may mean smoking (#861).
-  it.each([["Never"], ["Regularly"]])(
-    "starts a new deal-breaker on smoking with the switch off, accepting %s, and the switch can be put on",
-    async (accepted) => {
-      const { puts } = await opened("smoking");
+  // Whichever answers it accepts: silence may mean smoking (#861), or kids (#958).
+  it.each([
+    ["smoking", "Never", "never"],
+    ["smoking", "Regularly", "regularly"],
+    ["hasKids", "No kids", "no"],
+    ["hasKids", "Kids at home", "yes_with_me"],
+  ])(
+    "starts a new deal-breaker on %s with the switch off, accepting %s, and the switch can be put on",
+    async (field, accepted, option) => {
+      const { puts } = await opened(field);
       await press(answer(accepted));
       expect(unknownSwitch().props.accessibilityState?.checked).toBe(false);
       expect(unknownSwitch().props.accessibilityState?.disabled).toBe(false);
       await press(unknownSwitch());
       expect(unknownSwitch().props.accessibilityState?.checked).toBe(true);
       await leave();
-      expect(puts).toEqual([
-        [{ field: "smoking", accept: [accepted.toLowerCase()], includeUnknown: true }],
-      ]);
+      expect(puts).toEqual([[{ field, accept: [option], includeUnknown: true }]]);
     },
   );
+
+  describe("the switch's words (#958)", () => {
+    it.each([
+      ["smoking", "Never", UNTOLD],
+      ["hasKids", "No kids", UNTOLD],
+      ["wantsKids", "Wants kids", UNKNOWN],
+      ["nicotine", "Doesn't vape", UNKNOWN],
+      ["politics", "None of them", UNKNOWN],
+      ["height", "Taller than me", UNKNOWN],
+    ])(
+      "say on %s whom it lets through, those who would rather not say where they can: %s",
+      async (field, accepted, words) => {
+        await opened(field);
+        await press(answer(accepted));
+        expect(screen.getByText(words)).toBeTruthy();
+        expect(unknownSwitch().props.accessibilityLabel).toBe(words);
+      },
+    );
+
+    it.each([
+      ["fi-FI", "Ei koskaan"],
+      ["sv-FI", "Aldrig"],
+    ])("are words in %s too", async (tag, never) => {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+      try {
+        await opened("smoking");
+        await press(answer(never));
+        const words = String(unknownSwitch().props.accessibilityLabel);
+        expect(screen.getByText(words)).toBeTruthy();
+        expect(words).not.toMatch(/^profile\./);
+        expect(words).not.toBe(UNTOLD);
+      } finally {
+        (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+      }
+    });
+  });
 
   it("keeps the switch of a deal-breaker on smoking set before, when its answers change", async () => {
     const { puts } = await opened("smoking", {
@@ -525,7 +561,7 @@ describe("DealBreakerFieldScreen", () => {
       });
       await press(answer("No kids"));
       await leave();
-      expect(puts).toEqual([[smoking, { field: "hasKids", accept: ["no"], includeUnknown: true }]]);
+      expect(puts).toEqual([[smoking, kids]]);
     });
 
     it("shows the switch as stored and sends a change of it", async () => {
@@ -612,7 +648,7 @@ describe("DealBreakerFieldScreen", () => {
       await press(answer("No kids"));
       expect(screen.queryByText("You’ve reached your limit of 2.")).toBeNull();
       await leave();
-      expect(puts).toEqual([[smoking, { field: "hasKids", accept: ["no"], includeUnknown: true }]]);
+      expect(puts).toEqual([[smoking, kids]]);
     });
 
     it("lets one held past a lowered number change, and come back after Everyone", async () => {
@@ -623,9 +659,9 @@ describe("DealBreakerFieldScreen", () => {
       await press(answer("Never"));
       expect(screen.queryByText("You’ve reached your limit of 1.")).toBeNull();
       expect(chosen("Never")).toBe(true);
-      await press(answer("Vaping"));
+      await press(answer("Regularly"));
       await leave();
-      expect(puts).toEqual([[kids, taller, { ...smoking, accept: ["never", "vaping"] }]]);
+      expect(puts).toEqual([[kids, taller, { ...smoking, accept: ["never", "regularly"] }]]);
     });
 
     it("lets one held past a lowered number go", async () => {
@@ -893,6 +929,60 @@ describe("DealBreakerFieldScreen", () => {
     });
   });
 
+  describe("the parties (#958)", () => {
+    it("take several side by side, None of them among them, each party beside its logo", async () => {
+      const { puts } = await opened("politics");
+      expectPinnedHeader("Parties", "Back");
+      expect(answer(EVERYONE).props.accessibilityRole).toBe("checkbox");
+      // Ten parties; None of them has no logo.
+      const logos = screen.container.queryAll((node) => node.props.contentFit === "contain");
+      expect(logos).toHaveLength(10);
+      expect(controls()).toHaveLength(2 + 10 + 1);
+      await press(answer("Greens"));
+      await press(answer("None of them"));
+      expect(unknownSwitch().props.accessibilityState?.checked).toBe(true);
+      checkA11y();
+      await leave();
+      expect(puts).toEqual([
+        [{ field: "politics", accept: ["vihr", "none_of_them"], includeUnknown: true }],
+      ]);
+    });
+
+    it("ask for one's own first, None of them being an answer", async () => {
+      await opened("politics", { fields: {} });
+      expect(screen.getByText(GATED)).toBeTruthy();
+      await press(button(ANSWER));
+      expect(router.push).toHaveBeenCalledWith({
+        pathname: "/profile/later/[field]",
+        params: { field: "politics", once: "1" },
+      });
+    });
+  });
+
+  describe("vaping (#958)", () => {
+    it("has one relation after Everyone, as height has, and sends it", async () => {
+      const { puts } = await opened("nicotine");
+      expectPinnedHeader("Vaping", "Back");
+      expect(controls()).toEqual(["Back", `✓ ${EVERYONE}`, "Doesn't vape"]);
+      await press(answer("Doesn't vape"));
+      expect(chosen(EVERYONE)).toBe(false);
+      expect(unknownSwitch().props.accessibilityState?.checked).toBe(true);
+      checkA11y();
+      await leave();
+      expect(puts).toEqual([[{ field: "nicotine", accept: ["not_vaping"], includeUnknown: true }]]);
+    });
+
+    it("returns to Everyone when its relation is pressed again", async () => {
+      const { puts } = await opened("nicotine", {
+        dealBreakers: [{ field: "nicotine", accept: ["not_vaping"], includeUnknown: true }],
+      });
+      await press(answer("Doesn't vape"));
+      expect(chosen(EVERYONE)).toBe(true);
+      await leave();
+      expect(puts).toEqual([[]]);
+    });
+  });
+
   describe("the languages", () => {
     it("brings ten more at a press until its list ends, Everyone staying first, with nothing to type into (the maintainer, 28/12/2026)", async () => {
       await opened("languages");
@@ -974,6 +1064,15 @@ describe("DealBreakerFieldScreen", () => {
       expect(puts).toEqual([]);
     });
   });
+
+  it.each([["smoking"], ["hasKids"]])(
+    "takes no refusal to say for one's own answer on %s (#958)",
+    async (field) => {
+      await opened(field, { fields: { [field]: "prefer_not_to_say" } });
+      expect(screen.getByText(GATED)).toBeTruthy();
+      expect(controls()).toEqual(["Back", ANSWER]);
+    },
+  );
 
   describe("a deal-breaker paused", () => {
     const paused = (extra?: Partial<Server>) =>
@@ -1277,7 +1376,7 @@ describe("DealBreakerFieldScreen", () => {
     });
 
     it.each([
-      ["a field no filter is offered on", "politics"],
+      ["a field no filter is offered on", "zodiac"],
       ["a word no field has", "nonsense"],
       ["the wrong case", "Smoking"],
       ["nothing at all", ""],
@@ -1295,9 +1394,9 @@ describe("DealBreakerFieldScreen", () => {
 
   describe("the words", () => {
     it.each([
-      ["smoking", ["Never", "Sometimes", "While drinking", "Regularly", "Quitting", "Vaping"]],
+      ["smoking", ["Never", "Sometimes", "While drinking", "Regularly", "Quitting"]],
       ["hasKids", ["No kids", "Kids at home", "Kids living elsewhere"]],
-      ["wantsKids", ["Wants kids", "Doesn't want kids", "Not sure"]],
+      ["wantsKids", ["Wants kids", "Doesn't want kids", "Hasn't decided yet"]],
       ["monogamy", ["Monogamous", "Open relationship", "Polyamorous", "Still figuring it out"]],
       [
         "religion",

@@ -12,8 +12,8 @@ export type FakeRequest = {
 
 export class FakeXhr {
   static sent: FakeRequest[] = [];
-  /** What the next request(s) answer, in order; the last one repeats. */
-  static answers: Array<{ status: number; body: string; progress?: number[] }> = [];
+  /** What the next request(s) answer, in order, `after` so many milliseconds; the last one repeats. */
+  static answers: Array<{ status: number; body: string; progress?: number[]; after?: number }> = [];
 
   upload: {
     onprogress:
@@ -48,7 +48,7 @@ export class FakeXhr {
       this.status = answer.status;
       this.responseText = answer.body;
       this.onload?.();
-    }, 0);
+    }, answer.after ?? 0);
   }
 
   static install(): void {

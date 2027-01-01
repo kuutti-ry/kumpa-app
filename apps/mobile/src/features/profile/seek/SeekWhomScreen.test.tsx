@@ -175,10 +175,11 @@ describe("SeekWhomScreen", () => {
     expect(router.back).toHaveBeenCalledTimes(1);
   });
 
-  it("has no line over the rows: the question and Anyone say it, and the list says the rest (#581)", async () => {
+  it("has the question's caption over the rows, and no other line: Anyone says the rest (#581, #958)", async () => {
     await opened();
     expect(screen.queryAllByText(/./).map((node) => node.props.children)).toEqual([
       "Who are you looking for?",
+      "Choose who you want to meet. You can pick more than one.",
       "Women",
       "Men",
       "Non-binary people",

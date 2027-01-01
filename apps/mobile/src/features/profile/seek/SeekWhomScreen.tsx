@@ -6,6 +6,7 @@ import { LoadFailedScreen, LoadingScreen } from "@/components/LoadFailed";
 import { Notice } from "@/components/Notice";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useT } from "@/lib/locale";
+import { Caption } from "../Caption";
 import { ConfirmLeaveDialog } from "../ConfirmLeave";
 import { useRefusedDraft, useSaveOnLeave } from "../useSaveOnLeave";
 import { SeeksChips } from "./SeeksChips";
@@ -61,6 +62,7 @@ export function SeekWhomScreen({ askConsent }: { askConsent: (inForce: string) =
     <SafeAreaView className="flex-1 bg-background">
       <ScreenHeader title={t("onboarding.seeks.title")} backLabel={t("profile.seek.back")} />
       <ScrollView contentContainerClassName="flex-grow gap-6 p-[20px]" alwaysBounceVertical={false}>
+        <Caption asked="seeks" />
         <SeeksChips
           chosen={chosen}
           onChange={(next) => {

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Kuutti API",
-    "version": "0.175.0",
+    "version": "0.176.0",
     "description": "Free, non-commercial dating app for Finland. Every account is verified through a Finnish bank. Source: AGPL-3.0 with App Store exception."
   },
   "components": {
@@ -124,7 +124,7 @@
             "items": {
               "$ref": "#/components/schemas/StoredDealBreaker"
             },
-            "maxItems": 8
+            "maxItems": 10
           },
           "consents": {
             "type": "array",
@@ -504,8 +504,10 @@
           "hasKids",
           "wantsKids",
           "smoking",
+          "nicotine",
           "languages",
           "height",
+          "politics",
           "religion",
           "distance"
         ]
@@ -630,7 +632,7 @@
             "items": {
               "$ref": "#/components/schemas/HiddenField"
             },
-            "maxItems": 20,
+            "maxItems": 21,
             "default": []
           },
           "specialCategoryConsent": {
@@ -678,16 +680,23 @@
             ]
           },
           "identityLabel": {
-            "type": "string",
-            "enum": [
-              "agender",
-              "genderfluid",
-              "genderqueer",
-              "bigender",
-              "two_spirit",
-              "questioning",
-              "non_binary"
-            ]
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "agender",
+                "genderfluid",
+                "genderqueer",
+                "bigender",
+                "transfeminine",
+                "transmasculine",
+                "questioning",
+                "other",
+                "non_binary"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 9
           },
           "monogamy": {
             "type": "string",
@@ -703,7 +712,8 @@
             "enum": [
               "no",
               "yes_with_me",
-              "yes_not_with_me"
+              "yes_not_with_me",
+              "prefer_not_to_say"
             ]
           },
           "wantsKids": {
@@ -722,7 +732,7 @@
               "while_drinking",
               "regularly",
               "quitting",
-              "vaping"
+              "prefer_not_to_say"
             ]
           },
           "nicotine": {
@@ -730,13 +740,14 @@
             "items": {
               "type": "string",
               "enum": [
+                "vaping",
                 "snus",
                 "pouches",
                 "none"
               ]
             },
             "minItems": 1,
-            "maxItems": 3
+            "maxItems": 4
           },
           "languages": {
             "type": "array",
@@ -885,6 +896,11 @@
             "minItems": 1,
             "maxItems": 59
           },
+          "hobbyOther": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
           "height": {
             "type": "integer",
             "minimum": 90,
@@ -1004,11 +1020,86 @@
                 "hanken",
                 "arcada",
                 "humak",
-                "uniarts"
+                "uniarts",
+                "voc_stadin_ao",
+                "voc_tredu",
+                "voc_omnia",
+                "voc_keuda",
+                "voc_osao",
+                "voc_gradia",
+                "voc_savon_ao",
+                "voc_salpaus",
+                "voc_sedu",
+                "voc_riveria",
+                "voc_taitotalo",
+                "voc_turun_ai",
+                "voc_winnova",
+                "voc_hyria",
+                "voc_sasky",
+                "voc_varia",
+                "voc_takk",
+                "voc_careeria",
+                "voc_redu",
+                "voc_sampo",
+                "voc_keski_pohjanmaan_ao",
+                "voc_luksia",
+                "voc_vamia",
+                "voc_jedu",
+                "voc_kainuun_ao",
+                "voc_lappia",
+                "voc_etela_savon_ao",
+                "voc_salon_seudun_ao",
+                "voc_sataedu",
+                "voc_etela_kymenlaakson_ao",
+                "voc_suomen_diakoniaopisto",
+                "voc_tavastia",
+                "voc_raseko",
+                "voc_eduko",
+                "voc_business_college_helsinki",
+                "voc_tyotehoseura",
+                "voc_novida",
+                "voc_step",
+                "voc_axxell",
+                "voc_samiedu",
+                "voc_yla_savon_ao",
+                "voc_yrkesakademin",
+                "voc_pohjoisen_keski_suomen_ao",
+                "voc_forssan_ai",
+                "voc_perho",
+                "voc_turun_akk",
+                "voc_suomen_yrittajaopisto",
+                "voc_brahe",
+                "voc_optima",
+                "voc_prakticum",
+                "voc_livia",
+                "voc_valkeakosken_ao",
+                "voc_mercuria",
+                "voc_hameen_ai",
+                "voc_vuoksi",
+                "voc_jarviseudun_ai",
+                "voc_ahlmanedu",
+                "voc_sykli",
+                "voc_kolmen_kampuksen_urheiluopisto",
+                "voc_tao",
+                "voc_psk",
+                "voc_ypajan_hevosopisto",
+                "voc_helsingin_maalariammattikoulu",
+                "voc_harju",
+                "voc_oulun_palvelualan_opisto",
+                "voc_raahen_porvari_ja_kauppakoulu",
+                "voc_ingmanedu",
+                "voc_jollas",
+                "voc_sakk",
+                "voc_kelloseppakoulu",
+                "voc_ksak",
+                "voc_kuopion_palvelualan_opisto",
+                "voc_jyvaskylan_palvelualan_opisto",
+                "voc_traffica",
+                "voc_other"
               ]
             },
             "minItems": 1,
-            "maxItems": 36
+            "maxItems": 111
           },
           "universityAbroad": {
             "type": "string",
@@ -1414,6 +1505,7 @@
           "smoking",
           "nicotine",
           "languages",
+          "education",
           "hobbies",
           "height",
           "exercise",
@@ -2723,7 +2815,7 @@
             "items": {
               "$ref": "#/components/schemas/ExportedRelaxation"
             },
-            "maxItems": 8
+            "maxItems": 10
           },
           "entries": {
             "type": "array",
@@ -4863,7 +4955,13 @@
             "items": {
               "$ref": "#/components/schemas/HiddenField"
             },
-            "maxItems": 20
+            "maxItems": 21
+          },
+          "educationBox": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
           }
         },
         "required": [
@@ -4984,7 +5082,7 @@
                   "type": "string",
                   "maxLength": 40
                 },
-                "maxItems": 36
+                "maxItems": 111
               },
               "guild": {
                 "type": "array",
@@ -8488,7 +8586,7 @@
             "items": {
               "$ref": "#/components/schemas/DealBreakerField"
             },
-            "maxItems": 8
+            "maxItems": 10
           },
           "likedYour": {
             "$ref": "#/components/schemas/LikedPart"
@@ -8690,14 +8788,14 @@
             "items": {
               "$ref": "#/components/schemas/RelaxationOffer"
             },
-            "maxItems": 16
+            "maxItems": 20
           },
           "relaxed": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Relaxation"
             },
-            "maxItems": 8
+            "maxItems": 10
           }
         },
         "required": [
@@ -8846,12 +8944,12 @@
             "items": {
               "$ref": "#/components/schemas/StoredDealBreaker"
             },
-            "maxItems": 8
+            "maxItems": 10
           },
           "max": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 8
+            "maximum": 10
           },
           "distanceKm": {
             "$ref": "#/components/schemas/DistanceEdges"
@@ -8889,7 +8987,7 @@
             "items": {
               "$ref": "#/components/schemas/DealBreaker"
             },
-            "maxItems": 8
+            "maxItems": 10
           }
         },
         "required": [
@@ -11879,7 +11977,7 @@
     "/consents/{kind}": {
       "delete": {
         "summary": "Withdraw the special-category consent",
-        "description": "The one consent a person withdraws; terms and privacy end with the account. Withdrawing special_category takes whom the person seeks, the politics and religion of the profile and a deal-breaker on religion with it, and onboarding asks the seek question again. The rows stay as the record of what was agreed and when.",
+        "description": "The one consent a person withdraws; terms and privacy end with the account. Withdrawing special_category takes whom the person seeks, the politics and religion of the profile and the deal-breakers on the two with it, and onboarding asks the seek question again. The rows stay as the record of what was agreed and when.",
         "security": [
           {
             "session": []
@@ -16931,7 +17029,7 @@
     "/preferences/deal-breakers": {
       "get": {
         "summary": "The caller's deal-breakers",
-        "description": "Each with whether it is paused: a deal-breaker waits while the person's own answer on its field is missing (#149, the disclose-to-filter rule). One on distance has no field and is never paused. `max` is how many a person may have. `distanceKm` is where each band of the distance ends now, in kilometres, for what the filter's own buttons say; it tells of no person.",
+        "description": "Each with whether it is paused: a deal-breaker waits while the person's own answer on its field is missing, or is prefer_not_to_say, which counts as none (#149, #958, the disclose-to-filter rule). One on distance has no field and is never paused. `max` is how many a person may have. `distanceKm` is where each band of the distance ends now, in kilometres, for what the filter's own buttons say; it tells of no person.",
         "security": [
           {
             "session": []
@@ -16962,7 +17060,7 @@
       },
       "put": {
         "summary": "Set the caller's deal-breakers",
-        "description": "The whole set, at most `max`, each on a distinct whitelisted field the person has answered themselves, accepting options the field has. A person already past a lowered `max` may still remove or change what they hold; only a new field past it is refused. One on distance has no field: it accepts the bands up to nearby, close or around, and lets through those who did not answer whatever the request says, since nobody can leave it unanswered. One on religion is set or changed only with the sensitive-answers consent of the current wording, and goes when that consent is withdrawn; sent back as it stands it is kept. Hard rows: #87 applies them in the pool, both ways.",
+        "description": "The whole set, at most `max`, each on a distinct whitelisted field the person has answered themselves, accepting options the field has, never prefer_not_to_say or a list's other. One on nicotine accepts not_vaping alone, which passes whoever does not vape, whatever else they use. A person already past a lowered `max` may still remove or change what they hold; only a new field past it is refused. One on distance has no field: it accepts the bands up to nearby, close or around, and lets through those who did not answer whatever the request says, since nobody can leave it unanswered. One on religion or on politics is set or changed only with the sensitive-answers consent of the current wording, and goes when that consent is withdrawn; sent back as it stands it is kept. Hard rows: #87 applies them in the pool, both ways.",
         "security": [
           {
             "session": []
@@ -17010,7 +17108,7 @@
             }
           },
           "403": {
-            "description": "consent_required: a new or changed deal-breaker on religion without the sensitive-answers consent of the current wording; nothing was saved.",
+            "description": "consent_required: a new or changed deal-breaker on religion or politics without the sensitive-answers consent of the current wording; nothing was saved.",
             "content": {
               "application/json": {
                 "schema": {

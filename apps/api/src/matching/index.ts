@@ -29,6 +29,7 @@ export {
   preferencesFrom,
   readPreferences,
   savePreferences,
+  startWithEveryAge,
 } from "./preferences.ts";
 // The queue and the day's log of it (#96, #502, ADR-034, ADR-062): the routes,
 // the one writer, and the halves erasure, the export and the night call.

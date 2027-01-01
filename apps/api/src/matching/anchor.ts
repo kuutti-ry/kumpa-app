@@ -13,7 +13,9 @@ import {
   type PhotoId,
   type ProfileCard,
   type PromptKey,
+  type School,
   type SharedField,
+  schoolName,
   type VoiceId,
 } from "@kuutti/schema";
 
@@ -159,11 +161,12 @@ export function exportedAnchor(t: TFunction, anchor: LikeAnchor): ExportedAnchor
     case "bio":
       return { kind: "bio", prompt: null, shared: null, inWords: t("account.export.anchor.bio") };
     case "shared": {
-      // A guild is named by its own name, the same in every language (#677).
+      // A guild and a vocational school go by their own names, the same in every language (#677, #958).
       const option =
         anchor.field === "guild"
           ? (guildName(anchor.option as GuildOption) ?? t("profile.guild.other"))
-          : t(`profile.option.${anchor.field}.${anchor.option}` as PlainMessageKey);
+          : ((anchor.field === "university" ? schoolName(anchor.option as School) : null) ??
+            t(`profile.option.${anchor.field}.${anchor.option}` as PlainMessageKey));
       return {
         kind: "shared",
         prompt: null,
