@@ -1,53 +1,89 @@
-# The Later list (#575, ADR-064, #681): queue.yaml left Iida's last card for
-# later, which put that person on her list. Home now has the way to it; the list
-# opens the card as it stands, and the flower from there takes the person off
-# (a like, a flower or a pass does). The list then says nobody is there, and
-# home goes back to how it was. Which of Katja, Minna and Riikka it holds is the
-# day's order, so the flow finds the row by place, never by name. The flower
-# is final, so the flow runs once after each `pnpm demo:reset`, after queue.yaml.
-# Taking somebody off by the row's own button, the cap and whoever the list
-# leaves out are the API's and jest's tests.
+# Your choices (#575, ADR-064, #681; the maintainer, 01/01/2027): the people Iida
+# left for later and the people she liked, each part under the name its button has
+# on a card. queue.yaml left her last card for later and liked another: Henna, who
+# liked her back, is a match and in the conversations, and the one she blocked is
+# nowhere. Home has the way to the screen; a row of Later opens the card as it
+# stands, and a star from there moves the person to Liked (a like does too, and a
+# pass takes them off), where the row says so. A liked card opens to read, with
+# nothing to decide. Which of Katja, Minna and Riikka stands where is the day's
+# order, so the flow finds a row by its part, never by name. The star is final, so
+# the flow runs once after each `pnpm demo:reset`, after queue.yaml. Taking
+# somebody off by the row's own button, the cap, whom either part leaves out and a
+# screen with nobody are the API's and jest's tests.
 appId: fi.kumpa
-name: Later puts the person on a Later list only they see, the list opens the card, and a flower from there takes them off
+name: Your choices shows who was left for later and who was liked, and a star sent from Later moves the person to Liked
 ---
 - runFlow:
     file: ../common/sign-in.yaml
     env:
       PERSONA: Iida Mattila
-# Home has the way to the list, by its word and no count.
+# Home has the way there, by its words and no count.
 - scrollUntilVisible:
-    element: "Later list|Myöhemmin-lista|Senare-listan"
+    element: "Your choices|Valintasi|Dina val"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- tapOn: "Later list|Myöhemmin-lista|Senare-listan"
-# The rows stand under the title alone: the first Later said who sees it (#581).
-# A row opens the card as it stands, with what was decided above it.
+- tapOn: "Your choices|Valintasi|Dina val"
+# One person in each part, Later first. The first Later said who sees them (#581).
 - extendedWaitUntil:
-    visible: "(Katja|Minna|Riikka), \\d+"
+    visible:
+      text: "(Katja|Minna|Riikka), \\d+"
+      below: "Liked|Tykätyt|Gillade"
     timeout: 15000
+- extendedWaitUntil:
+    visible:
+      text: "(Katja|Minna|Riikka), \\d+"
+      below: "Later|Myöhemmin|Senare"
+      above: "Liked|Tykätyt|Gillade"
+    timeout: 15000
+- assertNotVisible: "Henna, \\d+"
 - waitForAnimationToEnd
-- tapOn: "(Katja|Minna|Riikka), \\d+"
+# A row of Later opens the card as it stands, with what was decided above it.
+- tapOn:
+    text: "(Katja|Minna|Riikka), \\d+"
+    below: "Later|Myöhemmin|Senare"
+    above: "Liked|Tykätyt|Gillade"
 - extendedWaitUntil:
     visible: "You left this person for later\\. You can change that until midnight\\.|Jätit tämän henkilön myöhemmäksi\\. Voit muuttaa valintaasi keskiyöhön asti\\.|Du sparade den här personen till senare\\. Du kan ändra det fram till midnatt\\."
     timeout: 15000
 - waitForAnimationToEnd
-# The flower decides the card, and the way back to the list is all that stands
-# (the header's and the button's: either leads there).
-- tapOn: "Send a flower|Lähetä kukka|Skicka en blomma"
+# The star decides the card, and the way back is all that stands (the header's
+# and the button's: either leads there).
+- tapOn: "Shoot a star|Lähetä tähdenlento|Skicka ett stjärnfall"
 - extendedWaitUntil:
-    notVisible: "Send a flower|Lähetä kukka|Skicka en blomma"
+    notVisible: "Shoot a star|Lähetä tähdenlento|Skicka ett stjärnfall"
     timeout: 15000
 - assertNotVisible: "You left this person for later\\. You can change that until midnight\\.|Jätit tämän henkilön myöhemmäksi\\. Voit muuttaa valintaasi keskiyöhön asti\\.|Du sparade den här personen till senare\\. Du kan ändra det fram till midnatt\\."
-- tapOn: "Back to Later list|Takaisin Myöhemmin-listaan|Tillbaka till Senare-listan"
+- tapOn: "Back to your choices|Takaisin valintoihisi|Tillbaka till dina val"
+# The person is among the liked now, the row saying that a star went, and Later
+# is gone with its last one: something going is waited for (README).
 - extendedWaitUntil:
-    visible: "Nobody here right now\\.|Täällä ei ole nyt ketään\\.|Ingen här just nu\\."
+    visible:
+      text: "(Katja|Minna|Riikka), \\d+, (you sent a star|lähetit tähdenlennon|du skickade ett stjärnfall)"
+      below: "Liked|Tykätyt|Gillade"
     timeout: 15000
+- extendedWaitUntil:
+    notVisible: "Later|Myöhemmin|Senare"
+    timeout: 15000
+- waitForAnimationToEnd
+# A liked card opens to read: block or report beside the name, and no decision.
+- tapOn: "(Katja|Minna|Riikka), \\d+, (you sent a star|lähetit tähdenlennon|du skickade ett stjärnfall)"
+- extendedWaitUntil:
+    visible: "Block or report|Estä tai ilmoita|Blockera eller anmäl"
+    timeout: 15000
+- assertVisible: "Liked|Tykätyt|Gillade"
+- assertNotVisible: "Shoot a star|Lähetä tähdenlento|Skicka ett stjärnfall"
+- assertNotVisible: "Like|Tykkää|Gilla"
+- assertNotVisible: "Pass|Ohita|Hoppa över"
+- waitForAnimationToEnd
+- tapOn: "Back to your choices|Takaisin valintoihisi|Tillbaka till dina val"
+- extendedWaitUntil:
+    visible: "Back to home|Takaisin alkuun|Tillbaka till start"
+    timeout: 15000
+- waitForAnimationToEnd
 - tapOn: "Back to home|Takaisin alkuun|Tillbaka till start"
-# Home as it was: something going is waited for (README).
+# Home still has the way there, since somebody is liked.
 - extendedWaitUntil:
     visible: "See people|Katso ihmisiä|Se profiler"
     timeout: 15000
-- extendedWaitUntil:
-    notVisible: "Later list|Myöhemmin-lista|Senare-listan"
-    timeout: 15000
+- assertVisible: "Your choices|Valintasi|Dina val"

@@ -85,7 +85,7 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 - extendedWaitUntil:
     visible: "(Politics|Politiikka|Politik)(, .*)?"
     timeout: 15000
-# Exercise is at the card's end under Lifestyle, a chip heard with its question.
+# On the card Exercise stands under Lifestyle, a chip heard with its question.
 - openLink: fi.kumpa://profile/card
 - extendedWaitUntil:
     visible: "Your card|Korttisi|Ditt kort"
@@ -140,9 +140,15 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 - extendedWaitUntil:
     visible: "Your card|Korttisi|Ditt kort"
     timeout: 15000
-# Her hobbies end the card: Lifestyle is gone with its one answer.
+# Lifestyle is gone with its one answer: it stood right over her last photo, where
+# her interests are now.
 - scrollUntilVisible:
     element: "(.*: )?(Swimming|Uinti|Simning)"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- scrollUntilVisible:
+    element: "(Photo 5 of 5|Kuva 5 / 5|Foto 5 av 5).*"
     direction: DOWN
     centerElement: true
     timeout: 60000

@@ -93,5 +93,5 @@ name: Taking one's own answer back pauses the deal-breaker on it, and answering 
 - tapOn: "Everyone|Kaikki|Alla"
 - tapOn: "Back|Takaisin|Tillbaka"
 - extendedWaitUntil:
-    visible: "((Smoking|Tupakointi|Rökning), )?(Everyone|Kaikki|Alla)"
+    visible: "None yet|Ei vielä yhtään|Inga än"
     timeout: 15000

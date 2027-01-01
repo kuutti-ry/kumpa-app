@@ -450,7 +450,10 @@ export function EmailScreen() {
         <Button
           onPress={() => {
             tap();
-            router.replace(lockOfferDue ? "/account/lock" : "/");
+            // Home under this screen, with the questions over it gone: Android's back
+            // must not walk through what was just answered.
+            if (lockOfferDue) router.replace("/account/lock");
+            else router.dismissTo("/");
           }}
         >
           {t("account.email.done")}

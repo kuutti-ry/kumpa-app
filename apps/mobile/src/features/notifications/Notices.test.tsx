@@ -130,7 +130,7 @@ describe("Notices", () => {
     await renderWithTheme(<Notices />);
     expect(await screen.findByText("A friend used your invitation")).toBeTruthy();
     expect(
-      screen.getByText("Somebody you invited has finished their profile. You earned a flower."),
+      screen.getByText("Somebody you invited has finished their profile. You earned a star."),
     ).toBeTruthy();
     expect(screen.getByText(BODY)).toBeTruthy();
     // The invitation's notice first, as the API ordered them.
@@ -153,7 +153,7 @@ describe("Notices", () => {
     expect(await screen.findByText("Your invitation reward")).toBeTruthy();
     expect(screen.getByText("A friend used your invitation")).toBeTruthy();
     expect(
-      screen.getByText("Somebody you invited has finished their profile. You earned 2 flowers."),
+      screen.getByText("Somebody you invited has finished their profile. You earned 2 stars."),
     ).toBeTruthy();
     noProblems();
     const first = screen.getAllByRole("button", { name: "Got it" })[0];
@@ -175,13 +175,13 @@ describe("Notices", () => {
       "en",
       1,
       "A friend used your invitation",
-      "Somebody you invited has finished their profile. You earned a flower.",
+      "Somebody you invited has finished their profile. You earned a star.",
     ],
     [
       "en",
       2,
       "A friend used your invitation",
-      "Somebody you invited has finished their profile. You earned 2 flowers.",
+      "Somebody you invited has finished their profile. You earned 2 stars.",
     ],
     [
       "fi",
@@ -193,13 +193,13 @@ describe("Notices", () => {
       "fi",
       1,
       "Ystäväsi liittyi mukaan",
-      "Kutsumasi henkilö on saanut profiilinsa valmiiksi. Sait siitä kukan.",
+      "Kutsumasi henkilö on saanut profiilinsa valmiiksi. Sait siitä tähdenlennon.",
     ],
     [
       "fi",
       2,
       "Ystäväsi liittyi mukaan",
-      "Kutsumasi henkilö on saanut profiilinsa valmiiksi. Sait siitä 2 kukkaa.",
+      "Kutsumasi henkilö on saanut profiilinsa valmiiksi. Sait siitä 2 tähdenlentoa.",
     ],
     [
       "sv",
@@ -211,13 +211,13 @@ describe("Notices", () => {
       "sv",
       1,
       "En vän har använt din inbjudan",
-      "Någon du bjöd in har gjort klart sin profil. Du fick en blomma.",
+      "Någon du bjöd in har gjort klart sin profil. Du fick ett stjärnfall.",
     ],
     [
       "sv",
       2,
       "En vän har använt din inbjudan",
-      "Någon du bjöd in har gjort klart sin profil. Du fick 2 blommor.",
+      "Någon du bjöd in har gjort klart sin profil. Du fick 2 stjärnfall.",
     ],
   ] as const)(
     "says in %s what a counted invitation earned its inviter, %i fish, and nothing of who",
@@ -233,12 +233,12 @@ describe("Notices", () => {
   );
 
   it.each([
-    ["en", 1, "Your invitation reward", "The invitation earned you a flower."],
-    ["en", 2, "Your invitation reward", "The invitation earned you 2 flowers."],
-    ["fi", 1, "Kiitos, että käytit kutsukoodin", "Sait kutsukoodilla kukan."],
-    ["fi", 2, "Kiitos, että käytit kutsukoodin", "Sait kutsukoodilla 2 kukkaa."],
-    ["sv", 1, "Du fick en belöning för koden du använde", "Inbjudan gav dig en blomma."],
-    ["sv", 2, "Du fick en belöning för koden du använde", "Inbjudan gav dig 2 blommor."],
+    ["en", 1, "Your invitation reward", "The invitation earned you a star."],
+    ["en", 2, "Your invitation reward", "The invitation earned you 2 stars."],
+    ["fi", 1, "Kiitos, että käytit kutsukoodin", "Sait kutsukoodilla tähdenlennon."],
+    ["fi", 2, "Kiitos, että käytit kutsukoodin", "Sait kutsukoodilla 2 tähdenlentoa."],
+    ["sv", 1, "Du fick en belöning för koden du använde", "Inbjudan gav dig ett stjärnfall."],
+    ["sv", 2, "Du fick en belöning för koden du använde", "Inbjudan gav dig 2 stjärnfall."],
   ] as const)(
     "says in %s what the invitation earned the friend who used it, %i fish, and nothing of who or of how a fish is spent",
     async (locale, fish, title, body) => {

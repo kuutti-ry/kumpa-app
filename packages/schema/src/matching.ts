@@ -141,7 +141,7 @@ export const RelaxationParams = z
  * Whether the fish's budget lets the caller send one today (#475, ADR-039
  * §3, §6): one of the week's own, or one their invitations earned waiting
  * (ADR-044 §8). The day's likes, which a fish counts in too, are `likesLeft`'s.
- * The queue offers Send a fish only while it is true and a like is left, or
+ * The queue offers Shoot a star only while it is true and a like is left, or
  * on a card the person already liked (the maintainer's of 01/11/2026, #503),
  * and on the card that holds the fish. Never a count, nor anything of the fish
  * others sent.
@@ -252,6 +252,16 @@ export const STARS_CEILING = 100;
 /** A star by its id: the caller's own, or nobody's (rule 6). */
 export const StarParams = z.object({ id: z.uuid() }).meta({ id: "StarParams" });
 
+/** What a list of people says of each: a name, an age, and a photo the person was shown. */
+const listed = {
+  name: z.string().max(100),
+  age: z.int().min(18).max(130),
+  photo: z
+    .object({ id: z.uuid(), blurhash: z.string().max(100) })
+    .strict()
+    .nullable(),
+};
+
 /**
  * Somebody the person starred, as the list shows them (#575): the star's id, never
  * the account's, a name and an age, and the first of the photos the person was
@@ -259,15 +269,7 @@ export const StarParams = z.object({ id: z.uuid() }).meta({ id: "StarParams" });
  * time and no word of whoever the list leaves out.
  */
 export const StarredPerson = z
-  .object({
-    id: z.uuid(),
-    name: z.string().max(100),
-    age: z.int().min(18).max(130),
-    photo: z
-      .object({ id: z.uuid(), blurhash: z.string().max(100) })
-      .strict()
-      .nullable(),
-  })
+  .object({ id: z.uuid(), ...listed })
   .strict()
   .meta({ id: "StarredPerson" });
 export type StarredPerson = z.infer<typeof StarredPerson>;
@@ -278,6 +280,36 @@ export const StarList = z
   .strict()
   .meta({ id: "StarList" });
 export type StarList = z.infer<typeof StarList>;
+
+/** The most likes the list below may hold: a bound of the contract, which nobody meets, and no tunable. */
+export const SENT_LIKES_CEILING = 500;
+
+/**
+ * Somebody the person liked within `like_expiry_days`, as their own list says it
+ * (the maintainer, 01/01/2027): by the like's day and place, never an account's id,
+ * and whether it went with a star. It says what the person did and nothing of what
+ * became of it: the other's pass leaves the row as it stands, so the list never
+ * tells of one.
+ */
+export const SentLike = z
+  .object({ day: z.iso.date(), position, star: z.boolean(), ...listed })
+  .strict()
+  .meta({ id: "SentLike" });
+export type SentLike = z.infer<typeof SentLike>;
+
+/** The person's own likes, those sent with a star first, then the latest first. */
+export const SentLikeList = z
+  .object({ items: z.array(SentLike).max(SENT_LIKES_CEILING) })
+  .strict()
+  .meta({ id: "SentLikeList" });
+export type SentLikeList = z.infer<typeof SentLikeList>;
+
+/** One of them opened: the card, to read, with the band of when it was liked. */
+export const SentLikeCard = z
+  .object({ card: ProfileCard, distance: DistanceBand.nullable() })
+  .strict()
+  .meta({ id: "SentLikeCard" });
+export type SentLikeCard = z.infer<typeof SentLikeCard>;
 
 /** The person's own stars in their export (ADR-007 §4): when each was put, never on whom. */
 export const ExportedStars = exportPart(

@@ -337,11 +337,9 @@ async function exportPhotoCheck(
 /** The export's history, newest first, at most this many rows; the day's cap keeps it short. */
 const EXPORT_HISTORY_LIMIT = 1000;
 
-/** A deal-breaker as its own screen names it: as its question, but for the two that ask less than the question does (#958). */
+/** A deal-breaker as its own screen names it: as its question, but for the one that asks less than the question does (#958). */
 function dealBreakerInWords(t: TFunction, field: DealBreakerField): string {
-  return field === "nicotine" || field === "politics"
-    ? t(`profile.filterField.${field}`)
-    : t(`profile.field.${field}`);
+  return field === "politics" ? t("profile.filterField.politics") : t(`profile.field.${field}`);
 }
 
 /**

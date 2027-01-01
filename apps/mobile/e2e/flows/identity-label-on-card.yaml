@@ -1,11 +1,12 @@
 # The identity label, one's gender in more detail (#146, #958, ADR-019): asked
 # under the gender, on the same page, once it is non-binary (the maintainer,
 # 01/01/2027), as many of its nine words as fit, and each shown on the card in
-# its header after the gender. Eetu, who turned 18 last month, is a newcomer;
-# the flow stops at his height, so one run per `pnpm demo:reset`, and the
-# refusal flow's check that Eetu reaches onboarding still holds.
+# its header after the gender, or in its place where one of them says non-binary
+# already, as both of his do. Eetu, who turned 18 last month, is a newcomer; the
+# flow stops at his height, so one run per `pnpm demo:reset`, and the refusal
+# flow's check that Eetu reaches onboarding still holds.
 appId: fi.kumpa
-name: A label chosen after non-binary shows on the card after the gender
+name: A word chosen under non-binary that says the same stands in its place on the card
 ---
 - runFlow:
     file: ../common/sign-in.yaml
@@ -59,6 +60,6 @@ name: A label chosen after non-binary shows on the card after the gender
     visible: "Your card|Korttisi|Ditt kort"
     timeout: 15000
 - assertVisible: "Eetu, \\d+"
-- assertVisible: "Non-binary|Muunsukupuolinen|Icke-binär"
 - assertVisible: "Genderqueer"
 - assertVisible: "Bigender"
+- assertNotVisible: "Non-binary|Muunsukupuolinen|Icke-binär"

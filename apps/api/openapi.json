@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Kuutti API",
-    "version": "0.177.0",
+    "version": "0.178.0",
     "description": "Free, non-commercial dating app for Finland. Every account is verified through a Finnish bank. Source: AGPL-3.0 with App Store exception."
   },
   "components": {
@@ -124,7 +124,7 @@
             "items": {
               "$ref": "#/components/schemas/StoredDealBreaker"
             },
-            "maxItems": 11
+            "maxItems": 10
           },
           "consents": {
             "type": "array",
@@ -504,7 +504,6 @@
           "hasKids",
           "wantsKids",
           "smoking",
-          "nicotine",
           "languages",
           "drugsAttitude",
           "height",
@@ -2818,7 +2817,7 @@
             "items": {
               "$ref": "#/components/schemas/ExportedRelaxation"
             },
-            "maxItems": 11
+            "maxItems": 10
           },
           "entries": {
             "type": "array",
@@ -8595,7 +8594,7 @@
             "items": {
               "$ref": "#/components/schemas/DealBreakerField"
             },
-            "maxItems": 11
+            "maxItems": 10
           },
           "likedYour": {
             "$ref": "#/components/schemas/LikedPart"
@@ -8797,14 +8796,14 @@
             "items": {
               "$ref": "#/components/schemas/RelaxationOffer"
             },
-            "maxItems": 22
+            "maxItems": 20
           },
           "relaxed": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Relaxation"
             },
-            "maxItems": 11
+            "maxItems": 10
           }
         },
         "required": [
@@ -8945,6 +8944,92 @@
         ],
         "additionalProperties": false
       },
+      "SentLikeList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SentLike"
+            },
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "SentLike": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32767
+          },
+          "star": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "age": {
+            "type": "integer",
+            "minimum": 18,
+            "maximum": 130
+          },
+          "photo": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "blurhash": {
+                "type": "string",
+                "maxLength": 100
+              }
+            },
+            "required": [
+              "id",
+              "blurhash"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "day",
+          "position",
+          "star",
+          "name",
+          "age",
+          "photo"
+        ],
+        "additionalProperties": false
+      },
+      "SentLikeCard": {
+        "type": "object",
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/ProfileCard"
+          },
+          "distance": {
+            "$ref": "#/components/schemas/DistanceBand"
+          }
+        },
+        "required": [
+          "card",
+          "distance"
+        ],
+        "additionalProperties": false
+      },
       "DealBreakersResponse": {
         "type": "object",
         "properties": {
@@ -8953,12 +9038,12 @@
             "items": {
               "$ref": "#/components/schemas/StoredDealBreaker"
             },
-            "maxItems": 11
+            "maxItems": 10
           },
           "max": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 11
+            "maximum": 10
           },
           "distanceKm": {
             "$ref": "#/components/schemas/DistanceEdges"
@@ -8996,7 +9081,7 @@
             "items": {
               "$ref": "#/components/schemas/DealBreaker"
             },
-            "maxItems": 11
+            "maxItems": 10
           }
         },
         "required": [
@@ -17035,6 +17120,123 @@
         }
       }
     },
+    "/likes": {
+      "get": {
+        "summary": "The people the caller liked",
+        "description": "The caller's own likes and fish of the last matching_config like_expiry_days, the fish first and then the latest first, today's among them, each with a name, an age and the first of the photos the caller was shown. Somebody who passed stays on it, so no absence says a pass. A like that became a match is left out, and so is whoever may not be shown to the caller now, with no word why. It serves no card and signs no photo.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The list, perhaps empty.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentLikeList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated, session_expired or session_revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/likes/{day}/{position}": {
+      "get": {
+        "summary": "The card of somebody the caller liked",
+        "description": "To read again: it comes into no day's log and nothing is decided on it. Served as the queue serves a card, and counted as one (ADR-008, ADR-041).",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": true,
+            "name": "day",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32767
+            },
+            "required": true,
+            "name": "position",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The card.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentLikeCard"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthenticated, session_expired or session_revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: no such like of the caller's, or somebody the list leaves out now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "card_budget_exceeded: the day's cards are used up; Retry-After is the wait until the day rolls.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/preferences/deal-breakers": {
       "get": {
         "summary": "The caller's deal-breakers",
@@ -17069,7 +17271,7 @@
       },
       "put": {
         "summary": "Set the caller's deal-breakers",
-        "description": "The whole set, at most `max`, each on a distinct whitelisted field the person has answered themselves, accepting options the field has, never prefer_not_to_say or a list's other. One on nicotine accepts not_vaping alone, which passes whoever does not vape, whatever else they use. A person already past a lowered `max` may still remove or change what they hold; only a new field past it is refused. One on distance has no field: it accepts the bands up to nearby, close or around, and lets through those who did not answer whatever the request says, since nobody can leave it unanswered. One on religion or on politics is set or changed only with the sensitive-answers consent of the current wording, and goes when that consent is withdrawn; sent back as it stands it is kept. Hard rows: #87 applies them in the pool, both ways.",
+        "description": "The whole set, at most `max`, each on a distinct whitelisted field the person has answered themselves, accepting options the field has, never prefer_not_to_say or a list's other. A person already past a lowered `max` may still remove or change what they hold; only a new field past it is refused. One on distance has no field: it accepts the bands up to nearby, close or around, and lets through those who did not answer whatever the request says, since nobody can leave it unanswered. One on religion or on politics is set or changed only with the sensitive-answers consent of the current wording, and goes when that consent is withdrawn; sent back as it stands it is kept. Hard rows: #87 applies them in the pool, both ways.",
         "security": [
           {
             "session": []

@@ -1,13 +1,15 @@
 # The later fields (#148, ADR-019): "Fill in the rest" on the profile list
 # (#239) opens the first field not yet answered and walks the unanswered ones in
-# onboarding's order (#912), one question per screen, each optional; "Ask me later" moves
-# on and writes nothing, so the count of answered fields stays. After the
-# last field comes the way to stay in touch (the e-mail), which no longer leads
-# to the deal-breakers: they are What you seek's (#581). Sanna has answered ten
-# of the sixteen questions, but the one on smoking is open while other nicotine
-# is unanswered (#239), so nine are done; read only.
+# onboarding's order (#912), one question per screen, each optional, with one
+# button as onboarding has it: "Skip" until something is answered, which moves on
+# and writes nothing, so the count of answered fields stays, and "Continue" then
+# (the maintainer, 01/01/2027; later-multi-choice-cap.yaml). After the last field
+# comes the way to stay in touch (the e-mail), which no longer leads to the
+# deal-breakers: they are What you seek's (#581). Sanna has answered ten of the
+# sixteen questions, but the one on smoking is open while other nicotine is
+# unanswered (#239), so nine are done; read only.
 appId: fi.kumpa
-name: Fill in the rest walks the unanswered fields in order, and Ask me later writes nothing
+name: Fill in the rest walks the unanswered fields in order, and Skip writes nothing
 ---
 - runFlow: ../common/sign-in.yaml
 - openLink: fi.kumpa://profile
@@ -32,46 +34,47 @@ name: Fill in the rest walks the unanswered fields in order, and Ask me later wr
 - assertVisible: "Other nicotine|Muu nikotiini|Annat nikotin"
 - assertVisible: "Pick what you use\\.|Valitse, mitä käytät\\.|Välj vad du använder\\."
 - scrollUntilVisible:
-    element: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+    element: "Skip|Ohita|Hoppa över"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+- assertNotVisible: "Continue|Jatka|Fortsätt"
+- tapOn: "Skip|Ohita|Hoppa över"
 - extendedWaitUntil:
     visible: "Religion|Uskonto"
     timeout: 15000
 - scrollUntilVisible:
-    element: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+    element: "Skip|Ohita|Hoppa över"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+- tapOn: "Skip|Ohita|Hoppa över"
 - extendedWaitUntil:
     visible: "Views on drug use|Suhtautuminen huumeisiin|Inställning till droger"
     timeout: 15000
-- tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+- tapOn: "Skip|Ohita|Hoppa över"
 - extendedWaitUntil:
     visible: "Parties you could vote for|Puolueet, joita voisit äänestää|Partier du kan tänka dig att rösta på"
     timeout: 15000
 - scrollUntilVisible:
-    element: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+    element: "Skip|Ohita|Hoppa över"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+- tapOn: "Skip|Ohita|Hoppa över"
 - extendedWaitUntil:
     visible: "Exercise|Liikunta|Motion"
     timeout: 15000
-- tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+- tapOn: "Skip|Ohita|Hoppa över"
 - extendedWaitUntil:
     visible: "Star sign|Horoskooppimerkki|Stjärntecken"
     timeout: 15000
 - assertVisible: "Corgi"
-- tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+- tapOn: "Skip|Ohita|Hoppa över"
 - extendedWaitUntil:
     visible: "Pets|Lemmikit|Husdjur"
     timeout: 15000
-- tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+- tapOn: "Skip|Ohita|Hoppa över"
 
 # After the last: the way to stay in touch, then home. Nothing was written.
 - extendedWaitUntil:

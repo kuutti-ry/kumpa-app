@@ -5,7 +5,7 @@ import type * as React from "react";
 import { StrictMode } from "react";
 import { AccessibilityInfo, Platform } from "react-native";
 import { saveSession } from "@/lib/session";
-import { a11yProblems, type HostNode, optionName, pressables } from "@/test/a11y";
+import { a11yProblems, type HostNode, nameOf, optionName, pressables } from "@/test/a11y";
 import { FAILED_TO_LOAD } from "@/test/failed";
 import { expectPinnedHeader } from "@/test/layout";
 import { renderWithTheme, underProviders } from "@/test/render";
@@ -240,7 +240,7 @@ describe("LaterFieldScreen", () => {
     expect(progress(3).props.accessibilityLiveRegion).toBe("polite");
     expect(answer("Atheist")).toBeTruthy();
     checkA11y();
-    await press(screen.getByRole("button", { name: "Ask me later" }));
+    await press(screen.getByRole("button", { name: "Skip" }));
     expect(router.push).toHaveBeenCalledWith("/profile/later/status");
     expect(puts).toEqual([]);
     await press(answer("Atheist"));
@@ -313,31 +313,90 @@ describe("LaterFieldScreen", () => {
     expect(checked("Yes, living with me")).toBe(false);
   });
 
-  it("puts an answer back on Ask me later, so a question passed over holds nothing to ask about", async () => {
-    const { puts } = fakeApi(named({}));
-    await show(<LaterFieldScreen field="hasKids" />);
-    await waitFor(() => expect(screen.getByText("When you have a moment")).toBeTruthy());
-    await press(answer("Yes, living with me"));
-    await press(screen.getByRole("button", { name: "Ask me later" }));
-    expect(router.push).toHaveBeenCalledWith("/profile/later/wantsKids");
-    expect(checked("Yes, living with me")).toBe(false);
-    expect(navigation.setOptions.mock.lastCall?.[0]).toEqual({ gestureEnabled: true });
-    expect((await leave()).preventDefault).not.toHaveBeenCalled();
-    expect(puts).toEqual([]);
+  describe("the one button at the foot (the maintainer, 01/01/2027)", () => {
+    const waysOn = () =>
+      screen
+        .queryAllByRole("button", { name: /^(Skip|Continue|Ask me later)$/ })
+        .map((way) => nameOf(way as unknown as HostNode));
+    const look = (name: string) =>
+      String(screen.getByRole("button", { name }).props.className).split(" ");
+
+    it.each([
+      ["one answer", "exercise", "Once a week"],
+      ["an answer of several", "pets", "Dog"],
+      ["the companion alone", "smoking", "Snus"],
+    ])(
+      "is a white Skip until there is %s, then Continue in colour, and Skip again without it",
+      async (_what, field, word) => {
+        const { puts } = fakeApi(named({}));
+        await show(<LaterFieldScreen field={field} />);
+        await waitFor(() => expect(answer(word)).toBeTruthy());
+        expect(waysOn()).toEqual(["Skip"]);
+        expect(look("Skip")).toContain("bg-card");
+        await press(answer(word));
+        expect(waysOn()).toEqual(["Continue"]);
+        expect(look("Continue")).toContain("bg-primary");
+        checkA11y();
+        await press(answer(word));
+        expect(waysOn()).toEqual(["Skip"]);
+        // Nothing is held for the leaving to ask about.
+        await press(screen.getByRole("button", { name: "Skip" }));
+        expect((await leave()).preventDefault).not.toHaveBeenCalled();
+        expect(router.push).toHaveBeenCalledTimes(1);
+        expect(puts).toEqual([]);
+      },
+    );
+
+    it("is Skip where the answer given before is not on the screen, and Continue where it is", async () => {
+      fakeApi(named({ smoking: "never" }));
+      await show(<LaterFieldScreen field="smoking" />);
+      await waitFor(() => expect(answer("Snus")).toBeTruthy());
+      expect(waysOn()).toEqual(["Skip"]);
+      await show(<LaterFieldScreen field="smoking" once />);
+      await waitFor(() => expect(answer("Never")).toBeTruthy());
+      expect(waysOn()).toEqual(["Continue"]);
+    });
+
+    it("is Continue over an answer saved before, and saves that it was taken back", async () => {
+      const { puts } = fakeApi(named({ pets: ["dog"] }));
+      await show(<LaterFieldScreen field="pets" />);
+      await waitFor(() => expect(checked("Dog")).toBe(true));
+      expect(waysOn()).toEqual(["Continue"]);
+      await press(answer("Dog"));
+      expect(waysOn()).toEqual(["Continue"]);
+      await press(screen.getByRole("button", { name: "Continue" }));
+      expect(puts).toEqual([expect.objectContaining({ fields: {} })]);
+      expect(router.push).toHaveBeenCalledWith("/account/email");
+    });
+
+    it.each([
+      ["en-US", "Skip", "Continue"],
+      ["fi-FI", "Ohita", "Jatka"],
+      ["sv-FI", "Hoppa över", "Fortsätt"],
+    ])("says so in %s", async (languageTag, skip, onward) => {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
+      try {
+        fakeApi(named({}));
+        await show(<LaterFieldScreen field="hasKids" />);
+        await waitFor(() => expect(screen.getByRole("button", { name: skip })).toBeTruthy());
+        expect(screen.queryByRole("button", { name: onward })).toBeNull();
+        await press(screen.getAllByRole("radio")[0] as ReturnType<typeof screen.getByRole>);
+        expect(screen.getByRole("button", { name: onward })).toBeTruthy();
+        expect(screen.queryByRole("button", { name: skip })).toBeNull();
+      } finally {
+        (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+      }
+    });
   });
 
-  it("saves a Hide with the answer on Continue, and drops it on Ask me later (#515)", async () => {
+  it("saves a Hide on Continue, with the answer or before there is one (#515)", async () => {
     const { puts } = fakeApi(named({}));
     await show(<LaterFieldScreen field="hasKids" />);
     await waitFor(() => expect(screen.getByText("When you have a moment")).toBeTruthy());
-    await press(answer("Yes, living with me"));
     await press(cardBox("Kids"));
-    await press(screen.getByRole("button", { name: "Ask me later" }));
-    expect(puts).toEqual([]);
-    expect(cardBox("Kids").props.accessibilityState?.checked).toBe(true);
-
+    // Something to save, though no answer: Skip would drop it unsaid.
+    expect(screen.getByRole("button", { name: "Continue" })).toBeTruthy();
     await press(answer("Yes, living with me"));
-    await press(cardBox("Kids"));
     await press(screen.getByRole("button", { name: "Continue" }));
     expect(puts).toMatchObject([
       {
@@ -379,7 +438,7 @@ describe("LaterFieldScreen", () => {
     await show(<LaterFieldScreen field="religion" />);
     await waitFor(() => expect(progress(2)).toBeTruthy());
     expect(router.replace).not.toHaveBeenCalled();
-    await press(screen.getByRole("button", { name: "Ask me later" }));
+    await press(screen.getByRole("button", { name: "Skip" }));
     expect(router.push).toHaveBeenCalledWith("/profile/later/drinking");
   });
 
@@ -675,17 +734,6 @@ describe("LaterFieldScreen", () => {
       await waitFor(() => expect(school("Aalto University")).toBeTruthy());
       expect(mockReveal).not.toHaveBeenCalled();
     });
-
-    it("writes no school on Ask me later", async () => {
-      const { puts } = fakeApi(named({}));
-      await show(<LaterFieldScreen field="education" />);
-      await waitFor(() => expect(answer("Doctorate")).toBeTruthy());
-      await press(answer("Doctorate"));
-      await press(school("Aalto University"));
-      await press(screen.getByRole("button", { name: "Ask me later" }));
-      expect(puts).toEqual([]);
-      expect(router.push).toHaveBeenCalled();
-    });
   });
 
   it("takes the height from its wheel, in centimetres, and never takes it back", async () => {
@@ -714,7 +762,7 @@ describe("LaterFieldScreen", () => {
     fakeApi(named({}));
     await show(<LaterFieldScreen field="pets" />);
     await waitFor(() => expect(screen.getByText("Dog")).toBeTruthy());
-    await press(screen.getByRole("button", { name: "Ask me later" }));
+    await press(screen.getByRole("button", { name: "Skip" }));
     expect(router.push).toHaveBeenCalledWith("/account/email");
     const { unmount } = await act(async () => {
       const rendered = renderWithTheme(<LaterFieldScreen field="nope" />);
@@ -750,7 +798,7 @@ describe("LaterFieldScreen", () => {
     await show(<LaterFieldScreen field="height" />);
     await waitFor(() => expect(progress(16)).toBeTruthy());
     expect(router.replace).not.toHaveBeenCalled();
-    await press(screen.getByRole("button", { name: "Ask me later" }));
+    await press(screen.getByRole("button", { name: "Continue" }));
     expect(router.push).toHaveBeenCalledWith("/account/email");
   });
 
@@ -773,8 +821,8 @@ describe("LaterFieldScreen", () => {
   });
 
   /** The profile read as usual; a save waits for the test, or is refused with a code. */
-  function refusingSaves(code: string | null) {
-    fakeApi(named({}));
+  function refusingSaves(code: string | null, saved: Record<string, unknown> = {}) {
+    fakeApi(named(saved));
     const reads = globalThis.fetch;
     let answer: ((response: Response) => void) | undefined;
     globalThis.fetch = jest.fn(async (input: Request | string, init?: RequestInit) => {
@@ -864,25 +912,24 @@ describe("LaterFieldScreen", () => {
       },
     );
 
-    it("says nothing on Ask me later, which saves nothing", async () => {
+    it("says nothing on Skip, which saves nothing", async () => {
       const said = jest.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions").mockClear();
       fakeApi(named({}));
       await show(<LaterFieldScreen field="smoking" />);
       await waitFor(() => expect(answer("Never")).toBeTruthy());
-      await press(screen.getByRole("button", { name: "Ask me later" }));
+      await press(screen.getByRole("button", { name: "Skip" }));
       expect(said).not.toHaveBeenCalled();
     });
   });
 
-  it("holds both buttons while it saves", async () => {
+  it("holds the button while it saves", async () => {
     const server = refusingSaves(null);
     await show(<LaterFieldScreen field="smoking" />);
     await waitFor(() => expect(screen.getByText("When you have a moment")).toBeTruthy());
     await press(answer("Never"));
     await press(screen.getByRole("button", { name: "Continue" }));
-    for (const name of ["Continue", "Ask me later"]) {
-      expect(screen.getByRole("button", { name }).props.accessibilityState?.disabled).toBe(true);
-    }
+    const held = screen.getByRole("button", { name: "Continue" });
+    expect(held.props.accessibilityState?.disabled).toBe(true);
     await act(async () => {
       server.answer(
         json({
@@ -901,11 +948,11 @@ describe("LaterFieldScreen", () => {
   });
 
   /**
-   * Continue, then away by the arrow with the save on its way (#542):
-   * the stack takes the screen at once, and the save lands after it.
+   * Continue over an answer given before, then away by the arrow with the save on
+   * its way (#542): the stack takes the screen at once, and the save lands after it.
    */
   async function leftWhileSaving(ui: React.ReactElement, arrow: string) {
-    const server = refusingSaves(null);
+    const server = refusingSaves(null, { smoking: "never", nicotine: ["none"] });
     const { unmount } = await act(async () => {
       const rendered = renderWithTheme(ui);
       await settle();
@@ -922,7 +969,7 @@ describe("LaterFieldScreen", () => {
       server.answer(
         json({
           profile: {
-            ...named({}),
+            ...named({ smoking: "never", nicotine: ["none"] }),
             specialCategoryConsent: null,
             updatedAt: "2026-10-08T10:00:00.000Z",
           },
@@ -958,7 +1005,7 @@ describe("LaterFieldScreen", () => {
 
   describe("opened for its one answer (#542)", () => {
     const SAVE = "Continue";
-    const SKIP = "Ask me later";
+    const SKIP = "Skip";
     const ARROW = "Back to your deal-breakers";
     const ASKED = "Leave without saving?";
     const button = (name: string) => screen.getByRole("button", { name });
@@ -1075,25 +1122,18 @@ describe("LaterFieldScreen", () => {
       expect(screen.getByText(ASKED)).toBeTruthy();
     });
 
-    it.each([
-      ["with nothing changed", []],
-      ["even after a change", ["Yes, living with me"]],
-    ])(
-      "writes nothing on Ask me later and goes back with nothing asked, %s",
-      async (_what, taps) => {
-        const { puts } = fakeApi(named({}));
-        const popped = popping(puts);
-        await show(<LaterFieldScreen field="hasKids" once />);
-        await waitFor(() => expect(screen.getByText("When you have a moment")).toBeTruthy());
-        for (const name of taps) await press(answer(name));
-        await press(button(SKIP));
-        expect(popped).toHaveLength(1);
-        expect(popped[0]?.preventDefault).not.toHaveBeenCalled();
-        expect(screen.queryByText(ASKED)).toBeNull();
-        expect(puts).toEqual([]);
-        expect(router.push).not.toHaveBeenCalled();
-      },
-    );
+    it("writes nothing on Skip and goes back with nothing asked", async () => {
+      const { puts } = fakeApi(named({}));
+      const popped = popping(puts);
+      await show(<LaterFieldScreen field="hasKids" once />);
+      await waitFor(() => expect(screen.getByText("When you have a moment")).toBeTruthy());
+      await press(button(SKIP));
+      expect(popped).toHaveLength(1);
+      expect(popped[0]?.preventDefault).not.toHaveBeenCalled();
+      expect(screen.queryByText(ASKED)).toBeNull();
+      expect(puts).toEqual([]);
+      expect(router.push).not.toHaveBeenCalled();
+    });
 
     it("stays on the first field when it is answered already: the person came for this one", async () => {
       fakeApi(named({ hasKids: "no" }));
@@ -1108,7 +1148,7 @@ describe("LaterFieldScreen", () => {
       const popped = popping(puts);
       await show(<LaterFieldScreen field="pets" once />);
       await waitFor(() => expect(progress(16)).toBeTruthy());
-      await press(button(SKIP));
+      await press(button(SAVE));
       expect(popped).toHaveLength(1);
       expect(router.push).not.toHaveBeenCalled();
     });

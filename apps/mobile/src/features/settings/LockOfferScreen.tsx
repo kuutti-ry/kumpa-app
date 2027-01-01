@@ -36,7 +36,8 @@ export function LockOfferScreen() {
           variant={lock.settings === null ? "outline" : "default"}
           onPress={() => {
             tap();
-            router.replace("/");
+            // The questions before this screen go too, so Android's back does not return to them.
+            router.dismissTo("/");
           }}
         >
           {lock.settings === null ? t("lock.offer.notNow") : t("lock.offer.done")}

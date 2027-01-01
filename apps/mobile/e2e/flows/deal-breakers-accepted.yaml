@@ -1,14 +1,16 @@
 # Deal-breakers as rows on What you seek (#551, #581, TD-16,
-# features/matching/preferences.feature): a row each, saying what it holds and
-# opening a small screen in the same shape for all, with how many are in use
-# beside their heading. Everyone comes first, which is having none; taking back
-# the last answer returns to it, which fills by itself, said to a screen reader
-# and not drawn; going back saves. At most deal_breakers_max (7), one per field
-# the person answered themselves and the distance: the refusal past it is the
-# screen's test and the API's, with a lower number. Sanna answered every field
-# but vaping, the views on drug use, the parties and the religion (#958, #960)
-# and has none set; the flow takes hers off again, so it leaves her as it found
-# her.
+# features/matching/preferences.feature), in two groups (the maintainer,
+# 01/01/2027): those in use, each saying what it takes, or None yet, and under You
+# can add the questions that could be one, which say nothing. A row opens a small
+# screen in the same shape for all, which says at its top whether it is one now,
+# and how many are in use stands beside the heading. On that screen Everyone comes
+# first, which is having none; taking back the last answer returns to it, which
+# fills by itself, said to a screen reader and not drawn; going back saves. At
+# most deal_breakers_max (7), one per field the person answered themselves and the
+# distance: the refusal past it is the screen's test and the API's, with a lower
+# number. Sanna answered every field
+# but the views on drug use, the parties and the religion (#958, #960) and has
+# none set; the flow takes hers off again, so it leaves her as it found her.
 appId: fi.kumpa
 name: A deal-breaker starts on Everyone, says what it accepts on its row, and going back saves it
 ---
@@ -25,32 +27,39 @@ name: A deal-breaker starts on Everyone, says what it accepts on its row, and go
     centerElement: true
     timeout: 60000
 - assertVisible: "0/7|0 of 7 in use|Käytössä 0, enintään 7|0 av 7 används"
+- assertVisible: "None yet|Ei vielä yhtään|Inga än"
 - scrollUntilVisible:
     element: "(Kids|Lapset|Barn)(, .*)?"
     direction: DOWN
     centerElement: true
     timeout: 60000
+- assertVisible:
+    text: "(Kids|Lapset|Barn)(, .*)?"
+    below: "You can add|Voit lisätä|Du kan lägga till"
 - assertNotVisible: "(Smoking|Tupakointi|Rökning), (Share yours first|Vastaa ensin itse|Svara själv först)"
-- assertVisible: "((Kids|Lapset|Barn), )?(Everyone|Kaikki|Alla)"
+- assertNotVisible: "(.*, )?(Everyone|Kaikki|Alla)"
 - assertNotVisible: "Save the deal-breakers|Tallenna rajat|Spara gränserna"
 
-# A row opens its own screen: Everyone chosen, nothing to switch on, and no line
-# saying again what What you seek says at its top (#581).
+# A row opens its own screen: not a deal-breaker, Everyone chosen, nothing to
+# switch on, and no line saying again what What you seek says at its top (#581).
 - tapOn: "(Kids|Lapset|Barn)(, .*)?"
 - extendedWaitUntil:
     visible: "✓ Everyone|✓ Kaikki|✓ Alla"
     timeout: 15000
 - waitForAnimationToEnd
+- assertVisible: "Not a deal-breaker|Ei ehdoton raja|Inte en absolut gräns"
 - assertNotVisible: "It works both ways: it also decides who sees you\\.|Tämä toimii molempiin suuntiin: se ratkaisee myös, ketkä näkevät sinut\\.|Det här gäller åt båda håll: det avgör också vilka som ser dig\\."
 - assertVisible: "Fine with me|Sopii minulle|Okej för mig"
 - assertNotVisible: "Also show people who haven’t answered or prefer not to say|Näytä myös ne, jotka eivät ole vastanneet tai eivät halua kertoa|Visa även de som inte har svarat eller inte vill säga"
 
-# An answer takes Everyone off and brings the switch, which on kids, as on
-# smoking, begins off and speaks of those who would not say too (#958); taking
-# the answer back returns: Everyone fills by itself, and its words are heard and
-# not drawn (#581).
+# An answer makes it one, takes Everyone off and brings the switch, which on kids,
+# as on smoking, begins off and speaks of those who would not say too (#958);
+# taking the answer back returns: Everyone fills by itself, and its words are heard
+# and not drawn (#581).
 - tapOn: "No kids|Ei lapsia|Inga barn"
 - assertVisible: "✓ No kids|✓ Ei lapsia|✓ Inga barn"
+- assertVisible: "This is a deal-breaker|Tämä on ehdoton raja|Det här är en absolut gräns"
+- assertNotVisible: "Not a deal-breaker|Ei ehdoton raja|Inte en absolut gräns"
 - assertVisible: "Everyone|Kaikki|Alla"
 # A switch's text, to Maestro, is its value ("0" off, "1" on), right of its words.
 - assertVisible:
@@ -58,11 +67,12 @@ name: A deal-breaker starts on Everyone, says what it accepts on its row, and go
     rightOf: "Also show people who haven’t answered or prefer not to say|Näytä myös ne, jotka eivät ole vastanneet tai eivät halua kertoa|Visa även de som inte har svarat eller inte vill säga"
 - tapOn: "✓ No kids|✓ Ei lapsia|✓ Inga barn"
 - assertVisible: "✓ Everyone|✓ Kaikki|✓ Alla"
+- assertVisible: "Not a deal-breaker|Ei ehdoton raja|Inte en absolut gräns"
 - assertNotVisible: "Back to Everyone\\.|Takaisin kohtaan Kaikki\\.|Tillbaka till Alla\\."
 - assertNotVisible: "Also show people who haven’t answered or prefer not to say|Näytä myös ne, jotka eivät ole vastanneet tai eivät halua kertoa|Visa även de som inte har svarat eller inte vill säga"
 
 # Two answers, in the words of somebody else's: going back saves them, the row
-# says them, and the heading counts one in use.
+# says them, now over You can add and alone there, and the heading counts one in use.
 - tapOn: "No kids|Ei lapsia|Inga barn"
 - tapOn: "Kids at home|Lapset asuvat kotona|Barn som bor hemma"
 - tapOn: "Back|Takaisin|Tillbaka"
@@ -71,8 +81,12 @@ name: A deal-breaker starts on Everyone, says what it accepts on its row, and go
     timeout: 15000
 - assertVisible: "1/7|1 of 7 in use|Käytössä 1, enintään 7|1 av 7 används"
 - waitForAnimationToEnd
+- assertVisible:
+    text: "((Kids|Lapset|Barn), )?(No kids, Kids at home|Ei lapsia, Lapset asuvat kotona|Inga barn, Barn som bor hemma)"
+    above: "You can add|Voit lisätä|Du kan lägga till"
+- assertNotVisible: "None yet|Ei vielä yhtään|Inga än"
 
-# Opened again: what was saved. Everyone takes it off, and the row says Everyone.
+# Opened again: what was saved. Everyone takes it off, and there is none again.
 - tapOn: "(Kids|Lapset|Barn)(, .*)?"
 - extendedWaitUntil:
     visible: "✓ Kids at home|✓ Lapset asuvat kotona|✓ Barn som bor hemma"
@@ -83,23 +97,16 @@ name: A deal-breaker starts on Everyone, says what it accepts on its row, and go
 - assertVisible: "Kids at home|Lapset asuvat kotona|Barn som bor hemma"
 - tapOn: "Back|Takaisin|Tillbaka"
 - extendedWaitUntil:
-    visible: "((Kids|Lapset|Barn), )?(Everyone|Kaikki|Alla)"
+    visible: "None yet|Ei vielä yhtään|Inga än"
     timeout: 15000
 - waitForAnimationToEnd
 - assertNotVisible: "((Kids|Lapset|Barn), )?(No kids, Kids at home|Ei lapsia, Lapset asuvat kotona|Inga barn, Barn som bor hemma)"
 - assertVisible: "0/7|0 of 7 in use|Käytössä 0, enintään 7|0 av 7 används"
 
-# The four she has not answered say so on their rows: vaping, which her answer
-# on other nicotine would open, the views on drug use (the maintainer,
-# 01/01/2027), and the last of the fields, the parties and the religion, below
-# the fold on a shorter phone (#958, #960). The words of a row stand under its
-# title, so the religion's in the middle has the parties' over it.
-- scrollUntilVisible:
-    element: "(Vaping|Sähkötupakointi|E-cigaretter)(, .*)?"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
-- assertVisible: "((Vaping|Sähkötupakointi|E-cigaretter), )?(Share yours first|Vastaa ensin itse|Svara själv först)"
+# The three she has not answered say so on their rows: the views on drug use (the
+# maintainer, 01/01/2027), and the last of the fields, the parties and the
+# religion, below the fold on a shorter phone (#958, #960). The words of a row
+# stand under its title, so the religion's in the middle has the parties' over it.
 - scrollUntilVisible:
     element: "(Views on drug use|Suhtautuminen huumeisiin|Inställning till droger)(, .*)?"
     direction: DOWN

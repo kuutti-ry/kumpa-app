@@ -10,6 +10,9 @@ import {
   RelaxationAnswer,
   RelaxationsResponse,
   RelaxationUndone,
+  type SentLike,
+  SentLikeCard,
+  SentLikeList,
   StarList,
   type StarredPerson,
 } from "@kuutti/schema";
@@ -101,6 +104,22 @@ export async function fetchStars(): Promise<StarredPerson[]> {
 export async function clearStar(id: string): Promise<void> {
   const { error, response } = await api.DELETE("/stars/{id}", { params: { path: { id } } });
   if (!response.ok) throw failed(response, error, "clear star");
+}
+
+/** The person's own likes that are not past their days, in the order the list shows them. It serves no card and signs no photo. */
+export async function fetchLikes(): Promise<SentLike[]> {
+  const { data, error, response } = await api.GET("/likes");
+  if (!data) throw failed(response, error, "likes");
+  return readAnswer(SentLikeList, data).items;
+}
+
+/** The card of one of them, to read: nothing is decided on it. */
+export async function openLike(day: string, position: number): Promise<SentLikeCard> {
+  const { data, error, response } = await api.GET("/likes/{day}/{position}", {
+    params: { path: { day, position } },
+  });
+  if (!data) throw failed(response, error, "open like");
+  return readAnswer(SentLikeCard, data);
 }
 
 /** A starred person's card, in today's log (§4): answered as a read of the queue is, with that one card. */

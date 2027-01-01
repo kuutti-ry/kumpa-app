@@ -19,7 +19,7 @@ name: A person who accepted an older wording of the terms is asked for the curre
     env:
       PERSONA: Kerttu Åkerlund
 - extendedWaitUntil:
-    visible: "Accept terms of use|Hyväksy käyttöehdot|Godkänn användarvillkoren|Your profile|Profiilisi|Din profil"
+    visible: "Accept terms of use|Hyväksy käyttöehdot|Godkänn användarvillkoren|(Conversations|Keskustelut|Samtal)(, .*)?"
     timeout: 15000
 # The welcome step, on a phone that remembered: asked as `notVisible`, in half
 # a second, and accepted behind a flag the condition clears (README).
@@ -65,7 +65,7 @@ name: A person who accepted an older wording of the terms is asked for the curre
 # nothing else asked: the name, the gender, whom she seeks and the rest stand,
 # and the extra questions after the bank are a new account's alone (#958).
 - extendedWaitUntil:
-    visible: "Your profile|Profiilisi|Din profil"
+    visible: "(Conversations|Keskustelut|Samtal)(, .*)?"
     timeout: 15000
 - assertNotVisible: "Extra questions \\d+ of \\d+|Lisäkysymykset \\d+ / \\d+|Extra frågor \\d+ av \\d+"
 - assertNotVisible: "Complete your profile before you start matching\\.|Seuranhaku avautuu valmiille profiileille\\. Sinun profiilistasi puuttuu vielä jotakin\\.|Din profil behöver vara klar för att du ska kunna matcha med andra\\. Något saknas ännu\\."

@@ -47,7 +47,7 @@ import { challengeOf } from "./verifier";
  */
 
 const { __router: router, __focus: focus } = jest.requireMock("expo-router") as {
-  __router: { push: jest.Mock; replace: jest.Mock; setParams: jest.Mock };
+  __router: { push: jest.Mock; dismissTo: jest.Mock; setParams: jest.Mock };
   __focus: () => void;
 };
 const { __store: store } = jest.requireMock("expo-secure-store") as {
@@ -251,7 +251,7 @@ function serve(options: { exchange?: () => Response | Promise<Response>; name?: 
     }
     return json({ error: { code: "not_found", message: "no", requestId: "r" } }, 404);
   });
-  router.replace.mockImplementation((to: string) => order.push(`replace ${to}`));
+  router.dismissTo.mockImplementation((to: string) => order.push(`dismissTo ${to}`));
   return { calls, order, account };
 }
 
@@ -471,7 +471,7 @@ const SAVED = [
 beforeEach(async () => {
   globalThis.fetch = network as unknown as typeof fetch;
   fetchMock.mockReset();
-  router.replace.mockReset();
+  router.dismissTo.mockReset();
   router.push.mockReset();
   router.setParams.mockReset();
   await clearSession();
@@ -869,10 +869,10 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     await first.unmount();
     dropAgreements();
     await renderWithTheme(<SignInScreen code={CODE} />);
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
     // The terms went with the app, so the welcome step asks them, and once they are in the rest
     // is saved, the consent as it was given and by no question of its own.
-    expect(order).toEqual(["POST /auth/exchange", "GET /onboarding", "replace /"]);
+    expect(order).toEqual(["POST /auth/exchange", "GET /onboarding", "dismissTo /"]);
     await agreeTo("terms", "en");
     await agreeTo("privacy", "en");
     await act(async () => saveWaitingAnswers());
@@ -980,7 +980,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       expect(agreeDisabled()).toBe(true);
       await toTheBrowser();
       await view.rerender(underProviders(<SignInScreen code={CODE} />));
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
       expect(
         calls
           .filter((call) => call.line === "POST /consents special_category")
@@ -1046,12 +1046,12 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       await waitFor(() => expect(sheet).toHaveBeenCalledTimes(1));
       // What was agreed went with the attempt, and its exchange records it.
       await view.rerender(underProviders(<SignInScreen code={CODE} />));
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
       expect(order.slice(1)).toEqual([
         "POST /consents terms",
         "POST /consents privacy",
         ...(newcomer ? SAVED : []),
-        "replace /",
+        "dismissTo /",
       ]);
     },
   );
@@ -1372,12 +1372,12 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       expect(screen.queryByText(/^To save your answers/)).toBeNull();
       await toTheBrowser();
       await view.rerender(underProviders(<SignInScreen code={CODE} />));
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
       expect(order).toEqual([
         "POST /auth/exchange",
         "POST /consents terms",
         "POST /consents privacy",
-        "replace /",
+        "dismissTo /",
       ]);
       expect(store.has(HELD)).toBe(false);
       // Nor do the first person's photos wait for anybody's account.
@@ -1397,8 +1397,8 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       await press("Try again");
       await waitFor(() => expect(sheet).toHaveBeenCalledTimes(2));
       await view.rerender(underProviders(<SignInScreen code={CODE} />));
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
-      expect(order).toEqual(["POST /auth/exchange", "replace /"]);
+      await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
+      expect(order).toEqual(["POST /auth/exchange", "dismissTo /"]);
     });
 
     it("still offers to go on from them, and asks for the consent again", async () => {
@@ -1431,7 +1431,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       await waitFor(() => expect(held()).not.toHaveProperty("specialCategory"));
       // The page was still open in the phone's browser, and its code comes after all.
       await view.rerender(underProviders(<SignInScreen code={CODE} />));
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
       expect(order).not.toContain("POST /consents special_category");
       // Whom one seeks is not saved without the consent.
       expect(order).not.toContain("PUT /preferences");
@@ -1447,7 +1447,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       await appState("background");
       await appState("active");
       await view.rerender(underProviders(<SignInScreen code={CODE} />));
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
       expect(order.slice(-SAVED.length - 1, -1)).toEqual(SAVED);
     });
   });
@@ -1583,14 +1583,14 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       attempt: challenge,
     });
     await view.rerender(underProviders(<SignInScreen code={CODE} />));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
     // All before the screen goes home: onboarding then finds them saved and asks the rest.
     expect(order).toEqual([
       "POST /auth/exchange",
       "POST /consents terms",
       "POST /consents privacy",
       ...SAVED,
-      "replace /",
+      "dismissTo /",
     ]);
     const sent = (line: string) => calls.find((call) => call.line === line);
     expect(sent("PUT /profile")?.body).toMatchObject({
@@ -1667,7 +1667,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
         await saveSession(NEXT);
       });
       await go();
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
       expect(calls.map((call) => call.line)).toEqual([
         "POST /auth/exchange",
         "POST /consents terms",
@@ -1684,7 +1684,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
           await saveSession(NEXT);
         });
         await go();
-        await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+        await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
         expect(calls.map((call) => call.line)).toEqual(["POST /auth/exchange", ...sent]);
       },
     );
@@ -1702,9 +1702,9 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
         await view.rerender(underProviders(<SignInScreen code={CODE} />));
         await pass(14_000);
         expect(calls.at(-1)?.line).toBe("PUT /preferences");
-        expect(router.replace).not.toHaveBeenCalled();
+        expect(router.dismissTo).not.toHaveBeenCalled();
         await pass(1_000);
-        expect(router.replace).toHaveBeenCalledWith("/");
+        expect(router.dismissTo).toHaveBeenCalledWith("/");
         expect(calls.at(-1)?.line).toBe("PUT /preferences");
         await go();
         await pass(100);
@@ -1748,7 +1748,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       const theirs = "file:///cache/kumpa-voice/2-1.wav";
       files.set(theirs, "sound");
       await act(async () => turn.resolve());
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
       expect(calls.map((call) => call.line)).toEqual(["POST /auth/exchange"]);
       expect([...files.keys()]).toEqual([theirs]);
     });
@@ -1805,7 +1805,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
         expect(wentUp()).toEqual(photos.map((uri) => [`Bearer ${tokens.accessToken}`, uri]));
         // The answers went too, and the screen that has gone changes nothing for the one that is up.
         expect(calls.map((call) => call.line)).toContain("PUT /profile");
-        expect(router.replace).not.toHaveBeenCalledWith("/");
+        expect(router.dismissTo).not.toHaveBeenCalledWith("/");
       });
 
       it("sends the next person theirs alone, and none of the first's", async () => {
@@ -1827,7 +1827,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
         await waitFor(() => expect(files.size).toBe(0));
         expect(wentUp()).toEqual(theirs.map(({ uri }) => [`Bearer ${NEXT.accessToken}`, uri]));
         expect(calls.filter((call) => call.line === "PUT /profile")).toEqual([]);
-        expect(router.replace).not.toHaveBeenCalledWith("/");
+        expect(router.dismissTo).not.toHaveBeenCalledWith("/");
       });
     });
 
@@ -1886,7 +1886,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
         await holdAnswers({ name: "Iida" });
       });
       await go();
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
       expect(held()).toMatchObject({ name: "Iida" });
     });
   });
@@ -1902,7 +1902,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       await toTheBrowser();
       expect(store.has(AFTER)).toBe(false);
       await view.rerender(underProviders(<SignInScreen code={CODE} />));
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
       expect(store.get(AFTER)).toBe(`${tokens.sessionId} start`);
       expect(await afterAt()).toBe("start");
     });
@@ -1911,7 +1911,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       serve();
       aLogin();
       await renderWithTheme(<SignInScreen code={CODE} />);
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
       expect(await afterAt()).toBe("start");
     });
 
@@ -1921,7 +1921,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
         serve({ exchange: () => json({ ...tokens, outcome }), name: "Aino" });
         aLogin();
         await renderWithTheme(<SignInScreen code={CODE} />);
-        await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+        await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
         expect(store.has(AFTER)).toBe(false);
         expect(await afterAt()).toBeNull();
       },
@@ -1936,7 +1936,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     await press("Continue where you left off");
     await toTheBrowser();
     await again.rerender(underProviders(<SignInScreen code={CODE} />));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
     const sent = (line: string) => calls.find((call) => call.line === line);
     expect(sent("PUT /profile")?.body).toMatchObject({
       displayName: "Aino",
@@ -1953,8 +1953,8 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     // Another attempt's mark, as if started elsewhere since: its code is exchanged, the answers are not its.
     await markLoginStarted("e".repeat(64));
     await view.rerender(underProviders(<SignInScreen code={CODE} />));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
-    expect(order).toEqual(["POST /auth/exchange", "replace /"]);
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
+    expect(order).toEqual(["POST /auth/exchange", "dismissTo /"]);
     // And they are gone, the photos too: the phone has an account signed in now.
     expect(store.has(HELD)).toBe(false);
     expect(takeHeldPhotos()).toEqual([]);
@@ -1972,8 +1972,8 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     // Not carried into this attempt: they are somebody's who never signed in.
     expect(held()).not.toHaveProperty("attempt");
     await view.rerender(underProviders(<SignInScreen code={CODE} />));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
-    expect(order).toEqual(["POST /auth/exchange", "replace /"]);
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
+    expect(order).toEqual(["POST /auth/exchange", "dismissTo /"]);
     expect(store.has(HELD)).toBe(false);
   });
 
@@ -2008,9 +2008,9 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
         expect(account.fields).toEqual(WALKED.fields);
         expect(order).toContain("PUT /account/gender");
         // Said before home, which waits for the person's word.
-        expect(router.replace).not.toHaveBeenCalled();
+        expect(router.dismissTo).not.toHaveBeenCalled();
         await press("Continue");
-        expect(router.replace.mock.calls).toEqual([["/"]]);
+        expect(router.dismissTo.mock.calls).toEqual([["/"]]);
         expect(router.push).not.toHaveBeenCalled();
         // Onboarding, opened for what may still be missing, is no newcomer's.
         expect(takeArrival()).toBe(false);
@@ -2023,7 +2023,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       router.push.mockImplementation((to: string) => order.push(`push ${to}`));
       await heading(TITLE);
       await press("Your profile");
-      expect(order.slice(-2)).toEqual(["replace /", "push /profile"]);
+      expect(order.slice(-2)).toEqual(["dismissTo /", "push /profile"]);
     });
 
     it("goes home by Android's back key, and never back to the questions", async () => {
@@ -2036,7 +2036,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       await signedIn("resumed");
       await heading(TITLE);
       await act(async () => expect(keys.at(-1)?.()).toBe(true));
-      expect(router.replace.mock.calls).toEqual([["/"]]);
+      expect(router.dismissTo.mock.calls).toEqual([["/"]]);
     });
 
     it.each([
@@ -2063,7 +2063,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       ["a new account, which has none of its own", "created", ""],
     ])("is not said to %s", async (_who, outcome, name) => {
       await signedIn(outcome, name);
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
       expect(screen.queryByRole("heading", { name: TITLE })).toBeNull();
       expect(takeArrival()).toBe(true);
     });
@@ -2082,7 +2082,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       expect(JSON.stringify(held())).not.toContain(CODE_KEPT);
       await toTheBrowser();
       await view.rerender(underProviders(<SignInScreen code={CODE} />));
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
       expect(order.slice(-SAVED.length - 1, -1)).toEqual(SAVED);
       expect(JSON.stringify(calls)).not.toContain(CODE_KEPT);
       expect(calls.filter(({ line }) => line.includes("invitation"))).toEqual([]);
@@ -2108,7 +2108,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       return json({ error: { code: "internal_error", message: "x", requestId: "r" } }, 500);
     });
     await view.rerender(underProviders(<SignInScreen code={CODE} />));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
     expect(order).toContain("POST /auth/exchange");
     expect(currentSession()?.sessionId).toBe(tokens.sessionId);
     expect(screen.queryByText("Couldn’t sign in")).toBeNull();
@@ -2174,7 +2174,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       await press("Continue where you left off");
       await toTheBrowser();
       await view.rerender(underProviders(<SignInScreen code={CODE} />));
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
       expect(order.slice(-SAVED.length - 1, -1)).toEqual(SAVED);
     });
 
@@ -2265,13 +2265,13 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       await view.rerender(underProviders(<SignInScreen error="auth_under_18" />));
       expect(await screen.findByText(NOT_REQUESTED)).toBeTruthy();
       await act(async () => answer.resolve(json(tokens)));
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
       expect(order).toEqual([
         "POST /auth/exchange",
         "POST /consents terms",
         "POST /consents privacy",
         ...SAVED,
-        "replace /",
+        "dismissTo /",
       ]);
       expect(takeHeldPhotos()).toHaveLength(2);
       expect(files.size).toBe(2);
@@ -2289,8 +2289,8 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     await view.rerender(underProviders(<SignInScreen error="auth_cancelled" />));
     expect(await screen.findByText("Nothing was saved.")).toBeTruthy();
     await view.rerender(underProviders(<SignInScreen code={CODE} />));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
-    expect(order).toEqual(["POST /auth/exchange", "replace /"]);
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
+    expect(order).toEqual(["POST /auth/exchange", "dismissTo /"]);
   });
 
   it("still ends what is held at a refusal that lasts after another refusal came first", async () => {
@@ -2337,7 +2337,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     const challenge = await toTheBrowser();
     expect(held()).toMatchObject({ ...WALKED, attempt: challenge });
     await view.rerender(underProviders(<SignInScreen code={CODE} />));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
     expect(order.slice(-SAVED.length - 1, -1)).toEqual(SAVED);
   });
 
@@ -2371,7 +2371,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     expect(consentOn()).toBe(false);
     await toTheBrowser();
     await view.rerender(underProviders(<SignInScreen code={CODE} />));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
     expect(order.slice(-SAVED.length - 1, -1)).toEqual(SAVED);
   });
 
@@ -2395,14 +2395,14 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
       late.resolve(json({ error: { code: "auth_code_used", message: "x", requestId: "r" } }, 401)),
     );
     await view.rerender(underProviders(<SignInScreen code={"d".repeat(43)} />));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
     expect(order).toEqual([
       "POST /auth/exchange",
       "POST /auth/exchange",
       "POST /consents terms",
       "POST /consents privacy",
       ...SAVED,
-      "replace /",
+      "dismissTo /",
     ]);
   });
 
@@ -2424,7 +2424,7 @@ describe("SignInScreen: the questions before the bank (#863, ADR-010 §23)", () 
     await press("Try again");
     await toTheBrowser();
     await view.rerender(underProviders(<SignInScreen code={"d".repeat(43)} />));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
     expect(order.filter((line) => line === "POST /auth/exchange")).toHaveLength(2);
     expect(order.slice(-SAVED.length - 1, -1)).toEqual(SAVED);
   });

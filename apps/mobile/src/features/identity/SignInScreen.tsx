@@ -346,7 +346,9 @@ export function SignInScreen({ code, error, until, reason, caseNumber }: SignInP
           takeArrival();
           setPhase({ kind: "had" });
         } else {
-          router.replace("/");
+          // Back to the home the bank was left from: another one on top of it
+          // would have Android's back go from home to home.
+          router.dismissTo("/");
         }
       } catch (failure: unknown) {
         bringsNothing();
@@ -385,13 +387,19 @@ export function SignInScreen({ code, error, until, reason, caseNumber }: SignInP
   // (ADR-081 §5, #870). What is recorded for somebody signed in, after the exchange, has no time
   // limit of its own, so the key works again from there.
   const keyHeld = phase.kind === "exchanging" && status !== "signed-in";
+  // The bank's return opens this screen over the start it was left from, which still listens to the
+  // key: from the first screen here the app is left at once, and not by presses nobody sees answered.
+  const first =
+    stage === "intro" && status === "signed-out" && (code !== undefined || error !== undefined);
   const backRef = useRef(back);
   backRef.current = keyHeld
     ? () => undefined
     : phase.kind === "had"
-      ? () => router.replace("/")
-      : back;
-  const stepsBack = stage === "terms" || stage === "identify" || stage === "review";
+      ? () => router.dismissTo("/")
+      : first
+        ? () => BackHandler.exitApp()
+        : back;
+  const stepsBack = stage === "terms" || stage === "identify" || stage === "review" || first;
   useEffect(() => {
     if (!stepsBack || Platform.OS !== "android") return;
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -525,7 +533,7 @@ export function SignInScreen({ code, error, until, reason, caseNumber }: SignInP
   if (phase.kind === "had") {
     const home = () => {
       tap();
-      router.replace("/");
+      router.dismissTo("/");
     };
     return (
       <StepFrame

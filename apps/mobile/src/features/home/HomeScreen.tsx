@@ -10,10 +10,10 @@ import { Ink } from "@/components/ui/ink";
 import { Text } from "@/components/ui/text";
 import { ChatsButton } from "@/features/chat";
 import { useOnboardingGate, useSession } from "@/features/identity";
-import { QueueButton, StarsButton } from "@/features/matching";
+import { ChoicesButton, QueueButton } from "@/features/matching";
 import { Notices, PushOffer } from "@/features/notifications";
 import { GateCard, PondCard } from "@/features/pond";
-import { MissingFromProfile } from "@/features/profile";
+import { MissingFromProfile, ProfileButton } from "@/features/profile";
 import { useT } from "@/lib/locale";
 import { useHapticTap } from "@/theme/haptics";
 import { StoreRating } from "./StoreRating";
@@ -24,9 +24,10 @@ const MARK = require("../../../assets/logo-mark.png");
 
 /**
  * The home screen of a signed-in person (#143): whether matching is open and the
- * way to the people, the way to the profile (which holds the photos, the
- * deal-breakers and the later questions, #239), the conversations, how many
- * people have completed their profiles last (#54, #581), and the settings. An
+ * way to the people, the conversations and how many people have completed their
+ * profiles last (#54, #581); over them the settings at the left and the
+ * person's own photo at the right, the way to their profile (which holds the
+ * photos, the deal-breakers and the later questions, #239). An
  * account that has not
  * finished onboarding (#46) is sent there first; until the status is known
  * and complete, nothing that needs a finished account shows. Somebody whose
@@ -41,13 +42,15 @@ export function HomeScreen() {
   const session = useSession();
   const [notices, setNotices] = useState(false);
   const [offer, setOffer] = useState(false);
+  const finished = gate.status === "complete" || gate.status === "let-in";
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      {/* The gear at the right (#511). */}
-      <View className="flex-row justify-end px-2">
+      {/* The gear where other screens have their way back, and the person's own
+          photo, the way to their profile, at the right (the maintainer, 01/01/2027). */}
+      <View className="flex-row items-center justify-between px-[20px] py-[10px]">
         <Button
-          variant="ghost"
+          variant="outline"
           size="icon"
           accessibilityLabel={t("home.settings.open")}
           onPress={() => {
@@ -57,6 +60,7 @@ export function HomeScreen() {
         >
           <Icon as={Settings} />
         </Button>
+        {finished && <ProfileButton />}
       </View>
       <ScrollView
         contentContainerClassName="flex-grow items-center justify-center gap-4 p-[20px]"
@@ -82,39 +86,40 @@ export function HomeScreen() {
           </View>
         )}
 
-        {(gate.status === "complete" || gate.status === "let-in") && (
+        {finished && (
           <View className="w-full max-w-md gap-4">
             {/* What must reach the person even without a push, unread, first (#176). */}
             <Notices onShown={setNotices} />
             {/* Whether matching is open for the person (#500); once it is, the way to the
-                queue (#379), the way to the Later list while it shows somebody
+                queue (#379), the way to Your choices while it shows somebody
                 (#575), and the one offer of notifications, since now there is something to
                 tell (#102, ADR-055 §9). While the profile lacks something, what it
-                lacks and the way to the profile, in the card; otherwise that way
-                follows the card (#745). */}
+                lacks and the way to the profile, in the card (#745). */}
             <GateCard
               // Read again once an answer that was waiting on the phone is saved.
               key={gate.landed}
               whenOpen={
                 <>
                   <QueueButton />
-                  <StarsButton />
+                  <ChoicesButton />
                   <PushOffer onShown={setOffer} />
                 </>
               }
               whenIncomplete={(sentence) => <MissingFromProfile>{sentence}</MissingFromProfile>}
-              toProfile={(inCard) => (
-                <Button
-                  variant={inCard ? "default" : "outline"}
-                  accessibilityLabel={t("profile.home.open")}
-                  onPress={() => {
-                    tap();
-                    router.push("/profile");
-                  }}
-                >
-                  <Text>{t("profile.home.open")}</Text>
-                </Button>
-              )}
+              // Once nothing is lacking, the photo in the corner is the way there.
+              toProfile={(inCard) =>
+                inCard && (
+                  <Button
+                    accessibilityLabel={t("profile.home.open")}
+                    onPress={() => {
+                      tap();
+                      router.push("/profile");
+                    }}
+                  >
+                    <Text>{t("profile.home.open")}</Text>
+                  </Button>
+                )
+              }
             />
             {/* The conversations a match opens, with what is unread (#348). */}
             <ChatsButton />

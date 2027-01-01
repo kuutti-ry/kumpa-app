@@ -1,14 +1,15 @@
 # Several fields and several answers to what one does now, as many as apply
 # (#178, ADR-019 §1; no cap since #239): a fourth tap is taken like the first,
-# and Ask me later keeps what was stored. A list of fourteen or more shows its
-# ten commonest first, with what one has chosen among them, and Show more adds
-# the next ten until there are no more; nothing is searched (the maintainer,
-# 28/12/2026). The seventeen fields take one press, the forty languages three,
-# and the six answers to what one does now stand whole. Sanna's field is arts
-# and culture, which stands past the first ten, and she is at work; nothing is
-# saved.
+# and leaving by the arrow without saving keeps what was stored, since the one
+# button saves once something is answered (the maintainer, 01/01/2027). A list of
+# fourteen or more shows its ten commonest first, with what one has chosen among
+# them, and Show more adds the next ten until there are no more; nothing is
+# searched (the maintainer, 28/12/2026). The seventeen fields take one press, the
+# forty languages three, and the six answers to what one does now stand whole.
+# Sanna's field is arts and culture, which stands past the first ten, and she is
+# at work; nothing is saved.
 appId: fi.kumpa
-name: Field and work status take as many choices as apply, Ask me later keeps what was stored, and long lists show more on a press
+name: Field and work status take as many choices as apply, leaving unsaved keeps what was stored, and long lists show more on a press
 ---
 - runFlow: ../common/sign-in.yaml
 - openLink: fi.kumpa://profile/later/field
@@ -32,13 +33,22 @@ name: Field and work status take as many choices as apply, Ask me later keeps wh
     direction: DOWN
     centerElement: true
     timeout: 60000
-# Ask me later writes nothing: opened again, only the stored answer.
+# An answer stands, so the button saves and there is no Skip: the arrow is the way
+# out that writes nothing, once the person says so. Opened again, only the stored answer.
 - scrollUntilVisible:
-    element: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+    element: "Continue|Jatka|Fortsätt"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+- assertNotVisible: "Skip|Ohita|Hoppa över"
+- tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
+- extendedWaitUntil:
+    visible: "Leave without saving|Poistu tallentamatta|Lämna utan att spara"
+    timeout: 15000
+- tapOn: "Leave without saving|Poistu tallentamatta|Lämna utan att spara"
+- extendedWaitUntil:
+    visible: "(Name|Nimi|Namn)(, .*)?"
+    timeout: 15000
 - openLink: fi.kumpa://profile/later/field
 - extendedWaitUntil:
     visible: "Field of study or work|Opiskelu- tai työala|Studie- eller yrkesområde"
@@ -62,12 +72,14 @@ name: Field and work status take as many choices as apply, Ask me later keeps wh
 - assertVisible: "✓ (Retired|Eläkkeellä|Pensionerad)"
 - assertVisible: "✓ (Entrepreneur|Yrittäjä|Företagare)"
 - assertVisible: "✓ (At work|Töissä|I arbete)"
-- scrollUntilVisible:
-    element: "Ask me later|Kysy myöhemmin|Fråga mig senare"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
-- tapOn: "Ask me later|Kysy myöhemmin|Fråga mig senare"
+- tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
+- extendedWaitUntil:
+    visible: "Leave without saving|Poistu tallentamatta|Lämna utan att spara"
+    timeout: 15000
+- tapOn: "Leave without saving|Poistu tallentamatta|Lämna utan att spara"
+- extendedWaitUntil:
+    visible: "(Name|Nimi|Namn)(, .*)?"
+    timeout: 15000
 
 # The languages are named in the app's language (#238), the most spoken first;
 # Tagalog, whose name the three catalogues share, comes with the second ten.

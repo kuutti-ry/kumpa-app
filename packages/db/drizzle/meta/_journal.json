@@ -288,6 +288,13 @@
       "when": 1798829884718,
       "tag": "0040_ten_interests_at_most",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798833120622,
+      "tag": "0041_no_vaping_deal_breaker",
+      "breakpoints": true
     }
   ]
 }

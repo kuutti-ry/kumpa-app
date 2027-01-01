@@ -7,7 +7,7 @@
 # first time (#681), brings back with Undo, passes, takes back again and likes;
 # the one after she reports and blocks from the card's header with a reason and
 # a short note (ADR-030 §11), and it leaves the screen; the last one she leaves
-# for later too. Then the queue says that is everybody, leads to the Later list,
+# for later too. Then the queue says that is everybody, leads to Your choices,
 # where later-list.yaml goes on from, and its button into What you seek leads
 # there and back. Which of Katja, Minna and Riikka comes when is the day's
 # order, so the flow decides by place, never by name.
@@ -32,13 +32,14 @@ name: The queue shows one card at a time, liking back makes a match, Later and U
     timeout: 60000
 - assertVisible: "Matching is open for you\\.|Seuranhaku on sinulle auki\\.|Matchningen är öppen för dig\\."
 - tapOn: "See people|Katso ihmisiä|Se profiler"
-# Henna first, labelled: she liked Iida, so there is no flower on her card.
+# Henna first, labelled: she liked Iida, so there is no star on her card's photo.
 - extendedWaitUntil:
     visible: "Liked you|Tykkäsi sinusta|Gillade dig"
     timeout: 15000
 - assertVisible: "Henna, \\d+"
-- assertNotVisible: "Send a flower|Lähetä kukka|Skicka en blomma"
-# The day's likes, said beside the buttons from the first card (#524).
+- assertNotVisible: "Shoot a star|Lähetä tähdenlento|Skicka ett stjärnfall"
+# The day's likes, said from the first card in a tag beside the reason (#524; the
+# maintainer, 01/01/2027).
 - assertVisible: "10 likes left today|10 tykkäystä jäljellä tänään|10 gillningar kvar i dag"
 # Her town and how far, words on the line under her name, above the photo
 # (ADR-061 §3, §5, #644): Henna lives the nearest of the four, and no digits or
@@ -146,7 +147,7 @@ name: The queue shows one card at a time, liking back makes a match, Later and U
 # of the two. Scrolled to and tapped as itself: since the step asks about one
 # photo too (#476), the label alone can come into view with its field still
 # below the fold, and "below the label" then found the queue's bar behind the
-# dialog, whose Send a fish (the flower since #681) took the tap (a run of
+# dialog, where Send a fish, today's star, still stood and took the tap (a run of
 # 27/10/2026).
 - scrollUntilVisible:
     element:
@@ -179,16 +180,17 @@ name: The queue shows one card at a time, liking back makes a match, Later and U
 # The last card goes on the Later list too: the like before took the first
 # off, so the list holds this one alone and says so again (#681).
 - extendedWaitUntil:
-    visible: "Send a flower|Lähetä kukka|Skicka en blomma"
+    visible: "Shoot a star|Lähetä tähdenlento|Skicka ett stjärnfall"
     timeout: 15000
 - waitForAnimationToEnd
 - tapOn: "Later|Myöhemmin|Senare"
 # The end, in words, once a read finds nobody: no count, no word of tomorrow,
-# and the way to the Later list, which holds somebody (#681).
+# and the way to Your choices, which shows somebody (#681; the maintainer,
+# 01/01/2027).
 - extendedWaitUntil:
     visible: "That's everybody for now\\.|Siinä kaikki tällä erää\\.|Det var alla för tillfället\\."
     timeout: 15000
-- assertVisible: "Later list|Myöhemmin-lista|Senare-listan"
+- assertVisible: "Your choices|Valintasi|Dina val"
 - assertNotVisible: "Like|Tykkää|Gilla"
 - assertNotVisible: "Pass|Ohita|Hoppa över"
 - assertNotVisible: "Later|Myöhemmin|Senare"

@@ -36,7 +36,7 @@ const { __store: store } = jest.requireMock("expo-secure-store") as {
   __store: Map<string, string>;
 };
 const { __router: router } = jest.requireMock("expo-router") as {
-  __router: { replace: jest.Mock };
+  __router: { dismissTo: jest.Mock };
 };
 const { openBrowserAsync: sheet } = jest.requireMock("expo-web-browser") as {
   openBrowserAsync: jest.Mock;
@@ -94,7 +94,7 @@ const json = (body: unknown, status: number) =>
 beforeEach(async () => {
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   fetchMock.mockReset();
-  router.replace.mockReset();
+  router.dismissTo.mockReset();
   turned.mockReset().mockReturnValue(false);
   turn.mockReset().mockResolvedValue(true);
   sheet.mockReset().mockResolvedValue({ type: "cancel" });
@@ -287,7 +287,7 @@ describe("SignInScreen: Android's back key while a code is exchanged (ADR-081 §
     expect(screen.queryByRole("button", { name: offered })).toBeNull();
 
     await act(async () => answer.resolve(json({ ...SESSION, outcome: "resumed" }, 200)));
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
     expect(currentSession()).toEqual(SESSION);
   });
 
@@ -320,7 +320,7 @@ describe("SignInScreen: Android's back key while a code is exchanged (ADR-081 §
       expect(screen.queryByRole("button", { name: offered })).toBeNull();
 
       await act(async () => recorded.resolve(json({}, 500)));
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
     },
   );
 
@@ -335,7 +335,46 @@ describe("SignInScreen: Android's back key while a code is exchanged (ADR-081 §
     await screen.findByRole("button", { name: "Try again" });
     expect(await backKey()).toBe(true);
     expect(await heading(FIRST)).toBeTruthy();
+  });
+
+  // The start the bank was left from is still under the return's screen and listens too: its
+  // steps would answer the key unseen.
+  it.each([
+    ["a code that was refused", { code: CODE }],
+    ["a refusal", { error: "auth_cancelled" }],
+  ])(
+    "leaves the app at once from the first screen the return opened with %s",
+    async (_what, link) => {
+      jest.replaceProperty(Platform, "OS", "android");
+      const exit = jest.spyOn(BackHandler, "exitApp").mockImplementation(() => undefined);
+      await markLoginStarted(VERIFIER);
+      fetchMock.mockResolvedValue(
+        json({ error: { code: "auth_code_used", message: "x", requestId: "r" } }, 401),
+      );
+      const backKey = backKeyOf();
+      const under = jest.fn(() => true);
+      BackHandler.addEventListener("hardwareBackPress", under);
+      await renderWithTheme(<SignInScreen {...link} />);
+      await screen.findByRole("button", { name: "Try again" });
+      expect(await backKey()).toBe(true);
+      expect(await heading(FIRST)).toBeTruthy();
+      expect(exit).not.toHaveBeenCalled();
+      expect(await backKey()).toBe(true);
+      expect(exit).toHaveBeenCalledTimes(1);
+      expect(under).not.toHaveBeenCalled();
+    },
+  );
+
+  it("leaves the key to the home under it where somebody is signed in", async () => {
+    jest.replaceProperty(Platform, "OS", "android");
+    const exit = jest.spyOn(BackHandler, "exitApp").mockImplementation(() => undefined);
+    const backKey = backKeyOf();
+    await openedSignedIn({ error: "auth_cancelled" });
+    await heading(BANK);
+    expect(await backKey()).toBe(true);
+    expect(await heading(FIRST)).toBeTruthy();
     expect(await backKey()).toBe(false);
+    expect(exit).not.toHaveBeenCalled();
   });
 
   it("steps back again once the API has not answered for the code's minute", async () => {
@@ -426,7 +465,7 @@ describe("SignInScreen: the screens shown while a code is exchanged elsewhere (#
       expect(screen.queryByRole("button", { name: offered })).toBeNull();
 
       await act(async () => answer.resolve(json({ ...SESSION, outcome: "resumed" }, 200)));
-      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+      await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
       expect(currentSession()).toEqual(SESSION);
       expect(screen.queryByRole("button", { name: offered })).toBeNull();
     },

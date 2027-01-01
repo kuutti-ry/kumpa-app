@@ -130,7 +130,6 @@ const ANSWERED = {
   hasKids: "no",
   wantsKids: "want",
   smoking: "never",
-  nicotine: ["none"],
   languages: ["fi"],
   drugsAttitude: "not_for_me",
   height: 170,
@@ -142,7 +141,6 @@ const DEAL_BREAKER_ROWS = [
   KIDS,
   "Kids in the future",
   SMOKING,
-  "Vaping",
   "Languages",
   "Views on drug use",
   "Height",
@@ -150,6 +148,10 @@ const DEAL_BREAKER_ROWS = [
   "Religion",
   "Distance",
 ];
+
+/** Over the deal-breakers one can add, and in place of those in use while there is none. */
+const ADD = "You can add";
+const NONE = "None yet";
 
 const row = (title: string) => screen.getByRole("button", { name: title });
 const heard = (title: string) => row(title).props.accessibilityValue?.text as string | undefined;
@@ -235,6 +237,7 @@ describe("SeekScreen", () => {
 
   it("has onboarding's three questions in their order, then a row per deal-breaker, and nothing else to press", async () => {
     await opened();
+    await waitFor(() => expect(screen.getByText(NONE)).toBeTruthy());
     expect(screen.getAllByRole("button").map((node) => node.props.accessibilityLabel)).toEqual([
       "Back",
       WHOM,
@@ -289,6 +292,33 @@ describe("SeekScreen", () => {
       await handBack();
       await waitFor(() => expect(screen.getByText("1/2")).toBeTruthy());
       expect(screen.queryByText("0/2")).toBeNull();
+    });
+
+    it("puts one among those in use once its screen hands back, and back among those one can add once it is off (the maintainer, 01/01/2027)", async () => {
+      const { server } = await opened({ fields: ANSWERED });
+      await waitFor(() => expect(screen.getByText(NONE)).toBeTruthy());
+      /** What stands over the heading and under it, by the rows. */
+      const groups = () => {
+        const words = JSON.stringify(screen.toJSON());
+        const heading = words.indexOf(`"${ADD}"`);
+        const at = (title: string) => words.indexOf(`"accessibilityLabel":"${title}"`);
+        return {
+          used: DEAL_BREAKER_ROWS.filter((title) => at(title) < heading),
+          free: DEAL_BREAKER_ROWS.filter((title) => at(title) > heading),
+        };
+      };
+      expect(groups()).toEqual({ used: [], free: DEAL_BREAKER_ROWS });
+      server.dealBreakers = [dealBreaker("smoking", ["never"])];
+      await handBack();
+      await waitFor(() => expect(screen.queryByText(NONE)).toBeNull());
+      expect(groups()).toEqual({
+        used: [SMOKING],
+        free: DEAL_BREAKER_ROWS.filter((title) => title !== SMOKING),
+      });
+      server.dealBreakers = [];
+      await handBack();
+      await waitFor(() => expect(screen.getByText(NONE)).toBeTruthy());
+      expect(groups().used).toEqual([]);
     });
   });
 
@@ -429,11 +459,11 @@ describe("SeekScreen", () => {
     expectAnswer("Distance", "Close");
   });
 
-  it("says Everyone on what the person answered and set no filter on", async () => {
+  it("says nothing on what the person answered and set no filter on, and asks for the rest first", async () => {
     await opened({ fields: { intent: "long_term", smoking: "never" } });
-    await waitFor(() => expect(heard(SMOKING)).toBeDefined());
-    expectAnswer(SMOKING, "Everyone");
-    expectAnswer(KIDS, "Share yours first");
+    await waitFor(() => expectAnswer(KIDS, "Share yours first"));
+    expect(heard(SMOKING)).toBeUndefined();
+    expect(within(row(SMOKING)).getAllByText(/./)).toHaveLength(1);
   });
 
   it("says nothing of the deal-breakers when they could not be read: each one's screen says why", async () => {
@@ -443,7 +473,9 @@ describe("SeekScreen", () => {
       expect(heard(title)).toBeUndefined();
       expect(row(title).props.accessibilityHint).toBeUndefined();
     }
-    expect(screen.queryByText("Everyone")).toBeNull();
+    // Not even that there is none, or which could be added.
+    expect(screen.queryByText(NONE)).toBeNull();
+    expect(screen.queryByText(ADD)).toBeNull();
     // No count and no (i): nothing is known that they could say.
     expect(screen.queryByText(/^\d+\/\d+$/)).toBeNull();
     expect(screen.queryByRole("button", { name: ABOUT })).toBeNull();
@@ -454,7 +486,7 @@ describe("SeekScreen", () => {
 
   it("opens each row's own screen, and goes back with its back button", async () => {
     await opened({ fields: ANSWERED });
-    await waitFor(() => expect(heard(SMOKING)).toBe("Everyone"));
+    await waitFor(() => expect(screen.getByText(NONE)).toBeTruthy());
     for (const title of [WHOM, AGES, INTENT, ...DEAL_BREAKER_ROWS]) await press(row(title));
     expect(router.push.mock.calls.map(([path]) => path)).toEqual([
       "/profile/seek/whom",
@@ -464,7 +496,6 @@ describe("SeekScreen", () => {
       "/profile/deal-breakers/hasKids",
       "/profile/deal-breakers/wantsKids",
       "/profile/deal-breakers/smoking",
-      "/profile/deal-breakers/nicotine",
       "/profile/deal-breakers/languages",
       "/profile/deal-breakers/drugsAttitude",
       "/profile/deal-breakers/height",
@@ -482,8 +513,7 @@ describe("SeekScreen", () => {
       fields: { intent: "long_term", smoking: "never" },
       dealBreakers: [dealBreaker("hasKids", ["no"], true)],
     });
-    await waitFor(() => expect(heard(SMOKING)).toBe("Everyone"));
-    expectAnswer("Kids in the future", "Share yours first");
+    await waitFor(() => expectAnswer("Kids in the future", "Share yours first"));
     await press(row("Kids in the future"));
     await press(row("Relationship structure"));
     expect(router.push.mock.calls.map(([path]) => path)).toEqual([
@@ -500,12 +530,13 @@ describe("SeekScreen", () => {
     ]);
   });
 
-  it("the row says Everyone once that answer is given and the question hands back, and opens its own screen", async () => {
+  it("the row asks for nothing once that answer is given and the question hands back, and opens its own screen", async () => {
     const { server } = await opened({ fields: { intent: "long_term" } });
     await waitFor(() => expect(heard(SMOKING)).toBe("Share yours first"));
     server.fields = { intent: "long_term", smoking: "never" };
     await handBack();
-    await waitFor(() => expect(heard(SMOKING)).toBe("Everyone"));
+    await waitFor(() => expect(heard(SMOKING)).toBeUndefined());
+    expectAnswer(KIDS, "Share yours first");
     await press(row(SMOKING));
     expect(router.push).toHaveBeenLastCalledWith("/profile/deal-breakers/smoking");
   });
@@ -602,7 +633,8 @@ describe("SeekScreen", () => {
     await waitFor(() => expect(row(WHOM)).toBeTruthy());
     await waitFor(() => expect(answer).toBeDefined());
     expect(heard(SMOKING)).toBeUndefined();
-    expect(screen.queryByText("Everyone")).toBeNull();
+    expect(screen.queryByText(NONE)).toBeNull();
+    expect(screen.queryByText(ADD)).toBeNull();
     await act(async () => {
       answer?.(json({ dealBreakers: server.dealBreakers, max: 2 }));
       await settle();
@@ -731,17 +763,13 @@ describe("SeekScreen", () => {
   });
 
   it.each([
-    ["fi-FI", "Ketä etsit?", "Ketä tahansa", "Tupakointi", "Kaikki"],
-    ["sv-FI", "Vem söker du?", "Vem som helst", "Rökning", "Alla"],
-  ])("says Anyone and Everyone in %s", async (tag, whom, anyone, smoking, everyone) => {
+    ["fi-FI", "Ketä etsit?", "Ketä tahansa"],
+    ["sv-FI", "Vem söker du?", "Vem som helst"],
+  ])("says Anyone in %s", async (tag, whom, anyone) => {
     await inLocale(tag, async () => {
-      fakeApi({
-        seeks: ["woman", "man", "non_binary"],
-        fields: { intent: "long_term", smoking: "never" },
-      });
+      fakeApi({ seeks: ["woman", "man", "non_binary"] });
       await show(<SeekScreen />);
-      await waitFor(() => expect(heard(smoking)).toBe(everyone));
-      expectAnswer(whom, anyone);
+      await waitFor(() => expectAnswer(whom, anyone));
     });
   });
 });

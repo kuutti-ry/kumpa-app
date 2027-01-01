@@ -53,8 +53,9 @@ const SnusCan = drawn(
  * deal-breakers and on the card's chips: a beer for drinking, a cigarette for
  * smoking, a tin for snus. A question's own label has none, as the designers'
  * wireframe draws it. Placeholders until the designer draws the set;
- * decorative, so the words alone name the field. A religion has none, neither
- * here nor on its options (the maintainer, 27/12/2026), and the name of a
+ * decorative, so the words alone name the field. A religion has none on a card
+ * nor on its options (the maintainer, 27/12/2026), and folded hands in its row
+ * among the deal-breakers, where every row has one (01/01/2027); the name of a
  * university abroad and a typed hobby none, since a card shows them as the
  * school and the hobby they name. The distance
  * among the deal-breakers has one, being no field of the registry (ADR-061 §7).

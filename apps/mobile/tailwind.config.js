@@ -50,6 +50,12 @@ module.exports = {
         "chip-1": token("chip-1"),
         "chip-2": token("chip-2"),
         "chip-3": token("chip-3"),
+        // The shooting star's metal (the maintainer, 01/01/2027): its grey and its light; flat in high contrast.
+        silver: {
+          DEFAULT: token("silver"),
+          shine: token("silver-shine"),
+          foreground: token("silver-foreground"),
+        },
         // The bands of the bar of whom people seek (SeeksBar, #581); no text sits on them.
         seeks: {
           men: token("seeks-men"),

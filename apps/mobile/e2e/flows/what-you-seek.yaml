@@ -226,14 +226,14 @@ name: What you seek lists whom, the ages, why and the deal-breakers, and each ch
 - waitForAnimationToEnd
 
 # The deal-breakers are a row each, the distance last, and each opens its own
-# screen, with no line over it either. Back on the list its row is what tells:
-# the screen's only Everyone wears the tick.
+# screen, with no line over it either. A row of one not in use says nothing (the
+# maintainer, 01/01/2027), so back on the list it is the screen's Everyone that
+# has gone.
 - scrollUntilVisible:
     element: "(Distance|Etäisyys|Avstånd)(, .*)?"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- assertVisible: "((Distance|Etäisyys|Avstånd), )?(Everyone|Kaikki|Alla)"
 - tapOn: "(Distance|Etäisyys|Avstånd)(, .*)?"
 - extendedWaitUntil:
     visible: "✓ Everyone|✓ Kaikki|✓ Alla"
@@ -242,9 +242,10 @@ name: What you seek lists whom, the ages, why and the deal-breakers, and each ch
 - assertNotVisible: "It works both ways: it also decides who sees you\\.|Tämä toimii molempiin suuntiin: se ratkaisee myös, ketkä näkevät sinut\\.|Det här gäller åt båda håll: det avgör också vilka som ser dig\\."
 - tapOn: "Back|Takaisin|Tillbaka"
 - extendedWaitUntil:
-    visible: "((Distance|Etäisyys|Avstånd), )?(Everyone|Kaikki|Alla)"
+    notVisible: "✓ Everyone|✓ Kaikki|✓ Alla"
     timeout: 15000
 - waitForAnimationToEnd
+- assertVisible: "(Distance|Etäisyys|Avstånd)(, .*)?"
 
 # One answer, one door: the profile's own section no longer asks it. By its
 # link, since Back from this list now leads to Settings, where the flow came from.

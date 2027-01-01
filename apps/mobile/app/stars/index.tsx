@@ -1,6 +1,6 @@
-import { StarredScreen } from "@/features/matching";
+import { ChoicesScreen } from "@/features/matching";
 
-/** The Later list: the people the person chose Later on (#575, #681). */
-export default function StarredRoute() {
-  return <StarredScreen />;
+/** Your choices: the Later list (#575, #681) and the person's own likes. */
+export default function ChoicesRoute() {
+  return <ChoicesScreen />;
 }

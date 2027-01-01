@@ -46,7 +46,7 @@ name: A phone number in the bio is refused on leaving with the reason, and the s
 - extendedWaitUntil:
     visible: "Your card|Korttisi|Ditt kort"
     timeout: 15000
-# Her bio is down the card, under her third photo, after her first prompt.
+# Her bio is down the card, under her first photo and the key facts.
 - scrollUntilVisible:
     element: "Arkkitehti, joka piirtää.*"
     direction: DOWN

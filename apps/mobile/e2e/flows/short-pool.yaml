@@ -110,7 +110,7 @@ name: With few people left, the queue's end offers the deal-breakers to relax fo
     commands:
       - openLink: fi.kumpa://
       - extendedWaitUntil:
-          visible: "Your profile|Profiilisi|Din profil"
+          visible: "See people|Katso ihmisiä|Se profiler"
           timeout: 15000
       - openLink: fi.kumpa://profile/deal-breakers/smoking
       - extendedWaitUntil:

@@ -8,8 +8,13 @@ import {
   tells,
 } from "@kuutti/schema";
 import { useRouter } from "expo-router";
+import Ban from "lucide-react-native/icons/ban";
+import CirclePause from "lucide-react-native/icons/circle-pause";
+import HandsFolded from "lucide-react-native/icons/hands-folded";
 import { useCallback, useState } from "react";
-import { RowGroup } from "@/components/RowGroup";
+import { View } from "react-native";
+import { type Row, RowGroup } from "@/components/RowGroup";
+import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
 import { useHapticTap } from "@/theme/haptics";
 import { fetchDealBreakers } from "./client";
@@ -18,12 +23,15 @@ import { filterLabelKey, filterOptionKey } from "./keys";
 import { laterAnswerPath } from "./later/LaterFieldScreen";
 import { sectionAnswerPath, sectionOf } from "./sections";
 
+/** A card's religion has no icon, and here a row without one would stand out among the others. */
+const ICONS = { ...FIELD_ICONS, religion: HandsFolded };
+
 export const dealBreakerPath = (field: DealBreakerField) =>
   `/profile/deal-breakers/${field}` as const;
 
 /**
  * Where the own answer a deal-breaker asks for is given, which comes back (#542):
- * a field of the later screens opens its own; the rest (monogamy, vaping) is
+ * a field of the later screens opens its own; the rest (monogamy) is
  * answered in the section that holds it (10/10/2026: its "Answer it" opened the
  * first unanswered later field instead).
  */
@@ -68,12 +76,16 @@ function acceptedWords(
 }
 
 /**
- * A row per deal-breaker, the fields' order with the distance last (ADR-061
- * §7), each saying what it holds and opening its own screen (#551): the list
- * shows what a person has shared at the first glance. A row that says Share
- * yours first opens the question itself, since that screen would only say the
- * row again (#581), and a paused one keeps its screen. The state is the row's
- * value, drawn under the title and heard once, as on What you seek.
+ * The deal-breakers in two groups, so that which questions are one is seen at a
+ * glance (the maintainer, 01/01/2027): first those in use, each with its sign
+ * and the answers it takes, or "None yet"; then, under a heading of their own,
+ * the questions that could be one, each with a plus. Both in the fields' order
+ * with the distance last (ADR-061 §7), every row opening its own screen (#551).
+ * A row that says Share yours first opens the question itself, since that screen
+ * would only say the row again (#581), and a paused one stays in use and keeps
+ * its screen. At the most one may have, a line over the second group says so. A
+ * state is the row's value, drawn under the title and heard once, as on What you
+ * seek. With nothing read, the rows are one group and say nothing of either.
  */
 export function DealBreakerRows({
   response,
@@ -87,38 +99,54 @@ export function DealBreakerRows({
   const tap = useHapticTap();
   const filterOf = (field: DealBreakerField) =>
     response?.dealBreakers.find((dealBreaker) => dealBreaker.field === field);
-  const wordsOf = (field: DealBreakerField): string | undefined => {
-    if (!response) return undefined;
+  const row = (field: DealBreakerField): Row => {
     const filter = filterOf(field);
-    if (filter?.paused) return t("profile.dealBreakers.paused");
-    if (filter) return acceptedWords(t, filter);
-    return t(
-      isOpenToFilter(field, own)
-        ? "profile.dealBreakers.everyone"
-        : "profile.dealBreakers.shareFirst",
-    );
+    const lacking = response !== null && !filter && !isOpenToFilter(field, own);
+    const words = filter
+      ? filter.paused
+        ? t("profile.dealBreakers.paused")
+        : acceptedWords(t, filter)
+      : lacking
+        ? t("profile.dealBreakers.shareFirst")
+        : undefined;
+    return {
+      key: field,
+      icon: filter ? (filter.paused ? CirclePause : Ban) : (ICONS[field] ?? undefined),
+      title: t(filterLabelKey(field)),
+      summary: words,
+      value: words,
+      adds: response !== null && !filter,
+      onPress: () => {
+        tap();
+        router.push(
+          // With nothing read, its screen says what failed.
+          lacking && field !== "distance" ? ownAnswerPath(field) : dealBreakerPath(field),
+        );
+      },
+    };
   };
+  const fields = DealBreakerField.options;
+  if (!response) return <RowGroup rows={fields.map(row)} />;
+  const used = fields.filter((field) => filterOf(field));
+  const free = fields.filter((field) => !filterOf(field));
   return (
-    <RowGroup
-      rows={DealBreakerField.options.map((field) => {
-        const words = wordsOf(field);
-        return {
-          key: field,
-          icon: FIELD_ICONS[field] ?? undefined,
-          title: t(filterLabelKey(field)),
-          summary: words,
-          value: words,
-          onPress: () => {
-            tap();
-            router.push(
-              // With nothing read, its screen says what failed.
-              response && field !== "distance" && !filterOf(field) && !isOpenToFilter(field, own)
-                ? ownAnswerPath(field)
-                : dealBreakerPath(field),
-            );
-          },
-        };
-      })}
-    />
+    <>
+      {used.length > 0 ? (
+        <RowGroup rows={used.map(row)} />
+      ) : (
+        <Text variant="muted">{t("profile.dealBreakers.none")}</Text>
+      )}
+      {free.length > 0 && (
+        <View className="gap-3 pt-3">
+          <Text variant="group" role="heading" aria-level="2">
+            {t("profile.dealBreakers.add")}
+          </Text>
+          {used.length >= response.max && (
+            <Text variant="muted">{t("profile.dealBreakers.limit", { max: response.max })}</Text>
+          )}
+          <RowGroup rows={free.map(row)} />
+        </View>
+      )}
+    </>
   );
 }

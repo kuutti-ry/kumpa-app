@@ -1,9 +1,11 @@
 import type { VoiceAnswer } from "@kuutti/schema";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { AccessibilityInfo, Platform } from "react-native";
 import { writePreference } from "@/lib/preferences";
 import { saveSession } from "@/lib/session";
 import { noProblems } from "@/test/a11y";
 import { fakeAudio } from "@/test/audio";
+import { deferred } from "@/test/deferred";
 import { FAILED_TO_LOAD } from "@/test/failed";
 import { expectPinnedHeader } from "@/test/layout";
 import { renderWithTheme } from "@/test/render";
@@ -56,7 +58,7 @@ type Api = {
   voice?: VoiceAnswer | null;
   profile?: object | null;
   /** The answer to a line, in place of the usual. */
-  refuse?: (line: string) => Response | undefined;
+  refuse?: (line: string) => Response | Promise<Response> | undefined;
 };
 function serve({ voice = null, profile = PROFILE, refuse = () => undefined }: Api = {}) {
   const lines: string[] = [];
@@ -264,6 +266,197 @@ describe("with a recording", () => {
     await press("Record again");
     await waitFor(() => expect(questions()).toHaveLength(6));
     expect(screen.queryByText("That didn’t work. Try again.")).toBeNull();
+  });
+});
+
+// The check takes as long as the recording and a little more, so the screen asks
+// again meanwhile (the maintainer, 01/01/2027).
+describe("while the machine listens", () => {
+  const IN_REVIEW = "In review. Others can’t hear it yet.";
+  const ON_CARD = "On your card";
+  const PENDING: VoiceAnswer = { ...ANSWER, state: "pending" };
+  const OTHER = ANSWER.id.replace(/1$/, "2") as VoiceAnswer["id"];
+
+  /** What the API says of the recording now; a test changes it between two reads. */
+  let now: () => VoiceAnswer | null | Response | Promise<Response>;
+  let lines: string[];
+  /** What is said aloud once the screen stands. */
+  let spoken: jest.SpyInstance;
+  /** How many times the screen has asked since it opened. */
+  const asked = () => lines.filter((line) => line === "GET /voice").length - 1;
+  const pass = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
+
+  const open = async (first: VoiceAnswer) => {
+    now = () => first;
+    lines = serve({
+      refuse: (line) => {
+        if (line !== "GET /voice") return undefined;
+        const said = now();
+        return said instanceof Response || said instanceof Promise ? said : json({ voice: said });
+      },
+    });
+    const view = await renderWithTheme(<VoiceScreen />);
+    await pass(0);
+    expect(screen.getByRole("button", { name: "Play: My worst joke" })).toBeTruthy();
+    spoken = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockClear();
+    return view;
+  };
+
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it.each([
+    ["ios", [[ON_CARD]]],
+    // Its live region says the line that changed.
+    ["android", []],
+  ] as const)(
+    "asks every two seconds until others hear it, says so on %s, and asks no more",
+    async (os, said) => {
+      jest.replaceProperty(Platform, "OS", os);
+      await open(PENDING);
+      await pass(1_999);
+      expect(asked()).toBe(0);
+      await pass(1);
+      expect(asked()).toBe(1);
+      await pass(2_000);
+      expect(asked()).toBe(2);
+      expect(screen.getByText(IN_REVIEW)).toBeTruthy();
+      expect(spoken).not.toHaveBeenCalled();
+      now = () => ANSWER;
+      await pass(2_000);
+      expect(screen.getByText(ON_CARD).props.accessibilityLiveRegion).toBe("polite");
+      expect(screen.queryByText(IN_REVIEW)).toBeNull();
+      expect(spoken.mock.calls).toEqual(said);
+      await pass(120_000);
+      expect(asked()).toBe(3);
+    },
+  );
+
+  it.each<[string, Partial<VoiceAnswer>, string, boolean]>([
+    ["goes on to a person", { state: "queued" }, IN_REVIEW, false],
+    [
+      "is refused",
+      { state: "rejected", rejectionReason: "nothing_heard" },
+      "Not accepted. We couldn’t hear an answer. Try recording again.",
+      true,
+    ],
+  ])(
+    "asks no more once it %s, and says on an iPhone what is new",
+    async (_what, patch, words, isNew) => {
+      await open(PENDING);
+      now = () => ({ ...PENDING, ...patch });
+      await pass(2_000);
+      expect(screen.getByText(words)).toBeTruthy();
+      await pass(120_000);
+      expect(asked()).toBe(1);
+      expect(spoken.mock.calls).toEqual(isNew ? [[words]] : []);
+    },
+  );
+
+  it("says nothing over the recorder, which would hear it", async () => {
+    await open(PENDING);
+    await act(async () => {
+      fireEvent.press(screen.getByRole("button", { name: "Record again" }));
+    });
+    now = () => ANSWER;
+    await pass(2_000);
+    expect(asked()).toBe(1);
+    expect(spoken).not.toHaveBeenCalled();
+  });
+
+  it.each(["approved", "queued", "rejected"] as const)(
+    "does not ask of one that is %s as the screen opens",
+    async (state) => {
+      await open({ ...ANSWER, state });
+      await pass(120_000);
+      expect(asked()).toBe(0);
+    },
+  );
+
+  it.each<[string, () => Response | Promise<Response>]>([
+    ["the API refuses", () => json(envelope("internal_error"), 500)],
+    ["the network loses", () => Promise.reject(new TypeError("Network request failed"))],
+  ])("passes over a read %s, and hears of it from the next", async (_what, failing) => {
+    await open(PENDING);
+    now = failing;
+    await pass(2_000);
+    expect(asked()).toBe(1);
+    expect(screen.getByText(IN_REVIEW)).toBeTruthy();
+    expect(screen.queryByText(FAILED_TO_LOAD)).toBeNull();
+    now = () => ANSWER;
+    await pass(2_000);
+    expect(asked()).toBe(2);
+    expect(screen.getByText(ON_CARD)).toBeTruthy();
+  });
+
+  it("gives up after thirty times, the words as they stood", async () => {
+    await open(PENDING);
+    await pass(58_000);
+    expect(asked()).toBe(29);
+    await pass(2_000);
+    expect(asked()).toBe(30);
+    await pass(600_000);
+    expect(asked()).toBe(30);
+    expect(screen.getByText(IN_REVIEW)).toBeTruthy();
+  });
+
+  it.each<[string, VoiceAnswer | null]>([
+    ["another recording", { ...ANSWER, id: OTHER }],
+    ["none at all", null],
+  ])("takes no word of %s for this one's", async (_what, answer) => {
+    await open(PENDING);
+    now = () => answer;
+    await pass(2_000);
+    expect(screen.getByText(IN_REVIEW)).toBeTruthy();
+    expect(spoken).not.toHaveBeenCalled();
+    now = () => ANSWER;
+    await pass(2_000);
+    expect(screen.getByText(ON_CARD)).toBeTruthy();
+  });
+
+  it("asks anew of another recording, by its own id, though it had given up on the one before", async () => {
+    await open(PENDING);
+    await pass(120_000);
+    expect(asked()).toBe(30);
+    await press("Record again");
+    await record(2);
+    const saved: VoiceAnswer = { ...PENDING, id: OTHER };
+    FakeXhr.answers = [{ status: 200, body: JSON.stringify(saved) }];
+    await press("Save");
+    await pass(0);
+    expect(screen.getByText(IN_REVIEW)).toBeTruthy();
+    // What the API still says of the one before is not about this one.
+    now = () => ANSWER;
+    await pass(2_000);
+    expect(asked()).toBe(31);
+    expect(screen.getByText(IN_REVIEW)).toBeTruthy();
+    now = () => ({ ...saved, state: "approved" });
+    await pass(2_000);
+    expect(screen.getByText(ON_CARD)).toBeTruthy();
+    expect(asked()).toBe(32);
+  });
+
+  it("asks no more once the person has left", async () => {
+    const view = await open(PENDING);
+    await pass(2_000);
+    await view.unmount();
+    await pass(120_000);
+    expect(asked()).toBe(1);
+  });
+
+  it("says nothing of an answer that comes after they have left, and asks no more", async () => {
+    const late = deferred<Response>();
+    const view = await open(PENDING);
+    now = () => late.promise;
+    await pass(2_000);
+    await view.unmount();
+    await act(async () => late.resolve(json({ voice: ANSWER })));
+    await pass(120_000);
+    expect(asked()).toBe(1);
+    expect(spoken).not.toHaveBeenCalled();
   });
 });
 

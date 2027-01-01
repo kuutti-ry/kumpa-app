@@ -13,6 +13,7 @@ apps/api/src/identity/pause.ts
 apps/api/src/identity/login.ts
 apps/api/src/jobs/pool.ts
 apps/api/src/jobs/stars.ts
+apps/api/src/jobs/sent-likes.ts
 apps/api/src/profile/card.ts
 apps/api/src/chat/archive.ts
 -->
@@ -48,7 +49,7 @@ flowchart TB
     s18["Brings the account back to the state it had"]
   end
   subgraph other["The other person"]
-    s12["Meets no card of the person in People or a Later list, so no new like or match comes"]
+    s12["Meets no card of the person in People or Your choices, so no new like or match comes"]
     s13["Keeps the conversation, without the person's photo, and can still write"]
   end
   subgraph night["The night's jobs"]
@@ -87,7 +88,7 @@ flowchart TB
 9. It ends every session of the account, and with each session goes its phone's registration for notifications, so nothing is pushed to the person while they are away. The other devices are signed out at their next request to the API.
 10. Nothing is deleted: the profile, the photos, the answers, the consents, the e-mail, the likes the person gave, the people on their Later list and their place on others' stay as they were. While the break lasts, the count on People on Kumpa leaves the person out ([People on Kumpa](people-on-kuutti.md#part-3-the-nights-count)), and their profile photos are refused to everybody else.
 11. The app signs this phone out to the sign-in screen, which says "Your account is on a break" over "Sign in with your bank". Opened again later, the app shows its first screen, with "I already have an account".
-12. Meanwhile nobody meets the person's card in People, not even a card already in someone's queue for today ([People](queue.md#part-1-people-reads-the-queue)), and the person leaves the Later list of whoever put them there, while their place on it waits for their return ([People](queue.md#part-4-the-later-list)). So no new like or match reaches them.
+12. Meanwhile nobody meets the person's card in People, not even a card already in someone's queue for today ([People](queue.md#part-1-people-reads-the-queue)), and the person leaves the Later list of whoever put them there, while their place on it waits for their return ([People](queue.md#part-4-the-later-list)), and the list of likes of whoever liked them, to come back with the days that are left ([People](queue.md#part-7-the-people-you-liked)). So no new like or match reaches them.
 13. Somebody the person matched with keeps the conversation, with the person's name but without their photo, and can still write; the messages wait for the person's return, pushed to nobody, since the person has no session.
 14. The clocks run on as at any other time: a like waiting for the person runs out once `like_expiry_days` have passed since it was given.
 15. The night moves a conversation silent for `silent_match_archive_days` to Archived, the person's as anybody's ([Chat](chat.md)). Writing in it brings it back.
@@ -99,8 +100,8 @@ flowchart TB
 ## Where it lives
 
 - Screens: the "Your account" row of Settings in [SettingsScreen.tsx](../../apps/mobile/src/features/settings/SettingsScreen.tsx) (its button in [AccountActions.tsx](../../apps/mobile/src/features/identity/AccountActions.tsx)), [account/break.tsx](../../apps/mobile/app/account/break.tsx) ([BreakScreen.tsx](../../apps/mobile/src/features/identity/BreakScreen.tsx)), the sign-out with its notice in [session.tsx](../../apps/mobile/src/features/identity/session.tsx) and [SignInScreen.tsx](../../apps/mobile/src/features/identity/SignInScreen.tsx), the welcome in [HomeScreen.tsx](../../apps/mobile/src/features/home/HomeScreen.tsx)
-- API: `POST /account/pause` in [account-routes.ts](../../apps/api/src/identity/account-routes.ts), the break and its end in [pause.ts](../../apps/api/src/identity/pause.ts), the bank login that ends it in [login.ts](../../apps/api/src/identity/login.ts) (the [identity slice](../../apps/api/src/identity/README.md)); who is in the pool in [pool.ts](../../apps/api/src/jobs/pool.ts), the Starred list in [stars.ts](../../apps/api/src/jobs/stars.ts), the card refused in [card.ts](../../apps/api/src/profile/card.ts), the archive in [archive.ts](../../apps/api/src/chat/archive.ts); a push only to a phone whose session is live, [push.ts](../../apps/api/src/notifications/push.ts); an announcement's e-mail, [announcements.ts](../../apps/api/src/notifications/announcements.ts)
-- Spec: [pause.feature](../../features/identity/pause.feature); "A break stops no clock" in [conversations.feature](../../features/chat/conversations.feature); the paused person no card in anybody's queue in [opening.feature](../../features/pond/opening.feature), left out of the count in [counter.feature](../../features/pond/counter.feature), and out of Starred until back in [stars.feature](../../features/matching/stars.feature)
+- API: `POST /account/pause` in [account-routes.ts](../../apps/api/src/identity/account-routes.ts), the break and its end in [pause.ts](../../apps/api/src/identity/pause.ts), the bank login that ends it in [login.ts](../../apps/api/src/identity/login.ts) (the [identity slice](../../apps/api/src/identity/README.md)); who is in the pool in [pool.ts](../../apps/api/src/jobs/pool.ts), the Later list in [stars.ts](../../apps/api/src/jobs/stars.ts), the list of one's own likes in [sent-likes.ts](../../apps/api/src/jobs/sent-likes.ts), the card refused in [card.ts](../../apps/api/src/profile/card.ts), the archive in [archive.ts](../../apps/api/src/chat/archive.ts); a push only to a phone whose session is live, [push.ts](../../apps/api/src/notifications/push.ts); an announcement's e-mail, [announcements.ts](../../apps/api/src/notifications/announcements.ts)
+- Spec: [pause.feature](../../features/identity/pause.feature); "A break stops no clock" in [conversations.feature](../../features/chat/conversations.feature); the paused person no card in anybody's queue in [opening.feature](../../features/pond/opening.feature), left out of the count in [counter.feature](../../features/pond/counter.feature), and out of the Later list until back in [stars.feature](../../features/matching/stars.feature)
 - Maestro: [take-a-break.yaml](../../apps/mobile/e2e/flows/take-a-break.yaml)
 - ADRs: [ADR-022](../adr/022-taking-a-break.md), [ADR-060](../adr/060-no-waiting-at-the-pond.md) §3 (who matching is open for), [ADR-013](../adr/013-waitlist-counter.md) §2 (who is counted), [ADR-064](../adr/064-a-star.md) (a paused person's stars wait), [ADR-031](../adr/031-chat.md) §8 (the archive), [ADR-055](../adr/055-push.md) (a token goes with its session), [ADR-084](../adr/084-mail-suppression-and-inactivity.md) (mail suppression and the opt-in reminder)
 - Rules: the register's [Break and erasure](../decisions.md#break-and-erasure) rows, with the clocks of its [Likes and fish](../decisions.md#likes-and-fish) and [Chat](../decisions.md#chat) rows
@@ -127,3 +128,4 @@ flowchart TB
 - 2026-11-19 (#681): opened again after a break, the signed-out app shows its first screen, with I already have an account, in the plain sign-in screen's place.
 - 2026-12-25 (#55): the screen explains who can see the profile during a break and how to come back.
 - 2026-12-25 (#196) A break pauses reminders. Suppression also applies to announcements during a break.
+- 2027-01-01 (#975): during a break the person is also left out of the list of likes of whoever liked them, until they are back.

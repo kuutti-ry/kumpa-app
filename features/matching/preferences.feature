@@ -91,7 +91,7 @@ Feature: The hard preferences of onboarding
       | a deal-breaker accepting an answer the field has not | 400 |
       | a deal-breaker on languages accepting another language | 400 |
       | a deal-breaker on smoking accepting prefer not to say | 400 |
-      | a deal-breaker on other nicotine accepting one of its answers | 400 |
+      | a deal-breaker on other nicotine                  | 400    |
       | a deal-breaker on the words for one's gender       | 400    |
       | the same field twice                              | 400    |
       | a deal-breaker on height accepting no relation of height | 400 |

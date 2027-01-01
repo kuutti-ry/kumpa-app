@@ -71,7 +71,7 @@ name: With one approved photo the gate says the photos are in review, and a hidd
     above: "Photo 1 of 1|Kuva 1 / 1|Foto 1 av 1"
 - assertVisible: "Your photos are in review|Kuvasi ovat tarkistuksessa|Dina foton granskas"
 - assertNotVisible: "This is what others see\\.|Tämän muut näkevät\\.|Det här ser andra\\."
-# What one does now is at the card's end, under its section: Noa studies and works, and the first
+# What one does now is down the card, under its section: Noa studies and works, and the first
 # of a question's chips is heard with the question, the next by its answer alone.
 - scrollUntilVisible:
     element: "Work and education|Työ ja koulutus|Arbete och utbildning"

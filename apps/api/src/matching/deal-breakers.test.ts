@@ -103,8 +103,8 @@ describe("A deal-breaker the rule refuses is not stored", () => {
       400,
     ],
     [
-      // Snus alone passes "Doesn't vape", so no list of answers would say it.
-      "a deal-breaker on other nicotine accepting one of its answers",
+      // Nobody is left out for what they vape or chew (the maintainer, 01/01/2027).
+      "a deal-breaker on other nicotine",
       [{ field: "nicotine", accept: ["none"], includeUnknown: true }],
       400,
     ],
@@ -443,7 +443,6 @@ describe("deal-breakers", () => {
           hasKids: "no",
           wantsKids: "want",
           smoking: "never",
-          nicotine: ["none"],
           religion: "agnostic",
           politics: ["vihr"],
           languages: ["fi"],
@@ -459,7 +458,6 @@ describe("deal-breakers", () => {
       { field: "monogamy", accept: ["monogamous"], includeUnknown: false },
       { field: "wantsKids", accept: ["want"], includeUnknown: false },
       { field: "languages", accept: ["fi"], includeUnknown: false },
-      { field: "nicotine", accept: ["not_vaping"], includeUnknown: true },
       religion,
       parties,
       drugs,
@@ -572,6 +570,35 @@ describe("deal-breakers", () => {
     ).toEqual([[{ field: "languages", accept: ["fi"], includeUnknown: false }], []]);
   });
 
+  test("a stored deal-breaker on vaping filters for nobody, and the others read and save without it (the maintainer, 01/01/2027)", async ({
+    ctx,
+  }) => {
+    await withMatchingConfig(ctx.client, { deal_breakers_max: 2 });
+    const a = await signedInAccount(ctx.client);
+    const own = { smoking: "never", hasKids: "no", nicotine: ["none"] };
+    expect((await answer(ctx.app, a.headers, own)).status).toBe(200);
+    expect((await putDealBreakers(ctx.app, a.headers, { dealBreakers: [smoking] })).status).toBe(
+      200,
+    );
+    // Migration 0041 deletes them; this one an API of before it wrote while the two overlapped.
+    // An answer of the question stands beside its one relation, which no list has any more.
+    const vaping = { field: "nicotine", value: ["not_vaping", "none"], include_unknown: false };
+    await ctx.client.query(
+      `INSERT INTO preferences (account_id, field, value, mode, include_unknown)
+       VALUES ($1, $2, $3::jsonb, 'hard', $4)`,
+      [a.accountId, vaping.field, JSON.stringify(vaping.value), vaping.include_unknown],
+    );
+
+    const kept = [{ ...smoking, paused: false }];
+    expect((await readDealBreakers(ctx.app, a.headers)).dealBreakers).toEqual(kept);
+    expect((await exportOf(ctx.app, a.headers)).dealBreakers).toEqual(kept);
+    // The queue's builder reads the rows through the same function (jobs/pool.ts).
+    expect(dealBreakersFrom([vaping])).toEqual([]);
+    // Two of two still fit beside it: it takes no place.
+    const two = await putDealBreakers(ctx.app, a.headers, { dealBreakers: [smoking, kids] });
+    expect(two.status).toBe(200);
+  });
+
   test("a deal-breaker on the views on drug use needs one's own view and no consent, is kept as set, and waits once the view is taken back (the maintainer, 01/01/2027)", async ({
     ctx,
   }) => {
@@ -621,7 +648,7 @@ describe("deal-breakers", () => {
   test("a max above the ceiling and an option that left the registry are read within the contract", async ({
     ctx,
   }) => {
-    await withMatchingConfig(ctx.client, { deal_breakers_max: 12 });
+    await withMatchingConfig(ctx.client, { deal_breakers_max: 11 });
     const a = await signedInAccount(ctx.client);
     expect((await answer(ctx.app, a.headers, { smoking: "never", hasKids: "no" })).status).toBe(
       200,
@@ -639,7 +666,7 @@ describe("deal-breakers", () => {
     }
     expect(await readDealBreakers(ctx.app, a.headers)).toEqual({
       dealBreakers: [{ ...smoking, paused: false }],
-      max: 11,
+      max: 10,
       distanceKm,
     });
     // The next save sends the set as read: the row with nothing left goes with it.

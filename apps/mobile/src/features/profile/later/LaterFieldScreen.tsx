@@ -7,8 +7,7 @@ import { KeyboardScrollView } from "@/components/KeyboardScrollView";
 import { LoadFailedScreen, LoadingScreen } from "@/components/LoadFailed";
 import { sayAloud } from "@/components/Notice";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { StepDots } from "@/components/step-frame";
-import { Button } from "@/components/ui/button";
+import { StepDots, StepFoot } from "@/components/step-frame";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
 import { RevealProvider, useReveal } from "@/lib/reveal";
@@ -89,11 +88,12 @@ export function laterProgress(fields: Record<string, unknown>): {
  * What one says about oneself, one question per screen, in the profile's order
  * (#148, #912, TD-16), for whoever has not answered it: what was skipped after
  * the bank (`identity/after`), and having kids, wanting them and smoking for
- * somebody from before #958. Each has "Ask me later", which writes nothing, and
- * "Continue", which saves the whole document and moves on. The article 9 fields carry no note on their
- * consent: Settings is the one place for it (#239). The last screen leads to
+ * somebody from before #958. One button at the foot, onboarding's (the
+ * maintainer, 01/01/2027): "Skip", white, which writes nothing, until something
+ * is answered, and then "Continue", which saves the whole document and moves on.
+ * The article 9 fields carry no note on their consent: Settings is the one place for it (#239). The last screen leads to
  * the optional e-mail, which is the account's. Opened for one answer (`once`,
- * from a deal-breaker's row or its "Answer it"), either button and the arrow go
+ * from a deal-breaker's row or its "Answer it"), the button and the arrow go
  * back to the screen that opened it (#542).
  */
 export function LaterFieldScreen({ field, once = false }: { field: string; once?: boolean }) {
@@ -140,6 +140,9 @@ export function LaterFieldScreen({ field, once = false }: { field: string; once?
     return <LoadFailedScreen error={profile.error} onRetry={() => void profile.reload()} />;
   }
   const { draft, saved, update } = profile;
+  const asked = laterFieldsShown(saved.fields, key, once);
+  // Nothing answered here and nothing taken away: the one button passes over the question.
+  const passing = !profile.dirty && asked.every((each) => draft.fields[each] === undefined);
   // Onward to the next field without an answer; answered ones are the profile screen's to change.
   const moveOn = () => {
     if (once) {
@@ -181,39 +184,32 @@ export function LaterFieldScreen({ field, once = false }: { field: string; once?
               done={LATER_FIELD_ORDER.map((each) => !screenOpen(draft.fields, each))}
             />
           </View>
-          {laterFieldsShown(saved.fields, key, once).map((shown) => (
+          {asked.map((shown) => (
             <FieldEditor key={shown} field={shown} draft={draft} update={update} />
           ))}
 
           {profile.notice?.kind === "error" && (
             <Text accessibilityLiveRegion="assertive">{profileErrorText(profile.notice, t)}</Text>
           )}
-          <Button
-            disabled={profile.saving || carriesContact(...writtenIn(draft.fields))}
-            onPress={() => {
-              tap();
-              // The buttons go read-only for that breath: heard, not drawn (#581).
-              sayAloud(t("profile.saving"));
-              void profile.save().then((refusal) => {
-                if (!refusal && here.current) moveOn();
-              });
+          <StepFoot
+            onward={{
+              label: t(passing ? "onboarding.after.skip" : "onboarding.continue"),
+              past: passing,
+              disabled: profile.saving || carriesContact(...writtenIn(draft.fields)),
+              onPress: () => {
+                tap();
+                if (passing) {
+                  moveOn();
+                  return;
+                }
+                // The buttons go read-only for that breath: heard, not drawn (#581).
+                sayAloud(t("profile.saving"));
+                void profile.save().then((refusal) => {
+                  if (!refusal && here.current) moveOn();
+                });
+              },
             }}
-          >
-            {t("onboarding.continue")}
-          </Button>
-          <Button
-            variant="outline"
-            disabled={profile.saving}
-            onPress={() => {
-              tap();
-              // Writes nothing and keeps nothing: the answer goes back to what is
-              // saved, so a question passed over has nothing for a later pop to ask about.
-              update(saved);
-              moveOn();
-            }}
-          >
-            {t("profile.later.skip")}
-          </Button>
+          />
         </KeyboardScrollView>
       </RevealProvider>
       <ConfirmLeaveDialog {...leaving} />

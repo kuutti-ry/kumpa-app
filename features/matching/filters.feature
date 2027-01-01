@@ -13,10 +13,10 @@ Feature: The filters, hard both ways, and the soft preferences that order
   out. "Prefer not to say" is no answer, here and wherever one is read (#958;
   the maintainer, 31/12/2026). One on height (#508) accepts no list of answers:
   it is one relation of the other person's height to the holder's own, and
-  everyone is having none. One on other nicotine asks one thing, that somebody
-  does not vape (#958). There is none on the words for one's gender: anybody
+  everyone is having none. There is none on the words for one's gender: anybody
   may say that they are non-binary, so one would let them pick out trans people
-  or leave them out (#958; the maintainer, 01/01/2027).
+  or leave them out (#958; the maintainer, 01/01/2027). Nor is there one on
+  other nicotine, vaping included (the maintainer, 01/01/2027).
   One on distance (#514, ADR-061 §7) has no field: it accepts the bands of the
   pair's distance (queue.feature) up to nearby, close or around, since far
   accepted is no filter. Everybody has a home, so it is never paused and nobody
@@ -86,25 +86,14 @@ Feature: The filters, hard both ways, and the soft preferences that order
     When "A" reads the queue
     Then "B" is in it, and "A" in "B"'s
 
-  Scenario Outline: A deal-breaker on vaping leaves out whoever vapes, whatever else they use
-    Given a person with a deal-breaker on vaping, <unknown> people who did not answer
-    And another person whose other nicotine is <answer>, the two otherwise in each other's pool
-    Then they are <in> each other's pool, asked from either side, whichever of them holds it
-
-    Examples:
-      | unknown | answer              | in     |
-      | with    | vaping              | not in |
-      | with    | vaping,snus         | not in |
-      | with    | vaping,snus,pouches | not in |
-      | without | snus                | in     |
-      | without | snus,pouches        | in     |
-      | without | none                | in     |
-      | without | nothing             | not in |
-      | with    | nothing             | in     |
-
   Scenario: The words for one's gender change nobody's pool
     Given any two people, whatever their genders, their answers and their deal-breakers
     When either of them describes their gender in other words, or in none
+    Then they are in each other's pool exactly as before
+
+  Scenario: What one uses of other nicotine changes nobody's pool
+    Given any two people, whatever their answers and their deal-breakers
+    When either of them says that they vape, what else they use, that they use none, or nothing
     Then they are in each other's pool exactly as before
 
   Scenario Outline: A height deal-breaker compares the other person's height with the holder's own, asked from either side

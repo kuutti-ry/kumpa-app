@@ -32,6 +32,9 @@ exports[`tokens match the reviewed values in every set 1`] = `
     "seeks-everyone": "333 10% 30%",
     "seeks-men": "13 65% 74%",
     "seeks-women": "25 68% 85%",
+    "silver": "225 9% 68%",
+    "silver-foreground": "222 47% 11%",
+    "silver-shine": "220 20% 98%",
     "stroke": "220 14% 80%",
   },
   ".high-contrast": {
@@ -64,6 +67,9 @@ exports[`tokens match the reviewed values in every set 1`] = `
     "seeks-everyone": "0 0% 0%",
     "seeks-men": "13 60% 45%",
     "seeks-women": "25 68% 85%",
+    "silver": "0 0% 100%",
+    "silver-foreground": "0 0% 0%",
+    "silver-shine": "0 0% 100%",
     "stroke": "0 0% 0%",
   },
   ".high-contrast-dark": {
@@ -96,6 +102,9 @@ exports[`tokens match the reviewed values in every set 1`] = `
     "seeks-everyone": "0 0% 30%",
     "seeks-men": "13 65% 74%",
     "seeks-women": "0 0% 100%",
+    "silver": "0 0% 0%",
+    "silver-foreground": "0 0% 100%",
+    "silver-shine": "0 0% 0%",
     "stroke": "0 0% 100%",
   },
   ".look-kumpa": {
@@ -128,6 +137,9 @@ exports[`tokens match the reviewed values in every set 1`] = `
     "seeks-everyone": "333 15% 14%",
     "seeks-men": "13 65% 74%",
     "seeks-women": "25 68% 85%",
+    "silver": "225 9% 68%",
+    "silver-foreground": "333 15% 14%",
+    "silver-shine": "220 20% 98%",
     "stroke": "333 15% 14%",
   },
   ".look-kumpa-dark": {
@@ -160,6 +172,9 @@ exports[`tokens match the reviewed values in every set 1`] = `
     "seeks-everyone": "333 10% 30%",
     "seeks-men": "13 65% 74%",
     "seeks-women": "25 68% 85%",
+    "silver": "225 9% 68%",
+    "silver-foreground": "333 15% 14%",
+    "silver-shine": "220 20% 98%",
     "stroke": "26 47% 90%",
   },
   ":root": {
@@ -193,6 +208,9 @@ exports[`tokens match the reviewed values in every set 1`] = `
     "seeks-everyone": "333 15% 14%",
     "seeks-men": "13 65% 74%",
     "seeks-women": "25 68% 85%",
+    "silver": "225 9% 68%",
+    "silver-foreground": "222 47% 11%",
+    "silver-shine": "220 20% 98%",
     "stroke": "222 47% 11%",
   },
 }

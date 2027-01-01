@@ -24,7 +24,7 @@ const phone = jest.requireMock("expo-notifications") as {
   __newToken: (token: Notifications.DevicePushToken) => void;
 };
 const { __router: router } = jest.requireMock("expo-router") as {
-  __router: { push: jest.Mock; dismissTo: jest.Mock };
+  __router: { navigate: jest.Mock; dismissTo: jest.Mock };
 };
 const secureStore = jest.requireMock("expo-secure-store") as { __store: Map<string, string> };
 
@@ -322,7 +322,7 @@ describe("a tap on a push", () => {
     await renderWithTheme(<PushNotifications />);
     await settle();
     await act(async () => phone.__respond(tap(data)));
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/chats"));
+    await waitFor(() => expect(router.navigate).toHaveBeenCalledWith("/chats"));
     expect(notifications.clearLastNotificationResponse).toHaveBeenCalledTimes(1);
     // Signed out and in again, nothing opens a second time.
     await act(async () => {
@@ -332,7 +332,7 @@ describe("a tap on a push", () => {
       await signIn();
     });
     await settle();
-    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.navigate).toHaveBeenCalledTimes(1);
   });
 
   // A key this build does not know is left out and the kind read (#745). No push names its
@@ -346,8 +346,8 @@ describe("a tap on a push", () => {
     await renderWithTheme(<PushNotifications />);
     await settle();
     await act(async () => phone.__respond(tap(data)));
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/chats"));
-    expect(router.push).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(router.navigate).toHaveBeenCalledWith("/chats"));
+    expect(router.navigate).toHaveBeenCalledTimes(1);
     expect(notifications.clearLastNotificationResponse).toHaveBeenCalledTimes(1);
   });
 
@@ -357,15 +357,15 @@ describe("a tap on a push", () => {
     await act(async () => phone.__respond(tap({ kind: "announcement" })));
     await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
     expect(router.dismissTo).toHaveBeenCalledTimes(1);
-    expect(router.push).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
     expect(notifications.clearLastNotificationResponse).toHaveBeenCalledTimes(1);
   });
 
   it("at a cold start waits for the session, then opens the conversations", async () => {
     phone.__respond(tap({ kind: "message" }));
     await renderWithTheme(<PushNotifications />);
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/chats"));
-    expect(router.push).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(router.navigate).toHaveBeenCalledWith("/chats"));
+    expect(router.navigate).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -379,7 +379,7 @@ describe("a tap on a push", () => {
     await settle();
     await act(async () => phone.__respond(tap(data)));
     await settle();
-    expect(router.push).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
     expect(notifications.clearLastNotificationResponse).toHaveBeenCalledTimes(1);
   });
 
@@ -388,7 +388,7 @@ describe("a tap on a push", () => {
     await settle();
     await act(async () => phone.__respond(tap({ kind: "message" }, "dismiss")));
     await settle();
-    expect(router.push).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
     expect(notifications.clearLastNotificationResponse).toHaveBeenCalledTimes(1);
   });
 
@@ -402,7 +402,7 @@ describe("a tap on a push", () => {
       await signIn();
     });
     await settle();
-    expect(router.push).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
   });
 });
 
@@ -421,18 +421,18 @@ describe("a tap on a push under the lock", () => {
     await toApp("active");
     await settle();
     expect(screen.getByLabelText(PASSCODE)).toBeTruthy();
-    expect(router.push).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
     expect(notifications.clearLastNotificationResponse).not.toHaveBeenCalled();
 
     await unlock();
-    expect(router.push).toHaveBeenCalledWith("/chats");
-    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.navigate).toHaveBeenCalledWith("/chats");
+    expect(router.navigate).toHaveBeenCalledTimes(1);
     expect(notifications.clearLastNotificationResponse).toHaveBeenCalledTimes(1);
     // Locked and unlocked again, nothing opens a second time.
     await toApp("background");
     await toApp("active");
     await unlock();
-    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.navigate).toHaveBeenCalledTimes(1);
   });
 
   it("at a cold start waits for the lock, read and shown, and opens once it is unlocked", async () => {
@@ -444,11 +444,11 @@ describe("a tap on a push under the lock", () => {
     await view.rerender(underProviders(<PushNotifications />));
     await settle();
     expect(screen.getByLabelText(PASSCODE)).toBeTruthy();
-    expect(router.push).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
 
     await unlock();
-    expect(router.push).toHaveBeenCalledWith("/chats");
-    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.navigate).toHaveBeenCalledWith("/chats");
+    expect(router.navigate).toHaveBeenCalledTimes(1);
   });
 
   it("opens nothing when the lock is left through the bank, not even after a sign-in", async () => {
@@ -458,7 +458,7 @@ describe("a tap on a push under the lock", () => {
     await toApp("active");
     await act(async () => phone.__respond(tap({ kind: "match" })));
     await settle();
-    expect(router.push).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
 
     await fireEvent.press(screen.getByRole("button", { name: BANK }));
     await settle();
@@ -468,14 +468,14 @@ describe("a tap on a push under the lock", () => {
       await signIn();
     });
     await settle();
-    expect(router.push).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
   });
 
   it("opens at once while the lock is on and open", async () => {
     await renderWithTheme(<WithLock />);
     await turnLockOn();
     await act(async () => phone.__respond(tap({ kind: "message" })));
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/chats"));
+    await waitFor(() => expect(router.navigate).toHaveBeenCalledWith("/chats"));
   });
 });
 
@@ -493,7 +493,7 @@ describe("the web target", () => {
     expect(notifications.addPushTokenListener).not.toHaveBeenCalled();
     expect(AppState.addEventListener).not.toHaveBeenCalled();
     expect(notifications.clearLastNotificationResponse).not.toHaveBeenCalled();
-    expect(router.push).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
     expect(seen).toEqual([]);
     await clearSession();
     expect(notifications.dismissAllNotificationsAsync).not.toHaveBeenCalled();

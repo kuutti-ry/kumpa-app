@@ -9,6 +9,7 @@ import { sayOnIos, useSpokenOnIos } from "@/components/Notice";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { SupportLink } from "@/components/SupportLink";
 import { Text } from "@/components/ui/text";
+import { ProfileButton } from "@/features/profile";
 import type { SafetyOutcome } from "@/features/safety";
 import { useT } from "@/lib/locale";
 import { cn } from "@/lib/utils";
@@ -193,7 +194,9 @@ export function ConversationsScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <ScreenHeader title={t("chat.list.title")} backLabel={t("chat.back")} />
+      <ScreenHeader title={t("chat.list.title")} backLabel={t("chat.back")}>
+        <ProfileButton />
+      </ScreenHeader>
       <ConnectionLine />
       <ScrollView
         testID="conversations"

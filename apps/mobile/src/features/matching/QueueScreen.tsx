@@ -1,32 +1,35 @@
 import type { PlainMessageKey } from "@kuutti/i18n";
 import type { LikeAnchor, LikedPart, LikedVoice, QueueChoice, QueueReason } from "@kuutti/schema";
 import { useFocusEffect, useRouter } from "expo-router";
-import Star from "lucide-react-native/icons/star";
 import Undo2 from "lucide-react-native/icons/undo-2";
-import { type ReactNode, type Ref, useCallback, useRef, useState } from "react";
-import { Pressable, ScrollView, useWindowDimensions, View, type ViewStyle } from "react-native";
+import { type Ref, useCallback, useRef, useState } from "react";
+import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SightProvider, useSightScroll } from "@/components/InSight";
 import { LoadFailed } from "@/components/LoadFailed";
-import { useSpokenOnIos } from "@/components/Notice";
+import { sayOnIos, useSpokenOnIos } from "@/components/Notice";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { CachedPhoto, OwnPhoto, PhotoImage, photoRefusalKey } from "@/features/media";
-import { filterLabelKey, ProfileCardView, partWords, SEEK_PATH } from "@/features/profile";
+import {
+  filterLabelKey,
+  ProfileButton,
+  ProfileCardView,
+  partWords,
+  SEEK_PATH,
+} from "@/features/profile";
 import { useDecisionButtons } from "@/lib/decision-buttons";
 import { useT } from "@/lib/locale";
-import { cn } from "@/lib/utils";
-import { focusOnMount, MINIMUM_TARGET } from "@/theme/a11y";
+import { focusOnMount } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
-import { HARD_SHADOW, useHardShadow } from "@/theme/shadow";
 import { useReducedMotion } from "@/theme/useReducedMotion";
-import { Dandelion } from "./dandelion";
-import { DECISION_ICONS, type DecisionIcons } from "./faceButtons";
+import { ChoicesButton } from "./ChoicesButton";
+import { ANSWERS_A_LIKE, DecisionBar, offersStar, StarButton, UndoAlone } from "./DecisionBar";
+import { DECISION_ICONS } from "./faceButtons";
 import { MatchPop } from "./MatchPop";
 import { ShortPool } from "./ShortPool";
-import { StarsButton } from "./StarsButton";
 import { type QueueCard, useQueue } from "./useQueue";
 
 /**
@@ -49,9 +52,6 @@ const REVISIT: Readonly<Record<QueueChoice, PlainMessageKey>> = {
   fish: "queue.revisit.fish",
 };
 
-/** A card that answers somebody's like takes a like back, never a fish (ADR-039 §2). */
-const ANSWERS_A_LIKE: ReadonlySet<QueueReason> = new Set(["liked_you", "fish"]);
-
 /** A card's place in the day's queue: where a pick of its part is kept (#463). */
 const placeOf = ({ day, entry }: QueueCard) => `${day}/${entry.position}`;
 
@@ -59,41 +59,32 @@ const placeOf = ({ day, entry }: QueueCard) => `${day}/${entry.position}`;
 const NAMES_A_PART: ReadonlySet<QueueChoice> = new Set(["like", "fish"]);
 
 /**
- * From this OS font scale, Undo in the header is its icon alone (#467, the
- * maintainer's of 28/10/2026): its word grows with the text and the title
- * beside it shrinks to fit, below body text from x1.45 on a 360 pt phone in
- * Finnish. Android's 130 % and iOS's largest standard size. It keeps its
- * spoken label and its 44 pt target; one-handed, at the thumb, it keeps its
- * word, having the room.
- */
-const WORDLESS_UNDO_FONT_SCALE = 1.3;
-
-/**
  * The queue (#379, #502, ADR-034, ADR-062): one card at a time through the card
  * others see (#47), with why it is there above it, and Block or report on it
- * (ADR-030 §11), as far as the person likes, to the end of who fits them. Like
- * and pass are buttons at the bottom, never a swipe: pass an outlined rectangle
- * at the left, like a filled pill at the right, each with its word and its
- * icon, no red and green; the flower, the fish until #681 (#378), a like with
- * a mark, a filled rounded square above them, on a card that answers nobody's
- * like, while one can go today and on the card that holds it (#475): once the
- * week's is sent it is left out, as on a liked-you card, and nothing says when
- * the next comes, which is Monday's (the maintainer's of 29/10/2026). Later,
- * beside the flower, moves on, costs nobody anything (ADR-062 §3) and puts the
- * person on the Later list (#681, ADR-064): the first there says that only the
- * person sees it, and at the most the list may hold a line says the card comes
- * back another day. Beside them the bar says in words how many of the day's
- * likes are left (#524). The bar floats over the card, which scrolls under it
- * and whose end scrolls clear (#681). Undo in the header brings the last card
- * back. Where they sit is the person's (#82): for the right hand as above, or
- * mirrored for the left; and one-handed, Undo, the flower, Later, Pass and Like
- * in one column at the bottom on that side, Undo brought down from the header,
- * within a thumb's reach. A like that makes a match says so and leads to the
+ * (ADR-030 §11), as far as the person likes, to the end of who fits them. The
+ * decisions are buttons over the card's end, never a swipe (`DecisionBar`):
+ * Pass, Later and Like, each a round button with its icon and its word, no red
+ * and green; the shooting star is on the first photo's corner (`StarButton`). The star, the fish until #681 (#378) and a flower
+ * until 01/01/2027, is a like with a mark, on a card that answers nobody's like,
+ * while one can go today and on the card that holds it (#475): once the week's
+ * is sent it is left out, as on a liked-you card, and nothing says when the next
+ * comes, which is Monday's (the maintainer's of 29/10/2026). Later moves on,
+ * costs nobody anything (ADR-062 §3) and puts the person on the Later list
+ * (#681, ADR-064): the first there says that only the person sees it, and at
+ * the most the list may hold a line says the card comes back another day. Over
+ * the card, beside why it is there, stands how many of the day's likes are left
+ * (#524; the maintainer, 01/01/2027). The buttons float over the card, which
+ * scrolls under them and whose end scrolls clear (#681). Undo in the header
+ * brings the last card back, and the button whose choice stands carries a check
+ * until another is pressed, since Undo alone takes nothing back. Where they sit
+ * is the person's (#82), Undo too in one-handed mode. In the header's corner is
+ * the person's own photo, the way to their profile. A like that makes a match
+ * says so and leads to the
  * conversation; one refused over the conversations waiting says how many, and
  * the card stays (ADR-062 §5). The match is a hello (`MatchPop`), with the
  * same two ways on. The queue's
  * end says so, with no count and nothing about tomorrow, which in a thin set
- * would be false for a month; then the way to the Later list while it shows
+ * would be false for a month; then the way to Your choices while it shows
  * somebody, what may be relaxed for today (#99, ADR-042), and one plain way
  * into What you seek, the same words for everybody (ADR-062 §11). Each relaxed
  * card says the deal-breaker it came in by and undoes it in one tap, and every
@@ -102,10 +93,10 @@ const WORDLESS_UNDO_FONT_SCALE = 1.3;
  * Given `star`, the id of one on the Later list, the screen is that one card,
  * and what comes after it is the way back to the list.
  *
- * A like or a flower may name one part of the card (#463, ADR-077, the
+ * A like or a star may name one part of the card (#463, ADR-077, the
  * maintainer's of 26/11/2026): a tap on a photo, an answered prompt, the bio
  * or a shared answer picks it, a second tap takes it back, and a line floating
- * over the buttons says what the like names, with Clear; Like and the flower
+ * over the buttons says what the like names, with Clear; Like and the star
  * say it too, as their hint. The pick stays with the card's place, so a card
  * Undo brings back has it still; one the API finds gone from the card is
  * cleared, with a line that says so. A card that answers somebody's like says
@@ -164,7 +155,19 @@ export function QueueScreen({ star }: { star?: string }) {
   const picked = current ? (picks[placeOf(current)] ?? null) : null;
   // The voice answer comes under a key of its own (ADR-086), for the apps built before it.
   const likedYour = current?.entry.likedYour ?? current?.entry.likedYourVoice;
+  // The starred card whose star the reader is taking back: the three decisions are there again.
+  const [reopened, setReopened] = useState<string | null>(null);
+  const starStands = current?.entry.decision === "fish" && reopened !== placeOf(current);
+  const takeBack = () => {
+    tap();
+    if (current) setReopened(placeOf(current));
+    // The line over the card changes, and the button that was pressed is gone.
+    sayOnIos(t("queue.revisit.fishBack"));
+  };
+
   const choose = (card: QueueCard, decision: QueueChoice) => {
+    // Any other decision is the card's own once the API has it, and refused, the three stay.
+    if (decision === "fish") setReopened(null);
     tap();
     if (decision === "like" || decision === "fish") setLiked(card);
     const place = placeOf(card);
@@ -187,27 +190,17 @@ export function QueueScreen({ star }: { star?: string }) {
   const [barHeight, setBarHeight] = useState(0);
   // A card's photos further down are asked for as they scroll into sight (ADR-008).
   const scroll = useSightScroll();
-  const { fontScale } = useWindowDimensions();
-  // Android sends its scale as a float: 130 % arrives as 1.2999999523.
-  const wordless = !placement.oneHanded && fontScale >= Math.fround(WORDLESS_UNDO_FONT_SCALE);
-  const undo = queue.canUndo && (
-    <Button
-      variant={placement.oneHanded ? "outline" : "ghost"}
-      size={wordless ? "icon" : "default"}
-      accessibilityLabel={t("queue.undo.label")}
-      onPress={() => {
+  const undo = queue.canUndo
+    ? () => {
         tap();
         queue.undo();
-      }}
-    >
-      <Icon as={Undo2} />
-      {!wordless && <Text>{t("queue.undo")}</Text>}
-    </Button>
-  );
+      }
+    : undefined;
   // The decisions over a card, or one-handed Undo alone once none is left.
   const floating =
     match === null &&
-    ((current && view.status === "ready") || (!current && placement.oneHanded && !!undo));
+    ((current && view.status === "ready") ||
+      (!current && placement.oneHanded && undo !== undefined));
   const backToStars = (ref?: Ref<View>) => (
     <Button
       ref={ref}
@@ -227,7 +220,18 @@ export function QueueScreen({ star }: { star?: string }) {
         title={t(star ? "stars.title" : "queue.title")}
         backLabel={t(star ? "stars.card.back" : "queue.back")}
       >
-        {!placement.oneHanded && undo}
+        {/* Its icon alone: the title and the person's photo have the rest of the line. */}
+        {!placement.oneHanded && undo && (
+          <Button
+            variant="outline"
+            size="icon"
+            accessibilityLabel={t("queue.undo.label")}
+            onPress={undo}
+          >
+            <Icon as={Undo2} />
+          </Button>
+        )}
+        <ProfileButton />
       </ScreenHeader>
       {words !== null && (
         <Text accessibilityLiveRegion="polite" className="px-[20px] pt-4">
@@ -289,6 +293,11 @@ export function QueueScreen({ star }: { star?: string }) {
                   size={hello ? "lg" : "default"}
                   onPress={() => {
                     tap();
+                    if (star) {
+                      // Decided, the card of the Later list has nothing left to come back to.
+                      router.replace(`/chats/${match}`);
+                      return;
+                    }
                     away.current = true;
                     router.push(`/chats/${match}`);
                   }}
@@ -312,7 +321,7 @@ export function QueueScreen({ star }: { star?: string }) {
             )}
             {match === null && current && (
               <View className="gap-3">
-                <View className="flex-row flex-wrap items-center justify-between gap-2">
+                <View className="flex-row flex-wrap items-center gap-2">
                   <Text
                     ref={focusOnMount}
                     variant="small"
@@ -324,6 +333,15 @@ export function QueueScreen({ star }: { star?: string }) {
                         })
                       : t(REASON[current.entry.reason as Exclude<QueueReason, "relaxed">])}
                   </Text>
+                  {/* A plain fact, the same at ten as at one: no colour, no motion, and nothing announces it after a decision (#524). */}
+                  {view.status === "ready" && (
+                    <Text
+                      variant="small"
+                      className="shrink rounded-full bg-secondary px-3 py-1 text-secondary-foreground"
+                    >
+                      {t("queue.likesLeft", { likes: view.queue.likesLeft })}
+                    </Text>
+                  )}
                 </View>
                 {ANSWERS_A_LIKE.has(current.entry.reason) && likedYour && (
                   <LikedYour part={likedYour} />
@@ -353,7 +371,13 @@ export function QueueScreen({ star }: { star?: string }) {
                   </Button>
                 )}
                 {current.entry.decision !== null && (
-                  <Text>{t(REVISIT[current.entry.decision])}</Text>
+                  <Text accessibilityLiveRegion="polite">
+                    {t(
+                      current.entry.decision === "fish" && !starStands
+                        ? "queue.revisit.fishBack"
+                        : REVISIT[current.entry.decision],
+                    )}
+                  </Text>
                 )}
                 <ProfileCardView
                   card={current.entry.card}
@@ -371,6 +395,17 @@ export function QueueScreen({ star }: { star?: string }) {
                       code: code ?? "",
                     })
                   }
+                  action={
+                    view.status === "ready" &&
+                    offersStar(current, view.queue.fishToSend, view.queue.likesLeft) && (
+                      <StarButton
+                        sent={starStands}
+                        busy={queue.busy}
+                        anchor={picked}
+                        onPress={starStands ? takeBack : () => choose(current, "fish")}
+                      />
+                    )
+                  }
                   picking={{ anchor: picked, onPick: (anchor) => pick(placeOf(current), anchor) }}
                 />
                 {refused?.day === current.day && refused.position === current.entry.position && (
@@ -387,11 +422,11 @@ export function QueueScreen({ star }: { star?: string }) {
               entries &&
               view.status === "ready" &&
               backToStars(focusOnMount)}
-            {/* The queue's end (ADR-062 §11): the line the reader is taken to, the way into the Later list while it shows somebody (#681), what may be relaxed for today (#99, ADR-042), and the same way into What you seek for everybody. */}
+            {/* The queue's end (ADR-062 §11): the line the reader is taken to, the way into Your choices while it shows somebody (#681), what may be relaxed for today (#99, ADR-042), and the same way into What you seek for everybody. */}
             {!star && match === null && !entry && entries && view.status === "ready" && (
               <>
                 <Text ref={focusOnMount}>{t("queue.done")}</Text>
-                <StarsButton replace />
+                <ChoicesButton replace />
                 <ShortPool
                   day={view.queue.day}
                   busy={queue.busy}
@@ -423,27 +458,18 @@ export function QueueScreen({ star }: { star?: string }) {
             {match === null && current && view.status === "ready" ? (
               <DecisionBar
                 card={current}
-                fishToSend={view.queue.fishToSend}
-                likesLeft={view.queue.likesLeft}
                 busy={queue.busy}
                 left={placement.hand === "left"}
                 oneHanded={placement.oneHanded}
                 icons={DECISION_ICONS[placement.style]}
-                undo={undo}
+                onUndo={placement.oneHanded ? undo : undefined}
                 anchor={picked}
                 onClear={() => pick(placeOf(current), null)}
                 onChoose={choose}
+                onTakeBack={starStands ? takeBack : undefined}
               />
             ) : (
-              // One-handed, Undo stays at the thumb when no card is left to decide:
-              // after the queue's last decision it can still be taken back (ADR-034 §5).
-              <View
-                testID="queue-one-handed"
-                pointerEvents="box-none"
-                className={cn("w-2/3", placement.hand === "left" ? "self-start" : "self-end")}
-              >
-                {undo}
-              </View>
+              undo && <UndoAlone left={placement.hand === "left"} onUndo={undo} />
             )}
           </View>
         )}
@@ -451,17 +477,6 @@ export function QueueScreen({ star }: { star?: string }) {
     </SafeAreaView>
   );
 }
-
-/**
- * Words that float over the card (#681), on a fill of their own so that they
- * read over any photo. What says something is white in the ink's outline
- * (`SAID`); only what is pressed stands on a hard shadow, and a button has its own.
- */
-function Afloat({ className, children }: { className: string; children: ReactNode }) {
-  return <View className={cn("bg-background", className)}>{children}</View>;
-}
-
-const SAID = "border-2 border-solid border-stroke bg-card";
 
 /**
  * The part of the reader's card that this person's like named (#463, ADR-077),
@@ -493,319 +508,3 @@ function LikedYour({ part }: { part: LikedPart | LikedVoice }) {
 }
 
 const LIKED_THUMB = { width: 48, height: 48, borderRadius: 8 } as const;
-
-/**
- * Like, Pass, Later and the flower over the bottom of the card (#82, #681): in
- * a row for the right hand (Pass, Like) or mirrored for the left, the flower,
- * Later and the likes left in a smaller row above on the hand's side; one-handed,
- * a column on that side, Undo first and Like last, nearest the thumb. Each keeps
- * its shape, word and icon wherever it sits, and floats on its own fill with no
- * band behind the bar, so the card shows between them and scrolls under them
- * (the maintainer's of 18/11/2026). The flower is there while one can go today,
- * and on the card that holds it, read back selected and open to change (#475).
- * Later is there on every card, the third of the round buttons, and in the
- * column a word with no icon: it spends nothing and answers nobody (ADR-062
- * §3). How many of the day's likes are left is plain text beside the flower,
- * above it where they do not fit on one row, the same at ten as at one: no
- * colour, no motion, and nothing announces it after a decision (#524). The part a like will name
- * (#463) is a line of its own above them all, with Clear, and Like and the
- * flower say it as their hint.
- */
-function DecisionBar({
-  card,
-  fishToSend,
-  likesLeft,
-  busy,
-  left,
-  oneHanded,
-  icons,
-  undo,
-  anchor,
-  onClear,
-  onChoose,
-}: {
-  card: QueueCard;
-  /** Whether a flower can go today, as the queue and each decision's answer say (#475). */
-  fishToSend: boolean;
-  /** How many of the day's likes are left, as the queue and each decision's answer say (#524). */
-  likesLeft: number;
-  busy: boolean;
-  left: boolean;
-  oneHanded: boolean;
-  /** Like's and Pass's icons, in the person's style (#520); nothing else changes with it. */
-  icons: DecisionIcons;
-  /** Undo, which comes down from the header in one-handed mode; nothing while there is nothing to undo. */
-  undo: ReactNode;
-  /** The part of the card a like or the flower will name (#463), or none. */
-  anchor: LikeAnchor | null;
-  onClear: () => void;
-  onChoose: (card: QueueCard, decision: QueueChoice) => void;
-}) {
-  const { t } = useT();
-  const { entry } = card;
-  const naming = anchor ? partWords(t, "queue.anchor", anchor) : undefined;
-  const named = naming && (
-    <Afloat
-      className={cn("flex-row items-center gap-2 self-stretch rounded-[16px] pl-[14px]", SAID)}
-    >
-      <Text testID="queue-anchor" className="flex-1">
-        {naming}
-      </Text>
-      <Button variant="ghost" accessibilityLabel={t("queue.anchor.clearLabel")} onPress={onClear}>
-        {t("queue.anchor.clear")}
-      </Button>
-    </Afloat>
-  );
-  const likes = (
-    <Afloat
-      className={cn(
-        "rounded-full px-[12px] py-[3px]",
-        SAID,
-        oneHanded && (left ? "self-start" : "self-end"),
-      )}
-    >
-      <Text variant="muted" className={cn(!left && "text-right")}>
-        {t("queue.likesLeft", { likes: likesLeft })}
-      </Text>
-    </Afloat>
-  );
-  // A flower counts in the day's likes, so with none left it can go only on a
-  // card whose like is paid for (#503, the maintainer's of 01/11/2026).
-  const fishCanGo = fishToSend && (likesLeft > 0 || entry.decision === "like");
-  const fish = !ANSWERS_A_LIKE.has(entry.reason) && (fishCanGo || entry.decision === "fish") && (
-    <Button
-      variant="secondary"
-      disabled={busy}
-      accessibilityLabel={t("queue.fish")}
-      accessibilityHint={naming}
-      accessibilityState={{ selected: entry.decision === "fish" }}
-      onPress={() => onChoose(card, "fish")}
-    >
-      <Icon as={Dandelion} />
-      <Text>{t("queue.fish")}</Text>
-    </Button>
-  );
-  const later = (
-    <Button
-      variant="outline"
-      disabled={busy}
-      accessibilityLabel={t("queue.skip")}
-      accessibilityState={{ selected: entry.decision === "skip" }}
-      onPress={() => onChoose(card, "skip")}
-    >
-      {t("queue.skip")}
-    </Button>
-  );
-  const pass = (
-    <Button
-      variant="outline"
-      size="lg"
-      disabled={busy}
-      accessibilityLabel={t("queue.pass")}
-      accessibilityState={{ selected: entry.decision === "pass" }}
-      onPress={() => onChoose(card, "pass")}
-    >
-      <Icon as={icons.pass} />
-      <Text>{t("queue.pass")}</Text>
-    </Button>
-  );
-  const like = (
-    <Button
-      size="lg"
-      // Round where Pass is not: the two differ in shape too.
-      className="rounded-full"
-      disabled={busy}
-      accessibilityLabel={t("queue.like")}
-      accessibilityHint={naming}
-      accessibilityState={{ selected: entry.decision === "like" }}
-      onPress={() => onChoose(card, "like")}
-    >
-      <Icon as={icons.like} />
-      <Text>{t("queue.like")}</Text>
-    </Button>
-  );
-  // Pass, Like and Later as round buttons in a row of their own; one-handed, the column.
-  const rounds = [
-    <RoundChoice
-      key="pass"
-      label={t("queue.pass")}
-      icon={icons.pass}
-      outer
-      selected={entry.decision === "pass"}
-      disabled={busy}
-      onPress={() => onChoose(card, "pass")}
-    />,
-    <RoundChoice
-      key="like"
-      label={t("queue.like")}
-      icon={icons.like}
-      filled
-      hint={naming}
-      selected={entry.decision === "like"}
-      disabled={busy}
-      onPress={() => onChoose(card, "like")}
-    />,
-    <RoundChoice
-      key="later"
-      label={t("queue.skip")}
-      icon={Star}
-      outer
-      selected={entry.decision === "skip"}
-      disabled={busy}
-      onPress={() => onChoose(card, "skip")}
-    />,
-  ];
-  return (
-    <View pointerEvents="box-none" className="gap-3">
-      {named}
-      {oneHanded ? (
-        <View
-          testID="queue-one-handed"
-          pointerEvents="box-none"
-          className={cn("w-2/3 gap-3", left ? "self-start" : "self-end")}
-        >
-          {undo}
-          {likes}
-          {fish}
-          {later}
-          {pass}
-          {like}
-        </View>
-      ) : (
-        <>
-          <View
-            testID="queue-likes-row"
-            pointerEvents="box-none"
-            className={cn(
-              "flex-row flex-wrap items-center justify-end gap-x-4 gap-y-3",
-              left && "flex-row-reverse",
-            )}
-          >
-            {likes}
-            {/* Held to the row's width, or a View, which does not shrink, never
-                wraps and runs off the screen's edge: "Send a flower" at 320 pt. */}
-            <View
-              pointerEvents="box-none"
-              className={cn(
-                "max-w-full shrink flex-row flex-wrap items-center justify-end gap-x-4 gap-y-3",
-                left && "flex-row-reverse",
-              )}
-            >
-              {fish}
-            </View>
-          </View>
-          <View pointerEvents="box-none" className="flex-row items-start justify-center gap-5">
-            {left ? rounds.reverse() : rounds}
-          </View>
-        </>
-      )}
-    </View>
-  );
-}
-
-/** Where a pressed round button sits: in its own hard shadow, which it covers. */
-const ROUND_PRESSED: ViewStyle = {
-  transform: [{ translateX: HARD_SHADOW.control.x }, { translateY: HARD_SHADOW.control.y }],
-};
-
-/**
- * The round buttons: a disc in the ink's outline on its hard shadow, Like
- * filled in the salmon, each with its word under it on the
- * ground's fill, so the meaning rests on neither the icon nor the colour. The
- * word is inside the press, so a tap on it decides as a tap on the disc does,
- * and a screen reader meets one button. Busy, the disc is drawn as every
- * disabled control is, a dashed outline with no fill, never faded.
- *
- * The word is not held to its disc's width (#753): held there, it broke in the
- * middle, "Myöhem / min" at the default size and "Late / r" at the largest. At
- * an end of the row it may take the row's gap (`gap-5`) on each side of its
- * disc, centred under it still; Like's, always in the middle, keeps to its
- * disc, so two words never meet. Each word is a line of its own, so "Hoppa
- * över" breaks only between its words, and a word still wider than its room
- * shrinks to fit rather than break (#467). Like ScreenHeader's title, it has
- * no fixed line height: iOS seats a shrunk font at the foot of the line height
- * set for the font before it shrank (the size's tracking is given back, which
- * a size with its own line height leaves out). The web preview cannot shrink
- * text, but it has no larger sizes either, and at its one size every word fits
- * its room down to 320 pt. The room lets touches through to what lies under
- * it; the word decides, past the disc's edge too.
- */
-function RoundChoice({
-  label,
-  icon,
-  filled = false,
-  outer = false,
-  hint,
-  selected,
-  disabled,
-  onPress,
-}: {
-  label: string;
-  icon: DecisionIcons["like"];
-  filled?: boolean;
-  /** At an end of the row, where the word may take the gaps beside its disc. */
-  outer?: boolean;
-  /** Like's: the part of the card the like will name (#463). */
-  hint?: string;
-  selected: boolean;
-  disabled: boolean;
-  onPress: () => void;
-}) {
-  const shadow = useHardShadow(HARD_SHADOW.control);
-  const [pressed, setPressed] = useState(false);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityHint={hint}
-      accessibilityState={{ selected, disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      onPressIn={() => setPressed(true)}
-      onPressOut={() => setPressed(false)}
-      className="max-w-[92px] flex-1 items-center gap-2"
-      style={MINIMUM_TARGET}
-    >
-      <View
-        className={cn(
-          "aspect-square w-full items-center justify-center rounded-full border-[2.5px]",
-          disabled
-            ? "border-dashed border-input bg-transparent"
-            : cn("border-solid border-stroke", filled ? "bg-primary" : "bg-card"),
-        )}
-        style={pressed || disabled ? ROUND_PRESSED : shadow}
-      >
-        <Icon
-          as={icon}
-          size={34}
-          strokeWidth={2.5}
-          className={
-            disabled
-              ? "text-muted-foreground"
-              : filled
-                ? "text-primary-foreground"
-                : "text-foreground"
-          }
-        />
-      </View>
-      <View pointerEvents="box-none" className={cn("items-center self-stretch", outer && "-mx-5")}>
-        <Afloat className="flex-row flex-wrap justify-center gap-x-1 rounded-full px-2">
-          {label.split(" ").map((word) => (
-            <Text
-              key={word}
-              variant="small"
-              className={cn(
-                "text-center font-semibold text-label/[normal] tracking-[0.15px]",
-                disabled && "text-muted-foreground",
-              )}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {word}
-            </Text>
-          ))}
-        </Afloat>
-      </View>
-    </Pressable>
-  );
-}

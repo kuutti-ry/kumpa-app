@@ -1,6 +1,9 @@
 import { act, fireEvent, screen } from "@testing-library/react-native";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import Plus from "lucide-react-native/icons/plus";
 import Sun from "lucide-react-native/icons/sun";
 import { Platform, Text } from "react-native";
+import { Icon } from "@/components/ui/icon";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
 import { renderWithTheme, underProviders } from "@/test/render";
 import { type Row, RowGroup } from "./RowGroup";
@@ -168,6 +171,42 @@ describe("RowGroup", () => {
     expect(screen.getByRole("button", { name: "Seen" }).props.accessibilityHint).toBe("Helsinki");
   });
 
+  it("has a plus in the chevron's place on a row that adds what it names, heard no differently (the maintainer, 01/01/2027)", async () => {
+    const paths = (node: typeof screen.container) =>
+      node.queryAll((one) => one.type === "RNSVGPath").map((path) => path.props.d);
+    const icons = await renderWithTheme(
+      <>
+        <Icon as={Plus} testID="plus" />
+        <Icon as={ChevronRight} testID="chevron" />
+      </>,
+    );
+    const of = (id: string) => paths(icons.getByTestId(id, { includeHiddenElements: true }));
+    const [plus, chevron] = [of("plus"), of("chevron")];
+    await renderWithTheme(
+      <RowGroup
+        rows={[
+          { key: "a", title: "Smoking", adds: true, onPress: () => undefined },
+          { key: "b", title: "Kids", onPress: () => undefined },
+        ]}
+      />,
+    );
+    const smoking = screen.getByRole("button", { name: "Smoking" });
+    expect(paths(smoking)).toEqual(plus);
+    expect(paths(screen.getByRole("button", { name: "Kids" }))).toEqual(chevron);
+    expect(smoking.props.accessibilityValue?.text).toBeUndefined();
+    expect(smoking.props.accessibilityHint).toBeUndefined();
+  });
+
+  it("draws and says nothing for an empty summary", async () => {
+    await renderWithTheme(
+      <RowGroup rows={[{ key: "a", title: "Smoking", summary: "", onPress: () => undefined }]} />,
+    );
+    const smoking = screen.getByRole("button", { name: "Smoking" });
+    // The title is the row's one text.
+    expect(smoking.queryAll((one) => one.type === "Text")).toHaveLength(1);
+    expect(smoking.props.accessibilityHint).toBeUndefined();
+  });
+
   describe("a row that holds its panel (#511)", () => {
     const toggle = jest.fn();
     const rows = (expanded: boolean, extra: Partial<Row> = {}): Row[] => [
@@ -281,7 +320,6 @@ describe("RowGroup", () => {
     });
   });
 
-  // Religion has no icon among the deal-breakers, whose other rows have one (#960).
   it("keeps the picture's place on a row without one, and only where another row has one", async () => {
     const plain: Row = { key: "plain", title: "Plain", onPress: () => undefined };
     await renderWithTheme(<RowGroup rows={[{ ...plain, key: "sun", icon: Sun }, plain]} />);

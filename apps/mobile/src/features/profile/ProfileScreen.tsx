@@ -246,8 +246,9 @@ export function ProfileScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background">
       <ScreenHeader title={t("profile.title")} backLabel={t("profile.back")}>
+        {/* No photo in the corner here, where it would lead to this same screen (the maintainer, 01/01/2027). */}
         <Button
-          variant="ghost"
+          variant="outline"
           size="icon"
           accessibilityLabel={t("profile.card.open")}
           onPress={open("/profile/card")}

@@ -11,6 +11,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { fetchConversations } from "@/features/chat";
+import { lastSave } from "@/features/profile";
 import { codeOf, statusOf } from "@/lib/api";
 import { decide, fetchQueue, openStar, relaxToday, reportSeen, undoRelaxation } from "./client";
 
@@ -118,6 +119,8 @@ export function useQueue(star?: string) {
   // request (a new day was read meanwhile) changes and says nothing.
   const shown = useRef<QueueResponse | null>(null);
   const readOn = useRef<string | null>(null);
+  // The last save of the profile when it was read: a later one may have changed whom it may hold.
+  const readAfter = useRef<Promise<unknown> | null>(null);
   // Of two reads under way the later one speaks.
   const asked = useRef(0);
 
@@ -144,34 +147,39 @@ export function useQueue(star?: string) {
     asked.current += 1;
     const mine = asked.current;
     setMore({ status: "loading" });
-    (star ? openStar(star) : fetchQueue()).then(
-      (answer) => {
-        if (mine !== asked.current) return;
-        readOn.current = finnishDay(Date.now());
-        const held = shown.current;
-        if (held && held.day !== answer.day) leaveDay(null);
-        const kept = held?.day === answer.day ? held.entries : null;
-        showQueue({
-          ...answer,
-          entries: answer.entries && byPosition([...(kept ?? []), ...answer.entries]),
-        });
-        // The opened card comes as it stands, Later on it or not, and nothing after it.
-        if (star) setRevisit(answer.entries?.[0]?.position ?? null);
-        setMore({
-          status: !star && answer.entries?.some((entry) => entry.decision === null) ? "ask" : "end",
-        });
-      },
-      (error: unknown) => {
-        if (mine !== asked.current) return;
-        setMore(
-          codeOf(error) === "card_budget_exceeded"
-            ? { status: "budget" }
-            : star && statusOf(error) === 404
-              ? { status: "gone" }
-              : { status: "failed", error },
-        );
-      },
-    );
+    const saved = lastSave();
+    readAfter.current = saved;
+    saved
+      .then(() => (star ? openStar(star) : fetchQueue()))
+      .then(
+        (answer) => {
+          if (mine !== asked.current) return;
+          readOn.current = finnishDay(Date.now());
+          const held = shown.current;
+          if (held && held.day !== answer.day) leaveDay(null);
+          const kept = held?.day === answer.day ? held.entries : null;
+          showQueue({
+            ...answer,
+            entries: answer.entries && byPosition([...(kept ?? []), ...answer.entries]),
+          });
+          // The opened card comes as it stands, Later on it or not, and nothing after it.
+          if (star) setRevisit(answer.entries?.[0]?.position ?? null);
+          setMore({
+            status:
+              !star && answer.entries?.some((entry) => entry.decision === null) ? "ask" : "end",
+          });
+        },
+        (error: unknown) => {
+          if (mine !== asked.current) return;
+          setMore(
+            codeOf(error) === "card_budget_exceeded"
+              ? { status: "budget" }
+              : star && statusOf(error) === 404
+                ? { status: "gone" }
+                : { status: "failed", error },
+          );
+        },
+      );
   }, [star, showQueue, leaveDay]);
 
   // Never after the screen is gone: a read serves the cards again (ADR-008).
@@ -228,10 +236,11 @@ export function useQueue(star?: string) {
    * on another Finnish day (#379): nothing on one that has ended or not opened
    * asks the API, which would refuse the old day. Never on its own day, nor on
    * the phone's day it was read on, whatever the phone's clock says: each read
-   * serves the cards again (ADR-008). On its own day the queue's end asks once
-   * more when the person comes back to the screen, since a change of filters or
-   * home works on the next read (ADR-062 §8) and the way into What you seek leads
-   * back here. The app coming back asks nothing: a notification pulled down would
+   * serves the cards again (ADR-008). On its own day it is read anew when the
+   * person comes back from saving something of their profile, which the photo in
+   * the corner leads to: the cards held were read before, and a filter set since is
+   * never violated (ADR-062 §8, rule 7). Otherwise the queue's end alone asks once
+   * more, since others may have come. The app coming back asks nothing: a notification pulled down would
    * take the end and its offers away, with a loading line in their place.
    */
   const freshen = useCallback(
@@ -243,6 +252,8 @@ export function useQueue(star?: string) {
         today !== finnishDay(new Date(`${queue.day}T12:00:00Z`)) &&
         today !== readOn.current
       ) {
+        read(null);
+      } else if (backOnScreen && queue && readAfter.current !== lastSave()) {
         read(null);
       } else if (backOnScreen && !star) {
         setMore((was) => (was.status === "end" ? { status: "ask" } : was));
@@ -355,7 +366,7 @@ export function useQueue(star?: string) {
           showQueue({ ...queue, likesLeft: 0 });
           setNotice("errors.like_budget_exceeded");
         } else if (code === "fish_budget_exceeded") {
-          // Another phone sent the week's fish meanwhile (#475): the fish leaves the bar.
+          // Another phone sent the week's star meanwhile (#475): the star leaves the photo.
           showQueue({ ...queue, fishToSend: false });
           setNotice("errors.fish_budget_exceeded");
         } else if (code === "your_turn_limit") {
