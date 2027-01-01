@@ -30,9 +30,14 @@ import { sessionGeneration } from "@/lib/session";
 // out of order. Settled either way: a failed save is its screen's to report.
 // The line is one session's: nobody waits for a request of the person who was
 // signed in before them (#922).
-let line: { owner: number; last: Promise<unknown> } = { owner: 0, last: Promise.resolve() };
-const lastSave = (): Promise<unknown> =>
-  line.owner === sessionGeneration() ? line.last : Promise.resolve();
+const NO_SAVE: Promise<unknown> = Promise.resolve();
+let line: { owner: number; last: Promise<unknown> } = { owner: 0, last: NO_SAVE };
+/**
+ * Settles once the last save has, taken or not, and is another promise after every
+ * save: who kept it knows whether something was saved since.
+ */
+export const lastSave = (): Promise<unknown> =>
+  line.owner === sessionGeneration() ? line.last : NO_SAVE;
 
 /**
  * A save in the line: it goes once the one before has settled, taken or not,

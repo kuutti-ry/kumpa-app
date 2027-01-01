@@ -42,6 +42,7 @@ export function HomeScreen() {
   const session = useSession();
   const [notices, setNotices] = useState(false);
   const [offer, setOffer] = useState(false);
+  const finished = gate.status === "complete" || gate.status === "let-in";
 
   return (
     <SafeAreaView className="flex-1 bg-background">
@@ -59,7 +60,7 @@ export function HomeScreen() {
         >
           <Icon as={Settings} />
         </Button>
-        <ProfileButton />
+        {finished && <ProfileButton />}
       </View>
       <ScrollView
         contentContainerClassName="flex-grow items-center justify-center gap-4 p-[20px]"
@@ -85,7 +86,7 @@ export function HomeScreen() {
           </View>
         )}
 
-        {(gate.status === "complete" || gate.status === "let-in") && (
+        {finished && (
           <View className="w-full max-w-md gap-4">
             {/* What must reach the person even without a push, unread, first (#176). */}
             <Notices onShown={setNotices} />

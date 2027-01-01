@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { partWords } from "@/features/profile";
+import { single } from "@/lib/double-tap";
 import { useT } from "@/lib/locale";
 import { cn } from "@/lib/utils";
 import { DECORATIVE, MINIMUM_TARGET } from "@/theme/a11y";
@@ -39,8 +40,8 @@ export function offersStar(card: QueueCard, fishToSend: boolean, likesLeft: numb
  * ADR-039), once a week, so it is not among what is pressed on every card. Its
  * icon alone, on top of the card, so that it takes no room; its words are what a screen
  * reader says. Its place is the same for both hands and in one-handed mode.
- * Sent, on a card Undo brought back, it carries the check, is heard as
- * selected, and a press takes it back.
+ * Sent, on a card Undo brought back, it carries the check, and is heard as what a
+ * press then does, which is to take it back.
  */
 export function StarButton({
   sent,
@@ -59,9 +60,9 @@ export function StarButton({
       variant="secondary"
       size="icon"
       className="rounded-full bg-silver p-[14px]"
-      accessibilityLabel={t("queue.fish")}
-      accessibilityHint={anchor ? partWords(t, "queue.anchor", anchor) : undefined}
-      accessibilityState={{ selected: sent, disabled: busy }}
+      accessibilityLabel={t(sent ? "queue.star.takeBack" : "queue.fish")}
+      accessibilityHint={anchor && !sent ? partWords(t, "queue.anchor", anchor) : undefined}
+      accessibilityState={{ disabled: busy }}
       disabled={busy}
       onPress={onPress}
     >
@@ -95,7 +96,9 @@ export function StarButton({
  * no band behind them, so the card shows between them and scrolls under them.
  * On a card whose star stands the three have nothing to say, since a star is the
  * most one can send (the maintainer, 01/01/2027): two others are in their place,
- * which take it back, and so bring the three again, or keep it and go on.
+ * which take it back, and so bring the three again, or keep it and go on. The
+ * second tap of a double one does nothing (`single`): it would land on what has
+ * come to the same place, another button or the next person.
  * The part a like will name (#463) is a line of its own above them all, with
  * Clear, and Like says it as its hint. How many of the day's likes are left
  * stands over the card, beside its reason, and the star on the first photo
@@ -136,7 +139,7 @@ export function DecisionBar({
     beside,
     selected: entry.decision === decision,
     disabled: busy,
-    onPress: () => onChoose(card, decision),
+    onPress: single(() => onChoose(card, decision)),
   });
   const pass = <Disc key="pass" label={t("queue.pass")} icon={icons.pass} {...choice("pass")} />;
   const later = (
@@ -160,7 +163,7 @@ export function DecisionBar({
       icon={Undo2}
       beside={beside}
       disabled={busy}
-      onPress={onTakeBack}
+      onPress={single(onTakeBack)}
     />,
     <Disc
       key="keep"
@@ -169,7 +172,7 @@ export function DecisionBar({
       fill="like"
       beside={beside}
       disabled={busy}
-      onPress={() => onChoose(card, "fish")}
+      onPress={single(() => onChoose(card, "fish"))}
     />,
   ];
   const row = star ?? [pass, later, like];

@@ -38,8 +38,9 @@ const FILL = { width: "100%", height: "100%" } as const;
 /**
  * The person's own photo in a circle at the top right of the main screens, and
  * the one way to their profile from any of them (the maintainer, 01/01/2027);
- * never on the profile's own screens, where it would lead to itself. A person's outline stands in it until the photo is read, where there is
- * none, and where it could not be read: the way on works all the same.
+ * never on the profile's own screens, where it would lead to itself. A person's
+ * outline stands in it until the photo is read, where there is none, and where it
+ * could not be read: the way on works all the same.
  */
 export function ProfileButton() {
   const { t } = useT();
@@ -54,8 +55,10 @@ export function ProfileButton() {
       let live = true;
       listPhotos().then(
         ({ photos }) => {
+          // An answer that comes after the screen may be the last person's: they signed out meanwhile.
+          if (!live) return;
           last = ownPhoto(photos);
-          if (live) setPhoto(last);
+          setPhoto(last);
         },
         () => undefined, // What was shown stays; the button needs no photo to work.
       );

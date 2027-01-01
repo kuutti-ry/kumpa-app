@@ -42,10 +42,15 @@ Later list:
   fi: Myöhemmin
   sv: Senare
 
-flower:
-  definition: A like that says a little more and comes first in the other person's queue, only so many a week (ADR-039). Its icon is a dandelion's seed head. Never a gift, a purchase or a super like; nobody buys one.
-  fi: kukka
-  sv: blomma
+Your choices:
+  definition: The screen with the people a member left for Later and the people they liked lately, whoever was sent a star first (the maintainer, 01/01/2027). Only the member sees it, and it never says what the other person did.
+  fi: Valintasi
+  sv: Dina val
+
+star:
+  definition: A like that says a little more and comes first in the other person's queue, only so many a week (ADR-039). A shooting star, a star with its tail; until 01/01/2027 a flower. Never a rating, a gift or a purchase; nobody buys one.
+  fi: tähdenlento
+  sv: stjärnfall
 
 standing:
   definition: Whether a verified person is in good standing, suspended or banned. Used in moderation and account notices; formal, factual register.

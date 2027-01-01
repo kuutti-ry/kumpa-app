@@ -9429,7 +9429,7 @@ queue.fish:
 
 queue.like:
   en: "Like"
-  description: "Decision button on a queue card, a filled pill with a heart (#379): the reader would like to talk to this person. By default at the right of the bottom bar; the person can mirror it for the left hand or stack it last in a one-handed column (#82). One word; see the glossary's like."
+  description: "The word under a decision button on a queue card, a filled round button with a heart (#379; the maintainer, 01/01/2027): the reader would like to talk to this person. By default the rightmost of the three; the person can mirror them for the left hand or stack them in a one-handed column, this one last (#82). One word; see the glossary's like."
   fi: "Tykkää"
   sv: "Gilla"
   slangi: "Digaan"
@@ -9437,7 +9437,7 @@ queue.like:
 
 queue.pass:
   en: "Pass"
-  description: "Decision button on a queue card, an outlined rectangle with a cross (#379): not this time. By default at the left of the bottom bar; the person can mirror it for the left hand or stack it in a one-handed column (#82). Neutral and kind, never a rejection; see the glossary's pass. One word."
+  description: "The word under a decision button on a queue card, a white round button with a cross (#379; the maintainer, 01/01/2027): not this time. By default the leftmost of the three; the person can mirror them for the left hand or stack them in a one-handed column (#82). Neutral and kind, never a rejection; see the glossary's pass. One word."
   fi: "Ohita"
   sv: "Hoppa över"
   slangi: "Skippaan"
@@ -9445,14 +9445,14 @@ queue.pass:
 
 queue.skip:
   en: "Later"
-  description: "Decision button on a card (ADR-062 §3, #681): move on without deciding, and put the person on the Later list to come back to (the maintainer, 18/11/2026); the list's title is the same word. It spends nothing and costs nobody anything, and nobody else learns of it. Plainer than Like and Pass, a text button. Finnish Ohita is already Pass, so this is never that word. One word."
+  description: "The word under a decision button on a card, a round button with a bookmark between Pass and Like (ADR-062 §3, #681; the maintainer, 01/01/2027): move on without deciding, and put the person on the Later list to come back to (the maintainer, 18/11/2026); the list's title is the same word. It spends nothing and costs nobody anything, and nobody else learns of it. Finnish Ohita is already Pass, so this is never that word. One word."
   fi: "Myöhemmin"
   sv: "Senare"
   max_length: 14
 
 queue.likesLeft:
   en: "{likes, plural, =0 {No likes left today. New ones tomorrow.} one {# like left today} other {# likes left today}}"
-  description: "Line beside the decision buttons on a queue card (#524, ADR-036 §6): how many of the day's likes the reader has left, counting down from matching_config like_budget_balanced to zero; a fish and a like back count in them. A plain fact in the same words at ten as at one: never urgent, never 'only one left'. =0: none are left and new ones come tomorrow, and passing stays possible. It wraps at large text sizes. The number is a tunable, so never write it out."
+  description: "A tag over a queue card, beside why the person is there (#524, ADR-036 §6; the maintainer, 01/01/2027): how many of the day's likes the reader has left, counting down from matching_config like_budget_balanced to zero; a star and a like back count in them. A plain fact in the same words at ten as at one: never urgent, never 'only one left'. =0: none are left and new ones come tomorrow, and passing stays possible. It wraps at large text sizes. The number is a tunable, so never write it out."
   fi: "{likes, plural, =0 {Tykkäyksiä ei ole tänään enää jäljellä. Uusia tulee huomenna.} one {# tykkäys jäljellä tänään} other {# tykkäystä jäljellä tänään}}"
   sv: "{likes, plural, =0 {Inga gillningar kvar i dag. Du får fler i morgon.} one {# gillning kvar i dag} other {# gillningar kvar i dag}}"
 
@@ -9501,31 +9501,31 @@ queue.likedYour.shared:
 
 queue.anchor.photo:
   en: "Liking their photo"
-  description: "Floating above Like and the flower while the reader has picked one of the card's photos (#463): the like or star they send names that photo. Tap the photo again, or Clear, to name nothing."
+  description: "Floating above the decision buttons while the reader has picked one of the card's photos (#463): the like or star they send names that photo. Tap the photo again, or Clear, to name nothing."
   fi: "Tykkäät kuvasta"
   sv: "Du gillar bilden"
 
 queue.anchor.voice:
   en: "Liking their voice answer"
-  description: "Floating above Like and the flower while the reader has picked the card's voice answer (ADR-086)."
+  description: "Floating above the decision buttons while the reader has picked the card's voice answer (ADR-086)."
   fi: "Tykkäät äänivastauksesta"
   sv: "Du gillar röstsvaret"
 
 queue.anchor.prompt:
   en: "Liking their answer to: {prompt}"
-  description: "Floating above Like and the flower while the reader has picked one of the card's answered prompts (#463). {prompt} is the prompt's question."
+  description: "Floating above the decision buttons while the reader has picked one of the card's answered prompts (#463). {prompt} is the prompt's question."
   fi: "Tykkäät vastauksesta kysymykseen: {prompt}"
   sv: "Du gillar svaret på: {prompt}"
 
 queue.anchor.bio:
   en: "Liking their bio"
-  description: "Floating above Like and the flower while the reader has picked the card's bio (#463)."
+  description: "Floating above the decision buttons while the reader has picked the card's bio (#463)."
   fi: "Tykkäät esittelystä"
   sv: "Du gillar presentationen"
 
 queue.anchor.shared:
   en: "Liking what you share: {option}"
-  description: "Floating above Like and the flower while the reader has picked an answer both gave (#463), such as a hobby. {option} is the answer in words."
+  description: "Floating above the decision buttons while the reader has picked an answer both gave (#463), such as a hobby. {option} is the answer in words."
   fi: "Tykkäät teille yhteisestä asiasta: {option}"
   sv: "Du gillar det ni har gemensamt: {option}"
 
@@ -9537,7 +9537,7 @@ queue.anchor.clear:
 
 queue.anchor.clearLabel:
   en: "Clear the part you selected for your like"
-  description: "What a screen reader hears for Clear beside the picked part (#463): the like or flower names nothing again."
+  description: "What a screen reader hears for Clear beside the picked part (#463): the like or star names nothing again."
   fi: "Poista valinta tykkäyksestä"
   sv: "Ta bort markeringen från din gillning"
 

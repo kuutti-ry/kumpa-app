@@ -7,7 +7,7 @@ import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SightProvider, useSightScroll } from "@/components/InSight";
 import { LoadFailed } from "@/components/LoadFailed";
-import { useSpokenOnIos } from "@/components/Notice";
+import { sayOnIos, useSpokenOnIos } from "@/components/Notice";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -21,6 +21,7 @@ import {
   SEEK_PATH,
 } from "@/features/profile";
 import { useDecisionButtons } from "@/lib/decision-buttons";
+import { single } from "@/lib/double-tap";
 import { useT } from "@/lib/locale";
 import { focusOnMount } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
@@ -161,10 +162,13 @@ export function QueueScreen({ star }: { star?: string }) {
   const takeBack = () => {
     tap();
     if (current) setReopened(placeOf(current));
+    // The line over the card changes, and the button that was pressed is gone.
+    sayOnIos(t("queue.revisit.fishBack"));
   };
 
   const choose = (card: QueueCard, decision: QueueChoice) => {
-    setReopened(null);
+    // Any other decision is the card's own once the API has it, and refused, the three stay.
+    if (decision === "fish") setReopened(null);
     tap();
     if (decision === "like" || decision === "fish") setLiked(card);
     const place = placeOf(card);
@@ -399,7 +403,7 @@ export function QueueScreen({ star }: { star?: string }) {
                         sent={starStands}
                         busy={queue.busy}
                         anchor={picked}
-                        onPress={starStands ? takeBack : () => choose(current, "fish")}
+                        onPress={single(starStands ? takeBack : () => choose(current, "fish"))}
                       />
                     )
                   }

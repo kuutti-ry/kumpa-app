@@ -3,7 +3,7 @@
 export { BioEditor } from "./BioEditor";
 export { CardPreviewScreen } from "./CardPreviewScreen";
 export { ConfirmLeaveDialog, holdLinkWhileUnsaved, useConfirmLeave } from "./ConfirmLeave";
-export { inTurn, saveGender, saveHome, savePreferences } from "./client";
+export { inTurn, lastSave, saveGender, saveHome, savePreferences } from "./client";
 export { DealBreakerFieldScreen } from "./DealBreakerFieldScreen";
 export { profileErrorText } from "./errorText";
 export { CardLine, FieldEditor, withHeight } from "./FieldEditor";
