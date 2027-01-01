@@ -1,13 +1,11 @@
 import type { PhotoCaption, PhotoDescription } from "@kuutti/schema";
-import { useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button } from "@/components/ui/button";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
 import { usePhotoDescriptionText } from "@/lib/photo-descriptions";
-import { useHapticTap } from "@/theme/haptics";
 import { captionKey } from "./captions";
 import { PhotoDescriptionText } from "./PhotoDescriptionText";
 import { PhotoImage, photoRefusalKey } from "./PhotoImage";
@@ -30,7 +28,8 @@ export type PhotoZoomParams = {
  * own, `ChatPhotoScreen` (#350). Everywhere else a photo is a thumb or a
  * card. Opened from the grid with what the label needs; nothing is fetched
  * here but the URL. Here the owner reads the automatic description of their
- * own photo, so they know what others may hear (#296).
+ * own photo, so they know what others may hear (#296). The arrow at the top
+ * goes back, as on every other screen (the maintainer, 01/01/2027).
  */
 export function PhotoZoomScreen({
   id,
@@ -49,25 +48,12 @@ export function PhotoZoomScreen({
     description,
   );
   const words = described.under(description);
-  const router = useRouter();
-  const tap = useHapticTap();
   // The API said no (#52): the person reads why under the placeholder, never a
   // silent gap; anything but the day's budget is a photo not shown, never an upload (#235).
   const [refusal, setRefusal] = useState<string | null>(null);
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <View className="flex-row items-center justify-between px-4 py-2">
-        <Button
-          variant="ghost"
-          accessibilityLabel={t("photos.zoom.back")}
-          onPress={() => {
-            tap();
-            router.back();
-          }}
-        >
-          <Text>{t("photos.zoom.back")}</Text>
-        </Button>
-      </View>
+      <ScreenHeader title={t("photos.zoom.title")} backLabel={t("photos.zoom.back")} />
       <View className="flex-1 bg-background">
         <PhotoImage
           id={id}

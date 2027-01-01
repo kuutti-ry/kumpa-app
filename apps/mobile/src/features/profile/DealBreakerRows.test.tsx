@@ -262,8 +262,8 @@ describe("DealBreakerRows", () => {
       ],
       ["two beliefs", "religion", ["atheist", "agnostic"], "Religion", "Agnostic, Atheist"],
       ["a relation in its button's words", "height", ["taller"], "Height", "Taller than me"],
-      ["a band alone", "distance", ["nearby"], "Distance", "Nearby"],
-      ["the bands by the farthest", "distance", ["nearby", "close"], "Distance", "Close"],
+      ["a band alone", "distance", ["nearby"], "Distance", "Near you"],
+      ["the bands by the farthest", "distance", ["nearby", "close"], "Distance", "Close to you"],
       [
         "three answers in full",
         "languages",
@@ -390,7 +390,7 @@ describe("DealBreakerRows", () => {
         ["Kielet", "Suomi, Ruotsi, Englanti ja 1 muu"],
         ["Suhtautuminen huumeisiin", "Ei hyväksy, Ei itselle mutta muille ok"],
         ["Pituus", "Raja ei ole käytössä, ennen kuin vastaat itse."],
-        ["Etäisyys", "Melko lähellä"],
+        ["Etäisyys", "Melko lähellä sinua"],
       ],
     ],
     [
@@ -404,7 +404,7 @@ describe("DealBreakerRows", () => {
           "Tycker inte att det är okej, Inte intresserad själv men har inget emot det",
         ],
         ["Längd", "Pausad tills du själv svarar på frågan."],
-        ["Avstånd", "Ganska nära"],
+        ["Avstånd", "Ganska nära dig"],
       ],
     ],
   ])("speaks %s", async (tag, rows) => {

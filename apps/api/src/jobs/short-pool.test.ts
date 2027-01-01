@@ -1554,7 +1554,7 @@ describe("the routes' edges", () => {
         e.distance,
         e.distanceInWords,
       ]),
-    ).toEqual([["relaxed", "smoking", "Smoking", "nearby", "Nearby"]]);
+    ).toEqual([["relaxed", "smoking", "Smoking", "nearby", "Near you"]]);
     expect(document.queue.items[0]?.relaxations).toEqual([
       {
         field: "smoking",

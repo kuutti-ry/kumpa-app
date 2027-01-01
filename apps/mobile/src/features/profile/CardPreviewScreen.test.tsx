@@ -208,7 +208,7 @@ describe("CardPreviewScreen", () => {
     expect(screen.queryByText("Non-binary")).toBeNull();
     expect(screen.getByText("Espoo")).toBeTruthy();
     // The owner's preview says where, and never how far (ADR-061 §5): only a queue's entry has a band.
-    expect(screen.queryByText(/^(Nearby|Close|Around|Far)$/)).toBeNull();
+    expect(screen.queryByText(/^(Near you|Close to you|Around you|Far from you)$/)).toBeNull();
     // Languages in the reader's language, as every option (ADR-019 §3, #238); what both
     // answered is filled, in bold and heard as shared (#644).
     expect(screen.getByLabelText("Languages: Finnish")).toBeTruthy();
@@ -230,8 +230,9 @@ describe("CardPreviewScreen", () => {
     // prompts in turn, the beliefs last (the maintainer, 01/01/2027).
     const order = textsOf(screen.toJSON());
     const places = [
-      "Genderfluid",
       "Espoo",
+      "171\u00a0cm",
+      "Genderfluid",
       "Something long-term",
       "I own too many plants.",
       "Architect",

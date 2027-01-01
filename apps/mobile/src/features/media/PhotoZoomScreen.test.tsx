@@ -53,6 +53,9 @@ describe("PhotoZoomScreen", () => {
     const found = pressables(screen.toJSON() as HostNode);
     expect(found).toHaveLength(1);
     expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
+    // The title and the round arrow of every other screen, and no button in words (the maintainer, 01/01/2027).
+    expect(screen.getByRole("heading", { name: "Photo" })).toBeTruthy();
+    expect(screen.queryByText("Back to your photos", { includeHiddenElements: true })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Back to your photos" }));
     expect(router.back).toHaveBeenCalled();
   });

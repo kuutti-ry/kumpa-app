@@ -14,8 +14,8 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 # A row is one button named by its title, and how far it is filled its value,
 # which Android joins to the name after a comma (#239). What it holds is its
 # hint, which Maestro does not read as text, and is not drawn either (#581).
-# The rows stand in onboarding's parts and order (#912): About you begins with
-# the name, the gender and the height, a row for each of its pages.
+# The rows stand in onboarding's order (#912), all about oneself under one
+# heading (#977): it begins with the name, the gender and the height.
 - assertVisible: "About you|Sinusta|Om dig"
 - assertVisible:
     text: "(Gender|Sukupuoli|Kön)(, .*)?"
@@ -55,13 +55,13 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 # The list as it was left: the row under the questions.
 - extendedWaitUntil:
-    visible: "(Voice answer|Äänivastaus|Röstsvar)(, .*)?"
+    visible: "(Interests|Kiinnostuksen kohteet|Intressen)(, .*)?"
     timeout: 15000
 - waitForAnimationToEnd
 
 - scrollUntilVisible:
     element: "(Exercise|Liikunta|Motion)(, .*)?"
-    direction: UP
+    direction: DOWN
     centerElement: true
     timeout: 60000
 - tapOn: "(Exercise|Liikunta|Motion)(, .*)?"

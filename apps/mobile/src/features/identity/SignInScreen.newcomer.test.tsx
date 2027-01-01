@@ -39,6 +39,10 @@ import { SignInScreen } from "./SignInScreen";
 import { useSession } from "./session";
 import { challengeOf } from "./verifier";
 
+// Most of these walk every question from the first screen to the bank: half a second alone,
+// and over jest's five with every suite side by side on a busy computer (#977).
+jest.setTimeout(20_000);
+
 /**
  * The newcomer's way in (#863, ADR-010 §23): what Kumpa is, every question
  * and the photos held on the phone, the terms, then the bank, whose login

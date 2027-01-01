@@ -34,7 +34,7 @@ name: The card reads down one scroll, its photos spread between her own words an
     text: "(.*: )?171.cm"
     above: "Photo 1 of 5|Kuva 1 / 5|Foto 1 av 5"
 - assertNotVisible: ".*\\d{5}.*"
-- assertNotVisible: "Nearby|Lähellä|I närheten|Close|Melko lähellä|Ganska nära|Around|Samoilla seuduilla|I trakten|Far|Kauempana|Längre bort"
+- assertNotVisible: "Near you|Lähelläsi|Nära dig|Close to you|Melko lähellä sinua|Ganska nära dig|Around you|Seudullasi|I dina trakter|Far from you|Kauempana sinusta|Längre bort från dig"
 # The key facts under the first photo, each an answer in her own words after
 # its icon, and no label line.
 - scrollUntilVisible:

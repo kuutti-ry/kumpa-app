@@ -313,6 +313,17 @@ describe("the queue", () => {
     expect(router.push.mock.calls).toEqual([["/profile"]]);
   });
 
+  it("leads to What you seek from its button just left of that photo (the maintainer, 01/01/2027)", async () => {
+    api();
+    await show();
+    const names = screen
+      .getAllByRole("button")
+      .map((button) => button.props.accessibilityLabel as string);
+    expect(names.slice(0, 3)).toEqual(["Back to home", "What you seek", "Your profile"]);
+    await press("What you seek");
+    expect(router.push.mock.calls).toEqual([["/profile/seek"]]);
+  });
+
   it("takes an answer with nothing undecided in it for the queue's end, so that no answer can read on by itself", async () => {
     const sent = api(undefined, {
       day: DAY,
@@ -327,8 +338,8 @@ describe("the queue", () => {
   });
 
   it.each([
-    ["the queue's end", [], "That's everybody for now.", 1],
-    ["a queue not open", null, "There is nobody to show you yet.", 0],
+    ["the queue's end", [], "That's everybody for now.", 2],
+    ["a queue not open", null, "There is nobody to show you yet.", 1],
   ] as const)(
     "says %s in its own words, with no card and no button to decide",
     async (_what, entries, words, ways) => {
@@ -344,7 +355,7 @@ describe("the queue", () => {
       expect(screen.queryByRole("button", { name: "Like" })).toBeNull();
       expect(sent.seen()).toEqual([]);
       expect(sent.reads()).toBe(1);
-      // Only the end has somewhere to go: the same one way for everybody.
+      // Under the header only the end has somewhere to go: the same one way for everybody.
       expect(screen.queryAllByRole("button", { name: "What you seek" })).toHaveLength(ways);
       noProblems();
     },
@@ -1479,7 +1490,8 @@ describe("reading on past the last card (ADR-062 §1)", () => {
     expect(screen.getByText("Loading…").props.accessibilityLiveRegion).toBe("polite");
     noProblems();
     expect(screen.queryByText("That's everybody for now.")).toBeNull();
-    expect(screen.queryByRole("button", { name: "What you seek" })).toBeNull();
+    // The header's alone: the end has one of its own.
+    expect(screen.getAllByRole("button", { name: "What you seek" })).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Like" })).toBeNull();
     // The offers are the end's, so nothing asks for them yet.
     expect(sent.calls.filter((c) => c.path.endsWith("/relaxations"))).toEqual([]);
@@ -1705,6 +1717,18 @@ describe("reading on past the last card (ADR-062 §1)", () => {
 
 describe("the queue's end (ADR-062 §11)", () => {
   const SEEK = "What you seek";
+  /** The end's own button: the header has one by the same name over it (#977). */
+  const endButton = (name: string = SEEK) => {
+    const [, own, ...more] = screen.getAllByRole("button", { name });
+    expect(more).toEqual([]);
+    return own as NonNullable<typeof own>;
+  };
+  const pressEnd = async () => {
+    await act(async () => {
+      fireEvent.press(endButton());
+    });
+    await settle();
+  };
 
   it("says that is everybody for now, not a word of tomorrow, and leads into What you seek", async () => {
     api(undefined, page());
@@ -1712,10 +1736,10 @@ describe("the queue's end (ADR-062 §11)", () => {
     expect(screen.getByText("That's everybody for now.")).toBeTruthy();
     expect(screen.queryByText(/tomorrow|come back/i)).toBeNull();
     expect(AccessibilityInfo.sendAccessibilityEvent).toHaveBeenCalledTimes(1);
-    const button = screen.getByRole("button", { name: SEEK });
-    expect(button.props.accessibilityRole).toBe("button");
+    expect(screen.getByText(SEEK)).toBeTruthy();
+    expect(endButton().props.accessibilityRole).toBe("button");
     noProblems();
-    await press(SEEK);
+    await pressEnd();
     expect(router.push).toHaveBeenCalledWith("/profile/seek");
   });
 
@@ -1731,8 +1755,8 @@ describe("the queue's end (ADR-062 §11)", () => {
     expect(tree.indexOf("That's everybody for now.")).toBeLessThan(
       tree.indexOf("Few people today"),
     );
-    expect(tree.indexOf("Few people today")).toBeLessThan(tree.indexOf(SEEK));
-    expect(screen.getByRole("button", { name: SEEK })).toBeTruthy();
+    expect(tree.indexOf("Few people today")).toBeLessThan(tree.lastIndexOf(SEEK));
+    expect(endButton()).toBeTruthy();
   });
 
   it.each([
@@ -1743,13 +1767,13 @@ describe("the queue's end (ADR-062 §11)", () => {
     api(undefined, page());
     await show();
     expect(screen.getByText(words)).toBeTruthy();
-    expect(screen.getByRole("button", { name: button })).toBeTruthy();
+    expect(endButton(button)).toBeTruthy();
   });
 
   it("reads again as it comes back in sight, and goes on with whoever a change let in (ADR-062 §8)", async () => {
     const sent = api(reading(page(), page(entry(1, "Henna"))));
     await show();
-    await press(SEEK);
+    await pressEnd();
     await act(async () => blurQueue());
     await settle();
     expect(sent.reads()).toBe(1);
@@ -1779,7 +1803,7 @@ describe("the queue's end (ADR-062 §11)", () => {
     await show();
     await appBecomes("active");
     expect(screen.getByText("That's everybody for now.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: SEEK })).toBeTruthy();
+    expect(endButton()).toBeTruthy();
     expect(sent.reads()).toBe(1);
   });
 
@@ -2925,12 +2949,12 @@ describe("how far each person lives (#514, ADR-061 §5)", () => {
     await show();
     expect(heading("Henna, 31")).toBeTruthy();
     expect(screen.getByText("Kallio")).toBeTruthy();
-    expect(screen.getByText("Close")).toBeTruthy();
+    expect(screen.getByText("Close to you")).toBeTruthy();
     expect(screen.queryByText(/\d{5}|\bkm\b/)).toBeNull();
     await press("Pass");
     expect(heading("Katja, 32")).toBeTruthy();
-    expect(screen.getByText("Far")).toBeTruthy();
-    expect(screen.queryByText("Close")).toBeNull();
+    expect(screen.getByText("Far from you")).toBeTruthy();
+    expect(screen.queryByText("Close to you")).toBeNull();
     noProblems();
   });
 
@@ -2938,14 +2962,14 @@ describe("how far each person lives (#514, ADR-061 §5)", () => {
     api(undefined, read(placed(entry(1, "Henna"), null)));
     await show();
     expect(screen.getByText("Kallio")).toBeTruthy();
-    expect(screen.queryByText(/^(Nearby|Close|Around|Far)$/)).toBeNull();
+    expect(screen.queryByText(/^(Near you|Close to you|Around you|Far from you)$/)).toBeNull();
   });
 
   it("leaves a card's band where the entry froze it, a day's read later too", async () => {
     // The band is the entry's, so nothing on the phone reads a home to work one out.
     const sent = api(undefined, read(placed(entry(1, "Henna"), "nearby")));
     await show();
-    expect(screen.getByText("Nearby")).toBeTruthy();
+    expect(screen.getByText("Near you")).toBeTruthy();
     expect(sent.calls.filter((c) => c.path === "/profile" || c.path === "/account/home")).toEqual(
       [],
     );
@@ -3730,6 +3754,9 @@ describe("a card opened from the Later list (#575, ADR-064 §2, #681)", () => {
     // It spends what a card of the queue spends, the star among it.
     expect(screen.getByRole("button", { name: "Shoot a star" })).toBeTruthy();
     expect(screen.getByRole("button", { name: BACK })).toBeTruthy();
+    // The filters change nothing here, so the way to them is the queue's alone (#977).
+    expect(screen.getByRole("button", { name: "Your profile" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "What you seek" })).toBeNull();
     expect(seen()).toEqual([9]);
     expect(reads()).toBe(0);
     noProblems();

@@ -1,5 +1,5 @@
 import { type PlainMessageKey, voiceQuestion } from "@kuutti/i18n";
-import { PROFILE_PARTS, type ProfilePage, type ProfilePart } from "@kuutti/schema";
+import { PROFILE_PARTS, type ProfilePage } from "@kuutti/schema";
 import { useFocusEffect, useRouter } from "expo-router";
 import Eye from "lucide-react-native/icons/eye";
 import { useCallback, useRef, useState } from "react";
@@ -35,7 +35,7 @@ import { SEEK_PATH } from "./seek/SeekScreen";
 import { useProfile } from "./useProfile";
 import { VOICE_PATH } from "./VoiceScreen";
 
-/** What is given whole once it is given at all: the home and the gender. */
+/** What is given whole once it is given at all: the home, the gender and the voice answer. */
 const GIVEN: Progress = { answered: 1, total: 1 };
 
 /**
@@ -56,14 +56,18 @@ function filled(
   };
 }
 
-/** The four groups of rows, headed by onboarding's four parts (#912). */
-const PART_TITLES: Readonly<Record<ProfilePart, PlainMessageKey>> = {
-  about: "profile.part.about",
-  seek: "profile.part.seek",
-  more: "profile.part.more",
-  words: "profile.part.words",
-};
-const PARTS = Object.keys(PROFILE_PARTS) as ProfilePart[];
+/**
+ * The two groups of rows (the maintainer, 01/01/2027): everything about
+ * oneself in one, then whom one looks for. Each has onboarding's pages in the
+ * order it asks them, before the bank and after it.
+ */
+const GROUPS: readonly { title: PlainMessageKey; pages: readonly ProfilePage[] }[] = [
+  {
+    title: "profile.part.about",
+    pages: [...PROFILE_PARTS.about, "photos", "prompts", ...PROFILE_PARTS.more, "voice", "bio"],
+  },
+  { title: "profile.part.seek", pages: PROFILE_PARTS.seek },
+];
 
 /**
  * What a row reads of its own, beside the profile; undefined until known, and
@@ -88,15 +92,15 @@ const readGender = async () => (await fetchOwnGender()).gender;
 /**
  * The profile as a list (#227, ADR-009, ADR-019): the eye at the top that
  * opens the card as others see it, what the card still needs (said only
- * while something is missing, #239), then the profile in onboarding's four
- * parts and order (#912), a row for each of its pages, starred where a card
- * needs it and each with how far it is filled: a section (its own screen that
- * saves on leaving, and what it asks heard as the row's hint, never drawn,
- * #581), the photos, or the home (ADR-061) and the gender (#552), which show
- * their answer beside their mark. Whom one seeks, the ages and what one is
- * here for are one row, What you seek (#542), and the voice answer, which
- * nobody is asked for, has no mark (ADR-086). Last, while a later question is
- * unanswered, the later screens (#148). Nothing is edited here, so there is
+ * while something is missing, #239), then the profile in onboarding's order
+ * (#912), oneself and then whom one looks for, a row for each of its pages,
+ * starred where a card needs it and each with how far it is filled: a section
+ * (its own screen that saves on leaving, and what it asks heard as the row's
+ * hint, never drawn, #581), the photos, or the home (ADR-061), the gender
+ * (#552) and the voice answer (ADR-086), which show their answer beside their
+ * mark. Whom one seeks, the ages and what one is here for are one row, What
+ * you seek (#542). Last, while a later question is unanswered, the later
+ * screens (#148). Nothing is edited here, so there is
  * nothing to save; the list reads the profile and the photos again when a
  * screen hands back, and the marks follow.
  */
@@ -229,17 +233,22 @@ export function ProfileScreen() {
       photos && !isDone(photos) ? t("profile.progress.photos", photos) : undefined,
     ),
     prompts: section("prompts"),
-    voice: {
-      key: "voice",
-      title: t("voice.row"),
-      summary:
-        voice === undefined
-          ? undefined
-          : voice === null
-            ? t("voice.none")
-            : voiceQuestion(t, voice.question),
-      onPress: open(VOICE_PATH),
-    },
+    voice: filled(
+      t,
+      {
+        key: "voice",
+        title: t("voice.row"),
+        summary:
+          voice === undefined
+            ? undefined
+            : voice === null
+              ? t("voice.none")
+              : voiceQuestion(t, voice.question),
+        onPress: open(VOICE_PATH),
+      },
+      // Approved, as the photos are counted: until then nobody else hears it.
+      voice?.state === "approved" ? GIVEN : undefined,
+    ),
     bio: section("bio"),
   };
 
@@ -271,12 +280,12 @@ export function ProfileScreen() {
           </Card>
         )}
 
-        {PARTS.map((part) => (
-          <View key={part} className="gap-3">
+        {GROUPS.map(({ title, pages }) => (
+          <View key={title} className="gap-3">
             <Text variant="group" role="heading" aria-level="2">
-              {t(PART_TITLES[part])}
+              {t(title)}
             </Text>
-            <RowGroup rows={PROFILE_PARTS[part].flatMap((page) => rows[page] ?? [])} />
+            <RowGroup rows={pages.flatMap((page) => rows[page] ?? [])} />
           </View>
         ))}
         {/* An invitation only while something is left to ask (#239). */}

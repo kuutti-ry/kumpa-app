@@ -277,8 +277,8 @@ export const withHeight = (fields: ProfileFields, gender: Gender | null): Profil
  * whole-width rows instead; the height on a wheel, or between a minus and a
  * plus (`usePlainButtons`, #861); a short text; a setting as a switch; with
  * each option's mark (`ChoiceMark`) and, under them, what the card does with
- * the answer (CardLine). What a card needs (`needed`, #616) is starred, and its
- * last answer changes but never goes: without it nobody would see the person.
+ * the answer (CardLine). What everybody has to answer (`needed`, #616) is
+ * starred, and its last answer changes but never goes.
  * Nothing here is particular to a field beyond the widget its kind asks for
  * and the one adaptive text of the sheet, but for the guilds (#677): they are
  * asked only of the schools named, under each school's name and by faculty
@@ -306,7 +306,7 @@ export function FieldEditor({
   untitled?: boolean;
   /** Its screen asks this alone and draws the CardLine over its way on, where a long list cannot hide it. */
   lineApart?: boolean;
-  /** A card is shown only with it, on a screen that says so: in onboarding every page's way on waits for its own. */
+  /** Everybody has to answer it, on a screen that says so: in onboarding every page's way on waits for its own. */
   needed?: boolean;
 }) {
   const { t, locale } = useT();

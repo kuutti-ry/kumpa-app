@@ -44,7 +44,7 @@ name: The queue shows one card at a time, liking back makes a match, Later and U
 # Her town and how far, words on the line under her name, above the photo
 # (ADR-061 §3, §5, #644): Henna lives the nearest of the four, and no digits or
 # kilometres say it. The top of the card is in view without a scroll.
-- assertVisible: "Nearby|Lähellä|I närheten"
+- assertVisible: "Near you|Lähelläsi|Nära dig"
 - assertVisible: "Helsinki|Helsingfors"
 - assertNotVisible: ".*\\d{5}.*"
 - assertNotVisible: ".*\\d+ ?km.*"
@@ -195,9 +195,12 @@ name: The queue shows one card at a time, liking back makes a match, Later and U
 - assertNotVisible: "Pass|Ohita|Hoppa över"
 - assertNotVisible: "Later|Myöhemmin|Senare"
 - assertNotVisible: "\\d+ likes? left today|\\d+ tykkäys(tä)? jäljellä tänään|\\d+ gillning(ar)? kvar i dag"
-# Its button into What you seek leads there, and the way back reads the queue
-# again, so a change there works at once (ADR-062 §8, §11).
-- tapOn: "What you seek|Mitä etsit|Vad du söker"
+# Its button into What you seek leads there, as the one in the header does
+# (#977), and the way back reads the queue again, so a change there works at
+# once (ADR-062 §8, §11).
+- tapOn:
+    text: "What you seek|Mitä etsit|Vad du söker"
+    below: "Your choices|Valintasi|Dina val"
 - extendedWaitUntil:
     visible: "Your choices affect who you see and who sees you\\..*|Nämä toimivat molempiin suuntiin: ne ratkaisevat, keitä näet ja ketkä näkevät sinut\\..*|Dina svar avgör vilka du ser och vilka som ser dig\\..*"
     timeout: 15000

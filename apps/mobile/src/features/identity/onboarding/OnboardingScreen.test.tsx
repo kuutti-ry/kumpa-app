@@ -1544,7 +1544,7 @@ describe("OnboardingScreen", () => {
       ["name", "What should we call you?", "Always on your card"],
       ["gender", "How do you describe yourself?", "Always on your card"],
       ["height", "How tall are you?", "Always on your card"],
-      ["education", "Education", "* Needed before your card can be shown"],
+      ["education", "Education", "* Required"],
       ["languages", "Which languages do you speak?", "Show on my card"],
       ["seeks", "Who are you looking for?", "Never shown to anyone. Only used for matching."],
       ["intent", "What are you here for?", "Show on my card"],
@@ -2697,9 +2697,7 @@ describe("OnboardingScreen", () => {
     it("waits for the level of education alone, and says which that is", async () => {
       const { server } = await lacking("education");
       await page("Education");
-      expect(
-        screen.getByLabelText("Education level, Needed before your card can be shown"),
-      ).toBeTruthy();
+      expect(screen.getByLabelText("Education level, Required")).toBeTruthy();
       expect(readOnly()).toBe(true);
       await press(row("Doctorate"));
       expect(readOnly()).toBe(false);

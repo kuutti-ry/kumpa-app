@@ -20,7 +20,7 @@ jest.mock("@/lib/reveal", () => {
 });
 beforeEach(() => mockReveal.mockReset());
 
-const NEEDED = "Needed before your card can be shown";
+const NEEDED = "Required";
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 10));
 const show = async (ui: React.ReactElement) => {
@@ -184,7 +184,7 @@ describe("SectionScreen", () => {
   it("shows the section's own fields only", async () => {
     fakeApi();
     await show(<SectionScreen section="smoking" />);
-    await waitFor(() => expect(screen.getByText("Smoking")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Smoking *")).toBeTruthy());
     expect(screen.getByText("Other nicotine")).toBeTruthy();
     expect(screen.queryByText("Drinking")).toBeNull();
     expect(screen.queryByLabelText("Name on your card")).toBeNull();
@@ -264,13 +264,22 @@ describe("SectionScreen", () => {
     });
   });
 
-  it("stars the education among what its page asks beside it, and says what the star means (#616, #912)", async () => {
-    fakeApi();
-    await show(<SectionScreen section="education" />);
-    await waitFor(() => expect(screen.getByText("Education level *")).toBeTruthy());
-    expect(screen.getAllByText(/ \*$/)).toHaveLength(1);
-    expect(screen.getByText(`* ${NEEDED}`).props.accessibilityLabel).toBe(NEEDED);
-  });
+  it.each([
+    ["education", ["Education level"]],
+    ["kids", ["Kids", "Kids in the future"]],
+    ["smoking", ["Smoking"]],
+  ])(
+    "stars what onboarding waits for among what the page of %s asks, and says what the star means (#616, #912; the maintainer, 01/01/2027)",
+    async (section, starred) => {
+      fakeApi();
+      await show(<SectionScreen section={section} />);
+      await waitFor(() => expect(screen.getByText(`* ${NEEDED}`)).toBeTruthy());
+      expect(screen.getAllByText(/ \*$/).map((title) => title.props.accessibilityLabel)).toEqual(
+        starred.map((title) => `${title}, ${NEEDED}`),
+      );
+      expect(screen.getByText(`* ${NEEDED}`).props.accessibilityLabel).toBe(NEEDED);
+    },
+  );
 
   it.each([
     ["name", "Name"],
@@ -287,6 +296,24 @@ describe("SectionScreen", () => {
       expect(screen.getAllByText(title)).toHaveLength(1);
       expect(screen.queryByText(/ \*$/)).toBeNull();
       expect(screen.queryByText(`* ${NEEDED}`)).toBeNull();
+    },
+  );
+
+  it.each([
+    ["smoking", "smoking", "never", "Never", "Regularly", "regularly"],
+    ["kids", "hasKids", "no", "No kids", "Prefer not to say", "prefer_not_to_say"],
+  ] as const)(
+    "changes a starred answer and never clears it, on the page of %s (#616; the maintainer, 01/01/2027)",
+    async (section, field, value, words, other, next) => {
+      const { puts } = fakeApi({ profile: stored({ [field]: value }) });
+      const view = await show(<SectionScreen section={section} />);
+      await waitFor(() => expect(screen.getByText(`* ${NEEDED}`)).toBeTruthy());
+      await press(option(words));
+      expect(option(words).props.accessibilityState?.checked).toBe(true);
+      await press(option(other));
+      await leaveAndGo(view);
+      expect(puts).toHaveLength(1);
+      expect(puts[0]).toMatchObject({ fields: { [field]: next } });
     },
   );
 
@@ -352,18 +379,18 @@ describe("SectionScreen", () => {
     expect(screen.queryByText(/ \*$/)).toBeNull();
   });
 
-  it("says nothing of what the card needs in a section that holds none of it (#616)", async () => {
+  it("says nothing of what is required in a section that holds none of it (#616)", async () => {
     fakeApi();
-    await show(<SectionScreen section="smoking" />);
-    await waitFor(() => expect(screen.getByText("Smoking")).toBeTruthy());
-    expect(screen.queryByText(/^Your card needs/)).toBeNull();
+    await show(<SectionScreen section="drinking" />);
+    await waitFor(() => expect(screen.getByText("Drinking")).toBeTruthy());
+    expect(screen.queryByText(/ \*$/)).toBeNull();
     expect(screen.queryByText(`* ${NEEDED}`)).toBeNull();
   });
 
   it("keeps the section's name and the way back pinned above its fields", async () => {
     fakeApi();
     await show(<SectionScreen section="smoking" />);
-    await waitFor(() => expect(screen.getByText("Smoking")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Smoking *")).toBeTruthy());
     expectPinnedHeader("Smoking and nicotine", "Back to your profile");
   });
 
@@ -432,7 +459,7 @@ describe("SectionScreen", () => {
   it("saves a Hide on leaving, as any other change, with the answer kept (#515)", async () => {
     const { puts } = fakeApi({ profile: stored({ smoking: "never" }) });
     const view = await show(<SectionScreen section="smoking" />);
-    await waitFor(() => expect(screen.getByText("Smoking")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Smoking *")).toBeTruthy());
     await press(cardBox("Smoking"));
     // Nothing goes before the leaving: the section saves once, on leaving.
     expect(puts).toEqual([]);
@@ -463,7 +490,7 @@ describe("SectionScreen", () => {
   it("saves nothing when a Hide was taken back before leaving (#515)", async () => {
     const { puts } = fakeApi({ profile: stored({ smoking: "never" }) });
     const view = await show(<SectionScreen section="smoking" />);
-    await waitFor(() => expect(screen.getByText("Smoking")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Smoking *")).toBeTruthy());
     await press(cardBox("Smoking"));
     await press(cardBox("Smoking"));
     await leaveAndGo(view);
@@ -791,7 +818,7 @@ describe("SectionScreen", () => {
     it("a section of several fields, each field's options by their own kind", async () => {
       fakeApi();
       await show(<SectionScreen section="smoking" />);
-      await waitFor(() => expect(screen.getByText("Smoking")).toBeTruthy());
+      await waitFor(() => expect(screen.getByText("Smoking *")).toBeTruthy());
       expect(option("Prefer not to say").props.accessibilityRole).toBe("radio");
       expect(option("Snus").props.accessibilityRole).toBe("checkbox");
       expect(screen.getByLabelText("Smoking").props.accessibilityRole).toBe("radiogroup");
@@ -858,7 +885,7 @@ describe("SectionScreen", () => {
     ).toBeTruthy();
     failing = false;
     await press(screen.getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(screen.getByText("Smoking")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Smoking *")).toBeTruthy());
   });
 
   it("names a refusal for the sensitive answers, and gives any other the generic line", async () => {
@@ -878,7 +905,7 @@ describe("SectionScreen", () => {
   it("gives a refusal it has no words for the generic line, and the close control keeps the person here", async () => {
     fakeApi({ saveStatus: 422, saveCode: "validation_failed" });
     const view = await show(<SectionScreen section="smoking" />);
-    await waitFor(() => expect(screen.getByText("Smoking")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Smoking *")).toBeTruthy());
     await press(option("Snus"));
     await leaveAndGo(view);
     await show(<SectionScreen section="smoking" />);

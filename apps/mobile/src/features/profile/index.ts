@@ -22,6 +22,8 @@ export { ProfileScreen } from "./ProfileScreen";
 export { usePrompts } from "./PromptsEditor";
 export { promptsProgress } from "./progress";
 export { NameEditor, SectionScreen } from "./SectionScreen";
+export { SeekButton } from "./SeekButton";
+export { isNeeded } from "./sections";
 export { AgeWindowPicker, defaultAgeWindow } from "./seek/AgeWindowPicker";
 export { SeekAgesScreen } from "./seek/SeekAgesScreen";
 export { SEEK_PATH, SeekScreen } from "./seek/SeekScreen";

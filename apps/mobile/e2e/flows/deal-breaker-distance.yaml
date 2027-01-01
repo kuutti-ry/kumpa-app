@@ -15,19 +15,19 @@ name: Distance takes a band of its four buttons, kept by going back, and Everyon
     timeout: 15000
 - waitForAnimationToEnd
 - assertVisible: "Distance|Etäisyys|Avstånd"
-- assertVisible: "(Nearby|Lähellä|I närheten)(, (under|alle) 5 km)?"
+- assertVisible: "(Near you|Lähelläsi|Nära dig)(, (under|alle) 5 km)?"
 - assertVisible: ".*(under|alle) 5 km"
 - assertVisible: ".*(under|alle) 50 km"
-- assertNotVisible: "Far|Kauempana|Längre bort"
+- assertNotVisible: "Far from you|Kauempana sinusta|Längre bort från dig"
 - assertNotVisible: "Also show people who haven’t answered this|Näytä myös ne, jotka eivät ole vastanneet tähän|Visa även de som inte har svarat på detta"
 
 # One button at a time: the second replaces the first, and nothing asks after
 # those who did not answer, since nobody lacks a home.
-- tapOn: "(Close|Melko lähellä|Ganska nära)(, (under|alle) 15 km)?"
-- assertVisible: "✓ (Close|Melko lähellä|Ganska nära)(, (under|alle) 15 km)?"
-- tapOn: "(Around|Samoilla seuduilla|I trakten)(, (under|alle) 50 km)?"
-- assertVisible: "✓ (Around|Samoilla seuduilla|I trakten)(, (under|alle) 50 km)?"
-- assertVisible: "(Close|Melko lähellä|Ganska nära)(, (under|alle) 15 km)?"
+- tapOn: "(Close to you|Melko lähellä sinua|Ganska nära dig)(, (under|alle) 15 km)?"
+- assertVisible: "✓ (Close to you|Melko lähellä sinua|Ganska nära dig)(, (under|alle) 15 km)?"
+- tapOn: "(Around you|Seudullasi|I dina trakter)(, (under|alle) 50 km)?"
+- assertVisible: "✓ (Around you|Seudullasi|I dina trakter)(, (under|alle) 50 km)?"
+- assertVisible: "(Close to you|Melko lähellä sinua|Ganska nära dig)(, (under|alle) 15 km)?"
 - assertVisible: "Everyone|Kaikki|Alla"
 - assertNotVisible: "Also show people who haven’t answered this|Näytä myös ne, jotka eivät ole vastanneet tähän|Visa även de som inte har svarat på detta"
 
@@ -38,7 +38,7 @@ name: Distance takes a band of its four buttons, kept by going back, and Everyon
     timeout: 15000
 - openLink: fi.kumpa://profile/deal-breakers/distance
 - extendedWaitUntil:
-    visible: "✓ (Around|Samoilla seuduilla|I trakten)(, (under|alle) 50 km)?"
+    visible: "✓ (Around you|Seudullasi|I dina trakter)(, (under|alle) 50 km)?"
     timeout: 15000
 - waitForAnimationToEnd
 

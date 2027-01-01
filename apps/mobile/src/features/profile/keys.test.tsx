@@ -144,10 +144,10 @@ describe("the profile's message keys", () => {
   it("say the bands in the brief's English", () => {
     const t = typedT(createI18n({ locale: "en" }));
     expect(DISTANCE_BANDS.map((band) => t(optionKey("distance", band)))).toEqual([
-      "Nearby",
-      "Close",
-      "Around",
-      "Far",
+      "Near you",
+      "Close to you",
+      "Around you",
+      "Far from you",
     ]);
     expect(t(fieldLabelKey("distance"))).toBe("Distance");
   });

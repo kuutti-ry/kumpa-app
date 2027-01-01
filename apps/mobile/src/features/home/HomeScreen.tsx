@@ -13,7 +13,7 @@ import { useOnboardingGate, useSession } from "@/features/identity";
 import { ChoicesButton, QueueButton } from "@/features/matching";
 import { Notices, PushOffer } from "@/features/notifications";
 import { GateCard, PondCard } from "@/features/pond";
-import { MissingFromProfile, ProfileButton } from "@/features/profile";
+import { MissingFromProfile, ProfileButton, SeekButton } from "@/features/profile";
 import { useT } from "@/lib/locale";
 import { useHapticTap } from "@/theme/haptics";
 import { StoreRating } from "./StoreRating";
@@ -25,9 +25,9 @@ const MARK = require("../../../assets/logo-mark.png");
 /**
  * The home screen of a signed-in person (#143): whether matching is open and the
  * way to the people, the conversations and how many people have completed their
- * profiles last (#54, #581); over them the settings at the left and the
- * person's own photo at the right, the way to their profile (which holds the
- * photos, the deal-breakers and the later questions, #239). An
+ * profiles last (#54, #581); over them the settings at the left, and at the
+ * right the way to What you seek and the person's own photo, the way to their
+ * profile (which holds the photos and the later questions, #239). An
  * account that has not
  * finished onboarding (#46) is sent there first; until the status is known
  * and complete, nothing that needs a finished account shows. Somebody whose
@@ -46,8 +46,9 @@ export function HomeScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      {/* The gear where other screens have their way back, and the person's own
-          photo, the way to their profile, at the right (the maintainer, 01/01/2027). */}
+      {/* The gear where other screens have their way back, and at the right What
+          you seek and the person's own photo, the way to their profile (the
+          maintainer, 01/01/2027). */}
       <View className="flex-row items-center justify-between px-[20px] py-[10px]">
         <Button
           variant="outline"
@@ -60,7 +61,12 @@ export function HomeScreen() {
         >
           <Icon as={Settings} />
         </Button>
-        {finished && <ProfileButton />}
+        {finished && (
+          <View className="flex-row items-center gap-[14px]">
+            <SeekButton />
+            <ProfileButton />
+          </View>
+        )}
       </View>
       <ScrollView
         contentContainerClassName="flex-grow items-center justify-center gap-4 p-[20px]"

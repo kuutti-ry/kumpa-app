@@ -184,3 +184,4 @@ flowchart TB
 - 2027-01-01 (#958): in onboarding the voice answer is recorded after the bank, as one of the extra questions, and goes up on Continue; nothing is recorded before there is an account. Other questions come with the written questions' button, two arrows in a circle, where words stood under the list.
 - 2027-01-01 (#973): six questions at a time in place of seven, so that the recorder is in sight without scrolling on an average phone.
 - 2027-01-01 (#975): on the card the voice answer and the bio come first of the person's own words, right after the key answers. The profile's page says by itself when the machine has approved a recording just saved.
+- 2027-01-01 (#977): the profile's row "Voice answer" has a check mark once the recording is approved.
