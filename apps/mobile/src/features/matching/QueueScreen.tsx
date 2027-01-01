@@ -21,7 +21,6 @@ import {
   SEEK_PATH,
 } from "@/features/profile";
 import { useDecisionButtons } from "@/lib/decision-buttons";
-import { single } from "@/lib/double-tap";
 import { useT } from "@/lib/locale";
 import { focusOnMount } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
@@ -403,7 +402,7 @@ export function QueueScreen({ star }: { star?: string }) {
                         sent={starStands}
                         busy={queue.busy}
                         anchor={picked}
-                        onPress={single(starStands ? takeBack : () => choose(current, "fish"))}
+                        onPress={starStands ? takeBack : () => choose(current, "fish")}
                       />
                     )
                   }

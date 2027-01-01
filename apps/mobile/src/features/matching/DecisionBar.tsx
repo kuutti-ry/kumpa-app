@@ -40,8 +40,8 @@ export function offersStar(card: QueueCard, fishToSend: boolean, likesLeft: numb
  * ADR-039), once a week, so it is not among what is pressed on every card. Its
  * icon alone, on top of the card, so that it takes no room; its words are what a screen
  * reader says. Its place is the same for both hands and in one-handed mode.
- * Sent, on a card Undo brought back, it carries the check, and is heard as what a
- * press then does, which is to take it back.
+ * Sent, on a card Undo brought back, it carries the check, is heard as
+ * selected, and a press takes it back.
  */
 export function StarButton({
   sent,
@@ -60,11 +60,11 @@ export function StarButton({
       variant="secondary"
       size="icon"
       className="rounded-full bg-silver p-[14px]"
-      accessibilityLabel={t(sent ? "queue.star.takeBack" : "queue.fish")}
-      accessibilityHint={anchor && !sent ? partWords(t, "queue.anchor", anchor) : undefined}
-      accessibilityState={{ disabled: busy }}
+      accessibilityLabel={t("queue.fish")}
+      accessibilityHint={anchor ? partWords(t, "queue.anchor", anchor) : undefined}
+      accessibilityState={{ selected: sent, disabled: busy }}
       disabled={busy}
-      onPress={onPress}
+      onPress={single(onPress)}
     >
       {!busy && <Silver />}
       {/* In a View of its own: in a browser the metal would lie over the bare icon. */}
