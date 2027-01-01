@@ -28,6 +28,7 @@ function PersonRow({
   person: { name, age, photo },
   spoken,
   mark,
+  first,
   under,
   href,
   children,
@@ -35,8 +36,10 @@ function PersonRow({
   person: Pick<StarredPerson, "name" | "age" | "photo">;
   /** What a screen reader says for the row, where it carries more than the name and the age. */
   spoken?: string;
-  /** At the row's end, inside what is pressed. */
+  /** At the row's end, inside what is pressed, so at the same place however long the name. */
   mark?: ReactNode;
+  /** The first of its part has no line above it. */
+  first: boolean;
   /** In small under the name. */
   under?: string;
   href: Href;
@@ -48,7 +51,8 @@ function PersonRow({
   const tap = useHapticTap();
   const who = t("profile.card.nameAge", { name, years: age });
   return (
-    <View className="flex-row items-center gap-1">
+    // The line says which row what stands at its end belongs to (the maintainer, 01/01/2027).
+    <View className={cn("flex-row items-center gap-1 py-1", !first && "border-t border-border")}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={spoken ?? who}
@@ -113,16 +117,16 @@ function Part({
   );
 }
 
-/** That a like went with a star: the card's own star at the row's end, large enough to find at a glance (the maintainer, 01/01/2027). */
+/** That a like went with a star: the card's own star (the maintainer, 01/01/2027). */
 const STAR = (
   <View
-    className="size-[40px] items-center justify-center rounded-full border-2 border-solid border-stroke bg-silver"
+    className="size-[36px] items-center justify-center rounded-full border-2 border-solid border-stroke bg-silver"
     {...DECORATIVE}
   >
     <Silver />
     {/* In a View of its own: in a browser the metal would lie over the bare icon. */}
     <View>
-      <Icon as={ShootingStar} size={22} strokeWidth={2.25} className="text-silver-foreground" />
+      <Icon as={ShootingStar} size={20} strokeWidth={2.25} className="text-silver-foreground" />
     </View>
   </View>
 );
@@ -142,9 +146,9 @@ const STAR = (
  * off the list, drawn as a list with a minus, never the cross that is Pass's.
  *
  * Liked is the person's own likes for as long as a like waits, whoever was sent a
- * star first and marked with it, then the latest first. It says what the person did and nothing of
- * the other: a pass leaves the row as it is, and a match moves to the
- * conversations. A row opens the card to read, with nothing left to decide.
+ * star first and marked with it, then the latest first. It says what the person
+ * did and nothing of the other: a pass leaves the row as it is, and a match moves
+ * to the conversations. A row opens the card to read, with nothing left to decide.
  */
 export function ChoicesScreen() {
   const { t } = useT();
@@ -210,10 +214,11 @@ export function ChoicesScreen() {
               )
             }
           >
-            {laterRows.map(({ person, fresh }) => (
+            {laterRows.map(({ person, fresh }, index) => (
               <PersonRow
                 key={person.id}
                 person={person}
+                first={index === 0}
                 spoken={
                   // Come since the person put the list in order with Kumpa.
                   fresh
@@ -240,10 +245,11 @@ export function ChoicesScreen() {
         )}
         {likes !== null && likes.length > 0 && (
           <Part title={t("choices.liked")}>
-            {likes.map((like) => (
+            {likes.map((like, index) => (
               <PersonRow
                 key={`${like.day}/${like.position}`}
                 person={like}
+                first={index === 0}
                 spoken={
                   like.star
                     ? t("choices.star.label", { name: like.name, years: like.age })
