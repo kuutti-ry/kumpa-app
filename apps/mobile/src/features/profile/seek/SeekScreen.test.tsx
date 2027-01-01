@@ -456,7 +456,7 @@ describe("SeekScreen", () => {
     expectAnswer(KIDS, "No kids, Kids living elsewhere");
     expectAnswer(SMOKING, "Paused until you answer it yourself.");
     expectAnswer("Languages", "Finnish, Swedish, English and 2 more");
-    expectAnswer("Distance", "Close");
+    expectAnswer("Distance", "Close to you");
   });
 
   it("says nothing on what the person answered and set no filter on, and asks for the rest first", async () => {

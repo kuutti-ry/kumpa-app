@@ -124,7 +124,7 @@ describe("a card opened from Liked", () => {
     expectPinnedHeader("Liked", "Back to your choices");
     expect(screen.getByRole("heading", { name: "Henna, 31" })).toBeTruthy();
     expect(screen.getByText("Long walks.")).toBeTruthy();
-    expect(screen.getByText("Nearby")).toBeTruthy();
+    expect(screen.getByText("Near you")).toBeTruthy();
     // No Pass, Later, Like or star, no Undo, and no part of the card to pick for a like.
     expect(buttons()).toEqual(["Back to your choices", "Your profile", "Block or report"]);
     expect(calls.filter((call) => !call.path.startsWith("/photos"))).toEqual([

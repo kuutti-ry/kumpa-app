@@ -454,7 +454,7 @@ describe("relaxing a deal-breaker for the day (#99, ADR-042)", () => {
       decidedAt: null,
       secondPass: false,
       distance: "nearby",
-      distanceInWords: "Nearby",
+      distanceInWords: "Near you",
       anchor: null,
     };
     expect(ExportedQueueEntry.parse(entry).relaxedField).toBe("smoking");

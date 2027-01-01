@@ -2949,12 +2949,12 @@ describe("how far each person lives (#514, ADR-061 §5)", () => {
     await show();
     expect(heading("Henna, 31")).toBeTruthy();
     expect(screen.getByText("Kallio")).toBeTruthy();
-    expect(screen.getByText("Close")).toBeTruthy();
+    expect(screen.getByText("Close to you")).toBeTruthy();
     expect(screen.queryByText(/\d{5}|\bkm\b/)).toBeNull();
     await press("Pass");
     expect(heading("Katja, 32")).toBeTruthy();
-    expect(screen.getByText("Far")).toBeTruthy();
-    expect(screen.queryByText("Close")).toBeNull();
+    expect(screen.getByText("Far from you")).toBeTruthy();
+    expect(screen.queryByText("Close to you")).toBeNull();
     noProblems();
   });
 
@@ -2962,14 +2962,14 @@ describe("how far each person lives (#514, ADR-061 §5)", () => {
     api(undefined, read(placed(entry(1, "Henna"), null)));
     await show();
     expect(screen.getByText("Kallio")).toBeTruthy();
-    expect(screen.queryByText(/^(Nearby|Close|Around|Far)$/)).toBeNull();
+    expect(screen.queryByText(/^(Near you|Close to you|Around you|Far from you)$/)).toBeNull();
   });
 
   it("leaves a card's band where the entry froze it, a day's read later too", async () => {
     // The band is the entry's, so nothing on the phone reads a home to work one out.
     const sent = api(undefined, read(placed(entry(1, "Henna"), "nearby")));
     await show();
-    expect(screen.getByText("Nearby")).toBeTruthy();
+    expect(screen.getByText("Near you")).toBeTruthy();
     expect(sent.calls.filter((c) => c.path === "/profile" || c.path === "/account/home")).toEqual(
       [],
     );

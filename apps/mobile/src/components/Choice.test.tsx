@@ -166,15 +166,15 @@ describe("Choice: how far one of a row of distances reaches (#960)", () => {
   it("says the distance in words, which wrap under the name at a large text, the line for the eye alone", async () => {
     await show({
       row: true,
-      label: "Nearby",
-      spoken: "Nearby, under 5 km",
+      label: "Near you",
+      spoken: "Near you, under 5 km",
       reach: { words: "under 5 km", share: 0.1 },
     });
-    const option = screen.getByRole("radio", { name: "Nearby, under 5 km" });
+    const option = screen.getByRole("radio", { name: "Near you, under 5 km" });
     expect(option).toBeTruthy();
     expect(screen.getByText("under 5 km")).toBeTruthy();
     expect(screen.queryByTestId("reach-line")).toBeNull();
-    expect(String(screen.getByText("Nearby").parent?.props.className)).toMatch(/\bflex-wrap\b/);
+    expect(String(screen.getByText("Near you").parent?.props.className)).toMatch(/\bflex-wrap\b/);
     const tree = screen.toJSON() as HostNode;
     expect(hasCutText(tree)).toBe(false);
     expect(pressables(tree).flatMap((node) => a11yProblems(node))).toEqual([]);

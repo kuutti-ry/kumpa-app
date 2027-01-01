@@ -44,7 +44,7 @@ name: The queue shows one card at a time, liking back makes a match, Later and U
 # Her town and how far, words on the line under her name, above the photo
 # (ADR-061 §3, §5, #644): Henna lives the nearest of the four, and no digits or
 # kilometres say it. The top of the card is in view without a scroll.
-- assertVisible: "Nearby|Lähellä|I närheten"
+- assertVisible: "Near you|Lähelläsi|Nära dig"
 - assertVisible: "Helsinki|Helsingfors"
 - assertNotVisible: ".*\\d{5}.*"
 - assertNotVisible: ".*\\d+ ?km.*"

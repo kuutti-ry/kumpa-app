@@ -387,7 +387,7 @@ describe("DealBreakerFieldScreen", () => {
 
     it.each([
       ["height", "Taller than me"],
-      ["distance", "Close"],
+      ["distance", "Close to you"],
     ])(
       "%s, which takes one, as radios in a group named by the line above them",
       async (field, word) => {
@@ -861,7 +861,13 @@ describe("DealBreakerFieldScreen", () => {
   describe("the distance (#514, ADR-061 §7)", () => {
     it("has three bands after Everyone, Far being no filter, and nothing on those who did not answer", async () => {
       await opened("distance");
-      expect(controls()).toEqual(["Back", `✓ ${EVERYONE}`, "Nearby", "Close", "Around"]);
+      expect(controls()).toEqual([
+        "Back",
+        `✓ ${EVERYONE}`,
+        "Near you",
+        "Close to you",
+        "Around you",
+      ]);
       expect(chosen(EVERYONE)).toBe(true);
       checkA11y();
     });
@@ -870,23 +876,23 @@ describe("DealBreakerFieldScreen", () => {
       await opened("distance", { fields: {} });
       expect(screen.queryByText(GATED)).toBeNull();
       expect(screen.queryByRole("button", { name: ANSWER })).toBeNull();
-      await press(answer("Close"));
-      expect(chosen("Close")).toBe(true);
+      await press(answer("Close to you"));
+      expect(chosen("Close to you")).toBe(true);
     });
 
     it("is never paused, whatever the person has not answered", async () => {
       await opened("distance", { fields: {}, dealBreakers: [band] });
       expect(screen.queryByText(PAUSED)).toBeNull();
-      expect(chosen("Nearby")).toBe(true);
-      expect(disabled("Nearby")).toBe(false);
+      expect(chosen("Near you")).toBe(true);
+      expect(disabled("Near you")).toBe(false);
     });
 
     it("takes a band with the nearer ones, one button chosen, and sends them as a list", async () => {
       const { puts } = await opened("distance");
-      await press(answer("Close"));
-      expect(chosen("Close")).toBe(true);
-      expect(chosen("Nearby")).toBe(false);
-      expect(chosen("Around")).toBe(false);
+      await press(answer("Close to you"));
+      expect(chosen("Close to you")).toBe(true);
+      expect(chosen("Near you")).toBe(false);
+      expect(chosen("Around you")).toBe(false);
       // Nothing on those who did not answer, once it is on either: everybody has a home.
       expect(screen.queryByRole("switch")).toBeNull();
       await leave();
@@ -896,14 +902,14 @@ describe("DealBreakerFieldScreen", () => {
     });
 
     it.each([
-      ["a list of one", ["nearby"], "Nearby"],
-      ["a band with the nearer ones", ["nearby", "close"], "Close"],
-      ["every band a filter takes", ["nearby", "close", "around"], "Around"],
-      ["a list in another order", ["close", "nearby"], "Close"],
-      ["a list with a gap", ["nearby", "around"], "Around"],
+      ["a list of one", ["nearby"], "Near you"],
+      ["a band with the nearer ones", ["nearby", "close"], "Close to you"],
+      ["every band a filter takes", ["nearby", "close", "around"], "Around you"],
+      ["a list in another order", ["close", "nearby"], "Close to you"],
+      ["a list with a gap", ["nearby", "around"], "Around you"],
     ])("shows %s by its farthest band", async (_what, accept, farthest) => {
       await opened("distance", { dealBreakers: [{ ...band, accept }] });
-      for (const name of ["Nearby", "Close", "Around"]) {
+      for (const name of ["Near you", "Close to you", "Around you"]) {
         expect(chosen(name)).toBe(name === farthest);
       }
     });
@@ -912,7 +918,7 @@ describe("DealBreakerFieldScreen", () => {
       const { puts } = await opened("distance", {
         dealBreakers: [{ ...band, accept: ["nearby", "close"] }],
       });
-      await press(answer("Close"));
+      await press(answer("Close to you"));
       expect(chosen(EVERYONE)).toBe(true);
       await leave();
       expect(puts).toEqual([[]]);
@@ -939,11 +945,11 @@ describe("DealBreakerFieldScreen", () => {
           OFF,
           "Fine with me",
           "Everyone",
-          "Nearby",
+          "Near you",
           "under 5 km",
-          "Close",
+          "Close to you",
           "under 15 km",
-          "Around",
+          "Around you",
           "under 50 km",
         ]);
         expect(lines()).toEqual(["10%", "30%", "100%"]);
@@ -955,9 +961,9 @@ describe("DealBreakerFieldScreen", () => {
         expect(controls()).toEqual([
           "Back",
           EVERYONE,
-          "✓ Nearby, under 5 km",
-          "Close, under 15 km",
-          "Around, under 50 km",
+          "✓ Near you, under 5 km",
+          "Close to you, under 15 km",
+          "Around you, under 50 km",
         ]);
         expect(screen.queryAllByTestId("reach-line")).toEqual([]);
       });
@@ -971,8 +977,8 @@ describe("DealBreakerFieldScreen", () => {
       });
 
       it.each([
-        ["fi-FI", "Lähellä, alle 7,5 km", "alle 7,5 km"],
-        ["sv-FI", "I närheten, under 7,5 km", "under 7,5 km"],
+        ["fi-FI", "Lähelläsi, alle 7,5 km", "alle 7,5 km"],
+        ["sv-FI", "Nära dig, under 7,5 km", "under 7,5 km"],
       ])("is said in %s", async (tag, heard, words) => {
         (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
         try {
@@ -992,9 +998,9 @@ describe("DealBreakerFieldScreen", () => {
           OFF,
           "Fine with me",
           "Everyone",
-          "Nearby",
-          "Close",
-          "Around",
+          "Near you",
+          "Close to you",
+          "Around you",
         ]);
       });
 

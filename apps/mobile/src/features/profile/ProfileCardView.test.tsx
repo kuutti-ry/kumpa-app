@@ -119,7 +119,7 @@ describe("ProfileCardView", () => {
           distance="close"
         />,
       );
-      const words = ["Kallio", "Close", "168\u00a0cm", "Non-binary", "Questioning"];
+      const words = ["Kallio", "Close to you", "168\u00a0cm", "Non-binary", "Questioning"];
       expect(texts(screen.toJSON())).toEqual(["Aino, 36", ...words, "Long walks."]);
       // One line, each word a text of its own and heard on its own; the dots are no text.
       const line = screen.getByTestId("card-line");
@@ -154,7 +154,7 @@ describe("ProfileCardView", () => {
       // Every word starts as far in as the row starts out, past the edge that cuts.
       expect(classes(line)).toContain("overflow-hidden");
       const room = px(row, "-ml");
-      for (const [at, word] of ["Kallio", "Close", "168\u00a0cm", "Woman"].entries()) {
+      for (const [at, word] of ["Kallio", "Close to you", "168\u00a0cm", "Woman"].entries()) {
         const box = screen.getByText(word).parent;
         expect(px(box, "pl")).toBe(room);
         const dots = within(box as typeof line).queryAllByTestId("card-line-dot", {
@@ -275,9 +275,9 @@ describe("ProfileCardView", () => {
     });
 
     it.each([
-      ["en-US", ["Nearby", "Close", "Around", "Far"]],
-      ["fi-FI", ["Lähellä", "Melko lähellä", "Samoilla seuduilla", "Kauempana"]],
-      ["sv-FI", ["I närheten", "Ganska nära", "I trakten", "Längre bort"]],
+      ["en-US", ["Near you", "Close to you", "Around you", "Far from you"]],
+      ["fi-FI", ["Lähelläsi", "Melko lähellä sinua", "Seudullasi", "Kauempana sinusta"]],
+      ["sv-FI", ["Nära dig", "Ganska nära dig", "I dina trakter", "Längre bort från dig"]],
     ])("says each band in words, for a %s reader", async (tag, words) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
       try {
@@ -300,7 +300,7 @@ describe("ProfileCardView", () => {
 
     it("says no place for somebody without a home, and a band all the same", async () => {
       await renderWithTheme(<ProfileCardView card={bare} distance="far" />);
-      expect(texts(screen.toJSON())).toEqual(["Aino, 36", "Far"]);
+      expect(texts(screen.toJSON())).toEqual(["Aino, 36", "Far from you"]);
     });
 
     it.each([
@@ -323,7 +323,7 @@ describe("ProfileCardView", () => {
         expect(line).not.toMatch(/\d{5}|\bkm\b/);
       }
       // The muted line of every fact on the card, like the gender's: the word is the meaning.
-      expect(screen.getByText("Nearby").props.className).toBe(
+      expect(screen.getByText("Near you").props.className).toBe(
         screen.getByText("Kallio").props.className,
       );
     });

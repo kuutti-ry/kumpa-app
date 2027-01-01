@@ -914,7 +914,7 @@ describe("erasure and the export", () => {
             decidedAt: expect.any(String),
             secondPass: false,
             distance: "nearby",
-            distanceInWords: "Nearby",
+            distanceInWords: "Near you",
             anchor: null,
           },
         ],

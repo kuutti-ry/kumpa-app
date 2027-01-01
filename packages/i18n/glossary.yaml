@@ -17,9 +17,9 @@ home:
   sv: Bostadsort
 
 distance bands:
-  definition: How far another person lives, always one of four words, nearest first - Nearby, Close, Around, Far. They stand alone on a card and on the buttons of a filter, and never mean a number of kilometres, which is a setting behind them. Far says only that; it must not read as a judgement of the person.
-  fi: Lähellä, Melko lähellä, Samoilla seuduilla, Kauempana
-  sv: I närheten, Ganska nära, I trakten, Längre bort
+  definition: How far another person lives, always one of four answers said from the reader, nearest first - Near you, Close to you, Around you, Far from you. They stand alone on a card and on the buttons of a filter, and never mean a number of kilometres, which is a setting behind them. Far says only that; it must not read as a judgement of the person.
+  fi: Lähelläsi, Melko lähellä sinua, Seudullasi, Kauempana sinusta
+  sv: Nära dig, Ganska nära dig, I dina trakter, Längre bort från dig
 
 queue:
   definition: The profiles a member meets, read one card at a time, as far as they like, and each day's record of it. It has no fixed size and it ends; there is no feed. The word should sound finite and calm.

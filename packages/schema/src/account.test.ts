@@ -315,7 +315,7 @@ function anExport(): Record<string, unknown> {
               decidedAt: at,
               secondPass: false,
               distance: "close",
-              distanceInWords: "Close",
+              distanceInWords: "Close to you",
               anchor: null,
             },
           ],

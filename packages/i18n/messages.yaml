@@ -1850,28 +1850,28 @@ profile.option.height.shorter:
   sv: "Kortare än jag"
 
 profile.option.distance.nearby:
-  en: "Nearby"
-  description: "The nearest of the four distance bands (#514, ADR-061 §5): a line of its own on somebody's card in a queue, and a button of the distance row of the deal-breakers, where it takes in nobody further. On a card the word stands alone, never with kilometres; the button says them under it (profile.distance.under). Short: the row holds four buttons."
-  fi: "Lähellä"
-  sv: "I närheten"
+  en: "Near you"
+  description: "The nearest of the four distance bands (#514, ADR-061 §5): a line of its own on somebody's card in a queue, and a button of the distance row of the deal-breakers, where it takes in nobody further. Said from the reader: near you (the maintainer, 01/01/2027). On a card the words stand alone, never with kilometres; the button says them under them (profile.distance.under). Short: the card's line holds the height and the home too."
+  fi: "Lähelläsi"
+  sv: "Nära dig"
 
 profile.option.distance.close:
-  en: "Close"
+  en: "Close to you"
   description: "The second of the four distance bands (#514, ADR-061 §5): further than nearby. A line of its own on somebody's card in a queue, and a button of the distance row of the deal-breakers, where it takes in nearby people too. The word itself never names kilometres: the button says them under it (profile.distance.under). Short: the row holds four buttons."
-  fi: "Melko lähellä"
-  sv: "Ganska nära"
+  fi: "Melko lähellä sinua"
+  sv: "Ganska nära dig"
 
 profile.option.distance.around:
-  en: "Around"
+  en: "Around you"
   description: "The third of the four distance bands (#514, ADR-061 §5): the same part of the country, further than close. A line of its own on somebody's card in a queue, and a button of the distance row of the deal-breakers, where it takes in nearby and close people too. The word itself never names kilometres: the button says them under it (profile.distance.under). Short: the row holds four buttons."
-  fi: "Samoilla seuduilla"
-  sv: "I trakten"
+  fi: "Seudullasi"
+  sv: "I dina trakter"
 
 profile.option.distance.far:
-  en: "Far"
+  en: "Far from you"
   description: "The last of the four distance bands (#514, ADR-061 §5): beyond around. A line of its own on somebody's card in a queue; the filter has no such button, since taking everybody is no filter. Never in kilometres, and it must not read as a judgement of the person."
-  fi: "Kauempana"
-  sv: "Längre bort"
+  fi: "Kauempana sinusta"
+  sv: "Längre bort från dig"
 
 profile.distance.under:
   en: "under {km, number} km"
@@ -1881,7 +1881,7 @@ profile.distance.under:
 
 profile.distance.spoken:
   en: "{band}, under {km, number} km"
-  description: "What a screen reader says of a distance button (#960): its word, such as Nearby, and how far it reaches at most. The line beside it is not said."
+  description: "What a screen reader says of a distance button (#960): its words, such as Near you, and how far it reaches at most. The line beside it is not said."
   fi: "{band}, alle {km, number} km"
   sv: "{band}, under {km, number} km"
 
