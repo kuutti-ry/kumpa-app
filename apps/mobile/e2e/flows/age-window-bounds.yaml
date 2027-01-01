@@ -140,12 +140,14 @@ name: At 99 the age window starts at 94 to 99 and neither end can leave the boun
     env:
       INDEX: 0
       MANY: true
+      CROPS: true
       LANDED: "Open photo 1|Avaa kuva 1|Öppna foto 1"
 - runFlow:
     file: ../common/pick-photo.yaml
     env:
       INDEX: 1
       MANY: true
+      CROPS: true
       LANDED: "Open photo 2|Avaa kuva 2|Öppna foto 2"
 - extendedWaitUntil:
     visible:

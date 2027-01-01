@@ -12,8 +12,12 @@
 # such a picker holds the cell tapped until its Done, at the sheet's foot on
 # Android and its top on iOS, disabled until a photo is chosen; one that takes a
 # single photo, the chat's, returns on the tap, under a keyboard that may have a
-# Done of its own, so the caller says which rather than the screen. The upload
-# runs through the API's pipeline (rule 4). BUTTON's default is a fallback, not
+# Done of its own, so the caller says which rather than the screen. The
+# emulator's image has two pickers and opens one or the other (01/01/2027): the
+# photo picker app's button says Done, the media provider's own Add (1). CROPS
+# says the app opens its cropper over a photo picked alone, as the photos screen
+# does (#959, ADR-090 §7): the whole frame is kept. The upload runs through the
+# API's pipeline (rule 4). BUTTON's default is a fallback, not
 # an env header, which would override what the caller passes (sign-in.yaml).
 appId: fi.kumpa
 ---
@@ -39,8 +43,25 @@ appId: fi.kumpa
       true: ${MANY}
     commands:
       - tapOn:
-          text: "Done|Valmis|Klar"
+          text: "Done|Valmis|Klar|(Add|Lisää|Lägg till) \\(\\d+\\)"
           enabled: true
+- runFlow:
+    when:
+      true: ${CROPS}
+    commands:
+      - extendedWaitUntil:
+          visible: "Crop and rotate|Rajaa ja käännä|Beskär och vrid"
+          timeout: 15000
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - tapOn: "Done|Valmis|Klar"
+      - runFlow:
+          when:
+            platform: Android
+          commands:
+            - tapOn: "Crop|Rajaa|Beskär"
 - extendedWaitUntil:
     visible: "${LANDED}"
     timeout: 60000
