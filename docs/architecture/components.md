@@ -175,7 +175,7 @@ Besides the slices, the API has `health/`, `jobs/` (the nightly timer, and what 
 5. **matching**: the queue and its day's log, deal-breakers, likes, the fish, the match. API and phone app; specs in `features/matching`.
 6. **chat**: conversations, messages, the socket, contacts shared, the archive. API and phone app; specs in `features/chat`.
 7. **safety**: reports, blocks, sanctions, the audit log, the automatic shadow bans, velocity. In all three apps; the admin panel's screens are in this slice, but for the staff sign-in, the photo queue, the voice answers, the Matching switch and the announcements. Specs in `features/safety`.
-8. **rewards**: invitations and the reward ledger. API and phone app.
+8. **rewards**: invitations and the reward ledger. API; the phone app has no part of it for now (ADR-044 §14).
 9. **notifications**: the notification choices, the notices in the app and the push (#102, ADR-055): whom to tell of a message or a match, and the devices' tokens; and the announcements to everybody (#573, ADR-068), sanction e-mails and the optional reminder after inactivity (#196, ADR-084). In all three apps (the admin panel's Announcements screen); specs in `features/notifications`.
 
 ## Part 4: the import boundary

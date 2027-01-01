@@ -13,7 +13,7 @@ The moderation panel (`admin.*`) is English only (TD-17). Versioned `legal.*` te
 
 ## Languages
 
-The first screen offers English, Suomi, Svenska and Stadi before the questions and consents. Settings also offers the phone default. The app uses the first supported language on the phone, then English if none match. It sends its choice to the API and bank chooser.
+The first screen offers English, Suomi and Svenska before the questions and consents. Settings also offers Stadi and the phone default. The app uses the first supported language on the phone, then English if none match. It sends its choice to the API and bank chooser.
 
 Stadin slangi (`fi-x-stadi`) is offered in every build (#521, #960). Optional `slangi` text belongs only on keys that `isSlangKey` allows. Other keys use Finnish. The API, bank and consent records use Finnish for Stadi. Development builds also offer `en-XA` to test long text.
 

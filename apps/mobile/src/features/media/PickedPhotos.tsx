@@ -4,7 +4,6 @@ import Plus from "lucide-react-native/icons/plus";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, View } from "react-native";
 import { sayAloud } from "@/components/Notice";
-import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
@@ -19,7 +18,13 @@ import { captionKey } from "./captions";
 import { useCropper } from "./crop";
 import { placed } from "./drag";
 import { PhotoButton } from "./PhotoButton";
-import { dropPhotoCopy, type PickedPhoto, pickPhotos, prepareChecked } from "./pick";
+import {
+  dropPhotoCopy,
+  type PickedPhoto,
+  pickPhotos,
+  prepareChecked,
+  withoutThoseThere,
+} from "./pick";
 import { type RefusedPhoto, RefusedPhotos } from "./RefusedPhotos";
 import { REJECTED_TEXT } from "./rejections";
 import { useDragOrder } from "./useDragOrder";
@@ -34,6 +39,8 @@ const FRAME = "w-full rounded-[12px] border-2 border-stroke";
 type Notice =
   | { kind: "denied" }
   | { kind: "refused"; refused: number; picked: number }
+  /** Pictures that are on the list already, which are not added again. */
+  | { kind: "already"; already: number }
   /** What was cut from a photo on the list was refused; the photo stays as it was. */
   | { kind: "crop_refused"; reason: PhotoRejectionReason }
   | { kind: "crop_failed" }
@@ -53,8 +60,9 @@ type Notice =
  * wireframe does, a place for each photo there is room for. What can be done
  * with a photo stands on it as icons, with no words (the maintainer,
  * 31/12/2026): one takes it off the list, which asks nothing, since Kumpa holds
- * no copy of it; one crops or turns it (#959); and the pencil picks its caption
- * (#296). A photo held is dragged to another place, the same moves being
+ * no copy of it; one crops or turns it (#959); and the plus adds its caption
+ * (#296). A picture that is on the list already is not added again (the
+ * maintainer, 01/01/2027). A photo held is dragged to another place, the same moves being
  * accessibility actions. `onTrouble` says that the phone could not open the photos, or
  * use or keep one that was picked, for the caller to offer a way on without
  * them (#922); a photo the API refused is no such trouble. `onWorking` says
@@ -168,7 +176,10 @@ export function PickedPhotos<Kept extends PickedPhoto & { caption?: PhotoCaption
     const result = await cropper.crop(photo);
     if (result.kind === "cancelled") return null;
     if (result.kind === "cropped") {
-      const prepared = await prepareChecked(result.asset).catch(() => null);
+      // The same picture of the library still, whatever was cut from it.
+      const prepared = await prepareChecked({ ...result.asset, source: photo.source }).catch(
+        () => null,
+      );
       if (prepared?.kind === "picked") return prepared.photo;
     }
     setNotice({ kind: "crop_failed" });
@@ -229,8 +240,12 @@ export function PickedPhotos<Kept extends PickedPhoto & { caption?: PhotoCaption
         onTrouble();
       }
       if (picked.kind !== "picked") return;
+      const { fresh, already } = withoutThoseThere(
+        picked.assets,
+        [...photos, ...refusals.map(({ photo }) => photo)].map(({ source }) => source),
+      );
       const ready: PickedPhoto[] = [];
-      for (const asset of picked.assets) {
+      for (const asset of fresh) {
         try {
           const prepared = await prepareChecked(asset);
           if (prepared.kind === "picked") ready.push(prepared.photo);
@@ -242,11 +257,11 @@ export function PickedPhotos<Kept extends PickedPhoto & { caption?: PhotoCaption
       const through = await letThrough(ready);
       // One the caller could not keep is not on the list either: the line under it counts it.
       const kept = through.length > 0 ? await onAdd(through).catch(() => 0) : 0;
-      const refused = picked.assets.length - ready.length + through.length - kept;
+      const refused = fresh.length - ready.length + through.length - kept;
       if (refused > 0) {
-        setNotice({ kind: "refused", refused, picked: picked.assets.length });
+        setNotice({ kind: "refused", refused, picked: fresh.length });
         onTrouble();
-      }
+      } else if (already > 0) setNotice({ kind: "already", already });
     });
 
   const still = busy || picking;
@@ -352,11 +367,17 @@ export function PickedPhotos<Kept extends PickedPhoto & { caption?: PhotoCaption
         })}
         {Array.from({ length: room }, (_, empty) => (
           <View key={photos.length + empty} className={PLACE}>
-            {/* The same press as the button under the places, which a screen reader meets once. */}
+            {/* Every place adds photos; a screen reader meets one button for it, the first. */}
             <Pressable
-              {...UNSPOKEN}
-              accessible={false}
+              {...(empty === 0
+                ? {
+                    accessibilityRole: "button" as const,
+                    accessibilityLabel: t("photos.add"),
+                    accessibilityState: { disabled: still },
+                  }
+                : { ...UNSPOKEN, accessible: false })}
               testID="photo-place"
+              style={MINIMUM_TARGET}
               disabled={still}
               className={cn(
                 FRAME,
@@ -382,16 +403,16 @@ export function PickedPhotos<Kept extends PickedPhoto & { caption?: PhotoCaption
             : t("photos.refused.localSome", { refused: notice.refused })}
         </Text>
       )}
+      {notice?.kind === "already" && (
+        <Text accessibilityLiveRegion="assertive">
+          {t("photos.already", { already: notice.already })}
+        </Text>
+      )}
       {notice?.kind === "crop_failed" && (
         <Text accessibilityLiveRegion="assertive">{t("load.failed.press")}</Text>
       )}
       {notice?.kind === "crop_refused" && (
         <Text accessibilityLiveRegion="assertive">{t(REJECTED_TEXT[notice.reason])}</Text>
-      )}
-      {room > 0 && (
-        <Button variant="outline" size="lg" disabled={still} onPress={() => void add()}>
-          {t("photos.add")}
-        </Button>
       )}
       <CaptionDialog
         photo={photos[captioningAt] ?? null}

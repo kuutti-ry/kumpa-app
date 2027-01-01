@@ -66,7 +66,11 @@ const uploadRoute = createRoute({
     body: { required: true, content: { "multipart/form-data": { schema: PhotoUploadRequest } } },
   },
   responses: {
-    201: { description: "Stored, pending moderation.", ...json(Photo) },
+    201: {
+      description:
+        "Stored, pending moderation; or the photo already there, when the account has this very picture.",
+      ...json(Photo),
+    },
     400: errorContent("Validation failed (no photo part, or not an accepted type)."),
     401: unauthenticated,
     404: errorContent("not_found: the account was erased while the photo was processed."),

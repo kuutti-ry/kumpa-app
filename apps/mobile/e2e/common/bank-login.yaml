@@ -31,10 +31,9 @@ appId: fi.kumpa
 # and is known by its id, the same in every language. If it is not there, the app
 # has taken the tab and the try only waits. Safari's sheet has shown no such
 # page, so on iOS a later try stays on the one that is open. So does a newcomer's
-# on Android: a page opened anew is another attempt, and the consent for sensitive
-# answers given before the bank goes with one attempt alone (ADR-010 §22), so the
-# app would ask for it again after the bank. onboarding.yaml passes
-# KEEP_BANK_PAGE.
+# on Android: a page opened anew is another attempt, and the terms accepted
+# before the bank go with one attempt alone (#418, ADR-010 §22), so the button
+# would lead back to them. onboarding.yaml passes KEEP_BANK_PAGE.
 # The people of Iida's queue have no short button: a caller who signs in as one
 # (short-pool.yaml) passes PERSONA_ON_CARD, a plain condition, which asks
 # nothing of the screen and costs the others no time (README).
@@ -89,5 +88,5 @@ appId: fi.kumpa
             - tapOn: "${PERSONA}.+"
       - evalScript: ${output.personaOnCard = true}
       - extendedWaitUntil:
-          visible: "Couldn’t sign in|Kirjautuminen ei onnistunut|Inloggningen slutfördes inte|Your profile|Profiilisi|Din profil|What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?|How do you describe yourself\\?|Miten kuvailet itseäsi\\?|Hur beskriver du dig själv\\?|How tall are you\\?|Kuinka pitkä olet\\?|Hur lång är du\\?|Where do you live\\?|Missä asut\\?|Var bor du\\?|Education|Koulutus|Utbildning|Which languages do you speak\\?|Mitä kieliä puhut\\?|Vilka språk talar du\\?|Kids|Lapset|Barn|Smoking and nicotine|Tupakka ja nikotiini|Rökning och nikotin|Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?|What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?|Your photos|Kuvasi|Dina foton|Questions|Kysymykset|Frågor|Extra questions \\d+ of \\d+|Lisäkysymykset \\d+ / \\d+|Extra frågor \\d+ av \\d+|Did a friend invite you\\?|Kutsuiko ystävä sinut\\?|Bjöd en vän in dig\\?|Identity verified|Henkilöllisyys vahvistettu|Identiteten är bekräftad|Saving your photos|Tallennetaan kuviasi|Dina foton sparas|Profile ready!|Profiili valmis!|Profilen klar!|Accept terms of use|Hyväksy käyttöehdot|Godkänn användarvillkoren"
+          visible: "Couldn’t sign in|Kirjautuminen ei onnistunut|Inloggningen slutfördes inte|Your profile|Profiilisi|Din profil|What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?|How do you describe yourself\\?|Miten kuvailet itseäsi\\?|Hur beskriver du dig själv\\?|How tall are you\\?|Kuinka pitkä olet\\?|Hur lång är du\\?|Where do you live\\?|Missä asut\\?|Var bor du\\?|Education|Koulutus|Utbildning|Which languages do you speak\\?|Mitä kieliä puhut\\?|Vilka språk talar du\\?|Kids|Lapset|Barn|Smoking and nicotine|Tupakka ja nikotiini|Rökning och nikotin|Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?|What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?|Your photos|Kuvasi|Dina foton|Questions|Kysymykset|Frågor|Extra questions \\d+ of \\d+|Lisäkysymykset \\d+ / \\d+|Extra frågor \\d+ av \\d+|Identity verified|Henkilöllisyys vahvistettu|Identiteten är bekräftad|Saving your photos|Tallennetaan kuviasi|Dina foton sparas|Profile ready!|Profiili valmis!|Profilen klar!|Accept terms of use|Hyväksy käyttöehdot|Godkänn användarvillkoren"
           timeout: 20000

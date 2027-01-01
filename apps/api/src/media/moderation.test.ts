@@ -619,13 +619,16 @@ describe("the automatic description (#296)", () => {
 });
 
 /** A moderator that answers a scripted inspection, or throws. */
-function scripted(answer: Inspection | Error): Moderator & { seen: number[] } {
+/** One answer a picture, in order; the last one answers every picture after it. */
+function scripted(...answers: (Inspection | Error)[]): Moderator & { seen: number[] } {
   const seen: number[] = [];
   return {
     kind: "rekognition",
     seen,
     async inspect(card) {
+      const answer = answers[Math.min(seen.length, answers.length - 1)];
       seen.push(card.length);
+      if (!answer) throw new Error("no answer scripted");
       if (answer instanceof Error) throw answer;
       return answer;
     },
@@ -754,16 +757,16 @@ describe("moderation of uploads", () => {
     // (or a crash between the two) must not be pending forever.
     const { app, store, logger } = await appWith(ctx, scripted(new Error("down")));
     const me = await signedInAccount(ctx.client);
-    const upload = async () => {
+    const upload = async (width: number) => {
       const res = await app.request("/photos", {
         method: "POST",
         headers: me.headers,
-        body: multipart(await fixtureJpeg({ width: 700, height: 900, exif: false })),
+        body: multipart(await fixtureJpeg({ width, height: 900, exif: false })),
       });
       return (await res.json()).id as string;
     };
-    const halfWritten = await upload();
-    const decidedByPerson = await upload();
+    const halfWritten = await upload(700);
+    const decidedByPerson = await upload(701);
     await ctx.client.query(
       `INSERT INTO photo_review (photo_id, labels, faces, flagged, checked_at, decision)
        VALUES ($1, '[]'::jsonb, 1, '{}', now(), 'approved')`,
@@ -796,6 +799,42 @@ describe("moderation of uploads", () => {
       [halfWritten]: "approved",
       [decidedByPerson]: "pending",
     });
+  });
+
+  test("a picture the check took out can be sent again and is checked anew, and one that stands is answered as it is, unchecked (the maintainer, 01/01/2027)", async ({
+    ctx,
+  }) => {
+    const moderator = scripted(inspection("none", "none"), inspection("none", "99"));
+    const { app } = await appWith(ctx, moderator);
+    const me = await signedInAccount(ctx.client);
+    const picture = await fixtureJpeg({ width: 810, height: 800, exif: false });
+    const send = async () => {
+      const res = await app.request("/photos", {
+        method: "POST",
+        headers: me.headers,
+        body: multipart(picture),
+      });
+      expect(res.status).toBe(201);
+      return Photo.parse(await res.json());
+    };
+
+    const refused = await send();
+    expect(refused.state).toBe("rejected");
+    const taken = await send();
+    expect(taken.state).toBe("approved");
+    expect(taken.id).not.toBe(refused.id);
+    // The one that stands is the answer, never the one that was taken out before it.
+    expect(await send()).toEqual(taken);
+
+    expect(moderator.seen).toHaveLength(2);
+    const { rows } = await ctx.client.query(
+      "SELECT id, state FROM photo WHERE account_id = $1 ORDER BY position",
+      [me.accountId],
+    );
+    expect(rows).toEqual([
+      { id: refused.id, state: "rejected" },
+      { id: taken.id, state: "approved" },
+    ]);
   });
 
   test("A photo without a face is not accepted, and its owner is told why without a moderator", async ({

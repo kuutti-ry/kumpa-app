@@ -36,20 +36,20 @@ appId: fi.kumpa
 # screen, never on the terms, so Accept terms of use here is the welcome step.
 - runFlow:
     when:
-      visible: "Your profile|Profiilisi|Din profil|What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?|How do you describe yourself\\?|Miten kuvailet itseäsi\\?|Hur beskriver du dig själv\\?|How tall are you\\?|Kuinka pitkä olet\\?|Hur lång är du\\?|Where do you live\\?|Missä asut\\?|Var bor du\\?|Education|Koulutus|Utbildning|Which languages do you speak\\?|Mitä kieliä puhut\\?|Vilka språk talar du\\?|Kids|Lapset|Barn|Smoking and nicotine|Tupakka ja nikotiini|Rökning och nikotin|Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?|What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?|Your photos|Kuvasi|Dina foton|Questions|Kysymykset|Frågor|Extra questions \\d+ of \\d+|Lisäkysymykset \\d+ / \\d+|Extra frågor \\d+ av \\d+|Did a friend invite you\\?|Kutsuiko ystävä sinut\\?|Bjöd en vän in dig\\?|Identity verified|Henkilöllisyys vahvistettu|Identiteten är bekräftad|Saving your photos|Tallennetaan kuviasi|Dina foton sparas|Profile ready!|Profiili valmis!|Profilen klar!|Accept terms of use|Hyväksy käyttöehdot|Godkänn användarvillkoren"
+      visible: "Your profile|Profiilisi|Din profil|What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?|How do you describe yourself\\?|Miten kuvailet itseäsi\\?|Hur beskriver du dig själv\\?|How tall are you\\?|Kuinka pitkä olet\\?|Hur lång är du\\?|Where do you live\\?|Missä asut\\?|Var bor du\\?|Education|Koulutus|Utbildning|Which languages do you speak\\?|Mitä kieliä puhut\\?|Vilka språk talar du\\?|Kids|Lapset|Barn|Smoking and nicotine|Tupakka ja nikotiini|Rökning och nikotin|Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?|What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?|Your photos|Kuvasi|Dina foton|Questions|Kysymykset|Frågor|Extra questions \\d+ of \\d+|Lisäkysymykset \\d+ / \\d+|Extra frågor \\d+ av \\d+|Identity verified|Henkilöllisyys vahvistettu|Identiteten är bekräftad|Saving your photos|Tallennetaan kuviasi|Dina foton sparas|Profile ready!|Profiili valmis!|Profilen klar!|Accept terms of use|Hyväksy käyttöehdot|Godkänn användarvillkoren"
     commands:
       # Logging out opens under its row (#511), by a link that names it rather
       # than a scroll to it: a swipe through Settings could pass over its row
-      # once the list grew (#107's Invitations row did), and the flows that
-      # test the row itself scroll to it. The list brings the opened row into
-      # sight; the scroll is for a list still settling, to the line under Log
-      # out everywhere, which puts both buttons in sight (the row is the list's
-      # foot, where nothing can be centred), and the list's own scroll ends
-      # before the tap. The row is there only with a session (#581): a session
-      # the reset erased leaves no line to find,
-      # so the scroll is optional; it keeps the minute a scroll has elsewhere for
-      # a slow emulator, and those cases, the first flow after a reset or on a
-      # fresh phone at most, spend it. The tap below asks for the button itself.
+      # once the list grew, and the flows that test the row itself scroll to it.
+      # The list brings the opened row into sight; the scroll is for a list
+      # still settling, to the line under Log out everywhere, which puts both
+      # buttons in sight (the row is the list's foot, where nothing can be
+      # centred), and the list's own scroll ends before the tap. The row is
+      # there only with a session (#581): a session the reset erased leaves no
+      # line to find, so the scroll is optional; it keeps the minute a scroll
+      # has elsewhere for a slow emulator, and those cases, the first flow after
+      # a reset or on a fresh phone at most, spend it. The tap below asks for
+      # the button itself.
       - openLink: fi.kumpa://settings?open=device
       - extendedWaitUntil:
           visible: "Settings|Asetukset|Inställningar"

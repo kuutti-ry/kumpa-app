@@ -12,6 +12,14 @@ import { renderWithTheme } from "@/test/render";
 import { SectionScreen } from "./SectionScreen";
 import { SECTION_IDS } from "./sections";
 
+/** What the page brought into sight; which part, and how a page scrolls, are FieldEditor's and reveal.scroll's tests. */
+const mockReveal = jest.fn();
+jest.mock("@/lib/reveal", () => {
+  const actual = jest.requireActual<typeof import("@/lib/reveal")>("@/lib/reveal");
+  return { ...actual, useReveal: () => ({ ...actual.useReveal(), reveal: mockReveal }) };
+});
+beforeEach(() => mockReveal.mockReset());
+
 const NEEDED = "Needed before your card can be shown";
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 10));
@@ -201,6 +209,22 @@ describe("SectionScreen", () => {
       expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
     });
 
+    it("brings into sight the school a level leads to, then the guilds of the school, and nothing as it opens (the maintainer, 01/01/2027)", async () => {
+      fakeApi({ profile: stored({ education: "peruskoulu" }) });
+      await show(<SectionScreen section="education" />);
+      await waitFor(() => expect(screen.getByText("Education level *")).toBeTruthy());
+      await press(option("Comprehensive school"));
+      expect(mockReveal).not.toHaveBeenCalled();
+      await press(option("Bachelor's or AMK"));
+      await waitFor(() => expect(mockReveal).toHaveBeenCalledTimes(1));
+      await press(option("Aalto University"));
+      await waitFor(() => expect(mockReveal).toHaveBeenCalledTimes(2));
+      await press(option("Comprehensive school"));
+      expect(screen.queryByText("School")).toBeNull();
+      expect(screen.queryByText("Guild or student association")).toBeNull();
+      expect(mockReveal).toHaveBeenCalledTimes(2);
+    });
+
     it("saves the school and the guild on leaving, the rest of the document with them", async () => {
       const { puts } = fakeApi({ profile: stored({ education: "maisteri" }) });
       const view = await show(<SectionScreen section="education" />);
@@ -269,13 +293,13 @@ describe("SectionScreen", () => {
   it.each([
     ["name", "Write your first name or a nickname."],
     ["height", "In centimetres, without shoes."],
-    ["languages", "Pick every language you could hold a conversation in."],
+    ["languages", "Pick languages you could hold a conversation in."],
     ["monogamy", "Pick the kind of relationship you want."],
     ["religion", "Pick the one closest to your beliefs."],
     ["exercise", "Pick how often you exercise."],
     ["pets", "Pick the pets you have, or No pets."],
     ["zodiac", "Pick your sign. Corgi counts."],
-    ["hobbies", "Pick as many as you like. If yours is missing, pick Something else and type it."],
+    ["hobbies", "Pick up to 10. If yours is missing, pick Something else and type it."],
     ["bio", "Write anything the questions missed, up to 500 characters."],
   ])(
     "says once how to answer the %s, under the title that asks it (#958)",
@@ -289,12 +313,9 @@ describe("SectionScreen", () => {
   it.each([
     [
       "smoking",
-      [
-        "Pick the one closest to you. Vapes, snus and pouches come next.",
-        "Pick everything you use.",
-      ],
+      ["Pick the one closest to you. Vapes, snus and pouches come next.", "Pick what you use."],
     ],
-    ["drinking", ["Pick how often you drink.", "Pick what you think about it, not what you do."]],
+    ["drinking", ["Pick how often you drink.", "Pick what you think about it."]],
     [
       "kids",
       [
@@ -302,7 +323,7 @@ describe("SectionScreen", () => {
         "Pick what you think today. You can change it later.",
       ],
     ],
-    ["politics", ["Pick every party you could vote for, or None of them."]],
+    ["politics", ["Pick parties you could vote for, or None of them."]],
   ])("says under each question of the %s how to answer it (#958)", async (section, captions) => {
     fakeApi();
     await show(<SectionScreen section={section} />);
@@ -392,6 +413,22 @@ describe("SectionScreen", () => {
     expect(navigation.dispatch).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["name", "Name on your card", "displayName"],
+    ["bio", "About you", "bio"],
+  ])(
+    "saves the %s on one line, whatever was pasted in (the maintainer, 01/01/2027)",
+    async (section, label, key) => {
+      const { puts } = fakeApi({ profile: stored({}) });
+      const view = await show(<SectionScreen section={section} />);
+      await waitFor(() => expect(screen.getByLabelText(label)).toBeTruthy());
+      await type(screen.getByLabelText(label), "Aino\r\n\r\nK");
+      expect(screen.getByLabelText(label).props.value).toBe("Aino K");
+      await leaveAndGo(view);
+      expect(puts).toMatchObject([{ [key]: "Aino K" }]);
+    },
+  );
+
   it("saves a Hide on leaving, as any other change, with the answer kept (#515)", async () => {
     const { puts } = fakeApi({ profile: stored({ smoking: "never" }) });
     const view = await show(<SectionScreen section="smoking" />);
@@ -403,8 +440,24 @@ describe("SectionScreen", () => {
     expect(puts).toHaveLength(1);
     expect(puts[0]).toMatchObject({
       fields: { smoking: "never" },
-      hiddenFields: ["religion", "politics", "education", "smoking"],
+      hiddenFields: ["religion", "politics", "education", "nicotine", "smoking"],
     });
+  });
+
+  // What one vapes or chews starts off the card, as the religion does (the maintainer, 01/01/2027).
+  it("starts other nicotine off the card beside smoking, which is on it, until its owner shows it", async () => {
+    const { puts } = fakeApi();
+    const view = await show(<SectionScreen section="smoking" />);
+    await waitFor(() => expect(screen.getByText("Other nicotine")).toBeTruthy());
+    expect(cardBox("Smoking").props.accessibilityState?.checked).toBe(true);
+    expect(cardBox("Other nicotine").props.accessibilityState?.checked).toBe(false);
+    await press(option("Snus"));
+    expect(cardBox("Other nicotine").props.accessibilityState?.checked).toBe(false);
+    await press(cardBox("Other nicotine"));
+    await leaveAndGo(view);
+    expect(puts).toMatchObject([
+      { fields: { nicotine: ["snus"] }, hiddenFields: ["religion", "politics", "education"] },
+    ]);
   });
 
   it("saves nothing when a Hide was taken back before leaving (#515)", async () => {
@@ -752,12 +805,12 @@ describe("SectionScreen", () => {
       expect(screen.getAllByRole("radio")).toHaveLength(4);
     });
 
-    it("the hobbies, of which any number stand, as checkboxes in groups that open one at a time", async () => {
+    it("the interests, of which several stand, as checkboxes in groups that open one at a time", async () => {
       fakeApi();
       await show(<SectionScreen section="hobbies" />);
       await press(await screen.findByRole("button", { name: "Sports and wellbeing" }));
       // The title names them, and nothing under it does so again.
-      expect(screen.getAllByText("Hobbies")).toHaveLength(1);
+      expect(screen.getAllByText("Interests")).toHaveLength(1);
       expect(option("Yoga").props.accessibilityRole).toBe("checkbox");
       expect(screen.queryByRole("radio")).toBeNull();
       await press(screen.getByRole("button", { name: "Outdoors" }));
@@ -843,7 +896,7 @@ describe("SectionScreen", () => {
   it("goes back to the list with its back button", async () => {
     fakeApi();
     await show(<SectionScreen section="hobbies" />);
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Hobbies" })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Interests" })).toBeTruthy());
     await press(screen.getByRole("button", { name: "Back to your profile" }));
     expect(router.back).toHaveBeenCalledTimes(1);
   });
@@ -937,7 +990,7 @@ describe("SectionScreen", () => {
       expect(puts).toEqual([
         expect.objectContaining({
           fields: { intent: "casual" },
-          hiddenFields: ["religion", "politics", "education", "intent"],
+          hiddenFields: ["religion", "politics", "education", "nicotine", "intent"],
         }),
       ]);
     });

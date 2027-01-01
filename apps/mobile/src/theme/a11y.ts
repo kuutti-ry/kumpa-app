@@ -70,5 +70,6 @@ export function hitSlopFor(width: number, height: number) {
  * render.
  */
 export function focusOnMount(node: TextNode | View | null): void {
-  if (node) AccessibilityInfo.sendAccessibilityEvent(node, "focus");
+  // The web target, for development alone, has no such call and would stop at it.
+  if (node && Platform.OS !== "web") AccessibilityInfo.sendAccessibilityEvent(node, "focus");
 }

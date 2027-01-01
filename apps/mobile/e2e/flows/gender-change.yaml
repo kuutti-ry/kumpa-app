@@ -27,11 +27,13 @@ name: The gender changes on its own screen, offers a word after non-binary, and 
 - assertNotVisible: "Would you like to describe your gender in more detail\\?|Haluatko kuvailla sukupuoltasi tarkemmin\\?|Vill du beskriva din könsidentitet närmare\\?"
 
 # Non-binary offers words for it, nine whole-width rows under the three of the
-# gender, and going back keeps the gender and the word chosen.
+# gender, which the page moves to by itself (the maintainer, 01/01/2027): a tap
+# on a page that still moves is lost. Going back keeps the gender and the word.
 - tapOn: "Non-binary|Muunsukupuolinen|Icke-binär"
 - extendedWaitUntil:
     visible: "Would you like to describe your gender in more detail\\?|Haluatko kuvailla sukupuoltasi tarkemmin\\?|Vill du beskriva din könsidentitet närmare\\?"
     timeout: 15000
+- waitForAnimationToEnd
 - scrollUntilVisible:
     element: "Genderqueer"
     direction: DOWN

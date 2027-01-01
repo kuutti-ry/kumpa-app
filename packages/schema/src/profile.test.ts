@@ -87,6 +87,19 @@ describe("the profile update", () => {
     ]);
   });
 
+  it("takes the line breaks out of a name, a bio, an answer to a question and a typed answer, before it measures them", () => {
+    const parsed = ProfileUpdate.parse({
+      displayName: "Aino\nMaria",
+      bio: `\n${"x".repeat(BIO_MAX - 2)}\n\n\ny\n`,
+      fields: { hobbies: ["other"], hobbyOther: "Disc\ngolf" },
+      prompts: [{ key: "sunday", answer: "Sauna.\n\nThen coffee." }],
+    });
+    expect(parsed.displayName).toBe("Aino Maria");
+    expect(parsed.bio).toBe(`${"x".repeat(BIO_MAX - 2)} y`);
+    expect(parsed.fields.hobbyOther).toBe("Disc golf");
+    expect(parsed.prompts).toEqual([{ key: "sunday", answer: "Sauna. Then coffee." }]);
+  });
+
   it("refuses a prompt answered twice, said at the prompts", () => {
     const twice = [
       { key: "sunday", answer: "one" },

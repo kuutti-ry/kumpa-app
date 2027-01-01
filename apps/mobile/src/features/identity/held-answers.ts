@@ -1,6 +1,8 @@
+import { CONSENT_VERSIONS } from "@kuutti/i18n";
 import {
   AgeWindow,
   BIO_MAX,
+  ConsentRequest,
   DISPLAY_NAME_MAX,
   GENDERS,
   Gender,
@@ -11,6 +13,7 @@ import {
   PROFILE_FIELD_KEYS,
   PROFILE_FIELDS,
   PROMPTS_MAX,
+  type ProfileFieldKey,
   type ProfileFields,
   PromptAnswer,
   UNIVERSITY_ABROAD,
@@ -21,7 +24,7 @@ import {
 import { Directory, File, Paths } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
-import { forgetRecordings, type RecordedAnswer, recordingToday } from "@/features/media";
+import { asSource, forgetRecordings, type RecordedAnswer, recordingToday } from "@/features/media";
 
 /**
  * Everything a newcomer answers before there is an account (#863, #958,
@@ -52,20 +55,20 @@ import { forgetRecordings, type RecordedAnswer, recordingToday } from "@/feature
  * days (then wipe), and they start afresh"; an hour until then, 19/11/2026).
  * The web target keeps it in memory.
  *
- * The consent for sensitive answers is no answer to keep for whoever picks the
- * phone up next: it is held in memory for this run, as the acceptances are
- * (ADR-010 §15), and goes when the app leaves the screen. One carried into a
- * bank attempt then stays for that attempt's exchange alone, and whoever comes
- * back is asked again; a link back from the bank frees it for the next try,
- * and one carried into another attempt is asked again. Whoever opens the bank
- * gives it: the terms' screen asks it where the run no longer has it. The
- * sensitive answers are saved only with it (GDPR art. 9).
+ * The consent for sensitive answers waits with them: it is asked in one place, with the
+ * terms, and is kept, bound to a bank attempt and removed as the
+ * answers are (the maintainer, 01/01/2027; until then it was held in memory
+ * alone), so that it is there when the phone closes the app behind the bank. It
+ * opens no bank by itself: the terms' screen asks for it again with the terms
+ * once the app was left before one opened (`AgreeScreen`). Turning its switch off takes it out of
+ * the keychain at once. The sensitive answers are saved only with it (GDPR
+ * art. 9), and one given to an older wording is none.
  */
 export type HeldAnswers = {
   name?: string;
   gender?: Gender;
   seeks?: Gender[];
-  /** The consent for sensitive answers given in this run (memory only): the version read, in which language. */
+  /** The consent for sensitive answers: the version read, in which language. */
   specialCategory?: SpecialCategory;
   /** The ages one seeks, from an app that asked them here (#958). */
   ageWindow?: AgeWindow;
@@ -109,6 +112,8 @@ export type HeldPhoto = {
   width: number;
   height: number;
   mimeType: string;
+  /** Which picture of the library it came from (`media/sources.ts`). */
+  source?: string;
   caption?: PhotoCaption;
 };
 
@@ -131,21 +136,11 @@ const PHOTO_NAME = /^\d+-\d+\.jpg$/;
 /** The web target's store: memory only, gone with the page. */
 let onWeb: string | null = null;
 
-/** The consent, never stored, the attempt it is carried into, and whether the app was left since. */
-let consent: { given: SpecialCategory; attempt: string | null; left?: true } | null = null;
-
-/** The consent of whoever is at the phone: one the app was left with is its attempt's exchange's alone. */
-const consentAtHand = (): SpecialCategory | undefined =>
-  consent === null || consent.left ? undefined : consent.given;
-
 /** What is on its way to the store, null for a removal: `heldAnswersNow` reads ahead of it. */
 let writing: { value: string | null } | null = null;
 
 /** Moves as the answers are removed: a change that began before has nothing left to change. */
 let removals = 0;
-
-/** Moves as the app is left: a consent still on its way to being held then is not. */
-let departures = 0;
 
 /** Names the photo files apart within one run; the time before it tells runs apart. */
 let photoCount = 0;
@@ -159,15 +154,14 @@ async function readRaw(): Promise<string | null> {
 
 /**
  * The shape the store's answers are in. What says none is from an app before
- * #958, whose answers are read in today's words (`inTodaysWords`).
+ * #958, whose answers are read in today's words (`inTodaysWords`); 2 is from
+ * one before #973, which kept every "Prefer not to say" off the card.
  */
-const SHAPE = 2;
+const SHAPE = 3;
 
-/** What the store keeps of the answers: everything but the consent, with the shape they are in. */
-async function writeAnswers(answers: HeldAnswers | null): Promise<void> {
-  if (answers === null) return writeRaw(null);
-  const { specialCategory: _consent, ...kept } = answers;
-  return writeRaw(JSON.stringify({ ...kept, version: SHAPE }));
+/** What the store keeps of the answers, with the shape they are in. */
+async function writeAnswers(answers: HeldAnswers): Promise<void> {
+  return writeRaw(JSON.stringify({ ...answers, version: SHAPE }));
 }
 
 async function writeRaw(value: string | null): Promise<void> {
@@ -217,6 +211,28 @@ function inTodaysWords(stored: Record<string, unknown>): Record<string, unknown>
   return { ...stored, fields, hiddenFields };
 }
 
+/**
+ * A refusal to say as an app before #973 promised it, "isn't on your card":
+ * the same as migration 0039 does with the API's own.
+ */
+function refusalsOffTheCard(stored: Record<string, unknown>): Record<string, unknown> {
+  const fields = keysOf(stored.fields);
+  const refused = ["hasKids", "smoking"].filter((field) => fields[field] === "prefer_not_to_say");
+  return { ...stored, hiddenFields: [...list(stored.hiddenFields), ...refused] };
+}
+
+/**
+ * An answer of an older app as the registry has it now, as the migrations do
+ * with the API's own: of a list, the options that are still on it, and no more
+ * than it takes (#973).
+ */
+function stillAsked(key: ProfileFieldKey, value: unknown): unknown {
+  const spec = PROFILE_FIELDS[key];
+  if (spec.kind !== "multi" || !Array.isArray(value)) return value;
+  const options: readonly unknown[] = spec.options;
+  return value.filter((one) => options.includes(one)).slice(0, spec.max);
+}
+
 /** Each answer of the profile on its own, and a guild only of a school that is named (#677). */
 function parseFields(stored: unknown): ProfileFields | undefined {
   const given = keysOf(stored);
@@ -224,7 +240,7 @@ function parseFields(stored: unknown): ProfileFields | undefined {
   for (const key of PROFILE_FIELD_KEYS) {
     const value = given[key];
     if (value === undefined) continue;
-    const read = PROFILE_FIELDS[key].schema.safeParse(value);
+    const read = PROFILE_FIELDS[key].schema.safeParse(stillAsked(key, value));
     if (read.success && read.data !== undefined) fields[key] = read.data;
   }
   const answers = fields as ProfileFields;
@@ -250,18 +266,20 @@ function parsePhotos(stored: unknown): HeldPhoto[] {
   const photos: HeldPhoto[] = [];
   for (const one of list(stored).slice(0, HELD_PHOTOS_MAX)) {
     if (!one || typeof one !== "object") continue;
-    const { uri, width, height, mimeType, caption } = one as Record<string, unknown>;
+    const { uri, width, height, mimeType, source, caption } = one as Record<string, unknown>;
     if (typeof uri !== "string" || typeof mimeType !== "string") continue;
     if (typeof width !== "number" || typeof height !== "number") continue;
     if (!(width > 0 && height > 0)) continue;
     const here = photoToday(uri);
     if (here === null) continue;
     const line = PhotoCaption.safeParse(caption);
+    const from = asSource(source);
     photos.push({
       uri: here,
       width,
       height,
       mimeType,
+      ...(from === undefined ? {} : { source: from }),
       ...(line.success ? { caption: line.data } : {}),
     });
   }
@@ -313,7 +331,8 @@ function parse(raw: string): HeldAnswers | null {
   }
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const written = value as Record<string, unknown>;
-  const stored = written.version === undefined ? inTodaysWords(written) : written;
+  const worded = written.version === undefined ? inTodaysWords(written) : written;
+  const stored = written.version === SHAPE ? worded : refusalsOffTheCard(worded);
   if (typeof stored.at !== "number" || !Number.isFinite(stored.at)) return null;
   const answers: HeldAnswers = { at: stored.at };
   const name = text(stored.name, DISPLAY_NAME_MAX);
@@ -328,6 +347,16 @@ function parse(raw: string): HeldAnswers | null {
     seeks.every((one) => Gender.safeParse(one).success)
   ) {
     answers.seeks = seeks as Gender[];
+  }
+  // Given to the wording this app shows, or asked again with the terms.
+  const { version, locale } = keysOf(stored.specialCategory);
+  const consent = ConsentRequest.shape.locale.safeParse(locale);
+  if (
+    consent.success &&
+    typeof version === "string" &&
+    version === CONSENT_VERSIONS.special_category
+  ) {
+    answers.specialCategory = { version, locale: consent.data };
   }
   const ageWindow = AgeWindow.safeParse(stored.ageWindow);
   if (ageWindow.success) answers.ageWindow = ageWindow.data;
@@ -364,12 +393,11 @@ function parse(raw: string): HeldAnswers | null {
   return answers;
 }
 
-/** What the store gave as the answers held at `now`, with the consent given in this run; null for none, or thirty days old. */
+/** What the store gave as the answers held at `now`; null for none, or thirty days old. */
 function heldAt(raw: string | null, now: number): HeldAnswers | null {
   const answers = raw === null ? null : parse(raw);
   if (answers === null || now - answers.at > HELD_ANSWERS_FOR_MS || answers.at > now) return null;
-  const given = consentAtHand();
-  return given === undefined ? answers : { ...answers, specialCategory: given };
+  return answers;
 }
 
 /**
@@ -392,10 +420,9 @@ export function heldAnswersNow(now = Date.now()): HeldAnswers | null {
 }
 
 /**
- * The answers held, with the consent given in this run, or null when there
- * are none, they are thirty days old, or the store cannot be read: each of
- * those asks the questions again. Old ones are removed here, the consent and
- * the photos with them. With nothing stored the photo files are left alone:
+ * The answers held, or null when there are none, they are thirty days old, or
+ * the store cannot be read: each of those asks the questions again. Old ones
+ * are removed here, the photos with them. With nothing stored the photo files are left alone:
  * right after the exchange they are the signed-in person's, on their way up.
  * Null too when the answers were removed while the keychain was asked: what it
  * gave then is nobody's to show or to bind.
@@ -409,42 +436,24 @@ export async function readHeldAnswers(now = Date.now()): Promise<HeldAnswers | n
     return null;
   }
   if (removals !== before) return null;
-  if (raw === null) {
-    consent = null;
-    return null;
-  }
+  if (raw === null) return null;
   const answers = heldAt(raw, now);
   if (answers === null) await clear();
   return answers;
 }
 
 /**
- * The consent taken back, one an older attempt still carries too. At once and
- * in memory alone, so it waits for no keychain, and no answer's thirty days move.
- */
-export function withdrawHeldConsent(): void {
-  consent = null;
-}
-
-/**
  * The answers with `patch` put on them, kept from now; an answer set to
- * undefined is removed. The consent goes to memory alone, and
- * a new one is carried into no attempt yet; the answers given back have it only
- * while it is held, not when the app was left meanwhile. Null when the answers
- * were removed meanwhile: starting over takes an answer still waiting for the
- * keychain too.
+ * undefined is removed. Null when the answers were removed meanwhile: starting
+ * over takes an answer still waiting for the keychain too.
  */
 export async function holdAnswers(
   patch: Partial<Omit<HeldAnswers, "at" | "attempt">>,
   now = Date.now(),
 ): Promise<HeldAnswers | null> {
   const before = removals;
-  const here = departures;
   const held = (await readHeldAnswers(now)) ?? { at: now };
   if (removals !== before) return null;
-  if (patch.specialCategory) {
-    consent = departures === here ? { given: patch.specialCategory, attempt: null } : null;
-  }
   const next: HeldAnswers = { ...held, ...patch, at: now };
   for (const key of Object.keys(next) as (keyof HeldAnswers)[]) {
     if (next[key] === undefined) delete next[key];
@@ -461,7 +470,7 @@ export async function holdAnswers(
     delete next.photos;
     delete next.voice;
   }
-  return removals === before ? { ...next, specialCategory: consentAtHand() } : null;
+  return removals === before ? next : null;
 }
 
 /**
@@ -516,18 +525,15 @@ export function forgetPhotos(): void {
 }
 
 /**
- * Binds the answers to the bank attempt about to open, and the consent with
- * them unless another attempt carries it already; false when there are none,
- * or they were removed meanwhile. To null when somebody signs in to an account:
- * the answers stay on the phone, no attempt's, and the consent goes. Left bound
+ * Binds the answers to the bank attempt about to open, the consent for the
+ * sensitive ones among them; false when there are none, or they were removed
+ * meanwhile. To null when somebody signs in to an account: the answers stay on
+ * the phone, no attempt's. Left bound
  * to an older attempt they were taken for this person's own at a link back that
  * was no session, and saved on their account at the next try.
  */
 export async function bindHeldAnswers(attempt: string | null, now = Date.now()): Promise<boolean> {
   const before = removals;
-  // At once, so that it goes whatever the keychain answers.
-  const free = consent?.attempt === null || consent?.attempt === attempt;
-  if (attempt === null || !free) consent = null;
   const held = await readHeldAnswers(now);
   if (removals !== before) return false;
   if (held === null) {
@@ -535,7 +541,6 @@ export async function bindHeldAnswers(attempt: string | null, now = Date.now()):
     if (attempt === null) await clear();
     return false;
   }
-  if (consent !== null) consent = { ...consent, attempt };
   try {
     await writeAnswers({ ...held, attempt: attempt ?? undefined });
   } catch {
@@ -544,46 +549,6 @@ export async function bindHeldAnswers(attempt: string | null, now = Date.now()):
     return false;
   }
   return true;
-}
-
-/**
- * A link back from the bank with a code: called as it arrives, and what it
- * gives once the keychain has said which attempt's the code is. The consent
- * that attempt carries is the person's who came back, unless the app was left
- * again while the keychain was asked.
- */
-export function reclaimConsent(): (attempt: string) => void {
-  const here = departures;
-  return (attempt) => {
-    if (departures === here && consent?.attempt === attempt) {
-      consent = { given: consent.given, attempt };
-    }
-  };
-}
-
-/**
- * A link back from the bank that is not a session, or the end of `attempt`
- * alone: the consent it carried is the person's who came back, and may go with
- * the next try. One whose app was left while the attempt ended goes instead.
- */
-export function releaseConsent(attempt?: string): void {
-  if (consent === null || (attempt !== undefined && consent.attempt !== attempt)) return;
-  consent = attempt !== undefined && consent.left ? null : { given: consent.given, attempt: null };
-}
-
-/** The app leaves the screen: a consent carried into no attempt goes, and one an attempt carries stays for its exchange alone. */
-export function dropUnboundConsent(): void {
-  departures += 1;
-  if (consent !== null) consent = consent.attempt === null ? null : { ...consent, left: true };
-}
-
-/**
- * Whether a consent is held for the person at the phone. A screen shows a copy
- * of it, and two can be up at once, the bank's return over the first one: each
- * asks here, in memory, and so waits for no keychain (#874).
- */
-export function consentHeld(): boolean {
-  return consentAtHand() !== undefined;
 }
 
 /**
@@ -599,18 +564,16 @@ export async function takeHeldAnswers(
   now = Date.now(),
 ): Promise<HeldAnswers | null> {
   const held = await readHeldAnswers(now);
-  const given = consent?.attempt === attempt ? consent.given : undefined;
   if (held?.attempt !== attempt) {
     await dropHeldAnswers();
     return null;
   }
   removals += 1;
   await clearStore();
-  const { specialCategory: _consent, ...answers } = held;
-  return given === undefined ? answers : { ...answers, specialCategory: given };
+  return held;
 }
 
-/** Removes the answers, the photos, the recording and the consent: a refusal that lasts, starting over, or a turn to the test environment or back. */
+/** Removes the answers, the photos and the recording: a refusal that lasts, starting over, or a turn to the test environment or back. */
 export async function dropHeldAnswers(): Promise<void> {
   removals += 1;
   await clear();
@@ -623,9 +586,8 @@ async function clear(): Promise<void> {
   await clearStore();
 }
 
-/** What the keychain holds and the consent, the files left alone: those of an attempt that became an account wait for their upload. */
+/** What the keychain holds, the files left alone: those of an attempt that became an account wait for their upload. */
 async function clearStore(): Promise<void> {
-  consent = null;
   try {
     await writeRaw(null);
   } catch {

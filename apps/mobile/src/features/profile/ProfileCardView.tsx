@@ -1,19 +1,20 @@
 import { formatHeight, type PlainMessageKey, voiceQuestion } from "@kuutti/i18n";
 import {
+  addsToGender,
   type DistanceBand,
   HOBBY_GROUPS,
   type HobbyGroup,
   type LikeAnchor,
+  NOT_TOLD,
   PROFILE_FIELDS,
   type ProfileCard,
   type ProfileFieldKey,
   type SharedField,
-  tells,
   UNIVERSITY_ABROAD,
 } from "@kuutti/schema";
 import { Image } from "expo-image";
 import Check from "lucide-react-native/icons/check";
-import { Fragment, type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, type Ref, useState } from "react";
 import { type AccessibilityActionEvent, Pressable, View, type ViewStyle } from "react-native";
 import { useInSight } from "@/components/InSight";
 import { CardTitle } from "@/components/ui/card";
@@ -30,7 +31,15 @@ import { SafetyActions } from "@/features/safety";
 import { useT } from "@/lib/locale";
 import { usePhotoDescriptionText } from "@/lib/photo-descriptions";
 import { cn } from "@/lib/utils";
-import { DECORATIVE, hitSlopFor, MINIMUM_TARGET, TOUCH_TARGET, UNSPOKEN } from "@/theme/a11y";
+import {
+  DECORATIVE,
+  focusOnMount,
+  hitSlopFor,
+  MINIMUM_TARGET,
+  TOUCH_TARGET,
+  UNSPOKEN,
+} from "@/theme/a11y";
+import { useHapticTap } from "@/theme/haptics";
 import { FIELD_ICONS, HOBBY_GROUP_ICONS } from "./fieldIcons";
 import { OptionGlyph, optionGlyph } from "./glyphs";
 import { fieldLabelKey, genderKey, optionKey, optionWords, placeName, promptKey } from "./keys";
@@ -152,8 +161,10 @@ type Unheard = Omit<Chip, "heard">;
  * facts as chips; then each further photo with the next of the person's own
  * words after it, the first prompt, the voice answer (ADR-086 §2), the bio, the
  * other prompts (the field sheet's Hinge takeaway, ADR-009 §7); whatever is left of either after the
- * other ran out; and last the rest of the answers under four headings. Nothing is folded away and nothing is tapped through: the
- * card is read by scrolling, and a new card starts at its top.
+ * other ran out; and last the rest of the answers under four headings. Nothing
+ * is tapped through: the card is read by scrolling, and a new card starts at
+ * its top. Only the hobbies past five wait behind "+n more" (the maintainer,
+ * 01/01/2027), with those both people have always first.
  *
  * A chip is an answer in the person's own words with the field's icon before
  * it, or the option's own glyph (#213), Hinge's way ("<cigarette> Never"),
@@ -227,9 +238,9 @@ export function ProfileCardView({
   /** The header's one line (#644): each word its own text, heard on its own. */
   const line = [
     card.gender ? t(genderKey(card.gender)) : null,
-    // "Something else" names no word: the gender before it has said all there is (#958).
+    // An API from before 01/01/2027 still sends "Just non-binary", which the gender before it has said.
     ...(card.fields.identityLabel ?? [])
-      .filter((option) => option !== "other")
+      .filter(addsToGender)
       .map((option) => t(optionKey("identityLabel", option))),
     card.place ? placeName(card.place, locale) : null,
     distance ? t(optionKey("distance", distance)) : null,
@@ -244,13 +255,20 @@ export function ProfileCardView({
     if (key === "hobbies" && option === "other") return card.fields.hobbyOther ?? null;
     // "None of these" answers a list, which a chip does not show.
     if (key === "nicotine" && option === "none") return t("profile.cardOption.nicotine.none");
+    // A refusal names its question, which the other answers say by themselves.
+    if (option === NOT_TOLD) {
+      return t("profile.card.fact", {
+        question: t(fieldLabelKey(key)),
+        answer: optionWords(t, key, option),
+      });
+    }
     return optionWords(t, key, option);
   };
-  /** A field's answers as chips, one an option; none for what the card never shows (a setting, a refusal to say). */
+  /** A field's answers as chips, one an option; none for what the card never shows (a setting). */
   const chipsOf = (key: ProfileFieldKey): Unheard[] => {
     const value = fields[key];
     const spec = PROFILE_FIELDS[key];
-    if (!tells(value) || spec.kind === "flag") return [];
+    if (value === undefined || spec.kind === "flag") return [];
     const answers: { option: string | null; text: string }[] =
       spec.kind === "text"
         ? [{ option: null, text: String(value) }]
@@ -269,7 +287,7 @@ export function ProfileCardView({
       key === "hobbies" || key === "languages" || key === "university" || key === "guild"
         ? card.shared[key]
         : [];
-    return once.map((answer) => {
+    const chips = once.map((answer) => {
       const both = answer.option !== null && shared.includes(answer.option);
       return {
         ...answer,
@@ -278,10 +296,14 @@ export function ProfileCardView({
         shared: both,
         part:
           both && answer.option !== null && isShared(key)
-            ? { kind: "shared", field: key, option: answer.option }
+            ? ({ kind: "shared", field: key, option: answer.option } as const)
             : null,
       };
     });
+    // What both do comes first, then the rest, each in the order its owner gave.
+    return key === "hobbies"
+      ? [...chips.filter((chip) => chip.shared), ...chips.filter((chip) => !chip.shared)]
+      : chips;
   };
   /**
    * How each chip is heard: a field's first chip of its own names its question,
@@ -295,9 +317,11 @@ export function ProfileCardView({
       asked.add(chip.field);
       return {
         ...chip,
-        heard: first
-          ? t("profile.card.fact", { question: t(fieldLabelKey(chip.field)), answer })
-          : answer,
+        // A refusal has named its question already.
+        heard:
+          first && chip.option !== NOT_TOLD
+            ? t("profile.card.fact", { question: t(fieldLabelKey(chip.field)), answer })
+            : answer,
       };
     });
   };
@@ -392,7 +416,12 @@ export function ProfileCardView({
       <Text variant="small" role="heading">
         {t(section.title)}
       </Text>
-      <Chips chips={section.chips} press={press} />
+      {section.id === "hobbies" ? (
+        // The next person's card starts with theirs closed.
+        <Hobbies key={card.accountId} chips={section.chips} press={press} />
+      ) : (
+        <Chips chips={section.chips} press={press} />
+      )}
     </View>
   ));
 
@@ -682,13 +711,62 @@ function HeaderLine({ words }: { words: readonly string[] }) {
   );
 }
 
-/** Chips that wrap onto as many lines as they need, never a sideways scroll (#644). */
-function Chips({
+/** How many hobbies a card shows before "+n more" (the maintainer, 01/01/2027). */
+const HOBBIES_IN_SIGHT = 5;
+
+/**
+ * The hobbies, of which a person may have ten: five, and the rest at a
+ * tap. The number counts all that wait and never the shared ones, which would
+ * read as a score (ADR-009 §7). The tap takes a screen reader on to the first
+ * it brought, as "Show more" does in a list of options.
+ */
+function Hobbies({
   chips,
   press,
 }: {
   chips: readonly Chip[];
   press: (part: LikeAnchor | null) => PartPress | undefined;
+}) {
+  const { t } = useT();
+  const tap = useHapticTap();
+  const [all, setAll] = useState(false);
+  const hobbies = chips.length - HOBBIES_IN_SIGHT;
+  if (all || hobbies <= 0) {
+    return <Chips chips={chips} press={press} focusAt={all ? HOBBIES_IN_SIGHT : undefined} />;
+  }
+  return (
+    <Chips chips={chips.slice(0, HOBBIES_IN_SIGHT)} press={press}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("profile.card.moreHobbies.label", { hobbies })}
+        onPress={() => {
+          tap();
+          setAll(true);
+        }}
+        testID="card-more-hobbies"
+        style={{ minHeight: CHIP_HEIGHT, minWidth: TOUCH_TARGET }}
+        hitSlop={hitSlopFor(TOUCH_TARGET, CHIP_HEIGHT)}
+        className="justify-center px-[12px]"
+      >
+        <Text className="underline">{t("profile.card.moreHobbies", { hobbies })}</Text>
+      </Pressable>
+    </Chips>
+  );
+}
+
+/** Chips that wrap onto as many lines as they need, never a sideways scroll (#644). */
+function Chips({
+  chips,
+  press,
+  focusAt,
+  children,
+}: {
+  chips: readonly Chip[];
+  press: (part: LikeAnchor | null) => PartPress | undefined;
+  /** The chip a screen reader goes on to as it comes. */
+  focusAt?: number;
+  /** What stands after them. */
+  children?: ReactNode;
 }) {
   return (
     <View className="flex-row flex-wrap gap-2">
@@ -698,8 +776,10 @@ function Chips({
           chip={chip}
           tone={POSTER_TONES[at % 3] ?? "bg-chip-1"}
           press={press(chip.part)}
+          ref={at === focusAt ? focusOnMount : undefined}
         />
       ))}
+      {children}
     </View>
   );
 }
@@ -713,7 +793,17 @@ const CHIP_HEIGHT = 32;
  * outlined and in bold, so the meaning never rests on the colour (CLAUDE.md
  * Accessibility), and the chip is heard as one element.
  */
-function FactChip({ chip, tone, press }: { chip: Chip; tone: string; press?: PartPress }) {
+function FactChip({
+  chip,
+  tone,
+  press,
+  ref,
+}: {
+  chip: Chip;
+  tone: string;
+  press?: PartPress;
+  ref?: Ref<View>;
+}) {
   const { t } = useT();
   const group =
     chip.field === "hobbies" && chip.option ? HOBBY_GROUP_OF.get(chip.option) : undefined;
@@ -762,6 +852,7 @@ function FactChip({ chip, tone, press }: { chip: Chip; tone: string; press?: Par
   if (press) {
     return (
       <Pressable
+        ref={ref}
         accessibilityRole="button"
         accessibilityLabel={chip.heard}
         accessibilityHint={t("profile.card.part.hint")}
@@ -778,6 +869,7 @@ function FactChip({ chip, tone, press }: { chip: Chip; tone: string; press?: Par
   }
   return (
     <View
+      ref={ref}
       accessible
       accessibilityLabel={chip.heard}
       testID={`chip-${chip.id}`}

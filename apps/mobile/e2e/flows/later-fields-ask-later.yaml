@@ -24,11 +24,13 @@ name: Fill in the rest walks the unanswered fields in order, and Ask me later wr
 - extendedWaitUntil:
     visible: "When you have a moment|Kun sinulla on hetki|När du har en stund"
     timeout: 15000
+# How many are answered is drawn as dots and said in words (the maintainer,
+# 01/01/2027).
 - assertVisible: "9 of 16 answered|9 / 16 vastattu|9 av 16 besvarade"
 # Her smoking is answered and other nicotine is not: the screen asks only the
 # half still open (#616), with the line that says how to answer it (#958).
 - assertVisible: "Other nicotine|Muu nikotiini|Annat nikotin"
-- assertVisible: "Pick everything you use\\.|Valitse kaikki, mitä käytät\\.|Välj allt du använder\\."
+- assertVisible: "Pick what you use\\.|Valitse, mitä käytät\\.|Välj vad du använder\\."
 - scrollUntilVisible:
     element: "Ask me later|Kysy myöhemmin|Fråga mig senare"
     direction: DOWN

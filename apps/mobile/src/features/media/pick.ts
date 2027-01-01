@@ -8,9 +8,16 @@ import { checkPhoto } from "./localCheck";
 export const UPLOAD_LONG_EDGE = 1600;
 const JPEG_QUALITY = 0.9;
 
-export type PickedPhoto = { uri: string; width: number; height: number; mimeType: string };
+/** `source` is the fingerprint of the file the picker handed over, which a resize and a crop keep. */
+export type PickedPhoto = {
+  uri: string;
+  width: number;
+  height: number;
+  mimeType: string;
+  source?: string;
+};
 
-export type PickedAsset = { uri: string; width: number; height: number };
+export type PickedAsset = { uri: string; width: number; height: number; source?: string };
 
 export type PickOutcome =
   { kind: "picked"; assets: PickedAsset[] } | { kind: "cancelled" } | { kind: "denied" };
@@ -30,6 +37,42 @@ export function dropPhotoCopy(uri: string): void {
     // Gone already, or left in the cache, which no backup takes and the phone
     // clears itself: never a reason to fail the upload.
   }
+}
+
+/**
+ * The picked file's fingerprint: the picker copies a library picture as it is,
+ * so the same one has the same each time. Nothing where the phone cannot say,
+ * as on the web target: the picture is then added as any other.
+ */
+function sourceOf(uri: string): { source?: string } {
+  if (Platform.OS === "web") return {};
+  try {
+    const source = new File(uri).md5;
+    return source ? { source } : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * The picked pictures that are not among those `there` already, and how many
+ * were: a picture is added once (the maintainer, 01/01/2027). The copies of the
+ * others are deleted.
+ */
+export function withoutThoseThere(
+  picked: readonly PickedAsset[],
+  there: Iterable<string | undefined>,
+): { fresh: PickedAsset[]; already: number } {
+  const seen = new Set(there);
+  const fresh = picked.filter(({ uri, source }) => {
+    if (source === undefined || !seen.has(source)) {
+      seen.add(source);
+      return true;
+    }
+    dropPhotoCopy(uri);
+    return false;
+  });
+  return { fresh, already: picked.length - fresh.length };
 }
 
 /** The folder of the app's cache the picker copies into, on both platforms. */
@@ -91,7 +134,9 @@ export async function pickPhotos(limit = 1): Promise<PickOutcome> {
   if (result.canceled) return { kind: "cancelled" };
   const all = result.assets ?? [];
   // A picker that ignores the limit is held to it here.
-  const assets = all.slice(0, most).map(({ uri, width, height }) => ({ uri, width, height }));
+  const assets = all
+    .slice(0, most)
+    .map(({ uri, width, height }) => ({ uri, width, height, ...sourceOf(uri) }));
   for (const { uri } of all.slice(most)) dropPhotoCopy(uri);
   if (assets.length === 0) return { kind: "cancelled" };
   return { kind: "picked", assets };
@@ -138,7 +183,8 @@ export async function prepareChecked(
 ): Promise<Extract<PreparedPick, { kind: "picked" | "refused_local" }>> {
   try {
     if ((await checkPhoto(asset.uri)) === "refuse") return { kind: "refused_local" };
-    return { kind: "picked", photo: await prepareForUpload(asset) };
+    const photo = await prepareForUpload(asset);
+    return { kind: "picked", photo: asset.source ? { ...photo, source: asset.source } : photo };
   } finally {
     dropPhotoCopy(asset.uri);
   }

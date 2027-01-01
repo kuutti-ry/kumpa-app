@@ -21,11 +21,10 @@ Locally. Sofia Heino is a newcomer: Kumpa has never seen her. On staging the sce
 Everything matching waits for is answered now; the rest nobody has to answer (ADR-010 §28).
 
 1. "Identity verified": the bank ID was checked, she is an adult, her answers are saved, and her age is always on her card. "Continue".
-2. "Did a friend invite you?": a field for a friend's code, and "Skip". Skip it.
-3. "What age range?", "Extra questions 1 of 12": the app knows her age now and suggests five years either way. Change one end and "Continue", or "Skip": then the whole range stays, 18 to 99, which every account starts with.
-4. Eleven more, each with "Skip" at the top: relationship structure, a question answered aloud, hobbies, religion, work, drinking and drugs, parties, exercise, star sign, pets, and "Anything we missed?". The most useful come first, so whoever stops has given those. Answer one, "Hobbies" for instance, and skip the rest. Close the app on one of them if there is time: it opens on the same screen.
-5. "Saving your photos", only if they are still on their way: each goes through the pipeline, resized, EXIF stripped, three variants, a blurhash, the check. Locally the check queues everything, so her photos wait for a moderator.
-6. "Profile ready!", then home. Having a home is what puts her in the pond, of which there is one, the whole country; there is no pond step.
+2. "What age range?", "Extra questions 1 of 12": the app knows her age now and suggests five years either way. Change one end and "Continue". Until then the account has the whole range, 18 to 99, which every one starts with.
+3. Eleven more, each with one button, a white "Skip" that turns into "Continue" once something is answered: relationship structure, hobbies, religion, work, drinking and drugs, parties, exercise, star sign, pets, a question answered aloud, and "Anything we missed?". The most useful come first, so whoever stops has given those. Answer one, "Hobbies" for instance, and skip the rest. Close the app on one of them if there is time: it opens on the same screen.
+4. "Saving your photos", only if they are still on their way: each goes through the pipeline, resized, EXIF stripped, three variants, a blurhash, the check. Locally the check queues everything, so her photos wait for a moderator.
+5. "Profile ready!", then home. Having a home is what puts her in the pond, of which there is one, the whole country; there is no pond step.
 
 The account is active once the matching answers and the two consents are there (ADR-010 §6), which for her is right after the bank; what she skipped waits in her profile.
 

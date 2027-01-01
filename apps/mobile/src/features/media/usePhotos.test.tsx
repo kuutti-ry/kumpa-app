@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react-native";
 import * as ImagePicker from "expo-image-picker";
 import { saveSession } from "@/lib/session";
 import { CROP_CANCELLED, installCropper, openCropper, removeCropper } from "@/test/cropper";
+import { installFingerprints, removeFingerprints } from "@/test/fingerprints";
 import { FakeXhr, partsOf } from "@/test/xhr";
 import { setLocalCheck } from "./localCheck";
 import { usePhotos } from "./usePhotos";
@@ -549,6 +550,146 @@ describe("usePhotos: adding several at once (#681)", () => {
       expect(bearers().slice(1)).toEqual(Array(2).fill(`Bearer ${token("renewed")}`));
       expect(result.current.notice).toBeNull();
     });
+  });
+});
+
+// By the library's picture, whatever was cut from it, and by the API's own word
+// (the maintainer, 01/01/2027).
+describe("usePhotos: a picture that is among the photos already", () => {
+  const copy = (name: string) => `file:///cache/ImagePicker/${name}.jpg`;
+  const picks = (...names: string[]) =>
+    launch.mockImplementationOnce(async () => {
+      for (const name of names) files.set(copy(name), name);
+      return {
+        canceled: false,
+        assets: names.map((name) => ({ uri: copy(name), width: 1200, height: 900 })),
+      };
+    });
+  const taken = (n: number, state = "approved") => ({
+    status: 201,
+    body: JSON.stringify({ ...photo(n), state }),
+  });
+  const sent = () => FakeXhr.sent.map((request) => partsOf(request)[0]?.uri);
+  /** The list with photo 1 on it, and then with what the lake's picture became, photo 2. */
+  const withTheLake = async (state = "approved") => {
+    const both = {
+      ...list(1, 2),
+      photos: [photo(1), { ...photo(2), state, hidden: false }],
+    };
+    const seen = serve(
+      listing(
+        () => json(list(1)),
+        () => json(both),
+      ),
+    );
+    const { result } = await ready();
+    picks("lake");
+    FakeXhr.answers = [taken(2, state)];
+    await act(async () => result.current.add());
+    expect(result.current.list?.photos).toHaveLength(2);
+    FakeXhr.sent = [];
+    return { result, reads: () => seen.filter(isList).length };
+  };
+  beforeEach(() => {
+    files.clear();
+    installFingerprints();
+  });
+  afterEach(() => {
+    removeFingerprints();
+    removeCropper();
+    // However it ended, the app keeps no copy of the picture.
+    expect([...files.keys()].filter((uri) => uri.includes("ImagePicker"))).toEqual([]);
+  });
+
+  it("is not sent again, and that is said", async () => {
+    const { result, reads } = await withTheLake();
+    const before = reads();
+    picks("lake");
+    await act(async () => result.current.add());
+    expect(sent()).toEqual([]);
+    expect(result.current.notice).toEqual({ kind: "already", already: 1 });
+    expect(result.current.busy).toEqual({ kind: "idle" });
+    expect(result.current.list?.photos).toHaveLength(2);
+    expect(reads()).toBe(before);
+  });
+
+  it("is known by what was cut from it too, and the cropper does not open over it again (#959)", async () => {
+    const CUT = "file:///cache/react-native-image-crop-picker/cut.jpg";
+    installCropper();
+    files.set(CUT, "what was cut");
+    openCropper.mockResolvedValue({ path: CUT });
+    const { result } = await withTheLake();
+    expect(openCropper).toHaveBeenCalledTimes(1);
+    picks("lake");
+    await act(async () => result.current.add());
+    expect(openCropper).toHaveBeenCalledTimes(1);
+    expect(sent()).toEqual([]);
+    expect(result.current.notice).toEqual({ kind: "already", already: 1 });
+  });
+
+  it("is left out of a pick, whose others go, with no cropper for the one that is left: it was not picked alone (#959)", async () => {
+    installCropper();
+    openCropper.mockRejectedValue(new Error("no cropper over this one"));
+    const { result } = await withTheLake();
+    openCropper.mockClear();
+    picks("sauna", "lake");
+    FakeXhr.answers = [taken(3)];
+    await act(async () => result.current.add());
+    expect(openCropper).not.toHaveBeenCalled();
+    expect(sent()).toEqual([`${copy("sauna")}#resized`]);
+    expect(result.current.notice).toEqual({ kind: "already", already: 1 });
+  });
+
+  it("gives way to what the phone's check refused: one thing is said at a time", async () => {
+    const { result } = await withTheLake();
+    setLocalCheck(async (uri) => (uri.includes("nude") ? "refuse" : "allow"));
+    picks("lake", "nude");
+    await act(async () => result.current.add());
+    expect(sent()).toEqual([]);
+    expect(result.current.notice).toEqual({ kind: "refused_local" });
+  });
+
+  it("can be added again once the check has rejected it", async () => {
+    const { result } = await withTheLake("rejected");
+    picks("lake");
+    FakeXhr.answers = [taken(3)];
+    await act(async () => result.current.add());
+    expect(sent()).toEqual([`${copy("lake")}#resized`]);
+    expect(result.current.notice).toBeNull();
+  });
+
+  it("can be added again once its photo is removed", async () => {
+    const { result } = await withTheLake();
+    serve(
+      (request) => (request.method === "DELETE" ? new Response(null, { status: 204 }) : null),
+      listing(() => json(list(1))),
+    );
+    await act(async () => result.current.remove(photo(2).id));
+    picks("lake");
+    FakeXhr.answers = [taken(3)];
+    await act(async () => result.current.add());
+    expect(sent()).toEqual([`${copy("lake")}#resized`]);
+    expect(result.current.notice).toBeNull();
+  });
+
+  it("is the photo that is there where the API says so: on the list once, and said", async () => {
+    // The list cannot be read again after the uploads, so what shows is what they made of it.
+    serve(
+      listing(
+        () => json(list(1, 2)),
+        () => refusal("internal_error", 500),
+      ),
+    );
+    const { result } = await ready();
+    // This phone does not know the picture; the API has it, from an upload whose answer was lost.
+    picks("lake", "sauna");
+    FakeXhr.answers = [taken(2), taken(3)];
+    await act(async () => result.current.add());
+    expect(sent()).toHaveLength(2);
+    expect(result.current.list?.photos.map(({ id }) => id)).toEqual(
+      [1, 2, 3].map((n) => photo(n).id),
+    );
+    expect(result.current.notice).toEqual({ kind: "already", already: 1 });
   });
 });
 

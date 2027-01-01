@@ -71,12 +71,12 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
 - waitForAnimationToEnd
 - assertNotVisible: "Save|Tallenna|Spara"
 - scrollUntilVisible:
-    element: "Weekly|Viikoittain|Varje vecka"
+    element: "Once a week|Kerran viikossa|En gång i veckan"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- tapOn: "Weekly|Viikoittain|Varje vecka"
-- assertVisible: "✓ Weekly|✓ Viikoittain|✓ Varje vecka"
+- tapOn: "Once a week|Kerran viikossa|En gång i veckan"
+- assertVisible: "✓ Once a week|✓ Kerran viikossa|✓ En gång i veckan"
 
 # Back to the list, whose rows are onboarding's pages (#958): Politics stands over
 # Exercise. The answer is saved on the way. The arrow is pinned above
@@ -96,15 +96,15 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     centerElement: true
     timeout: 60000
 - scrollUntilVisible:
-    element: "(Exercise|Liikunta|Motion): (Weekly|Viikoittain|Varje vecka)"
+    element: "(Exercise|Liikunta|Motion): (Once a week|Kerran viikossa|En gång i veckan)"
     direction: DOWN
     centerElement: true
     timeout: 60000
 
 # Hidden: under each answer a card can show stands a box, Show on my card,
-# ticked (#863); unticked, the section keeps the answer and says what that
-# did, saved by going back like any answer, and the card has no Exercise any
-# more. Nothing is matched by it, so the line stops at the card (#958).
+# ticked (#863); unticked, the section keeps the answer, saved by going back like
+# any other, and the card has no Exercise any more. The box alone says it: no
+# line comes under it (the maintainer, 01/01/2027).
 - openLink: fi.kumpa://profile
 - extendedWaitUntil:
     visible: "(Name|Nimi|Namn)(, .*)?"
@@ -121,7 +121,7 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     timeout: 15000
 - waitForAnimationToEnd
 - scrollUntilVisible:
-    element: "✓ Weekly|✓ Viikoittain|✓ Varje vecka"
+    element: "✓ Once a week|✓ Kerran viikossa|✓ En gång i veckan"
     direction: DOWN
     centerElement: true
     timeout: 60000
@@ -131,8 +131,7 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     centerElement: true
     timeout: 60000
 - tapOn: "Show on my card: Exercise|Näytä kortillani: Liikunta|Visa på mitt kort: Motion"
-- assertVisible: "Hidden from your card\\.|Piilotettu kortiltasi\\.|Visas inte på ditt kort\\."
-- assertVisible: "✓ Weekly|✓ Viikoittain|✓ Varje vecka"
+- assertVisible: "✓ Once a week|✓ Kerran viikossa|✓ En gång i veckan"
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:
     visible: "(Politics|Politiikka|Politik)(, .*)?"
@@ -148,9 +147,9 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     centerElement: true
     timeout: 60000
 - assertNotVisible: "Lifestyle|Elämäntavat|Livsstil"
-- assertNotVisible: "(.*: )?(Weekly|Viikoittain|Varje vecka)"
+- assertNotVisible: "(.*: )?(Once a week|Kerran viikossa|En gång i veckan)"
 
-# Ticked again in the same place, where the line still says it is hidden, and back on the card.
+# Ticked again in the same place, and back on the card.
 - openLink: fi.kumpa://profile
 - extendedWaitUntil:
     visible: "(Name|Nimi|Namn)(, .*)?"
@@ -167,7 +166,7 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     timeout: 15000
 - waitForAnimationToEnd
 - scrollUntilVisible:
-    element: "✓ Weekly|✓ Viikoittain|✓ Varje vecka"
+    element: "✓ Once a week|✓ Kerran viikossa|✓ En gång i veckan"
     direction: DOWN
     centerElement: true
     timeout: 60000
@@ -176,9 +175,7 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     direction: DOWN
     centerElement: true
     timeout: 60000
-- assertVisible: "Hidden from your card\\.|Piilotettu kortiltasi\\.|Visas inte på ditt kort\\."
 - tapOn: "Show on my card: Exercise|Näytä kortillani: Liikunta|Visa på mitt kort: Motion"
-- assertNotVisible: "Hidden from your card\\.|Piilotettu kortiltasi\\.|Visas inte på ditt kort\\."
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:
     visible: "(Politics|Politiikka|Politik)(, .*)?"
@@ -188,7 +185,7 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     visible: "Your card|Korttisi|Ditt kort"
     timeout: 15000
 - scrollUntilVisible:
-    element: "(Exercise|Liikunta|Motion): (Weekly|Viikoittain|Varje vecka)"
+    element: "(Exercise|Liikunta|Motion): (Once a week|Kerran viikossa|En gång i veckan)"
     direction: DOWN
     centerElement: true
     timeout: 60000
@@ -211,12 +208,12 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     timeout: 15000
 - waitForAnimationToEnd
 - scrollUntilVisible:
-    element: "✓ Weekly|✓ Viikoittain|✓ Varje vecka"
+    element: "✓ Once a week|✓ Kerran viikossa|✓ En gång i veckan"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- tapOn: "✓ Weekly|✓ Viikoittain|✓ Varje vecka"
-- assertNotVisible: "✓ Weekly|✓ Viikoittain|✓ Varje vecka"
+- tapOn: "✓ Once a week|✓ Kerran viikossa|✓ En gång i veckan"
+- assertNotVisible: "✓ Once a week|✓ Kerran viikossa|✓ En gång i veckan"
 - tapOn: "Back to your profile|Takaisin profiiliisi|Tillbaka till din profil"
 - extendedWaitUntil:
     visible: "(Politics|Politiikka|Politik)(, .*)?"
@@ -228,8 +225,8 @@ name: A section saves on going back, the card shows what it saved, and a hidden 
     visible: "Pick how often you exercise\\.|Valitse, kuinka usein liikut\\.|Välj hur ofta du motionerar\\."
     timeout: 15000
 - scrollUntilVisible:
-    element: "Weekly|Viikoittain|Varje vecka"
+    element: "Once a week|Kerran viikossa|En gång i veckan"
     direction: DOWN
     centerElement: true
     timeout: 60000
-- assertNotVisible: "✓ Weekly|✓ Viikoittain|✓ Varje vecka"
+- assertNotVisible: "✓ Once a week|✓ Kerran viikossa|✓ En gång i veckan"

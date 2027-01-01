@@ -120,7 +120,9 @@ export async function countPhotos(db: Queryable, accountId: string): Promise<num
  * clause. The live-account check holds a share lock until the insert commits:
  * erasure (TD-7, #51) either deletes this photo afterwards or commits first
  * and makes the check refuse the tombstone. A foreign key alone only checks
- * that the retained account row exists. Null means the statement refused.
+ * that the retained account row exists. A picture the account has already is
+ * not added again (the maintainer, 01/01/2027); one the check or a moderator took out can be.
+ * Null means the statement refused.
  * The per-account advisory lock comes before the statement's snapshot, so
  * concurrent uploads count the previous insert after it commits.
  */
@@ -143,11 +145,28 @@ export async function insertPhoto(
      WHERE account_id = $1 AND purpose = 'profile'
      HAVING count(*) < $6
         AND EXISTS (SELECT 1 FROM account WHERE id = $1 AND state <> 'deleted' FOR SHARE)
+        AND NOT EXISTS (SELECT 1 FROM photo WHERE account_id = $1 AND purpose = 'profile'
+                        AND key = $2 AND state <> 'rejected')
      RETURNING ${COLUMNS}`,
       [input.accountId, input.key, input.blurhash, input.width, input.height, input.maxPhotos],
     );
     return rows[0] ? photoFrom(rows[0]) : null;
   });
+}
+
+/** The account's own photo of this content, unless it was taken out: what an upload of it again is answered with. */
+export async function photoOfKey(
+  db: Queryable,
+  accountId: string,
+  key: string,
+): Promise<PhotoRow | null> {
+  const { rows } = await db.query<Row>(
+    `SELECT ${COLUMNS} FROM photo
+     WHERE account_id = $1 AND purpose = 'profile' AND key = $2 AND state <> 'rejected'
+     ORDER BY position LIMIT 1`,
+    [accountId, key],
+  );
+  return rows[0] ? photoFrom(rows[0]) : null;
 }
 
 /** Whether the account still has a live row: an upload's insert refuses a tombstone as it refuses the cap. */

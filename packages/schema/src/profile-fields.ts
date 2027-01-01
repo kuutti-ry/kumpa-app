@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { GUILD_OPTIONS } from "./guilds.ts";
+import { capitalized, onOneLine } from "./plain-text.ts";
 import { EDUCATION_LEVELS, SCHOOLS } from "./schools.ts";
 
 /**
@@ -55,28 +56,35 @@ const single = <T extends Options>(options: T, r: Roles) => ({
  * options that are an answer only by themselves ("none of them" next to a
  * party says both; the app clears the others and the contract refuses the
  * mix, #239). `relations` are what a deal-breaker on the list may accept where
- * that is not one of its options, as a number's are (#958).
+ * that is not one of its options, as a number's are (#958). `max` is how many
+ * of them one may choose, where that is fewer than all.
  */
-type MultiExtra<T extends Options> = { alone?: readonly T[number][]; relations?: Options };
+type MultiExtra<T extends Options> = {
+  alone?: readonly T[number][];
+  relations?: Options;
+  max?: number;
+};
 
 /**
  * Several answers of a closed list, as many as the person likes (the
  * maintainer, #239: "we allow always more data"; what a card shows of them
- * and what matching reads are decisions of their own). The cap is the list
- * itself, so the contract still names one.
+ * and what matching reads are decisions of their own), but for the interests.
+ * With no `max` the cap is the list itself, so the contract always names one.
  */
 const multi = <T extends Options>(options: T, r: Roles, extra: MultiExtra<T> = {}) => {
   const alone: readonly string[] = extra.alone ?? [];
+  const max = extra.max ?? options.length;
   return {
     kind: "multi" as const,
     options,
     alone,
+    max,
     relations: extra.relations ?? null,
     ...roles(r),
     schema: z
       .array(z.enum(options))
       .min(1)
-      .max(options.length)
+      .max(max)
       .refine((chosen) => new Set(chosen).size === chosen.length, {
         message: "an option was chosen twice",
       })
@@ -86,11 +94,11 @@ const multi = <T extends Options>(options: T, r: Roles, extra: MultiExtra<T> = {
   };
 };
 
-const text = (maxLength: number, r: Roles) => ({
+const text = (maxLength: number, r: Roles, written = (words: string) => words) => ({
   kind: "text" as const,
   maxLength,
   ...roles(r),
-  schema: z.string().trim().min(1).max(maxLength),
+  schema: z.string().overwrite(onOneLine).trim().min(1).max(maxLength).overwrite(written),
 });
 
 /**
@@ -121,8 +129,9 @@ const flag = (r: Roles) => ({ kind: "flag" as const, ...roles(r), schema: z.bool
  * Romani, by their ISO 639-3 codes, since none has one of two letters (the
  * maintainer, 07/11/2026, #616; a sign language is no word on hearing, since
  * hearing people sign too, and the field can be hidden from the card). The
- * picker shows them a batch at a time in this order, so "other" comes last,
- * once every language has been shown (#616; the maintainer, 28/12/2026).
+ * picker shows them a batch at a time in this order (28/12/2026). There is no
+ * "Another language": it told a reader nothing, and a language somebody misses
+ * is added by name (the maintainer, 01/01/2027).
  */
 const LANGUAGES = [
   "fi",
@@ -165,11 +174,14 @@ const LANGUAGES = [
   "sms",
   "krl",
   "rmf",
-  "other",
 ] as const;
 
+/** How many interests one may choose (the maintainer, 01/01/2027; five until 13/10/2026, then all of them). */
+export const HOBBIES_MAX = 10;
+
 /**
- * The hobbies: a fixed list so that shared ones can be highlighted on a card
+ * The hobbies, which the app calls interests (the maintainer, 01/01/2027): a
+ * fixed list so that shared ones can be highlighted on a card
  * (#150), never a score. HOBBY_GROUPS sorts them for the icon each has on a
  * card, HOBBY_PARTS for the headings a person picks them under; "other" stands
  * outside both.
@@ -332,7 +344,9 @@ export const PARTY_OPTIONS = POLITICS_OPTIONS.filter((option) => option !== "non
 /**
  * The answer that tells nothing (#958; the maintainer, 31/12/2026). It is
  * stored as given, so that a refusal is never mistaken for a question nobody
- * saw or for another answer. Wherever an answer is read it counts as none.
+ * saw or for another answer. Every filter reads it as none; a card says it as
+ * it says any other answer, unless its owner keeps it off (the maintainer,
+ * 01/01/2027).
  */
 export const NOT_TOLD = "prefer_not_to_say";
 
@@ -349,10 +363,10 @@ export const PROFILE_FIELDS = {
    * One's gender in more detail, as many words as fit, or none of them (#958,
    * the maintainer, 31/12/2026; one word until then). Asked after a non-binary
    * gender only (#146) and cleared by a change away from it (#552). "Something
-   * else" names no word, so a card says the gender alone for it. Shown, and
-   * never a filter, an order or a deal-breaker: one would let somebody call
-   * themselves non-binary to pick out trans people, or to leave them out (the
-   * maintainer, 01/01/2027).
+   * else" and "Just non-binary" add no word (`addsToGender`), so a card says the
+   * gender alone for them. Shown, and never a filter, an order or a
+   * deal-breaker: one would let somebody call themselves non-binary to pick out
+   * trans people, or to leave them out (the maintainer, 01/01/2027).
    */
   identityLabel: multi(
     [
@@ -379,8 +393,8 @@ export const PROFILE_FIELDS = {
     role: "info",
     preferenceAbout: "deal_breaker",
   }),
-  /** The same three answers; the texts adapt to hasKids on the screen (want more, no more; #148). `not_sure` is "Haven't decided yet" (#958). */
-  wantsKids: single(["want", "dont_want", "not_sure"], {
+  /** The same three answers; the texts adapt to hasKids on the screen (want more, no more; #148). `not_sure` is "Haven't decided yet" (#958). From no to yes, as every scale here (the maintainer, 01/01/2027). */
+  wantsKids: single(["dont_want", "not_sure", "want"], {
     role: "info",
     preferenceAbout: "deal_breaker",
   }),
@@ -415,22 +429,32 @@ export const PROFILE_FIELDS = {
    * once its owner has chosen so (`STARTS_OFF_CARD`, #958); it was on none.
    */
   education: single(EDUCATION_LEVELS, { role: "info", preferenceAbout: "soft" }),
-  drinking: single(["never", "rarely", "socially", "often"], {
-    role: "soft",
-    preferenceAbout: "soft",
-  }),
+  /**
+   * How often, in answers one can count (the maintainer, 01/01/2027): rarely,
+   * socially and often were each person's own measure.
+   */
+  drinking: single(
+    ["never", "monthly_or_less", "few_times_a_month", "weekly", "several_times_a_week"],
+    { role: "soft", preferenceAbout: "soft" },
+  ),
   /** An attitude, never behaviour: use is an offence, and this sits next to a bank-verified identity (ADR-019 §4). */
-  drugsAttitude: single(["not_my_thing", "dont_mind", "fine_with_it"], {
+  /**
+   * Three views that say apart who would not have it from who only keeps out
+   * of it (the maintainer, 01/01/2027). It orders new people as drinking does,
+   * and takes a deal-breaker besides, off until somebody sets one.
+   */
+  drugsAttitude: single(["not_ok", "not_for_me", "fine_with_it"], {
     role: "soft",
-    preferenceAbout: "soft",
+    preferenceAbout: "deal_breaker",
   }),
-  hobbies: multi(HOBBIES, { role: "info", preferenceAbout: "none" }),
+  hobbies: multi(HOBBIES, { role: "info", preferenceAbout: "none" }, { max: HOBBIES_MAX }),
   /**
    * The hobby the list lacks, in the person's words (#958): part of the
    * hobbies' answer, asked under "Something else" and kept off the card with
-   * them (`PART_OF`). Under the plain-text rule like every free text.
+   * them (`PART_OF`). Under the plain-text rule like every free text, and
+   * always with a capital, one stored without it too, since a read parses it.
    */
-  hobbyOther: text(40, { role: "info", preferenceAbout: "none" }),
+  hobbyOther: text(40, { role: "info", preferenceAbout: "none" }, capitalized),
   /** Centimetres. A deal-breaker on it is one relation to the holder's own height (#508); everyone is having none. */
   height: integer(
     HEIGHT_MIN_CM,
@@ -441,16 +465,27 @@ export const PROFILE_FIELDS = {
       preferenceAbout: "deal_breaker",
     },
   ),
-  exercise: single(["never", "sometimes", "weekly", "daily"], {
-    role: "info",
-    preferenceAbout: "none",
-  }),
+  /**
+   * How often, in answers one can count, as drinking has them (the maintainer,
+   * 01/01/2027). None says daily, which few could: the last is four or more.
+   */
+  exercise: single(
+    [
+      "never",
+      "less_than_weekly",
+      "once_a_week",
+      "two_or_three_times_a_week",
+      "four_or_more_times_a_week",
+    ],
+    { role: "info", preferenceAbout: "none" },
+  ),
   /**
    * No pets and wanting none each stand alone (#960). An allergy is not asked:
-   * it is health data (ADR-019 §6; the maintainer, 31/12/2026).
+   * it is health data (ADR-019 §6; the maintainer, 31/12/2026). The two come
+   * first, as no does on a scale (the maintainer, 01/01/2027).
    */
   pets: multi(
-    ["dog", "cat", "other", "none", "dont_want"],
+    ["dont_want", "none", "dog", "cat", "other"],
     { role: "info", preferenceAbout: "none" },
     { alone: ["none", "dont_want"] },
   ),
@@ -459,10 +494,10 @@ export const PROFILE_FIELDS = {
    * student who works says both. They were lines of work until then, where
    * they answered another question. Shown on the card, and nothing reads it.
    */
-  status: multi(["student", "at_work", "entrepreneur", "between_jobs", "retired"], {
-    role: "info",
-    preferenceAbout: "none",
-  }),
+  status: multi(
+    ["student", "at_work", "entrepreneur", "parental_leave", "between_jobs", "retired"],
+    { role: "info", preferenceAbout: "none" },
+  ),
   /**
    * Fields of study or work, as many as apply (#178, #239). One list since
    * #863 (the maintainer, 26/12/2026): the fields of study and the lines of
@@ -583,6 +618,9 @@ export const CARD_FIELD_KEYS = PROFILE_FIELD_KEYS.filter((key) => {
   return role === "info" || role === "hard";
 });
 
+/** Whether a word for the gender in more detail says more than "Non-binary", which the card says before it (the maintainer, 01/01/2027). */
+export const addsToGender = (word: string): boolean => word !== "other" && word !== "non_binary";
+
 /** A field that is part of another's answer: it is asked, shown and kept off the card with that one, never by itself. */
 export const PART_OF: Readonly<Partial<Record<ProfileFieldKey, ProfileFieldKey>>> = {
   hobbyOther: "hobbies",
@@ -619,10 +657,16 @@ export type HiddenField = z.infer<typeof HiddenField>;
 
 /**
  * Kept off the card until the person says otherwise, where every other field
- * starts on it: what one believes (the maintainer, 31/12/2026, #960) and the
- * level of education, which no card said before (01/01/2027, #958).
+ * starts on it: what one believes (the maintainer, 31/12/2026, #960), the
+ * level of education, which no card said before (01/01/2027, #958), and other
+ * nicotine (01/01/2027), while smoking starts on it.
  */
-export const STARTS_OFF_CARD: readonly HiddenField[] = ["religion", "politics", "education"];
+export const STARTS_OFF_CARD: readonly HiddenField[] = [
+  "religion",
+  "politics",
+  "education",
+  "nicotine",
+];
 
 /**
  * The hidden fields as a person starts to edit them: with those that start
@@ -746,11 +790,11 @@ export const ProfileFields = z
   .meta({ id: "ProfileFields" });
 export type ProfileFields = z.infer<typeof ProfileFields>;
 
-/** What of a profile's fields goes on a card: the card fields only (ADR-019 §2), and of those what tells something. */
+/** What of a profile's fields goes on a card: the card fields only (ADR-019 §2). */
 export function cardFields(fields: ProfileFields): ProfileFields {
   const out: Record<string, unknown> = {};
   for (const key of CARD_FIELD_KEYS) {
-    if (tells(fields[key])) out[key] = fields[key];
+    if (fields[key] !== undefined) out[key] = fields[key];
   }
   return out as ProfileFields;
 }

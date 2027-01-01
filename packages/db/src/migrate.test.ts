@@ -94,14 +94,21 @@ describe("migrate", () => {
           );
         expect(at(1)).toEqual(MATCHING_CONFIG_V1);
         // A new value is a new version: the review hours' (ADR-033 History, the
-        // maintainer's of 17/11/2026) and the Later list's most (#681, ADR-064 History,
-        // the maintainer's of 18/11/2026).
+        // maintainer's of 17/11/2026), the photo check before the bank, which is on
+        // (ADR-090 §6, the maintainer's of 01/01/2027), and the Later list's most (#681,
+        // ADR-064 History, the maintainer's of 18/11/2026).
         expect(rows.filter((r) => r.version !== 1)).toEqual([
           {
             key: "auto_shadow_ban_review_hours",
             value: 168,
             version: 2,
             created_by: "migration:0011",
+          },
+          {
+            key: "photo_checks_per_onboarding",
+            value: 30,
+            version: 2,
+            created_by: "migration:0038",
           },
           { key: "stars_max", value: 30, version: 2, created_by: "migration:0016" },
         ]);
@@ -130,9 +137,9 @@ describe("migrate", () => {
           if (Number(rows[0]?.n) > 0) holding[table] = Number(rows[0]?.n);
         }
         expect(holding).toEqual({
-          // Version 1 of every key, the review hours' second (migration 0011) and the
-          // Later list's (migration 0016).
-          matching_config: Object.keys(MATCHING_CONFIG_V1).length + 2,
+          // Version 1 of every key, the review hours' second (migration 0011), the Later
+          // list's (migration 0016) and the photo check's before the bank (migration 0038).
+          matching_config: Object.keys(MATCHING_CONFIG_V1).length + 3,
           // The terms and the privacy notice in force on the day the website's versions
           // came to count (migration 0027, ADR-010 §26).
           legal_text: 2,
@@ -1093,6 +1100,60 @@ describe("migrate", () => {
       rmSync(withRounds, { recursive: true, force: true });
     }
   });
+
+  it.each([
+    { found: "off, as it was born", set: [], now: { version: 2, value: 30, by: "migration:0038" } },
+    {
+      found: "back at 0 by an admin, who turned it off",
+      set: [12, 0],
+      now: { version: 3, value: 0, by: "staff:a" },
+    },
+    { found: "at an admin's number", set: [12], now: { version: 2, value: 12, by: "staff:a" } },
+    {
+      found: "at the later of an admin's two numbers",
+      set: [12, 45],
+      now: { version: 3, value: 45, by: "staff:a" },
+    },
+  ])(
+    "turns the photo check before the bank on where nobody had: $found (ADR-090 §6, the maintainer's of 01/01/2027)",
+    async ({ set, now }) => {
+      const before = migrationsBefore("0038_photo_check_before_bank_on");
+      try {
+        await withTemporaryDatabase(async (url) => {
+          const pool = createPool({ connectionString: url, max: 1 });
+          try {
+            await migrate(pool, before);
+            for (const [n, value] of set.entries()) {
+              await pool.query(
+                `INSERT INTO matching_config (version, key, value, created_by, reason)
+                 VALUES ($1, 'photo_checks_per_onboarding', $2::jsonb, 'staff:a', 'The notice names it')`,
+                [n + 2, JSON.stringify(value)],
+              );
+            }
+            const others = `SELECT * FROM matching_config
+              WHERE key <> 'photo_checks_per_onboarding' ORDER BY key, version`;
+            const { rows: unmoved } = await pool.query(others);
+
+            expect(await migrate(pool, MIGRATIONS)).toMatchObject({ state: "applied" });
+
+            const { rows } = await pool.query(
+              `SELECT version, value, created_by AS by FROM matching_config
+               WHERE key = 'photo_checks_per_onboarding' ORDER BY version`,
+            );
+            // Version 1 stays what it was: a version is never rewritten.
+            expect(rows[0]).toEqual({ version: 1, value: 0, by: "migration:0032" });
+            expect(rows.at(-1)).toEqual(now);
+            expect(rows).toHaveLength(now.version);
+            expect((await pool.query(others)).rows).toEqual(unmoved);
+          } finally {
+            await pool.end();
+          }
+        });
+      } finally {
+        rmSync(before, { recursive: true, force: true });
+      }
+    },
+  );
 
   it("is a no-op the second time", async () => {
     await withTemporaryDatabase(async (url) => {

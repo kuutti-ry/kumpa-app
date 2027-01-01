@@ -109,7 +109,7 @@ describe("the stories of the personas", () => {
     for (const { key, profile } of PERSONA_HISTORIES) {
       if (!profile) continue;
       expect(ProfileUpdate.safeParse(profile).data, key).toEqual(profile);
-      const offered = schoolsFor(profile.fields.education)?.first ?? [];
+      const offered = schoolsFor(profile.fields.education) ?? [];
       for (const school of profile.fields.university ?? []) {
         expect(offered, key).toContain(school);
       }

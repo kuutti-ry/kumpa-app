@@ -11,7 +11,7 @@ import { File } from "expo-file-system";
 import { useLocales } from "expo-localization";
 import * as SecureStore from "expo-secure-store";
 import { useState } from "react";
-import { AppState, BackHandler, Platform } from "react-native";
+import { BackHandler, Platform } from "react-native";
 import { writePreference } from "@/lib/preferences";
 import { a11yProblems, type HostNode, pressables, scrolls, visit } from "@/test/a11y";
 import { installCropper, openCropper, removeCropper } from "@/test/cropper";
@@ -19,7 +19,6 @@ import { deferred } from "@/test/deferred";
 import { renderWithTheme } from "@/test/render";
 import { FakeXhr } from "@/test/xhr";
 import {
-  consentHeld,
   dropHeldAnswers,
   type HeldAnswers,
   holdAnswers,
@@ -49,7 +48,6 @@ const CONSENT = { version: String(CONSENT_VERSIONS.special_category), locale: "e
 const REFUSED =
   "Remove any e-mail addresses, links, phone numbers or social media handles from your profile. You can share contact details after you match.";
 const WITHOUT = "Continue without this";
-const AGREE = "I agree to Kuutti ry processing these sensitive answers";
 
 const held = (): Record<string, unknown> => JSON.parse(store.get(HELD) ?? "{}");
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
@@ -77,8 +75,6 @@ const addQuestion = async (question: string, answer?: string) => {
 /** One of a picked photo's actions, as a screen reader has them. */
 const move = (photo: string, actionName: string) =>
   fireEvent(screen.getByLabelText(photo), "accessibilityAction", { nativeEvent: { actionName } });
-const consent = () => screen.getByLabelText(AGREE);
-const consentOn = () => consent().props.accessibilityState?.checked;
 
 /**
  * Role, label and target of everything pressable. A slider's track answers a
@@ -128,14 +124,13 @@ const FIELDS = {
   smoking: "never",
   intent: "casual",
 } satisfies HeldAnswers["fields"];
-/** Everything the walk waits for but the photos and the questions, as this run holds it. */
+/** Everything the walk waits for but the photos and the questions: no consent, which the terms ask after it. */
 const NEEDED: Partial<HeldAnswers> = {
   name: "Aino",
   gender: "woman",
   seeks: ["man"],
   fields: FIELDS,
   postalCode: "00530",
-  specialCategory: CONSENT,
 };
 /** The profile's answers without some of them. */
 const without = (...keys: (keyof typeof FIELDS)[]): Partial<HeldAnswers> => ({
@@ -156,19 +151,6 @@ async function openAt(step: WalkStep, more: Partial<HeldAnswers> = {}) {
   const prompts = step === "toBank" ? THREE : undefined;
   const start = await holdAnswers({ ...NEEDED, photos, prompts, ...more, step });
   return renderWithTheme(<Harness start={start} />);
-}
-
-/** The app's own changes of state, as the screen listens to them. */
-function appStates() {
-  const listeners: ((state: string) => void)[] = [];
-  jest.spyOn(AppState, "addEventListener").mockImplementation((event, listener) => {
-    if (event === "change") listeners.push(listener as (state: string) => void);
-    return { remove: () => undefined } as never;
-  });
-  return (state: string) =>
-    act(async () => {
-      for (const listener of listeners) listener(state);
-    });
 }
 
 /** The photos on the page now, in all: each is drawn, and no line counts them. */
@@ -225,18 +207,18 @@ afterEach(() => {
 /** The line over a page's answers, or over each question of a page that asks several. */
 const CAPTIONS: [WalkStep, string[]][] = [
   ["name", ["Write your first name or a nickname."]],
-  ["gender", ["Pick the one that fits you best."]],
-  ["identityLabel", ["Pick all that fit, or skip this."]],
+  // Both on one screen, for somebody non-binary (the maintainer, 01/01/2027).
+  ["gender", ["Pick the one that fits you best.", "Pick any that fit, or none."]],
   ["height", ["In centimetres, without shoes."]],
   ["home", ["Type your postal code, then pick what others see: your town or your area."]],
   [
     "education",
     [
       "Pick the highest one you have finished or are studying for.",
-      "Add every school you study at or have studied at.",
+      "Add schools you study or studied at.",
     ],
   ],
-  ["languages", ["Pick every language you could hold a conversation in."]],
+  ["languages", ["Pick languages you could hold a conversation in."]],
   [
     "kids",
     [
@@ -246,7 +228,7 @@ const CAPTIONS: [WalkStep, string[]][] = [
   ],
   [
     "smoking",
-    ["Pick the one closest to you. Vapes, snus and pouches come next.", "Pick everything you use."],
+    ["Pick the one closest to you. Vapes, snus and pouches come next.", "Pick what you use."],
   ],
   ["seeks", ["Choose who you want to meet. You can pick more than one."]],
   ["intent", ["Pick one. You will meet people looking for the same."]],
@@ -277,7 +259,6 @@ describe("what a card shows of an answer, said where it is given (#863)", () => 
   it.each<[WalkStep, string]>([
     ["name", "Always on your card"],
     ["gender", "Always on your card"],
-    ["identityLabel", "Show on my card"],
     ["height", "Always on your card"],
     ["languages", "Show on my card"],
     ["seeks", "Never shown to anyone. Only used for matching."],
@@ -287,10 +268,22 @@ describe("what a card shows of an answer, said where it is given (#863)", () => 
   ])(
     "stands over the button of a screen that asks one thing, where no list hides it: %s",
     async (step, line) => {
-      await openAt(step, { gender: "non_binary" });
+      await openAt(step);
       expect(places(line)).toEqual({ scrolling: 0, atTheFoot: 1 });
     },
   );
+
+  it("stands by the gender itself once its words in more detail are under it, which have a box of their own", async () => {
+    await openAt("gender");
+    await fireEvent.press(row("Non-binary"));
+    expect(places("Always on your card")).toEqual({ scrolling: 1, atTheFoot: 0 });
+    // Nothing to show or to hide before there is a word that says more than the gender.
+    expect(screen.queryByText("Show on my card")).toBeNull();
+    await fireEvent.press(row("Just non-binary"));
+    expect(screen.queryByText("Show on my card")).toBeNull();
+    await fireEvent.press(row("Agender"));
+    expect(places("Show on my card")).toEqual({ scrolling: 1, atTheFoot: 0 });
+  });
 
   it.each<[WalkStep, number]>([
     // The level, and the school it has.
@@ -305,10 +298,9 @@ describe("what a card shows of an answer, said where it is given (#863)", () => 
   it("is ticked and unticked over the button, and held with the answer", async () => {
     await openAt("languages");
     await fireEvent.press(screen.getByLabelText("Show on my card: Languages"));
-    expect(places("Hidden from your card. Still used for matching.")).toEqual({
-      scrolling: 0,
-      atTheFoot: 1,
-    });
+    // The box says it, and no line adds what matching reads (the maintainer, 01/01/2027).
+    expect(places("Show on my card")).toEqual({ scrolling: 0, atTheFoot: 1 });
+    expect(screen.queryByText(/hidden|matching/i)).toBeNull();
     await press("Continue");
     await title("Kids");
     // The level of education was answered here, and is on the card by its owner's word.
@@ -378,7 +370,7 @@ describe("the walk before the bank (#863, #958, ADR-010 §23)", () => {
 
     await title("Where do you live?");
     expect(screen.getByText("About you 4 of 8")).toBeTruthy();
-    expect(held()).toMatchObject({ fields: { height: 174 } });
+    expect(held()).toMatchObject({ fields: { height: 162 } });
     expect(disabled("Continue")).toBe(true);
     await fireEvent.changeText(screen.getByLabelText("Postal code"), "00530");
     await title("What should your card show?");
@@ -396,7 +388,7 @@ describe("the walk before the bank (#863, #958, ADR-010 §23)", () => {
 
     await title("Which languages do you speak?");
     expect(screen.getByText("About you 6 of 8")).toBeTruthy();
-    expect(held()).toMatchObject({ fields: { height: 174, education: "maisteri" } });
+    expect(held()).toMatchObject({ fields: { height: 162, education: "maisteri" } });
     expect(disabled("Continue")).toBe(true);
     await fireEvent.press(row("Finnish"));
     await fireEvent.press(row("Swedish"));
@@ -432,16 +424,12 @@ describe("the walk before the bank (#863, #958, ADR-010 §23)", () => {
     expect(screen.getByText("Looking for 1 of 2")).toBeTruthy();
     expect(disabled("Continue")).toBe(true);
     await fireEvent.press(row("Men"));
-    // Chosen, and not without the consent.
-    expect(disabled("Continue")).toBe(true);
-    await fireEvent.press(consent());
     noProblems();
     await press("Continue");
 
     await title("What are you here for?");
     expect(screen.getByText("Looking for 2 of 2")).toBeTruthy();
     expect(held()).toMatchObject({ seeks: ["man"] });
-    expect(held()).not.toHaveProperty("specialCategory");
     expect(disabled("Continue")).toBe(true);
     await fireEvent.press(row("Something casual"));
     noProblems();
@@ -479,16 +467,16 @@ describe("the walk before the bank (#863, #958, ADR-010 §23)", () => {
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
     const photos = held().photos as { uri: string }[];
     // What can wait is asked after the bank (#958): no ages, no relationship
-    // structure, no voice and no words about oneself are held.
+    // structure, no voice and no words about oneself are held. Nor is a consent:
+    // it is asked with the terms.
     expect(await readHeldAnswers()).toEqual({
       name: "Aino",
       gender: "woman",
       seeks: ["man"],
-      specialCategory: CONSENT,
       postalCode: "00530",
       showArea: true,
       fields: {
-        height: 174,
+        height: 162,
         education: "maisteri",
         languages: ["fi", "sv"],
         hasKids: "no",
@@ -522,7 +510,6 @@ describe("the walk before the bank (#863, #958, ADR-010 §23)", () => {
     await press("Back");
     await title("Who are you looking for?");
     expect(row("Men").props.accessibilityState?.checked).toBe(true);
-    expect(consentOn()).toBe(true);
     // The screen between the two parts asks nothing: Back passes it.
     await press("Back");
     await title("Smoking and nicotine");
@@ -622,7 +609,7 @@ describe("the walk before the bank (#863, #958, ADR-010 §23)", () => {
     },
   );
 
-  it.each(CAPTIONS.map(([step]) => step).filter((step) => step !== "identityLabel"))(
+  it.each(CAPTIONS.map(([step]) => step))(
     "offers no way past %s without an answer",
     async (step) => {
       await openAt(step);
@@ -680,18 +667,49 @@ describe("the screens between two parts (#958)", () => {
 });
 
 describe("what each screen waits for (#958)", () => {
-  it("holds the height its wheel stands at, turned or not, in centimetres", async () => {
-    const view = await openAt("height", without("height"));
+  // Where it stands at first is the average of the person's gender, and of
+  // everybody for a non-binary person (the maintainer, 01/01/2027).
+  it.each([
+    ["woman", 163],
+    ["man", 178],
+    ["non_binary", 170],
+  ] as const)(
+    "holds the height its wheel stands at, turned or not: for a %s, %s cm",
+    async (gender, cm) => {
+      await openAt("height", { ...without("height"), gender });
+      // What stands in the band is the answer the button takes: nothing says that there is none.
+      expect(
+        screen.getByRole("adjustable", { name: "Height" }).props.accessibilityValue,
+      ).toMatchObject({ now: cm, text: `${cm}\u00a0cm` });
+      await press("Continue");
+      await title("Where do you live?");
+      expect(held()).toMatchObject({ fields: { height: cm }, step: "home" });
+    },
+  );
+
+  it("starts the height where the gender chosen just before has it, and keeps one that was held", async () => {
     const wheel = () => screen.getByRole("adjustable", { name: "Height" });
-    // What stands in the band is the answer the button takes: nothing says that there is none.
-    expect(wheel().props.accessibilityValue).toMatchObject({ now: 175, text: "175\u00a0cm" });
+    await openAt("gender", without("height"));
+    await fireEvent.press(row("Man"));
+    await press("Continue");
+    await title("How tall are you?");
+    expect(wheel().props.accessibilityValue).toMatchObject({ now: 178 });
     await press("Continue");
     await title("Where do you live?");
-    expect(held()).toMatchObject({ fields: { height: 175 }, step: "home" });
-    await view.unmount();
+    await press("Back");
+    await press("Back");
+    await title("How do you describe yourself?");
+    await fireEvent.press(row("Woman"));
+    await press("Continue");
+    await title("How tall are you?");
+    expect(wheel().props.accessibilityValue).toMatchObject({ now: 178 });
+  });
 
+  it("turns from the height held", async () => {
     await openAt("height");
-    await fireEvent(wheel(), "accessibilityAction", { nativeEvent: { actionName: "increment" } });
+    await fireEvent(screen.getByRole("adjustable", { name: "Height" }), "accessibilityAction", {
+      nativeEvent: { actionName: "increment" },
+    });
     await press("Continue");
     await title("Where do you live?");
     expect(held()).toMatchObject({ fields: { height: 173 } });
@@ -746,16 +764,26 @@ describe("what each screen waits for (#958)", () => {
         guild: ["aalto_fyysikkokilta"],
       },
     });
-    const schools = "Add every school you study at or have studied at.";
+    const schools = "Add schools you study or studied at.";
+    const chosen = (name: string) => row(name).props.accessibilityState?.checked;
     await fireEvent.press(row("Comprehensive school"));
     expect(screen.queryByText(schools)).toBeNull();
-    // Any other level asks it again, of nothing chosen, with the schools that give it first.
+    // Any other level asks it again, of nothing chosen, with the schools that give it and no others.
     await fireEvent.press(row("Upper secondary or vocational school"));
     expect(screen.getByText(schools)).toBeTruthy();
-    expect(row("Stadin ammattiopisto")).toBeTruthy();
-    expect(screen.queryByText("Aalto University")).toBeNull();
-    await press("Other schools");
-    expect(row("Aalto University").props.accessibilityState?.checked).toBe(false);
+    expect(screen.queryByRole("button", { name: "Other schools" })).toBeNull();
+    expect(screen.queryByLabelText(/^(✓ )?Aalto University$/)).toBeNull();
+    await fireEvent.press(row("Stadin ammattiopisto"));
+    // A level that does not give the school takes it back; one that gives it leaves it.
+    await fireEvent.press(row("Bachelor's or AMK"));
+    expect(screen.queryByLabelText(/^(✓ )?Stadin ammattiopisto$/)).toBeNull();
+    await fireEvent.press(row("Aalto University"));
+    await fireEvent.press(row("Doctorate"));
+    expect(chosen("Aalto University")).toBe(true);
+    await fireEvent.press(row("Upper secondary or vocational school"));
+    expect(chosen("Stadin ammattiopisto")).toBe(false);
+    await fireEvent.press(row("Bachelor's or AMK"));
+    expect(chosen("Aalto University")).toBe(false);
     await fireEvent.press(row("Comprehensive school"));
     await press("Continue");
     await title("Which languages do you speak?");
@@ -805,6 +833,30 @@ describe("what each screen waits for (#958)", () => {
     await press("Continue");
     await title("Nice to meet you");
     expect(held().fields).toEqual({ ...FIELDS, hasKids: NOT_TOLD, smoking: NOT_TOLD });
+  });
+
+  it("waits for whom one seeks and for nothing else: its consent is asked with the terms", async () => {
+    await openAt("seeks", { seeks: undefined });
+    expect(disabled("Continue")).toBe(true);
+    // No switch, no legal text and no link to one: nothing here asks for a consent.
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByText(/consent|personal data|Sensitive answers/)).toBeNull();
+    await fireEvent.press(row("Women"));
+    await fireEvent.press(row("Men"));
+    await fireEvent.press(row("Women"));
+    await press("Continue");
+    await title("What are you here for?");
+    expect(held()).toMatchObject({ seeks: ["man"], step: "intent" });
+    expect(held()).not.toHaveProperty("specialCategory");
+  });
+
+  it("leaves a consent given with the terms as it is, for somebody who came back to their answers", async () => {
+    await openAt("seeks", { specialCategory: CONSENT });
+    await fireEvent.press(row("Women"));
+    await press("Continue");
+    await title("What are you here for?");
+    expect(held()).toMatchObject({ seeks: ["man", "woman"], specialCategory: CONSENT });
   });
 
   it("waits for what one is here for", async () => {
@@ -858,7 +910,6 @@ describe("a walk an app from before #958 left", () => {
     await title("Nice to meet you");
     await press("Continue");
     await title("Who are you looking for?");
-    await fireEvent.press(consent());
     for (const next of [
       "What are you here for?",
       "Now the fun part",
@@ -883,6 +934,39 @@ describe("a walk an app from before #958 left", () => {
       },
       hiddenFields: ["politics", "education"],
     });
+  });
+});
+
+describe("a walk an app from before 01/01/2027 left", () => {
+  const leave = (more: object) =>
+    store.set(HELD, JSON.stringify({ version: 2, ...NEEDED, at: Date.now(), ...more }));
+
+  it("asks the languages again where another one was the only one, and goes on from there", async () => {
+    leave({ fields: { ...FIELDS, languages: ["other"] }, step: "intent" });
+    await renderWithTheme(<Harness start={await readHeldAnswers()} />);
+    await title("Which languages do you speak?");
+    expect(row("Finnish").props.accessibilityState?.checked).toBe(false);
+    expect(screen.queryByLabelText(/^(✓ )?Other$/)).toBeNull();
+    expect(disabled("Continue")).toBe(true);
+    await fireEvent.press(row("Finnish"));
+    await press("Continue");
+    // What was answered after it is there still, one press a screen.
+    await title("Kids");
+    expect(disabled("Continue")).toBe(false);
+    expect(held().fields).toEqual(FIELDS);
+  });
+
+  it("goes on past the screen the gender in more detail had of its own, its words kept with the gender", async () => {
+    const { hasKids: _kids, ...answered } = FIELDS;
+    leave({
+      gender: "non_binary",
+      fields: { ...answered, identityLabel: ["agender"] },
+      step: "identityLabel",
+    });
+    await renderWithTheme(<Harness start={await readHeldAnswers()} />);
+    await title("Kids");
+    expect(screen.getByText("About you 7 of 8")).toBeTruthy();
+    expect(held().fields).toMatchObject({ identityLabel: ["agender"] });
   });
 });
 
@@ -957,24 +1041,29 @@ describe("a text with a way to reach the person", () => {
   });
 });
 
-describe("one's gender in more detail, after a non-binary one (#958)", () => {
+describe("one's gender in more detail, under a non-binary one (#958)", () => {
   const TITLE = "Would you like to describe your gender in more detail?";
   const chosen = (name: string) => row(name).props.accessibilityState?.checked;
+  const WITH_WORDS: Partial<HeldAnswers> = {
+    gender: "non_binary",
+    fields: { ...FIELDS, identityLabel: ["agender", "questioning"] },
+  };
 
-  it("takes as many words as fit, is held with the gender and has a number of its own", async () => {
+  it("opens on the gender's own page, takes as many words as fit, and is held with the gender", async () => {
     await openAt("gender");
+    expect(screen.queryByRole("heading", { name: TITLE })).toBeNull();
     await fireEvent.press(row("Non-binary"));
-    expect(screen.getByText("About you 2 of 9")).toBeTruthy();
-    await press("Continue");
-    await title(TITLE);
-    expect(screen.getByText("About you 3 of 9")).toBeTruthy();
+    // The same page, and the same number: the gender is still there to change.
+    expect(screen.getByRole("heading", { name: TITLE })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "How do you describe yourself?" })).toBeTruthy();
+    expect(screen.getByText("About you 2 of 8")).toBeTruthy();
+    expect(chosen("Non-binary")).toBe(true);
     noProblems();
-    expect(disabled("Continue")).toBe(true);
     await fireEvent.press(row("Genderqueer"));
     await fireEvent.press(row("Transfeminine"));
     await press("Continue");
     await title("How tall are you?");
-    expect(screen.getByText("About you 4 of 9")).toBeTruthy();
+    expect(screen.getByText("About you 3 of 8")).toBeTruthy();
     expect(held()).toMatchObject({ gender: "non_binary" });
     expect(held().fields).toEqual({ ...FIELDS, identityLabel: ["genderqueer", "transfeminine"] });
     await press("Back");
@@ -986,11 +1075,18 @@ describe("one's gender in more detail, after a non-binary one (#958)", () => {
     ]);
   });
 
+  it("waits for no word, and holds none where none was picked", async () => {
+    await openAt("gender");
+    await fireEvent.press(row("Non-binary"));
+    expect(disabled("Continue")).toBe(false);
+    await press("Continue");
+    await title("How tall are you?");
+    expect(held()).toMatchObject({ gender: "non_binary" });
+    expect(held().fields).toEqual(FIELDS);
+  });
+
   it('has "Just non-binary" stand alone', async () => {
-    await openAt("identityLabel", {
-      gender: "non_binary",
-      fields: { ...FIELDS, identityLabel: ["agender", "questioning"] },
-    });
+    await openAt("gender", WITH_WORDS);
     await fireEvent.press(row("Just non-binary"));
     expect([chosen("Just non-binary"), chosen("Agender"), chosen("Questioning")]).toEqual([
       true,
@@ -1002,81 +1098,73 @@ describe("one's gender in more detail, after a non-binary one (#958)", () => {
     expect(held().fields).toEqual({ ...FIELDS, identityLabel: ["non_binary"] });
   });
 
-  it("goes when it is skipped, the other answers kept", async () => {
-    await openAt("identityLabel", {
-      gender: "non_binary",
-      fields: { ...FIELDS, identityLabel: ["agender"] },
-    });
-    await press("Skip");
-    await title("How tall are you?");
-    expect(held().fields).toEqual(FIELDS);
-  });
-
-  it("goes when the gender changes from non-binary, and is not asked of a man", async () => {
-    await openAt("gender", {
-      gender: "non_binary",
-      fields: { ...FIELDS, identityLabel: ["agender"] },
-    });
-    await fireEvent.press(row("Man"));
-    expect(screen.getByText("About you 2 of 8")).toBeTruthy();
+  it("is kept off the card by its own box, the gender always on it", async () => {
+    await openAt("gender", WITH_WORDS);
+    await fireEvent.press(screen.getByLabelText(/^Show on my card: /));
     await press("Continue");
     await title("How tall are you?");
-    expect(held()).toMatchObject({ gender: "man" });
+    expect(held().hiddenFields).toEqual([
+      ...OFF.filter((field) => field !== "education"),
+      "identityLabel",
+    ]);
+  });
+
+  it("goes when each word is taken back, the other answers kept", async () => {
+    await openAt("gender", WITH_WORDS);
+    await fireEvent.press(row("Agender"));
+    await fireEvent.press(row("Questioning"));
+    await press("Continue");
+    await title("How tall are you?");
+    expect(held()).toMatchObject({ gender: "non_binary" });
     expect(held().fields).toEqual(FIELDS);
-    await press("Back");
-    await title("How do you describe yourself?");
-  });
-});
-
-describe("the consent on the screen that asks whom one seeks (ADR-019 §4)", () => {
-  it("goes off when the app leaves the screen, and only then", async () => {
-    const appState = appStates();
-    await openAt("seeks");
-    expect(consentOn()).toBe(true);
-    // A call sheet or the control centre over the app is no leaving.
-    await appState("inactive");
-    expect(consentOn()).toBe(true);
-    await appState("background");
-    await appState("active");
-    expect(consentOn()).toBe(false);
-    expect(disabled("Continue")).toBe(true);
   });
 
-  it("is withdrawn at once as its switch goes off, whom one seeks still held and no longer than it was", async () => {
-    await openAt("seeks");
-    const early = { ...held(), at: Date.now() - 60_000 };
-    store.set(HELD, JSON.stringify(early));
-    const write = (SecureStore.setItemAsync as jest.Mock).mockClear();
-    await fireEvent.press(consent());
-    // In memory alone (#877): it waits for no keychain, and the answers' thirty days do not start again.
-    expect(consentHeld()).toBe(false);
-    expect(write).not.toHaveBeenCalled();
-    expect((await readHeldAnswers())?.specialCategory).toBeUndefined();
-    expect(held()).toEqual(early);
-    expect(held()).toMatchObject({ seeks: ["man"] });
-    expect(disabled("Continue")).toBe(true);
+  it.each(["Man", "Woman"])(
+    "goes when the gender changes from non-binary to %s, which is asked for none",
+    async (other) => {
+      await openAt("gender", WITH_WORDS);
+      await fireEvent.press(row(other));
+      expect(screen.queryByRole("heading", { name: TITLE })).toBeNull();
+      await press("Continue");
+      await title("How tall are you?");
+      expect(held()).toMatchObject({ gender: other.toLowerCase() });
+      expect(held().fields).toEqual(FIELDS);
+      // And is not there again when the gender is non-binary again.
+      await press("Back");
+      await fireEvent.press(row("Non-binary"));
+      expect([chosen("Agender"), chosen("Questioning")]).toEqual([false, false]);
+    },
+  );
+
+  it("is still there for somebody who pressed another gender and came back before going on", async () => {
+    await openAt("gender", WITH_WORDS);
+    await fireEvent.press(row("Man"));
+    await fireEvent.press(row("Non-binary"));
+    expect([chosen("Agender"), chosen("Questioning")]).toEqual([true, true]);
+    await press("Continue");
+    await title("How tall are you?");
+    expect(held()).toMatchObject(WITH_WORDS);
   });
 
-  it("holds nothing when a consent not yet given is turned on and off", async () => {
-    await openAt("seeks", { specialCategory: undefined, seeks: undefined });
-    const before = store.get(HELD);
-    await fireEvent.press(consent());
-    // Allowed, and still nobody chosen.
-    expect(disabled("Continue")).toBe(true);
-    await fireEvent.press(consent());
-    expect(store.get(HELD)).toBe(before);
-    expect(consentOn()).toBe(false);
-  });
-
-  it("is held with the language it was read in", async () => {
-    (useLocales as jest.Mock).mockReturnValue([{ languageTag: "fi-FI" }]);
-    await openAt("seeks", { specialCategory: undefined });
-    const agree = screen.getByRole("switch");
-    await fireEvent.press(agree);
-    await press("Jatka");
-    await waitFor(async () =>
-      expect((await readHeldAnswers())?.specialCategory).toEqual({ ...CONSENT, locale: "fi" }),
-    );
+  it.each([
+    [
+      "fi-FI",
+      "Muunsukupuolinen",
+      "Haluatko kuvailla sukupuoltasi tarkemmin?",
+      "Valitse sopivat tai ei mitään.",
+    ],
+    [
+      "sv-FI",
+      "Icke-binär",
+      "Vill du beskriva din könsidentitet närmare?",
+      "Välj det som passar, eller inget.",
+    ],
+  ])("is asked in the phone's language: %s", async (languageTag, nonBinary, asked, caption) => {
+    (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
+    await openAt("gender");
+    await fireEvent.press(row(nonBinary));
+    expect(screen.getByRole("heading", { name: asked })).toBeTruthy();
+    expect(screen.getByText(caption)).toBeTruthy();
   });
 });
 
@@ -1200,6 +1288,34 @@ describe("the photos, before there is an account to send them to", () => {
     await act(async () => undefined);
     expect(files.size).toBe(0);
     expect(store.has(HELD)).toBe(false);
+  });
+
+  it("are each on the list once: the same picture picked again is not added, after a restart either", async () => {
+    // The mark of a picture is its own, whatever the picker calls the copy it hands over.
+    Object.defineProperty(File.prototype, "md5", {
+      configurable: true,
+      get(this: File) {
+        return this.name.replace(/\D/g, "").padStart(32, "0");
+      },
+    });
+    try {
+      const view = await openAt("photos");
+      choose(1, 2);
+      await press("Add a photo");
+      await listed(2);
+      const before = uris();
+      await view.unmount();
+      await renderWithTheme(<Harness start={await readHeldAnswers()} />);
+      await title("Your photos");
+      choose(2, 3);
+      await press("Add a photo");
+      await listed(3);
+      expect(screen.getByText("You’ve already added this photo.")).toBeTruthy();
+      expect(uris().slice(0, 2)).toEqual(before);
+      expect([...files.keys()].sort()).toEqual([...uris()].sort());
+    } finally {
+      Reflect.deleteProperty(File.prototype, "md5");
+    }
   });
 
   it("have the way on wait while the API looks at one, and take what it lets through (ADR-090)", async () => {

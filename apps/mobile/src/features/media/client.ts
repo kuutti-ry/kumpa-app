@@ -12,8 +12,15 @@ import {
 import { Platform } from "react-native";
 import { readAnswer } from "@/lib/answer";
 import { ApiError, api, apiBaseUrl, failed, sessionCheck } from "@/lib/api";
-import { accessTokenIsStale, currentSession, refreshSession } from "@/lib/session";
+import {
+  accessTokenIsStale,
+  currentSession,
+  isCurrentSession,
+  refreshSession,
+  sessionGeneration,
+} from "@/lib/session";
 import type { PickedPhoto } from "./pick";
+import { rememberSource } from "./sources";
 
 // The photo routes as the app calls them (#48). Reads and small writes go
 // through the typed client; the upload is an XMLHttpRequest, the one transport
@@ -264,7 +271,11 @@ export async function uploadPhoto(
   photo: PickedPhoto,
   onProgress?: (fraction: number) => void,
 ): Promise<Photo> {
+  const owner = sessionGeneration();
   const answer = await uploadPicture("/photos", photo, {}, onProgress);
-  if (answer.status === 201) return readPhoto(answer.body);
-  throw uploadRefusal(answer);
+  if (answer.status !== 201) throw uploadRefusal(answer);
+  const stored = readPhoto(answer.body);
+  // Not once its person has signed out: what the phone knew of their photos is gone by then.
+  if (photo.source && isCurrentSession(owner)) void rememberSource(stored.id, photo.source);
+  return stored;
 }

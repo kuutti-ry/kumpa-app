@@ -1,5 +1,6 @@
 import { type Queryable, transaction } from "@kuutti/db";
 import {
+  CARD_FIELD_KEYS,
   type DealBreaker,
   type DealBreakerField,
   type DistanceBand,
@@ -16,6 +17,7 @@ import {
   type Relaxation,
   type RelaxationOffer,
   type RelaxationsResponse,
+  tells,
 } from "@kuutti/schema";
 import { AppError } from "../lib/errors.ts";
 import { addDays, DAY_MS, finnishDay } from "../lib/finnish-day.ts";
@@ -436,7 +438,8 @@ export type EntryRow = {
  * paused, its card says nothing on (ADR-042 §8): the card leaves out an
  * unanswered field and a hidden one alike, so the label never tells them apart
  * (#515). Distance is no card field and everybody has a home, so no card is ever
- * without it (ADR-061 §7). The band is the one written with the entry, never
+ * without it (ADR-061 §7). The views on drug use are never on a card, answered
+ * or not, so the label would stand on every one and is left out. The band is the one written with the entry, never
  * computed here (§5).
  */
 export async function entriesOf(
@@ -460,7 +463,10 @@ export async function entriesOf(
       star: row.star,
       ...(row.relaxed_field ? { relaxedField: row.relaxed_field } : {}),
       notAnswered: dealBreakers.flatMap(({ field }) =>
-        field === "distance" || card.fields[field] !== undefined ? [] : [field],
+        // A refusal the card shows is still no answer to the filter (#958).
+        field === "distance" || !CARD_FIELD_KEYS.includes(field) || tells(card.fields[field])
+          ? []
+          : [field],
       ),
     });
   }

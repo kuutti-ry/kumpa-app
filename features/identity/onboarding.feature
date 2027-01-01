@@ -14,10 +14,10 @@ Feature: Onboarding and consents
   The app opens on what Kumpa is, then asks a newcomer, before the bank login,
   for what everybody is asked (#958, ADR-010 §28; the maintainer, 01/01/2027):
   the name, the gender, the height, the home with what the card says of it, the
-  education with the school, the languages, the kids, smoking, whom they seek
-  with its consent, what for, the photos and three answered questions; then the
-  terms and the privacy notice as links, then the bank (#681, #863, ADR-010
-  §22, §23). The phone alone waits for the kids and for smoking: an account
+  education with the school, the languages, the kids, smoking, whom they seek,
+  what for, the photos and three answered questions; then, on one screen, the
+  terms and the privacy notice as links and the consent for sensitive answers,
+  then the bank (#681, #863, ADR-010 §22, §23). The phone alone waits for the kids and for smoking: an account
   without them is complete. The ages are 18 to 99 from the sign-in on, so
   everybody has some. A new account is then asked the rest, the ages first and
   then what says most on a card, each on a screen that can be skipped and is
@@ -25,9 +25,9 @@ Feature: Onboarding and consents
 
   With no account yet the answers are held on the phone alone, in its keychain
   for this device, bound to one bank attempt and gone thirty days after the
-  last answer; the consent for sensitive answers is held in memory for this run
-  alone, and is asked of whoever is at the phone when the app comes back to it;
-  that attempt's exchange saves them through the account's own routes before the
+  last answer, and the consent for sensitive answers with them, asked with the
+  terms and nowhere else (the maintainer, 01/01/2027), and given like them by
+  whoever is at the phone as the bank opens; that attempt's exchange saves them through the account's own routes before the
   app goes home. Somebody with an account goes through "I already have an
   account", past the terms when the phone has recorded an agreement (#418,
   ADR-010 §15). Onboarding's welcome step is the fallback for consents missing
@@ -128,7 +128,7 @@ Feature: Onboarding and consents
 
   Scenario: The questions before the bank are held on the phone and sent nowhere
     Given a newcomer who chose Get started
-    When they give a name, a gender, a height, a postal code, an education, a language, whether they have and want kids, how they smoke, whom they seek with its consent, what they are here for, two photos and three answered questions
+    When they give a name, a gender, a height, a postal code, an education, a language, whether they have and want kids, how they smoke, whom they seek, what they are here for, two photos and three answered questions
     Then each answer is in this phone's keychain alone, the photos as files of the app's own, with the time of the last, and nothing of them has been sent
     And the terms come next, saying that the bank keeps the answers
 
@@ -136,23 +136,28 @@ Feature: Onboarding and consents
     Given a newcomer on the education
     When they choose comprehensive school
     Then no school is asked, and one chosen before it is taken back with its name abroad and its guild
-    And after any other level the schools that give it come first, with the rest under Other schools
+    And after any other level only the schools that give it are offered, and one chosen before it that does not is taken back
 
   Scenario: A text with a way to reach the person is refused on the phone
     Given somebody writing a name, a school abroad or an answer to a question before the bank, or a hobby, a job title or the words about themselves after it
     When the text carries a phone number, an address or a handle
     Then the screen says so and stays, and nothing of it is held
 
-  Scenario: The consent for sensitive answers is asked of whoever is at the phone
-    Given a newcomer who gave the consent with whom they seek
-    When the app leaves the screen before a bank attempt carries the consent, or is closed
-    Then the switch is off when they come back and nothing goes on without it
-    And the consent was never in the phone's keychain
-
-  Scenario: The consent for sensitive answers is asked again with the terms when the run has lost it
-    Given a newcomer whose answers are held and whose consent went with the app's last run
+  Scenario: The consent for sensitive answers is asked once, with the terms
+    Given a newcomer who has answered everything asked before the bank
     When the terms come
     Then the consent stands under them with its switch off, and the bank button shows only once it is given
+    And an app closed behind the bank still has it, and asks it nowhere else
+
+  Scenario: The consent for sensitive answers is given by whoever is at the phone
+    Given a newcomer who gave the consent and the terms, and no bank opened with them yet
+    When the app is left or closed, and somebody comes back to it
+    Then the terms come again with the consent's switch off, and the bank button shows only once both are given
+
+  Scenario: The consent for sensitive answers can be taken back before the bank
+    Given a newcomer who gave the consent with the terms
+    When they come back to the terms and turn its switch off
+    Then it is gone from the phone at once, and the bank button does not show until it is given again
 
   Scenario: The bank button is reached only after the terms and the privacy summary are accepted
     Given a phone that has recorded no agreement to the terms and the privacy notice
@@ -231,15 +236,15 @@ Feature: Onboarding and consents
 
   Scenario: Each question after the bank can be skipped
     Given somebody whose sign-in made their account, past Identity verified
-    When they skip every question that follows
-    Then each screen leads to the next with nothing saved, and the last one home
+    When they press Continue on the ages and skip every question that follows
+    Then the ages are saved, each screen leads to the next with nothing more saved, and the last one home
     And somebody who signs in to an account they had is asked none of them
 
-  Scenario: Skipping the ages keeps the whole range
+  Scenario: The ages have Continue alone, and until it is pressed the whole range stands
     Given somebody on the ages, the first question after the bank, which suggests five years either way of their own age
-    When they skip it
+    When they leave it without pressing Continue
     Then the 18 to 99 saved at the sign-in stands
-    And Continue in its place saves what the screen suggests, or what they chose
+    And Continue saves what the screen suggests, or what they chose, and no Skip stands beside it
 
   Scenario: The questions after the bank go on where they stopped
     Given a new account that answered some of the questions after the bank when the app was closed

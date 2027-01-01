@@ -10,8 +10,11 @@ import { agreeTo } from "./onboarding/client";
  * account to bind a row to, so the answers wait in this process's memory and
  * become rows right after it. Lost with the process (Android may end it while
  * the browser is open), they are asked again on onboarding's welcome step.
+ * `sensitive` says that the consent for sensitive answers was given with them:
+ * it is held with the answers (`held-answers.ts`), which outlive this run, so
+ * this is what tells one given by whoever is at the phone now.
  */
-export type Agreements = { locale: ReturnType<typeof realLocale> };
+export type Agreements = { locale: ReturnType<typeof realLocale>; sensitive?: boolean };
 
 /**
  * How long held answers wait for their exchange: a bank login attempt's ten
@@ -47,7 +50,8 @@ export function heldAgreements(): Agreements | null {
  * The answers go with the bank attempt about to start (its challenge), timed
  * from now. Answers already carried into another attempt are dropped and
  * false is answered: a second attempt is asked again, since the person at the
- * phone may not be the one who answered (#418).
+ * phone may not be the one who answered (#418). The consent for sensitive
+ * answers is that attempt's from here on, so no screen shows it as given.
  */
 export function bindAgreements(attempt: string, at = Date.now()): boolean {
   const agreements = fresh();
@@ -56,7 +60,7 @@ export function bindAgreements(attempt: string, at = Date.now()): boolean {
     held = null;
     return false;
   }
-  held = { agreements, at, attempt };
+  held = { agreements: { locale: agreements.locale }, at, attempt };
   return true;
 }
 

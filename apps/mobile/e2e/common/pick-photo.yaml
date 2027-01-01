@@ -1,24 +1,27 @@
-# Add a picture of the camera roll through the system picker: tap BUTTON, the
-# photos screen's "Add a photo" unless the caller names another (the chat's
-# Add photo, #350), and wait until the screen shows LANDED: on the photos
-# screen the new photo's tile by its number, since below the limit the count is
-# said aloud and not drawn (#581), in a conversation the button that takes an
-# attached photo off; each a regex in three languages. INDEX (0, 1, 2) is the
-# cell of the picker's top row, where addMedia puts the flow's pictures. iOS's
-# grid has no names to tap by, so its cell is tapped by position; Android's
-# names each cell by when the photo was taken (in the phone's language, English
-# on the emulators), newest first. MANY says the picker takes several photos,
-# as the photos screen's does while there is room for more than one (#681):
-# such a picker holds the cell tapped until its Done, at the sheet's foot on
-# Android and its top on iOS, disabled until a photo is chosen; one that takes a
-# single photo, the chat's, returns on the tap, under a keyboard that may have a
-# Done of its own, so the caller says which rather than the screen. The
-# emulator's image has two pickers and opens one or the other (01/01/2027): the
-# photo picker app's button says Done, the media provider's own Add (1). CROPS
-# says the app opens its cropper over a photo picked alone, as the photos screen
-# does (#959, ADR-090 §7): the whole frame is kept. The upload runs through the
-# API's pipeline (rule 4). BUTTON's default is a fallback, not
-# an env header, which would override what the caller passes (sign-in.yaml).
+# Add a picture of the camera roll through the system picker: tap BUTTON, "Add a
+# photo" unless the caller names another (the chat's Add photo, #350), and wait
+# until the screen shows LANDED. "Add a photo" is the photos screen's button
+# and, before the bank, the name of the grid's first empty place, which has a
+# plus and no words (the maintainer, 01/01/2027). LANDED is, on the photos
+# screen, the new photo's tile by its number, since below the limit the count is
+# said aloud and not drawn (#581), before the bank the button that takes the
+# photo off the list, and in a conversation the one that takes an attached photo
+# off; each a regex in three languages. INDEX (0, 1, 2) is the cell of the
+# picker's top row, where addMedia puts the flow's pictures. iOS's grid has no
+# names to tap by, so its cell is tapped by position; Android's names each cell
+# by when the photo was taken (in the phone's language, English on the
+# emulators), newest first. MANY says the picker takes several photos, as the
+# photos screen's does while there is room for more than one (#681): such a
+# picker holds the cell tapped until its Done, at the sheet's foot on Android
+# and its top on iOS, disabled until a photo is chosen; one that takes a single
+# photo, the chat's, returns on the tap, under a keyboard that may have a Done
+# of its own, so the caller says which rather than the screen. The emulator's
+# image has two pickers and opens one or the other (01/01/2027): the photo
+# picker app's button says Done, the media provider's own Add (1). CROPS says
+# the app opens its cropper over a photo picked alone, as the photos screen does
+# (#959, ADR-090 §7): the whole frame is kept. The upload runs through the API's
+# pipeline (rule 4). BUTTON's default is a fallback, not an env header, which
+# would override what the caller passes (sign-in.yaml).
 appId: fi.kumpa
 ---
 - tapOn: ${BUTTON || "Add a photo|Lisää kuva|Lägg till ett foto"}

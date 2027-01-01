@@ -2,7 +2,6 @@ import type { PlainMessageKey } from "@kuutti/i18n";
 import { PHOTOS_FOR_COMPLETENESS, type Photo, type PhotoState } from "@kuutti/schema";
 import { useRouter } from "expo-router";
 import type { LucideIcon } from "lucide-react-native";
-import EyeOff from "lucide-react-native/icons/eye-off";
 import Hourglass from "lucide-react-native/icons/hourglass";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
@@ -57,6 +56,7 @@ function noticeText(notice: PhotosNotice, t: ReturnType<typeof useT>["t"]): stri
       ? t("photos.refused.local")
       : t("photos.refused.localSome", { refused: notice.refused });
   }
+  if (notice.kind === "already") return t("photos.already", { already: notice.already });
   if (notice.kind === "permission") return t("photos.error.permission");
   if (notice.kind === "caption_failed") return t("load.failed.press");
   if (notice.kind === "not_hideable") return t("photos.error.photo_not_hideable");
@@ -65,9 +65,10 @@ function noticeText(notice: PhotosNotice, t: ReturnType<typeof useT>["t"]): stri
 
 /**
  * What only the photo's owner sees, and why, on the photo itself: that it is
- * in review, or that they hid it (the maintainer, 28/12/2026). The photo is
- * dimmed under a mark and its words, never colour alone, and it stands beside
- * the photo's press, so that a screen reader reads the words.
+ * in review (the maintainer, 28/12/2026). The photo is dimmed under a mark and
+ * its words, never colour alone, and it stands beside the photo's press, so
+ * that a screen reader reads the words. A hidden one is dimmed too, and its
+ * crossed-out eye says why.
  */
 function PhotoSign({ icon, words, testID }: { icon: LucideIcon; words: string; testID: string }) {
   return (
@@ -133,7 +134,10 @@ export function PhotosScreen({
   const { notice, status } = photos;
   const failedNow =
     status === "error" ||
-    (notice !== null && notice.kind !== "caption_failed" && notice.kind !== "not_hideable");
+    (notice !== null &&
+      notice.kind !== "already" &&
+      notice.kind !== "caption_failed" &&
+      notice.kind !== "not_hideable");
   useEffect(() => {
     if (failedNow) setTrouble(true);
   }, [failedNow]);
@@ -289,10 +293,25 @@ export function PhotosScreen({
                       />
                     )}
                     {photo.hidden && (
-                      <PhotoSign
-                        icon={EyeOff}
-                        words={t("photos.state.hidden")}
+                      <View
                         testID={`photo-hidden-${index + 1}`}
+                        pointerEvents="none"
+                        className="absolute inset-0 rounded-[12px] bg-background/60"
+                      />
+                    )}
+                    {photo.state === "approved" && (
+                      <PhotoButton
+                        kind={photo.hidden ? "show" : "hide"}
+                        // That it is hidden is said in the label, not as a value: Android keeps
+                        // saying a value that has gone (BaseViewManager, RN 0.86).
+                        label={t(photo.hidden ? "photos.showLabel" : "photos.hideLabel", {
+                          position: index + 1,
+                        })}
+                        disabled={busy}
+                        onPress={() => {
+                          tap();
+                          void photos.hide(photo.id, !photo.hidden);
+                        }}
                       />
                     )}
                     <PhotoButton
@@ -323,24 +342,6 @@ export function PhotosScreen({
                       )}
                       {words && <PhotoDescriptionText text={words} />}
                     </View>
-                  )}
-                  {photo.state === "approved" && (
-                    <Button
-                      variant="link"
-                      accessibilityLabel={t(
-                        photo.hidden ? "photos.showLabel" : "photos.hideLabel",
-                        {
-                          position: index + 1,
-                        },
-                      )}
-                      disabled={busy}
-                      onPress={() => {
-                        tap();
-                        void photos.hide(photo.id, !photo.hidden);
-                      }}
-                    >
-                      {t(photo.hidden ? "photos.show" : "photos.hide")}
-                    </Button>
                   )}
                   {photos.notice?.kind === "not_hideable" && photos.notice.id === photo.id && (
                     <Notice refused words={noticeText(photos.notice, t)} />

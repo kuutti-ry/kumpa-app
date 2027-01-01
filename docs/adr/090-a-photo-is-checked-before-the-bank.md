@@ -1,6 +1,6 @@
 # ADR-090: A photo is checked before the bank
 
-- Status: proposed 2026-12-31 (#959; built as written here and switched off by its value; that the check is ours and Rekognition's, that it says no at once, that nobody can be asked to look before the bank, that photos are checked again after it, and the thirty checks of one onboarding are the maintainer's answers of that day; the other two counts, the number's shape and what happens when the check cannot run are the agent's, and accepting the record is his)
+- Status: proposed 2026-12-31 (#959; built as written here; off by its value until 2027-01-01, and on since, §6; that the check is ours and Rekognition's, that it says no at once, that nobody can be asked to look before the bank, that photos are checked again after it, and the thirty checks of one onboarding are the maintainer's answers of that day; the other two counts, the number's shape and what happens when the check cannot run are the agent's, and accepting the record is his)
 - Date: 2026-12-31
 - Follows: TD-8 (the photo pipeline and its check), TD-1 (nobody is known before the bank), CLAUDE.md rule 4 (photos go through the API, the original is never kept) and rule 5, ADR-005 §2 (the pipeline), ADR-006 §1 and §2 (what the check decides, and at which lines), ADR-010 §23 (everything is answered before the bank; amended here), ADR-026 (limits by address); issues #959, #863 and #922
 
@@ -22,7 +22,7 @@ A check on the phone itself was looked at first. The common libraries for it fin
 
 5. **Three counts and ten places, all before a byte of the picture is read.** A number the app makes at random at its first check, 128 bits, held in memory until the app is closed and sent in a header, may ask for `photo_checks_per_onboarding` checks a day: thirty, five tries for each of six photos. It says nothing of the phone or the person, and a new one is free, so the two others are what holds against a script: `photo_checks_per_address_hour` (100) per client address, an IPv6 one by its /56 as at the sign-in doors, and `photo_checks_per_day` (3,000) for everybody together, which bounds what a day can cost. The address is counted first and a request without a well-formed number is refused before the day is counted, so neither one address nor a web page, which cannot send the header, uses up everybody's day. The counts are in the API's memory, as the address's window is (ADR-026): a restart forgets them, and the day's cost starts again with it. The numbers are in `matching_config` and not with that window's in the parameter store, since the first is also the switch of §6, which an admin turns with no deploy. The counts say how many come, not how many are held at once: at most ten checks are under way together, the reading of the picture included, and an eleventh is answered 503. A body is at most 4 MB and 3 megapixels, where an upload's are 10 and 30, and the pictures of strangers are decoded one at a time, so they never hold every slot of the images' limit against somebody's upload.
 
-6. **It is off until the privacy notice says it.** The notice says that photos picked before the bank stay on the phone until then. `photo_checks_per_onboarding` is 0 in every environment, which is off. The app asks `GET /photo-check` as the photos' page opens, sends nothing while it is off, and then behaves as before. Once the notice names the check, an admin sets the value to 30 in the panel, and it holds from the next request. While it is on, the page says that each photo is sent to be checked and is not kept.
+6. **It was off until the privacy notice said it, and is on since.** The notice said that photos picked before the bank stay on the phone until then, so `photo_checks_per_onboarding` began at 0 in every environment, which is off. The app asks `GET /photo-check` as the photos' page opens, sends nothing while it is off, and then behaves as before. The notice of 2027-01-01 names the check, and the value is 30: in production since that day, by an admin in the panel, and everywhere else by migration 0038, which makes the 0 of migration 0032 a 30 and leaves a value an admin set alone. An admin can set it back to 0, and that holds from the next request. While it is on, the page says that each photo is sent to be checked and is not kept.
 
 7. **A photo can be cut and turned,** by the phone's own means (`react-native-image-crop-picker`: TOCropViewController on iPhone, uCrop on Android), and nothing else: no filter, no colour, no retouching. The frame is the card's, 3:4. Before the bank every picked photo has a button for it; in Your photos a photo picked alone opens it before the upload, and several picked together skip it. The cut is made on the phone, from the resized picture, and what was cut away never leaves it. A cut photo is a new photo and is checked anew.
 
@@ -30,7 +30,7 @@ A check on the phone itself was looked at first. The common libraries for it fin
 
 - Migration 0032 (the three values). Spec: `features/media/check-before-bank.feature`.
 - Somebody whose face the check never finds cannot get past the photos' page before the bank while the check is on: "Continue without this" (ADR-010 §27) is for a phone that cannot open its photos, not for photos that were refused. The machine is sure of "no face" only when it finds none at all; a face it is unsure of is let through.
-- A picture of somebody who never makes an account now reaches our server and AWS for a moment. That is new, and it is why §6 waits for the notice.
+- A picture of somebody who never makes an account now reaches our server and AWS for a moment. That is new, and it is why §6 waited for the notice.
 - Somebody can now try a picture against the check without an account, up to the counts, until it is let through, and leaves no note as a refused upload does (ADR-006 §2). What it tells them is little: no line and no number, and the same silence for "fine" as for "unsure". The upload is checked in full, and what passes there passes today too.
 - A flood of requests can still use up the day's checks, from thirty addresses or more. Photos then go on unchecked until the bank, as before this record.
 - Each check is two calls to Rekognition, where an upload is three.
@@ -38,7 +38,7 @@ A check on the phone itself was looked at first. The common libraries for it fin
 
 ## Open, the maintainer's
 
-1. The notice's words, and when the check is switched on. The first screen's "Your answers stay on this phone until you create an account" is read with it: it is said of answers, and the photos' page says what happens to a photo.
+1. Settled 2027-01-01: the notice names the check, and it is on (§6). The first screen's "Your answers stay on this phone until you create an account" is read with it: it is said of answers, and the photos' page says what happens to a photo.
 2. The 100 checks an hour for one address and the 3,000 a day for all.
 3. Whether the check may be tried without a trace, as Consequences says. A lower count for one address is the way to less of it, at the price of homes and schools where many share one.
 
@@ -53,3 +53,4 @@ A check on the phone itself was looked at first. The common libraries for it fin
 ## History
 
 - 2026-12-31 (#959): written and built.
+- 2027-01-01 (#973, the maintainer's words in chat that day: "switch ON in PROD too", "now"): §6 and Open 1 amended. The privacy notice 2027-01-1 on the website says that photos picked before the bank are sent to be checked and not kept, and the check is on: in production by the panel, elsewhere by migration 0038.

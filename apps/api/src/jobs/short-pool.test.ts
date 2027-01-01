@@ -570,6 +570,32 @@ describe("relaxing a deal-breaker for the day", () => {
     expect((await queueDayOf(ctx.client, a)).map((e) => e.candidate_id)).toEqual([d]);
   });
 
+  test("The views on drug use are never relaxed", async ({ ctx }) => {
+    const [a] = await people(ctx.client, 1, {
+      ...HER,
+      fields: { ...HER.fields, drugsAttitude: "not_ok" },
+    });
+    // Nobody fits: one is kept out by their silence on it, one by their answer.
+    await people(ctx.client, 1, men({}));
+    await people(ctx.client, 1, men({ drugsAttitude: "fine_with_it" }));
+    if (!a) throw new Error("A not written");
+    await dealBreaker(ctx.client, a, "drugsAttitude", ["not_ok"], false);
+    await openMatchingHere(ctx.client);
+    await opens(ctx.client, a);
+    const app = await appAt(ctx.client);
+    const { headers } = await signInAs(ctx.client, a);
+    expect((await readToday(app, headers)).entries).toEqual([]);
+
+    // A card it let in would say "relaxed: drug use", and so what its person answered.
+    expect(await offers(app, headers)).toEqual({ short: true, offers: [], relaxed: [] });
+    for (const kind of ["unanswered", "aside"]) {
+      const refused = await relax(app, headers, { field: "drugsAttitude", kind });
+      expect(refused.status).toBe(404);
+      expect(await codeOf(refused)).toBe("not_found");
+    }
+    expect((await readToday(app, headers)).entries).toEqual([]);
+  });
+
   test("a person whose profile no longer counts as complete is offered nothing, and relaxes nothing", async ({
     ctx,
   }) => {
@@ -819,10 +845,33 @@ describe("relaxing a deal-breaker for the day", () => {
 
     const byPerson = new Map(entries?.map((entry) => [entry.card.accountId, entry]));
     for (const person of [b, c]) {
-      expect(byPerson.get(person)?.card.fields).not.toHaveProperty("smoking");
       expect(byPerson.get(person)?.notAnswered).toEqual(["smoking"]);
     }
-    expect(JSON.stringify(entries)).not.toContain("prefer_not_to_say");
+    expect(byPerson.get(b)?.card.fields).not.toHaveProperty("smoking");
+    expect(byPerson.get(c)?.card.fields.smoking).toBe("prefer_not_to_say");
+  });
+
+  test("No card says that the views on drug use were not answered", async ({ ctx }) => {
+    const [a] = await people(ctx.client, 1, {
+      ...HER,
+      fields: { ...HER.fields, drugsAttitude: "not_ok" },
+    });
+    const [b] = await people(ctx.client, 1, men({}));
+    const [c] = await people(ctx.client, 1, men({ drugsAttitude: "not_ok" }));
+    if (!a || !b || !c) throw new Error("people not written");
+    await dealBreaker(ctx.client, a, "drugsAttitude", ["not_ok"], true);
+    // One on a field that cards do carry, so that a queue naming nothing at all does not pass.
+    await dealBreaker(ctx.client, a, "smoking", ["never"], true);
+    await openMatchingHere(ctx.client);
+    await opens(ctx.client, a);
+    const { headers } = await signInAs(ctx.client, a);
+
+    const { entries } = await readToday(await appAt(ctx.client), headers);
+
+    expect(new Set(entries?.map((entry) => entry.card.accountId))).toEqual(new Set([b, c]));
+    expect(entries?.map((entry) => entry.notAnswered)).toEqual([["smoking"], ["smoking"]]);
+    // Nor what the other answered.
+    expect(JSON.stringify(entries)).not.toMatch(/drugsAttitude|not_ok/);
   });
 
   test("the relaxation for those who did not answer lets in who preferred not to say (#958)", async ({

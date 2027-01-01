@@ -78,8 +78,8 @@ export async function listPhotos(deps: PhotoServiceDeps, accountId: string): Pro
 }
 
 /**
- * One upload: count against max_photos, run the pipeline under the
- * concurrency limit, store the three variants, insert the row. The input
+ * One upload: run the pipeline under the concurrency limit, count against
+ * max_photos, store the three variants, insert the row. The input
  * bytes are referenced by nothing after processPhoto returns; the store only
  * ever receives variants (rule 4).
  */
@@ -88,12 +88,15 @@ export async function uploadPhoto(
   input: { accountId: string; bytes: Uint8Array },
 ): Promise<Photo> {
   const maxPhotos = await matchingConfigNumber(deps.db, MAX_PHOTOS_KEY);
-  // The cheap refusal before any pixel is touched; the insert below applies
-  // the same cap again in its own statement, which is the one that holds.
+  const processed = await processUnderLimit(deps, input.bytes);
+  // Before anything is stored; the insert below applies the same cap again in
+  // its own statement, which is the one that holds. A picture that is there
+  // already is no photo too many: the last one's answer may have been lost.
   if ((await repo.countPhotos(deps.db, input.accountId)) >= maxPhotos) {
+    const there = await repo.photoOfKey(deps.db, input.accountId, processed.key);
+    if (there) return toPhoto(there);
     throw photoLimit(maxPhotos);
   }
-  const processed = await processUnderLimit(deps, input.bytes);
   // The objects first, then the row that owns them. Whatever fails in
   // between, the objects do not stay behind without a row: a picture nobody
   // can reach is still a picture kept (TD-7), so the failure path removes
@@ -116,12 +119,16 @@ export async function uploadPhoto(
   }
   if (!row) {
     await dropOrphans();
-    // The insert refuses for two reasons: the account was erased while this
-    // upload was processed (#51), or two uploads raced past the count above
-    // and this one lost. Only the second is the cap (#235).
+    // The insert refuses for three reasons: the account was erased while this
+    // upload was processed (#51), it has this very picture already, or two
+    // uploads raced past the count above and this one lost. Only the last is
+    // the cap (#235). The picture that is there is the answer to the second: an
+    // upload whose answer was lost is sent again, and is no failure.
     if (!(await repo.isAccountLive(deps.db, input.accountId))) {
       throw noLiveAccount();
     }
+    const there = await repo.photoOfKey(deps.db, input.accountId, processed.key);
+    if (there) return toPhoto(there);
     throw photoLimit(maxPhotos);
   }
   deps.logger.info(

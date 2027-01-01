@@ -1,5 +1,5 @@
 # features/matching/filters.feature
-Feature: The filters, hard both ways, and the soft preferences that only order
+Feature: The filters, hard both ways, and the soft preferences that order
   Nobody is shown to somebody who did not opt into them, in either direction
   (rule 7, the field sheet's mutual rule; #87). The hard filters are one
   function, inEachOthersPool, which the queue asks of everybody (ADR-035 §2),
@@ -21,10 +21,11 @@ Feature: The filters, hard both ways, and the soft preferences that only order
   pair's distance (queue.feature) up to nearby, close or around, since far
   accepted is no filter. Everybody has a home, so it is never paused and nobody
   is unknown to it. Without one the whole country is a person's pool.
-  The soft preferences (education, drinking, the attitude to drugs) are a
-  person's own answers. They only order the new people of a queue, counted
-  where the two are similar from both sides. They never take anybody out of a
-  pool, and never reach a card or a log line as a number.
+  The soft preferences (education, drinking, the views on drug use) are a
+  person's own answers. They order the new people of a queue, counted where the
+  two are similar from both sides. By themselves they never take anybody out of
+  a pool, and never reach a card or a log line as a number. The views on drug
+  use take a deal-breaker besides (the maintainer, 01/01/2027).
 
   Scenario Outline: A deal-breaker lets through only the answers its holder accepts, asked from either side
     Given a person with a deal-breaker on <field> accepting <accept>, <unknown> people who did not answer
@@ -57,6 +58,10 @@ Feature: The filters, hard both ways, and the soft preferences that only order
       | politics  | none_of_them   | without | none_of_them    | in     |
       | politics  | vihr           | without | nothing         | not in |
       | politics  | vihr           | with    | nothing         | in     |
+      | drugsAttitude | not_ok,not_for_me | without | not_for_me | in     |
+      | drugsAttitude | not_ok,not_for_me | with    | fine_with_it | not in |
+      | drugsAttitude | not_ok     | without | nothing         | not in |
+      | drugsAttitude | not_ok     | with    | nothing         | in     |
 
   Scenario Outline: Prefer not to say counts as no answer under a deal-breaker
     Given a person with a deal-breaker on <field> accepting <accept>, <unknown> people who did not answer
@@ -287,23 +292,23 @@ Feature: The filters, hard both ways, and the soft preferences that only order
     Examples:
       | mine                                               | theirs                                                  | count |
       | drinking=never                                     | drinking=never                                          | 1     |
-      | drinking=never                                     | drinking=rarely                                         | 1     |
-      | drinking=never                                     | drinking=socially                                       | 0     |
-      | drinking=socially                                  | drinking=often                                          | 1     |
+      | drinking=never                                     | drinking=monthly_or_less                                | 1     |
+      | drinking=never                                     | drinking=few_times_a_month                              | 0     |
+      | drinking=weekly                                    | drinking=several_times_a_week                           | 1     |
       | education=kandi                                    | education=kandi                                         | 1     |
       | education=toinen_aste                              | education=kandi                                         | 1     |
       | education=toinen_aste                              | education=maisteri                                      | 0     |
       | education=maisteri                                 | education=tohtori                                       | 1     |
       | education=peruskoulu                               | education=tohtori                                       | 0     |
-      | drugsAttitude=not_my_thing                         | drugsAttitude=dont_mind                                 | 1     |
-      | drugsAttitude=not_my_thing                         | drugsAttitude=fine_with_it                              | 0     |
+      | drugsAttitude=not_ok                               | drugsAttitude=not_for_me                                | 1     |
+      | drugsAttitude=not_ok                               | drugsAttitude=fine_with_it                              | 0     |
       | drinking=never                                     | nothing                                                 | 0     |
       | drinking=never                                     | education=kandi                                         | 0     |
-      | education=kandi,drinking=rarely,drugsAttitude=dont_mind | education=maisteri,drinking=socially,drugsAttitude=fine_with_it | 3     |
-      | education=kandi,drinking=rarely                    | education=peruskoulu,drinking=rarely                    | 1     |
+      | education=kandi,drinking=monthly_or_less,drugsAttitude=not_for_me | education=maisteri,drinking=few_times_a_month,drugsAttitude=fine_with_it | 3     |
+      | education=kandi,drinking=monthly_or_less           | education=peruskoulu,drinking=monthly_or_less           | 1     |
 
   Scenario: Soft preferences never take anybody out of a pool, nor bring anybody into one
-    Given any two people
+    Given any two people with no deal-breaker on the views on drug use
     When their soft answers change in any way
     Then whether they are in each other's pool does not change
 

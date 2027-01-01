@@ -1,10 +1,5 @@
 import { type PlainMessageKey, voiceQuestion } from "@kuutti/i18n";
-import {
-  VOICE_MAX_SECONDS,
-  VOICE_ONLY_KEYS,
-  VOICE_QUESTION_KEYS,
-  type VoiceQuestionKey,
-} from "@kuutti/schema";
+import { VOICE_MAX_SECONDS, type VoiceQuestionKey } from "@kuutti/schema";
 import * as Sentry from "@sentry/react-native";
 import { useEffect, useRef, useState } from "react";
 import { Linking, View } from "react-native";
@@ -12,7 +7,6 @@ import { Choice } from "@/components/Choice";
 import { Notice, sayAloud } from "@/components/Notice";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/locale";
-import { useQuestionDeck } from "@/lib/question-deck";
 import { useRevealOn } from "@/lib/reveal";
 import { focusOnMount } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
@@ -20,20 +14,6 @@ import { keepRecording, type Recording } from "./files";
 import { SoundRow } from "./SoundRow";
 import { usePlayer } from "./usePlayer";
 import { type Trouble, useRecorder } from "./useRecorder";
-
-/** The seven questions the designers draw, in their order: four of the written ones and the voice's own three. */
-const DRAWN: readonly VoiceQuestionKey[] = [
-  "sunday",
-  "first_date",
-  "last_laugh",
-  "ask_me",
-  ...VOICE_ONLY_KEYS,
-];
-/** Every question there is, the drawn ones first: one list for good, which a phone's deck counts on. */
-const QUESTIONS: readonly VoiceQuestionKey[] = [
-  ...DRAWN,
-  ...VOICE_QUESTION_KEYS.filter((key) => !DRAWN.includes(key)),
-];
 
 const TROUBLE: Record<Trouble, PlainMessageKey> = {
   permission: "voice.error.permission",
@@ -46,26 +26,24 @@ const PANEL = "gap-[10px] rounded-[16px] border-2 border-solid border-stroke bg-
 
 /**
  * One question answered aloud, as the designers draw it ("Let them hear you",
- * ADR-086 §1, §2): seven questions, a button that brings others, and the
- * recorder under them, which waits for a question. The first seven are those
- * they draw; the rest come in an order of this phone's own (`question-deck.ts`).
- * The one picked stays in sight whatever others are brought, and may be changed
- * with the recording made: the person's own words are never thrown away. The
- * walk before the bank and the profile's page share it; the recording is a
- * file on the phone, and theirs to send, hold or forget.
+ * ADR-086 §1, §2): a few questions (`useVoiceQuestions`, whose button the page
+ * draws in its corner), and the recorder under them, which waits for one. The
+ * one picked may be changed with the recording made: the person's own words are
+ * never thrown away. Onboarding and the profile's page share it; the recording
+ * is a file on the phone, and theirs to send, hold or forget.
  */
 export function VoiceRecorder({
+  questions,
   question,
   recording,
-  taken,
   onQuestion,
   onRecording,
   onBusy,
 }: {
+  /** Those offered now (`useVoiceQuestions`). */
+  questions: readonly VoiceQuestionKey[];
   question: VoiceQuestionKey | null;
   recording: Recording | null;
-  /** Questions answered in writing already: they are not offered again. */
-  taken: readonly string[];
   onQuestion: (question: VoiceQuestionKey) => void;
   /** A recording made, or null once the person wants another. */
   onRecording: (recording: Recording | null) => void;
@@ -74,19 +52,7 @@ export function VoiceRecorder({
 }) {
   const { t } = useT();
   const tap = useHapticTap();
-  const { page, others } = useQuestionDeck({
-    kept: "voiceDeck",
-    keys: QUESTIONS,
-    shown: DRAWN.length,
-    standing: DRAWN.length,
-    taken,
-  });
-  const offered = page ?? [];
-  const shown =
-    question === null || offered.includes(question)
-      ? offered
-      : [question, ...offered.slice(0, DRAWN.length - 1)];
-  // The recorder stands under seven questions, below the fold of most phones: a
+  // The recorder stands under the questions, below the fold of a small phone: a
   // pick brings it into sight, not a page that opens with one picked before.
   const [picked, setPicked] = useState<VoiceQuestionKey | null>(null);
   // The button changes under the finger between recording and playing: a screen
@@ -104,7 +70,7 @@ export function VoiceRecorder({
         accessibilityLabel={t("voice.title")}
         className="gap-[10px]"
       >
-        {shown.map((key) => (
+        {questions.map((key) => (
           <Choice
             key={key}
             row
@@ -118,18 +84,6 @@ export function VoiceRecorder({
           />
         ))}
       </View>
-      <Button
-        variant="link"
-        className="self-center"
-        disabled={page === null}
-        onPress={() => {
-          tap();
-          others();
-          sayAloud(t("profile.prompts.othersShown"));
-        }}
-      >
-        {t("profile.prompts.others")}
-      </Button>
       {recording === null || question === null ? (
         <Record
           ready={question !== null}

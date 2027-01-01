@@ -30,7 +30,7 @@ A voice answer goes the same way, with a file of its own shape and another check
 ```mermaid
 sequenceDiagram
   accTitle: The photo upload, part 1: from the phone to the bucket
-  accDescr: The person picks photos, each going through what follows in turn. The app runs the phone's own check, which passes everything until its classifier is built, pre-resizes the picture and posts it to the API, never to the bucket. The API checks the session, the size and the type, counts the photos, reads the header, decodes with sharp, drops the metadata and makes three WebP variants. It puts the three objects in the media bucket and inserts the photo as pending. Nothing of the original is kept.
+  accDescr: The person picks photos, each going through what follows in turn. The app runs the phone's own check, which passes everything until its classifier is built, pre-resizes the picture and posts it to the API, never to the bucket. The API checks the session, the size and the type, reads the header, decodes with sharp, drops the metadata and makes three WebP variants. It counts the photos, puts the three objects in the media bucket and inserts the photo as pending. Nothing of the original is kept.
   autonumber
   participant person as The person
   participant app as The app
@@ -42,10 +42,10 @@ sequenceDiagram
   app->>app: Pre-resizes to 1600 px on the long edge and saves a new JPEG without the original's EXIF
   app->>api: POST /photos, multipart, one part named photo, only while the initiating session is current
   api->>api: Checks the session, caps the body at 10 MB, accepts JPEG, PNG or WebP
-  api->>db: Counts the account's photos against max_photos
   api->>api: Refuses above the image concurrency limit, then reads the format and size from the file header
   api->>api: sharp decodes it, applies the EXIF orientation and drops EXIF, XMP, IPTC and the ICC profile
   api->>api: Makes full, card and thumb as WebP, keyed by the SHA-256 of full, with a blurhash
+  api->>db: Counts the account's photos against max_photos
   api->>s3: Puts media/{key}/thumb.webp, card.webp and full.webp
   api->>db: Serializes this account's insert, then inserts pending under max_photos again
 ```
@@ -57,12 +57,12 @@ sequenceDiagram
 3. The app pre-resizes the picture to 1600 px on the long edge with `expo-image-manipulator` and saves a new JPEG, which carries none of the original's EXIF, so location and camera data never leave the phone. It then deletes the picker's own copy, which can carry them, and the new JPEG once the upload has ended, whatever came of it (#884).
 4. The app posts it to `POST /photos` as multipart with one part, `photo`, using the session that began the upload. It refreshes that session first when its token is stale and may retry once after a 401. Before either send, including after building the multipart body or waiting for refresh, it checks that the same session still owns the upload; a sign-out or replacement stops that submission. This cannot recall a request that has already left the phone. Each send times out after two minutes, so a stalled upload can be retried. There is no path from the phone to the bucket (rule 4).
 5. The API checks the session before it reads the body, caps the body at 10 MB (413 `payload_too_large`), and validates the part: JPEG, PNG or WebP, anything else 400.
-6. It counts the account's photos against `max_photos` in `matching_config` (409 `photo_limit`).
-7. Above the image concurrency limit, `p-limit` at the box's vCPU count unless `IMAGE_CONCURRENCY` says otherwise, it answers 503 `media_busy` with `Retry-After` rather than queue the work. Then it reads the format, width and height from the file header alone: anything but JPEG, PNG or WebP is 415 `photo_unsupported`, and more than 30 million pixels is 422 `photo_too_many_pixels`, before any decoder runs.
-8. sharp decodes the bytes, with `limitInputPixels` as the decoder's own backstop, takes the first frame of anything animated, and turns the EXIF orientation into the pixels. Re-encoding drops EXIF, XMP, IPTC and the ICC profile. A file the decoder cannot read is 422 `photo_invalid`.
-9. Three WebP variants from one decode: `full`, at most 1600 px on the long edge and never enlarged; `card`, 800 × 1067; `thumb`, 200 × 200. The card is cropped by attention from `full`, and the thumb from the card, so the thumbnail cannot show an area outside the automatic check's image. The content key is the SHA-256 of `full`, and a blurhash is made from `thumb` for the app to paint before the bytes arrive.
+6. Above the image concurrency limit, `p-limit` at the box's vCPU count unless `IMAGE_CONCURRENCY` says otherwise, it answers 503 `media_busy` with `Retry-After` rather than queue the work. Then it reads the format, width and height from the file header alone: anything but JPEG, PNG or WebP is 415 `photo_unsupported`, and more than 30 million pixels is 422 `photo_too_many_pixels`, before any decoder runs.
+7. sharp decodes the bytes, with `limitInputPixels` as the decoder's own backstop, takes the first frame of anything animated, and turns the EXIF orientation into the pixels. Re-encoding drops EXIF, XMP, IPTC and the ICC profile. A file the decoder cannot read is 422 `photo_invalid`.
+8. Three WebP variants from one decode: `full`, at most 1600 px on the long edge and never enlarged; `card`, 800 × 1067; `thumb`, 200 × 200. The card is cropped by attention from `full`, and the thumb from the card, so the thumbnail cannot show an area outside the automatic check's image. The content key is the SHA-256 of `full`, and a blurhash is made from `thumb` for the app to paint before the bytes arrive.
+9. It counts the account's photos against `max_photos` in `matching_config`. At the cap, a picture the account has already is answered 201 with its photo, since an upload whose answer was lost is sent again (#973); anything else is 409 `photo_limit`. Nothing has been stored yet.
 10. The API puts the three objects at `media/{key}/thumb.webp`, `card.webp` and `full.webp` in the environment's media bucket, through the instance role, with an immutable cache header. The same picture uploaded twice, by one person or two, is one set of objects.
-11. It serializes inserts for the account under an advisory lock, then inserts the photo row as `pending`, owner-only, applying `max_photos` again in the same statement. Concurrent uploads therefore cannot both take the final place. If anything fails between the objects and the row, the objects are removed unless another row shares them. From here the uploaded bytes are referenced by nothing: no original is kept (rule 4).
+11. It serializes inserts for the account under an advisory lock, then inserts the photo row as `pending`, owner-only, applying `max_photos` again in the same statement. Concurrent uploads therefore cannot both take the final place. A picture the account has already, by its content key, is not inserted again, unless the check took that one out: the answer is 201 with the photo that is there, so an upload whose answer was lost can be sent again. If anything fails between the objects and the row, the objects are removed unless another row shares them. From here the uploaded bytes are referenced by nothing: no original is kept (rule 4).
 
 ## Part 2: the automatic check
 
@@ -144,7 +144,7 @@ sequenceDiagram
 
 ## Part 4: a photo picked before the bank
 
-A newcomer picks their photos before there is an account to upload them to (ADR-010 §23). Where `photo_checks_per_onboarding` is above 0, the app has each one checked as it is picked, and nothing of it is kept (ADR-090, #959). It is 0, and so off, until the privacy notice names the check.
+A newcomer picks their photos before there is an account to upload them to (ADR-010 §23). Where `photo_checks_per_onboarding` is above 0, the app has each one checked as it is picked, and nothing of it is kept (ADR-090, #959). It was 0, and so off, until the privacy notice named the check; since 2027-01-01 it is 30.
 
 ```mermaid
 sequenceDiagram
@@ -170,7 +170,7 @@ sequenceDiagram
 32. The check is on where the value is above 0 and Rekognition is what looks at photos. Off, the app sends nothing, says nothing of a check, and keeps the photos as they are picked.
 33. The app sends each picked photo, one after another, after the phone has made it smaller and dropped its metadata (steps 2 and 3); a photo that is cut or turned there is sent anew. The number is 128 random bits, made at the first check and held in memory until the app is closed: it names neither the phone nor the person. No session goes with it, since there is none.
 34. Three counts stand before the body is read, each in the process's memory: `photo_checks_per_address_hour` for the client address, then `photo_checks_per_day` for everybody together and `photo_checks_per_onboarding` for the number, which has to be well formed before the day is counted. Past any of them the answer is 429 `rate_limited`; with ten checks already under way it is 503 `media_busy`; a body over 4 MB is 413.
-35. The same pipeline as steps 7 to 9, under the same concurrency limit, with nothing put in the bucket.
+35. The same pipeline as steps 6 to 8, under the same concurrency limit, with nothing put in the bucket.
 36. The two calls that decide, on the card variant. What the description and the tips are made of is not asked for: nobody would read it.
 37. As step 16.
 38. The same decision as step 17, at the same lines. What it is sure of is answered as a reason, with no appeal; what it is unsure of is answered as nothing, since a person decides on it after the upload. No row, no object and no note is written, and the log line carries counts only. The app puts a refused photo on no list and shows the reason beside it. An answer that is not 200, or that takes over fifteen seconds, lets the photo through: the upload after the bank is checked by parts 1 and 2 whatever was answered here.

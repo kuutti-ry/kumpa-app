@@ -10,17 +10,18 @@ import {
 /**
  * The screens after the bank (#958; the maintainer, 31/12/2026): what nobody
  * has to answer, in the order of the maintainer's sheet of 01/01/2027, the
- * most useful first, so that whoever stops half-way has left those.
+ * most useful first, so that whoever stops half-way has left those; the voice
+ * answer, third there, comes before the last since that day, on their word.
  */
 export const AFTER_STEPS = [
   "ages",
   "monogamy",
-  "voice",
   ...PROFILE_PARTS.more,
+  "voice",
   "bio",
 ] as const satisfies readonly ProfilePage[];
 export type AfterStep = (typeof AFTER_STEPS)[number];
-/** Where somebody stands: on one of them, or before the first, where "Identity verified" and a friend's code come. */
+/** Where somebody stands: on one of them, or before the first, where "Identity verified" comes. */
 export type AfterAt = "start" | AfterStep;
 
 /**

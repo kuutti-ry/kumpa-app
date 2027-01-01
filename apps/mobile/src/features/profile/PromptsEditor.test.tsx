@@ -173,11 +173,11 @@ describe("picking a question", () => {
     expect(prompts).toEqual([...answered("sunday"), { key: "hidden_talent", answer: "" }]);
   });
 
-  it("writes an answer to its own question only", async () => {
+  it("writes an answer to its own question only, each line break in it a space (the maintainer, 01/01/2027)", async () => {
     await show(answered("sunday", "hidden_talent"));
     await fireEvent.changeText(
       screen.getByLabelText("Your answer to: My ideal Sunday"),
-      "A long breakfast.",
+      "A long \n\n breakfast.",
     );
     expect(prompts).toEqual([
       { key: "sunday", answer: "A long breakfast." },

@@ -254,12 +254,18 @@ function drawFields(random: Random, language: Language, consented: boolean): Pro
       })
       .split(",") as ProfileFields["nicotine"];
   }
-  const others = PROFILE_FIELDS.languages.options.filter((l) => l !== language && l !== "other");
+  const others = PROFILE_FIELDS.languages.options.filter((l) => l !== language);
   // Languages, education and height are asked of everybody (28/12/2026).
   fields.languages = [language, ...random.sample(others, random.int(0, 2))];
   fields.education = random.pick(PROFILE_FIELDS.education.options);
   if (random.chance(0.65)) {
-    fields.drinking = random.weighted({ never: 15, rarely: 30, socially: 45, often: 10 });
+    fields.drinking = random.weighted({
+      never: 15,
+      monthly_or_less: 30,
+      few_times_a_month: 30,
+      weekly: 18,
+      several_times_a_week: 7,
+    });
   }
   if (random.chance(0.4)) fields.drugsAttitude = random.pick(PROFILE_FIELDS.drugsAttitude.options);
   // One to five, as people tend to: the list takes any number (#239), the demo need not.
@@ -283,10 +289,11 @@ function drawFields(random: Random, language: Language, consented: boolean): Pro
   if (random.chance(0.5)) {
     fields.status = random
       .weighted({
-        at_work: 52,
+        at_work: 48,
         student: 20,
         "student,at_work": 8,
         entrepreneur: 8,
+        parental_leave: 4,
         between_jobs: 6,
         retired: 6,
       })
@@ -521,7 +528,7 @@ function giveSheetAnswers(people: readonly SyntheticPerson[], seed: number): voi
     fields.smoking ??= random.weighted(SMOKING);
     if (fields.education === "toinen_aste" && random.chance(VOCATIONAL_SCHOOL_SHARE)) {
       // The list is biggest first, and a big school is the likelier one.
-      const schools = schoolsFor(fields.education)?.first ?? [];
+      const schools = schoolsFor(fields.education) ?? [];
       const school = schools[random.int(0, random.int(0, schools.length - 1))];
       if (school) fields.university = [school];
     }

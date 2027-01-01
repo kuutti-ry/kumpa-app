@@ -22,8 +22,7 @@ type AskedPage = Exclude<ProfilePage, (typeof LATER)[number]>;
 const BETWEEN_STEPS = ["toSeek", "toPhotos", "toBank"] as const;
 export type BetweenStep = (typeof BETWEEN_STEPS)[number];
 
-/** The gender in more detail is asked after a non-binary gender only (ADR-019 §1). */
-export type WalkStep = AskedPage | "identityLabel" | BetweenStep;
+export type WalkStep = AskedPage | BetweenStep;
 
 export const isBetween = (step: WalkStep): step is BetweenStep =>
   (BETWEEN_STEPS as readonly WalkStep[]).includes(step);
@@ -32,11 +31,9 @@ const asked = (pages: readonly ProfilePage[]): AskedPage[] =>
   pages.filter((page): page is AskedPage => !(LATER as readonly ProfilePage[]).includes(page));
 
 type WalkPart = "about" | "seek" | "words";
-/** The walk's three counted parts, in the profile's order (`PROFILE_PARTS`), the gender's detail right after the gender. */
+/** The walk's three counted parts, in the profile's order (`PROFILE_PARTS`). */
 const PARTS: Readonly<Record<WalkPart, readonly WalkStep[]>> = {
-  about: asked(PROFILE_PARTS.about).flatMap((page): WalkStep[] =>
-    page === "gender" ? [page, "identityLabel"] : [page],
-  ),
+  about: asked(PROFILE_PARTS.about),
   seek: asked(PROFILE_PARTS.seek),
   words: asked(PROFILE_PARTS.words),
 };
@@ -63,7 +60,6 @@ export const STEP_FIELDS: Partial<Record<WalkStep, readonly ProfileFieldKey[]>> 
   kids: PAGE_FIELDS.kids,
   smoking: PAGE_FIELDS.smoking,
   intent: PAGE_FIELDS.intent,
-  identityLabel: ["identityLabel"],
 };
 
 /**
@@ -79,21 +75,13 @@ const NEEDED: Partial<Record<WalkStep, readonly ProfileFieldKey[]>> = {
 };
 export const neededOf = (step: WalkStep): readonly ProfileFieldKey[] => NEEDED[step] ?? [];
 
-type Chosen = HeldAnswers["gender"] | null;
-
-/** Whether a screen is on this person's way at all. */
-const onTheWay = (step: WalkStep, gender: Chosen): boolean =>
-  step !== "identityLabel" || gender === "non_binary";
-
 /** The screen after this one, or "done" after the last: the terms come next. */
-export const stepAfter = (step: WalkStep, gender: Chosen): WalkStep | "done" =>
-  ORDER.slice(ORDER.indexOf(step) + 1).find((next) => onTheWay(next, gender)) ?? "done";
+export const stepAfter = (step: WalkStep): WalkStep | "done" =>
+  ORDER[ORDER.indexOf(step) + 1] ?? "done";
 
 /** The screen before this one that asks something, or null before the first: the app's first screen. */
-export const stepBefore = (step: WalkStep, gender: Chosen): WalkStep | null =>
-  ORDER.slice(0, ORDER.indexOf(step)).findLast(
-    (before) => !isBetween(before) && onTheWay(before, gender),
-  ) ?? null;
+export const stepBefore = (step: WalkStep): WalkStep | null =>
+  ORDER.slice(0, ORDER.indexOf(step)).findLast((before) => !isBetween(before)) ?? null;
 
 /**
  * What a walk walked to its end holds as the screen to go on from: the terms
@@ -119,9 +107,9 @@ const answers =
 /**
  * What each screen must leave before the walk goes past it, in the walk's
  * order. Photos the phone could not open are the one thing the walk lets go of
- * (#922). The gender in more detail is not among them, since it may be skipped,
- * nor is the consent for sensitive answers: the terms ask it where the run no
- * longer has it.
+ * (#922). The gender in more detail is not among them, since nobody has to give
+ * it. The consent whom one seeks needs is no answer of the walk: the terms'
+ * screen asks it (`AgreeScreen`).
  */
 const MUST: readonly (readonly [WalkStep, (held: HeldAnswers) => boolean])[] = [
   ["name", (held) => (held.name ?? "").trim().length > 0],
@@ -155,8 +143,9 @@ const placeOf = (step: WalkStep): number => ORDER.indexOf(step);
  * the screens before it must have is still held; otherwise the first of those
  * without an answer. A walk that was done opens at its last question, which is
  * where Back from the terms leads. One that names no screen of the walk, as the
- * offer, the ages and every optional one an app from before #958 stood on, goes
- * on from the first answer still missing.
+ * offer, the ages and every optional one an app from before #958 stood on, and
+ * the gender in more detail when it had a screen of its own, goes on from the
+ * first answer still missing.
  */
 export function startOf(held: HeldAnswers | null): WalkStep {
   const marked = ORDER.find((step) => step === held?.step) ?? LAST;
@@ -164,13 +153,10 @@ export function startOf(held: HeldAnswers | null): WalkStep {
   return open !== undefined && placeOf(open) < placeOf(marked) ? open : marked;
 }
 
-/** Which part of the walk a screen is of, and where in it, among those this person is asked. */
-export function counterOf(
-  step: WalkStep,
-  gender: Chosen,
-): { kind: WalkPart; step: number; total: number } | null {
+/** Which part of the walk a screen is of, and where in it. */
+export function counterOf(step: WalkStep): { kind: WalkPart; step: number; total: number } | null {
   for (const kind of Object.keys(PARTS) as WalkPart[]) {
-    const steps = PARTS[kind].filter((one) => onTheWay(one, gender));
+    const steps = PARTS[kind];
     const at = steps.indexOf(step);
     if (at >= 0) return { kind, step: at + 1, total: steps.length };
   }

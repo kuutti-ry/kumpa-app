@@ -40,6 +40,18 @@ export function useRevealOn(shown: string | null) {
   return part;
 }
 
+/**
+ * A ref for a part that an answer over it brings, as the schools come with the
+ * level of education: under the fold nobody looks for it (the maintainer,
+ * 01/01/2027), so the page brings it into sight as it comes, and leaves alone
+ * one that was there as the page opened.
+ */
+export function useRevealBrought(there: boolean) {
+  const absent = useRef(!there);
+  if (!there) absent.current = true;
+  return useRevealOn(there && absent.current ? "brought" : null);
+}
+
 /** What a page that brings its parts into sight gives its scroll view. */
 export type ScrollProps = {
   ref: RefObject<ScrollView | null>;

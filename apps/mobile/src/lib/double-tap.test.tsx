@@ -17,8 +17,12 @@ function Pages() {
   return page === 1 ? (
     <StepFrame
       title="About you"
-      skip={{ label: "Ask me later", onPress: next }}
-      foot={<StepFoot onward={{ label: "Save and continue", onPress: next }} />}
+      foot={
+        <StepFoot
+          onward={{ label: "Save and continue", onPress: next }}
+          others={[{ label: "Continue without this", onPress: next }]}
+        />
+      }
     />
   ) : (
     <StepFrame
@@ -47,7 +51,7 @@ beforeEach(async () => {
 describe("a double tap", () => {
   it.each([
     ["the way on", "Save and continue", ACCEPT],
-    ["the way past", "Ask me later", ACCEPT],
+    ["a link under the button", "Continue without this", ACCEPT],
     ["the other way at the foot", "Save and continue", "Not now"],
   ])(
     "goes one page on by %s, and presses nothing of the page it opens",

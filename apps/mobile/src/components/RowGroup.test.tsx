@@ -134,7 +134,7 @@ describe("RowGroup", () => {
             needed: "Needed for the card",
             onPress: () => undefined,
           },
-          { key: "c", title: "Hobbies", onPress: () => undefined },
+          { key: "c", title: "Interests", onPress: () => undefined },
         ]}
       />,
     );
@@ -144,9 +144,11 @@ describe("RowGroup", () => {
     const seek = screen.getByRole("button", { name: "What you seek" });
     expect(seek.props.accessibilityHint).toBe("Needed for the card, Women, 25 to 35");
     // A row that needs nothing has no star and no words for one.
-    expect(screen.getByText("Hobbies")).toBeTruthy();
-    expect(screen.queryByText("Hobbies *")).toBeNull();
-    expect(screen.getByRole("button", { name: "Hobbies" }).props.accessibilityHint).toBeUndefined();
+    expect(screen.getByText("Interests")).toBeTruthy();
+    expect(screen.queryByText("Interests *")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Interests" }).props.accessibilityHint,
+    ).toBeUndefined();
   });
 
   it("says an answer once, where the value holds it with how far the row is done (#912)", async () => {

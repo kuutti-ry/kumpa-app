@@ -239,6 +239,55 @@
       "when": 1798799103533,
       "tag": "0033_onboarding_answers",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798823120104,
+      "tag": "0034_no_other_language",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798826136037,
+      "tag": "0035_measurable_drinking",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798826417583,
+      "tag": "0036_clearer_drug_views",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798827429361,
+      "tag": "0037_measurable_exercise",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798828140255,
+      "tag": "0038_photo_check_before_bank_on",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798829341166,
+      "tag": "0039_refusals_stay_hidden",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798829884718,
+      "tag": "0040_ten_interests_at_most",
+      "breakpoints": true
     }
   ]
 }

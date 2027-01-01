@@ -4016,7 +4016,7 @@ describe("a like that names a part of the card (#463, ADR-077)", () => {
     ],
     [
       "a shared answer",
-      "Hobbies: Yoga, shared",
+      "Interests: Yoga, shared",
       { kind: "shared", field: "hobbies", option: "yoga" },
       "Liking what you share: Yoga",
     ],

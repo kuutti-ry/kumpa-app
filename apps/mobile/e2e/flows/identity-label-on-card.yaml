@@ -1,8 +1,9 @@
 # The identity label, one's gender in more detail (#146, #958, ADR-019): asked
-# after non-binary, as many of its nine words as fit, and each shown on the card
-# in its header after the gender. Eetu, who turned 18 last month, is a newcomer;
-# the flow stops at his height, so one run per `pnpm demo:reset`, and the refusal
-# flow's check that Eetu reaches onboarding still holds.
+# under the gender, on the same page, once it is non-binary (the maintainer,
+# 01/01/2027), as many of its nine words as fit, and each shown on the card in
+# its header after the gender. Eetu, who turned 18 last month, is a newcomer;
+# the flow stops at his height, so one run per `pnpm demo:reset`, and the
+# refusal flow's check that Eetu reaches onboarding still holds.
 appId: fi.kumpa
 name: A label chosen after non-binary shows on the card after the gender
 ---
@@ -10,13 +11,8 @@ name: A label chosen after non-binary shows on the card after the gender
     file: ../common/sign-in.yaml
     env:
       PERSONA: Eetu Laine
-# The terms when they come (#418) and Identity verified, up to the invitation code.
+# The terms when they come (#418) and Identity verified.
 - runFlow: ../common/welcome-step.yaml
-# A friend's invitation code, offered once to a newcomer before the name, skipped (#107).
-- extendedWaitUntil:
-    visible: "Did a friend invite you\\?|Kutsuiko ystävä sinut\\?|Bjöd en vän in dig\\?"
-    timeout: 15000
-- tapOn: "Skip|Ohita|Hoppa över"
 - extendedWaitUntil:
     visible: "What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?"
     timeout: 15000
@@ -30,15 +26,17 @@ name: A label chosen after non-binary shows on the card after the gender
 - extendedWaitUntil:
     visible: "How do you describe yourself\\?|Miten kuvailet itseäsi\\?|Hur beskriver du dig själv\\?"
     timeout: 15000
+- assertNotVisible: "Would you like to describe your gender in more detail\\?|Haluatko kuvailla sukupuoltasi tarkemmin\\?|Vill du beskriva din könsidentitet närmare\\?"
 - tapOn: "Non-binary|Muunsukupuolinen|Icke-binär"
-- tapOn: "Continue|Jatka|Fortsätt"
+# The page moves to the words by itself; nobody has to pick one.
 - extendedWaitUntil:
     visible: "Would you like to describe your gender in more detail\\?|Haluatko kuvailla sukupuoltasi tarkemmin\\?|Vill du beskriva din könsidentitet närmare\\?"
     timeout: 15000
-- assertVisible: "Pick all that fit, or skip this\\.|Valitse kaikki sopivat tai ohita kysymys\\.|Välj allt som passar eller hoppa över frågan\\."
+- waitForAnimationToEnd
+- assertVisible: "Pick any that fit, or none\\.|Valitse sopivat tai ei mitään\\.|Välj det som passar, eller inget\\."
 - assertVisible:
     text: "Continue|Jatka|Fortsätt"
-    enabled: false
+    enabled: true
 # Whole-width rows, longer than the room over the page's foot, where a tap would
 # land on the foot (README): brought up first. A second word leaves the first.
 - scrollUntilVisible:

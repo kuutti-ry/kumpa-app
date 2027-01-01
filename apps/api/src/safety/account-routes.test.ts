@@ -78,7 +78,7 @@ const FIELDS = ProfileFields.parse({
   religion: "agnostic",
   zodiac: "corgi",
   education: "kandi",
-  drinking: "socially",
+  drinking: "few_times_a_month",
 });
 /** What the card shows of FIELDS (ADR-019 §2): what is there to be seen and what both sides matched on. */
 const CARD = {

@@ -32,3 +32,26 @@ export function contactDetailsIn(raw: string): TextContactKind | null {
   if (HANDLE.test(text)) return "handle";
   return null;
 }
+
+const LINE_BREAK = /(?<!\s)\s*[\n\r\v\f\u0085\u2028\u2029]\s*/gu;
+
+/**
+ * A text for the card runs on: each line break, with the white space around
+ * it, is one space (the maintainer, 01/01/2027), so nobody's card is stretched
+ * by empty lines. A message, a report and feedback keep theirs. The lookbehind
+ * keeps a long run of spaces linear: the text comes here before its length is
+ * checked.
+ */
+export const onOneLine = (text: string): string => text.replace(LINE_BREAK, " ");
+
+/**
+ * The text with a capital first letter and the rest as it was typed: an
+ * interest of one's own stands on a card among the list's, which all begin
+ * with one (the maintainer, 01/01/2027). A letter whose capital is longer, as
+ * the German sharp s, stays, so that no text outgrows its limit.
+ */
+export function capitalized(text: string): string {
+  const [first = ""] = text;
+  const capital = first.toUpperCase();
+  return capital.length === first.length ? capital + text.slice(first.length) : text;
+}

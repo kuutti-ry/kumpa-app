@@ -188,10 +188,10 @@ profile.section.drinking.summary:
   sv: "Hur ofta du dricker och din inställning till droger"
 
 profile.section.hobbies.summary:
-  en: "Things you like doing, as many as you like"
-  description: "What a screen reader hears as the hint of the hobbies row on the profile list (#227, #581): what its screen asks. Never drawn: the title says enough to the eye. No cap since #239."
-  fi: "Valitse niin monta harrastusta kuin haluat"
-  sv: "Saker du gärna gör, så många du vill"
+  en: "Things you like doing"
+  description: "What a screen reader hears as the hint of the hobbies row on the profile list (#227, #581): what its screen asks. Never drawn: the title says enough to the eye."
+  fi: "Asioita, joista pidät"
+  sv: "Saker du gärna gör"
 
 profile.card.beliefs:
   en: "Beliefs"
@@ -344,10 +344,10 @@ profile.field.drugsAttitude:
   sv: "Inställning till droger"
 
 profile.field.hobbies:
-  en: "Hobbies"
-  description: "Label of the hobbies field of the profile registry (#145, ADR-019)."
-  fi: "Harrastukset"
-  sv: "Hobbyer"
+  en: "Interests"
+  description: "Label of the hobbies field of the profile registry (#145, ADR-019). Interests, and no longer hobbies, since 01/01/2027 (the maintainer)."
+  fi: "Kiinnostuksen kohteet"
+  sv: "Intressen"
 
 profile.field.height:
   en: "Height"
@@ -428,10 +428,10 @@ profile.field.zodiac:
   sv: "Stjärntecken"
 
 profile.field.hobbyOther:
-  en: "Your own hobby"
+  en: "Your own interest"
   description: "Label over the text field that opens under the hobbies once Something else is chosen (#958), and the answer's name in a person's export. Nobody has to fill it in, and the card says what is typed in place of Something else."
-  fi: "Oma harrastuksesi"
-  sv: "Din egen hobby"
+  fi: "Oma kiinnostuksen kohteesi"
+  sv: "Ditt eget intresse"
 
 profile.hobbyOther.placeholder:
   en: "For example beekeeping"
@@ -452,10 +452,10 @@ profile.caption.gender:
   sv: "Välj det som passar dig bäst."
 
 profile.caption.identityLabel:
-  en: "Pick all that fit, or skip this."
-  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The gender in more detail, after Non-binary only: several answers or none, with a Skip button beside. In the profile profile.gender.label.explain stands in its place, since there is nothing to skip there."
-  fi: "Valitse kaikki sopivat tai ohita kysymys."
-  sv: "Välj allt som passar eller hoppa över frågan."
+  en: "Pick any that fit, or none."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The gender in more detail, under the gender once Non-binary is chosen: several answers or none."
+  fi: "Valitse sopivat tai ei mitään."
+  sv: "Välj det som passar, eller inget."
 
 profile.caption.height:
   en: "In centimetres, without shoes."
@@ -476,28 +476,28 @@ profile.caption.education:
   sv: "Välj den högsta utbildning du har slutfört eller går just nu."
 
 profile.caption.university:
-  en: "Add every school you study at or have studied at."
+  en: "Add schools you study or studied at."
   description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The schools, universities and vocational schools alike, as many as apply or none."
-  fi: "Lisää kaikki oppilaitokset, joissa opiskelet tai olet opiskellut."
-  sv: "Lägg till alla skolor där du studerar eller har studerat."
+  fi: "Lisää oppilaitoksia, joissa opiskelet tai olet opiskellut."
+  sv: "Lägg till skolor där du studerar eller har studerat."
 
 profile.caption.universityAbroad:
-  en: "Write its full name, for example University of Tartu."
+  en: "Write its full name, for example KTH Royal Institute of Technology."
   description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The name of a university abroad, asked once University abroad is chosen; it can be left empty."
-  fi: "Kirjoita koko nimi, esimerkiksi Tarton yliopisto."
-  sv: "Skriv hela namnet, till exempel Tartu universitet."
+  fi: "Kirjoita koko nimi, esimerkiksi KTH Royal Institute of Technology."
+  sv: "Skriv hela namnet, till exempel Kungliga Tekniska högskolan."
 
 profile.caption.guild:
-  en: "Pick every one you belong to, now or before."
+  en: "Pick the ones you belong to, now or before."
   description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The guilds and student associations of the schools named, as many as apply or none."
-  fi: "Valitse kaikki, joihin kuulut tai olet kuulunut."
-  sv: "Välj alla som du är eller har varit med i."
+  fi: "Valitse ne, joihin kuulut tai olet kuulunut."
+  sv: "Välj dem du är eller har varit med i."
 
 profile.caption.languages:
-  en: "Pick every language you could hold a conversation in."
+  en: "Pick languages you could hold a conversation in."
   description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The languages, one or more."
-  fi: "Valitse kaikki kielet, joilla pystyt keskustelemaan."
-  sv: "Välj alla språk du kan föra ett samtal på."
+  fi: "Valitse kieliä, joilla pystyt keskustelemaan."
+  sv: "Välj språk du kan föra ett samtal på."
 
 profile.caption.hasKids:
   en: "Pick the one that is true for you now."
@@ -518,10 +518,10 @@ profile.caption.smoking:
   sv: "Välj det som stämmer bäst på dig. E-cigaretter, snus och nikotinpåsar kommer härnäst."
 
 profile.caption.nicotine:
-  en: "Pick everything you use."
+  en: "Pick what you use."
   description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. Other nicotine than smoking: vaping, snus and pouches, as many as apply, or None of these."
-  fi: "Valitse kaikki, mitä käytät."
-  sv: "Välj allt du använder."
+  fi: "Valitse, mitä käytät."
+  sv: "Välj vad du använder."
 
 profile.caption.seeks:
   en: "Choose who you want to meet. You can pick more than one."
@@ -566,10 +566,10 @@ profile.caption.voice:
   sv: "Välj en fråga och svara med rösten, högst {seconds, number} sekunder."
 
 profile.caption.hobbies:
-  en: "Pick as many as you like. If yours is missing, pick Something else and type it."
-  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The hobbies, several answers. It names an option by its words, profile.option.hobbies.other, which opens a text field."
-  fi: "Valitse niin monta kuin haluat. Jos omasi puuttuu, valitse ”Jotain muuta” ja kirjoita se."
-  sv: "Välj så många du vill. Om din saknas, välj ”Något annat” och skriv den."
+  en: "Pick up to {max, number}. If yours is missing, pick Something else and type it."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The interests, {max} of them at most. It names an option by its words, profile.option.hobbies.other, which opens a text field."
+  fi: "Valitse enintään {max, number}. Jos omasi puuttuu, valitse ”Jotain muuta” ja kirjoita se."
+  sv: "Välj högst {max, number}. Om ditt saknas, välj ”Något annat” och skriv det."
 
 profile.caption.religion:
   en: "Pick the one closest to your beliefs."
@@ -584,10 +584,10 @@ profile.caption.status:
   sv: "Välj allt som stämmer på dig nu."
 
 profile.caption.field:
-  en: "Pick all the fields you study or work in."
+  en: "Pick fields you study or work in."
   description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The fields of study or work, several answers."
-  fi: "Valitse kaikki alat, joita opiskelet tai joilla työskentelet."
-  sv: "Välj alla områden du studerar eller arbetar inom."
+  fi: "Valitse aloja, joita opiskelet tai joilla työskentelet."
+  sv: "Välj områden du studerar eller arbetar inom."
 
 profile.caption.hideFromField:
   en: "Turn this on to stay hidden from people in the fields you picked."
@@ -608,16 +608,16 @@ profile.caption.drinking:
   sv: "Välj hur ofta du dricker alkohol."
 
 profile.caption.drugsAttitude:
-  en: "Pick what you think about it, not what you do."
+  en: "Pick what you think about it."
   description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The views on drug use, one answer."
-  fi: "Valitse, mitä ajattelet asiasta, ei sitä, mitä itse teet."
-  sv: "Välj vad du tycker om det, inte vad du själv gör."
+  fi: "Valitse, mitä ajattelet asiasta."
+  sv: "Välj vad du tycker om det."
 
 profile.caption.politics:
-  en: "Pick every party you could vote for, or None of them."
+  en: "Pick parties you could vote for, or None of them."
   description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The parties, several answers. It names an option by its words, profile.option.politics.none_of_them, which stands alone."
-  fi: "Valitse kaikki puolueet, joita voisit äänestää, tai ”Ei mikään näistä”."
-  sv: "Välj alla partier du kan tänka dig att rösta på, eller ”Inget av dem”."
+  fi: "Valitse puolueita, joita voisit äänestää, tai ”Ei mikään näistä”."
+  sv: "Välj partier du kan tänka dig att rösta på, eller ”Inget av dem”."
 
 profile.caption.exercise:
   en: "Pick how often you exercise."
@@ -667,24 +667,6 @@ profile.hide.showLabel:
   fi: "Näytä kortillani: {field}"
   sv: "Visa på mitt kort: {field}"
 
-profile.hide.hidden:
-  en: "Hidden from your card."
-  description: "Under the title of a hidden answer that nothing in matching reads, such as a hobby (#515). It must not say matching uses it: it does not."
-  fi: "Piilotettu kortiltasi."
-  sv: "Visas inte på ditt kort."
-
-profile.hide.hiddenMatching:
-  en: "Hidden from your card. Still used for matching."
-  description: "Under the title of a hidden answer that matching does read: what one is here for, the education level, and the fields deal-breakers can be set on, the religion and the parties among them (#515, #958)."
-  fi: "Piilotettu kortiltasi. Käytetään silti yhdistämiseen."
-  sv: "Visas inte på ditt kort men används för matchning."
-
-profile.hide.shown:
-  en: "Back on your card."
-  description: "Said by a screen reader alone, right after a person shows a hidden answer again (#515)."
-  fi: "Näkyy taas kortillasi."
-  sv: "Tillbaka på ditt kort."
-
 profile.hide.never:
   en: "Never on your card. Only used for matching."
   description: "Under the title of a field the service keeps off every card: drinking and the attitude to drugs (ADR-019 §2, #515). There is no box to tick on these, and this says why."
@@ -720,18 +702,6 @@ profile.onCard.age:
   description: "Beside an open eye on the screen right after the bank login, which is where the age comes from (#863)."
   fi: "Ikäsi on aina kortillasi"
   sv: "Din ålder står alltid på ditt kort"
-
-profile.notTold.hasKids:
-  en: "“Prefer not to say” isn’t on your card. In other people’s filters it counts as having kids."
-  description: "Under the question whether one has kids, in place of the box Show on my card, once the person prefers not to say (#958; the maintainer, 01/01/2027): a card says nothing of it, and a filter on kids leaves them out as if they had some, unless whoever set it lets such people through. It names the option by its words, profile.option.hasKids.prefer_not_to_say."
-  fi: "”En halua kertoa” ei näy kortillasi. Muiden rajauksissa se tarkoittaa, että sinulla on lapsia."
-  sv: "”Vill inte säga” syns inte på ditt kort. I andras filter räknas det som att du har barn."
-
-profile.notTold.smoking:
-  en: "“Prefer not to say” isn’t on your card. In other people’s filters it counts as smoking."
-  description: "Under the question on smoking, in place of the box Show on my card, once the person prefers not to say (#958; the maintainer, 01/01/2027): as profile.notTold.hasKids. It names the option by its words, profile.option.smoking.prefer_not_to_say."
-  fi: "”En halua kertoa” ei näy kortillasi. Muiden rajauksissa se tarkoittaa, että tupakoit."
-  sv: "”Vill inte säga” syns inte på ditt kort. I andras filter räknas det som att du röker."
 
 profile.dealBreakers.title:
   en: "Deal-breakers"
@@ -859,6 +829,18 @@ profile.filterOption.smoking.never:
   fi: "Ei koskaan"
   sv: "Aldrig"
 
+profile.filterOption.drugsAttitude.not_ok:
+  en: "Not OK with it"
+  description: "A deal-breaker's answer about somebody else's view on drug use (the maintainer, 01/01/2027). profile.option.drugsAttitude.not_ok is the person's own, in the first person; the value stored is the same."
+  fi: "Ei hyväksy"
+  sv: "Tycker inte att det är okej"
+
+profile.filterOption.drugsAttitude.not_for_me:
+  en: "Not into it but doesn't mind"
+  description: "A deal-breaker's answer about somebody else's view on drug use (the maintainer, 01/01/2027). profile.option.drugsAttitude.not_for_me is the person's own, in the first person; the value stored is the same. Names no pronoun, and has no comma: a row on What you seek joins the answers with commas."
+  fi: "Ei itselle mutta muille ok"
+  sv: "Inte intresserad själv men har inget emot det"
+
 profile.filterOption.hasKids.no:
   en: "No kids"
   description: "A deal-breaker's answer about somebody else's kids (#551): they have none. The value stored is profile.option.hasKids.no's."
@@ -919,6 +901,12 @@ profile.seek.whom.keepOne:
   fi: "Valitse vähintään yksi vaihtoehto."
   sv: "Behåll minst en."
 
+profile.tooMany:
+  en: "You can pick {max, number} at most. Take one away to pick another."
+  description: "Said under the options when the person presses one more than the list takes (the maintainer, 01/01/2027): the interests, {max} of them. The option stays unchosen."
+  fi: "Voit valita enintään {max, number}. Poista yksi, jos haluat valita toisen."
+  sv: "Du kan välja högst {max, number}. Ta bort ett för att välja ett annat."
+
 profile.seek.ages.summary:
   en: "Youngest {min, number}, oldest {max, number}"
   description: "The age window under its row on What you seek (#542): words rather than a dash, which a screen reader does not read as a range."
@@ -948,12 +936,6 @@ profile.gender.labelGoes:
   description: "Gender screen, when another gender is chosen while words for the gender in more detail are stored: a change away from non-binary clears them (#552, ADR-019 §1; several since #958). They are the ones asked for under onboarding.identityLabel.title."
   fi: "Samalla poistuvat sanat, joilla kuvailit sukupuoltasi."
   sv: "Då försvinner också orden du valde för det."
-
-profile.gender.label.explain:
-  en: "Pick all that fit."
-  description: "Gender screen, under onboarding.identityLabel.title, while non-binary is chosen (#552, #912, #958): as profile.caption.identityLabel, without the word of skipping, since with none chosen none is saved."
-  fi: "Valitse kaikki sopivat."
-  sv: "Välj allt som passar."
 
 profile.place.title:
   en: "Home"
@@ -1035,7 +1017,7 @@ profile.later.backOnce:
 
 profile.later.progress:
   en: "{answered, number} of {total, number} answered"
-  description: "Progress line of the later screens (#148)."
+  description: "How many questions are answered: a line over a step's button, and what a screen reader says of the dots of the later screens (#148; the maintainer, 01/01/2027)."
   fi: "{answered, number} / {total, number} vastattu"
   sv: "{answered, number} av {total, number} besvarade"
 
@@ -1207,6 +1189,12 @@ profile.option.status.entrepreneur:
   fi: "Yrittäjä"
   sv: "Företagare"
 
+profile.option.status.parental_leave:
+  en: "On parental leave"
+  description: "Option parental_leave of the status field (the maintainer's of 01/01/2027): at home with a small child, on any of the leaves there are for it, and not looking for work. The Finnish is the word that covers them all."
+  fi: "Perhevapaalla"
+  sv: "Föräldraledig"
+
 profile.option.status.between_jobs:
   en: "Between jobs"
   description: "Option between_jobs of the status field (#863, the maintainer's of 26/12/2026): what the person does now, in their own words."
@@ -1335,7 +1323,7 @@ profile.option.hasKids.yes_not_with_me:
 
 profile.option.hasKids.prefer_not_to_say:
   en: "Prefer not to say"
-  description: "Option prefer_not_to_say of the hasKids field (#958; the maintainer, 31/12/2026): onboarding waits for an answer, and this one tells nothing. Never on a card. profile.notTold.hasKids quotes it."
+  description: "Option prefer_not_to_say of the hasKids field (#958; the maintainer, 31/12/2026): onboarding waits for an answer, and this one tells nothing. A card says it after its question (profile.card.fact), unless its owner keeps it off."
   fi: "En halua kertoa"
   sv: "Vill inte säga"
 
@@ -1377,7 +1365,7 @@ profile.option.smoking.quitting:
 
 profile.option.smoking.prefer_not_to_say:
   en: "Prefer not to say"
-  description: "Option prefer_not_to_say of the smoking field (#958; the maintainer, 31/12/2026): onboarding waits for an answer, and this one tells nothing. Never on a card. profile.notTold.smoking quotes it."
+  description: "Option prefer_not_to_say of the smoking field (#958; the maintainer, 31/12/2026): onboarding waits for an answer, and this one tells nothing. A card says it after its question (profile.card.fact), unless its owner keeps it off."
   fi: "En halua kertoa"
   sv: "Vill inte säga"
 
@@ -1447,35 +1435,41 @@ profile.option.drinking.never:
   fi: "En koskaan"
   sv: "Aldrig"
 
-profile.option.drinking.rarely:
-  en: "Rarely"
-  description: "Option rarely of the drinking field (#145 registry, ADR-019)."
-  fi: "Harvoin"
-  sv: "Sällan"
+profile.option.drinking.monthly_or_less:
+  en: "Once a month or less"
+  description: "Option monthly_or_less of the drinking field: how often one drinks alcohol, the least but never (the maintainer, 01/01/2027: answers one can count)."
+  fi: "Kerran kuussa tai harvemmin"
+  sv: "En gång i månaden eller mer sällan"
 
-profile.option.drinking.socially:
-  en: "Socially"
-  description: "Option socially of the drinking field (#145 registry, ADR-019)."
-  fi: "Seurassa"
-  sv: "I sällskap"
+profile.option.drinking.few_times_a_month:
+  en: "A few times a month"
+  description: "Option few_times_a_month of the drinking field: more than once a month and not every week (the maintainer, 01/01/2027: answers one can count)."
+  fi: "Muutaman kerran kuussa"
+  sv: "Några gånger i månaden"
 
-profile.option.drinking.often:
-  en: "Often"
-  description: "Option often of the drinking field (#145 registry, ADR-019)."
-  fi: "Usein"
-  sv: "Ofta"
+profile.option.drinking.weekly:
+  en: "Once or twice a week"
+  description: "Option weekly of the drinking field: one or two days a week (the maintainer, 01/01/2027: answers one can count)."
+  fi: "Kerran tai kaksi viikossa"
+  sv: "En eller två gånger i veckan"
 
-profile.option.drugsAttitude.not_my_thing:
-  en: "Not my thing"
-  description: "Option not_my_thing of the drugsAttitude field (#145 registry, ADR-019)."
-  fi: "Ei minun juttuni"
-  sv: "Inte min grej"
+profile.option.drinking.several_times_a_week:
+  en: "Three or more times a week"
+  description: "Option several_times_a_week of the drinking field: the most often of the five (the maintainer, 01/01/2027: answers one can count)."
+  fi: "Vähintään kolme kertaa viikossa"
+  sv: "Tre eller fler gånger i veckan"
 
-profile.option.drugsAttitude.dont_mind:
-  en: "Don't mind"
-  description: "Option dont_mind of the drugsAttitude field (#145 registry, ADR-019)."
-  fi: "Ei haittaa"
-  sv: "Det stör mig inte"
+profile.option.drugsAttitude.not_ok:
+  en: "Not OK with me"
+  description: "Option not_ok of the drugsAttitude field (ADR-019; the maintainer, 01/01/2027): the person would not have it around them. A view, never what somebody does."
+  fi: "En hyväksy"
+  sv: "Inte okej för mig"
+
+profile.option.drugsAttitude.not_for_me:
+  en: "Not for me, but I don't mind"
+  description: "Option not_for_me of the drugsAttitude field (ADR-019; the maintainer, 01/01/2027): the person keeps out of it and has nothing against others' use."
+  fi: "Ei minua varten, mutta ei haittaa"
+  sv: "Inget för mig, men det stör mig inte"
 
 profile.option.drugsAttitude.fine_with_it:
   en: "Fine with it"
@@ -1903,23 +1897,29 @@ profile.option.exercise.never:
   fi: "En koskaan"
   sv: "Aldrig"
 
-profile.option.exercise.sometimes:
-  en: "Sometimes"
-  description: "Option sometimes of the exercise field (#145 registry, ADR-019)."
-  fi: "Joskus"
-  sv: "Ibland"
+profile.option.exercise.less_than_weekly:
+  en: "Less than once a week"
+  description: "Option less_than_weekly of the exercise field: how often one exercises, the least but never (the maintainer, 01/01/2027: answers one can count). Also on the card."
+  fi: "Harvemmin kuin kerran viikossa"
+  sv: "Mindre än en gång i veckan"
 
-profile.option.exercise.weekly:
-  en: "Weekly"
-  description: "Option weekly of the exercise field (#145 registry, ADR-019)."
-  fi: "Viikoittain"
-  sv: "Varje vecka"
+profile.option.exercise.once_a_week:
+  en: "Once a week"
+  description: "Option once_a_week of the exercise field: one time a week (the maintainer, 01/01/2027: answers one can count). Also on the card."
+  fi: "Kerran viikossa"
+  sv: "En gång i veckan"
 
-profile.option.exercise.daily:
-  en: "Daily"
-  description: "Option daily of the exercise field (#145 registry, ADR-019)."
-  fi: "Päivittäin"
-  sv: "Dagligen"
+profile.option.exercise.two_or_three_times_a_week:
+  en: "Two or three times a week"
+  description: "Option two_or_three_times_a_week of the exercise field: two or three times a week (the maintainer, 01/01/2027: answers one can count). Also on the card."
+  fi: "Kaksi tai kolme kertaa viikossa"
+  sv: "Två eller tre gånger i veckan"
+
+profile.option.exercise.four_or_more_times_a_week:
+  en: "Four or more times a week"
+  description: "Option four_or_more_times_a_week of the exercise field: the most often of the five (the maintainer, 01/01/2027: answers one can count). Also on the card."
+  fi: "Vähintään neljä kertaa viikossa"
+  sv: "Fyra eller fler gånger i veckan"
 
 profile.option.pets.dog:
   en: "Dog"
@@ -2172,12 +2172,6 @@ profile.option.university.voc_other:
   description: "Option voc_other of the university field (#958): a vocational school that is not among the 74 listed. The last of them in the picker, never marked as shared on a card. The listed ones have no texts here: each goes by its own name in every language."
   fi: "Muu ammattikoulu"
   sv: "Annan yrkesskola"
-
-profile.schools.other:
-  en: "Other schools"
-  description: "Heading in the school picker over the schools that fit the person's education level less well (#958): the vocational schools for a degree, the universities for a vocational education."
-  fi: "Muut oppilaitokset"
-  sv: "Andra skolor"
 
 profile.options.more:
   en: "Show more"
@@ -2682,12 +2676,6 @@ profile.option.languages.rmf:
   description: "Option rmf of the languages field, one of Finland's own languages by its ISO 639-3 code (#616): the language's name in the reader's language, as every option is (ADR-019 §3, amended 11/10/2026, #238)."
   fi: "Suomen romanikieli"
   sv: "Finsk romani"
-
-profile.option.languages.other:
-  en: "Another language"
-  description: "Option other of the languages field (#145 registry)."
-  fi: "Muu kieli"
-  sv: "Ett annat språk"
 
 profile.guild.other:
   en: "Another guild"
@@ -3732,6 +3720,18 @@ profile.card.shared:
   fi: "{option}, yhteinen"
   sv: "{option}, det har ni gemensamt"
 
+profile.card.moreHobbies:
+  en: "{hobbies, plural, one {+# more} other {+# more}}"
+  description: "Underlined words after the first five hobbies on a card (the maintainer, 01/01/2027), a button that shows the others. {hobbies} is all the hobbies not yet in sight, shared or not. As short as it can be: it stands in the row of the hobbies."
+  fi: "{hobbies, plural, one {+# muu} other {+# muuta}}"
+  sv: "{hobbies, plural, one {+# till} other {+# till}}"
+
+profile.card.moreHobbies.label:
+  en: "{hobbies, plural, one {Show # more interest} other {Show # more interests}}"
+  description: "What a screen reader hears for profile.card.moreHobbies: the button that shows the hobbies of a card not yet in sight."
+  fi: "{hobbies, plural, one {Näytä # kiinnostuksen kohde lisää} other {Näytä # kiinnostuksen kohdetta lisää}}"
+  sv: "{hobbies, plural, one {Visa # intresse till} other {Visa # intressen till}}"
+
 profile.card.part.picked:
   en: "In your like"
   description: "Under a photo, a prompt, the bio or a shared chip of a card in the queue that the reader tapped (#463), beside a check mark and inside an outline: the like or flower they send names this part. A short label."
@@ -3805,7 +3805,7 @@ legal.special_category.summary:
     Who you are looking for is used for matching and for statistics shown in the app in which no person can be identified. The parties you could vote for and your religion are used for matching, whether or not they are shown: other users can filter by them, and so can you. A party or a religion you have hidden still counts, and another user may therefore be able to infer it.
 
     You can withdraw the consent at any time in the app; withdrawal erases the answers and your filters by party and religion. Without the consent the answers cannot be stored, and matching cannot start without the answer to who you are looking for.
-  description: "The special-category consent the person accepts by version (#145, #960, #958, ADR-019 §4; GDPR art. 9(2)(a)). The consent itself, word for word the website's. The app draws its paragraphs, and each line of its list as the answer's name in bold with what the profile shows of it under it, so a line is '- name: what is shown' and a name has no colon."
+  description: "The special-category consent the person accepts by version (#145, #960, #958, ADR-019 §4; GDPR art. 9(2)(a)). The consent itself, word for word the website's, where the app's link opens it; the app explains it in short over that link, in onboarding.sensitive.* (the maintainer, 01/01/2027)."
   fi: |-
     Nämä vastaukset kuuluvat erityisiin henkilötietoryhmiin. Suostumuksellasi Kuutti ry saa käsitellä niitä Kumpa-sovelluksessa.
 
@@ -4767,6 +4767,18 @@ signIn.identify.kept:
   fi: "Kumpa ei tallenna pankilta saatua nimeäsi eikä henkilötunnustasi. Muut näkevät valitsemasi nimen."
   sv: "Kumpa sparar inte ditt namn eller din personbeteckning från banken. Andra ser namnet du väljer."
 
+signIn.had.title:
+  en: "You already have a profile"
+  description: "The title of the screen right after the bank login for somebody who answered the newcomer's questions and turned out to have an account with a profile (the maintainer, 01/01/2027)."
+  fi: "Sinulla on jo profiili"
+  sv: "Du har redan en profil"
+
+signIn.had.body:
+  en: "We kept it as it was. Your new answers were added only where something was missing."
+  description: "Under signIn.had.title. Nothing the profile had is changed; an answer it lacked, smoking for one, is filled in from what was answered now. Two buttons follow: Continue, and Your profile."
+  fi: "Säilytimme sen ennallaan. Uudet vastauksesi lisättiin vain kohtiin, joista puuttui jotain."
+  sv: "Vi behöll den som den var. Dina nya svar lades bara till där något saknades."
+
 signIn.stage.back:
   en: "Back"
   description: "The arrow at the top of the screens before the bank (#681, ADR-010 §22): to the screen before, the first screen at the end."
@@ -5027,7 +5039,7 @@ onboarding.age.oldest:
 
 onboarding.consents.binding:
   en: "The English text is the one that counts; this is a translation."
-  description: "Shown with the legal texts where a person reads them in a translation (#208, ADR-010 §9): on a Finnish phone, since the legal texts are written in English and Finnish and the English binds. A Swedish phone reads the English itself and is not shown this."
+  description: "Shown with the legal texts where a person reads them in a translation (#208, ADR-010 §9): where the app is in Finnish or Swedish, since the English binds. The full text is in English and Finnish alone."
   fi: "Tämä on käännös. Englanninkielinen teksti on sitova."
   sv: "Det här är en översättning. Det är den engelska texten som gäller."
 
@@ -5069,25 +5081,61 @@ onboarding.name.title:
 
 onboarding.identityLabel.title:
   en: "Would you like to describe your gender in more detail?"
-  description: "Heading of the step that asks the gender in more detail, shown after a non-binary gender only (#146), and of the same offer on the gender screen (#552). Several words may be picked (#958)."
+  description: "Over the words that say the gender in more detail, which come up under the three genders once Non-binary is chosen (#146, #552; the maintainer, 01/01/2027: on the same screen). Several may be picked (#958)."
   fi: "Haluatko kuvailla sukupuoltasi tarkemmin?"
   sv: "Vill du beskriva din könsidentitet närmare?"
 
-onboarding.identityLabel.skip:
+onboarding.after.skip:
   en: "Skip"
-  description: "Button of the identity label step that moves on without a label (#146)."
+  description: "The one button at the foot of the screens after the bank login (#958), white, while nothing on the screen is answered: it goes on without an answer. Once something is, the same button says Continue (onboarding.continue), in colour."
   fi: "Ohita"
   sv: "Hoppa över"
 
-onboarding.after.skip:
-  en: "Skip"
-  description: "Button on every screen after the bank login (#958), where nothing has to be answered: it goes on and saves nothing."
-  fi: "Ohita"
-  sv: "Hoppa över"
+onboarding.sensitive.why:
+  en: "These answers are special categories of personal data. By consenting, you allow Kuutti ry to process them in the Kumpa app."
+  description: "The special-category consent explained in the app, its first line, over the link to its full text, which is what the person consents to (legal.special_category.summary, on the website; the maintainer, 01/01/2027: shorter than it, in its own terms, and the legal text as it was). The card's lines say nothing the full text does not."
+  fi: "Nämä vastaukset kuuluvat erityisiin henkilötietoryhmiin. Suostumuksellasi Kuutti ry saa käsitellä niitä Kumpa-sovelluksessa."
+  sv: "De här svaren hör till särskilda kategorier av personuppgifter. Genom att samtycka låter du Kuutti ry behandla dem i appen Kumpa."
+
+onboarding.sensitive.seeks:
+  en: "Who you are looking for"
+  description: "The first of the three sensitive answers, as the consent's card names it in bold; the other two are the profile's own labels (profile.field.politics, profile.field.religion)."
+  fi: "Kenen seuraa etsit"
+  sv: "Vem du söker"
+
+onboarding.sensitive.seeksShown:
+  en: "Never shown on your profile"
+  description: "Under ‘Who you are looking for’ on the consent's card: what the profile shows of it."
+  fi: "Ei koskaan näy profiilissasi"
+  sv: "Visas aldrig på din profil"
+
+onboarding.sensitive.politicsShown:
+  en: "You choose if they’re shown"
+  description: "Under ‘Parties you could vote for’ on the consent's card: what the profile shows of them."
+  fi: "Sinä päätät, näkyvätkö ne"
+  sv: "Du väljer om de visas"
+
+onboarding.sensitive.religionShown:
+  en: "You choose if it’s shown"
+  description: "Under ‘Religion’ on the consent's card: what the profile shows of it."
+  fi: "Sinä päätät, näkyykö se"
+  sv: "Du väljer om den visas"
+
+onboarding.sensitive.use:
+  en: "Who you are looking for is used for matching and for statistics in which nobody can be identified. Your parties and religion are used for matching even if you hide them: other users can filter by them, and may be able to infer what you have hidden."
+  description: "The consent's card, under the three answers: what they are used for. A filter reads a hidden party or religion too."
+  fi: "Sitä, kenen seuraa etsit, käytetään yhdistämiseen ja tilastoihin, joista ketään ei voi tunnistaa. Puolueita ja uskontoasi käytetään yhdistämiseen, vaikka piilottaisit ne: muut käyttäjät voivat rajata hakuaan niiden mukaan ja voivat pystyä päättelemään, mitä olet piilottanut."
+  sv: "Vem du söker används för matchning och för statistik där ingen kan identifieras. Partierna och din religion används för matchning även om du döljer dem: andra användare kan filtrera på dem och kan eventuellt räkna ut vad du har dolt."
+
+onboarding.sensitive.withdraw:
+  en: "You can withdraw your consent in the app at any time. This erases these answers and your filters by party and religion. Without consent, the answers cannot be stored and matching cannot start."
+  description: "The consent's card, its last line: how the consent ends, and what does not work without it."
+  fi: "Voit perua suostumuksen sovelluksessa milloin tahansa. Peruminen poistaa nämä vastaukset sekä puolueita ja uskontoa koskevat rajauksesi. Ilman suostumusta vastauksia ei voida tallentaa eikä yhdistäminen voi alkaa."
+  sv: "Du kan när som helst ta tillbaka ditt samtycke i appen. Då raderas de här svaren och dina filter för partier och religion. Utan samtycke kan svaren inte sparas och matchningen kan inte börja."
 
 onboarding.seeks.allow:
   en: "I agree to Kuutti ry processing these sensitive answers"
-  description: "Label of the switch on the seek step that gives the special-category consent (#146, ADR-019 §4); the text above it is the legal wording."
+  description: "Label of the switch that gives the special-category consent, on the terms screen before the bank and on the seek step after it (#146, ADR-019 §4); above it stand the explanation and the link to the legal wording."
   fi: "Annan Kuutti ry:lle luvan käsitellä näitä arkaluonteisia tietoja"
   sv: "Jag samtycker till att Kuutti ry behandlar de här känsliga uppgifterna"
 
@@ -5331,12 +5379,6 @@ onboarding.photos.refused.removeLabel:
   fi: "Poista hylätty kuva {position, number}"
   sv: "Ta bort ej godkänt foto {position, number}"
 
-onboarding.sensitive.again:
-  en: "Kumpa didn’t keep your agreement while the app was closed, so it asks again here."
-  description: "Over the sensitive-answers consent on the terms screen before the bank login (#863), when the consent given earlier in the walk is no longer in memory: the app left the screen in between."
-  fi: "Kumpa ei säilyttänyt suostumustasi, kun sovellus oli suljettuna, joten se kysytään tässä uudelleen."
-  sv: "Kumpa sparade inte ditt samtycke medan appen var stängd, så frågan ställs här på nytt."
-
 onboarding.verified.title:
   en: "Identity verified"
   description: "Title of the screen right after the bank login of somebody new (#863)."
@@ -5409,12 +5451,6 @@ profile.bio.placeholder:
   fi: "Muutama sana itsestäsi"
   sv: "Några ord om dig"
 
-invite.step.placeholder:
-  en: "XXXXX-XXXXX"
-  description: "Placeholder in the empty invitation code field: the shape of a code, five characters, a hyphen, five more (#863). The same in every language."
-  fi: "XXXXX-XXXXX"
-  sv: "XXXXX-XXXXX"
-
 photos.title:
   en: Your photos
   description: "Photos screen heading; on onboarding's step, that step's own heading stands in its place (#581)."
@@ -5435,7 +5471,7 @@ photos.count:
 
 photos.add:
   en: Add a photo
-  description: Photos screen, the button that opens the phone's photo picker.
+  description: "Photos screen, the button that opens the phone's photo picker. Before the bank it is what a screen reader hears at the first empty place, which has a plus and no words (the maintainer, 01/01/2027)."
   fi: Lisää kuva
   sv: Lägg till ett foto
 
@@ -5469,35 +5505,17 @@ photos.state.pending:
   fi: "Tarkistuksessa"
   sv: "Under granskning"
 
-photos.state.hidden:
-  en: "Hidden"
-  description: "Photos screen, on an approved photo the person has hidden: nobody else sees it, and it keeps its place (the maintainer, 28/12/2026)."
-  fi: "Piilotettu"
-  sv: "Dolt"
-
-photos.hide:
-  en: "Hide"
-  description: "Photos screen, the link under an approved photo that takes it out of others' sight and keeps it here; its accessibility label says which photo."
-  fi: "Piilota"
-  sv: "Dölj"
-
 photos.hideLabel:
   en: "Hide photo {position, number}"
-  description: "Accessibility label of the Hide button; {position} is the photo's place in the order."
+  description: "Accessibility label of the open eye on an approved photo, which takes the photo out of others' sight and keeps it here; {position} is the photo's place in the order."
   fi: "Piilota kuva {position, number}"
   sv: "Dölj foto {position, number}"
 
-photos.show:
-  en: "Show"
-  description: "Photos screen, the link under a hidden photo that puts it back in others' sight."
-  fi: "Näytä"
-  sv: "Visa"
-
 photos.showLabel:
-  en: "Show photo {position, number}"
-  description: "Accessibility label of the Show button; {position} is the photo's place in the order."
-  fi: "Näytä kuva {position, number}"
-  sv: "Visa foto {position, number}"
+  en: "Show photo {position, number}, now hidden"
+  description: "Accessibility label of the crossed-out eye on a hidden photo, which puts the photo back in others' sight: what the press does, then how the photo is now; {position} is the photo's place in the order."
+  fi: "Näytä kuva {position, number}, nyt piilotettu"
+  sv: "Visa foto {position, number}, nu dolt"
 
 photos.state.rejected:
   en: Not accepted
@@ -5615,6 +5633,12 @@ photos.refused.localSome:
   description: "Photos screen, after several photos were picked at once (#681): the on-device check refused {refused} of them, which were not sent; the others went on. Said once, at the end. Deliberately says no more, as photos.refused.local does: the grid shows which ones arrived."
   fi: "{refused, plural, one {Yhtä kuvista ei voi käyttää.} other {# kuvaa ei voi käyttää.}}"
   sv: "{refused, plural, one {Ett av fotona kan inte användas.} other {# av fotona kan inte användas.}}"
+
+photos.already:
+  en: "{already, plural, one {You’ve already added this photo.} other {You’ve already added # of these photos.}}"
+  description: "Where photos are added, before the bank login and on the photos screen: {already} of the pictures just picked are among the person's photos already, and were not added again (the maintainer, 01/01/2027)."
+  fi: "{already, plural, one {Olet jo lisännyt tämän kuvan.} other {Olet jo lisännyt näistä kuvista #.}}"
+  sv: "{already, plural, one {Du har redan lagt till det här fotot.} other {Du har redan lagt till # av de här fotona.}}"
 
 photos.error.permission:
   en: Kumpa could not open your photos. Allow access in the phone's settings and try again.
@@ -5858,7 +5882,7 @@ photos.caption.none:
 
 photos.caption.open:
   en: "Caption of photo {position, number}"
-  description: "Photos screen, and the photos picked before the bank (#861): screen-reader label of the pencil on a photo; its value is the line chosen, or that there is none. {position} counts from 1."
+  description: "Photos screen, and the photos picked before the bank (#861): screen-reader label of the small plus on a photo, a tick once it has a caption; its value is the line chosen, or that there is none. {position} counts from 1."
   fi: "Kuvan {position, number} kuvateksti"
   sv: "Bildtext för foto {position, number}"
 
@@ -9338,7 +9362,7 @@ queue.reason.relaxedField:
 
 queue.notAnswered:
   en: "Doesn't say: {field}"
-  description: "Above a card of today's queue (TD-12, #99, ADR-042 §8): this card says nothing on the field of one of the reader's own deal-breakers. The person left it unanswered or hid it, and the text must fit both without telling which (#515). {field} is the field's label, after a colon so nothing is inflected."
+  description: "Above a card of today's queue (TD-12, #99, ADR-042 §8): this card says nothing on the field of one of the reader's own deal-breakers. The person left it unanswered or hid it, and the text must fit both without telling which (#515). {field} is the field's label, after a colon so nothing is inflected. Never for the views on drug use, which no card says, answered or not (ADR-042 §8)."
   fi: "Ei tietoa: {field}"
   sv: "Visas inte: {field}"
 
@@ -10721,202 +10745,6 @@ notices.invitationFriend.body:
   fi: "Sait kutsukoodilla {fish, plural, one {kukan} other {# kukkaa}}."
   sv: "Inbjudan gav dig {fish, plural, one {en blomma} other {# blommor}}."
 
-# --- Invitations (#107, ADR-044): a code for one friend, made and withdrawn in Settings, typed by the friend after the bank login ---
-
-settings.invite.label:
-  en: "Invitations"
-  description: "Title of the row under Account in Settings and of the screen it opens (#107): invitation codes for friends, and a code from a friend. Not the profile's invitation to answer the later questions. Short."
-  fi: "Kutsut"
-  sv: "Inbjudningar"
-  max_length: 24
-
-settings.invite.waiting:
-  en: "{waiting, plural, =0 {Create an invitation} one {One waiting to be used} other {# waiting to be used}}"
-  description: "Value of the Invitations row in Settings once the person may invite (#511, #376): how many invitations they made wait to be used, or, with none, what to do, as the button in the panel says it (the maintainer, 04/11/2026, #581)."
-  fi: "{waiting, plural, =0 {Tee kutsu} one {Yksi odottaa käyttöä} other {# odottaa käyttöä}}"
-  sv: "{waiting, plural, =0 {Skapa en inbjudan} one {En väntar på att användas} other {# väntar på att användas}}"
-
-settings.invite.earns:
-  en: "{reward, select, both {When a friend you invite finishes their profile, you get {inviterFish, plural, one {a flower} other {# flowers}} and your friend gets {friendFish, plural, one {a flower} other {# flowers}}.} inviter {When a friend you invite finishes their profile, you get {inviterFish, plural, one {a flower} other {# flowers}}.} other {When a friend you invite finishes their profile, your friend gets {friendFish, plural, one {a flower} other {# flowers}}.}}"
-  description: "The Invitations panel, what an invitation earns today (#107, ADR-044 §4, §8, #503, #581), from matching_config invitation_reward: reward says which of the two earn, both, inviter, or the friend alone; inviterFish and friendFish are their flowers (#681). Not drawn when neither earns. Never a number of days or a period (tunables)."
-  fi: "{reward, select, both {Kun kutsumasi ystävä saa profiilinsa valmiiksi, saat {inviterFish, plural, one {kukan} other {# kukkaa}} ja ystäväsi saa {friendFish, plural, one {kukan} other {# kukkaa}}.} inviter {Kun kutsumasi ystävä saa profiilinsa valmiiksi, saat {inviterFish, plural, one {kukan} other {# kukkaa}}.} other {Kun kutsumasi ystävä saa profiilinsa valmiiksi, ystäväsi saa {friendFish, plural, one {kukan} other {# kukkaa}}.}}"
-  sv: "{reward, select, both {När en vän du bjuder in gör klart sin profil får du {inviterFish, plural, one {en blomma} other {# blommor}} och din vän får {friendFish, plural, one {en blomma} other {# blommor}}.} inviter {När en vän du bjuder in gör klart sin profil får du {inviterFish, plural, one {en blomma} other {# blommor}}.} other {När en vän du bjuder in gör klart sin profil får din vän {friendFish, plural, one {en blomma} other {# blommor}}.}}"
-
-settings.invite.fish:
-  en: "A flower is a like that comes first in the other person's queue, ahead of ordinary likes."
-  description: "Under what an invitation earns, on the Invitations panel (#616): what a flower is, where many first meet the word. Drawn only with that line. ADR-039 §1, §6 and ADR-062 §2. The word flower (kukka) is the maintainer's of 18/11/2026 (#681), which settles ADR-039 Open 1; its icon is a dandelion's seed head."
-  fi: "Kukka on tykkäys, jonka vastaanottaja näkee ennen tavallisia tykkäyksiä."
-  sv: "En blomma är en gillning som visas först i den andra personens kö, före vanliga gillningar."
-
-settings.invite.notYet:
-  en: "You can invite friends once your profile is complete."
-  description: "The Invitations screen for a person whose profile is not complete (#107, ADR-044 §1): no Create an invitation until then."
-  fi: "Voit kutsua ystäviä, kun profiilisi on valmis."
-  sv: "Du kan bjuda in vänner när din profil är klar."
-
-settings.invite.make:
-  en: "Create an invitation"
-  description: "The Invitations screen, the button that makes a new code (#107, ADR-044 §5). A button in a row: short."
-  fi: "Tee kutsu"
-  sv: "Skapa en inbjudan"
-  max_length: 24
-
-settings.invite.made:
-  en: "Your invitation is ready. Its code is below."
-  description: "Said to a screen reader as an invitation is made, never drawn (#107, ADR-044, #581): the code's card appears under the button and comes into sight."
-  fi: "Kutsusi on valmis. Sen koodi on alla."
-  sv: "Din inbjudan är klar. Koden finns nedan."
-
-settings.invite.code.label:
-  en: "Your invitation code"
-  description: "The Invitations screen, the heading over a code just made (#107, ADR-044 §2)."
-  fi: "Kutsukoodisi"
-  sv: "Din inbjudningskod"
-
-settings.invite.code.spoken:
-  en: "Invitation code: {characters}"
-  description: "The Invitations screen, what a screen reader says for the code just made (#107): characters is the code one character at a time with spaces between, the two groups of five separated by a comma, so each letter and digit is read alone. After a colon."
-  fi: "Kutsukoodi: {characters}"
-  sv: "Inbjudningskod: {characters}"
-
-settings.invite.code.once:
-  en: "You’ll only see this code once. Share it with one friend."
-  description: "The Invitations screen, under a code just made (#107, ADR-044 §2): only its hash is kept, so it is never shown again."
-  fi: "Kumpa näyttää tämän koodin vain nyt. Jaa se yhdelle ystävälle."
-  sv: "Koden visas bara den här gången. Dela den med en vän."
-
-settings.invite.share:
-  en: "Share the code"
-  description: "The Invitations screen, the button under a code just made that opens the phone's share sheet with the invitation's message (#107). Short."
-  fi: "Jaa koodi"
-  sv: "Dela koden"
-  max_length: 24
-
-settings.invite.shareFailed:
-  en: "Couldn’t open the sharing menu. You can copy the code above instead."
-  description: "The Invitations screen when the phone's share sheet did not open (#107); the code stays on the screen as selectable text."
-  fi: "Jakovalikko ei auennut. Voit kopioida yllä olevan koodin."
-  sv: "Det gick inte att öppna delningsmenyn. Du kan kopiera koden ovan i stället."
-
-settings.invite.open.title:
-  en: "Waiting to be used"
-  description: "The Invitations screen, the heading over the person's invitations nobody has used yet (#107), newest first."
-  fi: "Odottaa käyttöä"
-  sv: "Väntar på att användas"
-
-settings.invite.open.made:
-  en: "Made {date}"
-  description: "The Invitations screen, one open invitation (#107): date is when it was made, d.M.yyyy with the time (formatDateTime). Its code is never shown again."
-  fi: "Tehty {date}"
-  sv: "Skapad {date}"
-
-settings.invite.open.withdraw:
-  en: "Withdraw"
-  description: "The Invitations screen, the button beside an open invitation that withdraws it after asking (#107, ADR-044 §5). One word if the language allows."
-  fi: "Peru"
-  sv: "Dra tillbaka"
-  max_length: 16
-
-settings.invite.open.withdrawLabel:
-  en: "Withdraw the invitation made {date}"
-  description: "Screen-reader label of an open invitation's Withdraw button (#107): date as in settings.invite.open.made, so two buttons are told apart."
-  fi: "Peru kutsu, joka on tehty {date}"
-  sv: "Dra tillbaka inbjudan skapad {date}"
-
-settings.invite.withdraw.title:
-  en: "Withdraw this invitation?"
-  description: "Title of the dialog that asks before an open invitation is withdrawn (#107)."
-  fi: "Perutaanko tämä kutsu?"
-  sv: "Dra tillbaka den här inbjudan?"
-
-settings.invite.withdraw.body:
-  en: "Its code stops working at once."
-  description: "The withdraw dialog's text (#107, ADR-044 §5): the invitation is deleted, so its code works no more."
-  fi: "Sen koodi lakkaa toimimasta heti."
-  sv: "Koden slutar fungera direkt."
-
-settings.invite.withdraw.cancel:
-  en: "Keep it"
-  description: "The withdraw dialog's button that closes it and keeps the invitation (#107). Short."
-  fi: "Säilytä kutsu"
-  sv: "Behåll den"
-  max_length: 24
-
-settings.invite.withdraw.confirm:
-  en: "Withdraw the invitation"
-  description: "The withdraw dialog's button that withdraws it (#107). Must differ from the row's Withdraw (settings.invite.open.withdraw)."
-  fi: "Peru kutsu"
-  sv: "Dra tillbaka inbjudan"
-  max_length: 28
-
-settings.invite.withdraw.close:
-  en: "Close"
-  description: "The withdraw dialog, screen-reader label of the close control (#107)."
-  fi: "Sulje"
-  sv: "Stäng"
-
-settings.invite.withdrawn:
-  en: "The invitation was withdrawn. Its code no longer works."
-  description: "Said to a screen reader as an invitation is withdrawn (#107, ADR-044, #581): it leaves the list, the row's value changes, and the dialog said what follows. Drawn only when the list could not be read again, so the invitation still stands there."
-  fi: "Kutsu peruttiin. Sen koodi ei enää toimi."
-  sv: "Inbjudan drogs tillbaka. Koden fungerar inte längre."
-
-settings.invite.earned.fish:
-  en: "{fish, plural, one {You have one unused flower from an invitation.} other {You have # unused flowers from invitations.}}"
-  description: "The Invitations screen (#107, ADR-044 §8, #681): fish is how many flowers invitations earned the person that are not used yet, those they made and the one they used; shown only when there is one."
-  fi: "{fish, plural, one {Sinulla on yksi kutsusta saatu kukka jäljellä.} other {Sinulla on # kutsuista saatua kukkaa jäljellä.}}"
-  sv: "{fish, plural, one {Du har en blomma kvar från en inbjudan.} other {Du har # blommor kvar från inbjudningar.}}"
-
-invite.redeem.title:
-  en: "Have an invitation code?"
-  description: "The Invitations screen, the heading over the field for a code from a friend (#107, ADR-044 §6), for a person who may still use one."
-  fi: "Onko sinulla kutsukoodi?"
-  sv: "Har du en inbjudningskod?"
-
-invite.redeem.earns:
-  en: "{reward, select, both {The code earns you {friendFish, plural, one {a flower} other {# flowers}} and your friend {inviterFish, plural, one {a flower} other {# flowers}} once your profile is complete.} other {The code earns you {friendFish, plural, one {a flower} other {# flowers}} once your profile is complete.}}"
-  description: "Over the code's field, on the Invitations screen and in onboarding's invitation step (#503, ADR-044 §12, #581): what the invitation earns the person typing it, shown only while matching_config invitation_reward gives them a flower (#681). reward is both when the inviter earns too; friendFish is the person's flowers, inviterFish their friend's."
-  fi: "{reward, select, both {Koodista saat {friendFish, plural, one {kukan} other {# kukkaa}} ja ystäväsi saa {inviterFish, plural, one {kukan} other {# kukkaa}}, kun profiilisi on valmis.} other {Koodista saat {friendFish, plural, one {kukan} other {# kukkaa}}, kun profiilisi on valmis.}}"
-  sv: "{reward, select, both {Koden ger dig {friendFish, plural, one {en blomma} other {# blommor}} och din vän {inviterFish, plural, one {en blomma} other {# blommor}} när din profil är klar.} other {Koden ger dig {friendFish, plural, one {en blomma} other {# blommor}} när din profil är klar.}}"
-
-invite.redeem.label:
-  en: "Invitation code"
-  description: "Label of the field for a code from a friend (#107), in Settings and in onboarding; case, spaces and hyphens do not matter."
-  fi: "Kutsukoodi"
-  sv: "Inbjudningskod"
-
-invite.redeem.button:
-  en: "Use the code"
-  description: "The button that sends the code typed (#107, ADR-044 §6), dimmed until it reads as a code. Short."
-  fi: "Käytä koodi"
-  sv: "Använd koden"
-  max_length: 24
-
-invite.redeem.done:
-  en: "Invitation code accepted."
-  description: "After a code that worked (#107), said in a live region, in Settings and in onboarding."
-  fi: "Koodi on vastaanotettu."
-  sv: "Koden är mottagen."
-
-invite.step.title:
-  en: "Did a friend invite you?"
-  description: "Onboarding, the optional step right after the welcome (#107), offered once to a person who may still use a code."
-  fi: "Kutsuiko ystävä sinut?"
-  sv: "Bjöd en vän in dig?"
-
-invite.step.skip:
-  en: "Skip"
-  description: "Onboarding's invitation step, the button that moves on without a code (#107). One word."
-  fi: "Ohita"
-  sv: "Hoppa över"
-  max_length: 16
-
-invite.share.message:
-  en: "You're invited to Kumpa, a free dating app for Finland where everyone signs in with their bank ID. {reward, select, both {The code earns you {friendFish, plural, one {a flower} other {# flowers}} and your friend {inviterFish, plural, one {a flower} other {# flowers}} once your profile is complete. A flower is a like that says a little more. } friend {The code earns you {friendFish, plural, one {a flower} other {# flowers}} once your profile is complete. A flower is a like that says a little more. } other {}}Get the app: {link} After signing in, type this code: {code}"
-  description: "The message the phone's share sheet sends with an invitation (#107, ADR-044 Context 5, §12), to somebody who may not know Kuutti: free, bank-verified, Finland's; what the reader gets (#503), from matching_config invitation_reward, left out when it gives them no flower (reward is both, friend, or anything else; friendFish is the reader's, inviterFish their friend's); after a colon the one link with the code in it (https://api.kuutti.app/i/XXXXX-XXXXX, #574), which sends the friend's phone to its store, and the code (XXXXX-XXXXX) after a colon at the end, to type where the store cannot carry it. Nothing else about the sender."
-  fi: "Tule mukaan. Kumpa on maksuton suomalainen deittisovellus, johon kaikki kirjautuvat pankkitunnuksilla. {reward, select, both {Kun käytät kutsukoodin ja saat profiilisi valmiiksi, saat {friendFish, plural, one {kukan} other {# kukkaa}} ja kutsujasi saa {inviterFish, plural, one {kukan} other {# kukkaa}}. Kukka on tykkäys, joka kertoo vähän enemmän. } friend {Kun käytät kutsukoodin ja saat profiilisi valmiiksi, saat {friendFish, plural, one {kukan} other {# kukkaa}}. Kukka on tykkäys, joka kertoo vähän enemmän. } other {}}Lataa sovellus: {link} Syötä kirjautumisen jälkeen tämä kutsukoodi: {code}"
-  sv: "Du är inbjuden till Kumpa, en gratis dejtingapp för vuxna i Finland där alla loggar in med sina bankkoder. {reward, select, both {Koden ger dig {friendFish, plural, one {en blomma} other {# blommor}} och din vän {inviterFish, plural, one {en blomma} other {# blommor}} när din profil är klar. En blomma är en gillning som säger lite mer. } friend {Koden ger dig {friendFish, plural, one {en blomma} other {# blommor}} när din profil är klar. En blomma är en gillning som säger lite mer. } other {}}Hämta appen: {link} Skriv in den här koden efter inloggningen: {code}"
-
 settings.contacts.intro:
   en: "Your contact details stay private until you share them in a conversation. If you change or remove a detail, it updates immediately everywhere you’ve shared it."
   description: "Ways to reach you screen, the line above the five cards (#103, #581): seen by nobody, shared one at a time, and what a change does once shared."
@@ -11273,7 +11101,7 @@ safety.report.done:
 
 settings.sensitive.title:
   en: "Sensitive answers"
-  description: "Settings, title of the special-category consent's row and of the screen with its switch (#287)."
+  description: "Title of the special-category consent: its row in Settings, the screen with its switch (#287), and the card that asks it with the terms."
   fi: "Arkaluonteiset vastaukset"
   sv: "Känsliga svar"
 
@@ -11321,7 +11149,7 @@ settings.section.security:
 
 settings.section.community:
   en: "Community"
-  description: "Heading of the Settings section with the invitations and the feedback to the moderators (#511)."
+  description: "Heading of the Settings section with the feedback to the moderators (#511)."
   fi: "Yhteisö"
   sv: "Gemenskap"
 

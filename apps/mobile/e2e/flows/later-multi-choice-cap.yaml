@@ -3,9 +3,9 @@
 # and Ask me later keeps what was stored. A list of fourteen or more shows its
 # ten commonest first, with what one has chosen among them, and Show more adds
 # the next ten until there are no more; nothing is searched (the maintainer,
-# 28/12/2026). The seventeen fields take one press, the languages four, and the
-# five answers to what one does now stand whole. Sanna's field is arts and
-# culture, which stands past the first ten, and she is at work; nothing is
+# 28/12/2026). The seventeen fields take one press, the forty languages three,
+# and the six answers to what one does now stand whole. Sanna's field is arts
+# and culture, which stands past the first ten, and she is at work; nothing is
 # saved.
 appId: fi.kumpa
 name: Field and work status take as many choices as apply, Ask me later keeps what was stored, and long lists show more on a press
@@ -52,8 +52,9 @@ name: Field and work status take as many choices as apply, Ask me later keeps wh
     timeout: 15000
 - waitForAnimationToEnd
 - assertNotVisible: "Show more|Näytä lisää|Visa fler"
-# Five answers alone on a screen are whole-width rows, chosen by their tick (README).
+# Six answers stand whole, and a chosen one is known by its tick (README).
 - assertVisible: "✓ (At work|Töissä|I arbete)"
+- assertVisible: "On parental leave|Perhevapaalla|Föräldraledig"
 - tapOn: "Student|Opiskelija|Studerande"
 - tapOn: "Retired|Eläkkeellä|Pensionerad"
 - tapOn: "Entrepreneur|Yrittäjä|Företagare"

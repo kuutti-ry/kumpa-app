@@ -66,14 +66,14 @@ flowchart TB
 1. The person opens "Your photos" from "Your profile", its "Photos" row, starred as "Needed before your card can be shown" ([Profile](profile.md#part-1-the-profile-and-a-section)). The screen says "Hold a photo and drag it to change the order. A new photo is checked before anyone else sees it." Below the limit the count of photos is not drawn: a screen reader hears it each time it changes, the one word that a photo landed. The arrow at the top, "Back to your profile", and "Done" at the end both go back; the screen has no back gesture, which the drag would start. Onboarding's photos step is this screen with no arrow, a line of its own on how many photos to add and which to start with, and its Continue the way on; once the photos could not be read or one did not go up, "Continue without this" stands under it while two do not count ([Onboarding](onboarding.md), step 70).
 2. Does the person have fewer photos than `max_photos`? Every photo counts, one not accepted too. Yes: 4. No: 3.
 3. Above "Add a photo" stands how many photos there are, of at most `max_photos`, and the button is unavailable; removing a photo (step 59) makes room. The flow ends here.
-4. The person chooses "Add a photo" and picks pictures from the phone's photo library, as many as `max_photos` still leaves room for, in the order they want them; the app offers no camera, and says nothing until the upload starts. Each picture goes through steps 5 to 11 in the order picked, one after another. A picture picked alone opens under "Crop and rotate" first: the frame has the card's shape, the picture is moved, enlarged and turned in it, and there is no filter. "Done" sends what stands in the frame, and what was cut away never leaves the phone; closing it adds nothing. Several picked together skip it. A cancelled choice changes nothing; when the app may not open the photos, it says "Kumpa could not open your photos. Allow access in the phone's settings and try again." Each notice of this screen closes with "OK".
+4. The person chooses "Add a photo" and picks pictures from the phone's photo library, as many as `max_photos` still leaves room for, in the order they want them; the app offers no camera, and says nothing until the upload starts. Each picture goes through steps 5 to 11 in the order picked, one after another. A picture picked alone opens under "Crop and rotate" first: the frame has the card's shape, the picture is moved, enlarged and turned in it, and there is no filter. "Done" sends what stands in the frame, and what was cut away never leaves the phone; closing it adds nothing. Several picked together skip it. A picture that is among the person's photos already, as the phone remembers the files it sent, is not added again, and the app says "You’ve already added this photo.", or how many of those picked; one the check took out can be added again. A cancelled choice changes nothing; when the app may not open the photos, it says "Kumpa could not open your photos. Allow access in the phone's settings and try again." Each notice of this screen closes with "OK".
 5. Not built yet (#184): the phone's own nudity check, which would refuse a nude picture before anything is sent, with "This photo cannot be used.", or, when several were picked, the others going on, once at the end, "One of the photos cannot be used." or "2 of the photos cannot be used.". Until the native build carries it, every picture passes.
 6. The app saves a copy of the picture, no larger than the size it uploads, without the camera and location data the original carried, and deletes the copy the phone's picker made for it. The picture in the person's library is never touched.
 7. The app sends the copy, saying "Uploading…" with the percent, or, when several were picked, "Uploading photo 1 of 3…" with the percent of that one. Each lands in the grid as its upload ends. If the person is signed out meanwhile, the photos still to go are not sent. Sent, refused or failed, the app then deletes its own copy.
 8. Can the API use the picture, and is there room for it? It must be a JPEG, PNG or WebP it can read and not too large, the account must have fewer than `max_photos` photos, and the API must not be busy with too many photos at once. Yes: 10. No: 9.
 9. The app says why in words, such as "The photo is too large. Choose a smaller picture.", "This file is not a photo Kumpa can use. Choose a JPEG, PNG or WebP picture.", "You already have the maximum number of photos. Remove one to add another." or "Many photos are being processed right now. Try again in a moment."; anything else, "That didn’t work. Try again." When several were picked, the rest are not sent, and those that landed before it stay. Nothing of the picture is kept: what a failure left in storage the API removes, and what even that misses the night sweeps (step 62). The flow ends here.
 10. The API makes three sizes of a clean copy (a small one for the grid, the card's, and the full size), with none of the original's metadata, and keeps no original.
-11. The API keeps the photo last in the person's order, seen by its owner only, and hands it to the automatic check at once: part 2.
+11. Has the person this very picture already, and not as one that was taken out? Then the API answers with the photo that is there, adds nothing, and the app says that it was there. Otherwise it keeps the photo last in the person's order, seen by its owner only, and hands it to the automatic check at once: part 2.
 
 ## Part 2: the automatic check
 
@@ -183,7 +183,7 @@ flowchart TB
     s39(["Adds more photos, or waits for those in review"])
   end
   subgraph app["The app"]
-    s34["Takes In review and its hourglass off the photo, and offers Hide under it"]
+    s34["Takes In review and its hourglass off the photo, and puts an open eye on it"]
     s35["Your card shows the approved photos only, in the person's order"]
     s36["Shows one tip at a time by the photos, if one applies"]
     s38["Your profile lists what is missing, and so does home's matching card, with Your profile"]
@@ -210,7 +210,7 @@ flowchart TB
 ### Steps
 
 33. A photo of the person is approved, by the check (step 20) or by a moderator (step 72). Only an approved photo is ever given to another person in the app; a moderator sees the others in the queue (part 6).
-34. In "Your photos" the photo loses "In review" and its hourglass, and "Hide" stands under it (part 8). No photo is marked or chosen as the main one: they stand in the person's order, and the first others see is the first approved one in it that is not hidden.
+34. In "Your photos" the photo loses "In review" and its hourglass, and an open eye stands on it, in the corner across from the cross (part 8). No photo is marked or chosen as the main one: they stand in the person's order, and the first others see is the first approved one in it that is not hidden.
 35. "See your card", the eye at the top of "Your profile", opens "Your card" with the approved photos only, none that is hidden, in the person's order down the card, each with its caption under the picture in one frame and, where the setting asks, its automatic description under the frame. The rest of the card is [Profile](profile.md#part-3-the-card-as-others-see-it)'s.
 36. "Your photos" shows one tip at a time by the photos, under "A tip for your photos", when one applies: the API reads it from what the check saw in the approved photos (sunglasses, a mirror selfie, a tight crop, poor light, a blur, other people, and on the first photo a lot of skin or a fish), each against its `photo_tip_` line in `matching_config`, and suggests more photos below `photo_tip_photos_suggested`, a photo in review and one the person hides counted among them. A tip about the first photo is said once for that photo, and a tip about every photo once for the photos there are, so a new order brings none back and a photo added or removed says it again; both are remembered on the phone, "Got it" or not. It is advice only and never holds a photo back.
 37. Does the profile have the approved photos a finished profile needs, a number the code fixes ([ADR-009](../adr/009-profile-and-card.md) §4; how many onboarding's photos step asks for is under [Onboarding's Open](onboarding.md#open)), in sight, and the rest of it done: a name, the height, the education level, a language, whom one seeks, the age window and enough answered questions? Yes: 40. No: 38.
@@ -231,7 +231,7 @@ flowchart TB
     s44{"What does the person do?"}
     s48["Holds a tile and drags it, or uses its actions Move earlier and Move later"]
     s57["Opens Photo descriptions in Settings and turns on Show under photos"]
-    s90(["Chooses Hide or Show under an approved photo: part 8"])
+    s90(["Presses the eye on an approved photo: part 8"])
     s60{"Remove photo, or Keep it?"}
   end
   subgraph app["The app"]
@@ -282,7 +282,7 @@ flowchart TB
 
 43. The person has photos in the grid of "Your photos". At the largest text sizes the tiles take the whole width, one under another.
 44. What does the person do? Give a photo a caption: 45. Change the order: 48. Hide one from others, or show it again: 90. Open a photo: 53. Show the automatic descriptions: 57. Remove a photo: 59.
-45. The pencil on the photo, with a tick beside it once there is a caption, opens "A caption for photo" and the photo's number: one line from a list ("Taken recently", "An old favourite", "Me in my element" and more), or "No caption"; the chosen line is marked in text.
+45. The small plus on the photo, a tick once there is a caption, opens "A caption for photo" and the photo's number: one line from a list ("Taken recently", "An old favourite", "Me in my element" and more), or "No caption"; the chosen line is marked in text.
 46. The API keeps the line's key, never words the person typed, so there is nothing to check.
 47. The tile shows the line; others read it on the card in their own language, under the picture and inside the photo's frame, and a screen reader says it with the photo. When it does not save, the app says "That didn’t work. Try again." The flow ends here.
 48. The person holds a tile and drags it to its new place, or, with a screen reader or a switch, uses the tile's actions "Move earlier" and "Move later", so a gesture is never the only way. Under reduced motion the tiles move without animation.
@@ -300,7 +300,7 @@ flowchart TB
 60. "Remove photo" or "Keep it"? Remove photo: 61. Keep it: back to 43.
 61. The API deletes the photo with its automatic description, and its stored sizes unless another photo shares them; the photos after it close up the order, and nobody is given it any more. A report that pointed at it reads "Photo removed" in the panel. The flow ends here.
 62. Each night, last of the night's jobs, every stored size a day old or more that no photo names is deleted: what a delete that failed after the photo went, or an upload that broke off, left behind. A younger one may be an upload whose photo is not in yet, so it waits. The flow ends here.
-90. The person chooses "Hide" or "Show" under an approved photo: part 8, from step 91.
+90. The person presses the eye on an approved photo: part 8, from step 91.
 
 ## Part 6: the photo queue
 
@@ -430,9 +430,9 @@ flowchart TB
 ```mermaid
 flowchart TB
   accTitle: Photos, part 8: hiding an approved photo
-  accDescr: Hide stands under each approved photo. The API hides the photo while enough other approved ones stay in sight, and from then on gives it to nobody but its owner and the moderators. When too few would stay, the app says so under the photo and nothing changes. Show puts it back in sight at its place.
+  accDescr: An eye stands on each approved photo. The API hides the photo while enough other approved ones stay in sight, and from then on gives it to nobody but its owner and the moderators. When too few would stay, the app says so under the photo and nothing changes. Show puts it back in sight at its place.
   subgraph person["The person"]
-    s91["Chooses Hide under an approved photo"]
+    s91["Presses the open eye on an approved photo"]
     s96["Chooses Show under a hidden photo"]
   end
   subgraph app["The app"]
@@ -456,12 +456,12 @@ flowchart TB
 
 ### Steps
 
-91. The person is unsure of an approved photo and chooses "Hide" under it. A photo in review or not accepted has no "Hide": nobody else is given it anyway.
+91. The person is unsure of an approved photo and presses the eye on it, open while others see the photo and heard as "Hide photo 2". A photo in review or not accepted has no eye: nobody else is given it anyway.
 92. Would the approved photos a card needs (step 37) stay in sight without this one? Yes: 94. No: 93.
 93. The app says "Two photos need to stay visible. Add another before you hide this one." under the photo, and nothing is changed. The flow ends here.
 94. The API hides the photo. From then on nobody but its owner and the moderators is given it, on a card, in a list of people or by its own address, though a link handed out before works out its short while, and it does not count among the photos a card needs. It keeps its place, its caption and its description, and the moderators see it as before, marked as hidden.
-95. The app marks the photo "Hidden", at its place in the order, with "Show" under it. No tip asks for more photos because of it (step 36).
-96. The person chooses "Show", whenever they like.
+95. The app dims the photo at its place in the order and crosses its eye out, heard as "Show photo 2, now hidden". No tip asks for more photos because of it (step 36).
+96. The person presses the crossed-out eye, whenever they like.
 97. The API gives the photo to others again; showing one is never refused.
 98. The card has the photo again, at its place. The flow ends here.
 
@@ -522,3 +522,4 @@ flowchart TB
 - 2026-12-29 (#922): somebody whose photos do not go up, or whose phone cannot open them, can go on without them in onboarding, and home says that they are missing.
 - 2026-12-31 (#959): the buttons on a photo are icons on the picture, a cross that removes it and a pencil for its caption, in place of the caption's words under it; and a photo picked alone can be cut to the card's shape and turned before it goes up.
 - 2027-01-01 (#958): onboarding's photos step says how many photos to add and to start with one that shows the face clearly.
+- 2027-01-01 (#973): an eye on the photo hides it and shows it again, in place of the words under it, and the caption's button is a small plus; a picture the person has among their photos is not added twice.

@@ -6,6 +6,7 @@ import {
   HIDDEN_FIELD_KEYS,
   HiddenField,
   HOBBIES,
+  HOBBIES_MAX,
   PhotoList,
   PROFILE_FIELD_KEYS,
   PROFILE_FIELDS,
@@ -39,6 +40,7 @@ type App = Awaited<ReturnType<typeof appWith>>["app"];
 
 const update: ProfileUpdate = {
   educationBox: true,
+  refusalBox: true,
   displayName: "Aino",
   bio: null,
   fields: {
@@ -173,21 +175,23 @@ describe("profile routes", () => {
     expect((await put(app, b.headers, { ...update, displayName: "" })).status).toBe(200);
   });
 
-  test("PUT /profile takes as many hobbies and languages as one likes (#239)", async ({ ctx }) => {
+  test("PUT /profile takes as many languages and fields of work as one likes (#239)", async ({
+    ctx,
+  }) => {
     const { app } = await appWith(ctx);
     const a = await signedInAccount(ctx.client);
     const many = {
       ...update,
       fields: {
         ...update.fields,
-        hobbies: HOBBIES.slice(0, 12),
+        field: PROFILE_FIELDS.field.options.slice(0, 12),
         languages: ["fi", "sv", "en", "ru", "et", "uk", "de"],
       },
     };
     const saved = await put(app, a.headers, many);
     expect(saved.status).toBe(200);
     expect(ProfileResponse.parse(await saved.json()).profile?.fields).toMatchObject({
-      hobbies: HOBBIES.slice(0, 12),
+      field: PROFILE_FIELDS.field.options.slice(0, 12),
       languages: ["fi", "sv", "en", "ru", "et", "uk", "de"],
     });
   });
@@ -201,7 +205,7 @@ describe("profile routes", () => {
       { ...update, fields: { ...update.fields, languages: ["fi", "xx"] } },
       { ...update, fields: { ...update.fields, height: 89 } },
       { ...update, fields: { ...update.fields, height: 261 } },
-      // As many hobbies as one likes (#239), but each once.
+      // Ten interests, but each once.
       { ...update, fields: { ...update.fields, hobbies: [HOBBIES[0], HOBBIES[0]] } },
       { ...update, fields: { ...update.fields, campus: "Otaniemi" } },
       // The coffee party left the list, and "none of them" stands alone (#239).
@@ -407,6 +411,56 @@ describe("profile routes", () => {
     expect((await exportOf(app, a.headers)).profile?.fields).toMatchObject({ hobbies: ["other"] });
   });
 
+  test("PUT /profile keeps a typed interest with a capital, and a read gives one to what was stored without (#973)", async ({
+    ctx,
+  }) => {
+    const { app } = await appWith(ctx);
+    const a = await signedInAccount(ctx.client);
+    const fields = { ...update.fields, hobbies: ["other"], hobbyOther: "keinukiikkuri" };
+    const saved = await put(app, a.headers, { ...update, fields });
+    expect(saved.status).toBe(200);
+    const stored = async () => {
+      const { rows } = await ctx.client.query<{ typed: string }>(
+        "SELECT fields->>'hobbyOther' AS typed FROM profile WHERE account_id = $1",
+        [a.accountId],
+      );
+      return rows[0]?.typed;
+    };
+    expect(await stored()).toBe("Keinukiikkuri");
+    await ctx.client.query(
+      `UPDATE profile SET fields = jsonb_set(fields, '{hobbyOther}', '"ratapölkyt"') WHERE account_id = $1`,
+      [a.accountId],
+    );
+    expect(await stored()).toBe("ratapölkyt");
+    const read = await app.request("/profile", { headers: a.headers });
+    expect(await read.json()).toMatchObject({
+      profile: { fields: { hobbyOther: "Ratapölkyt" } },
+    });
+  });
+
+  test("PUT /profile takes ten interests, and refuses an eleventh and stores nothing (#973)", async ({
+    ctx,
+  }) => {
+    const { app } = await appWith(ctx);
+    const a = await signedInAccount(ctx.client);
+    const having = (count: number) => ({
+      ...update,
+      fields: { ...update.fields, hobbies: HOBBIES.slice(0, count) },
+    });
+    const refused = await put(app, a.headers, having(HOBBIES_MAX + 1));
+    expect(refused.status).toBe(400);
+    expect(await errorCode(refused)).toBe("validation_failed");
+    const { rows } = await ctx.client.query("SELECT 1 FROM profile WHERE account_id = $1", [
+      a.accountId,
+    ]);
+    expect(rows).toHaveLength(0);
+    const taken = await put(app, a.headers, having(HOBBIES_MAX));
+    expect(taken.status).toBe(200);
+    expect(await taken.json()).toMatchObject({
+      profile: { fields: { hobbies: HOBBIES.slice(0, HOBBIES_MAX) } },
+    });
+  });
+
   test.for([
     ["a phone number", "Call me 040 1234567", "text_contact_details"],
     ["a link", "See keinu.fi/aino", "text_contact_details"],
@@ -448,37 +502,82 @@ describe("profile routes", () => {
     expect(await errorCode(response)).toBe("validation_failed");
   });
 
-  test("Prefer not to say and Something else for a gender stay on the profile, and the card says nothing of them (#958)", async ({
+  test("the card says Prefer not to say as any answer, and no word for a gender that adds nothing to it (the maintainer, 01/01/2027)", async ({
     ctx,
   }) => {
     const { app } = await appWith(ctx);
     const a = await signedInAccount(ctx.client);
     await ctx.client.query("UPDATE account SET gender = 'non_binary' WHERE id = $1", [a.accountId]);
-    const cardWith = async (answers: ProfileUpdate["fields"]) => {
+    const cardWith = async (answers: ProfileUpdate["fields"], hiddenFields: HiddenField[] = []) => {
       const fields = { ...update.fields, ...answers };
-      const saved = await put(app, a.headers, { ...update, fields, hiddenFields: [] });
+      const saved = await put(app, a.headers, { ...update, fields, hiddenFields });
       expect(saved.status).toBe(200);
       expect(ProfileResponse.parse(await saved.json()).profile?.fields).toEqual(fields);
       const preview = await app.request("/profile/card", { headers: a.headers });
       return CardPreviewResponse.parse(await preview.json()).card?.fields;
     };
+    const untold = { smoking: "prefer_not_to_say", hasKids: "prefer_not_to_say" } as const;
+    expect(await cardWith(untold)).toEqual({ ...update.fields, ...untold });
+    // Kept off the card by its box, as any other answer is.
     const { smoking: _smoking, ...rest } = update.fields;
-    expect(
-      await cardWith({
-        smoking: "prefer_not_to_say",
-        hasKids: "prefer_not_to_say",
-        identityLabel: ["other"],
-      }),
-    ).toEqual(rest);
+    expect(await cardWith(untold, ["smoking"])).toEqual({
+      ...rest,
+      hasKids: "prefer_not_to_say",
+    });
     expect(await cardWith({ identityLabel: ["agender", "other", "questioning"] })).toEqual({
       ...update.fields,
       identityLabel: ["agender", "questioning"],
     });
-    // "Just non-binary" is a word of its own.
-    expect(await cardWith({ identityLabel: ["non_binary"] })).toEqual({
-      ...update.fields,
-      identityLabel: ["non_binary"],
+    // "Just non-binary" says what the gender has said already.
+    expect(await cardWith({ identityLabel: ["non_binary"] })).toEqual(update.fields);
+    expect(await cardWith({ identityLabel: ["other"] })).toEqual(update.fields);
+  });
+
+  test("line breaks in one's own words are one space, in what is saved and in what was stored before (the maintainer, 01/01/2027)", async ({
+    ctx,
+  }) => {
+    const { app } = await appWith(ctx);
+    const a = await signedInAccount(ctx.client);
+    const words = (gap: string) => ({
+      displayName: `Aino${gap}Maria`,
+      bio: `Saunaa${gap}ja järvi.`,
+      prompts: [{ key: "sunday", answer: `Pitkä${gap}aamiainen.` }],
     });
+    const occupation = (gap: string) => `Sound${gap}engineer`;
+    const flat = words(" ");
+
+    const saved = await put(app, a.headers, {
+      ...update,
+      ...words("\n\n\n"),
+      fields: { ...update.fields, occupationTitle: occupation("\r\n") },
+    });
+    expect(saved.status).toBe(200);
+    const { rows } = await ctx.client.query(
+      `SELECT display_name AS "displayName", bio, prompts, fields->>'occupationTitle' AS work
+         FROM profile WHERE account_id = $1`,
+      [a.accountId],
+    );
+    expect(rows).toEqual([{ ...flat, work: occupation(" ") }]);
+
+    // Rows of before, which no migration touched.
+    const { bio, prompts } = words("\n \n");
+    await ctx.client.query(
+      `UPDATE profile SET bio = $2, prompts = $3::jsonb,
+              fields = fields || jsonb_build_object('occupationTitle', $4::text)
+        WHERE account_id = $1`,
+      [a.accountId, bio, JSON.stringify(prompts), occupation("\n")],
+    );
+    // The raw answers: the contract would take the breaks out by itself.
+    const read = async (path: string) =>
+      (await (await app.request(path, { headers: a.headers })).json()) as Record<string, unknown>;
+    const expected = {
+      bio: flat.bio,
+      prompts: flat.prompts,
+      fields: { occupationTitle: occupation(" ") },
+    };
+    expect((await read("/profile")).profile).toMatchObject(expected);
+    expect((await read("/profile/card")).card).toMatchObject(expected);
+    expect((await exportOf(app, a.headers)).profile).toMatchObject(expected);
   });
 
   test("PUT /profile takes a height from 90 to 260 cm, both ends included (#287)", async ({
@@ -645,7 +744,8 @@ describe("profile routes", () => {
       fields: {
         ...update.fields,
         education: "kandi",
-        drinking: "rarely",
+        drinking: "monthly_or_less",
+        drugsAttitude: "not_ok",
         field: ["tech"],
         hideFromField: true,
       },
@@ -653,7 +753,8 @@ describe("profile routes", () => {
     expect(saved.status).toBe(200);
     expect(ProfileResponse.parse(await saved.json()).profile?.fields).toMatchObject({
       education: "kandi",
-      drinking: "rarely",
+      drinking: "monthly_or_less",
+      drugsAttitude: "not_ok",
       field: ["tech"],
       hideFromField: true,
     });
@@ -745,7 +846,36 @@ describe("profile routes", () => {
   });
 
   test.for([
+    [
+      "both",
+      { hasKids: "prefer_not_to_say", smoking: "prefer_not_to_say" },
+      ["hasKids", "smoking"],
+    ],
+    ["the kids alone", { hasKids: "prefer_not_to_say", smoking: "never" }, ["hasKids"]],
+    ["smoking alone", { hasKids: "no", smoking: "prefer_not_to_say" }, ["smoking"]],
+    ["neither", { hasKids: "no", smoking: "never" }, []],
+  ] as const)(
+    "an app that says a refusal to say isn't on the card keeps it off: %s (#973)",
+    async ([, refused, off], { ctx }) => {
+      const { app } = await appWith(ctx);
+      const a = await signedInAccount(ctx.client);
+      const { refusalBox: _, ...old } = { ...update, fields: { ...update.fields, ...refused } };
+      const hiddenOf = async (body: unknown) =>
+        ProfileResponse.parse(await (await put(app, a.headers, body)).json()).profile?.hiddenFields;
+      expect(await hiddenOf({ ...old, hiddenFields: ["religion"] })).toEqual(["religion", ...off]);
+      // Named by it all the same, each is there once.
+      expect(await hiddenOf({ ...old, hiddenFields: ["smoking", "hasKids"] })).toEqual([
+        "smoking",
+        "hasKids",
+      ]);
+      // An app with the box says for itself.
+      expect(await hiddenOf({ ...old, refusalBox: true, hiddenFields: [] })).toEqual([]);
+    },
+  );
+
+  test.for([
     ["a soft field, which no card carries", ["drinking"]],
+    ["the views on drug use, which no card carries either", ["drugsAttitude"]],
     ["a setting", ["hideFromField"]],
     ["the name of a school abroad, which goes with its school", ["universityAbroad"]],
     ["a typed hobby, which goes with the hobbies", ["hobbyOther"]],
@@ -1009,9 +1139,9 @@ describe("profile routes", () => {
     expect(body.completeness.missing).toEqual(["seeks", "photos"]);
     // The pending upload becomes the second approved photo: enough for
     // completeness on photos; the tip for one more is on GET /photos (#287).
-    await ctx.client.query("UPDATE photo SET state = 'approved' WHERE account_id = $1", [
-      a.accountId,
-    ]);
+    const approveAll = () =>
+      ctx.client.query("UPDATE photo SET state = 'approved' WHERE account_id = $1", [a.accountId]);
+    await approveAll();
     const preview = async () =>
       CardPreviewResponse.parse(
         await (await app.request("/profile/card", { headers: a.headers })).json(),
@@ -1023,7 +1153,8 @@ describe("profile routes", () => {
     expect(two.completeness.missing).toEqual(["seeks"]);
     expect((await photoList()).tips).toEqual(["few_photos"]);
     // A third clears it.
-    await approvedPhotos(ctx, app, a.headers, 1);
+    await upload(app, a.headers, await fixturePng(91, 91));
+    await approveAll();
     const three = await preview();
     expect(three.card?.photos).toHaveLength(3);
     expect((await photoList()).tips).toEqual([]);

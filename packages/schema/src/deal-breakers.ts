@@ -37,8 +37,8 @@ export type DealBreakerField = z.infer<typeof DealBreakerField>;
  * relations of a number (#508) or of a list that has some (`not_vaping`,
  * #958), the bands of the distance. Never a list's
  * "other", which names no answer two people can be known to share: two who
- * chose Another language may speak none in common (the maintainer,
- * 07/11/2026, #616), and never "Prefer not to say", which the switch for
+ * chose Something else of the religions may have none in common (#616, #960),
+ * and never "Prefer not to say", which the switch for
  * those who did not answer covers (#958). A stored filter that accepted one
  * reads without it, and one that accepted nothing else reads as none
  * (`dealBreakersFrom`).

@@ -1,3 +1,4 @@
+import { LATER_FIELD_ORDER } from "@kuutti/schema";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
 import type * as React from "react";
@@ -9,6 +10,14 @@ import { FAILED_TO_LOAD } from "@/test/failed";
 import { expectPinnedHeader } from "@/test/layout";
 import { renderWithTheme, underProviders } from "@/test/render";
 import { LaterFieldScreen, laterFieldsShown, laterProgress, screenOpen } from "./LaterFieldScreen";
+
+/** What the page brought into sight; which part, and how a page scrolls, are FieldEditor's and reveal.scroll's tests. */
+const mockReveal = jest.fn();
+jest.mock("@/lib/reveal", () => {
+  const actual = jest.requireActual<typeof import("@/lib/reveal")>("@/lib/reveal");
+  return { ...actual, useReveal: () => ({ ...actual.useReveal(), reveal: mockReveal }) };
+});
+beforeEach(() => mockReveal.mockReset());
 
 /** The names of the radio groups on the screen, each a plain view that a role query would leave out. */
 const radioGroups = () =>
@@ -205,6 +214,19 @@ const answerBoxes = () =>
 /** A screen reader running: a number is a minus and a plus, not a slider (`usePlainButtons`, #861). */
 const reader = (on: boolean) =>
   (AccessibilityInfo.isScreenReaderEnabled as jest.Mock).mockResolvedValue(on);
+/** The count, which the dots draw and only a screen reader is told in words (the maintainer, 01/01/2027). */
+const progress = (answered: number) => screen.getByLabelText(`${answered} of 16 answered`);
+/** The questions whose dot is filled, by their place, and the long one's, this screen's own. */
+const dots = () => {
+  const drawn = screen.container
+    .queryAll((node) => node.type === "View" && /\bh-\[7px\]/.test(String(node.props.className)))
+    .map((node) => String(node.props.className));
+  return {
+    total: drawn.length,
+    filled: drawn.flatMap((look, at) => (look.includes("bg-primary") ? [at + 1] : [])),
+    long: drawn.flatMap((look, at) => (look.includes("w-[18px]") ? [at + 1] : [])),
+  };
+};
 const cardBox = (field: string) =>
   screen.getByRole("checkbox", { name: `Show on my card: ${field}` });
 
@@ -215,7 +237,7 @@ describe("LaterFieldScreen", () => {
     const { puts } = fakeApi(named(NEEDED_FIRST));
     await show(<LaterFieldScreen field="religion" />);
     await waitFor(() => expect(screen.getByText("When you have a moment")).toBeTruthy());
-    expect(screen.getByText("3 of 16 answered")).toBeTruthy();
+    expect(progress(3).props.accessibilityLiveRegion).toBe("polite");
     expect(answer("Atheist")).toBeTruthy();
     checkA11y();
     await press(screen.getByRole("button", { name: "Ask me later" }));
@@ -229,7 +251,17 @@ describe("LaterFieldScreen", () => {
       fields: { ...NEEDED_FIRST, religion: "atheist" },
     });
     await waitFor(() => expect(router.push).toHaveBeenCalledTimes(2));
-    expect(screen.getByText("4 of 16 answered")).toBeTruthy();
+    expect(progress(4)).toBeTruthy();
+  });
+
+  it("draws a dot for each question, filled where it is answered, and the count in no words of its own (the maintainer, 01/01/2027)", async () => {
+    // The fourth and the fifth, kids, were passed over; the sixth has a companion still to answer.
+    fakeApi(named({ ...NEEDED_FIRST, smoking: "never" }));
+    await show(<LaterFieldScreen field="religion" />);
+    await waitFor(() => expect(progress(3)).toBeTruthy());
+    const here = LATER_FIELD_ORDER.indexOf("religion") + 1;
+    expect(dots()).toEqual({ total: 16, filled: [1, 2, 3, here], long: [here] });
+    expect(screen.queryByText(/answered/)).toBeNull();
   });
 
   // The job title stands under the field of work, where the keyboard comes up.
@@ -311,7 +343,7 @@ describe("LaterFieldScreen", () => {
       {
         fields: { hasKids: "yes_with_me" },
         // With those that start off the card (#958, #960).
-        hiddenFields: expect.arrayContaining(["religion", "politics", "education", "hasKids"]),
+        hiddenFields: ["religion", "politics", "education", "nicotine", "hasKids"],
       },
     ]);
     checkA11y();
@@ -345,7 +377,7 @@ describe("LaterFieldScreen", () => {
   it("moves on past answered fields, to the next one without an answer", async () => {
     fakeApi(named({ status: ["at_work"], field: ["tech"] }));
     await show(<LaterFieldScreen field="religion" />);
-    await waitFor(() => expect(screen.getByText("2 of 16 answered")).toBeTruthy());
+    await waitFor(() => expect(progress(2)).toBeTruthy());
     expect(router.replace).not.toHaveBeenCalled();
     await press(screen.getByRole("button", { name: "Ask me later" }));
     expect(router.push).toHaveBeenCalledWith("/profile/later/drinking");
@@ -364,7 +396,7 @@ describe("LaterFieldScreen", () => {
     [
       "en-US",
       ["Smoking", "Pick the one closest to you. Vapes, snus and pouches come next."],
-      ["Other nicotine", "Pick everything you use."],
+      ["Other nicotine", "Pick what you use."],
     ],
     [
       "fi-FI",
@@ -372,7 +404,7 @@ describe("LaterFieldScreen", () => {
         "Tupakointi",
         "Valitse sinua lähin vaihtoehto. Sähkötupakasta, nuuskasta ja nikotiinipusseista kysytään seuraavaksi.",
       ],
-      ["Muu nikotiini", "Valitse kaikki, mitä käytät."],
+      ["Muu nikotiini", "Valitse, mitä käytät."],
     ],
     [
       "sv-FI",
@@ -380,7 +412,7 @@ describe("LaterFieldScreen", () => {
         "Rökning",
         "Välj det som stämmer bäst på dig. E-cigaretter, snus och nikotinpåsar kommer härnäst.",
       ],
-      ["Annat nikotin", "Välj allt du använder."],
+      ["Annat nikotin", "Välj vad du använder."],
     ],
   ])(
     "says under each question how to fill it in, and nothing over the first, in %s (#958)",
@@ -407,10 +439,10 @@ describe("LaterFieldScreen", () => {
     it("one answer as radios, in a group the question names", async () => {
       fakeApi(named({}));
       await show(<LaterFieldScreen field="exercise" />);
-      await waitFor(() => expect(answer("Weekly")).toBeTruthy());
+      await waitFor(() => expect(answer("Once a week")).toBeTruthy());
       expect(screen.getByLabelText("Exercise").props.accessibilityRole).toBe("radiogroup");
-      expect(screen.getAllByRole("radio")).toHaveLength(4);
-      expect(screen.queryByRole("button", { name: "Weekly" })).toBeNull();
+      expect(screen.getAllByRole("radio")).toHaveLength(5);
+      expect(screen.queryByRole("button", { name: "Once a week" })).toBeNull();
       checkA11y();
     });
 
@@ -590,7 +622,7 @@ describe("LaterFieldScreen", () => {
     it("counts the screen done with the education alone, and still sixteen screens", async () => {
       fakeApi(named({ education: "kandi" }));
       await show(<LaterFieldScreen field="hasKids" />);
-      await waitFor(() => expect(screen.getByText("1 of 16 answered")).toBeTruthy());
+      await waitFor(() => expect(progress(1)).toBeTruthy());
       expect(laterProgress({ university: ["laurea"], guild: ["laurea_lato"] })).toEqual({
         answered: 0,
         total: 16,
@@ -610,21 +642,38 @@ describe("LaterFieldScreen", () => {
       expect(puts[0]?.fields).toEqual({ education: "kandi" });
     });
 
-    it("asks after upper secondary school for the vocational schools first, and after comprehensive school for none (#958)", async () => {
+    it("asks after upper secondary school for the vocational schools alone, and after comprehensive school for none (the maintainer, 01/01/2027)", async () => {
       const { puts } = fakeApi(named({}));
       await show(<LaterFieldScreen field="education" />);
       await waitFor(() => expect(answer("Comprehensive school")).toBeTruthy());
       await press(answer("Upper secondary or vocational school"));
       expect(screen.queryByRole("checkbox", { name: optionName("Aalto University") })).toBeNull();
       await press(school("Stadin ammattiopisto"));
-      // The universities stand behind a row under them.
-      await press(screen.getByRole("button", { name: "Other schools" }));
-      expect(school("Aalto University")).toBeTruthy();
+      for (let more = true; more; more = screen.queryByText("Show more") !== null) {
+        await press(screen.getByRole("button", { name: "Show more" }));
+      }
+      expect(school("Another vocational school")).toBeTruthy();
+      expect(screen.queryByRole("checkbox", { name: optionName("Aalto University") })).toBeNull();
       await press(answer("Comprehensive school"));
       expect(screen.queryByText("School")).toBeNull();
       await press(screen.getByRole("button", { name: "Continue" }));
       await waitFor(() => expect(puts).toHaveLength(1));
       expect(puts[0]?.fields).toEqual({ education: "peruskoulu" });
+    });
+
+    it("brings the school into sight as a level leads to it, and nothing as it opens with one (the maintainer, 01/01/2027)", async () => {
+      fakeApi(named({}));
+      await show(<LaterFieldScreen field="education" />);
+      await waitFor(() => expect(answer("Doctorate")).toBeTruthy());
+      expect(mockReveal).not.toHaveBeenCalled();
+      await press(answer("Doctorate"));
+      await waitFor(() => expect(mockReveal).toHaveBeenCalledTimes(1));
+
+      mockReveal.mockReset();
+      fakeApi(named({ education: "tohtori", university: ["aalto"] }));
+      await show(<LaterFieldScreen field="education" once />);
+      await waitFor(() => expect(school("Aalto University")).toBeTruthy());
+      expect(mockReveal).not.toHaveBeenCalled();
     });
 
     it("writes no school on Ask me later", async () => {
@@ -650,13 +699,13 @@ describe("LaterFieldScreen", () => {
         fireEvent(wheel(), "accessibilityAction", { nativeEvent: { actionName } });
         await settle();
       });
-    // From the middle it stands at, which is no answer until it is moved.
+    // From the average it stands at, which is no answer until it is moved.
     await turn("increment");
     await turn("increment");
-    expect(wheel().props.accessibilityValue).toMatchObject({ text: "177\u00a0cm" });
+    expect(wheel().props.accessibilityValue).toMatchObject({ text: "172\u00a0cm" });
     await press(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(puts).toHaveLength(1));
-    expect(puts[0]?.fields).toEqual({ height: 177 });
+    expect(puts[0]?.fields).toEqual({ height: 172 });
     // A card needs it (the maintainer, 28/12/2026).
     expect(screen.queryByRole("button", { name: "Clear the answer" })).toBeNull();
   });
@@ -683,10 +732,10 @@ describe("LaterFieldScreen", () => {
     languages: ["fi"],
     education: "kandi",
     drinking: "never",
-    drugsAttitude: "not_my_thing",
+    drugsAttitude: "not_for_me",
     hobbies: ["yoga"],
     height: 170,
-    exercise: "weekly",
+    exercise: "once_a_week",
     pets: ["dog"],
     status: ["at_work"],
     field: ["tech"],
@@ -699,7 +748,7 @@ describe("LaterFieldScreen", () => {
   it("stays on the first field when every later field is answered, and leads on to the e-mail", async () => {
     fakeApi(named(ALL_ANSWERED));
     await show(<LaterFieldScreen field="height" />);
-    await waitFor(() => expect(screen.getByText("16 of 16 answered")).toBeTruthy());
+    await waitFor(() => expect(progress(16)).toBeTruthy());
     expect(router.replace).not.toHaveBeenCalled();
     await press(screen.getByRole("button", { name: "Ask me later" }));
     expect(router.push).toHaveBeenCalledWith("/account/email");
@@ -1058,7 +1107,7 @@ describe("LaterFieldScreen", () => {
       const { puts } = fakeApi(named(ALL_ANSWERED));
       const popped = popping(puts);
       await show(<LaterFieldScreen field="pets" once />);
-      await waitFor(() => expect(screen.getByText("16 of 16 answered")).toBeTruthy());
+      await waitFor(() => expect(progress(16)).toBeTruthy());
       await press(button(SKIP));
       expect(popped).toHaveLength(1);
       expect(router.push).not.toHaveBeenCalled();

@@ -9,16 +9,17 @@ import {
   type PromptAnswer,
 } from "@kuutti/schema";
 import { useEffect, useRef, useState } from "react";
-import { AppState, BackHandler, Platform, type ScrollView } from "react-native";
+import { BackHandler, Platform, type ScrollView } from "react-native";
 import { CardNote } from "@/components/CardNote";
 import { StepFoot, StepFrame } from "@/components/step-frame";
 import { PickedPhotos } from "@/features/media";
 import {
+  asksDetail,
   CardLine,
   captionOf,
   carriesContact,
   FieldEditor,
-  GenderChips,
+  GenderEditor,
   type HomeAnswer,
   HomeEditor,
   NameEditor,
@@ -37,10 +38,7 @@ import {
   type HeldPhoto,
   holdAnswers,
   keepPhoto,
-  withdrawHeldConsent,
 } from "../held-answers";
-import { bundledVersion, consentLocale } from "../onboarding/client";
-import { SensitiveConsent } from "../SensitiveConsent";
 import { Between } from "./Between";
 import {
   type BetweenStep,
@@ -80,7 +78,6 @@ type AskingStep = Exclude<WalkStep, BetweenStep>;
 const TITLES: Record<AskingStep, PlainMessageKey> = {
   name: "onboarding.name.title",
   gender: "onboarding.gender.title",
-  identityLabel: "onboarding.identityLabel.title",
   height: "onboarding.height.title",
   home: "onboarding.home.title",
   education: "onboarding.about.education",
@@ -127,15 +124,14 @@ const NOTES: Partial<Record<WalkStep, "always" | "nobody" | "words">> = {
  * bank (#959, ADR-090) each is shown to it as it is picked, and one it could
  * not look at goes on the list all the same. Each screen's answers are held on
  * the phone as its button leaves it (`holdAnswers`), with the screen to go on
- * from, so an app the system ends loses nothing but the consent for sensitive
- * answers, which the terms ask again; nothing else is sent, and the bank login
- * saves it all. What an app from before #958 held besides goes with them,
+ * from, so an app the system ends loses nothing; nothing else is sent, and the
+ * bank login saves it all. What an app from before #958 held besides goes with them,
  * though no screen here asks it. A text a person types is held to the
  * plain-text rule here, in the API's own words, since after the bank nothing
- * of this is asked again. The consent is the person's at the phone: the switch
- * goes off when the app leaves the screen, and turning it off withdraws what
- * was held. The arrow, and Android's back, go to the question before, and from
- * the first to the app's first screen.
+ * of this is asked again. Nothing here asks for a consent: what a person agrees
+ * to is on the screen after the walk (`AgreeScreen`), and until then the answers
+ * are on this phone alone. The arrow, and Android's back, go to the question
+ * before, and from the first to the app's first screen.
  */
 export function Walk({
   held,
@@ -148,17 +144,17 @@ export function Walk({
   onDone: () => void;
   onBack: () => void;
 }) {
-  const { t, locale } = useT();
+  const { t } = useT();
   const tap = useHapticTap();
   const [step, setStep] = useState<WalkStep>(() => startOf(held));
   const [name, setName] = useState(held?.name ?? "");
   const [gender, setGender] = useState<Gender | null>(held?.gender ?? null);
   const [seeks, setSeeks] = useState<Gender[]>(held?.seeks ?? []);
-  const [consented, setConsented] = useState(held?.specialCategory !== undefined);
   const [home, setHome] = useState(() => homeOf(held));
   const [written, setDraft] = useState<Words>(() => wordsOf(held));
   // What stands in the wheel's band is the answer, turned or not.
-  const draft = step === "height" ? { ...written, fields: withHeight(written.fields) } : written;
+  const draft =
+    step === "height" ? { ...written, fields: withHeight(written.fields, gender) } : written;
   const update = (patch: Partial<Words>) => setDraft((now) => ({ ...now, ...patch }));
   const prompts = usePrompts(draft.prompts, (next) => update({ prompts: next }));
   const [busy, setBusy] = useState(false);
@@ -176,7 +172,7 @@ export function Walk({
   const picking = step === "prompts" && prompts.over;
 
   const back = () => {
-    const before = stepBefore(step, gender);
+    const before = stepBefore(step);
     // What this screen changed and did not hold goes, a text the plain-text rule
     // refused too: another screen's button would hold it unasked.
     setDraft(wordsOf(held));
@@ -191,13 +187,6 @@ export function Walk({
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
       backRef.current();
       return true;
-    });
-    return () => subscription.remove();
-  }, []);
-
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (next) => {
-      if (next === "background") setConsented(false);
     });
     return () => subscription.remove();
   }, []);
@@ -221,7 +210,7 @@ export function Walk({
 
   /** Holds the answers with the next screen as the one to go on from, then goes there, unless they were started over from meanwhile. */
   const hold = async (patch: Parameters<typeof holdAnswers>[0]) => {
-    const next = stepAfter(step, gender);
+    const next = stepAfter(step);
     tap();
     setBusy(true);
     try {
@@ -247,7 +236,6 @@ export function Walk({
   const needed = neededOf(step);
   const answered = needed.filter((field) => draft.fields[field] !== undefined).length;
   const noted = NOTES[step];
-  const specialVersion = bundledVersion("special_category");
 
   /** Holds the photos, and answers how many are held: none where the phone's store refuses. */
   const setPhotos = async (next: HeldPhoto[]): Promise<number> => {
@@ -266,21 +254,14 @@ export function Walk({
       ready: gender !== null,
       go: () => {
         if (!gender) return;
-        // The gender in more detail is asked after a non-binary one only, by design (ADR-019 §1).
+        // The words picked for another gender go with it.
         const { identityLabel: _label, ...rest } = draft.fields;
-        const kept = gender === "non_binary" ? draft.fields : rest;
+        const kept = asksDetail(gender) ? draft.fields : rest;
         setDraft({ ...draft, fields: kept });
         void hold({ gender, ...answers(kept) });
       },
     },
-    seeks: {
-      ready: seeks.length > 0 && consented,
-      go: () =>
-        void hold({
-          seeks,
-          specialCategory: { version: specialVersion, locale: consentLocale(locale) },
-        }),
-    },
+    seeks: { ready: seeks.length > 0, go: () => void hold({ seeks }) },
     height: {
       go: () => {
         setDraft(draft);
@@ -341,21 +322,7 @@ export function Walk({
     <StepFrame
       scroll={scroll}
       back={{ label: t("signIn.stage.back"), onPress: back }}
-      progress={counterOf(step, gender)}
-      skip={
-        step === "identityLabel"
-          ? {
-              label: t("onboarding.identityLabel.skip"),
-              disabled: busy,
-              onPress: () => {
-                // What was held of the answer goes.
-                const { identityLabel: _label, ...rest } = draft.fields;
-                setDraft({ ...draft, fields: rest });
-                void hold(answers(rest));
-              },
-            }
-          : undefined
-      }
+      progress={counterOf(step)}
       corner={step === "prompts" && prompts.open ? prompts.corner : undefined}
       title={t(TITLES[step])}
       explain={captionUnder(t, step)}
@@ -365,7 +332,8 @@ export function Walk({
         ) : step === "education" ? (
           <NeededNote />
         ) : (
-          noted && <CardNote kind={noted} />
+          // Over its own words in more detail, which have a box to tick, the gender's note stands by it.
+          noted && !(step === "gender" && asksDetail(gender)) && <CardNote kind={noted} />
         )
       }
       foot={
@@ -400,25 +368,13 @@ export function Walk({
     >
       {step === "name" && <NameEditor value={name} onChange={setName} />}
 
-      {step === "gender" && <GenderChips chosen={gender} onChoose={setGender} />}
-
-      {step === "seeks" && (
-        <>
-          <SeeksChips chosen={seeks} onChange={setSeeks} />
-          {/* Article 9: the consent on the screen that collects the answer (ADR-019 §4), held with it. */}
-          <SensitiveConsent
-            checked={consented}
-            disabled={busy}
-            onChange={(on) => {
-              setConsented(on);
-              if (on) return;
-              // Taken back at once and in memory alone, one an older bank attempt still carries too (#877).
-              withdrawHeldConsent();
-              if (held !== null) onHeld({ ...held, specialCategory: undefined });
-            }}
-          />
-        </>
+      {step === "gender" && (
+        <GenderEditor chosen={gender} onChoose={setGender} words={{ draft, update }}>
+          {asksDetail(gender) && <CardNote kind="always" />}
+        </GenderEditor>
       )}
+
+      {step === "seeks" && <SeeksChips chosen={seeks} onChange={setSeeks} />}
 
       {step === "home" && <HomeEditor home={home} busy={busy} onChange={setHome} />}
 

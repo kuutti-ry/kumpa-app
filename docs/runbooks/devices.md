@@ -68,13 +68,13 @@ Both are SSM parameters of those names under `/kuutti/<env>/` (plain String; the
 
 The one link of an invitation (`/i/{code}`, #574, ADR-044 §13) reads two more of the same kind, `APP_STORE_URL` and `PLAY_STORE_URL`: each listing's https address (`https://apps.apple.com/app/id<n>`, `https://play.google.com/store/apps/details?id=fi.kumpa`), set once that listing is public (#193). Until then the link sends that phone to `https://kumpa.fi/`. A channel's link (`/i?from=<channel>`, #653) reads one more, `APP_STORE_PROVIDER_TOKEN`: Apple's provider token for campaign links, public, which App Store Connect generates once the app has analytics; until it is set a channel's iPhone goes to the App Store untagged (`docs/runbooks/channel-links.md`).
 
-An invitation's link opens the app where it is installed and the link verified, and leaves its code in the code's field (ADR-074 §4); on Android an install from the link's Play address does the same through Play's install referrer, read once.
+An invitation's link opens the app where it is installed and the link verified. The app takes no codes for now (ADR-044 §14), so the link's is not kept, and Play's install referrer is not read.
 
 Checking, once the native batch is installed:
 
 - Android: `adb shell pm get-app-links fi.kumpa` shows `verified` for the API's host; `adb shell pm verify-app-links --re-verify fi.kumpa` asks again. Google's checker: `https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://api.staging.kumpa.fi&relation=delegate_permission/common.handle_all_urls`.
 - iOS: Apple's CDN fetches the AASA on install; `curl -s https://app-site-association.cdn-apple.com/a/v1/api.staging.kumpa.fi` shows what Apple has. Settings → Developer → Universal Links → Diagnostics names the reason when a link does not open. The build needs the App ID's Associated Domains capability in its provisioning profile (ADR-074 Open 2).
-- Both: a tap on `https://api.staging.kumpa.fi/i/<a code>` in a message opens Kumpa, and the code stands in the field under Settings › Invitations, or in onboarding's step; a bank login ends in the app without the browser asking which app to open.
+- Both: a tap on `https://api.staging.kumpa.fi/i/<a code>` in a message opens Kumpa at its start; a bank login ends in the app without the browser asking which app to open.
 
 ## The lock's face and fingerprint (#418, ADR-045)
 

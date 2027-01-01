@@ -29,8 +29,8 @@ const DOCUMENT: ProfileUpdate = {
   prompts: [{ key: "sunday", answer: "A long breakfast." }],
   hiddenFields: [],
 };
-/** What starts off the card while it is unanswered (#960, #958). */
-const OFF: HiddenField[] = ["religion", "politics", "education"];
+/** What starts off the card while it is unanswered (#960, #958; other nicotine since 01/01/2027). */
+const OFF: HiddenField[] = ["religion", "politics", "education", "nicotine"];
 /** The document as a draft holds it, and as a save sends it. */
 const DRAFT: ProfileUpdate = { ...DOCUMENT, hiddenFields: OFF };
 const stored = (document: ProfileUpdate | null, home: HomeSummary | null = null) => ({
@@ -266,7 +266,11 @@ describe("useProfile: editing and saving", () => {
       const request = input instanceof Request ? input : new Request(input, init);
       if (request.method === "PUT") {
         // The word of which app this is stays with the save (#958).
-        const { educationBox: _, ...sent } = (await request.json()) as ProfileUpdate;
+        const {
+          educationBox: _,
+          refusalBox: __,
+          ...sent
+        } = (await request.json()) as ProfileUpdate;
         document = sent;
       }
       return json(stored(document));
@@ -414,20 +418,25 @@ describe("useProfile: hiding an answer (#515)", () => {
     expect(result.current.dirty).toBe(false);
   });
 
-  it("starts the religion, the parties and the level of education off the card while they are unanswered, and changes nothing by it (#960, #958)", async () => {
+  it("starts the religion, the parties, the level of education and other nicotine off the card while they are unanswered, and changes nothing by it (#960, #958)", async () => {
     serve([
       () => json(stored({ ...DOCUMENT, fields: { politics: ["vihr"] }, hiddenFields: [] })),
       () =>
         json(
           stored({
             ...DOCUMENT,
-            fields: { religion: "agnostic", politics: ["vihr"], education: "kandi" },
+            fields: {
+              religion: "agnostic",
+              politics: ["vihr"],
+              education: "kandi",
+              nicotine: ["snus"],
+            },
           }),
         ),
     ]);
     const { result } = await ready();
     // Whoever has answered keeps what they chose: the parties stay on the card.
-    expect(result.current.draft.hiddenFields).toEqual(["religion", "education"]);
+    expect(result.current.draft.hiddenFields).toEqual(["religion", "education", "nicotine"]);
     expect(result.current.dirty).toBe(false);
     expect(result.current.changes).toEqual({});
     const { result: answered } = await ready();
@@ -550,10 +559,10 @@ describe("withField", () => {
   const fields = { height: 180, smoking: "no" } as ProfileUpdate["fields"];
 
   it("puts an answer on the fields and leaves the rest as they were", () => {
-    expect(withField(fields, "drinking", "socially")).toEqual({
+    expect(withField(fields, "drinking", "weekly")).toEqual({
       height: 180,
       smoking: "no",
-      drinking: "socially",
+      drinking: "weekly",
     });
     expect(withField(fields, "height", 181)).toEqual({ height: 181, smoking: "no" });
   });
@@ -565,7 +574,7 @@ describe("withField", () => {
 
   it("never changes the fields it is given", () => {
     withField(fields, "smoking", undefined);
-    withField(fields, "drinking", "socially");
+    withField(fields, "drinking", "weekly");
     expect(fields).toEqual({ height: 180, smoking: "no" });
   });
 });
@@ -717,6 +726,7 @@ describe("saveWhereMissing (#863)", () => {
         fields: { intent: "long_term", height: 170, smoking: "never" },
         hiddenFields: ["pets", ...OFF, "smoking"],
         educationBox: true,
+        refusalBox: true,
       },
     ]);
   });
@@ -733,6 +743,7 @@ describe("saveWhereMissing (#863)", () => {
         fields: { height: 190, smoking: "never" },
         hiddenFields: [...OFF, "smoking"],
         educationBox: true,
+        refusalBox: true,
       },
     ]);
   });

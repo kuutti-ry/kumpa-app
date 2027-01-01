@@ -50,11 +50,9 @@ describe("a deal-breaker's field", () => {
 });
 
 describe("what a deal-breaker may accept", () => {
-  it("is a list's options, never its other, which names no answer two people share (#616)", () => {
-    expect(PROFILE_FIELDS.languages.options).toContain("other");
-    expect(dealBreakerOptions("languages")).toEqual(
-      PROFILE_FIELDS.languages.options.filter((option) => option !== "other"),
-    );
+  it("is every language of the list, which has no Another language (#616; the maintainer, 01/01/2027)", () => {
+    expect(PROFILE_FIELDS.languages.options).not.toContain("other");
+    expect(dealBreakerOptions("languages")).toEqual(PROFILE_FIELDS.languages.options);
     // Finland's own languages are there to accept, as any other language (#616).
     expect(dealBreakerOptions("languages")).toEqual(
       expect.arrayContaining(["fse", "fss", "smn", "sms", "krl", "rmf"]),
@@ -80,7 +78,11 @@ describe("what a deal-breaker may accept", () => {
     expect(dealBreakerOptions("politics")).toContain("none_of_them");
   });
 
-  it("is every religion but another one, no religion and spiritual among them (#960)", () => {
+  it("is each of the three views on drug use (the maintainer, 01/01/2027)", () => {
+    expect(dealBreakerOptions("drugsAttitude")).toEqual(["not_ok", "not_for_me", "fine_with_it"]);
+  });
+
+  it("is every religion but another one, which names no answer two people share, no religion and spiritual among them (#616, #960)", () => {
     expect(PROFILE_FIELDS.religion.options).toContain("other");
     expect(dealBreakerOptions("religion")).toEqual(
       PROFILE_FIELDS.religion.options.filter((option) => option !== "other"),
@@ -164,7 +166,7 @@ describe("the deal-breakers update", () => {
     expect(DEAL_BREAKERS_CAP).toBe(DEAL_BREAKER_FIELDS.length + 1);
     expect(DealBreakersUpdate.parse({ dealBreakers: [] })).toEqual({ dealBreakers: [] });
     const all = Array(DEAL_BREAKERS_CAP).fill(smoking);
-    expect(DealBreakersUpdate.parse({ dealBreakers: all }).dealBreakers).toHaveLength(10);
+    expect(DealBreakersUpdate.parse({ dealBreakers: all }).dealBreakers).toHaveLength(11);
   });
 
   it("refuses one more, a missing list and an extra key", () => {
@@ -185,8 +187,8 @@ describe("the stored deal-breakers", () => {
   it.each([
     [0, true],
     [2, true],
-    [10, true],
-    [11, false],
+    [11, true],
+    [12, false],
     [-1, false],
     [1.5, false],
   ])("say how many a person may have: %d is %s", (max, ok) => {

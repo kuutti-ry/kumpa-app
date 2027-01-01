@@ -10,6 +10,7 @@ import { Image } from "expo-image";
 import { useLocales } from "expo-localization";
 import * as SecureStore from "expo-secure-store";
 import { useState } from "react";
+import { AccessibilityInfo } from "react-native";
 import { saveSession } from "@/lib/session";
 import { a11yProblems, type HostNode, noProblems, pressables } from "@/test/a11y";
 import { renderWithTheme, underProviders } from "@/test/render";
@@ -139,7 +140,7 @@ describe("ProfileCardView", () => {
     });
 
     // Since #958 a person says as many as fit.
-    it("says every word the person has for their gender, and none for Something else: the gender has said it", async () => {
+    it("says every word the person has for their gender, and none for Something else or Just non-binary: the gender has said it (the maintainer, 01/01/2027)", async () => {
       const line = async (identityLabel: ProfileCard["fields"]["identityLabel"]) => {
         await renderWithTheme(
           <ProfileCardView card={{ ...bare, gender: "non_binary", fields: { identityLabel } }} />,
@@ -153,6 +154,8 @@ describe("ProfileCardView", () => {
       ]);
       expect(await line(["other", "transfeminine"])).toEqual(["Non-binary", "Transfeminine"]);
       expect(await line(["other"])).toEqual(["Non-binary"]);
+      expect(await line(["non_binary"])).toEqual(["Non-binary"]);
+      expect(await line(["non_binary", "agender"])).toEqual(["Non-binary", "Agender"]);
     });
 
     it("draws no dot beside a word alone (#644)", async () => {
@@ -533,7 +536,7 @@ describe("ProfileCardView", () => {
       fields: {
         intent: "long_term",
         smoking: "never",
-        exercise: "weekly",
+        exercise: "once_a_week",
         hobbies: ["yoga", "hiking"],
         politics: ["kesk"],
         religion: "non_religious",
@@ -556,7 +559,7 @@ describe("ProfileCardView", () => {
               hasKids: "no",
               monogamy: "monogamous",
               intent: "long_term",
-              exercise: "weekly",
+              exercise: "once_a_week",
             },
           }}
         />,
@@ -571,7 +574,7 @@ describe("ProfileCardView", () => {
         "English",
         "Height: 171 cm",
         // Exercise is no key fact: it comes with the rest of the answers, under its section.
-        "Exercise: Weekly",
+        "Exercise: Once a week",
       ]);
       // The eye reads the answer after its icon, and no label line: a cigarette before "Never".
       expect(screen.getByText("Never")).toBeTruthy();
@@ -582,7 +585,7 @@ describe("ProfileCardView", () => {
         }),
       ).toBeTruthy();
       expect(
-        within(screen.getByTestId("chip-exercise.weekly")).getByTestId("field-icon-exercise", {
+        within(screen.getByTestId("chip-exercise.once_a_week")).getByTestId("field-icon-exercise", {
           includeHiddenElements: true,
         }),
       ).toBeTruthy();
@@ -608,8 +611,8 @@ describe("ProfileCardView", () => {
         "Work and education",
         "Architect",
         "Lifestyle",
-        "Weekly",
-        "Hobbies",
+        "Once a week",
+        "Interests",
         "Yoga",
         "Hiking",
         "Beliefs",
@@ -617,15 +620,15 @@ describe("ProfileCardView", () => {
         "Non-religious",
       ]);
       // The card's own four headings, each answer heard with its question.
-      for (const title of ["Work and education", "Lifestyle", "Hobbies", "Beliefs"]) {
+      for (const title of ["Work and education", "Lifestyle", "Interests", "Beliefs"]) {
         expect(screen.getByRole("heading", { name: title })).toBeTruthy();
       }
       expect(heardChips()).toEqual([
         "Looking for: Something long-term",
         "Smoking: Never",
         "Job title: Architect",
-        "Exercise: Weekly",
-        "Hobbies: Yoga",
+        "Exercise: Once a week",
+        "Interests: Yoga",
         "Hiking",
         "Parties you could vote for: Centre Party",
         "Religion: Non-religious",
@@ -760,7 +763,7 @@ describe("ProfileCardView", () => {
         "My bees.",
         "My hidden talent",
         "Whistling.",
-        "Hobbies",
+        "Interests",
         "Yoga",
       ]);
     });
@@ -896,9 +899,9 @@ describe("ProfileCardView", () => {
       await renderWithTheme(
         <ProfileCardView card={{ ...bare, fields: { hobbies, hobbyOther: "Curling" } }} />,
       );
-      expect(texts(screen.toJSON())).toEqual(["Aino, 36", "Hobbies", "Yoga", "Curling"]);
+      expect(texts(screen.toJSON())).toEqual(["Aino, 36", "Interests", "Yoga", "Curling"]);
       await renderWithTheme(<ProfileCardView card={{ ...bare, fields: { hobbies } }} />);
-      expect(texts(screen.toJSON())).toEqual(["Aino, 36", "Hobbies", "Yoga"]);
+      expect(texts(screen.toJSON())).toEqual(["Aino, 36", "Interests", "Yoga"]);
       // Alone and unnamed, it leaves no heading over nothing either.
       await renderWithTheme(<ProfileCardView card={{ ...bare, fields: { hobbies: ["other"] } }} />);
       expect(texts(screen.toJSON())).toEqual(["Aino, 36"]);
@@ -920,22 +923,32 @@ describe("ProfileCardView", () => {
       expect(texts(screen.toJSON()).slice(2)).toEqual(["Vaping", "Snus"]);
     });
 
-    // The API sends none (#958); a card that had one all the same says nothing of it.
-    it("never says that somebody would rather not say", async () => {
-      await renderWithTheme(
-        <ProfileCardView
-          card={{
-            ...bare,
-            fields: {
-              hasKids: "prefer_not_to_say",
-              smoking: "prefer_not_to_say",
-              wantsKids: "want",
-            },
-          }}
-        />,
-      );
-      expect(texts(screen.toJSON())).toEqual(["Aino, 36", "Want kids"]);
-    });
+    it.each([
+      ["en-US", ["Kids: Prefer not to say", "Smoking: Prefer not to say"]],
+      ["fi-FI", ["Lapset: En halua kertoa", "Tupakointi: En halua kertoa"]],
+      ["sv-FI", ["Barn: Vill inte säga", "Rökning: Vill inte säga"]],
+    ])(
+      "says that somebody would rather not say after its question, for the eye too, for a %s reader (the maintainer, 01/01/2027)",
+      async (tag, lines) => {
+        (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+        try {
+          await renderWithTheme(
+            <ProfileCardView
+              card={{
+                ...bare,
+                fields: { hasKids: "prefer_not_to_say", smoking: "prefer_not_to_say" },
+              }}
+            />,
+          );
+          // Of two such answers, the words alone would not say which is which.
+          expect(texts(screen.toJSON()).slice(1)).toEqual(lines);
+          // The question once, not before itself again.
+          expect(heardChips()).toEqual(lines);
+        } finally {
+          (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+        }
+      },
+    );
 
     it("keeps the parties and the religion at the card's end, though each can be a deal-breaker (#960, #958)", async () => {
       await renderWithTheme(
@@ -1013,21 +1026,21 @@ describe("ProfileCardView", () => {
       },
     );
 
-    it("marks an answer both gave by the ink's outline and bold words, heard as shared, in the order given, and never says 'you too'", async () => {
+    it("marks an answer both gave by the ink's outline and bold words, heard as shared, the languages in the order given and a shared hobby first, and never says 'you too'", async () => {
       await renderWithTheme(
         <ProfileCardView
           card={{
             ...bare,
             fields: { languages: ["fi", "en"], hobbies: ["yoga", "hiking"] },
-            shared: { ...bare.shared, languages: ["fi"], hobbies: ["hiking"] },
+            shared: { ...bare.shared, languages: ["en"], hobbies: ["hiking"] },
           }}
         />,
       );
       expect(heardChips()).toEqual([
-        "Languages: Finnish, shared",
-        "English",
-        "Hobbies: Yoga",
-        "Hiking, shared",
+        "Languages: Finnish",
+        "English, shared",
+        "Interests: Hiking, shared",
+        "Yoga",
       ]);
       // Every chip has its pastel; in the high-contrast sets, where that fill is the
       // background, a shared one is still told by its outline and its bold.
@@ -1043,9 +1056,9 @@ describe("ProfileCardView", () => {
       };
       const shared = { outlined: true, bare: false, pastel: true, bold: true };
       const own = { outlined: false, bare: true, pastel: true, bold: false };
-      expect(look("chip-languages.fi", "Finnish")).toEqual(shared);
+      expect(look("chip-languages.en", "English")).toEqual(shared);
       expect(look("chip-hobbies.hiking", "Hiking")).toEqual(shared);
-      expect(look("chip-languages.en", "English")).toEqual(own);
+      expect(look("chip-languages.fi", "Finnish")).toEqual(own);
       expect(look("chip-hobbies.yoga", "Yoga")).toEqual(own);
       for (const line of texts(screen.toJSON())) expect(line).not.toMatch(/you too/i);
     });
@@ -1088,6 +1101,194 @@ describe("ProfileCardView", () => {
         }
       },
     );
+  });
+
+  // A person may have ten of them (the maintainer, 01/01/2027).
+  describe("the hobbies past five", () => {
+    type Hobbies = NonNullable<ProfileCard["fields"]["hobbies"]>;
+    const TEN: Hobbies = [
+      "yoga",
+      "hiking",
+      "chess",
+      "sauna",
+      "baking",
+      "reading",
+      "cinema",
+      "gym",
+      "dance",
+      "cats",
+    ];
+    const having = (
+      hobbies: Hobbies,
+      shared: Hobbies = [],
+      more: Partial<ProfileCard> = {},
+    ): ProfileCard => ({
+      ...bare,
+      fields: { hobbies },
+      shared: { ...bare.shared, hobbies: shared },
+      ...more,
+    });
+    /** The hobbies on the screen, as a screen reader hears them. */
+    const heard = () =>
+      screen
+        .getAllByTestId(/^chip-hobbies\./)
+        .map((chip) => String(chip.props.accessibilityLabel).replace(/^Interests: /, ""));
+    const more = () => screen.queryByTestId("card-more-hobbies");
+    const open = async () => {
+      await act(async () => {
+        fireEvent.press(more() as NonNullable<ReturnType<typeof more>>);
+      });
+    };
+
+    it("are none at exactly five, and no other answer is ever held back", async () => {
+      await renderWithTheme(
+        <ProfileCardView
+          card={{
+            ...bare,
+            fields: {
+              hobbies: TEN.slice(0, 5),
+              languages: ["fi", "sv", "en", "ru", "et", "uk", "de"],
+            },
+          }}
+        />,
+      );
+      expect(heard()).toEqual(["Yoga", "Hiking", "Chess", "Sauna", "Baking"]);
+      expect(screen.getAllByTestId(/^chip-languages\./)).toHaveLength(7);
+      expect(screen.queryByRole("button")).toBeNull();
+    });
+
+    it("wait behind a button that counts them, and come after the five at a press, which takes it away", async () => {
+      await renderWithTheme(<ProfileCardView card={having(TEN)} />);
+      expect(heard()).toEqual(["Yoga", "Hiking", "Chess", "Sauna", "Baking"]);
+      expect(screen.getByRole("button", { name: "Show 5 more interests" })).toBe(more());
+      expect(screen.getByText("+5 more")).toBeTruthy();
+      noProblems();
+      await open();
+      expect(heard()).toEqual([
+        "Yoga",
+        "Hiking",
+        "Chess",
+        "Sauna",
+        "Baking",
+        "Reading",
+        "Cinema",
+        "Gym",
+        "Dance",
+        "Cats",
+      ]);
+      expect(more()).toBeNull();
+      // The question is heard with the first of them alone, before the press and after it.
+      expect(screen.getAllByLabelText(/^Interests: /)).toHaveLength(1);
+    });
+
+    it("are never the shared ones while there is room: those come first, each part in its owner's order", async () => {
+      await renderWithTheme(<ProfileCardView card={having(TEN, ["cats", "chess", "gym"])} />);
+      expect(heard()).toEqual(["Chess, shared", "Gym, shared", "Cats, shared", "Yoga", "Hiking"]);
+      await open();
+      expect(heard()).toEqual([
+        "Chess, shared",
+        "Gym, shared",
+        "Cats, shared",
+        "Yoga",
+        "Hiking",
+        "Sauna",
+        "Baking",
+        "Reading",
+        "Cinema",
+        "Dance",
+      ]);
+    });
+
+    it("are counted whole with more than five shared, which the button says nothing of (ADR-009 §7)", async () => {
+      await renderWithTheme(<ProfileCardView card={having(TEN, TEN.slice(3))} />);
+      expect(heard()).toEqual([
+        "Sauna, shared",
+        "Baking, shared",
+        "Reading, shared",
+        "Cinema, shared",
+        "Gym, shared",
+      ]);
+      expect(more()?.props.accessibilityLabel).toBe("Show 5 more interests");
+    });
+
+    it("count a typed one in the person's words, and not one its owner left unnamed", async () => {
+      const hobbies: Hobbies = [...TEN.slice(0, 5), "other"];
+      await renderWithTheme(
+        <ProfileCardView card={{ ...bare, fields: { hobbies, hobbyOther: "Curling" } }} />,
+      );
+      expect(heard()).not.toContain("Curling");
+      expect(screen.getByText("+1 more")).toBeTruthy();
+      await open();
+      expect(heard()).toEqual(["Yoga", "Hiking", "Chess", "Sauna", "Baking", "Curling"]);
+      await renderWithTheme(<ProfileCardView card={{ ...bare, fields: { hobbies } }} />);
+      expect(heard()).toHaveLength(5);
+      expect(more()).toBeNull();
+    });
+
+    it.each([
+      ["en-US", 1, "+1 more", "Show 1 more interest"],
+      ["en-US", 2, "+2 more", "Show 2 more interests"],
+      ["fi-FI", 1, "+1 muu", "Näytä 1 kiinnostuksen kohde lisää"],
+      ["fi-FI", 2, "+2 muuta", "Näytä 2 kiinnostuksen kohdetta lisää"],
+      ["sv-FI", 1, "+1 till", "Visa 1 intresse till"],
+      ["sv-FI", 2, "+2 till", "Visa 2 intressen till"],
+    ])("are said to a %s reader: %d", async (tag, left, words, label) => {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+      try {
+        await renderWithTheme(<ProfileCardView card={having(TEN.slice(0, 5 + left))} />);
+        expect(within(screen.getByRole("button", { name: label })).getByText(words)).toBeTruthy();
+      } finally {
+        (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+      }
+    });
+
+    it("take a screen reader to the first the press brought, and nowhere as the card comes", async () => {
+      const focus = AccessibilityInfo.sendAccessibilityEvent as jest.Mock;
+      focus.mockClear();
+      await renderWithTheme(<ProfileCardView card={having(TEN)} />);
+      expect(focus).not.toHaveBeenCalled();
+      await open();
+      expect(
+        focus.mock.calls.map(([node, event]) => [node.props.accessibilityLabel, event]),
+      ).toEqual([["Reading", "focus"]]);
+    });
+
+    it("stay open on the same person's card, and wait again on the next one's", async () => {
+      const view = await renderWithTheme(<ProfileCardView card={having(TEN)} />);
+      await open();
+      await view.rerender(
+        underProviders(<ProfileCardView card={having(TEN, [], { bio: "Long walks." })} />),
+      );
+      expect(heard()).toHaveLength(10);
+      await view.rerender(
+        underProviders(
+          <ProfileCardView
+            card={having(TEN.slice(0, 8), [], {
+              accountId: "7a1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4c",
+            })}
+          />,
+        ),
+      );
+      expect(heard()).toHaveLength(5);
+      expect(more()?.props.accessibilityLabel).toBe("Show 3 more interests");
+    });
+
+    it("can be picked for a like once in sight, where both have them; the button itself is no part of the card (#463)", async () => {
+      const onPick = jest.fn();
+      await renderWithTheme(
+        <ProfileCardView card={having(TEN, TEN.slice(0, 6))} picking={{ anchor: null, onPick }} />,
+      );
+      expect(more()?.props.accessibilityHint).toBeUndefined();
+      await open();
+      expect(onPick).not.toHaveBeenCalled();
+      await act(async () => {
+        fireEvent.press(screen.getByRole("button", { name: "Reading, shared" }));
+      });
+      expect(onPick.mock.calls).toEqual([
+        [{ kind: "shared", field: "hobbies", option: "reading" }],
+      ]);
+      noProblems();
+    });
   });
 
   describe("the voice answer (ADR-086)", () => {
@@ -1185,7 +1386,7 @@ describe("ProfileCardView", () => {
       "Photo 2 of 2",
       "My ideal Sunday: A long breakfast.",
       "Long walks.",
-      "Hobbies: Yoga, shared",
+      "Interests: Yoga, shared",
     ];
     const picks: (LikeAnchor | null)[] = [];
     /** The queue's side of it: the pick held, every pick handed over. */
@@ -1253,7 +1454,7 @@ describe("ProfileCardView", () => {
       ["Photo 2 of 2", { kind: "photo", photoId: photoAt(2).id }, "card-pick-photo-"],
       ["Long walks.", { kind: "bio" }, "card-bio"],
       [
-        "Hobbies: Yoga, shared",
+        "Interests: Yoga, shared",
         { kind: "shared", field: "hobbies", option: "yoga" },
         "chip-hobbies.yoga",
       ],
@@ -1283,8 +1484,8 @@ describe("ProfileCardView", () => {
       await tap("Photo 1 of 2");
       const photo = screen.getByRole("button", { name: "Photo 1 of 2" });
       expect(within(photo).getByText("In your like")).toBeTruthy();
-      await tap("Hobbies: Yoga, shared");
-      const chip = screen.getByRole("button", { name: "Hobbies: Yoga, shared" });
+      await tap("Interests: Yoga, shared");
+      const chip = screen.getByRole("button", { name: "Interests: Yoga, shared" });
       // The chip says it with the check alone: the line over the buttons has the words.
       expect(within(chip).queryByText("In your like")).toBeNull();
       expect(texts(chip)).toEqual(["Yoga"]);
@@ -1315,7 +1516,7 @@ describe("ProfileCardView", () => {
       await renderWithTheme(<ProfileCardView card={full} />);
       expect(parts()).toEqual([]);
       expect(screen.getByText("Long walks.")).toBeTruthy();
-      expect(screen.getByLabelText("Hobbies: Yoga, shared")).toBeTruthy();
+      expect(screen.getByLabelText("Interests: Yoga, shared")).toBeTruthy();
     });
   });
 });

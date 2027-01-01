@@ -1427,7 +1427,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Stored, pending moderation. */
+                /** @description Stored, pending moderation; or the photo already there, when the account has this very picture. */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -8768,7 +8768,7 @@ export interface components {
             paused: boolean;
         };
         /** @enum {string} */
-        DealBreakerField: "monogamy" | "hasKids" | "wantsKids" | "smoking" | "nicotine" | "languages" | "height" | "politics" | "religion" | "distance";
+        DealBreakerField: "monogamy" | "hasKids" | "wantsKids" | "smoking" | "nicotine" | "languages" | "drugsAttitude" | "height" | "politics" | "religion" | "distance";
         ConsentRecord: {
             kind: components["schemas"]["ConsentKind"];
             version: string;
@@ -8818,24 +8818,24 @@ export interface components {
             /** @enum {string} */
             hasKids?: "no" | "yes_with_me" | "yes_not_with_me" | "prefer_not_to_say";
             /** @enum {string} */
-            wantsKids?: "want" | "dont_want" | "not_sure";
+            wantsKids?: "dont_want" | "not_sure" | "want";
             /** @enum {string} */
             smoking?: "never" | "sometimes" | "while_drinking" | "regularly" | "quitting" | "prefer_not_to_say";
             nicotine?: ("vaping" | "snus" | "pouches" | "none")[];
-            languages?: ("fi" | "sv" | "en" | "ru" | "et" | "uk" | "ar" | "fa" | "zh" | "so" | "vi" | "sq" | "ku" | "tl" | "th" | "bn" | "tr" | "ne" | "es" | "ur" | "de" | "ro" | "pl" | "fr" | "hi" | "pt" | "it" | "lv" | "hu" | "nl" | "lt" | "ja" | "se" | "ko" | "fse" | "fss" | "smn" | "sms" | "krl" | "rmf" | "other")[];
+            languages?: ("fi" | "sv" | "en" | "ru" | "et" | "uk" | "ar" | "fa" | "zh" | "so" | "vi" | "sq" | "ku" | "tl" | "th" | "bn" | "tr" | "ne" | "es" | "ur" | "de" | "ro" | "pl" | "fr" | "hi" | "pt" | "it" | "lv" | "hu" | "nl" | "lt" | "ja" | "se" | "ko" | "fse" | "fss" | "smn" | "sms" | "krl" | "rmf")[];
             /** @enum {string} */
             education?: "peruskoulu" | "toinen_aste" | "kandi" | "maisteri" | "tohtori";
             /** @enum {string} */
-            drinking?: "never" | "rarely" | "socially" | "often";
+            drinking?: "never" | "monthly_or_less" | "few_times_a_month" | "weekly" | "several_times_a_week";
             /** @enum {string} */
-            drugsAttitude?: "not_my_thing" | "dont_mind" | "fine_with_it";
+            drugsAttitude?: "not_ok" | "not_for_me" | "fine_with_it";
             hobbies?: ("hiking" | "cycling" | "running" | "skiing" | "swimming" | "sailing" | "foraging" | "fishing" | "climbing" | "gym" | "football" | "floorball" | "ice_hockey" | "yoga" | "dance" | "martial_arts" | "padel" | "photography" | "drawing" | "making_music" | "writing" | "crafts" | "theatre" | "cooking" | "baking" | "coffee" | "wine_and_beer" | "reading" | "cinema" | "museums" | "concerts" | "podcasts" | "board_games" | "video_games" | "chess" | "puzzles" | "gardening" | "sauna" | "cottage" | "diy" | "travelling" | "road_trips" | "learning_languages" | "dogs" | "cats" | "horses" | "birdwatching" | "programming" | "electronics" | "astronomy" | "volunteering" | "karaoke" | "pub_quiz" | "dinner_parties" | "meditation" | "winter_swimming" | "forest_walks" | "slow_mornings" | "other")[];
             hobbyOther?: string;
             height?: number;
             /** @enum {string} */
-            exercise?: "never" | "sometimes" | "weekly" | "daily";
-            pets?: ("dog" | "cat" | "other" | "none" | "dont_want")[];
-            status?: ("student" | "at_work" | "entrepreneur" | "between_jobs" | "retired")[];
+            exercise?: "never" | "less_than_weekly" | "once_a_week" | "two_or_three_times_a_week" | "four_or_more_times_a_week";
+            pets?: ("dont_want" | "none" | "dog" | "cat" | "other")[];
+            status?: ("student" | "at_work" | "entrepreneur" | "parental_leave" | "between_jobs" | "retired")[];
             field?: ("health" | "service" | "trades" | "business" | "education" | "engineering" | "transport" | "public_sector" | "tech" | "law" | "agriculture" | "media" | "arts" | "sports" | "science" | "social" | "other")[];
             hideFromField?: boolean;
             occupationTitle?: string;
@@ -9770,6 +9770,8 @@ export interface components {
             hiddenFields?: components["schemas"]["HiddenField"][];
             /** @enum {boolean} */
             educationBox?: true;
+            /** @enum {boolean} */
+            refusalBox?: true;
         };
         CardPreviewResponse: {
             card: components["schemas"]["ProfileCard"];

@@ -59,6 +59,7 @@ describe("GiveSensitiveConsent", () => {
   it.each([
     ["en-US", "en"],
     ["fi-FI", "fi"],
+    ["sv-FI", "sv"],
   ])("records the consent on a %s phone, in the wording it showed, once", async (tag, locale) => {
     (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
     let land: (response: Response) => void = () => undefined;

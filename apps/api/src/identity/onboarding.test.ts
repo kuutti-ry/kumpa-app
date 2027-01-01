@@ -115,6 +115,7 @@ const LABELLED = {
   fields: { ...PROFILE.fields, identityLabel: ["genderfluid", "questioning"] },
   hiddenFields: ["identityLabel"],
   educationBox: true,
+  refusalBox: true,
 };
 async function uploadPhotos(app: App, headers: Headers, n: number) {
   for (let i = 0; i < n; i += 1) {

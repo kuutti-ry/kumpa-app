@@ -1,4 +1,5 @@
 import {
+  GENDERS,
   GUILD_OPTIONS,
   type HiddenField,
   PARTY_OPTIONS,
@@ -11,17 +12,17 @@ import {
   UNIVERSITIES,
   VOCATIONAL_SCHOOLS,
 } from "@kuutti/schema";
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
 import * as fc from "fast-check";
-import { useState } from "react";
-import { AccessibilityInfo, StyleSheet } from "react-native";
+import { type ReactNode, useState } from "react";
+import { AccessibilityInfo, StyleSheet, type View } from "react-native";
 import { Ink } from "@/components/ui/ink";
+import { RevealProvider } from "@/lib/reveal";
 import { a11yProblems, type HostNode, optionName, pressables } from "@/test/a11y";
 import { renderWithTheme } from "@/test/render";
 import {
   FieldEditor,
-  HEIGHT_START,
   optionTextKey,
   toggled,
   withAnswer,
@@ -85,6 +86,41 @@ function Harness({
 }
 const show = (field: ProfileFieldKey, initial: ProfileFields = {}, hidden?: HiddenField[]) =>
   renderWithTheme(<Harness field={field} initial={initial} hidden={hidden} />);
+/** Several fields on one page over one draft, as a section has them, in whatever the test puts round them. */
+function Page({
+  asked,
+  initial,
+  round,
+}: {
+  asked: ProfileFieldKey[];
+  initial: ProfileFields;
+  round: (fields: ReactNode) => ReactNode;
+}) {
+  const [draft, setDraft] = useState<{ fields: ProfileFields }>({ fields: initial });
+  fields = draft.fields;
+  return round(
+    asked.map((field) => (
+      <FieldEditor
+        key={field}
+        field={field}
+        draft={draft}
+        update={(patch) => setDraft((previous) => ({ ...previous, ...patch }))}
+      />
+    )),
+  );
+}
+const showPage = (
+  asked: ProfileFieldKey[],
+  initial: ProfileFields,
+  round: (fields: ReactNode) => ReactNode = (fields) => fields,
+) => renderWithTheme(<Page asked={asked} initial={initial} round={round} />);
+/** The words written in a part, in order: what the page is handed is the view itself, which no query reads. */
+const wordsIn = (part: unknown): string[] =>
+  typeof part === "string"
+    ? [part]
+    : Array.isArray(part)
+      ? part.flatMap(wordsIn)
+      : wordsIn((part as { props?: { children?: unknown } } | null)?.props?.children ?? []);
 /** What an option is to a screen reader: a radio where one answer stands, a checkbox where several do. */
 const OPTION = /^(radio|checkbox)$/;
 const option = (words: string) => screen.getByRole(OPTION, { name: optionName(words) });
@@ -112,6 +148,8 @@ const chosen = (name: string) => option(name).props.accessibilityState?.checked;
 /** The options' words in reading order, without the ticks. */
 const words = () =>
   options().map((node) => String(node.props.accessibilityLabel).replace(/^✓ /, ""));
+/** Every text on the screen, in reading order. */
+const texts = () => screen.queryAllByText(/./).map((node) => String(node.props.children));
 const more = () => fireEvent.press(screen.getByRole("button", { name: "Show more" }));
 /** Opens one of the rows that hold a part of the options, or closes it. */
 const open = (row: string) => fireEvent.press(screen.getByRole("button", { name: row }));
@@ -137,8 +175,6 @@ describe("FieldEditor: a setting", () => {
 
 describe("FieldEditor: what the card shows (#515, #863)", () => {
   const SMOKING = "Show on my card: Smoking";
-  const USED = "Hidden from your card. Still used for matching.";
-  const NOT_USED = "Hidden from your card.";
   const NEVER = "Never on your card. Only used for matching.";
   const WORDS = "Show on my card";
   const box = (name: string) => screen.getByRole("checkbox", { name });
@@ -150,77 +186,80 @@ describe("FieldEditor: what the card shows (#515, #863)", () => {
     await show("smoking");
     expect(ticked(SMOKING)).toBe(true);
     expect(screen.getByText(WORDS)).toBeTruthy();
-    expect(screen.queryByText(USED)).toBeNull();
   });
 
-  it("keeps the box ticked once there is an answer, with no line under it and no Hide button", async () => {
+  it("keeps the box ticked once there is an answer, with no Hide button", async () => {
     await show("smoking");
     await fireEvent.press(option("Never"));
     expect(ticked(SMOKING)).toBe(true);
-    expect(screen.queryByText(USED)).toBeNull();
     expect(screen.queryByText("Hide")).toBeNull();
     expect(screen.queryByRole("button", { name: /your card/ })).toBeNull();
   });
 
-  it("hides the answer and keeps it, and says what that means, with the box unticked", async () => {
-    const said = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
+  // What matching still reads of it was a line of its own until the maintainer took it out (01/01/2027).
+  it("hides the answer and keeps it with the box unticked, and says nothing more of it", async () => {
+    const said = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockClear();
     await show("smoking", { smoking: "never" });
+    const before = texts();
     await fireEvent.press(box(SMOKING));
     expect(hiddenFields).toEqual(["smoking"]);
     expect(fields).toEqual({ smoking: "never" });
     expect(ticked(SMOKING)).toBe(false);
-    expect(screen.getByText(USED)).toBeTruthy();
-    expect(screen.getByText(WORDS)).toBeTruthy();
     expect(chosen("Never")).toBe(true);
-    expect(said).toHaveBeenCalledWith(USED);
+    expect(texts()).toEqual(before);
+    expect(said).not.toHaveBeenCalled();
   });
 
   it("shows a hidden answer again, the rest of the set as it was", async () => {
-    const said = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
     await show("smoking", { smoking: "never" }, ["pets", "smoking"]);
     expect(ticked(SMOKING)).toBe(false);
     await fireEvent.press(box(SMOKING));
     expect(hiddenFields).toEqual(["pets"]);
     expect(ticked(SMOKING)).toBe(true);
-    expect(screen.queryByText(USED)).toBeNull();
-    expect(said).toHaveBeenCalledWith("Back on your card.");
   });
 
-  it("can be unticked before there is an answer, with nothing said to be hidden until there is", async () => {
+  it("can be unticked before there is an answer, which then starts off the card", async () => {
     await show("smoking");
     await fireEvent.press(box(SMOKING));
     expect(hiddenFields).toEqual(["smoking"]);
-    expect(ticked(SMOKING)).toBe(false);
-    expect(screen.queryByText(USED)).toBeNull();
     await fireEvent.press(option("Never"));
-    expect(screen.getByText(USED)).toBeTruthy();
+    expect(fields).toEqual({ smoking: "never" });
+    expect(hiddenFields).toEqual(["smoking"]);
+    expect(ticked(SMOKING)).toBe(false);
   });
 
+  // One of each way a field is drawn: the box stands under all of them.
   it.each([
-    ["intent", { intent: "casual" }, USED],
-    ["languages", { languages: ["fi"] }, USED],
-    ["monogamy", { monogamy: "monogamous" }, USED],
-    ["hobbies", { hobbies: ["sauna"] }, NOT_USED],
-    ["identityLabel", { identityLabel: ["agender"] }, NOT_USED],
-    ["politics", { politics: ["vas"] }, USED],
-    ["religion", { religion: "atheist" }, USED],
-    ["occupationTitle", { occupationTitle: "Nurse" }, NOT_USED],
-    ["university", { university: ["aalto"] }, NOT_USED],
-    ["nicotine", { nicotine: ["vaping"] }, USED],
-    ["guild", { university: ["aalto"], guild: ["aalto_fyysikkokilta"] }, NOT_USED],
-  ] satisfies [ProfileFieldKey, ProfileFields, string][])(
-    "says matching still reads a hidden %s only where it does",
-    async (field, initial, line) => {
+    ["whole rows", "intent", "Looking for", { intent: "casual" }],
+    ["the gender in more detail", "identityLabel", "Identity", { identityLabel: ["agender"] }],
+    ["pills", "religion", "Religion", { religion: "atheist" }],
+    ["the hobbies", "hobbies", "Interests", { hobbies: ["sauna"] }],
+    ["a short text", "occupationTitle", "Job title", { occupationTitle: "Nurse" }],
+    ["the schools", "university", "School", { university: ["aalto"] }],
+    [
+      "the guilds",
+      "guild",
+      "Guild or student association",
+      { university: ["aalto"], guild: ["aalto_fyysikkokilta"] },
+    ],
+  ] satisfies [string, HiddenField, string, ProfileFields][])(
+    "has the box unticked for one kept off the card, and ticks it again: %s",
+    async (_what, field, title, initial) => {
+      const name = `Show on my card: ${title}`;
       await show(field, initial, [field]);
-      expect(screen.getByText(line)).toBeTruthy();
-      expect(screen.queryByText(line === USED ? NOT_USED : USED)).toBeNull();
+      expect(ticked(name)).toBe(false);
+      expect(screen.getAllByText(WORDS)).toHaveLength(1);
+      await fireEvent.press(box(name));
+      expect(hiddenFields).toEqual([]);
+      expect(ticked(name)).toBe(true);
     },
   );
 
   it.each([
-    ["drinking", { drinking: "rarely" }],
+    ["drinking", { drinking: "monthly_or_less" }],
     ["drinking", {}],
-    ["drugsAttitude", { drugsAttitude: "not_my_thing" }],
+    ["drugsAttitude", { drugsAttitude: "not_for_me" }],
+    ["drugsAttitude", {}],
   ] as const)(
     "says %s is never on a card, answered or not, with no box to tick",
     async (field, initial) => {
@@ -231,63 +270,74 @@ describe("FieldEditor: what the card shows (#515, #863)", () => {
     },
   );
 
-  // Off the card until its owner wants it there, and never read by a filter (#958).
-  it("offers the level of education its box, and says matching still reads it once it is hidden", async () => {
-    await show("education", { education: "kandi" }, ["education"]);
-    expect(ticked("Show on my card: Education level")).toBe(false);
-    expect(screen.getByText(USED)).toBeTruthy();
-    await fireEvent.press(box("Show on my card: Education level"));
-    expect(hiddenFields).toEqual([]);
-    expect(screen.queryByText(USED)).toBeNull();
-  });
-
-  describe("of a question somebody would not answer (#958)", () => {
-    const KIDS =
-      "“Prefer not to say” isn’t on your card. In other people’s filters it counts as having kids.";
-    const SMOKES =
-      "“Prefer not to say” isn’t on your card. In other people’s filters it counts as smoking.";
+  describe("of a question somebody would not answer (#958; the maintainer, 01/01/2027)", () => {
+    const REFUSAL = "Prefer not to say";
 
     it.each([
-      ["hasKids", "Kids", KIDS, "No kids"],
-      ["smoking", "Smoking", SMOKES, "Never"],
+      ["hasKids", "Kids", "No kids"],
+      ["smoking", "Smoking", "Never"],
     ] as const)(
-      "says of %s what it does in other people's filters, in place of the box, until there is an answer",
-      async (field, title, line, answer) => {
+      "has the box for a refusal as for any answer, and no line on what it counts as: %s",
+      async (field, title, other) => {
+        const name = `Show on my card: ${title}`;
         await show(field);
-        expect(ticked(`Show on my card: ${title}`)).toBe(true);
-        expect(words().at(-1)).toBe("Prefer not to say");
-        expect(screen.queryByText(line)).toBeNull();
-        await fireEvent.press(option("Prefer not to say"));
+        expect(words().at(-1)).toBe(REFUSAL);
+        const before = texts();
+        await fireEvent.press(option(REFUSAL));
         expect(fields).toEqual({ [field]: "prefer_not_to_say" });
-        expect(screen.getByText(line)).toBeTruthy();
-        expect(screen.queryByText(WORDS)).toBeNull();
-        expect(screen.queryByRole("checkbox")).toBeNull();
-        await fireEvent.press(option(answer));
-        expect(screen.queryByText(line)).toBeNull();
-        expect(ticked(`Show on my card: ${title}`)).toBe(true);
+        expect(ticked(name)).toBe(true);
+        expect(texts()).toEqual(before);
+        await fireEvent.press(box(name));
+        expect(hiddenFields).toEqual([field]);
+        expect(fields).toEqual({ [field]: "prefer_not_to_say" });
+        expect(ticked(name)).toBe(false);
+        // Kept off is said of the question: another answer to it stays off too.
+        await fireEvent.press(option(other));
+        expect(ticked(name)).toBe(false);
+        expect(hiddenFields).toEqual([field]);
       },
     );
 
-    it("keeps an answer hidden before off the card once there is one again", async () => {
-      await show("hasKids", { hasKids: "prefer_not_to_say" }, ["hasKids"]);
-      expect(screen.getByText(KIDS)).toBeTruthy();
-      expect(screen.queryByText(USED)).toBeNull();
-      await fireEvent.press(option("No kids"));
-      expect(ticked("Show on my card: Kids")).toBe(false);
-      expect(screen.getByText(USED)).toBeTruthy();
-    });
-
-    it.each(["fi-FI", "sv-FI"])("says it in %s", async (tag) => {
+    it.each([
+      ["fi-FI", "Näytä kortillani: Lapset", "En halua kertoa"],
+      ["sv-FI", "Visa på mitt kort: Barn", "Vill inte säga"],
+    ])("has it in %s", async (tag, name, refusal) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
       try {
-        for (const field of ["hasKids", "smoking"] as const) {
-          await show(field, { [field]: "prefer_not_to_say" });
-          expect(screen.queryByRole("checkbox")).toBeNull();
-          expect(screen.queryByText(/profile\.notTold|Prefer not to say/)).toBeNull();
-        }
+        await show("hasKids", { hasKids: "prefer_not_to_say" });
+        expect(chosen(refusal)).toBe(true);
+        expect(ticked(name)).toBe(true);
       } finally {
         (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
       }
+    });
+  });
+
+  describe("of the gender in more detail (the maintainer, 01/01/2027)", () => {
+    const IDENTITY = "Show on my card: Identity";
+
+    it.each([
+      ["no word", {}],
+      ["Something else alone", { identityLabel: ["other"] }],
+      ["Just non-binary", { identityLabel: ["non_binary"] }],
+    ] satisfies [string, ProfileFields][])(
+      "has no box with %s, which adds nothing to Non-binary on a card",
+      async (_what, initial) => {
+        for (const hidden of [[], ["identityLabel"]] satisfies HiddenField[][]) {
+          await show("identityLabel", initial, hidden);
+          expect(screen.queryByText(WORDS)).toBeNull();
+          expect(screen.queryByRole("checkbox", { name: /^Show on my card/ })).toBeNull();
+        }
+      },
+    );
+
+    it("has it once there is a word to show, and no more when that one goes", async () => {
+      await show("identityLabel", { identityLabel: ["other"] });
+      await fireEvent.press(option("Agender"));
+      expect(ticked(IDENTITY)).toBe(true);
+      await fireEvent.press(option("Agender"));
+      expect(fields).toEqual({ identityLabel: ["other"] });
+      expect(screen.queryByText(WORDS)).toBeNull();
     });
   });
 
@@ -297,28 +347,25 @@ describe("FieldEditor: what the card shows (#515, #863)", () => {
     expect(screen.queryByText(NEVER)).toBeNull();
   });
 
-  it("says a field of study is hidden under the setting, with nothing to tick", async () => {
+  it("has nothing to tick on a field of study under the setting, which hides it", async () => {
     await show("field", { field: ["tech"], hideFromField: true });
-    expect(screen.getByText(NOT_USED)).toBeTruthy();
     expect(screen.queryByRole("checkbox", { name: /^Show on my card/ })).toBeNull();
+    expect(screen.queryByText(WORDS)).toBeNull();
   });
 
   it("offers the box on a field of study again without the setting", async () => {
     await show("field", { field: ["tech"] });
     expect(screen.getAllByRole("checkbox", { name: /^Show on my card/ })).toHaveLength(1);
     expect(screen.getByText(WORDS)).toBeTruthy();
-    expect(screen.queryByText(NOT_USED)).toBeNull();
   });
 
-  it("keeps a cleared answer's place in the set: answered again, it is hidden again, and says so", async () => {
+  it("keeps a cleared answer's place in the set: answered again, it is hidden again", async () => {
     await show("smoking", { smoking: "never" }, ["smoking"]);
     await fireEvent.press(option("Never"));
     expect(fields).toEqual({});
     expect(hiddenFields).toEqual(["smoking"]);
-    expect(screen.queryByText(USED)).toBeNull();
-    expect(ticked(SMOKING)).toBe(false);
     await fireEvent.press(option("Sometimes"));
-    expect(screen.getByText(USED)).toBeTruthy();
+    expect(fields).toEqual({ smoking: "sometimes" });
     expect(ticked(SMOKING)).toBe(false);
   });
 
@@ -340,14 +387,8 @@ describe("FieldEditor: what the card shows (#515, #863)", () => {
       expect(screen.getByText("Always on your card")).toBeTruthy();
       expect(screen.queryByRole("checkbox")).toBeNull();
       expect(screen.queryByText(WORDS)).toBeNull();
-      expect(screen.queryByText(USED)).toBeNull();
     },
   );
-
-  it("offers it on a short text too", async () => {
-    await show("occupationTitle", { occupationTitle: "Nurse" });
-    expect(ticked("Show on my card: Job title")).toBe(true);
-  });
 
   it("is a labelled checkbox with a 44 pt target, in both states", async () => {
     await show("smoking", { smoking: "never" });
@@ -367,7 +408,6 @@ describe("FieldEditor: what the card shows (#515, #863)", () => {
       expect(name).toContain(field);
       expect(name).not.toMatch(/Show on/);
       expect(screen.queryByText(WORDS)).toBeNull();
-      expect(screen.queryByText(USED)).toBeNull();
     } finally {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
     }
@@ -397,7 +437,7 @@ describe("FieldEditor: what is drawn round a field (#863)", () => {
       "the hobbies",
       "hobbies",
       {},
-      "Pick as many as you like. If yours is missing, pick Something else and type it.",
+      "Pick up to 10. If yours is missing, pick Something else and type it.",
     ],
     ["a number", "height", {}, "In centimetres, without shoes."],
     ["a short text", "occupationTitle", {}, "Write what you do, but not who you work for."],
@@ -407,17 +447,12 @@ describe("FieldEditor: what is drawn round a field (#863)", () => {
       {},
       "Turn this on to stay hidden from people in the fields you picked.",
     ],
-    [
-      "the schools",
-      "university",
-      { education: "kandi" },
-      "Add every school you study at or have studied at.",
-    ],
+    ["the schools", "university", { education: "kandi" }, "Add schools you study or studied at."],
     [
       "the guilds",
       "guild",
       { university: ["aalto"] },
-      "Pick every one you belong to, now or before.",
+      "Pick the ones you belong to, now or before.",
     ],
   ] satisfies [string, ProfileFieldKey, ProfileFields, string][])(
     "has its caption right under its name: %s",
@@ -494,7 +529,7 @@ describe("FieldEditor: one choice", () => {
 
   it.each([
     ["an info answer", "monogamy", { monogamy: "monogamous" }, "Monogamous"],
-    ["a soft answer", "drinking", { drinking: "rarely" }, "Rarely"],
+    ["a soft answer", "drinking", { drinking: "monthly_or_less" }, "Once a month or less"],
   ] satisfies [string, ProfileFieldKey, ProfileFields, string][])(
     "still clears %s when the chosen one is pressed again",
     async (_what, field, initial, name) => {
@@ -581,10 +616,111 @@ describe("FieldEditor: the shape of its options", () => {
     expect(screen.queryByRole("button", { name: word })).toBeNull();
   });
 
-  it("reads more children once there are kids", async () => {
-    await show("wantsKids", { hasKids: "yes_with_me" } as ProfileFields);
-    expect(option("Want more")).toBeTruthy();
-    expect(noOption("Want kids")).toBe(true);
+  it("reads more children once there are kids, from no to yes either way (the maintainer, 01/01/2027)", async () => {
+    await show("wantsKids", { hasKids: "no" });
+    expect(words()).toEqual(["Don't want kids", "Haven't decided yet", "Want kids"]);
+    await show("wantsKids", { hasKids: "yes_with_me" });
+    expect(words()).toEqual(["No more", "Haven't decided yet", "Want more"]);
+  });
+
+  it("puts wanting no pets and having none before the pets one may have (the maintainer, 01/01/2027)", async () => {
+    await show("pets");
+    expect(words().slice(0, 4)).toEqual(["Don't want pets", "No pets", "Dog", "Cat"]);
+  });
+
+  it("has parental leave among what one does now, after the work (the maintainer, 01/01/2027)", async () => {
+    await show("status");
+    expect(words()).toEqual([
+      "Student",
+      "At work",
+      "Entrepreneur",
+      "On parental leave",
+      "Between jobs",
+      "Retired",
+    ]);
+    await fireEvent.press(option("On parental leave"));
+    await fireEvent.press(option("Entrepreneur"));
+    expect(fields).toEqual({ status: ["parental_leave", "entrepreneur"] });
+  });
+
+  // How often, in answers two people count alike, and a view that says whom it is about (the maintainer, 01/01/2027).
+  describe.each([
+    [
+      "en-US",
+      {
+        drinking: [
+          "Never",
+          "Once a month or less",
+          "A few times a month",
+          "Once or twice a week",
+          "Three or more times a week",
+        ],
+        exercise: [
+          "Never",
+          "Less than once a week",
+          "Once a week",
+          "Two or three times a week",
+          "Four or more times a week",
+        ],
+        drugsAttitude: ["Not OK with me", "Not for me, but I don't mind", "Fine with it"],
+      },
+    ],
+    [
+      "fi-FI",
+      {
+        drinking: [
+          "En koskaan",
+          "Kerran kuussa tai harvemmin",
+          "Muutaman kerran kuussa",
+          "Kerran tai kaksi viikossa",
+          "Vähintään kolme kertaa viikossa",
+        ],
+        exercise: [
+          "En koskaan",
+          "Harvemmin kuin kerran viikossa",
+          "Kerran viikossa",
+          "Kaksi tai kolme kertaa viikossa",
+          "Vähintään neljä kertaa viikossa",
+        ],
+        drugsAttitude: ["En hyväksy", "Ei minua varten, mutta ei haittaa", "Ihan ok"],
+      },
+    ],
+    [
+      "sv-FI",
+      {
+        drinking: [
+          "Aldrig",
+          "En gång i månaden eller mer sällan",
+          "Några gånger i månaden",
+          "En eller två gånger i veckan",
+          "Tre eller fler gånger i veckan",
+        ],
+        exercise: [
+          "Aldrig",
+          "Mindre än en gång i veckan",
+          "En gång i veckan",
+          "Två eller tre gånger i veckan",
+          "Fyra eller fler gånger i veckan",
+        ],
+        drugsAttitude: ["Inte okej för mig", "Inget för mig, men det stör mig inte", "Helt okej"],
+      },
+    ],
+  ])("the answers from the least to the most, in %s", (tag, answers) => {
+    beforeEach(() => (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]));
+    afterEach(() => (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]));
+
+    it.each([
+      ["drinking", "several_times_a_week"],
+      ["exercise", "four_or_more_times_a_week"],
+      ["drugsAttitude", "fine_with_it"],
+    ] as const)("of %s, one of which stands", async (field, last) => {
+      await show(field);
+      expect(words()).toEqual(answers[field]);
+      await fireEvent.press(option(answers[field][0] as string));
+      await fireEvent.press(option(answers[field].at(-1) as string));
+      expect(fields).toEqual({ [field]: last });
+      expect(chosen(answers[field][0] as string)).toBe(false);
+    });
   });
 
   it("leaves a number, a short text and a setting as they are", async () => {
@@ -678,12 +814,79 @@ describe("FieldEditor: several choices", () => {
     expect(chosen("French")).toBe(true);
   });
 
-  it("takes every hobby across the groups, with no cap (#239)", async () => {
-    const many = ["hiking", "gym", "cooking", "reading", "board_games", "sauna"];
-    await show("hobbies", { hobbies: many } as ProfileFields);
-    await open("Sports and wellbeing");
-    await fireEvent.press(option("Yoga"));
-    expect(fields).toEqual({ hobbies: [...many, "yoga"] });
+  describe("ten interests at most (the maintainer, 01/01/2027, #973)", () => {
+    const NINE = [
+      "hiking",
+      "cycling",
+      "running",
+      "cooking",
+      "reading",
+      "board_games",
+      "sauna",
+      "concerts",
+      "dogs",
+    ] as const;
+    const FULL = "You can pick 10 at most. Take one away to pick another.";
+
+    it("takes the tenth across the groups, and says so at one more instead of taking it", async () => {
+      await show("hobbies", { hobbies: [...NINE] });
+      await open("Sports and wellbeing");
+      await fireEvent.press(option("Yoga"));
+      const ten = [...NINE, "yoga"];
+      expect(fields).toEqual({ hobbies: ten });
+      expect(screen.queryByText(FULL)).toBeNull();
+
+      await fireEvent.press(option("Gym"));
+      expect(fields).toEqual({ hobbies: ten });
+      expect(chosen("Gym")).toBe(false);
+      expect(screen.getByText(FULL).props.accessibilityLiveRegion).toBe("assertive");
+
+      // One taken away makes room, and the line goes with it.
+      await fireEvent.press(option("Yoga"));
+      expect(screen.queryByText(FULL)).toBeNull();
+      await fireEvent.press(option("Gym"));
+      expect(fields).toEqual({ hobbies: [...NINE, "gym"] });
+      expect(screen.queryByText(FULL)).toBeNull();
+    });
+
+    it("counts Something else among the ten, and says so beside it alone", async () => {
+      await show("hobbies", { hobbies: [...NINE, "yoga"] });
+      await open("Outdoors");
+      await fireEvent.press(option("Something else"));
+      expect(fields).toEqual({ hobbies: [...NINE, "yoga"] });
+      expect(screen.queryByLabelText("Your own interest")).toBeNull();
+      expect(screen.getAllByText(FULL)).toHaveLength(1);
+      await fireEvent.press(option("Hiking"));
+      await fireEvent.press(option("Something else"));
+      expect(fields).toEqual({ hobbies: [...NINE.slice(1), "yoga", "other"] });
+      expect(screen.queryByText(FULL)).toBeNull();
+      expect(screen.getByLabelText("Your own interest")).toBeTruthy();
+    });
+
+    it.each([
+      [
+        "fi-FI",
+        "Ulkoilu",
+        "Kalastus",
+        "Voit valita enintään 10. Poista yksi, jos haluat valita toisen.",
+      ],
+      [
+        "sv-FI",
+        "Friluftsliv",
+        "Fiske",
+        "Du kan välja högst 10. Ta bort ett för att välja ett annat.",
+      ],
+    ])("is said to a %s reader in their language", async (tag, part, fishing, words) => {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+      try {
+        await show("hobbies", { hobbies: [...NINE, "yoga"] });
+        await open(part);
+        await fireEvent.press(option(fishing));
+        expect(screen.getByText(words)).toBeTruthy();
+      } finally {
+        (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+      }
+    });
   });
 
   it("lets 'None of them' stand alone: it clears the parties, and a party clears it (#239)", async () => {
@@ -800,7 +1003,8 @@ describe("FieldEditor: a long list", () => {
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
   });
 
-  it("begins the languages with the most spoken ten, and ends with another one after all of them", async () => {
+  // A language somebody misses is added by name (the maintainer, 01/01/2027).
+  it("begins the languages with the most spoken ten, and has forty by name and no other one", async () => {
     await show("languages");
     expect(words()).toEqual([
       "Finnish",
@@ -819,8 +1023,7 @@ describe("FieldEditor: a long list", () => {
     expect(words()[10]).toBe("Vietnamese");
     await more();
     await more();
-    await more();
-    expect(words()).toHaveLength(41);
+    expect(words()).toHaveLength(40);
     // Finland's own languages are all in the list (#616).
     expect(words()).toEqual(
       expect.arrayContaining([
@@ -833,10 +1036,8 @@ describe("FieldEditor: a long list", () => {
         "Finland-Swedish Sign Language",
       ]),
     );
-    expect(words().at(-1)).toBe("Another language");
+    expect(words().filter((language) => /other|else/i.test(language))).toEqual([]);
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
-    await fireEvent.press(option("Another language"));
-    expect(fields).toEqual({ languages: ["other"] });
   });
 
   it("begins the fields of study or work with those most people work in, and ends with another one", async () => {
@@ -908,7 +1109,7 @@ describe("FieldEditor: the hobbies (the maintainer, 28/12/2026)", () => {
   });
 
   describe("one the list lacks (#958)", () => {
-    const own = () => screen.queryByLabelText("Your own hobby");
+    const own = () => screen.queryByLabelText("Your own interest");
 
     it("opens a field for its name under Something else, and takes the name along when it is taken back", async () => {
       await show("hobbies", { hobbies: ["hiking"] });
@@ -933,6 +1134,18 @@ describe("FieldEditor: the hobbies (the maintainer, 28/12/2026)", () => {
       expect(fields).toEqual({ hobbies: ["other"] });
     });
 
+    it("begins with a capital once the field is left, the rest as it was typed (the maintainer, 01/01/2027)", async () => {
+      await show("hobbies", { hobbies: ["other"] });
+      await fireEvent(own() as never, "blur");
+      expect(fields).toEqual({ hobbies: ["other"] });
+      await fireEvent.changeText(own() as never, "curling in Oulu");
+      // Not under the fingers: a text changed while it is typed trips some keyboards.
+      expect(own()?.props.value).toBe("curling in Oulu");
+      await fireEvent(own() as never, "blur");
+      expect(own()?.props.value).toBe("Curling in Oulu");
+      expect(fields).toEqual({ hobbies: ["other"], hobbyOther: "Curling in Oulu" });
+    });
+
     it("says under it that contact details cannot be on the card", async () => {
       await show("hobbies", { hobbies: ["other"] });
       await fireEvent.changeText(own() as never, "Curling, @aino.k on Instagram");
@@ -950,7 +1163,7 @@ describe("FieldEditor: the hobbies (the maintainer, 28/12/2026)", () => {
     it("has no box of its own: the hobbies' says both", async () => {
       await show("hobbies", { hobbies: ["other"], hobbyOther: "Curling" });
       expect(screen.getAllByText("Show on my card")).toHaveLength(1);
-      expect(screen.getByRole("checkbox", { name: "Show on my card: Hobbies" })).toBeTruthy();
+      expect(screen.getByRole("checkbox", { name: "Show on my card: Interests" })).toBeTruthy();
     });
 
     it("draws nothing as a field of its own", async () => {
@@ -1023,10 +1236,12 @@ describe("FieldEditor: the school and the guild (#677)", () => {
         "University abroad",
       ]);
       await whole();
-      // The ministry's thirteen universities and twenty-two UAS, and a school abroad.
+      // The ministry's thirteen universities and twenty-two UAS, and a school abroad:
+      // no vocational school, and no row of other ones (the maintainer, 01/01/2027).
       expect(words()).toHaveLength(35 + 1);
       expect(new Set(words()).size).toBe(36);
-      expect(words()[9]).toBe("University abroad");
+      expect(words()).not.toContain("Omnia");
+      expect(screen.queryAllByRole("button")).toEqual([]);
       const found = pressables(screen.toJSON() as HostNode);
       expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
     },
@@ -1209,54 +1424,36 @@ describe("FieldEditor: the school and the guild (#677)", () => {
   });
 
   describe("by the level of education (#958)", () => {
-    const OTHERS = "Other schools";
-
-    it("offers vocational schools first after upper secondary, by their own names, and the others under a row", async () => {
+    it("offers the vocational schools after upper secondary, by their own names, and no others", async () => {
       await show("university", { education: "toinen_aste" });
+      expect(words()).toHaveLength(10);
       expect(words().slice(0, 3)).toEqual([
         "Stadin ammattiopisto",
         "Tampereen seudun ammattiopisto Tredu",
         "Omnia",
       ]);
-      expect(words()).toHaveLength(10);
       await whole();
       expect(words()).toHaveLength(VOCATIONAL_SCHOOLS.length + 1);
       expect(words().at(-1)).toBe("Another vocational school");
-      await open(OTHERS);
-      expect(words()).toContain("University of Helsinki");
+      expect(words().filter((school) => /University/.test(school))).toEqual([]);
+      // Nothing left to press but the schools: no row that holds the rest.
+      expect(screen.queryAllByRole("button")).toEqual([]);
       await fireEvent.press(option("Omnia"));
-      await fireEvent.press(option("University of Helsinki"));
-      expect(fields.university).toEqual(["voc_omnia", "helsinki"]);
-      await open(OTHERS);
-      expect(screen.getByRole("button", { name: OTHERS }).props.accessibilityHint).toBe(
-        "University of Helsinki",
-      );
+      expect(fields.university).toEqual(["voc_omnia"]);
       const found = pressables(screen.toJSON() as HostNode);
       expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
     });
 
-    it("offers the universities that give a doctorate first after one, and one abroad", async () => {
+    it("offers after a doctorate the universities that give one, and one abroad among the first ten", async () => {
       await show("university", { education: "tohtori" });
+      expect(words()).toHaveLength(10);
+      expect(words()[9]).toBe("University abroad");
       await whole();
-      expect(words()).toHaveLength(14);
+      expect(words()).toHaveLength(13 + 1);
       expect(words()).toContain("Hanken School of Economics");
-      expect(words().at(-1)).toBe("University abroad");
       expect(words().filter((school) => /Applied Sciences/.test(school))).toEqual([]);
-      await open(OTHERS);
-      expect(words()).toContain("Metropolia University of Applied Sciences");
+      expect(screen.queryAllByRole("button")).toEqual([]);
     });
-
-    it.each(["toinen_aste", "kandi", "maisteri", "tohtori"] as const)(
-      "has every school in one place or the other after %s",
-      async (education) => {
-        await show("university", { education });
-        await whole();
-        await open(OTHERS);
-        await whole();
-        expect(words()).toHaveLength(SCHOOLS.length);
-        expect(new Set(words()).size).toBe(SCHOOLS.length);
-      },
-    );
 
     it.each([
       ["before there is a level", {}],
@@ -1274,69 +1471,55 @@ describe("FieldEditor: the school and the guild (#677)", () => {
       "draws a school already named all the same %s, alone, to be taken back",
       async (_what, initial) => {
         await show("university", { ...initial, university: ["voc_omnia", "aalto"] });
-        // In the list's order, and with no others to open.
+        // In the list's order.
         expect(words()).toEqual(["Aalto University", "Omnia"]);
-        expect(screen.queryByRole("button", { name: OTHERS })).toBeNull();
         await fireEvent.press(option("Omnia"));
-        expect(words()).toEqual(["Aalto University", "Omnia"]);
-        expect(chosen("Omnia")).toBe(false);
+        expect(words()).toEqual(["Aalto University"]);
         await fireEvent.press(option("Aalto University"));
         expect(fields).toEqual(initial);
+        expect(screen.queryByText(/./)).toBeNull();
       },
     );
 
-    it("keeps a named school of the others in sight on their row, closed", async () => {
-      await show("university", { education: "kandi", university: ["voc_sedu"] });
-      expect(noOption("Sedu")).toBe(true);
-      expect(screen.getByText("Sedu")).toBeTruthy();
-      await open(OTHERS);
+    // Named while every level still offered the others, behind a row of their own.
+    it("draws a school the level does not offer last, chosen, until it is taken back", async () => {
+      await show("university", { education: "kandi", university: ["voc_sedu", "aalto"] });
+      expect(words()).toHaveLength(10 + 1);
+      expect(words().at(-1)).toBe("Sedu");
       expect(chosen("Sedu")).toBe(true);
+      await fireEvent.press(option("Sedu"));
+      expect(fields).toEqual({ education: "kandi", university: ["aalto"] });
+      expect(noOption("Sedu")).toBe(true);
+      await whole();
+      expect(noOption("Sedu")).toBe(true);
     });
 
-    it("starts another level's list from its own first ten, with its others closed", async () => {
-      function Both() {
-        const [draft, setDraft] = useState<{ fields: ProfileFields }>({
-          fields: { education: "kandi" },
-        });
-        const how = {
-          draft,
-          update: (patch: { fields?: ProfileFields }) =>
-            setDraft((before) => ({ ...before, ...patch })),
-        };
-        return (
-          <>
-            <FieldEditor field="university" {...how} />
-            <FieldEditor field="education" {...how} />
-          </>
-        );
-      }
-      await renderWithTheme(<Both />);
+    it("starts another level's list from its own first ten", async () => {
+      await showPage(["university", "education"], { education: "kandi" });
       await whole();
-      await open(OTHERS);
+      expect(words()).toHaveLength(36 + 5);
       await fireEvent.press(option("Upper secondary or vocational school"));
-      expect(screen.getByRole("button", { name: OTHERS }).props.accessibilityValue.text).toBe(
-        "closed",
-      );
       expect(words()[0]).toBe("Stadin ammattiopisto");
       // Ten schools, and then the levels.
       expect(words().indexOf("Comprehensive school")).toBe(10);
     });
 
     it.each([
-      ["fi-FI", "Muut oppilaitokset"],
-      ["sv-FI", "Andra läroanstalter"],
-    ])("names a vocational school the same in %s, and the row in its words", async (tag) => {
-      (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
-      try {
-        await show("university", { education: "toinen_aste" });
-        expect(option("Stadin ammattiopisto")).toBeTruthy();
-        const rows = screen.getAllByRole("button").map((row) => row.props.accessibilityLabel);
-        expect(rows).not.toContain(OTHERS);
-        expect(rows.filter((row) => /^profile\./.test(String(row)))).toEqual([]);
-      } finally {
-        (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
-      }
-    });
+      ["fi-FI", "Muu ammattikoulu"],
+      ["sv-FI", "Annan yrkesskola"],
+    ])(
+      "names a vocational school the same in %s, and another one in its words",
+      async (tag, another) => {
+        (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+        try {
+          await show("university", { education: "toinen_aste", university: ["voc_other"] });
+          expect(option("Stadin ammattiopisto")).toBeTruthy();
+          expect(chosen(another)).toBe(true);
+        } finally {
+          (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+        }
+      },
+    );
   });
 
   it("leaves every other answer as it was when a school goes", async () => {
@@ -1361,7 +1544,7 @@ describe("FieldEditor: the school and the guild (#677)", () => {
       expect(name()?.props.value).toBe("");
       // The example is in the line over the field, which stays as one types (#958).
       expect(
-        screen.getByText("Write its full name, for example University of Tartu."),
+        screen.getByText("Write its full name, for example KTH Royal Institute of Technology."),
       ).toBeTruthy();
       expect(name()?.props.placeholder).toBeUndefined();
       expect(name()?.props.maxLength).toBe(60);
@@ -1411,6 +1594,71 @@ describe("FieldEditor: the school and the guild (#677)", () => {
       expect(name()).toBeNull();
       expect(options()).toEqual([]);
     });
+  });
+});
+
+// Under the fold nobody looks for it: the page moves to a question an answer
+// over it brings (the maintainer, 01/01/2027). How a page scrolls is
+// reveal.scroll.test.tsx's.
+describe("FieldEditor: a question an answer over it brings", () => {
+  const reveal = jest.fn<void, [View]>();
+  const page = (initial: ProfileFields = {}) =>
+    showPage(["education", "university", "guild"], initial, (fields) => (
+      <RevealProvider value={reveal}>{fields}</RevealProvider>
+    ));
+  const SCHOOL = "School";
+  const GUILD = "Guild or student association";
+  const BACHELORS = "Bachelor's or AMK";
+  /** The first words of each part the page was asked for since the last look, once its frame has gone by. */
+  const brought = async () => {
+    await act(async () => {
+      await new Promise((done) => requestAnimationFrame(done));
+    });
+    return reveal.mock.calls.splice(0).map(([part]) => wordsIn(part)[0]);
+  };
+
+  beforeEach(() => reveal.mockReset());
+
+  it("comes as the level leads to it and is brought into sight, and goes when none does", async () => {
+    await page();
+    expect(screen.queryByText(SCHOOL)).toBeNull();
+    expect(await brought()).toEqual([]);
+    await fireEvent.press(option(BACHELORS));
+    expect(screen.getByText(SCHOOL)).toBeTruthy();
+    expect(await brought()).toEqual([SCHOOL]);
+    await fireEvent.press(option("Comprehensive school"));
+    expect(screen.queryByText(SCHOOL)).toBeNull();
+    expect(await brought()).toEqual([]);
+    // Brought again, it is shown again.
+    await fireEvent.press(option("Doctorate"));
+    expect(await brought()).toEqual([SCHOOL]);
+  });
+
+  it("stays where it is as the level changes to another that leads to it", async () => {
+    await page();
+    await fireEvent.press(option(BACHELORS));
+    await brought();
+    await fireEvent.press(option("Master's or YAMK"));
+    expect(screen.getByText(SCHOOL)).toBeTruthy();
+    expect(await brought()).toEqual([]);
+  });
+
+  it("is brought for the guilds by the first school that has some, and not by the second", async () => {
+    await page({ education: "kandi" });
+    await fireEvent.press(option("Tampere University"));
+    expect(screen.queryByText(GUILD)).toBeNull();
+    expect(await brought()).toEqual([]);
+    await fireEvent.press(option("Aalto University"));
+    expect(await brought()).toEqual([GUILD]);
+    await fireEvent.press(option("University of Helsinki"));
+    expect(await brought()).toEqual([]);
+  });
+
+  it("moves no page that opens with the questions on it", async () => {
+    await page({ education: "kandi", university: ["aalto"] });
+    expect(screen.getByText(SCHOOL)).toBeTruthy();
+    expect(screen.getByText(GUILD)).toBeTruthy();
+    expect(await brought()).toEqual([]);
   });
 });
 
@@ -1528,15 +1776,40 @@ describe("withAnswer (#958)", () => {
   });
 
   it.each([
-    ["another level", "toinen_aste"],
-    ["no level at all, which is no word about the school", undefined],
-  ])("keeps them with %s", (_what, education) => {
-    const { education: _before, ...rest } = STUDIED;
-    expect(withAnswer(STUDIED, "education", education)).toEqual({
-      ...rest,
-      ...(education && { education }),
-    });
-  });
+    [
+      "the schools the new level offers too, each with what goes with it",
+      "tohtori",
+      {
+        university: ["aalto", "abroad"],
+        universityAbroad: "Tartu",
+        guild: ["aalto_ky"],
+      },
+    ],
+    ["none of them where the new level offers others", "toinen_aste", {}],
+    [
+      "all of them with no level, which is no word about the school",
+      undefined,
+      {
+        university: ["aalto", "metropolia", "abroad"],
+        universityAbroad: "Tartu",
+        guild: ["aalto_ky", "metropolia_other"],
+      },
+    ],
+  ] satisfies [string, ProfileFields["education"], ProfileFields][])(
+    "keeps %s (the maintainer, 01/01/2027)",
+    (_what, education, kept) => {
+      const before: ProfileFields = {
+        ...STUDIED,
+        university: ["aalto", "metropolia", "abroad"],
+        guild: ["aalto_ky", "metropolia_other"],
+      };
+      expect(withAnswer(before, "education", education)).toEqual({
+        ...kept,
+        ...(education && { education }),
+        height: 170,
+      });
+    },
+  );
 
   it("drops what went only with the answer before", () => {
     expect(withAnswer(STUDIED, "university", ["hanken"])).toEqual({
@@ -1587,6 +1860,29 @@ describe("FieldEditor: a short text", () => {
     expect(fields).toEqual({});
   });
 
+  // The maintainer, 01/01/2027: a card is not stretched by empty lines.
+  it.each([
+    ["the job title", "occupationTitle", {}, "Job title", "occupationTitle"],
+    ["a hobby of one's own", "hobbies", { hobbies: ["other"] }, "Your own interest", "hobbyOther"],
+    [
+      "a school abroad",
+      "university",
+      { university: ["abroad"] },
+      "Name of the university abroad",
+      "universityAbroad",
+    ],
+  ] satisfies [string, ProfileFieldKey, ProfileFields, string, ProfileFieldKey][])(
+    "runs %s on over a line break, and takes a break alone for no answer",
+    async (_what, field, initial, label, written) => {
+      await show(field, initial);
+      await fireEvent.changeText(screen.getByLabelText(label), "One\n\ntwo");
+      expect(fields).toEqual({ ...initial, [written]: "One two" });
+      expect(screen.getByLabelText(label).props.value).toBe("One two");
+      await fireEvent.changeText(screen.getByLabelText(label), "\n");
+      expect(fields).toEqual(initial);
+    },
+  );
+
   it("shows an empty box for a stored value that is not text", async () => {
     await show("occupationTitle", { occupationTitle: 7 } as unknown as ProfileFields);
     expect(screen.getByLabelText("Job title").props.value).toBe("");
@@ -1603,16 +1899,16 @@ describe("FieldEditor: a number, with plain buttons (#861)", () => {
     expect(screen.queryByRole("adjustable")).toBeNull();
   };
 
-  it("starts unanswered, takes the middle of the range on the first press, then moves by one", async () => {
+  it("starts unanswered, takes the average on the first press, then moves by one", async () => {
     await showSteps();
     expect(screen.getByText("No answer yet")).toBeTruthy();
     // No line under the stepper about the range (#287): its ends say where it stops.
     expect(screen.queryByText(/whole number/)).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "One less" }));
-    expect(fields).toEqual({ height: HEIGHT_START });
+    expect(fields).toEqual({ height: 170 });
     await fireEvent.press(screen.getByRole("button", { name: "One more" }));
-    expect(fields).toEqual({ height: HEIGHT_START + 1 });
-    expect(screen.getByText("176\u00a0cm")).toBeTruthy();
+    expect(fields).toEqual({ height: 171 });
+    expect(screen.getByText("171\u00a0cm")).toBeTruthy();
   });
 
   // The maintainer, 28/12/2026: "but can't pass/skip height".
@@ -1651,12 +1947,12 @@ describe("FieldEditor: the height on a wheel (the maintainer, 28/12/2026)", () =
   const step = (actionName: "increment" | "decrement") =>
     fireEvent(wheel(), "accessibilityAction", { nativeEvent: { actionName } });
 
-  it("waits unanswered at 175 cm, and says there is no answer", async () => {
+  it("waits unanswered at everybody's average, says there is no answer, and gives none by itself", async () => {
     await show("height");
     expect(wheel().props.accessibilityValue).toEqual({
       min: 90,
       max: 260,
-      now: 175,
+      now: 170,
       text: "No answer yet",
     });
     expect(screen.getAllByText("Height")).toHaveLength(1);
@@ -1667,10 +1963,10 @@ describe("FieldEditor: the height on a wheel (the maintainer, 28/12/2026)", () =
   it("answers in whole centimetres", async () => {
     await show("height");
     await step("increment");
-    expect(fields).toEqual({ height: 176 });
-    expect(wheel().props.accessibilityValue).toMatchObject({ now: 176, text: "176\u00a0cm" });
+    expect(fields).toEqual({ height: 171 });
+    expect(wheel().props.accessibilityValue).toMatchObject({ now: 171, text: "171\u00a0cm" });
     await step("decrement");
-    expect(fields).toEqual({ height: 175 });
+    expect(fields).toEqual({ height: 170 });
   });
 
   it.each([
@@ -1688,11 +1984,20 @@ describe("FieldEditor: the height on a wheel (the maintainer, 28/12/2026)", () =
 });
 
 describe("withHeight", () => {
-  it("answers with where the wheel stands, and leaves a height already given", () => {
-    expect(withHeight({})).toEqual({ height: 175 });
-    expect(withHeight({ education: "kandi" })).toEqual({ education: "kandi", height: 175 });
+  // THL's averages of adults in Finland, in whole centimetres (the maintainer, 01/01/2027).
+  it.each([
+    ["a woman at the average of women", "woman", 163],
+    ["a man at the average of men", "man", 178],
+    ["a non-binary person at the two together", "non_binary", 170],
+    ["somebody whose gender is not known at the same", null, 170],
+  ] as const)("starts the wheel of %s", (_who, gender, height) => {
+    expect(withHeight({}, gender)).toEqual({ height });
+    expect(withHeight({ education: "kandi" }, gender)).toEqual({ education: "kandi", height });
+  });
+
+  it("leaves a height already given, whatever the gender", () => {
     const given: ProfileFields = { height: 160 };
-    expect(withHeight(given)).toBe(given);
+    for (const gender of [...GENDERS, null]) expect(withHeight(given, gender)).toBe(given);
   });
 });
 

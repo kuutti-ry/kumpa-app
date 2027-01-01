@@ -677,16 +677,23 @@ describe("what the card leaves out (#515)", () => {
 
   it("leaves out what says nothing, and a list that has nothing else, whatever is hidden (#958)", () => {
     const shown = (fields: ProfileFields) => fieldsOnCard({ fields, hiddenFields: [] });
-    expect(shown({ smoking: "prefer_not_to_say", hasKids: "no" })).toEqual({ hasKids: "no" });
     expect(shown({ hobbies: ["other", "yoga"] })).toEqual({ hobbies: ["yoga"] });
     expect(shown({ hobbies: ["other"] })).toEqual({});
     const typed: ProfileFields = { hobbies: ["other"], hobbyOther: "Keinukiikkuri" };
     expect(shown(typed)).toEqual(typed);
     expect(fieldsOnCard({ fields: typed, hiddenFields: ["hobbies"] })).toEqual({});
+    // What adds no word to the gender itself (the maintainer, 01/01/2027).
     expect(shown({ identityLabel: ["other"] })).toEqual({});
+    expect(shown({ identityLabel: ["non_binary"] })).toEqual({});
     expect(shown({ identityLabel: ["agender", "other"] })).toEqual({ identityLabel: ["agender"] });
-    // Another language is an answer: the card has always said it.
-    expect(shown({ languages: ["fi", "other"] })).toEqual({ languages: ["fi", "other"] });
+  });
+
+  it("says Prefer not to say as any other answer, until its box keeps it off (the maintainer, 01/01/2027)", () => {
+    const fields: ProfileFields = { smoking: "prefer_not_to_say", hasKids: "prefer_not_to_say" };
+    expect(fieldsOnCard({ fields, hiddenFields: [] })).toEqual(fields);
+    expect(fieldsOnCard({ fields, hiddenFields: ["smoking"] })).toEqual({
+      hasKids: "prefer_not_to_say",
+    });
   });
 
   it("takes a hidden key with no answer behind it as nothing", () => {

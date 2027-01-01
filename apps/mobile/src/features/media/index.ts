@@ -17,6 +17,7 @@ export { PhotosScreen } from "./PhotosScreen";
 export { PhotoZoomScreen } from "./PhotoZoomScreen";
 export { PickedPhotos } from "./PickedPhotos";
 export { dropPhotoCopy, type PickedPhoto, pickPrepared } from "./pick";
+export { asSource } from "./sources";
 export { UPLOAD_REFUSALS } from "./uploadRefusals";
 export { fetchVoice, removeVoice, saveVoice } from "./voice/client";
 export {
@@ -26,5 +27,6 @@ export {
   type Recording,
   recordingToday,
 } from "./voice/files";
+export { useVoiceQuestions } from "./voice/useVoiceQuestions";
 export { VoicePlayer } from "./voice/VoicePlayer";
 export { VoiceRecorder } from "./voice/VoiceRecorder";

@@ -60,6 +60,8 @@ describe("the profile's message keys", () => {
       ["hasKids", "no", "profile.filterOption.hasKids.no"],
       ["wantsKids", "not_sure", "profile.filterOption.wantsKids.not_sure"],
       ["nicotine", "not_vaping", "profile.filterOption.nicotine.not_vaping"],
+      ["drugsAttitude", "not_ok", "profile.filterOption.drugsAttitude.not_ok"],
+      ["drugsAttitude", "not_for_me", "profile.filterOption.drugsAttitude.not_for_me"],
     ] as const)(
       "has words of its own for %s %s, which the person's own are not",
       (field, option, key) => {
@@ -72,6 +74,7 @@ describe("the profile's message keys", () => {
       ["politics", "none_of_them"],
       ["monogamy", "monogamous"],
       ["languages", "fi"],
+      ["drugsAttitude", "fine_with_it"],
       ["height", "taller"],
       ["distance", "nearby"],
     ] as const)(
@@ -102,6 +105,8 @@ describe("the profile's message keys", () => {
       expect(t(optionKey("smoking", "never"))).toBe("En koskaan");
       expect(t(filterOptionKey("wantsKids", "want"))).toBe("Haluaa lapsia");
       expect(t(optionKey("wantsKids", "want"))).toBe("Haluan lapsia");
+      expect(t(filterOptionKey("drugsAttitude", "not_ok"))).toBe("Ei hyväksy");
+      expect(t(optionKey("drugsAttitude", "not_ok"))).toBe("En hyväksy");
     });
   });
 
@@ -192,6 +197,9 @@ describe("captionOf (#958)", () => {
     const t = typedT(createI18n({ locale: "en" }));
     expect(captionOf(t, "prompts")).toBe(
       "Pick 3 to 6 questions and answer each in a sentence or two.",
+    );
+    expect(captionOf(t, "hobbies")).toBe(
+      "Pick up to 10. If yours is missing, pick Something else and type it.",
     );
     expect(captionOf(t, "voice")).toBe("Pick a question and answer it out loud, up to 30 seconds.");
     expect(captionOf(t, "bio")).toBe("Write anything the questions missed, up to 500 characters.");

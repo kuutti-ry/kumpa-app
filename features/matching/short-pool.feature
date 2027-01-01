@@ -13,7 +13,8 @@ Feature: The short pool: coming back, relaxing a deal-breaker for the day, and w
   the person is ever let in. A like on a relaxed card reaches its person. Every
   card says which of the person's deal-breakers its person did not answer. A
   deal-breaker on distance has nobody who did not answer, so it is offered set
-  aside alone and no card names it (filters.feature, ADR-061 §7).
+  aside alone and no card names it (filters.feature, ADR-061 §7). No card names
+  one on the views on drug use either, since no card says them (ADR-042 §8).
 
   Scenario: Everybody new comes before anybody shown before
     Given "A" has "B" new in their pool, "C" shown 45 days ago and "D" shown 40 days ago, both left undecided
@@ -82,6 +83,11 @@ Feature: The short pool: coming back, relaxing a deal-breaker for the day, and w
     When "A" moves back
     Then smoking is on offer again
 
+  Scenario: The views on drug use are never relaxed
+    Given "A" has a short queue and a deal-breaker on the views on drug use, which keeps one person out
+    When "A" reads today's relaxations, and relaxes it all the same
+    Then it is not on offer, the tap is answered as no such relaxation, and nobody is added
+
   Scenario: A card says which of the person's deal-breakers its person did not answer
     Given "A"'s deal-breaker on smoking lets through those who did not answer, "B" did not answer it and "C" did
     When "A" reads the queue
@@ -92,8 +98,13 @@ Feature: The short pool: coming back, relaxing a deal-breaker for the day, and w
     When "A" reads the queue
     Then neither card shows an answer on smoking, and both say so in the same words
 
+  Scenario: No card says that the views on drug use were not answered
+    Given "A"'s deal-breaker on the views on drug use lets through those who did not answer, "B" did not answer it and "C" did
+    When "A" reads the queue
+    Then neither card says anything of it
+
   Scenario: Prefer not to say reads on a card as an answer not given
     Given "A"'s deal-breaker on smoking lets through those who did not answer, "B" did not answer it and "C" preferred not to say
     When "A" reads the queue
-    Then neither card shows an answer on smoking, and both say so in the same words
+    Then both say in the same words that smoking was not answered, and "C"'s card shows that they prefer not to say
 

@@ -6,11 +6,13 @@ import type * as React from "react";
 import { AccessibilityInfo, Dimensions, Platform } from "react-native";
 import { saveSession } from "@/lib/session";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
+import { fingerprintOf, installFingerprints, removeFingerprints } from "@/test/fingerprints";
 import { expectPinnedHeader } from "@/test/layout";
 import { renderWithTheme, underProviders } from "@/test/render";
 import { FakeXhr, partsOf } from "@/test/xhr";
 import { setLocalCheck } from "./localCheck";
 import { PhotosScreen } from "./PhotosScreen";
+import { rememberSource } from "./sources";
 
 /**
  * The screen's work happens in promise chains and one macrotask (the upload's
@@ -77,6 +79,9 @@ const { __router: router } = jest.requireMock("expo-router") as {
 };
 const launch = ImagePicker.launchImageLibraryAsync as jest.Mock;
 const store = (SecureStore as unknown as { __store: Map<string, string> }).__store;
+const { __files: files } = jest.requireMock("expo-file-system") as {
+  __files: Map<string, string>;
+};
 
 const token = (seed: string) => (seed + "x".repeat(43)).slice(0, 43);
 const session = {
@@ -992,6 +997,84 @@ describe("PhotosScreen", () => {
     );
   });
 
+  describe("a picture that is among the photos already (the maintainer, 01/01/2027)", () => {
+    /** A pick of these pictures, the first two of which photos 1 and 2 came from. */
+    const picks = (...names: string[]) => {
+      const uri = (name: string) => `file:///cache/ImagePicker/${name}.jpg`;
+      for (const name of names) files.set(uri(name), name);
+      launch.mockResolvedValueOnce({
+        canceled: false,
+        assets: names.map((name) => ({ uri: uri(name), width: 1200, height: 900 })),
+      });
+    };
+    beforeEach(async () => {
+      files.clear();
+      installFingerprints();
+      await rememberSource(photo(1).id, fingerprintOf("a"));
+      await rememberSource(photo(2).id, fingerprintOf("b"));
+    });
+    afterEach(() => {
+      removeFingerprints();
+      store.delete("kuutti.preference.photoSources");
+    });
+
+    it.each([
+      [
+        "en-US",
+        "Add a photo",
+        "OK",
+        "You’ve already added this photo.",
+        "You’ve already added 2 of these photos.",
+      ],
+      [
+        "fi-FI",
+        "Lisää kuva",
+        "OK",
+        "Olet jo lisännyt tämän kuvan.",
+        "Olet jo lisännyt näistä kuvista 2.",
+      ],
+      [
+        "sv-FI",
+        "Lägg till ett foto",
+        "OK",
+        "Du har redan lagt till det här fotot.",
+        "Du har redan lagt till 2 av de här fotona.",
+      ],
+    ])("is said in %s at once, and sent nowhere", async (tag, add, dismiss, one, two) => {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+      try {
+        fetchMock([answersList(list(2, 6)), answersUrls]);
+        await show(<PhotosScreen />);
+        picks("b");
+        await press(await screen.findByRole("button", { name: add }));
+        expect(screen.getByText(one).props.accessibilityLiveRegion).toBe("assertive");
+        picks("a", "b");
+        await press(screen.getByRole("button", { name: add }));
+        expect(screen.getByText(two)).toBeTruthy();
+        expect(screen.queryByText(one)).toBeNull();
+        expect(FakeXhr.sent).toEqual([]);
+        await press(screen.getByRole("button", { name: dismiss }));
+        expect(screen.queryByText(two)).toBeNull();
+      } finally {
+        (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+      }
+    });
+
+    it("is no reason to go on without the photos in onboarding (#922)", async () => {
+      fetchMock([answersList(approvedList(1)), answersUrls]);
+      await show(
+        <PhotosScreen step={{ reading: false, onContinue: jest.fn(), onWithout: jest.fn() }} />,
+      );
+      picks("a");
+      await press(await screen.findByRole("button", { name: "Add a photo" }));
+      expect(screen.getByText("You’ve already added this photo.")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Continue without this" })).toBeNull();
+      expect(
+        screen.getByRole("button", { name: "Continue" }).props.accessibilityState?.disabled,
+      ).toBe(true);
+    });
+  });
+
   it("shows the API's refusal in its own words and lets the person dismiss it", async () => {
     fetchMock([answersList(list(1)), answersUrls]);
     launch.mockResolvedValueOnce({
@@ -1234,7 +1317,8 @@ describe("PhotosScreen", () => {
       fetchMock([answersList(approvedList(2)), answersUrls]);
       await show(<PhotosScreen />);
       await screen.findByRole("button", { name: "Open photo 2" });
-      expect(drawn()).toEqual(["Your photos", EXPLAIN, "Hide", "Hide", "Add a photo", "Done"]);
+      // The way out of others' sight is an eye on the picture (the maintainer, 01/01/2027).
+      expect(drawn()).toEqual(["Your photos", EXPLAIN, "Add a photo", "Done"]);
     });
 
     it("still draws the description under a photo that is through, when the setting asks", async () => {
@@ -1360,9 +1444,9 @@ describe("PhotosScreen", () => {
     await press(await screen.findByRole("button", { name: "Add a photo" }));
     expect(screen.queryByText(/photo…$/)).toBeNull();
     expect(screen.queryByText(/^Uploading/)).toBeNull();
-    for (const remove of screen.getAllByRole("button", { name: "Remove" })) {
-      expect(remove.props.accessibilityState?.disabled).toBe(true);
-    }
+    const onThem = screen.getAllByRole("button", { name: /^(Remove|Hide photo \d)$/ });
+    expect(onThem).toHaveLength(4);
+    for (const each of onThem) expect(each.props.accessibilityState?.disabled).toBe(true);
     expect(
       screen.getByRole("button", { name: "Add a photo" }).props.accessibilityState?.disabled,
     ).toBe(true);
@@ -1606,33 +1690,51 @@ describe("PhotosScreen", () => {
     const button = (name: string) => screen.getByRole("button", { name });
     const KEEPS = "Two photos need to stay visible. Add another before you hide this one.";
 
-    it("takes an approved photo out of others' sight and brings it back, the word for it on the photo", async () => {
-      const asked: [string, boolean][] = [];
-      fetchMock([
-        answersList(hidden(3)),
-        answersUrls,
-        hiding((id, hide) => {
-          asked.push([id, hide]);
-          return json(hidden(3, ...(hide ? [2] : [])));
-        }),
-      ]);
-      await show(<PhotosScreen />);
-      await press(button("Hide photo 2"));
-      expect(asked).toEqual([[photo(2).id, true]]);
-      expect(within(screen.getByTestId("photo-hidden-2")).getByText("Hidden")).toBeTruthy();
-      // It keeps its place, and the others say nothing of it.
-      expect(screen.queryByTestId("photo-hidden-1")).toBeNull();
-      expect(screen.queryByRole("button", { name: "Hide photo 2" })).toBeNull();
-      expect(button("Show photo 2").props.accessibilityState?.disabled).toBe(false);
-      expect(pressables(screen.toJSON() as HostNode).flatMap((n) => a11yProblems(n))).toEqual([]);
-      await press(button("Show photo 2"));
-      expect(asked).toEqual([
-        [photo(2).id, true],
-        [photo(2).id, false],
-      ]);
-      expect(screen.queryByText("Hidden")).toBeNull();
-      expect(button("Hide photo 2")).toBeTruthy();
-    });
+    it.each([
+      ["en-US", "Hide photo 2", "Show photo 2, now hidden"],
+      ["fi-FI", "Piilota kuva 2", "Näytä kuva 2, nyt piilotettu"],
+      ["sv-FI", "Dölj foto 2", "Visa foto 2, nu dolt"],
+    ])(
+      "takes an approved photo out of others' sight and brings it back with the eye on it, said in %s and written nowhere (the maintainer, 01/01/2027)",
+      async (tag, hide, showIt) => {
+        (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+        const asked: [string, boolean][] = [];
+        fetchMock([
+          answersList(hidden(3)),
+          answersUrls,
+          hiding((id, hide) => {
+            asked.push([id, hide]);
+            return json(hidden(3, ...(hide ? [2] : [])));
+          }),
+        ]);
+        try {
+          await show(<PhotosScreen />);
+          const words = drawn();
+          await press(button(hide));
+          expect(asked).toEqual([[photo(2).id, true]]);
+          // It keeps its place, dimmed, and the others are as they were.
+          expect(within(slot(2)).getByTestId("photo-hidden-2")).toBeTruthy();
+          expect(screen.queryByTestId("photo-hidden-1")).toBeNull();
+          expect(screen.queryByRole("button", { name: hide })).toBeNull();
+          expect(button(showIt).props.accessibilityState?.disabled).toBe(false);
+          // Never as a value, which Android would go on saying once the photo is shown again.
+          expect(button(showIt).props.accessibilityValue?.text).toBeUndefined();
+          expect(drawn()).toEqual(words);
+          expect(pressables(screen.toJSON() as HostNode).flatMap((n) => a11yProblems(n))).toEqual(
+            [],
+          );
+          await press(button(showIt));
+          expect(asked).toEqual([
+            [photo(2).id, true],
+            [photo(2).id, false],
+          ]);
+          expect(screen.queryByTestId("photo-hidden-2")).toBeNull();
+          expect(button(hide)).toBeTruthy();
+        } finally {
+          (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+        }
+      },
+    );
 
     it("offers it for the approved ones alone: the others nobody sees yet, or ever", async () => {
       fetchMock([
@@ -2002,7 +2104,6 @@ describe("how the photo step is drawn", () => {
       "Your photos",
       "Add 2 to 3 photos of you. Start with one that shows your face clearly.",
       "Hold a photo and drag it to change the order. A new photo is checked before anyone else sees it.",
-      "Hide",
       "In review",
       "Add a photo",
       "Continue",

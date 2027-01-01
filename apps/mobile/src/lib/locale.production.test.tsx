@@ -26,16 +26,20 @@ describe("a production build", () => {
     expect(OFFERED_LOCALES).toEqual(["en", "fi", "sv", "fi-x-stadi"]);
   });
 
-  it.each([
-    ["Settings, with Finland's flag", false, "🇫🇮 Stadi"],
-    ["the first screen", true, "Stadi"],
-  ])("lets a person choose Stadi in %s (#960)", async (_where, intro, drawn) => {
-    const screen = await renderWithTheme(<LanguageChoices intro={intro} />);
-    expect(screen.getByText(drawn)).toBeTruthy();
+  it("lets a person choose Stadi in Settings, with Finland's flag (#960)", async () => {
+    const screen = await renderWithTheme(<LanguageChoices />);
+    expect(screen.getByText("🇫🇮 Stadi")).toBeTruthy();
     await fireEvent.press(screen.getByRole("radio", { name: "Stadi" }));
     expect(await screen.findByRole("radio", { name: "✓ Stadi", checked: true })).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Suomi" })).toBeTruthy();
     await waitFor(() => expect(store.get("kuutti.preference.locale")).toBe("fi-x-stadi"));
+  });
+
+  it("offers the real languages alone on the first screen (the maintainer, 01/01/2027)", async () => {
+    const screen = await renderWithTheme(<LanguageChoices intro />);
+    const names = screen
+      .getAllByRole("radio")
+      .map((radio) => String(radio.props.accessibilityLabel).replace("✓ ", ""));
+    expect(names).toEqual(["English", "Suomi", "Svenska"]);
   });
 
   it("uses Swedish when the phone prefers it", async () => {

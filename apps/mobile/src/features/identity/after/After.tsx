@@ -18,6 +18,7 @@ import {
   forgetRecording,
   type Recording,
   saveVoice,
+  useVoiceQuestions,
   VoiceRecorder,
 } from "@/features/media";
 import {
@@ -71,10 +72,11 @@ const chosenAges = ({ preferences }: OnboardingStatus): AgeWindow | null => {
 
 /**
  * What nobody has to answer, asked of a new account after the bank (#958; the
- * maintainer, 31/12/2026): twelve screens, each saved by its Continue and
- * passed by "Skip", which changes nothing. The ages start five years either
- * side of the person's own, and whoever passes them keeps the 18 to 99 every
- * account is made with. Back goes to the screen before, with what was saved
+ * maintainer, 31/12/2026): twelve screens with one button each, "Skip" while
+ * nothing is answered and "Continue", which saves, once something is (the
+ * maintainer, 01/01/2027). The ages start five years either side of the
+ * person's own, which is an answer, and until it is saved the account has the
+ * 18 to 99 every one is made with. Back goes to the screen before, with what was saved
  * there. An app closed meanwhile opens on the same screen (`mark.ts`). A save
  * that does not get through says so, and the person goes on without it. One
  * that is slow lands behind the next screen, or is sent again by its Continue;
@@ -103,6 +105,10 @@ export function After({
   /** The ages as they were last saved; null while the account has the ones it was made with. */
   const [agesSaved, setAgesSaved] = useState(() => chosenAges(status));
   const [spoken, setSpoken] = useState<Spoken>({ question: null, recording: null });
+  const voiceQuestions = useVoiceQuestions(
+    spoken.question,
+    draft.prompts.map((prompt) => prompt.key),
+  );
   /** What of it was saved, for whoever comes back to the screen. */
   const [said, setSaid] = useState<Spoken>({ question: null, recording: null });
   /** The microphone is open: the ways on wait for it to close. */
@@ -189,7 +195,7 @@ export function After({
     if (to) setStep(to);
     else end();
   };
-  const skip = () => {
+  const passBy = () => {
     tap();
     leave(next);
   };
@@ -280,6 +286,12 @@ export function After({
   // What a screen of several questions counts: its questions, not the switch among them.
   const counted = fields.filter((field) => field !== "hideFromField");
   const answers = draft.fields as Record<string, unknown>;
+  // A question picked and not answered aloud is no answer yet.
+  const filled =
+    step === "ages" ||
+    (step === "voice" && spoken.recording !== null) ||
+    (step === "bio" && (draft.bio ?? "").trim() !== "") ||
+    fields.some((field) => answers[field] !== undefined);
   const held = busy || listening;
   return (
     <StepFrame
@@ -292,7 +304,7 @@ export function After({
         }
       }
       progress={{ kind: "more", step: place + 1, total: way.length }}
-      skip={{ label: t("onboarding.after.skip"), disabled: held, onPress: skip }}
+      corner={step === "voice" ? voiceQuestions.others : undefined}
       title={t(TITLES[step])}
       // Of several questions each says its own.
       explain={
@@ -311,7 +323,10 @@ export function After({
       foot={
         <StepFoot
           onward={{
-            label: t("onboarding.continue"),
+            label: t(filled ? "onboarding.continue" : "onboarding.after.skip"),
+            // It saves as Continue does: an answer given before and taken away here goes,
+            // but for the voice answer, which stays until another is saved.
+            past: !filled,
             disabled: held || carriesContact(draft.bio, ...writtenIn(draft.fields)),
             onPress: () => void goOn(),
           }}
@@ -326,7 +341,7 @@ export function After({
           others={
             refusal === null
               ? undefined
-              : [{ label: t("onboarding.without"), disabled: held, onPress: skip }]
+              : [{ label: t("onboarding.without"), disabled: held, onPress: passBy }]
           }
         />
       }
@@ -335,9 +350,9 @@ export function After({
 
       {step === "voice" && (
         <VoiceRecorder
+          questions={voiceQuestions.offered}
           question={spoken.question}
           recording={spoken.recording}
-          taken={draft.prompts.map((prompt) => prompt.key)}
           onQuestion={(question) => setSpoken((now) => ({ ...now, question }))}
           onRecording={(recording) => {
             if (recording) recorded.current.push(recording);

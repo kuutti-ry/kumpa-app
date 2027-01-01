@@ -91,7 +91,7 @@ describe("the cast", () => {
       // An identity label is a list, and a typed hobby stands beside "Something else".
       expect(ProfileUpdate.safeParse(document).data, label).toEqual(document);
       const { education, university = [] } = document.fields;
-      const offered = schoolsFor(education)?.first ?? [];
+      const offered = schoolsFor(education) ?? [];
       expect(
         university.filter((school) => !offered.includes(school)),
         label,

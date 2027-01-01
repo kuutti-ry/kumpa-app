@@ -61,6 +61,35 @@ describe("a field of the person's own words", () => {
   });
 });
 
+// The maintainer, 01/01/2027: nobody's card is stretched by empty lines. Each
+// way to write a break is packages/schema's plain-text.test.ts's.
+describe("a line break in one's own words", () => {
+  it.each([
+    ["one pasted in", "I bake.\nI ski.", "I bake. I ski."],
+    ["a blank line", "I bake.\r\n\r\nI ski.", "I bake. I ski."],
+    ["the one a keyboard puts at the end", "I bake.\n", "I bake. "],
+  ])("is a space at once: %s", async (_what, typed, kept) => {
+    await renderWithTheme(<Field />);
+    await type(typed);
+    expect(field().props.value).toBe(kept);
+  });
+
+  it("leaves the spaces one types as they are", async () => {
+    await renderWithTheme(<Field />);
+    await type("I bake,  and ");
+    expect(field().props.value).toBe("I bake,  and ");
+  });
+
+  it("is not what Return writes: it puts the keyboard away, in a field of several lines too", async () => {
+    await renderWithTheme(<OwnWords accessibilityLabel="About you" multiline value="" />);
+    expect(field().props).toMatchObject({
+      multiline: true,
+      submitBehavior: "blurAndSubmit",
+      returnKeyType: "done",
+    });
+  });
+});
+
 describe("texts that carry a way to reach the person", () => {
   it.each<[boolean, (string | null | undefined)[]]>([
     [false, []],

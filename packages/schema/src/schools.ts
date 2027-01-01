@@ -122,8 +122,12 @@ export const schoolName = (school: School): string | null => NAME_OF.get(school)
 export const isUnnamedSchool = (school: School): boolean =>
   school === UNIVERSITY_ABROAD || school === OTHER_VOCATIONAL_SCHOOL;
 
-/** The universities among the schools that give a degree, the biggest first; the rest of them are universities of applied sciences. */
-const SCIENCE_UNIVERSITIES: readonly University[] = [
+/**
+ * The schools that give a doctorate, the biggest first and one abroad the last
+ * of the ten in sight, as in `UNIVERSITIES`: a university of applied sciences
+ * gives none.
+ */
+const DOCTORAL: readonly University[] = [
   "helsinki",
   "tuni",
   "aalto",
@@ -133,14 +137,12 @@ const SCIENCE_UNIVERSITIES: readonly University[] = [
   "oulu",
   "lut",
   "uwasa",
+  UNIVERSITY_ABROAD,
   "abo",
   "ulapland",
   "hanken",
   "uniarts",
 ];
-const APPLIED_UNIVERSITIES = UNIVERSITIES.filter(
-  (school) => school !== UNIVERSITY_ABROAD && !SCIENCE_UNIVERSITIES.includes(school),
-);
 const VOCATIONAL: readonly School[] = [...VOCATIONAL_SCHOOLS, OTHER_VOCATIONAL_SCHOOL];
 
 /** The levels of education, lowest first (the maintainer, 26/12/2026, #863): the registry's `education`. */
@@ -153,26 +155,19 @@ export const EDUCATION_LEVELS = [
 ] as const;
 export type EducationLevel = (typeof EDUCATION_LEVELS)[number];
 
-/** The schools as the picker has them: those a level of education leads to, and the rest, folded away under them. */
-export type SchoolChoice = { first: readonly School[]; others: readonly School[] };
-
-const CHOICES: Readonly<Record<EducationLevel, SchoolChoice | null>> = {
+const OFFERED: Readonly<Record<EducationLevel, readonly School[] | null>> = {
   // Nobody is asked which comprehensive school they went to.
   peruskoulu: null,
-  toinen_aste: { first: VOCATIONAL, others: UNIVERSITIES },
-  kandi: { first: UNIVERSITIES, others: VOCATIONAL },
-  maisteri: { first: UNIVERSITIES, others: VOCATIONAL },
-  // A university of applied sciences gives no doctorate.
-  tohtori: {
-    first: [...SCIENCE_UNIVERSITIES, UNIVERSITY_ABROAD],
-    others: [...APPLIED_UNIVERSITIES, ...VOCATIONAL],
-  },
+  toinen_aste: VOCATIONAL,
+  kandi: UNIVERSITIES,
+  maisteri: UNIVERSITIES,
+  tohtori: DOCTORAL,
 };
 
 /**
- * Which schools to offer after an answer on education (#958; the maintainer,
- * 31/12/2026): those that give the level first. Null where the school is not
- * asked: after comprehensive school, and before there is a level.
+ * Which schools to offer after an answer on education (#958): those that give
+ * the level, and no others (the maintainer, 01/01/2027). Null where the school
+ * is not asked: after comprehensive school, and before there is a level.
  */
-export const schoolsFor = (level: EducationLevel | undefined): SchoolChoice | null =>
-  level === undefined ? null : CHOICES[level];
+export const schoolsFor = (level: EducationLevel | undefined): readonly School[] | null =>
+  level === undefined ? null : OFFERED[level];

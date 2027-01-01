@@ -129,7 +129,7 @@ describe("a slangi text", () => {
     ["queue.decision.failed"],
     ["home.gate.failed"],
     ["profile.error.save"],
-    ["settings.invite.loadFailed"],
+    ["settings.logoutAll.failed"],
     ["settings.contacts.invalid"],
     ["settings.contacts.phoneInvalid"],
     // Consent and a person's data.

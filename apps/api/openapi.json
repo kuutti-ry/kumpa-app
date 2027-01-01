@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Kuutti API",
-    "version": "0.176.1",
+    "version": "0.177.0",
     "description": "Free, non-commercial dating app for Finland. Every account is verified through a Finnish bank. Source: AGPL-3.0 with App Store exception."
   },
   "components": {
@@ -124,7 +124,7 @@
             "items": {
               "$ref": "#/components/schemas/StoredDealBreaker"
             },
-            "maxItems": 10
+            "maxItems": 11
           },
           "consents": {
             "type": "array",
@@ -506,6 +506,7 @@
           "smoking",
           "nicotine",
           "languages",
+          "drugsAttitude",
           "height",
           "politics",
           "religion",
@@ -719,9 +720,9 @@
           "wantsKids": {
             "type": "string",
             "enum": [
-              "want",
               "dont_want",
-              "not_sure"
+              "not_sure",
+              "want"
             ]
           },
           "smoking": {
@@ -793,12 +794,11 @@
                 "smn",
                 "sms",
                 "krl",
-                "rmf",
-                "other"
+                "rmf"
               ]
             },
             "minItems": 1,
-            "maxItems": 41
+            "maxItems": 40
           },
           "education": {
             "type": "string",
@@ -814,16 +814,17 @@
             "type": "string",
             "enum": [
               "never",
-              "rarely",
-              "socially",
-              "often"
+              "monthly_or_less",
+              "few_times_a_month",
+              "weekly",
+              "several_times_a_week"
             ]
           },
           "drugsAttitude": {
             "type": "string",
             "enum": [
-              "not_my_thing",
-              "dont_mind",
+              "not_ok",
+              "not_for_me",
               "fine_with_it"
             ]
           },
@@ -894,7 +895,7 @@
               ]
             },
             "minItems": 1,
-            "maxItems": 59
+            "maxItems": 10
           },
           "hobbyOther": {
             "type": "string",
@@ -910,9 +911,10 @@
             "type": "string",
             "enum": [
               "never",
-              "sometimes",
-              "weekly",
-              "daily"
+              "less_than_weekly",
+              "once_a_week",
+              "two_or_three_times_a_week",
+              "four_or_more_times_a_week"
             ]
           },
           "pets": {
@@ -920,11 +922,11 @@
             "items": {
               "type": "string",
               "enum": [
+                "dont_want",
+                "none",
                 "dog",
                 "cat",
-                "other",
-                "none",
-                "dont_want"
+                "other"
               ]
             },
             "minItems": 1,
@@ -938,12 +940,13 @@
                 "student",
                 "at_work",
                 "entrepreneur",
+                "parental_leave",
                 "between_jobs",
                 "retired"
               ]
             },
             "minItems": 1,
-            "maxItems": 5
+            "maxItems": 6
           },
           "field": {
             "type": "array",
@@ -2815,7 +2818,7 @@
             "items": {
               "$ref": "#/components/schemas/ExportedRelaxation"
             },
-            "maxItems": 10
+            "maxItems": 11
           },
           "entries": {
             "type": "array",
@@ -4962,6 +4965,12 @@
             "enum": [
               true
             ]
+          },
+          "refusalBox": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
           }
         },
         "required": [
@@ -5074,7 +5083,7 @@
                   "type": "string",
                   "maxLength": 40
                 },
-                "maxItems": 41
+                "maxItems": 40
               },
               "university": {
                 "type": "array",
@@ -8586,7 +8595,7 @@
             "items": {
               "$ref": "#/components/schemas/DealBreakerField"
             },
-            "maxItems": 10
+            "maxItems": 11
           },
           "likedYour": {
             "$ref": "#/components/schemas/LikedPart"
@@ -8788,14 +8797,14 @@
             "items": {
               "$ref": "#/components/schemas/RelaxationOffer"
             },
-            "maxItems": 20
+            "maxItems": 22
           },
           "relaxed": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Relaxation"
             },
-            "maxItems": 10
+            "maxItems": 11
           }
         },
         "required": [
@@ -8944,12 +8953,12 @@
             "items": {
               "$ref": "#/components/schemas/StoredDealBreaker"
             },
-            "maxItems": 10
+            "maxItems": 11
           },
           "max": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 10
+            "maximum": 11
           },
           "distanceKm": {
             "$ref": "#/components/schemas/DistanceEdges"
@@ -8987,7 +8996,7 @@
             "items": {
               "$ref": "#/components/schemas/DealBreaker"
             },
-            "maxItems": 10
+            "maxItems": 11
           }
         },
         "required": [
@@ -10245,7 +10254,7 @@
         },
         "responses": {
           "201": {
-            "description": "Stored, pending moderation.",
+            "description": "Stored, pending moderation; or the photo already there, when the account has this very picture.",
             "content": {
               "application/json": {
                 "schema": {

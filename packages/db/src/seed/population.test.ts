@@ -361,7 +361,7 @@ describe("the synthetic population", () => {
     );
     const secondary = profiles.filter((fields) => fields.education === "toinen_aste");
     const named = secondary.flatMap((fields) => fields.university ?? []);
-    const offered = schoolsFor("toinen_aste")?.first ?? [];
+    const offered = schoolsFor("toinen_aste") ?? [];
     expect(named.filter((school) => !offered.includes(school))).toEqual([]);
     expect(secondary.every((fields) => (fields.university?.length ?? 1) === 1)).toBe(true);
     expect(secondary.every((fields) => fields.guild === undefined)).toBe(true);

@@ -40,4 +40,4 @@ In Finnish, read the question and its answers together. “Ketä etsit?” takes
 
 - A dynamic value (`{name}`) stands only where it needs no inflection: after a colon, as a subject, in a list. Never "in {name}", never `{name}ssa`. A sentence that would need a case form is written so that it does not.
 - ICU arguments are kept exactly as in the English source: same names, same plural and select structure, every plural category the language needs.
-- Versioned legal texts (`legal.*`) keep their wording under `consent_version`. English binds, the Finnish carries a translation notice and Swedish readers see English (#208).
+- Versioned legal texts (`legal.*`) keep their wording under `consent_version`. English binds, the Finnish carries a translation notice and Swedish readers see English (#208). The explanation above the consent's switch is ordinary copy, in all three (#973).

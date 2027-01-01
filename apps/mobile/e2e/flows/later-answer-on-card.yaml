@@ -26,11 +26,7 @@ name: A party and a star sign saved on their screens show on the card, and clear
     direction: DOWN
     centerElement: true
     timeout: 60000
-# The line says what the card leaves out is still matched by: others may filter
-# by the parties (#958).
-- assertVisible: "Hidden from your card\\. Still used for matching\\.|Piilotettu kortiltasi\\. Käytetään silti yhdistämiseen\\.|Visas inte på ditt kort men används för matchning\\."
 - tapOn: "Show on my card: Parties you could vote for|Näytä kortillani: Puolueet, joita voisit äänestää|Visa på mitt kort: Partier du kan tänka dig att rösta på"
-- assertNotVisible: "Hidden from your card\\. Still used for matching\\.|Piilotettu kortiltasi\\. Käytetään silti yhdistämiseen\\.|Visas inte på ditt kort men används för matchning\\."
 - scrollUntilVisible:
     element: "Continue|Jatka|Fortsätt"
     direction: DOWN

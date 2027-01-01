@@ -5,6 +5,7 @@ import {
   type Gender,
   type GuildOption,
   guildName,
+  HOBBIES_MAX,
   type HomeSummary,
   type LikeAnchor,
   type LikedPart,
@@ -58,6 +59,8 @@ export function captionOf(t: ReturnType<typeof useT>["t"], asked: Asked): string
       return t("profile.caption.voice", { seconds: VOICE_MAX_SECONDS });
     case "bio":
       return t("profile.caption.bio", { max: BIO_MAX });
+    case "hobbies":
+      return t("profile.caption.hobbies", { max: HOBBIES_MAX });
     default:
       return t(`profile.caption.${asked}` as PlainMessageKey);
   }
@@ -119,7 +122,12 @@ export const filterLabelKey = (field: DealBreakerField): PlainMessageKey =>
     : fieldLabelKey(field);
 
 /** Single answers a filter words anew, in fields whose others it takes as they are. */
-const FILTER_WORDS: readonly string[] = ["smoking.never", "nicotine.not_vaping"];
+const FILTER_WORDS: readonly string[] = [
+  "smoking.never",
+  "nicotine.not_vaping",
+  "drugsAttitude.not_ok",
+  "drugsAttitude.not_for_me",
+];
 
 /**
  * An answer as a deal-breaker names it, which is about somebody else (#551):

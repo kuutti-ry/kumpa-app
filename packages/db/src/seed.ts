@@ -39,8 +39,8 @@ export const MATCHING_CONFIG_V1 = {
   photo_closer_look_days: 30,
   photo_closer_look_reject: 75,
   // #959 (ADR-090): the check of a photo before the bank. One app's checks in a
-  // day, 0 being off until the privacy notice names it (then 30, five for each
-  // of the six photos, the maintainer's of 31/12/2026); one address's in an
+  // day, 0 being off, as it began: migration 0038 makes it 30, five for each of
+  // the six photos, since the privacy notice names it; one address's in an
   // hour; everybody's in a day, which bounds what strangers can make it cost.
   photo_checks_per_onboarding: 0,
   photo_checks_per_address_hour: 100,

@@ -288,6 +288,51 @@ describe("photo routes", () => {
     expect(list.photos.map((p) => p.position)).toEqual([0, 1, 2]);
   });
 
+  test("the very same picture sent again is answered with the photo that is there, and adds none; another account's is its own (the maintainer, 01/01/2027)", async ({
+    ctx,
+  }) => {
+    const { app, store } = await appWith(ctx);
+    const me = await signedInAccount(ctx.client, "a");
+    const other = await signedInAccount(ctx.client, "b");
+    const picture = await fixtureJpeg({ width: 640, height: 480 });
+    const send = async (headers: Record<string, string>) => {
+      const res = await upload(app, headers, picture);
+      expect(res.status).toBe(201);
+      return Photo.parse(await res.json());
+    };
+    const listOf = async (headers: Record<string, string>) =>
+      PhotoList.parse(await (await app.request("/photos", { headers })).json()).photos;
+
+    const first = await send(me.headers);
+    expect(await send(me.headers)).toEqual(first);
+    const theirs = await send(other.headers);
+    expect(theirs.id).not.toBe(first.id);
+
+    expect(await listOf(me.headers)).toEqual([first]);
+    expect(await listOf(other.headers)).toEqual([theirs]);
+    // The refused insert took no object from under the two that stand.
+    expect(store.objects.size).toBe(3);
+  });
+
+  test("with every place taken, the last picture sent again is still answered with its photo, and another is refused (the maintainer, 01/01/2027)", async ({
+    ctx,
+  }) => {
+    const { app } = await appWith(ctx);
+    const me = await signedInAccount(ctx.client);
+    const send = async (width: number) => upload(app, me.headers, await fixturePng(width, 300));
+    for (let i = 0; i < MAX_PHOTOS - 1; i += 1) expect((await send(300 + i)).status).toBe(201);
+    const last = Photo.parse(await (await send(999)).json());
+
+    const another = await send(998);
+    expect(another.status).toBe(409);
+    expect(await errorCode(another)).toBe("photo_limit");
+
+    // The answer to the last one was lost on its way, and the phone sends it again.
+    const again = await send(999);
+    expect(again.status).toBe(201);
+    expect(Photo.parse(await again.json())).toEqual(last);
+  });
+
   test("the order is the owner's; positions are renumbered; an incomplete order is refused", async ({
     ctx,
   }) => {

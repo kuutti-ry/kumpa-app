@@ -1,5 +1,6 @@
 import type { VoiceAnswer } from "@kuutti/schema";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { writePreference } from "@/lib/preferences";
 import { saveSession } from "@/lib/session";
 import { noProblems } from "@/test/a11y";
 import { fakeAudio } from "@/test/audio";
@@ -74,6 +75,7 @@ function serve({ voice = null, profile = PROFILE, refuse = () => undefined }: Ap
   return lines;
 }
 
+const OTHERS = "Show other questions";
 const button = (name: string) => screen.findByRole("button", { name });
 const press = async (name: string) => fireEvent.press(await button(name));
 const disabled = (name: string) =>
@@ -101,6 +103,8 @@ const RealFormData = globalThis.FormData;
 beforeEach(async () => {
   audio.reset();
   files.clear();
+  // A phone that opens the questions for the first time: those the designers draw come first.
+  await writePreference("voiceDeck", null);
   navigation.dispatch.mockClear();
   FakeXhr.install();
   await saveSession({
@@ -175,6 +179,8 @@ describe("with a recording", () => {
       expect(screen.getByText("My worst joke")).toBeTruthy();
       expect(await button("Play: My worst joke")).toBeTruthy();
       expect(screen.queryAllByRole("radio")).toEqual([]);
+      // No questions, so nothing that brings others.
+      expect(screen.queryByRole("button", { name: OTHERS })).toBeNull();
       expectPinnedHeader("Voice answer", "Back to your profile");
       noProblems();
     },
@@ -190,6 +196,10 @@ describe("with a recording", () => {
     expect(screen.getByRole("radio", { name: "✓ My worst joke" })).toBeTruthy();
     // What was answered in writing is not asked aloud.
     expect(questions()).not.toContain("My ideal Sunday");
+    // Others may be looked at with the one being answered again still there.
+    await press(OTHERS);
+    expect(screen.getByRole("radio", { name: "✓ My worst joke" })).toBeTruthy();
+    expect(questions()).toHaveLength(6);
     expect(disabled("Save")).toBe(true);
     await record(2);
     expect(disabled("Save")).toBe(false);
@@ -213,6 +223,17 @@ describe("with a recording", () => {
     expect(lines.filter((line) => line !== "GET /voice" && line !== "GET /profile")).toEqual([]);
   });
 
+  it("is offered its question again though that was answered in writing since", async () => {
+    serve({ voice: { ...ANSWER, question: "sunday" } });
+    await renderWithTheme(<VoiceScreen />);
+    await press("Record again");
+    expect(await screen.findByRole("radio", { name: "✓ My ideal Sunday" })).toBeTruthy();
+    // Only as long as it is the one: another picked, and it is answered in writing alone.
+    await pick("A good first date is");
+    expect(questions()).not.toContain("My ideal Sunday");
+    expect(questions()).toHaveLength(6);
+  });
+
   it("goes for good on the dialog's word alone, and the questions stand in its place", async () => {
     const lines = serve({ voice: ANSWER });
     await renderWithTheme(<VoiceScreen />);
@@ -223,7 +244,7 @@ describe("with a recording", () => {
     expect(lines).not.toContain("DELETE /voice");
     await press("Remove");
     await press("Remove voice answer");
-    await waitFor(() => expect(questions()).toHaveLength(7));
+    await waitFor(() => expect(questions()).toHaveLength(6));
     expect(lines).toContain("DELETE /voice");
     expect(screen.queryByRole("radio", { checked: true })).toBeNull();
   });
@@ -241,7 +262,7 @@ describe("with a recording", () => {
     expect(await button("Play: My worst joke")).toBeTruthy();
     // The words go with the next press.
     await press("Record again");
-    await waitFor(() => expect(questions()).toHaveLength(7));
+    await waitFor(() => expect(questions()).toHaveLength(6));
     expect(screen.queryByText("That didn’t work. Try again.")).toBeNull();
   });
 });
@@ -253,10 +274,21 @@ describe("with none", () => {
   ])("offers the questions, %s", async (_what, profile, sunday) => {
     serve({ profile });
     await renderWithTheme(<VoiceScreen />);
-    await waitFor(() => expect(questions()).toHaveLength(7));
+    await waitFor(() => expect(questions()).toHaveLength(6));
     expect(questions().includes("My ideal Sunday")).toBe(sunday);
     expect(disabled("Save")).toBe(true);
     noProblems();
+  });
+
+  it("has the button that brings six others beside its title, pinned with it (the maintainer, 01/01/2027)", async () => {
+    serve();
+    await renderWithTheme(<VoiceScreen />);
+    await waitFor(() => expect(questions()).toHaveLength(6));
+    expectPinnedHeader("Voice answer", OTHERS);
+    const before = questions();
+    await press(OTHERS);
+    expect(questions()).toHaveLength(6);
+    expect(questions().filter((question) => before.includes(question))).toEqual([]);
   });
 
   it.each([
@@ -267,7 +299,7 @@ describe("with none", () => {
   ])("keeps the recording when %i %s refused it, and says why", async (status, code, words) => {
     serve();
     await renderWithTheme(<VoiceScreen />);
-    await waitFor(() => expect(questions()).toHaveLength(7));
+    await waitFor(() => expect(questions()).toHaveLength(6));
     await pick("My worst joke");
     await record(2);
     FakeXhr.answers = [{ status, body: JSON.stringify(envelope(code)) }];
@@ -285,7 +317,7 @@ describe("with none", () => {
   it("is not left with an unsaved recording without the person's word", async () => {
     serve();
     await renderWithTheme(<VoiceScreen />);
-    await waitFor(() => expect(questions()).toHaveLength(7));
+    await waitFor(() => expect(questions()).toHaveLength(6));
     const leave = async () => {
       const event = { preventDefault: jest.fn(), data: { action: { type: "GO_BACK" } } };
       await act(async () => navigation.emit("beforeRemove", event));
@@ -314,7 +346,7 @@ describe("with none", () => {
       return mockReveal.mock.calls.length;
     };
     await renderWithTheme(<VoiceScreen />);
-    await waitFor(() => expect(questions()).toHaveLength(7));
+    await waitFor(() => expect(questions()).toHaveLength(6));
     expect(await shown()).toBe(0);
     await pick("My worst joke");
     expect(await shown()).toBe(1);
@@ -330,7 +362,7 @@ describe("with none", () => {
   it("leaves no file behind when it goes with one unsaved", async () => {
     serve();
     const view = await renderWithTheme(<VoiceScreen />);
-    await waitFor(() => expect(questions()).toHaveLength(7));
+    await waitFor(() => expect(questions()).toHaveLength(6));
     await pick("My worst joke");
     await record(2);
     await view.unmount();

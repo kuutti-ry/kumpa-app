@@ -7,10 +7,9 @@ import {
   type PromptKey,
 } from "@kuutti/schema";
 import Plus from "lucide-react-native/icons/plus";
-import RefreshCw from "lucide-react-native/icons/refresh-cw";
 import { useEffect, useState } from "react";
 import { BackHandler, Platform, Pressable, View } from "react-native";
-import { sayAloud } from "@/components/Notice";
+import { OtherQuestions } from "@/components/OtherQuestions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
@@ -91,21 +90,7 @@ export function usePrompts(prompts: Prompts, onPrompts: (next: PromptAnswer[]) =
     close: () => setPicking(null),
     /** Moves with the ten shown: a page starts at its top. */
     at,
-    corner: (
-      <Button
-        variant="outline"
-        size="icon"
-        accessibilityLabel={t("profile.prompts.others")}
-        disabled={page === null}
-        onPress={() => {
-          tap();
-          others();
-          sayAloud(t("profile.prompts.othersShown"));
-        }}
-      >
-        <Icon as={RefreshCw} strokeWidth={2.5} />
-      </Button>
-    ),
+    corner: <OtherQuestions disabled={page === null} onOthers={others} />,
     choices: (
       <View className="gap-[10px]">
         {page?.map((key) => (
