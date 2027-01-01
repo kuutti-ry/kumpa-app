@@ -197,14 +197,15 @@ describe("CardPreviewScreen", () => {
     expect(calls).not.toContain("/photos");
   });
 
-  it("shows the card as others see it: the name with the age, the gender with its label, the photos through the photo route, the choices in words", async () => {
+  it("shows the card as others see it: the name with the age, the word for the gender in its place, the height, the photos through the photo route, the choices in words", async () => {
     const calls = serveCard();
     await show();
     await waitFor(() => expect(screen.getByText("Aino, 36")).toBeTruthy());
     // Every account is bank-verified, so the card does not say so (#239).
     expect(screen.queryByText(/verified/)).toBeNull();
-    expect(screen.getByText("Non-binary")).toBeTruthy();
+    // The word the person chose says it by itself (the maintainer, 01/01/2027).
     expect(screen.getByText("Genderfluid")).toBeTruthy();
+    expect(screen.queryByText("Non-binary")).toBeNull();
     expect(screen.getByText("Espoo")).toBeTruthy();
     // The owner's preview says where, and never how far (ADR-061 §5): only a queue's entry has a band.
     expect(screen.queryByText(/^(Nearby|Close|Around|Far)$/)).toBeNull();
@@ -213,7 +214,7 @@ describe("CardPreviewScreen", () => {
     expect(screen.getByLabelText("Languages: Finnish")).toBeTruthy();
     expect(screen.getByLabelText("English, shared")).toBeTruthy();
     expect(screen.getByText("Something long-term")).toBeTruthy();
-    expect(screen.getByText("171 cm")).toBeTruthy();
+    expect(screen.getByLabelText("Height: 171\u00a0cm")).toBeTruthy();
     expect(screen.getByText("A long breakfast.")).toBeTruthy();
     expect(screen.getByText("Who you’re looking for")).toBeTruthy();
     // The owner sees the card as others do, all of it down one scroll (the maintainer, 26/11/2026).
@@ -225,15 +226,22 @@ describe("CardPreviewScreen", () => {
     expect(screen.queryByRole("button", { name: "Show the whole card" })).toBeNull();
     // The identity label stands in the header, not among the fields.
     expect(screen.queryByText("Identity")).toBeNull();
-    // The photo and the key facts, then the second photo and the first prompt, the ready
-    // line and the other prompt, then the answers under their sections (#150).
+    // The line under the name, the key facts, the bio, then the other answers and the
+    // prompts in turn, the beliefs last (the maintainer, 01/01/2027).
     const order = textsOf(screen.toJSON());
-    expect(order.indexOf("Non-binary")).toBeLessThan(order.indexOf("Genderfluid"));
-    const at = (text: string) => order.indexOf(text);
-    expect(at("Something long-term")).toBeLessThan(at("A long breakfast."));
-    expect(at("A long breakfast.")).toBeLessThan(at("I own too many plants."));
-    expect(at("I own too many plants.")).toBeLessThan(at("I can whistle with my mouth full."));
-    expect(at("I can whistle with my mouth full.")).toBeLessThan(at("Interests"));
+    const places = [
+      "Genderfluid",
+      "Espoo",
+      "Something long-term",
+      "I own too many plants.",
+      "Architect",
+      "A long breakfast.",
+      "Yoga",
+      "I can whistle with my mouth full.",
+      "Beliefs",
+    ].map((text) => order.indexOf(text));
+    expect(places).not.toContain(-1);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
     // The first photo once the card is laid out, the next only once the screen's
     // scroll brings it into sight, in the card size as well (ADR-008).
     expect(calls.filter((p) => p.startsWith("/photos/"))).toEqual([]);

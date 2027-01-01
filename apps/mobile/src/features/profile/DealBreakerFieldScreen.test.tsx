@@ -1,8 +1,11 @@
 import { tells } from "@kuutti/schema";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, within as inside, screen, waitFor } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
+import Ban from "lucide-react-native/icons/ban";
+import Circle from "lucide-react-native/icons/circle";
 import type * as React from "react";
 import { AccessibilityInfo, Platform, StyleSheet } from "react-native";
+import { Icon } from "@/components/ui/icon";
 import { saveSession } from "@/lib/session";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
 import { FAILED_TO_LOAD } from "@/test/failed";
@@ -68,7 +71,6 @@ const ANSWERED = {
   hasKids: "no",
   wantsKids: "want",
   smoking: "never",
-  nicotine: ["none"],
   languages: ["fi"],
   drugsAttitude: "not_for_me",
   height: 170,
@@ -169,6 +171,9 @@ const backInFront = () =>
   });
 
 const EVERYONE = "Everyone";
+/** The tag at the top, which says whether it is a deal-breaker now. */
+const ON = "This is a deal-breaker";
+const OFF = "Not a deal-breaker";
 /** The switch of a question anybody may leave unanswered, and of one that can be declined (#958). */
 const UNKNOWN = "Also show people who haven’t answered this";
 const UNTOLD = "Also show people who haven’t answered or prefer not to say";
@@ -196,6 +201,16 @@ const controls = () =>
     .filter(Boolean);
 /** Every text on the screen, in order. */
 const drawn = () => screen.queryAllByText(/./).map((node) => node.props.children);
+type Drawn = ReturnType<typeof screen.getByText>;
+const drawnIn = (node: Drawn) =>
+  inside(node)
+    .queryAllByText(/./)
+    .map((each) => each.props.children);
+/** What is drawn of icons in a node, by the shapes alone. */
+const shapes = (node: Drawn) =>
+  node
+    .queryAll((each) => /^RNSVG(Path|Circle|Line)$/.test(String(each.type)))
+    .map(({ props }) => props.d ?? [props.cx, props.cy, props.r]);
 /**
  * What is said to a screen reader from now on, whichever way it goes: the mock
  * outlives a test, with what earlier ones said. Words no line carries (#581).
@@ -235,6 +250,7 @@ const opened = async (field: string, start?: Partial<Server>) => {
 const smoking: Filter = { field: "smoking", accept: ["never"], includeUnknown: false };
 const kids: Filter = { field: "hasKids", accept: ["no"], includeUnknown: false };
 const taller: Filter = { field: "height", accept: ["taller"], includeUnknown: true };
+const band: Filter = { field: "distance", accept: ["nearby"], includeUnknown: true };
 
 beforeEach(async () => {
   router.push.mockClear();
@@ -258,10 +274,11 @@ describe("DealBreakerFieldScreen", () => {
     expect(router.back).toHaveBeenCalledTimes(1);
   });
 
-  it("has no line of its own: What you seek's says it works both ways, and it counts nobody (#581)", async () => {
+  it("has no line of its own but whether it is one: What you seek's says it works both ways, and it counts nobody (#581)", async () => {
     await opened("smoking");
     expect(drawn()).toEqual([
       "Smoking",
+      OFF,
       "Fine with me",
       "Everyone",
       "Never",
@@ -271,6 +288,88 @@ describe("DealBreakerFieldScreen", () => {
       "Quitting",
     ]);
     expect(JSON.stringify(screen.toJSON())).not.toMatch(/\b\d+ (people|more)\b/);
+  });
+
+  describe("the tag that says whether it is one (the maintainer, 01/01/2027)", () => {
+    const tag = () => screen.getByTestId("deal-breaker-state");
+    /** What the tag is heard as, what it draws in words and the sign before them. */
+    const state = () => ({
+      heard: tag().props.accessibilityLabel,
+      words: drawnIn(tag()),
+      sign: shapes(tag()),
+    });
+    const signs = async () => {
+      await renderWithTheme(
+        <>
+          <Icon as={Ban} testID="on" />
+          <Icon as={Circle} testID="off" />
+        </>,
+      );
+      const sign = (id: string) => shapes(screen.getByTestId(id, { includeHiddenElements: true }));
+      return { on: sign("on"), off: sign("off") };
+    };
+
+    it("follows each press, in words and by a sign of its own, and stands before the answers", async () => {
+      const { on, off } = await signs();
+      await opened("smoking");
+      expect(state()).toEqual({ heard: OFF, words: [OFF], sign: off });
+      expect(tag().props.accessible).toBe(true);
+      expect(drawn().indexOf(OFF)).toBeLessThan(drawn().indexOf("Fine with me"));
+      await press(answer("Never"));
+      expect(state()).toEqual({ heard: ON, words: [ON], sign: on });
+      await press(answer("Quitting"));
+      await press(answer("Never"));
+      expect(state().heard).toBe(ON);
+      await press(answer("Quitting"));
+      expect(state()).toEqual({ heard: OFF, words: [OFF], sign: off });
+      checkA11y();
+    });
+
+    it.each([
+      ["one kept", "smoking", { dealBreakers: [smoking] }, ON],
+      ["another one kept", "smoking", { dealBreakers: [kids] }, OFF],
+      ["a distance kept", "distance", { dealBreakers: [band], fields: {} }, ON],
+      ["no distance kept", "distance", { fields: {} }, OFF],
+    ])("says of %s what the API keeps", async (_what, field, start, words) => {
+      await opened(field, start);
+      expect(state().heard).toBe(words);
+    });
+
+    it("stays as it was for an answer refused past the number a person may hold", async () => {
+      await opened("hasKids", { dealBreakers: [smoking], max: 1 });
+      await press(answer("No kids"));
+      expect(state().heard).toBe(OFF);
+    });
+
+    it.each([
+      ["a paused one", [smoking], PAUSED, ON],
+      ["one that waits for the own answer", [], GATED, OFF],
+    ])(
+      "is not there over %s, whose line says how it stands, and comes with the answer",
+      async (_what, dealBreakers, line, words) => {
+        const { server } = await opened("smoking", { fields: {}, dealBreakers });
+        expect(screen.getByText(line)).toBeTruthy();
+        expect(screen.queryByTestId("deal-breaker-state")).toBeNull();
+        server.fields = { smoking: "never" };
+        await backInFront();
+        expect(state().heard).toBe(words);
+      },
+    );
+
+    it.each([
+      ["fi-FI", "Ei koskaan", "Ei ehdoton raja", "Tämä on ehdoton raja"],
+      ["sv-FI", "Aldrig", "Inte en absolut gräns", "Det här är en absolut gräns"],
+    ])("is said in %s", async (tag, never, off, on) => {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+      try {
+        await opened("smoking");
+        expect(state()).toMatchObject({ heard: off, words: [off] });
+        await press(answer(never));
+        expect(state()).toMatchObject({ heard: on, words: [on] });
+      } finally {
+        (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+      }
+    });
   });
 
   describe("what it draws the answers as (#581)", () => {
@@ -289,7 +388,6 @@ describe("DealBreakerFieldScreen", () => {
     it.each([
       ["height", "Taller than me"],
       ["distance", "Close"],
-      ["nicotine", "Doesn't vape"],
     ])(
       "%s, which takes one, as radios in a group named by the line above them",
       async (field, word) => {
@@ -391,7 +489,6 @@ describe("DealBreakerFieldScreen", () => {
       ["smoking", "Never", UNTOLD],
       ["hasKids", "No kids", UNTOLD],
       ["wantsKids", "Wants kids", UNKNOWN],
-      ["nicotine", "Doesn't vape", UNKNOWN],
       ["politics", "None of them", UNKNOWN],
       ["height", "Taller than me", UNKNOWN],
       ["drugsAttitude", "Not OK with it", UNKNOWN],
@@ -762,8 +859,6 @@ describe("DealBreakerFieldScreen", () => {
   });
 
   describe("the distance (#514, ADR-061 §7)", () => {
-    const nearby: Filter = { field: "distance", accept: ["nearby"], includeUnknown: true };
-
     it("has three bands after Everyone, Far being no filter, and nothing on those who did not answer", async () => {
       await opened("distance");
       expect(controls()).toEqual(["Back", `✓ ${EVERYONE}`, "Nearby", "Close", "Around"]);
@@ -780,7 +875,7 @@ describe("DealBreakerFieldScreen", () => {
     });
 
     it("is never paused, whatever the person has not answered", async () => {
-      await opened("distance", { fields: {}, dealBreakers: [nearby] });
+      await opened("distance", { fields: {}, dealBreakers: [band] });
       expect(screen.queryByText(PAUSED)).toBeNull();
       expect(chosen("Nearby")).toBe(true);
       expect(disabled("Nearby")).toBe(false);
@@ -807,7 +902,7 @@ describe("DealBreakerFieldScreen", () => {
       ["a list in another order", ["close", "nearby"], "Close"],
       ["a list with a gap", ["nearby", "around"], "Around"],
     ])("shows %s by its farthest band", async (_what, accept, farthest) => {
-      await opened("distance", { dealBreakers: [{ ...nearby, accept }] });
+      await opened("distance", { dealBreakers: [{ ...band, accept }] });
       for (const name of ["Nearby", "Close", "Around"]) {
         expect(chosen(name)).toBe(name === farthest);
       }
@@ -815,7 +910,7 @@ describe("DealBreakerFieldScreen", () => {
 
     it("returns to Everyone when its band is pressed again", async () => {
       const { puts } = await opened("distance", {
-        dealBreakers: [{ ...nearby, accept: ["nearby", "close"] }],
+        dealBreakers: [{ ...band, accept: ["nearby", "close"] }],
       });
       await press(answer("Close"));
       expect(chosen(EVERYONE)).toBe(true);
@@ -824,7 +919,7 @@ describe("DealBreakerFieldScreen", () => {
     });
 
     it("comes off on Everyone", async () => {
-      const { puts } = await opened("distance", { dealBreakers: [nearby] });
+      const { puts } = await opened("distance", { dealBreakers: [band] });
       await press(answer(EVERYONE));
       await leave();
       expect(puts).toEqual([[]]);
@@ -841,6 +936,7 @@ describe("DealBreakerFieldScreen", () => {
         await opened("distance", { distanceKm });
         expect(drawn()).toEqual([
           "Distance",
+          OFF,
           "Fine with me",
           "Everyone",
           "Nearby",
@@ -855,7 +951,7 @@ describe("DealBreakerFieldScreen", () => {
       });
 
       it("is heard with the word, the line not at all", async () => {
-        await opened("distance", { distanceKm, dealBreakers: [nearby] });
+        await opened("distance", { distanceKm, dealBreakers: [band] });
         expect(controls()).toEqual([
           "Back",
           EVERYONE,
@@ -893,6 +989,7 @@ describe("DealBreakerFieldScreen", () => {
         expect(lines()).toEqual([]);
         expect(drawn()).toEqual([
           "Distance",
+          OFF,
           "Fine with me",
           "Everyone",
           "Nearby",
@@ -958,30 +1055,6 @@ describe("DealBreakerFieldScreen", () => {
         pathname: "/profile/later/[field]",
         params: { field: "politics", once: "1" },
       });
-    });
-  });
-
-  describe("vaping (#958)", () => {
-    it("has one relation after Everyone, as height has, and sends it", async () => {
-      const { puts } = await opened("nicotine");
-      expectPinnedHeader("Vaping", "Back");
-      expect(controls()).toEqual(["Back", `✓ ${EVERYONE}`, "Doesn't vape"]);
-      await press(answer("Doesn't vape"));
-      expect(chosen(EVERYONE)).toBe(false);
-      expect(unknownSwitch().props.accessibilityState?.checked).toBe(true);
-      checkA11y();
-      await leave();
-      expect(puts).toEqual([[{ field: "nicotine", accept: ["not_vaping"], includeUnknown: true }]]);
-    });
-
-    it("returns to Everyone when its relation is pressed again", async () => {
-      const { puts } = await opened("nicotine", {
-        dealBreakers: [{ field: "nicotine", accept: ["not_vaping"], includeUnknown: true }],
-      });
-      await press(answer("Doesn't vape"));
-      expect(chosen(EVERYONE)).toBe(true);
-      await leave();
-      expect(puts).toEqual([[]]);
     });
   });
 
@@ -1432,6 +1505,7 @@ describe("DealBreakerFieldScreen", () => {
 
     it.each([
       ["a field no filter is offered on", "zodiac"],
+      ["vaping, which was one until 01/01/2027", "nicotine"],
       ["a word no field has", "nonsense"],
       ["the wrong case", "Smoking"],
       ["nothing at all", ""],

@@ -23,7 +23,7 @@ type State =
  * The card of somebody the person liked, opened from Your choices (the maintainer,
  * 01/01/2027): to read again. The like is given, so there is nothing to decide and
  * no button over the card; today's is changed in the queue, by Undo. Block and
- * report are at its end as on any card. Somebody the list leaves out meanwhile is
+ * report are beside the name as on any card. Somebody the list leaves out meanwhile is
  * gone with no word why.
  */
 export function LikedCardScreen({ day, position }: { day: string; position: number }) {

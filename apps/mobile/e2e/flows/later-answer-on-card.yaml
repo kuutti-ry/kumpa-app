@@ -1,8 +1,8 @@
-# An answer saved on its later screen shows at the card's end under its
-# section, and taking it back takes it off (#148, #213, #644). The article 9
-# fields take the consent given with whom one seeks (#204): Sanna's parties
-# start off the card, so she ticks Show on my card (#960), and they show under
-# Beliefs, a chip each, and the star signs include the corgi. The
+# An answer saved on its later screen shows on the card under its section, and
+# taking it back takes it off (#148, #213, #644). The article 9 fields take the
+# consent given with whom one seeks (#204): Sanna's parties start off the card, so
+# she ticks Show on my card (#960), and they show under Beliefs, the card's last
+# section, a chip each, and the star signs include the corgi. The
 # glyph before each name is decorative and invisible to Maestro, as to a
 # screen reader; the name beside it is what is asserted, and on iOS a chip's
 # label carries its question first, which the patterns allow. The flow clears
@@ -114,11 +114,12 @@ name: A party and a star sign saved on their screens show on the card, and clear
 - extendedWaitUntil:
     visible: "Your card|Korttisi|Ditt kort"
     timeout: 15000
-# Her hobbies end the card once Beliefs has nothing left.
+# Her last prompt ends the card once Beliefs, which would stand under it, has
+# nothing left: to it, and on to the very end.
 - scrollUntilVisible:
-    element: "(.*: )?(Swimming|Uinti|Simning)"
+    element: "Kantarelleja\\. Löydän.*"
     direction: DOWN
-    centerElement: true
     timeout: 60000
+- scroll
 - assertNotVisible: "Beliefs|Vakaumus|Övertygelse"
 - assertNotVisible: "(.*: )?Corgi"

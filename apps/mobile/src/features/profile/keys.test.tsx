@@ -59,7 +59,6 @@ describe("the profile's message keys", () => {
       ["hasKids", "yes_with_me", "profile.filterOption.hasKids.yes_with_me"],
       ["hasKids", "no", "profile.filterOption.hasKids.no"],
       ["wantsKids", "not_sure", "profile.filterOption.wantsKids.not_sure"],
-      ["nicotine", "not_vaping", "profile.filterOption.nicotine.not_vaping"],
       ["drugsAttitude", "not_ok", "profile.filterOption.drugsAttitude.not_ok"],
       ["drugsAttitude", "not_for_me", "profile.filterOption.drugsAttitude.not_for_me"],
     ] as const)(
@@ -111,18 +110,14 @@ describe("the profile's message keys", () => {
   });
 
   describe("the name of a deal-breaker (#958)", () => {
-    it.each([
-      ["nicotine", "Vaping"],
-      ["politics", "Parties"],
-    ] as const)("is its own for %s, which the question's is not", (field, words) => {
+    it("is its own for the parties, which the question's is not", () => {
       const t = typedT(createI18n({ locale: "en" }));
-      expect(t(filterLabelKey(field))).toBe(words);
-      expect(t(fieldLabelKey(field))).not.toBe(words);
+      expect(t(filterLabelKey("politics"))).toBe("Parties");
+      expect(t(fieldLabelKey("politics"))).not.toBe("Parties");
     });
 
     it("is the question's for the rest", () => {
-      const own = ["nicotine", "politics"];
-      for (const field of DealBreakerField.options.filter((each) => !own.includes(each))) {
+      for (const field of DealBreakerField.options.filter((each) => each !== "politics")) {
         expect(filterLabelKey(field)).toBe(fieldLabelKey(field));
       }
     });

@@ -366,7 +366,7 @@ export function useQueue(star?: string) {
           showQueue({ ...queue, likesLeft: 0 });
           setNotice("errors.like_budget_exceeded");
         } else if (code === "fish_budget_exceeded") {
-          // Another phone sent the week's fish meanwhile (#475): the fish leaves the bar.
+          // Another phone sent the week's star meanwhile (#475): the star leaves the photo.
           showQueue({ ...queue, fishToSend: false });
           setNotice("errors.fish_budget_exceeded");
         } else if (code === "your_turn_limit") {

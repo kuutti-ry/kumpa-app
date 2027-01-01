@@ -7,7 +7,7 @@ import { Icon } from "@/components/ui/icon";
 import { listPhotos, PhotoImage } from "@/features/media";
 import { useT } from "@/lib/locale";
 import { onSessionChange } from "@/lib/session";
-import { TOUCH_TARGET } from "@/theme/a11y";
+import { DECORATIVE, TOUCH_TARGET } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
 import { HARD_SHADOW, useHardShadow } from "@/theme/shadow";
 
@@ -85,13 +85,16 @@ export function ProfileButton() {
         style={CIRCLE}
       >
         {photo ? (
-          <PhotoImage
-            id={photo.id}
-            variant="thumb"
-            blurhash={photo.blurhash}
-            accessibilityLabel={label}
-            style={FILL}
-          />
+          // The button says where it leads, once.
+          <View style={FILL} {...DECORATIVE}>
+            <PhotoImage
+              id={photo.id}
+              variant="thumb"
+              blurhash={photo.blurhash}
+              accessibilityLabel={label}
+              style={FILL}
+            />
+          </View>
         ) : (
           <Icon as={User} size={24} strokeWidth={2.5} />
         )}

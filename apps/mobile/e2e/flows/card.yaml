@@ -1,11 +1,11 @@
 # The card is what others see (#47, ADR-019 §2), read down one scroll the way
 # Hinge has it (the maintainer, 26/11/2026; #644's two depths before): the name
 # with the age on top (every account is bank-verified, so the card does not say
-# so, #239), the gender and the town on one line, the first photo, the key facts
-# as chips in the person's own words with no label line, then each further photo
-# with the next of her own words under it (the first prompt, the bio, the other
-# prompt), her last photo, and the rest of the answers under the profile's
-# section titles. Nothing is tapped open or through. Drinking, a soft field,
+# so, #239), the gender, the height and the town on one line, the first photo, the
+# key facts as chips in the person's own words with no label line, her bio, then
+# her prompts and the rest of her answers in turn, each group under its section's
+# title, with her further photos spread evenly between them (the maintainer,
+# 01/01/2027). Nothing is tapped open or through. Drinking, a soft field,
 # never shows, and the level of education only once she ticks its box, which
 # starts unticked (#958); a finished profile has no list of what is missing.
 # Her home is a name, never digits, and how far is a queue's to say, so her own
@@ -15,7 +15,7 @@
 # stands for it before it is in sight. Sanna's history after `pnpm demo:reset`
 # (packages/db/src/seed/histories.ts); read only.
 appId: fi.kumpa
-name: The card reads down one scroll, its photos between her own words and the rest at its end, but nothing soft
+name: The card reads down one scroll, its photos spread between her own words and the rest of her answers, but nothing soft
 ---
 - runFlow: ../common/sign-in.yaml
 - openLink: fi.kumpa://profile/card
@@ -28,6 +28,11 @@ name: The card reads down one scroll, its photos between her own words and the r
 - assertNotVisible: ".*verified.*|.*varmistettu.*|.*verifierad.*"
 - assertVisible: "Woman|Nainen|Kvinna"
 - assertVisible: "Espoo|Esbo"
+# The height is under the name too, over the photo, and no chip among the key
+# facts. Its unit is joined by a no-break space.
+- assertVisible:
+    text: "(.*: )?171.cm"
+    above: "Photo 1 of 5|Kuva 1 / 5|Foto 1 av 5"
 - assertNotVisible: ".*\\d{5}.*"
 - assertNotVisible: "Nearby|Lähellä|I närheten|Close|Melko lähellä|Ganska nära|Around|Samoilla seuduilla|I trakten|Far|Kauempana|Längre bort"
 # The key facts under the first photo, each an answer in her own words after
@@ -42,11 +47,14 @@ name: The card reads down one scroll, its photos between her own words and the r
 # Each language a chip of its own.
 - assertVisible: "(.*: )?(Finnish|Suomi|Finska)"
 - assertVisible: "(.*: )?(Swedish|Ruotsi|Svenska)"
-# The unit is joined by a no-break space.
-- assertVisible: "(.*: )?171.cm"
-# Down the one scroll: a photo and her first prompt, a photo and her bio, a
-# photo and her other prompt, then her last photo. A scroll down finds each
-# only below the one before.
+# Down the one scroll: her bio; a photo and her first prompt; a photo, her work
+# and her second prompt; a photo and her interests; her last photo and her last
+# prompt. A scroll down finds each only below the one before.
+- scrollUntilVisible:
+    element: "Arkkitehti, joka piirtää.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
 - scrollUntilVisible:
     element: "(Photo 2 of 5|Kuva 2 / 5|Foto 2 av 5).*"
     direction: DOWN
@@ -62,27 +70,6 @@ name: The card reads down one scroll, its photos between her own words and the r
     direction: DOWN
     centerElement: true
     timeout: 60000
-- scrollUntilVisible:
-    element: "Arkkitehti, joka piirtää.*"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
-- scrollUntilVisible:
-    element: "(Photo 4 of 5|Kuva 4 / 5|Foto 4 av 5).*"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
-- scrollUntilVisible:
-    element: "Teach me|Opeta minulle|Lär mig"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
-- scrollUntilVisible:
-    element: "(Photo 5 of 5|Kuva 5 / 5|Foto 5 av 5).*"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
-# The rest of her answers at the card's end, under the profile's section titles.
 - scrollUntilVisible:
     element: "Work and education|Työ ja koulutus|Arbete och utbildning"
     direction: DOWN
@@ -100,12 +87,33 @@ name: The card reads down one scroll, its photos between her own words and the r
     centerElement: true
     timeout: 60000
 - assertVisible: "(.*: )?Arkkitehtikilta ry \\(AK\\)"
+# The level of education would stand before the school: she has not put it there.
+- assertNotVisible: "(.*: )?(Master's or YAMK|Maisteri tai YAMK|Magister eller högre YH)"
+- scrollUntilVisible:
+    element: "Teach me|Opeta minulle|Lär mig"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- scrollUntilVisible:
+    element: "(Photo 4 of 5|Kuva 4 / 5|Foto 4 av 5).*"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
 - scrollUntilVisible:
     element: "(.*: )?(Swimming|Uinti|Simning)"
     direction: DOWN
     centerElement: true
     timeout: 60000
-# Nothing soft, no level of education she has not put there, and nothing missing.
-- assertNotVisible: "(.*: )?(Master's or YAMK|Maisteri tai YAMK|Magister eller högre YH)"
+- scrollUntilVisible:
+    element: "(Photo 5 of 5|Kuva 5 / 5|Foto 5 av 5).*"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+# The card's end, where nothing can be centred (README).
+- scrollUntilVisible:
+    element: "Kantarelleja\\. Löydän.*"
+    direction: DOWN
+    timeout: 60000
+# Nothing soft, and nothing missing.
 - assertNotVisible: "(.*: )?(A few times a month|Muutaman kerran kuussa|Några gånger i månaden)"
 - assertNotVisible: "Before your card can be shown|Ennen kuin korttisi voidaan näyttää|Innan ditt kort kan visas"

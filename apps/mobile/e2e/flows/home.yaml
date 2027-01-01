@@ -1,9 +1,11 @@
-# The home screen of an onboarded person (#53, #54, #500, #581): first whether
-# matching is open, in its sentence alone, with See people; then the way to the
-# profile, which holds the photos, the deal-breakers and the later questions
-# (#239), and the conversations; last how many people have completed their
-# profiles, in the person's language, in one sentence that leads into the bar of
-# whom they seek, with no line on a profile that is not complete.
+# The home screen of an onboarded person (#53, #54, #500, #581): at the top the
+# settings at the left and the person's own photo at the right, the one way to
+# the profile, which holds the photos, the deal-breakers and the later questions
+# (#239; the maintainer, 01/01/2027); then whether matching is open, in its
+# sentence alone, with See people, and the conversations; last how many people
+# have completed their profiles, in the person's language, in one sentence that
+# leads into the bar of whom they seek, with no line on a profile that is not
+# complete.
 # The number and the bar need the synthetic population (`pnpm demo:population`):
 # its fifty people who count as finished for the counter and for nothing else
 # carry both over the threshold. The sentence with no bar, and the card below ten
@@ -20,17 +22,21 @@ name: Home says how many people have completed their profiles and the gate in wo
 - assertVisible: "Matching is open for you\\.|Seuranhaku on sinulle auki\\.|Matchningen är öppen för dig\\."
 - assertNotVisible: "Matching|Seuranhaku|Matchning"
 - assertNotVisible: "Complete your profile before you start matching\\.|Seuranhaku avautuu valmiille profiileille\\. Sinun profiilistasi puuttuu vielä jotakin\\.|Din profil behöver vara klar för att du ska kunna matcha med andra\\. Något saknas ännu\\."
+# In the corners over it, the settings and the photo, each known by its name.
+- assertVisible:
+    text: "Settings|Asetukset|Inställningar"
+    leftOf: "Your profile|Profiilisi|Din profil"
+- assertVisible:
+    text: "Your profile|Profiilisi|Din profil"
+    above: "Matching is open for you\\.|Seuranhaku on sinulle auki\\.|Matchningen är öppen för dig\\."
 # The things to do first, in this order, in sight with the offer of notifications
-# above the two buttons (#581). The second button's name says what is unread.
+# between them (#581). The name of Conversations says what is unread.
 - assertVisible:
     text: "See people|Katso ihmisiä|Se profiler"
     below: "Matching is open for you\\.|Seuranhaku on sinulle auki\\.|Matchningen är öppen för dig\\."
 - assertVisible:
-    text: "Your profile|Profiilisi|Din profil"
-    below: "See people|Katso ihmisiä|Se profiler"
-- assertVisible:
     text: "(Conversations|Keskustelut|Samtal)(, .*)?"
-    below: "Your profile|Profiilisi|Din profil"
+    below: "See people|Katso ihmisiä|Se profiler"
 # How many people have completed their profiles last, at the foot of the list,
 # where nothing can be centred: reached by its lines, each wholly in sight, with no
 # centring (README).

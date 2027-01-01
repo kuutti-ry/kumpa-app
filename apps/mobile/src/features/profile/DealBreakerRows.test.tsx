@@ -1,13 +1,28 @@
-import type { DealBreakersResponse, ProfileFields, StoredDealBreaker } from "@kuutti/schema";
+import {
+  DealBreakerField,
+  type DealBreakersResponse,
+  type ProfileFields,
+  type StoredDealBreaker,
+} from "@kuutti/schema";
 import { act, fireEvent, screen, within } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
+import type { LucideIcon } from "lucide-react-native";
+import Ban from "lucide-react-native/icons/ban";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import CirclePause from "lucide-react-native/icons/circle-pause";
+import HandsFolded from "lucide-react-native/icons/hands-folded";
+import Plus from "lucide-react-native/icons/plus";
+import { View } from "react-native";
+import { Icon } from "@/components/ui/icon";
 import { a11yProblems, type HostNode, pressables } from "@/test/a11y";
 import { renderWithTheme } from "@/test/render";
 import { DealBreakerRows, isOpenToFilter, ownAnswerPath } from "./DealBreakerRows";
+import { FIELD_ICONS } from "./fieldIcons";
 
 // The deal-breakers' rows (#551), on What you seek (seek/SeekScreen.test.tsx has
-// them read and read again): each saying what it holds and opening its own
-// screen, or, where it says Share yours first, the question itself (#581).
+// them read and read again): those in use, each saying what it holds, then those
+// one can add (the maintainer, 01/01/2027); each opens its own screen, or, where
+// it says Share yours first, the question itself (#581).
 
 const { __router: router } = jest.requireMock("expo-router") as {
   __router: { push: jest.Mock };
@@ -21,9 +36,10 @@ const press = (element: ReturnType<typeof screen.getByRole>) =>
 
 const filter = (field: string, accept: string[], paused = false) =>
   ({ field, accept, includeUnknown: true, paused }) as StoredDealBreaker;
+const MAX = 7;
 const held = (...dealBreakers: StoredDealBreaker[]): DealBreakersResponse => ({
   dealBreakers,
-  max: 7,
+  max: MAX,
   distanceKm: { nearby: 5, close: 15, around: 50 },
 });
 
@@ -32,7 +48,6 @@ const ANSWERED = {
   hasKids: "no",
   wantsKids: "want",
   smoking: "never",
-  nicotine: ["none"],
   languages: ["fi"],
   drugsAttitude: "not_for_me",
   height: 170,
@@ -45,7 +60,6 @@ const TITLES = [
   "Kids",
   "Kids in the future",
   "Smoking",
-  "Vaping",
   "Languages",
   "Views on drug use",
   "Height",
@@ -64,39 +78,161 @@ function expectValue(title: string, words: string) {
   expect(row(title).props.accessibilityHint).toBeUndefined();
 }
 
+/** A row with nothing under its title, and nothing more to hear. */
+function expectBare(title: string) {
+  expect(within(row(title)).getAllByText(/./)).toHaveLength(1);
+  expect(row(title).props.accessibilityValue?.text).toBeUndefined();
+  expect(row(title).props.accessibilityHint).toBeUndefined();
+}
+
+const ADD = "You can add";
+const NONE = "None yet";
+/** The list down the screen: each row by its title, and every line that stands outside a row. */
+const list = () => {
+  const walk = (node: HostNode | string): string[] => {
+    if (typeof node === "string") return [node];
+    if (node.props.accessibilityRole === "button") return [String(node.props.accessibilityLabel)];
+    return (node.children ?? []).flatMap(walk);
+  };
+  return walk(screen.toJSON() as HostNode);
+};
+
 beforeEach(() => router.push.mockClear());
 
 describe("DealBreakerRows", () => {
-  it("has a row per deal-breaker, the fields' order with the distance last, and nothing else to press", async () => {
-    await show(held());
-    expect(screen.getAllByRole("button").map((node) => node.props.accessibilityLabel)).toEqual(
-      TITLES,
-    );
-    expect(screen.queryByRole("switch")).toBeNull();
-    const found = pressables(screen.toJSON() as HostNode);
-    expect(found).toHaveLength(TITLES.length);
-    expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
+  describe("the two groups (the maintainer, 01/01/2027)", () => {
+    it("have those in use first, a paused one among them, and the rest under a heading, each in the fields' order with the distance last", async () => {
+      await show(
+        held(
+          filter("distance", ["nearby"]),
+          filter("smoking", ["never"], true),
+          filter("hasKids", ["no"]),
+        ),
+      );
+      const used = ["Kids", "Smoking", "Distance"];
+      const free = TITLES.filter((title) => !used.includes(title));
+      expect(list()).toEqual([...used, ADD, ...free]);
+      const heading = screen.getByRole("heading", { name: ADD });
+      expect(heading.props["aria-level"]).toBe("2");
+      // Nothing else to press, and no switch to put one on.
+      const found = pressables(screen.toJSON() as HostNode);
+      expect(found).toHaveLength(TITLES.length);
+      expect(found.flatMap((node) => a11yProblems(node))).toEqual([]);
+      expect(screen.queryByRole("switch")).toBeNull();
+    });
+
+    it("say so where none is in use, in place of the first", async () => {
+      await show(held());
+      expect(list()).toEqual([NONE, ADD, ...TITLES]);
+    });
+
+    it("have no heading over nothing once every one is in use", async () => {
+      const all = DealBreakerField.options.map((field) => filter(field, []));
+      await show({ ...held(...all), max: all.length + 1 });
+      expect(list()).toEqual(TITLES);
+      expect(screen.queryByRole("heading")).toBeNull();
+    });
+
+    it.each([
+      ["one below it", 3, false],
+      ["at it", 2, true],
+      ["past it, the number lowered meanwhile", 1, true],
+    ])("say over the second that no more can be added: %s", async (_what, max, said) => {
+      await show({ ...held(filter("hasKids", ["no"]), filter("smoking", ["never"])), max });
+      expect(list().slice(0, 4)).toEqual([
+        "Kids",
+        "Smoking",
+        ADD,
+        said ? `You’ve reached your limit of ${max}.` : "Relationship structure",
+      ]);
+      expect(list()).toHaveLength(TITLES.length + (said ? 2 : 1));
+    });
+
+    it("are one, and say nothing of either, where the deal-breakers could not be read", async () => {
+      await show(null);
+      expect(list()).toEqual(TITLES);
+      expect(screen.queryByRole("heading")).toBeNull();
+    });
+
+    it.each([
+      ["en-US", NONE, ADD, "You’ve reached your limit of 1."],
+      ["fi-FI", "Ei vielä yhtään", "Voit lisätä", "Rajoja voi olla enintään 1."],
+      ["sv-FI", "Inga än", "Du kan lägga till", "Du har nått gränsen på 1."],
+    ])("are named for a %s reader", async (tag, none, add, limit) => {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+      try {
+        await show(held());
+        expect(list().slice(0, 2)).toEqual([none, add]);
+        await show({ ...held(filter("monogamy", ["open"])), max: 1 });
+        expect(list().slice(1, 3)).toEqual([add, limit]);
+      } finally {
+        (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+      }
+    });
   });
 
-  it("draws each field's icon on its row, with the chevron, and neither is heard", async () => {
-    await show(held());
-    const drawn = JSON.stringify(screen.toJSON()).match(/"vbWidth":24/g)?.length ?? 0;
-    // An icon and a chevron on each row, and on the religion's the chevron alone: a
-    // religion has no icon anywhere (the maintainer, 27/12/2026).
-    expect(drawn).toBe(2 * TITLES.length - 1);
-    expect(pressables(screen.toJSON() as HostNode)).toHaveLength(TITLES.length);
+  describe("the signs on a row, none of them heard", () => {
+    /** What is drawn of icons in a node, by the shapes alone. */
+    const shapes = (node: typeof screen.container) =>
+      node
+        .queryAll((one) => /^RNSVG(Path|Circle|Rect|Line)$/.test(String(one.type)))
+        .map(({ props }) => props.d ?? [props.cx, props.cy, props.r]);
+    const drawnAs = async (...icons: LucideIcon[]) => {
+      const view = await renderWithTheme(
+        <View>
+          {icons.map((icon) => (
+            <Icon key={icon.displayName} as={icon} />
+          ))}
+        </View>,
+      );
+      const drawn = shapes(view.container);
+      await view.unmount();
+      return drawn;
+    };
+
+    it("are a bar on one in use and a pause on a paused one, with the chevron, and the question's own icon with a plus on one to add", async () => {
+      const inUse = await drawnAs(Ban, ChevronRight);
+      const paused = await drawnAs(CirclePause, ChevronRight);
+      const toAdd = await drawnAs(FIELD_ICONS.languages as LucideIcon, Plus);
+      await show(held(filter("hasKids", ["no"]), filter("smoking", ["never"], true)));
+      expect(shapes(row("Kids"))).toEqual(inUse);
+      expect(shapes(row("Smoking"))).toEqual(paused);
+      expect(shapes(row("Languages"))).toEqual(toAdd);
+      // The label stays the title alone, and the signs are hidden from a screen reader.
+      expect(pressables(screen.toJSON() as HostNode)).toHaveLength(TITLES.length);
+      expect(screen.container.queryAll((one) => one.type === "RNSVGSvgView")).toHaveLength(
+        2 * TITLES.length,
+      );
+      for (const svg of screen.container.queryAll((one) => one.type === "RNSVGSvgView")) {
+        expect(svg.props.accessibilityElementsHidden).toBe(true);
+      }
+    });
+
+    it("are folded hands on the religion, which has none on a card", async () => {
+      const hands = await drawnAs(HandsFolded, Plus);
+      await show(held());
+      expect(shapes(row("Religion"))).toEqual(hands);
+      // So every row has one, and none keeps an empty place for it.
+      expect(screen.queryByTestId("no-picture")).toBeNull();
+    });
+
+    it("say nothing of adding while nothing is read: a chevron on every row", async () => {
+      const unread = await drawnAs(FIELD_ICONS.smoking as LucideIcon, ChevronRight);
+      await show(null);
+      expect(shapes(row("Smoking"))).toEqual(unread);
+    });
   });
 
   describe("what a row says", () => {
-    it("says Everyone where nothing is set and the own answer is given", async () => {
+    it("says nothing under one that can be added as it is: its place says it", async () => {
       await show(held());
-      for (const title of TITLES) expectValue(title, "Everyone");
+      for (const title of TITLES) expectBare(title);
     });
 
     it("asks for the own answer first where it is missing, but never of the distance", async () => {
       await show(held(), {});
       for (const title of TITLES.slice(0, -1)) expectValue(title, "Share yours first");
-      expectValue("Distance", "Everyone");
+      expectBare("Distance");
     });
 
     it.each([
@@ -116,7 +252,6 @@ describe("DealBreakerRows", () => {
         "Kids in the future",
         "Wants kids",
       ],
-      ["vaping as the one relation it has", "nicotine", ["not_vaping"], "Vaping", "Doesn't vape"],
       ["the parties", "politics", ["vihr", "none_of_them"], "Parties", "Greens, None of them"],
       [
         "the views on drug use as somebody else's, from no to yes",
@@ -171,16 +306,12 @@ describe("DealBreakerRows", () => {
       } as ProfileFields);
       expectValue("Kids", "Share yours first");
       expectValue("Smoking", "Share yours first");
-      expectValue("Kids in the future", "Everyone");
+      expectBare("Kids in the future");
     });
 
     it("says nothing when the deal-breakers could not be read: a row's screen says why", async () => {
       await show(null);
-      for (const title of TITLES) {
-        expect(row(title).props.accessibilityValue?.text).toBeUndefined();
-        expect(row(title).props.accessibilityHint).toBeUndefined();
-      }
-      expect(screen.queryByText("Everyone")).toBeNull();
+      for (const title of TITLES) expectBare(title);
     });
   });
 
@@ -201,7 +332,6 @@ describe("DealBreakerRows", () => {
         "/profile/deal-breakers/hasKids",
         "/profile/deal-breakers/wantsKids",
         "/profile/deal-breakers/smoking",
-        "/profile/deal-breakers/nicotine",
         "/profile/deal-breakers/languages",
         "/profile/deal-breakers/drugsAttitude",
         "/profile/deal-breakers/height",
@@ -218,8 +348,6 @@ describe("DealBreakerRows", () => {
         later("hasKids"),
         later("wantsKids"),
         later("smoking"),
-        // Asked beside smoking, which the later screens ask first.
-        { pathname: "/profile/section/[id]", params: { id: "smoking", once: "1" } },
         later("languages"),
         later("drugsAttitude"),
         later("height"),
@@ -258,7 +386,6 @@ describe("DealBreakerRows", () => {
       "fi-FI",
       [
         ["Tupakointi", "Ei koskaan"],
-        ["Lapset", "Kaikki"],
         ["Lapset tulevaisuudessa", "Vastaa ensin itse"],
         ["Kielet", "Suomi, Ruotsi, Englanti ja 1 muu"],
         ["Suhtautuminen huumeisiin", "Ei hyväksy, Ei itselle mutta muille ok"],
@@ -270,7 +397,6 @@ describe("DealBreakerRows", () => {
       "sv-FI",
       [
         ["Rökning", "Aldrig"],
-        ["Barn", "Alla"],
         ["Barn i framtiden", "Svara själv först"],
         ["Språk", "Finska, Svenska, Engelska och 1 till"],
         [

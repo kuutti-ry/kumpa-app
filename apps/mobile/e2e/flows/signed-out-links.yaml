@@ -19,7 +19,7 @@ name: Links to the card, photos and conversations cannot restore data after logo
     timeout: 15000
 - openLink: fi.kumpa://
 - extendedWaitUntil:
-    visible: "Your profile|Profiilisi|Din profil"
+    visible: "See people|Katso ihmisiä|Se profiler"
     timeout: 15000
 - runFlow: ../common/sign-out.yaml
 - assertVisible: "Sign in with your bank|Kirjaudu pankkitunnuksilla|Logga in med bankkoder|I already have an account|Minulla on jo tili|Jag har redan ett konto"

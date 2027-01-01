@@ -743,7 +743,7 @@ export const LATER_COMPANIONS: Readonly<
 
 /**
  * The fields as the profile's later screens ask them, one per screen with
- * "Ask me later" (#148, TD-16), in onboarding's order (#912; the maintainer,
+ * "Skip" (#148, TD-16), in onboarding's order (#912; the maintainer,
  * 29/12/2026): those about oneself that onboarding waits for, then those
  * nobody has to answer. What one looks for has its own screens.
  */

@@ -10,7 +10,7 @@ import { Image } from "expo-image";
 import { useLocales } from "expo-localization";
 import * as SecureStore from "expo-secure-store";
 import { useState } from "react";
-import { AccessibilityInfo } from "react-native";
+import { AccessibilityInfo, Pressable } from "react-native";
 import { saveSession } from "@/lib/session";
 import { a11yProblems, type HostNode, noProblems, pressables } from "@/test/a11y";
 import { renderWithTheme, underProviders } from "@/test/render";
@@ -106,57 +106,160 @@ describe("ProfileCardView", () => {
   describe("the place and how far (#514, ADR-061)", () => {
     const place = { fi: "Kallio", sv: "Berghäll" };
 
-    it("says the gender, the label, the place and the band on one line under the name, apart by a drawn dot, before the words (#644)", async () => {
+    it("says the gender, the words for it, the height, the place and the band on one line under the name, apart by a drawn dot, before the words (#644)", async () => {
       await renderWithTheme(
         <ProfileCardView
           card={{
             ...bare,
             gender: "non_binary",
-            fields: { identityLabel: ["genderfluid"] },
+            fields: { identityLabel: ["questioning"], height: 168 },
             place,
             bio: "Long walks.",
           }}
           distance="close"
         />,
       );
-      expect(texts(screen.toJSON())).toEqual([
-        "Aino, 36",
-        "Non-binary",
-        "Genderfluid",
-        "Kallio",
-        "Close",
-        "Long walks.",
-      ]);
+      const words = ["Non-binary", "Questioning", "168\u00a0cm", "Kallio", "Close"];
+      expect(texts(screen.toJSON())).toEqual(["Aino, 36", ...words, "Long walks."]);
       // One line, each word a text of its own and heard on its own; the dots are no text.
       const line = screen.getByTestId("card-line");
-      for (const word of ["Non-binary", "Genderfluid", "Kallio", "Close"]) {
+      for (const word of words) {
         expect(within(line).getByText(word)).toBeTruthy();
       }
       expect(within(line).queryByText("Long walks.")).toBeNull();
       expect(screen.queryAllByTestId("card-line-dot")).toEqual([]);
       expect(screen.getAllByTestId("card-line-dot", { includeHiddenElements: true })).toHaveLength(
-        3,
+        4,
       );
     });
 
-    // Since #958 a person says as many as fit.
-    it("says every word the person has for their gender, and none for Something else or Just non-binary: the gender has said it (the maintainer, 01/01/2027)", async () => {
-      const line = async (identityLabel: ProfileCard["fields"]["identityLabel"]) => {
+    it("keeps each dot with the word after it, in room that is cut off where the line wraps, so that no line begins or ends with one (the maintainer, 01/01/2027)", async () => {
+      await renderWithTheme(
+        <ProfileCardView
+          card={{ ...bare, gender: "woman", fields: { height: 168 }, place }}
+          distance="close"
+        />,
+      );
+      const line = screen.getByTestId("card-line");
+      const classes = (node: typeof line | null) => String(node?.props.className).split(" ");
+      const px = (node: typeof line | null, name: string) =>
+        Number(
+          classes(node)
+            .find((each) => each.startsWith(`${name}-[`))
+            ?.match(/\[(\d+)px\]/)?.[1],
+        );
+      const row = screen.getByText("Woman").parent?.parent ?? null;
+      expect(row?.parent).toBe(line);
+      expect(classes(row)).toContain("flex-wrap");
+      // Every word starts as far in as the row starts out, past the edge that cuts.
+      expect(classes(line)).toContain("overflow-hidden");
+      const room = px(row, "-ml");
+      for (const [at, word] of ["Woman", "168\u00a0cm", "Kallio", "Close"].entries()) {
+        const box = screen.getByText(word).parent;
+        expect(px(box, "pl")).toBe(room);
+        const dots = within(box as typeof line).queryAllByTestId("card-line-dot", {
+          includeHiddenElements: true,
+        });
+        expect(dots).toHaveLength(at === 0 ? 0 : 1);
+        for (const dot of dots) {
+          expect(classes(dot)).toContain("absolute");
+          expect(px(dot, "left") + px(dot, "w")).toBeLessThanOrEqual(room);
+        }
+      }
+    });
+
+    describe("the gender", () => {
+      type Words = ProfileCard["fields"]["identityLabel"];
+      const line = async (gender: ProfileCard["gender"], identityLabel?: Words) => {
         await renderWithTheme(
-          <ProfileCardView card={{ ...bare, gender: "non_binary", fields: { identityLabel } }} />,
+          <ProfileCardView card={{ ...bare, gender, fields: { identityLabel } }} />,
         );
         return texts(screen.toJSON()).slice(1);
       };
-      expect(await line(["agender", "questioning"])).toEqual([
-        "Non-binary",
-        "Agender",
-        "Questioning",
-      ]);
-      expect(await line(["other", "transfeminine"])).toEqual(["Non-binary", "Transfeminine"]);
-      expect(await line(["other"])).toEqual(["Non-binary"]);
-      expect(await line(["non_binary"])).toEqual(["Non-binary"]);
-      expect(await line(["non_binary", "agender"])).toEqual(["Non-binary", "Agender"]);
+
+      it.each<[string, NonNullable<Words>, string[]]>([
+        ["Agender", ["agender"], ["Agender"]],
+        ["Genderfluid", ["genderfluid"], ["Genderfluid"]],
+        ["Genderqueer", ["genderqueer"], ["Genderqueer"]],
+        ["Bigender", ["bigender"], ["Bigender"]],
+        ["two of them", ["bigender", "agender"], ["Bigender", "Agender"]],
+        ["one of them, first", ["agender", "questioning"], ["Agender", "Questioning"]],
+        ["one of them, last", ["transfeminine", "genderqueer"], ["Transfeminine", "Genderqueer"]],
+        // What an API from before 01/01/2027 still sends.
+        ["one of them, by Just non-binary", ["non_binary", "agender"], ["Agender"]],
+      ])(
+        "gives its place to a word that says somebody is non-binary by itself (the maintainer, 01/01/2027): %s",
+        async (_what, words, said) => {
+          expect(await line("non_binary", words)).toEqual(said);
+        },
+      );
+
+      it.each<[string, NonNullable<Words>, string[]]>([
+        ["Transfeminine", ["transfeminine"], ["Non-binary", "Transfeminine"]],
+        ["Transmasculine", ["transmasculine"], ["Non-binary", "Transmasculine"]],
+        ["Questioning", ["questioning"], ["Non-binary", "Questioning"]],
+        [
+          "two of them",
+          ["transmasculine", "questioning"],
+          ["Non-binary", "Transmasculine", "Questioning"],
+        ],
+        ["Something else by one", ["other", "transfeminine"], ["Non-binary", "Transfeminine"]],
+      ])(
+        "stays before the words that do not say it, which a trans woman or man may use too: %s",
+        async (_what, words, said) => {
+          expect(await line("non_binary", words)).toEqual(said);
+        },
+      );
+
+      it.each<[string, ProfileCard["gender"], Words, string[]]>([
+        ["for Something else", "non_binary", ["other"], ["Non-binary"]],
+        ["for Just non-binary", "non_binary", ["non_binary"], ["Non-binary"]],
+        ["with no word given", "non_binary", undefined, ["Non-binary"]],
+        ["for a woman", "woman", undefined, ["Woman"]],
+        ["for a man", "man", undefined, ["Man"]],
+      ])("stands alone %s", async (_what, gender, words, said) => {
+        expect(await line(gender, words)).toEqual(said);
+      });
+
+      it.each([
+        ["en-US", ["Agender", "Questioning"], ["Non-binary", "Questioning"]],
+        ["fi-FI", ["Sukupuoleton", "Pohdin vielä"], ["Muunsukupuolinen", "Pohdin vielä"]],
+        ["sv-FI", ["Agender", "Funderar ännu"], ["Icke-binär", "Funderar ännu"]],
+      ])("is said so for a %s reader", async (tag, instead, before) => {
+        (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+        try {
+          expect(await line("non_binary", ["agender", "questioning"])).toEqual(instead);
+          expect(await line("non_binary", ["questioning"])).toEqual(before);
+        } finally {
+          (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+        }
+      });
     });
+
+    it.each([
+      ["en-US", "Woman", "Kallio", "Height: 168\u00a0cm"],
+      ["fi-FI", "Nainen", "Kallio", "Pituus: 168\u00a0cm"],
+      ["sv-FI", "Kvinna", "Berghäll", "Längd: 168\u00a0cm"],
+    ])(
+      "says the height between the gender and the place, heard with its question, and on no chip, for a %s reader (the maintainer, 01/01/2027)",
+      async (tag, gender, home, heard) => {
+        (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+        try {
+          await renderWithTheme(
+            <ProfileCardView card={{ ...bare, gender: "woman", fields: { height: 168 }, place }} />,
+          );
+          expect(texts(screen.toJSON())).toEqual(["Aino, 36", gender, "168\u00a0cm", home]);
+          expect(texts(screen.getByLabelText(heard))).toEqual(["168\u00a0cm"]);
+          // The words say by themselves of what they are.
+          for (const word of [gender, home]) {
+            expect(screen.getByText(word).props.accessibilityLabel).toBeUndefined();
+          }
+          expect(screen.queryAllByTestId(/^chip-/)).toEqual([]);
+        } finally {
+          (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+        }
+      },
+    );
 
     it("draws no dot beside a word alone (#644)", async () => {
       await renderWithTheme(<ProfileCardView card={{ ...bare, place }} />);
@@ -546,7 +649,7 @@ describe("ProfileCardView", () => {
       prompts,
     };
 
-    it("shows the key facts as chips in the person's own words, in the registry's order, each field's first chip heard with its question", async () => {
+    it("shows the key facts as chips in the person's own words, in the card's order, each field's first chip heard with its question, and the height not among them", async () => {
       await renderWithTheme(
         <ProfileCardView
           card={{
@@ -572,7 +675,6 @@ describe("ProfileCardView", () => {
         "Smoking: Never",
         "Languages: Finnish",
         "English",
-        "Height: 171 cm",
         // Exercise is no key fact: it comes with the rest of the answers, under its section.
         "Exercise: Once a week",
       ]);
@@ -592,7 +694,7 @@ describe("ProfileCardView", () => {
       expect(screen.getByRole("heading", { name: "Lifestyle" })).toBeTruthy();
     });
 
-    it("reads down one scroll: the first photo, the key facts, then photos and the person's own words in turn, and the rest of the answers at the end", async () => {
+    it("reads down one scroll: the first photo, the key facts, the bio, then the prompts and the other answers in turn, the beliefs last, with the photos between them (the maintainer, 01/01/2027)", async () => {
       const card = { ...full, photos: [photoAt(1), photoAt(2), photoAt(3), photoAt(4)] };
       await renderWithTheme(<ProfileCardView card={card} />);
       expect(reading(card)).toEqual([
@@ -600,21 +702,21 @@ describe("ProfileCardView", () => {
         "[photo 1]",
         "Something long-term",
         "Never",
+        "Long walks.",
+        "Work and education",
+        "Architect",
         "[photo 2]",
         "My ideal Sunday",
         "A long breakfast.",
-        "[photo 3]",
-        "Long walks.",
-        "[photo 4]",
-        "My hidden talent",
-        "I can whistle with my mouth full.",
-        "Work and education",
-        "Architect",
-        "Lifestyle",
-        "Once a week",
         "Interests",
         "Yoga",
         "Hiking",
+        "[photo 3]",
+        "My hidden talent",
+        "I can whistle with my mouth full.",
+        "[photo 4]",
+        "Lifestyle",
+        "Once a week",
         "Beliefs",
         "Centre Party",
         "Non-religious",
@@ -627,9 +729,9 @@ describe("ProfileCardView", () => {
         "Looking for: Something long-term",
         "Smoking: Never",
         "Job title: Architect",
-        "Exercise: Once a week",
         "Interests: Yoga",
         "Hiking",
+        "Exercise: Once a week",
         "Parties you could vote for: Centre Party",
         "Religion: Non-religious",
       ]);
@@ -661,7 +763,57 @@ describe("ProfileCardView", () => {
       );
     });
 
-    it("has every answer a card carries once, the word for one's gender in the line under the name (#912)", async () => {
+    it.each([1, 2, 3, 4, 5, 6])(
+      "spreads %d photos in their order, as many of the answers between any two as between the others, or one more (the maintainer, 01/01/2027)",
+      async (count) => {
+        const card = {
+          ...full,
+          photos: Array.from({ length: count }, (_, at) => photoAt(at + 1)),
+        };
+        await renderWithTheme(<ProfileCardView card={card} />);
+        const parts = (screen.getByText("Long walks.").parent?.children ?? []).map(
+          (part) => reading(card, part)[0],
+        );
+        // The name, the first photo and the key facts stand first.
+        expect(parts.slice(0, 3)).toEqual(["Aino, 36", "[photo 1]", "Something long-term"]);
+        const rest = parts.slice(3);
+        const photos = rest.flatMap((part, at) => (/^\[photo/.test(String(part)) ? [at] : []));
+        expect(photos.map((at) => rest[at])).toEqual(
+          Array.from({ length: count - 1 }, (_, at) => `[photo ${at + 2}]`),
+        );
+        const between = [...photos, rest.length].map(
+          (at, n) => at - (n === 0 ? 0 : (photos[n - 1] ?? 0) + 1),
+        );
+        // The bio, two prompts and four headings with their answers.
+        expect(between.reduce((sum, each) => sum + each, 0)).toBe(7);
+        expect(Math.max(...between) - Math.min(...between)).toBeLessThanOrEqual(1);
+      },
+    );
+
+    it("begins with an answered question after the key facts where there is no bio, a heading's answers before the prompt they meet", async () => {
+      await renderWithTheme(<ProfileCardView card={{ ...full, bio: null }} />);
+      expect(texts(screen.toJSON())).toEqual([
+        "Aino, 36",
+        "Something long-term",
+        "Never",
+        "My ideal Sunday",
+        "A long breakfast.",
+        "Work and education",
+        "Architect",
+        "Interests",
+        "Yoga",
+        "Hiking",
+        "My hidden talent",
+        "I can whistle with my mouth full.",
+        "Lifestyle",
+        "Once a week",
+        "Beliefs",
+        "Centre Party",
+        "Non-religious",
+      ]);
+    });
+
+    it("has every answer a card carries once, the word for one's gender and the height in the line under the name (#912)", async () => {
       const fields = Object.fromEntries(
         CARD_FIELD_KEYS.map((key) => {
           const spec = PROFILE_FIELDS[key];
@@ -676,33 +828,36 @@ describe("ProfileCardView", () => {
         .getAllByTestId(/^chip-/)
         .map((chip) => String(chip.props.testID).replace(/^chip-|\..*$/g, ""));
       // A school abroad is one chip, in the name the person gave it (#960).
-      const inAnother = ["identityLabel", "universityAbroad", "hobbyOther"];
+      const inAnother = ["identityLabel", "height", "universityAbroad", "hobbyOther"];
       expect(drawn.sort()).toEqual(
         CARD_FIELD_KEYS.filter((key) => !inAnother.includes(key)).sort(),
       );
+      expect(texts(screen.getByTestId("card-line"))).toEqual([
+        "Agender",
+        `${PROFILE_FIELDS.height.min}\u00a0cm`,
+      ]);
     });
 
-    it("puts the person's words after the key facts on a card with one photo or none, the first prompt, the bio and the other prompts", async () => {
+    it("puts the bio after the key facts on a card with one photo or none, and the prompts after it", async () => {
       const one = { ...full, photos: [photoAt(1)] };
       await renderWithTheme(<ProfileCardView card={one} />);
-      expect(reading(one).slice(0, 10)).toEqual([
+      expect(reading(one).slice(0, 9)).toEqual([
         "Aino, 36",
         "[photo 1]",
         "Something long-term",
         "Never",
+        "Long walks.",
+        "Work and education",
+        "Architect",
         "My ideal Sunday",
         "A long breakfast.",
-        "Long walks.",
-        "My hidden talent",
-        "I can whistle with my mouth full.",
-        "Work and education",
       ]);
       await renderWithTheme(<ProfileCardView card={{ ...bare, bio: "Long walks.", prompts }} />);
       expect(texts(screen.toJSON())).toEqual([
         "Aino, 36",
+        "Long walks.",
         "My ideal Sunday",
         "A long breakfast.",
-        "Long walks.",
         "My hidden talent",
         "I can whistle with my mouth full.",
       ]);
@@ -728,7 +883,7 @@ describe("ProfileCardView", () => {
     });
 
     // The most answers beside the fewest photos (#891; the maintainer, 28/12/2026).
-    it("keeps the two photos apart from six answers in the person's order, the bio after the first", async () => {
+    it("stands the second of two photos and the interests in the middle of six answers in the person's order, the bio before them", async () => {
       const six = [
         sunday,
         { key: "teach_me", answer: "To knit." },
@@ -749,22 +904,22 @@ describe("ProfileCardView", () => {
         "Aino, 36",
         "[photo 1]",
         "Something long-term",
-        "[photo 2]",
+        "Long walks.",
         "My ideal Sunday",
         "A long breakfast.",
-        "Long walks.",
         "Teach me",
         "To knit.",
         "A good first date is",
         "You laugh at yourself.",
+        "[photo 2]",
+        "Interests",
+        "Yoga",
         "Never again",
         "Ice swimming.",
         "Ask me about",
         "My bees.",
         "My hidden talent",
         "Whistling.",
-        "Interests",
-        "Yoga",
       ]);
     });
 
@@ -1308,15 +1463,22 @@ describe("ProfileCardView", () => {
       voice,
     };
 
-    it("stands after the first question answered in writing, with its question and the player and no other word", async () => {
-      await renderWithTheme(<ProfileCardView card={heard} />);
-      const read = reading(heard);
-      const first = read.indexOf("A long breakfast.");
-      const at = read.indexOf("My worst joke");
-      expect(first).toBeGreaterThan(0);
-      expect(at).toBeGreaterThan(first);
-      expect(read.indexOf("Long walks.")).toBeGreaterThan(at);
-      expect(read.indexOf("Rowing.")).toBeGreaterThan(at);
+    it("stands first after the key facts, before the bio and what was answered in writing, with its question and the player and no other word (the maintainer, 01/01/2027)", async () => {
+      const card: ProfileCard = { ...heard, fields: { smoking: "never" } };
+      await renderWithTheme(<ProfileCardView card={card} />);
+      expect(reading(card)).toEqual([
+        "Aino, 36",
+        "[photo 1]",
+        "Never",
+        "My worst joke",
+        "0:00 / 0:12",
+        "Long walks.",
+        "[photo 2]",
+        "My ideal Sunday",
+        "A long breakfast.",
+        "Ask me about",
+        "Rowing.",
+      ]);
       const part = within(screen.getByTestId("card-voice"));
       expect(texts(screen.getByTestId("card-voice"))).toEqual(["My worst joke", "0:00 / 0:12"]);
       expect(part.getByRole("button", { name: "Play: My worst joke" })).toBeTruthy();
@@ -1383,10 +1545,10 @@ describe("ProfileCardView", () => {
     };
     const PARTS = [
       "Photo 1 of 2",
-      "Photo 2 of 2",
-      "My ideal Sunday: A long breakfast.",
       "Long walks.",
       "Interests: Yoga, shared",
+      "Photo 2 of 2",
+      "My ideal Sunday: A long breakfast.",
     ];
     const picks: (LikeAnchor | null)[] = [];
     /** The queue's side of it: the pick held, every pick handed over. */
@@ -1507,9 +1669,34 @@ describe("ProfileCardView", () => {
 
     it("has no bio to pick on a card without one", async () => {
       await renderWithTheme(<Picking card={{ ...full, bio: null }} />);
-      expect(parts().map((part) => part.props.accessibilityLabel)).toEqual(
-        PARTS.filter((part) => part !== "Long walks."),
+      // The prompt is first then, so the photo and the interests come after it.
+      expect(parts().map((part) => part.props.accessibilityLabel)).toEqual([
+        "Photo 1 of 2",
+        "My ideal Sunday: A long breakfast.",
+        "Photo 2 of 2",
+        "Interests: Yoga, shared",
+      ]);
+    });
+
+    it("has what the queue offers beside the first photo alone, which its press does not pick", async () => {
+      const offered = jest.fn();
+      await renderWithTheme(
+        <ProfileCardView
+          card={full}
+          picking={{ anchor: null, onPick: (next) => picks.push(next) }}
+          action={
+            <Pressable accessibilityRole="button" accessibilityLabel="Offer" onPress={offered} />
+          }
+        />,
       );
+      expect(parts().map((part) => part.props.accessibilityLabel)).toEqual([
+        "Photo 1 of 2",
+        "Offer",
+        ...PARTS.slice(1),
+      ]);
+      await tap("Offer");
+      expect(offered).toHaveBeenCalledTimes(1);
+      expect(picks).toEqual([]);
     });
 
     it("leaves every part as it is read without a pick to make: no button, no hint", async () => {

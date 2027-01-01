@@ -83,6 +83,8 @@ export function VoiceScreen() {
   const [state, setState] = useState<State>({ status: "loading" });
   /** The questions and the recorder are open over a recording that is up. */
   const [again, setAgain] = useState(false);
+  const recorder = useRef(again);
+  recorder.current = again;
   const [question, setQuestion] = useState<VoiceQuestionKey | null>(null);
   const [recording, setRecording] = useState<Recording | null>(null);
   const [listening, setListening] = useState(false);
@@ -120,8 +122,9 @@ export function VoiceScreen() {
         setState((was) =>
           was.status === "ready" && was.voice?.id === checked ? { ...was, voice: now } : was,
         );
-        // One that goes on to a person is in review as before: nothing new to say.
-        if (now.state === "approved") sayOnIos(t("voice.state.approved"));
+        // One that goes on to a person is in review as before: nothing new to say. Nor is
+        // it said over the recorder, which would hear it.
+        if (now.state !== "queued" && !recorder.current) sayOnIos(t(standingOf(now)[1]));
         return;
       }
       left -= 1;
@@ -291,14 +294,16 @@ function Sending({ shown, children }: { shown: string | null; children: ReactNod
 }
 
 /** Whether others hear it: a tick, an hourglass or a cross, and the words beside it, which say it all. */
-function Standing({ voice: { state, rejectionReason } }: { voice: VoiceAnswer }) {
+const standingOf = ({ state, rejectionReason }: VoiceAnswer) =>
+  state === "approved"
+    ? ([Check, "voice.state.approved"] as const)
+    : state === "rejected"
+      ? ([CircleX, REJECTED_TEXT[rejectionReason ?? "other"]] as const)
+      : ([Hourglass, "voice.state.pending"] as const);
+
+function Standing({ voice }: { voice: VoiceAnswer }) {
   const { t } = useT();
-  const [icon, words] =
-    state === "approved"
-      ? ([Check, "voice.state.approved"] as const)
-      : state === "rejected"
-        ? ([CircleX, REJECTED_TEXT[rejectionReason ?? "other"]] as const)
-        : ([Hourglass, "voice.state.pending"] as const);
+  const [icon, words] = standingOf(voice);
   return (
     <View className="flex-row items-start gap-[8px]">
       <Icon as={icon} size={18} className="mt-[2px]" />

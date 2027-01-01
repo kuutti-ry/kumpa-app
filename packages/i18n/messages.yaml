@@ -4109,7 +4109,7 @@ errors.day_ended:
 
 errors.your_turn_limit:
   en: "Conversations are waiting for you. Answer or end one first."
-  description: "The queue (409, ADR-062 §5): a like or a fish while matching_config your_turn_limit conversations wait on the person's answer. Reading and passing go on. Nothing was saved. Never says what became of the card."
+  description: "The queue (409, ADR-062 §5): a like or a star while matching_config your_turn_limit conversations wait on the person's answer. Reading and passing go on. Nothing was saved. Never says what became of the card."
   fi: "Useassa keskustelussa on sinun vuorosi. Vastaa ensin yhdessä niistä tai lopeta yksi keskustelu."
   sv: "Du har samtal som väntar på svar. Svara i ett av dem eller avsluta ett samtal först."
 
@@ -9591,7 +9591,7 @@ queue.done:
 
 queue.yourTurn.refused:
   en: "{waiting, plural, one {# conversation is waiting for you.} other {# conversations are waiting for you.}} Answer or end one before you like anyone new."
-  description: "The queue's screen, above the card, when a like or a fish was refused because matching_config your_turn_limit conversations wait on the person's answer (ADR-062 §5). {waiting} is their own number. The card stays and Pass and Later still work."
+  description: "The queue's screen, above the card, when a like or a star was refused because matching_config your_turn_limit conversations wait on the person's answer (ADR-062 §5). {waiting} is their own number. The card stays and Pass and Later still work."
   fi: "{waiting, plural, one {# keskustelu odottaa vastaustasi.} other {# keskustelua odottaa vastaustasi.}} Voit tykätä uudesta ihmisestä, kun olet ensin vastannut viestiin tai lopettanut yhden keskustelun."
   sv: "{waiting, plural, one {# samtal väntar på ditt svar.} other {# samtal väntar på ditt svar.}} Svara i ett samtal eller avsluta det innan du gillar någon ny."
 
