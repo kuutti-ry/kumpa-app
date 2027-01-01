@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Queryable } from "@kuutti/db";
-import { caseNumberOf, ErrorResponse } from "@kuutti/schema";
+import { caseNumberOf, ErrorResponse, OnboardingStatus } from "@kuutti/schema";
 import { generateHetu } from "@kuutti-ry/tunnistus-oidc/hetu";
 import type { QueryResultRow } from "pg";
 import { describe, expect } from "vitest";
@@ -309,6 +309,31 @@ describe("bank login", () => {
     expect(await accountOf(b.accessToken)).toBe(await accountOf(a.accessToken));
     const accounts = await ctx.client.query("SELECT count(*) AS n FROM account");
     expect(Number(accounts.rows[0]?.n)).toBe(1);
+  });
+
+  test("Everybody starts with the whole age range saved at the sign-in", async ({ ctx }) => {
+    const { app } = await appWith(ctx, ADULT_HETU);
+    const signIn = async () => {
+      const tokens = await (
+        await exchange(app, await codeFrom(await callback(app, await start(app))))
+      ).json();
+      const headers = { authorization: `Bearer ${tokens.accessToken}` };
+      const onboarding = await app.request("/onboarding", { headers });
+      return { headers, status: OnboardingStatus.parse(await onboarding.json()) };
+    };
+    const first = await signIn();
+    expect(first.status.state).toBe("registered");
+    expect(first.status.preferences).toEqual({ seeks: null, ageWindow: { min: 18, max: 99 } });
+    expect(first.status.missing).not.toContain("age_window");
+
+    const narrowed = { min: 28, max: 41 };
+    const saved = await app.request("/preferences", {
+      method: "PUT",
+      headers: { ...first.headers, "content-type": "application/json" },
+      body: JSON.stringify({ ageWindow: narrowed }),
+    });
+    expect(saved.status).toBe(200);
+    expect((await signIn()).status.preferences.ageWindow).toEqual(narrowed);
   });
 
   test("The next bank login resumes a paused account as it was", async ({ ctx }) => {

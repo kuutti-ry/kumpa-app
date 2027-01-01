@@ -321,7 +321,7 @@ describe("the status read racing another request", () => {
     });
     await ctx.client.query(
       `INSERT INTO preferences (account_id, field, value, mode, include_unknown)
-       VALUES ($1, 'seeks', '["man"]', 'hard', false), ($1, 'age_window', '{"min":25,"max":40}', 'hard', false)`,
+       VALUES ($1, 'seeks', '["man"]', 'hard', false)`,
       [accountId],
     );
     return signInAs(ctx.client, accountId);
@@ -382,7 +382,7 @@ describe("the status read racing another request", () => {
     // cleared. One that waits for the commit writes what it was given
     // (declareGender's shortcut).
     const db = interleaved(ctx.client, { before: /SELECT gender, gender_changed_at/ }, async () =>
-      send(plain.app, me.headers, profile({ intent: "casual", identityLabel: "genderfluid" })),
+      send(plain.app, me.headers, profile({ intent: "casual", identityLabel: ["genderfluid"] })),
     );
     const { app } = await appOn(db);
     expect((await send(app, me.headers, declare("man"))).status).toBe(204);

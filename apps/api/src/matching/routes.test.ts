@@ -10,11 +10,13 @@ import {
   test,
   testConfig,
 } from "../test/harness.ts";
+import { people } from "../test/people.ts";
 import {
   deletePreferencesOfAccount,
   deleteSensitivePreferences,
   nextChangeFrom,
   readPreferences,
+  startWithEveryAge,
 } from "./preferences.ts";
 
 // The preference routes' remaining branches (#46, #147, #149): every way the
@@ -24,6 +26,9 @@ import {
 
 /** Where each band of the distance ends, as the first version of matching_config has it (#960). */
 const distanceKm = { nearby: 5, close: 15, around: 50 };
+
+/** What every account has from its sign-in (#958), and a refused save leaves as it is. */
+const AGES = { field: "age_window", value: { min: 18, max: 99 } };
 
 const errorCode = async (res: Response) =>
   ((await res.json()) as { error: { code: string } }).error.code;
@@ -132,8 +137,8 @@ describe("the preference routes' guard", () => {
         expect(await errorCode(res), what).toBe(code);
       }
     }
-    const { rows } = await ctx.client.query("SELECT count(*) AS n FROM preferences");
-    expect(Number(rows[0]?.n)).toBe(0);
+    const { rows } = await ctx.client.query("SELECT DISTINCT field, value FROM preferences");
+    expect(rows).toEqual([AGES]);
   });
 });
 
@@ -153,7 +158,7 @@ describe("a save that meets an erasure", () => {
     });
     expect(res.status).toBe(404);
     expect(await errorCode(res)).toBe("not_found");
-    expect(await rowsOf(ctx, me.accountId)).toEqual([]);
+    expect(await rowsOf(ctx, me.accountId)).toEqual([AGES]);
     expect(logs().some((l) => l.msg === "preferences saved")).toBe(false);
   });
 
@@ -184,7 +189,7 @@ describe("a save that meets an erasure", () => {
     });
     expect(res.status).toBe(404);
     expect(await errorCode(res)).toBe("not_found");
-    expect(await rowsOf(ctx, me.accountId)).toEqual([]);
+    expect(await rowsOf(ctx, me.accountId)).toEqual([AGES]);
     expect(logs().some((l) => l.msg === "deal-breakers saved")).toBe(false);
   });
 });
@@ -211,7 +216,7 @@ describe("validation of the deal-breakers body", () => {
     });
     expect(res.status).toBe(400);
     expect(await errorCode(res)).toBe("validation_failed");
-    expect(await rowsOf(ctx, me.accountId)).toEqual([]);
+    expect(await rowsOf(ctx, me.accountId)).toEqual([AGES]);
   });
 
   test("an empty set removes every deal-breaker and leaves onboarding's rows", async ({ ctx }) => {
@@ -234,7 +239,7 @@ describe("validation of the deal-breakers body", () => {
       max: 2,
       distanceKm,
     });
-    expect((await rowsOf(ctx, me.accountId)).map((r) => r.field)).toEqual(["seeks"]);
+    expect((await rowsOf(ctx, me.accountId)).map((r) => r.field)).toEqual(["age_window", "seeks"]);
   });
 });
 
@@ -245,7 +250,8 @@ describe("rows that no longer parse", () => {
     await ctx.client.query(
       `INSERT INTO preferences (account_id, field, value, mode, include_unknown)
        VALUES ($1, 'seeks', '["robot"]', 'hard', false),
-              ($1, 'age_window', '{"min": 40, "max": 30}', 'hard', false)`,
+              ($1, 'age_window', '{"min": 40, "max": 30}', 'hard', false)
+       ON CONFLICT (account_id, field) DO UPDATE SET value = EXCLUDED.value`,
       [me.accountId],
     );
     const res = await app.request("/preferences", { headers: me.headers });
@@ -286,7 +292,7 @@ describe("a save that meets a withdrawal", () => {
     });
     expect(res.status).toBe(403);
     expect(await errorCode(res)).toBe("consent_required");
-    expect(await rowsOf(ctx, me.accountId)).toEqual([]);
+    expect(await rowsOf(ctx, me.accountId)).toEqual([AGES]);
   });
 
   test("A save of a deal-breaker on religion that waited behind a withdrawal stores nothing", async ({
@@ -311,7 +317,7 @@ describe("a save that meets a withdrawal", () => {
     });
     expect(res.status).toBe(403);
     expect(await errorCode(res)).toBe("consent_required");
-    expect(await rowsOf(ctx, me.accountId)).toEqual([]);
+    expect(await rowsOf(ctx, me.accountId)).toEqual([AGES]);
   });
 });
 
@@ -328,23 +334,25 @@ describe("the cadence of a change of gender", () => {
 });
 
 describe("withdrawing the seek answer", () => {
-  test("withdrawing the seek answer takes the row and keeps the age window", async ({ ctx }) => {
+  test("withdrawing the seek answer takes it and the sensitive deal-breakers, and keeps the rest", async ({
+    ctx,
+  }) => {
     const me = await signedInAccount(ctx.client);
     const other = await signedInAccount(ctx.client);
     for (const id of [me.accountId, other.accountId]) {
       await ctx.client.query(
         `INSERT INTO preferences (account_id, field, value, mode, include_unknown)
          VALUES ($1, 'seeks', '["woman"]', 'hard', false),
-                ($1, 'age_window', '{"min": 25, "max": 35}', 'hard', false)`,
+                ($1, 'religion', '["agnostic"]', 'hard', true),
+                ($1, 'politics', '["vihr"]', 'hard', true),
+                ($1, 'smoking', '["never"]', 'hard', false)`,
         [id],
       );
     }
     expect(await deleteSensitivePreferences(ctx.client, me.accountId)).toBe(true);
-    expect(await readPreferences(ctx.client, me.accountId)).toEqual({
-      seeks: null,
-      ageWindow: { min: 25, max: 35 },
-    });
+    expect(await rowsOf(ctx, me.accountId)).toEqual([AGES, { field: "smoking", value: ["never"] }]);
     expect((await readPreferences(ctx.client, other.accountId)).seeks).toEqual(["woman"]);
+    expect(await rowsOf(ctx, other.accountId)).toHaveLength(5);
   });
 
   test("withdrawing the seek answer of an erased account changes nothing", async ({ ctx }) => {
@@ -359,7 +367,34 @@ describe("withdrawing the seek answer", () => {
       [me.accountId],
     );
     expect(await deleteSensitivePreferences(ctx.client, me.accountId)).toBe(false);
-    expect(await rowsOf(ctx, me.accountId)).toEqual([{ field: "seeks", value: ["woman"] }]);
+    expect(await rowsOf(ctx, me.accountId)).toEqual([AGES, { field: "seeks", value: ["woman"] }]);
+  });
+});
+
+describe("the ages an account begins with (#958)", () => {
+  test("are written for each account named, at the time given, and for nobody else", async ({
+    ctx,
+  }) => {
+    const [a, b, other] = await people(ctx.client, 3);
+    await ctx.client.query("DELETE FROM preferences WHERE account_id = ANY($1::uuid[])", [
+      [a, b, other],
+    ]);
+    const at = new Date("2027-01-01T09:00:00Z");
+    await startWithEveryAge(ctx.client, [a as string, b as string], at);
+    const { rows } = await ctx.client.query(
+      `SELECT account_id, field, value, mode, include_unknown, created_at, updated_at
+       FROM preferences WHERE account_id = ANY($1::uuid[])`,
+      [[a, b, other]],
+    );
+    const row = { ...AGES, mode: "hard", include_unknown: false, created_at: at, updated_at: at };
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        { account_id: a, ...row },
+        { account_id: b, ...row },
+      ]),
+    );
+    await startWithEveryAge(ctx.client, [], at);
   });
 });
 
@@ -376,9 +411,9 @@ describe("erasure of the preferences", () => {
         [id],
       );
     }
-    expect(await deletePreferencesOfAccount(ctx.client, me.accountId)).toBe(2);
+    expect(await deletePreferencesOfAccount(ctx.client, me.accountId)).toBe(3);
     expect(await rowsOf(ctx, me.accountId)).toEqual([]);
-    expect(await rowsOf(ctx, other.accountId)).toHaveLength(2);
+    expect(await rowsOf(ctx, other.accountId)).toHaveLength(3);
     expect(await deletePreferencesOfAccount(ctx.client, me.accountId)).toBe(0);
   });
 });
@@ -404,7 +439,7 @@ describe("a deal-breaker on a field of many answers", () => {
     const refused = await put(["fi", "klingon"]);
     expect(refused.status).toBe(400);
     expect(await errorCode(refused)).toBe("validation_failed");
-    expect(await rowsOf(ctx, me.accountId)).toEqual([]);
+    expect(await rowsOf(ctx, me.accountId)).toEqual([AGES]);
 
     const saved = await put(["fi", "en"]);
     expect(saved.status).toBe(200);

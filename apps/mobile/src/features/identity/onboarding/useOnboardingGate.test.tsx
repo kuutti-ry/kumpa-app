@@ -2,6 +2,7 @@ import { act, screen, waitFor } from "@testing-library/react-native";
 import { Text } from "react-native";
 import { clearSession, saveSession } from "@/lib/session";
 import { renderWithTheme } from "@/test/render";
+import { afterAt, endAfter, markAfter } from "../after/mark";
 import { letIn } from "./let-in";
 import { saveHeldAnswers } from "./save-held";
 import { useOnboardingGate } from "./useOnboardingGate";
@@ -13,6 +14,9 @@ import { useOnboardingGate } from "./useOnboardingGate";
 const { __router: router, __focus: focus } = jest.requireMock("expo-router") as {
   __router: { replace: jest.Mock };
   __focus: () => void;
+};
+const { __store: store } = jest.requireMock("expo-secure-store") as {
+  __store: Map<string, string>;
 };
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 10));
 const json = (body: unknown, status = 200) =>
@@ -100,6 +104,55 @@ describe("the home screen's onboarding gate", () => {
     });
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/onboarding"));
     expect(reads).toBe(2);
+  });
+
+  describe("for a new account among the screens after the bank (#958)", () => {
+    const AFTER = "kuutti.preference.afterBank";
+    const shown = () =>
+      act(async () => {
+        renderWithTheme(<Probe />);
+        await settle();
+      });
+
+    it.each([
+      ["with nothing missing", []],
+      ["with something missing", ["photos"]],
+    ])("goes back to them, %s", async (_, lacks) => {
+      missing = lacks;
+      await markAfter("politics");
+      await shown();
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/onboarding"));
+      expect(screen.getByText("incomplete")).toBeTruthy();
+    });
+
+    it("goes back to them though home was let open with an answer missing", async () => {
+      missing = ["photos"];
+      await letIn();
+      await markAfter("politics");
+      await shown();
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/onboarding"));
+    });
+
+    it("opens home once they are through", async () => {
+      await markAfter("bio");
+      await endAfter();
+      await shown();
+      await waitFor(() => expect(screen.getByText("complete")).toBeTruthy());
+      expect(router.replace).not.toHaveBeenCalled();
+    });
+
+    it("forgets where they stood when the person signs out", async () => {
+      await markAfter("politics");
+      await shown();
+      expect(store.has(AFTER)).toBe(true);
+      await act(async () => {
+        await clearSession();
+        await settle();
+      });
+      await waitFor(() => expect(screen.getByText("signed-out")).toBeTruthy());
+      expect(store.has(AFTER)).toBe(false);
+      expect(await afterAt()).toBeNull();
+    });
   });
 
   describe("for somebody who came through with an answer missing (#922)", () => {

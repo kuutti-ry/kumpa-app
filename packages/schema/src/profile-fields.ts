@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { GUILD_OPTIONS, UNIVERSITIES } from "./guilds.ts";
+import { GUILD_OPTIONS } from "./guilds.ts";
+import { EDUCATION_LEVELS, SCHOOLS } from "./schools.ts";
 
 /**
  * The profile fields (#47, #145, TD-16, ADR-009, ADR-019): one registry, read
@@ -53,9 +54,10 @@ const single = <T extends Options>(options: T, r: Roles) => ({
  * What a multi-choice list may say beyond its options: `alone` names the
  * options that are an answer only by themselves ("none of them" next to a
  * party says both; the app clears the others and the contract refuses the
- * mix, #239).
+ * mix, #239). `relations` are what a deal-breaker on the list may accept where
+ * that is not one of its options, as a number's are (#958).
  */
-type MultiExtra<T extends Options> = { alone?: readonly T[number][] };
+type MultiExtra<T extends Options> = { alone?: readonly T[number][]; relations?: Options };
 
 /**
  * Several answers of a closed list, as many as the person likes (the
@@ -69,6 +71,7 @@ const multi = <T extends Options>(options: T, r: Roles, extra: MultiExtra<T> = {
     kind: "multi" as const,
     options,
     alone,
+    relations: extra.relations ?? null,
     ...roles(r),
     schema: z
       .array(z.enum(options))
@@ -326,53 +329,81 @@ export const POLITICS_OPTIONS = [
 /** The options of `politics` that are parties: the ones with a logo. */
 export const PARTY_OPTIONS = POLITICS_OPTIONS.filter((option) => option !== "none_of_them");
 
+/**
+ * The answer that tells nothing (#958; the maintainer, 31/12/2026). It is
+ * stored as given, so that a refusal is never mistaken for a question nobody
+ * saw or for another answer. Wherever an answer is read it counts as none.
+ */
+export const NOT_TOLD = "prefer_not_to_say";
+
+/** Whether an answer says something: neither missing nor "Prefer not to say". */
+export const tells = (answer: unknown): boolean => answer !== undefined && answer !== NOT_TOLD;
+
 export const PROFILE_FIELDS = {
   /** Asked in onboarding (#146); "open to either" matches long-term and casual (#147), a dance partner only a dance partner (#175). */
   intent: single(["long_term", "casual", "open_to_either", "dance_partner"], {
     role: "hard",
     preferenceAbout: "hard",
   }),
-  /** Offered after a non-binary gender only, by the screen (#146), and cleared by a change away from it (#552); display only, never matching. */
-  identityLabel: single(
+  /**
+   * One's gender in more detail, as many words as fit, or none of them (#958,
+   * the maintainer, 31/12/2026; one word until then). Asked after a non-binary
+   * gender only (#146) and cleared by a change away from it (#552). "Something
+   * else" names no word, so a card says the gender alone for it. Shown, and
+   * never a filter, an order or a deal-breaker: one would let somebody call
+   * themselves non-binary to pick out trans people, or to leave them out (the
+   * maintainer, 01/01/2027).
+   */
+  identityLabel: multi(
     [
       "agender",
       "genderfluid",
       "genderqueer",
       "bigender",
-      "two_spirit",
+      "transfeminine",
+      "transmasculine",
       "questioning",
+      "other",
       "non_binary",
     ],
     { role: "info", preferenceAbout: "none" },
+    { alone: ["non_binary"] },
   ),
   /** Four answers (#960) in place of monogamous and non-monogamous, which said two of them at once. */
   monogamy: single(["monogamous", "open", "polyamorous", "figuring_out"], {
     role: "info",
     preferenceAbout: "deal_breaker",
   }),
-  hasKids: single(["no", "yes_with_me", "yes_not_with_me"], {
+  /** Onboarding waits for it, for the next one and for smoking (#958), so it can be answered without saying. */
+  hasKids: single(["no", "yes_with_me", "yes_not_with_me", NOT_TOLD], {
     role: "info",
     preferenceAbout: "deal_breaker",
   }),
-  /** The same three answers; the texts adapt to hasKids on the screen (want more, no more; #148). */
+  /** The same three answers; the texts adapt to hasKids on the screen (want more, no more; #148). `not_sure` is "Haven't decided yet" (#958). */
   wantsKids: single(["want", "dont_want", "not_sure"], {
     role: "info",
     preferenceAbout: "deal_breaker",
   }),
   /**
-   * Vaping is a way of smoking of its own, not a frequency (the maintainer,
-   * #239), and so is smoking only with a drink, which stands after
-   * "sometimes" (the maintainer, 26/12/2026, #863).
+   * Smoking only with a drink stands after "sometimes" (the maintainer,
+   * 26/12/2026, #863). Vaping was an answer here until #958: somebody who
+   * smokes and vapes had to pick one.
    */
-  smoking: single(["never", "sometimes", "while_drinking", "regularly", "quitting", "vaping"], {
+  smoking: single(["never", "sometimes", "while_drinking", "regularly", "quitting", NOT_TOLD], {
     role: "info",
     preferenceAbout: "deal_breaker",
   }),
-  /** Nicotine that is not smoked (#239): snus, pouches, either or both, or neither, which stands alone; no frequency. Smoking's companion on the later screens. */
+  /**
+   * Nicotine that is not smoked (#239, #958): a vape, snus, pouches, as many
+   * as one uses, or none, which stands alone; no frequency. Asked beside
+   * smoking. A deal-breaker on it asks one thing, that the person does not
+   * vape: what else they use passes, so accepting some of the answers would
+   * say neither that nor the opposite.
+   */
   nicotine: multi(
-    ["snus", "pouches", "none"],
-    { role: "info", preferenceAbout: "none" },
-    { alone: ["none"] },
+    ["vaping", "snus", "pouches", "none"],
+    { role: "info", preferenceAbout: "deal_breaker" },
+    { alone: ["none"], relations: ["not_vaping"] },
   ),
   languages: multi(LANGUAGES, { role: "info", preferenceAbout: "deal_breaker" }),
   /**
@@ -380,12 +411,10 @@ export const PROFILE_FIELDS = {
    * upper secondary or vocational school, bachelor's or AMK, master's or YAMK,
    * doctorate. An AMK degree and a bachelor's are one level, `kandi`, where
    * they were two steps beside each other (#87). The preference is "similar to
-   * mine": the same level or the one next to it, in this order.
+   * mine": the same level or the one next to it, in this order. A card says it
+   * once its owner has chosen so (`STARTS_OFF_CARD`, #958); it was on none.
    */
-  education: single(["peruskoulu", "toinen_aste", "kandi", "maisteri", "tohtori"], {
-    role: "soft",
-    preferenceAbout: "soft",
-  }),
+  education: single(EDUCATION_LEVELS, { role: "info", preferenceAbout: "soft" }),
   drinking: single(["never", "rarely", "socially", "often"], {
     role: "soft",
     preferenceAbout: "soft",
@@ -396,6 +425,12 @@ export const PROFILE_FIELDS = {
     preferenceAbout: "soft",
   }),
   hobbies: multi(HOBBIES, { role: "info", preferenceAbout: "none" }),
+  /**
+   * The hobby the list lacks, in the person's words (#958): part of the
+   * hobbies' answer, asked under "Something else" and kept off the card with
+   * them (`PART_OF`). Under the plain-text rule like every free text.
+   */
+  hobbyOther: text(40, { role: "info", preferenceAbout: "none" }),
   /** Centimetres. A deal-breaker on it is one relation to the holder's own height (#508); everyone is having none. */
   height: integer(
     HEIGHT_MIN_CM,
@@ -463,11 +498,12 @@ export const PROFILE_FIELDS = {
   /** A short title in the person's words and no employer's name: under the plain-text rule like every free text. */
   occupationTitle: text(40, { role: "info", preferenceAbout: "none" }),
   /**
-   * The schools one studies or studied at (#677): the capital area's ten, and
-   * since #863 the rest of Finland's, the biggest first, and a school abroad.
+   * The schools one studies or studied at (#677): Finland's universities and a
+   * school abroad (#863), and since #958 the vocational schools; which come
+   * first follows the education (`schoolsFor`). The key is older than they are.
    * Shown, never a filter, an order or a deal-breaker.
    */
-  university: multi(UNIVERSITIES, { role: "info", preferenceAbout: "none" }),
+  university: multi(SCHOOLS, { role: "info", preferenceAbout: "none" }),
   /**
    * The name of a school abroad in the person's words (#960): part of the
    * school's answer, asked under "University abroad" and kept off the card
@@ -476,10 +512,14 @@ export const PROFILE_FIELDS = {
   universityAbroad: text(60, { role: "info", preferenceAbout: "none" }),
   /** The guilds of those schools, as many as apply, or "another guild" (#677, guilds.ts); the update refuses one whose school is not named. Shown like the school, and nothing reads it. */
   guild: multi(GUILD_OPTIONS, { role: "info", preferenceAbout: "none" }),
-  /** Article 9: the parties the person could vote for, or none of them; shown only when filled, never a filter. */
+  /**
+   * Article 9: the parties the person could vote for, or none of them; shown
+   * only when filled and chosen so. A deal-breaker since #958 (the maintainer,
+   * 31/12/2026; ADR-019 §4), which any party in common passes.
+   */
   politics: multi(
     POLITICS_OPTIONS,
-    { role: "info", preferenceAbout: "none", specialCategory: true },
+    { role: "info", preferenceAbout: "deal_breaker", specialCategory: true },
     { alone: ["none_of_them"] },
   ),
   /**
@@ -545,6 +585,7 @@ export const CARD_FIELD_KEYS = PROFILE_FIELD_KEYS.filter((key) => {
 
 /** A field that is part of another's answer: it is asked, shown and kept off the card with that one, never by itself. */
 export const PART_OF: Readonly<Partial<Record<ProfileFieldKey, ProfileFieldKey>>> = {
+  hobbyOther: "hobbies",
   universityAbroad: "university",
 };
 
@@ -576,8 +617,12 @@ export const HiddenField = z
   .meta({ id: "HiddenField" });
 export type HiddenField = z.infer<typeof HiddenField>;
 
-/** Kept off the card until the person says otherwise, where every other field starts on it (the maintainer, 31/12/2026, #960). */
-export const STARTS_OFF_CARD: readonly HiddenField[] = ["religion", "politics"];
+/**
+ * Kept off the card until the person says otherwise, where every other field
+ * starts on it: what one believes (the maintainer, 31/12/2026, #960) and the
+ * level of education, which no card said before (01/01/2027, #958).
+ */
+export const STARTS_OFF_CARD: readonly HiddenField[] = ["religion", "politics", "education"];
 
 /**
  * The hidden fields as a person starts to edit them: with those that start
@@ -593,16 +638,18 @@ export function hiddenAtStart(
 }
 
 /**
- * What a person fills in, a page each, in onboarding's four parts and order
- * (#863, ADR-010 §23; the maintainer, 28/12/2026): about oneself, whom one
- * looks for, more about oneself, and what others see, read and hear. Written
- * once: onboarding asks the pages so, the profile's list has them under the
- * same four headings (#912), and the later questions follow.
+ * What a person fills in, a page each, in four parts (#863, ADR-010 §23; the
+ * maintainer, 28/12/2026): about oneself, whom one looks for, more about
+ * oneself, and what others see, read and hear. Written once: the profile's
+ * list has them under these headings (#912), and the later questions follow.
+ * Inside each part they stand in the order onboarding asks them (#958): first
+ * what it waits for, then the rest by how much an answer is worth to somebody
+ * reading the card.
  */
 export const PROFILE_PARTS = {
-  about: ["name", "gender", "height", "home", "education", "languages"],
-  seek: ["seeks", "ages", "intent", "monogamy"],
-  more: ["religion", "politics", "lifestyle", "kids", "work", "hobbies", "zodiac"],
+  about: ["name", "gender", "height", "home", "education", "languages", "kids", "smoking"],
+  seek: ["seeks", "intent", "ages", "monogamy"],
+  more: ["hobbies", "religion", "work", "drinking", "politics", "exercise", "zodiac", "pets"],
   words: ["photos", "prompts", "voice", "bio"],
 } as const;
 export type ProfilePart = keyof typeof PROFILE_PARTS;
@@ -610,42 +657,46 @@ export type ProfilePage = (typeof PROFILE_PARTS)[ProfilePart][number];
 
 /**
  * The fields a page asks, in the order it asks them; a page of something else
- * (the name, the home, the photos) has none here. The identity label is on no
- * page: the gender leads to it (ADR-019 §1).
+ * (the name, the home, the photos) has none here. The gender's own words are
+ * on no page: the gender leads to them (ADR-019 §1).
  */
 export const PAGE_FIELDS = {
   height: ["height"],
   education: ["education", "university", "universityAbroad", "guild"],
   languages: ["languages"],
+  kids: ["hasKids", "wantsKids"],
+  smoking: ["smoking", "nicotine"],
   intent: ["intent"],
   monogamy: ["monogamy"],
+  hobbies: ["hobbies", "hobbyOther"],
   religion: ["religion"],
-  politics: ["politics"],
-  lifestyle: ["smoking", "nicotine", "drinking", "drugsAttitude", "exercise", "pets"],
-  kids: ["hasKids", "wantsKids"],
   work: ["status", "field", "hideFromField", "occupationTitle"],
-  hobbies: ["hobbies"],
+  drinking: ["drinking", "drugsAttitude"],
+  politics: ["politics"],
+  exercise: ["exercise"],
   zodiac: ["zodiac"],
+  pets: ["pets"],
 } as const satisfies Partial<Record<ProfilePage, readonly ProfileFieldKey[]>>;
 
 /**
  * What shares a later screen with the field it belongs to. The school and the
- * guild ride with the education (#677): most people have neither on the list,
- * so they are never a question of their own or a gap in a profile.
+ * guild ride with the education (#677): not everybody has one to name, so they
+ * are never a question of their own or a gap in a profile.
  */
 export const LATER_COMPANIONS: Readonly<
   Partial<Record<ProfileFieldKey, readonly ProfileFieldKey[]>>
 > = {
   smoking: ["nicotine"],
   education: ["university", "universityAbroad", "guild"],
+  hobbies: ["hobbyOther"],
   field: ["hideFromField", "occupationTitle"],
 };
 
 /**
- * The fields as the screens after onboarding ask them, one per screen with
+ * The fields as the profile's later screens ask them, one per screen with
  * "Ask me later" (#148, TD-16), in onboarding's order (#912; the maintainer,
- * 29/12/2026): those about oneself that a card needs, then those nobody has
- * to answer. What one looks for has its own screens.
+ * 29/12/2026): those about oneself that onboarding waits for, then those
+ * nobody has to answer. What one looks for has its own screens.
  */
 export const LATER_FIELD_ORDER: readonly ProfileFieldKey[] = [
   ...PROFILE_PARTS.about,
@@ -676,6 +727,7 @@ export const ProfileFields = z
     drinking: PROFILE_FIELDS.drinking.schema.optional(),
     drugsAttitude: PROFILE_FIELDS.drugsAttitude.schema.optional(),
     hobbies: PROFILE_FIELDS.hobbies.schema.optional(),
+    hobbyOther: PROFILE_FIELDS.hobbyOther.schema.optional(),
     height: PROFILE_FIELDS.height.schema.optional(),
     exercise: PROFILE_FIELDS.exercise.schema.optional(),
     pets: PROFILE_FIELDS.pets.schema.optional(),
@@ -694,11 +746,11 @@ export const ProfileFields = z
   .meta({ id: "ProfileFields" });
 export type ProfileFields = z.infer<typeof ProfileFields>;
 
-/** What of a profile's fields goes on a card: the card fields only (ADR-019 §2). */
+/** What of a profile's fields goes on a card: the card fields only (ADR-019 §2), and of those what tells something. */
 export function cardFields(fields: ProfileFields): ProfileFields {
   const out: Record<string, unknown> = {};
   for (const key of CARD_FIELD_KEYS) {
-    if (fields[key] !== undefined) out[key] = fields[key];
+    if (tells(fields[key])) out[key] = fields[key];
   }
   return out as ProfileFields;
 }

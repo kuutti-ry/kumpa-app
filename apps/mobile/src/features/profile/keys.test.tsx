@@ -8,16 +8,22 @@ import {
   GUILD_SCHOOLS,
   type HomeSummary,
   otherGuildOf,
+  PROFILE_FIELD_KEYS,
+  SCHOOLS,
+  schoolName,
 } from "@kuutti/schema";
 import { renderHook } from "@testing-library/react-native";
 import { LocaleProvider, useT } from "@/lib/locale";
 import {
+  type Asked,
+  captionOf,
   completenessText,
   fieldLabelKey,
+  filterLabelKey,
   filterOptionKey,
   genderKey,
-  guildWords,
   optionKey,
+  optionWords,
   partWords,
   placeName,
   promptKey,
@@ -53,6 +59,7 @@ describe("the profile's message keys", () => {
       ["hasKids", "yes_with_me", "profile.filterOption.hasKids.yes_with_me"],
       ["hasKids", "no", "profile.filterOption.hasKids.no"],
       ["wantsKids", "not_sure", "profile.filterOption.wantsKids.not_sure"],
+      ["nicotine", "not_vaping", "profile.filterOption.nicotine.not_vaping"],
     ] as const)(
       "has words of its own for %s %s, which the person's own are not",
       (field, option, key) => {
@@ -62,6 +69,7 @@ describe("the profile's message keys", () => {
 
     it.each([
       ["smoking", "regularly"],
+      ["politics", "none_of_them"],
       ["monogamy", "monogamous"],
       ["languages", "fi"],
       ["height", "taller"],
@@ -94,6 +102,31 @@ describe("the profile's message keys", () => {
       expect(t(optionKey("smoking", "never"))).toBe("En koskaan");
       expect(t(filterOptionKey("wantsKids", "want"))).toBe("Haluaa lapsia");
       expect(t(optionKey("wantsKids", "want"))).toBe("Haluan lapsia");
+    });
+  });
+
+  describe("the name of a deal-breaker (#958)", () => {
+    it.each([
+      ["nicotine", "Vaping"],
+      ["politics", "Parties"],
+    ] as const)("is its own for %s, which the question's is not", (field, words) => {
+      const t = typedT(createI18n({ locale: "en" }));
+      expect(t(filterLabelKey(field))).toBe(words);
+      expect(t(fieldLabelKey(field))).not.toBe(words);
+    });
+
+    it("is the question's for the rest", () => {
+      const own = ["nicotine", "politics"];
+      for (const field of DealBreakerField.options.filter((each) => !own.includes(each))) {
+        expect(filterLabelKey(field)).toBe(fieldLabelKey(field));
+      }
+    });
+
+    it.each(["en", "fi", "sv"] as const)("is another for every deal-breaker in %s", (locale) => {
+      const t = typedT(createI18n({ locale }));
+      const words = DealBreakerField.options.map((field) => t(filterLabelKey(field)));
+      expect(new Set(words).size).toBe(words.length);
+      expect(words.filter((each) => each.startsWith("profile."))).toEqual([]);
     });
   });
 
@@ -131,14 +164,48 @@ describe("the profile's message keys", () => {
   });
 });
 
-describe("guildWords (#677)", () => {
+describe("captionOf (#958)", () => {
+  const ASKED: readonly Asked[] = [
+    // The typed hobby is under the hobbies, whose caption speaks of it.
+    ...PROFILE_FIELD_KEYS.filter((field) => field !== "hobbyOther"),
+    "name",
+    "gender",
+    "home",
+    "seeks",
+    "ages",
+    "prompts",
+    "voice",
+    "bio",
+  ];
+
   it.each(["en", "fi", "sv"] as const)(
-    "names a listed guild by its own name in %s: a name is not translated",
+    "has a line of its own for every question in %s",
     (locale) => {
       const t = typedT(createI18n({ locale }));
-      expect(guildWords(t, "aalto_fyysikkokilta")).toBe("Fyysikkokilta (FK)");
-      expect(guildWords(t, "hanken_shs")).toBe("Svenska Handelshögskolans Studentkår");
-      expect(guildWords(t, "helsinki_tko_aly")).toBe("TKO-äly ry");
+      const lines = ASKED.map((asked) => captionOf(t, asked));
+      expect(lines.filter((line) => line.startsWith("profile."))).toEqual([]);
+      expect(new Set(lines).size).toBe(lines.length);
+    },
+  );
+
+  it("takes its numbers from the contract", () => {
+    const t = typedT(createI18n({ locale: "en" }));
+    expect(captionOf(t, "prompts")).toBe(
+      "Pick 3 to 6 questions and answer each in a sentence or two.",
+    );
+    expect(captionOf(t, "voice")).toBe("Pick a question and answer it out loud, up to 30 seconds.");
+    expect(captionOf(t, "bio")).toBe("Write anything the questions missed, up to 500 characters.");
+  });
+});
+
+describe("optionWords", () => {
+  it.each(["en", "fi", "sv"] as const)(
+    "names a listed guild by its own name in %s: a name is not translated (#677)",
+    (locale) => {
+      const t = typedT(createI18n({ locale }));
+      expect(optionWords(t, "guild", "aalto_fyysikkokilta")).toBe("Fyysikkokilta (FK)");
+      expect(optionWords(t, "guild", "hanken_shs")).toBe("Svenska Handelshögskolans Studentkår");
+      expect(optionWords(t, "guild", "helsinki_tko_aly")).toBe("TKO-äly ry");
     },
   );
 
@@ -149,8 +216,29 @@ describe("guildWords (#677)", () => {
   ] as const)("says another guild in %s, the same of every school", (locale, words) => {
     const t = typedT(createI18n({ locale }));
     for (const university of GUILD_SCHOOLS) {
-      expect(guildWords(t, otherGuildOf(university))).toBe(words);
+      expect(optionWords(t, "guild", otherGuildOf(university))).toBe(words);
     }
+  });
+
+  it("names every school: a vocational one by its own name in each language, the rest in the reader's (#958)", () => {
+    const locales = (["en", "fi", "sv"] as const).map((locale) => typedT(createI18n({ locale })));
+    for (const school of SCHOOLS) {
+      const words = locales.map((t) => optionWords(t, "university", school));
+      expect(words.filter((each) => each.startsWith("profile."))).toEqual([]);
+      const name = schoolName(school);
+      if (name !== null) expect(words).toEqual([name, name, name]);
+    }
+    expect(SCHOOLS.filter((school) => schoolName(school) !== null).length).toBeGreaterThan(0);
+    expect(locales.map((t) => optionWords(t, "university", "aalto"))).toEqual([
+      "Aalto University",
+      "Aalto-yliopisto",
+      "Aalto-universitetet",
+    ]);
+  });
+
+  it("says any other answer in the reader's language", () => {
+    const t = typedT(createI18n({ locale: "sv" }));
+    expect(optionWords(t, "languages", "fi")).toBe("Finska");
   });
 });
 

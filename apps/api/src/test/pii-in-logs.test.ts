@@ -173,6 +173,30 @@ describe("PII in logs", () => {
     expect(leakedFixtures(lines())).toEqual([]);
   });
 
+  // A hobby in the person's own words (#958): saved, refused for a way to
+  // reach them, and refused for its length.
+  test("no typed hobby reaches a log line, saved or refused", async ({ ctx }) => {
+    const { logger, lines } = await captureLogger();
+    const app = createApp({ config: testConfig(), logger, db: ctx.client });
+    const a = await signedInAccount(ctx.client);
+    const save = (hobbyOther: string) =>
+      app.request("/profile", {
+        method: "PUT",
+        headers: { ...a.headers, "content-type": "application/json" },
+        body: JSON.stringify({
+          displayName: "Aino",
+          bio: null,
+          fields: { hobbies: ["other"], hobbyOther },
+          prompts: [],
+        }),
+      });
+    expect((await save(FIXTURES.message)).status).toBe(200);
+    expect((await save(FIXTURES.email)).status).toBe(400);
+    expect((await save(`${FIXTURES.message} ${"x".repeat(40)}`)).status).toBe(400);
+    expect(lines().length).toBeGreaterThan(0);
+    expect(leakedFixtures(lines())).toEqual([]);
+  });
+
   // A report from a conversation (#351, ADR-030 §12): a thread whose words are
   // the fixture, copied into the report with a note that quotes it, then the
   // same report again, one the contract refuses, one past the window and one

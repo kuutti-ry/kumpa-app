@@ -8,8 +8,8 @@
 # accepted here. Which of the two comes depends on what ran on the phone
 # before, so the step is asked as `notVisible`, in half a second, and tapped
 # behind a flag the condition clears (README). Then "Identity verified", which
-# everybody who has not answered the ages reads once a walk, with no line
-# about saved answers, since the phone brought none; then the code's screen.
+# everybody who has never been through onboarding reads once a walk, with no
+# line about saved answers, since the phone brought none; then the code's screen.
 # Runs after sign-in.yaml.
 appId: fi.kumpa
 ---

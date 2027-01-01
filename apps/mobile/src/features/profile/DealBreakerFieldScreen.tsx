@@ -5,6 +5,7 @@ import {
   type DistanceEdges,
   dealBreakerOptions,
   filterReachKm,
+  NOT_TOLD,
   PROFILE_FIELDS,
   startsWithUnknown,
 } from "@kuutti/schema";
@@ -27,7 +28,8 @@ import { ConfirmLeaveDialog } from "./ConfirmLeave";
 import { type DealBreakerFilter, fetchDealBreakers, saveDealBreaker } from "./client";
 import { dealBreakerPath, isOpenToFilter, ownAnswerPath } from "./DealBreakerRows";
 import { profileErrorText } from "./errorText";
-import { fieldLabelKey, filterOptionKey } from "./keys";
+import { OptionGlyph, optionGlyph } from "./glyphs";
+import { filterLabelKey, filterOptionKey } from "./keys";
 import { OptionPills } from "./options";
 import { SEEK_PATH } from "./seek/SeekScreen";
 import { type ProfileNotice, useProfile } from "./useProfile";
@@ -55,9 +57,18 @@ const sameFilter = (a: DealBreakerFilter, b: DealBreakerFilter): boolean =>
   a.accept.every((option) => b.accept.includes(option)) &&
   (a.accept.length === 0 || a.includeUnknown === b.includeUnknown);
 
-/** Height and the distance take one answer, a relation or a band; a list takes as many as are fine. */
-const takesOne = (field: DealBreakerField): boolean =>
-  field === "distance" || PROFILE_FIELDS[field].kind === "number";
+/** Height, vaping and the distance take one answer, a relation or a band; a list takes as many as are fine. */
+function takesOne(field: DealBreakerField): boolean {
+  if (field === "distance") return true;
+  const spec = PROFILE_FIELDS[field];
+  return spec.kind === "number" || (spec.kind === "multi" && spec.relations !== null);
+}
+
+/** Whether a question can be answered without saying, which its switch then speaks of too (#958). */
+const canDecline = (field: DealBreakerField): boolean =>
+  field !== "distance" &&
+  "options" in PROFILE_FIELDS[field] &&
+  (PROFILE_FIELDS[field].options as readonly string[]).includes(NOT_TOLD);
 
 /** A distance filter takes every band up to the one chosen (ADR-061 §7). */
 const acceptOf = (field: DealBreakerField, answer: string): string[] =>
@@ -192,6 +203,11 @@ export function DealBreakerFieldScreen({ field: key }: { field: string }) {
   // Not known with the reads failed: the draft held then is shown to be changed or let go.
   const answered = profile.status !== "ready" || isOpenToFilter(field, profile.saved.fields);
   const textOf = (option: string) => t(filterOptionKey(field, option));
+  const unknown = t(
+    canDecline(field)
+      ? "profile.dealBreakers.includeUntold"
+      : "profile.dealBreakers.includeUnknown",
+  );
   const options = dealBreakerOptions(field);
   const change = (next: Partial<DealBreakerFilter>) =>
     setDraft({ accept, includeUnknown, ...next });
@@ -215,7 +231,7 @@ export function DealBreakerFieldScreen({ field: key }: { field: string }) {
     if (next.length === 0) sayAloud(t("profile.dealBreakers.everyoneAgain"));
     change({ accept: next });
   };
-  // The languages and the religions are pills.
+  // The languages, the religions and the parties are pills.
   const rows = options.length <= ROWS_UP_TO;
   const drawn = (
     id: string,
@@ -232,6 +248,19 @@ export function DealBreakerFieldScreen({ field: key }: { field: string }) {
       label={label}
       reach={reach && { words: t("profile.distance.under", { km: reach.km }), share: reach.share }}
       spoken={reach && t("profile.distance.spoken", { band: label, km: reach.km })}
+      glyph={
+        field !== "distance" &&
+        optionGlyph(field, id) && (
+          <OptionGlyph
+            field={field}
+            option={id}
+            // The colour of the words beside it, as the mark takes by itself.
+            className={
+              disabled ? "text-muted-foreground" : chosen ? "text-chosen-foreground" : undefined
+            }
+          />
+        )
+      }
       row={rows}
       chosen={chosen}
       several={!takesOne(field)}
@@ -262,7 +291,7 @@ export function DealBreakerFieldScreen({ field: key }: { field: string }) {
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <ScreenHeader title={t(fieldLabelKey(field))} backLabel={t("profile.dealBreakers.back")} />
+      <ScreenHeader title={t(filterLabelKey(field))} backLabel={t("profile.dealBreakers.back")} />
       <KeyboardScrollView contentContainerClassName="gap-6 p-[20px]">
         {/* The disclose-to-filter rule, at the moment it matters: the field's own screen is one tap away. */}
         {!answered && field !== "distance" && (
@@ -313,10 +342,10 @@ export function DealBreakerFieldScreen({ field: key }: { field: string }) {
         {on && field !== "distance" && (
           <View className="flex-row items-center justify-between gap-3">
             <Text variant="small" className="flex-1">
-              {t("profile.dealBreakers.includeUnknown")}
+              {unknown}
             </Text>
             <Switch
-              accessibilityLabel={t("profile.dealBreakers.includeUnknown")}
+              accessibilityLabel={unknown}
               checked={includeUnknown}
               disabled={!answered}
               onCheckedChange={(next) => {

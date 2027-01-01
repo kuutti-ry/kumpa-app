@@ -1,17 +1,17 @@
 # What you seek (#542): a list of its own, opened from the profile, with whom,
 # the ages, what one is here for and a row per deal-breaker (#551). Each opens a
-# screen with no Save button. A change is
-# kept by going back and read again on the way in, as often as one wishes. The
-# only gender chosen stays chosen and says why, and what one is here for changes
-# and never clears. The list's top line is where both ways is said, and the
-# screens under it do not say it again, but for what one is here for. Beside the
-# deal-breakers' heading how many are in use, and the app's one (i), which opens
-# what they ask of a person (#581). Ritva seeks men aged 60 to 72 for something
-# long-term, and she is this flow's alone; it ends as it began. The ages are one
-# track with two knobs, and a minus and a plus on a phone that shows the photo
-# descriptions (#861): the flow turns that switch on for them and off again. A
-# run that stops half-way leaves a change: `pnpm demo:reset` puts her back, and
-# the switch, if it stopped there, is Settings' Photo descriptions.
+# screen with no Save button. A change is kept by going back and read again on
+# the way in, as often as one wishes. The only gender chosen stays chosen and
+# says why, and what one is here for changes and never clears. The list's top
+# line is where both ways is said, and the screens under it, each with the line
+# that says how to answer (#958), do not say it again, but for what one is here
+# for. Beside the deal-breakers' heading how many are in use, and the app's one
+# (i), which opens what they ask of a person (#581). Ritva seeks men aged 60 to
+# 72 for something long-term, and she is this flow's alone; it ends as it began.
+# The ages are one track with two knobs, and a minus and a plus on a phone that
+# shows the photo descriptions (#861): the flow turns that switch on for them and
+# off again. A run that stops half-way leaves a change: `pnpm demo:reset` puts
+# her back, and the switch, if it stopped there, is Settings' Photo descriptions.
 appId: fi.kumpa
 name: What you seek lists whom, the ages, why and the deal-breakers, and each change is kept by going back
 ---
@@ -61,13 +61,14 @@ name: What you seek lists whom, the ages, why and the deal-breakers, and each ch
     centerElement: true
     timeout: 60000
 
-# Whom: from the stored answer, with no line over it. The only one chosen stays chosen, and says why.
+# Whom: from the stored answer, under the line that says how to choose (#958).
+# The only one chosen stays chosen, and says why.
 - tapOn: "(Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?)(, .*)?"
 - extendedWaitUntil:
     visible: "✓ Men|✓ Miehiä|✓ Män"
     timeout: 15000
 - waitForAnimationToEnd
-- assertNotVisible: "You’ll only see people of the genders you choose\\..*|Näet vain niitä, joiden sukupuolen olet valinnut\\..*|Du ser bara personer av de kön du valt\\..*"
+- assertVisible: "Choose who you want to meet\\. You can pick more than one\\.|Valitse, keitä haluat tavata\\. Voit valita useamman\\.|Välj vem du vill träffa\\. Du kan välja flera\\."
 - tapOn: "✓ Men|✓ Miehiä|✓ Män"
 - assertVisible: "Keep at least one\\.|Valitse vähintään yksi vaihtoehto\\.|Behåll minst en\\."
 - assertVisible: "✓ Men|✓ Miehiä|✓ Män"
@@ -110,10 +111,26 @@ name: What you seek lists whom, the ages, why and the deal-breakers, and each ch
     timeout: 15000
 - waitForAnimationToEnd
 
+# What she is here for: its own screen, whose line says what the answer does
+# (#958), and where a second press clears nothing.
+- tapOn: "(What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?)(, .*)?"
+- extendedWaitUntil:
+    visible: "Pick one\\. You will meet people looking for the same\\.|Valitse yksi\\. Tapaat ihmisiä, jotka etsivät samaa\\.|Välj ett alternativ\\. Du får träffa personer som söker samma sak\\."
+    timeout: 15000
+- waitForAnimationToEnd
+- assertVisible: "✓ Something long-term|✓ Jotain pitkäaikaista|✓ Något långvarigt"
+- tapOn: "✓ Something long-term|✓ Jotain pitkäaikaista|✓ Något långvarigt"
+- assertVisible: "✓ Something long-term|✓ Jotain pitkäaikaista|✓ Något långvarigt"
+- tapOn: "Back to what you seek|Takaisin siihen, mitä etsit|Tillbaka till vad du söker"
+- extendedWaitUntil:
+    visible: "Your choices affect who you see and who sees you\\..*|Nämä toimivat molempiin suuntiin: ne ratkaisevat, keitä näet ja ketkä näkevät sinut\\..*|Dina svar avgör vilka du ser och vilka som ser dig\\..*"
+    timeout: 15000
+- waitForAnimationToEnd
+
 # With the photo descriptions shown under the photos, a setting of this phone
 # (#296), the ages are a minus and a plus each instead (#861): a year at a
-# time, kept by going back, with no line over them, the buttons stopping at
-# the bounds themselves. The switch is left as it was found, off.
+# time, kept by going back, the buttons stopping at the bounds themselves. The
+# switch is left as it was found, off.
 - openLink: fi.kumpa://settings
 - extendedWaitUntil:
     visible: "Settings|Asetukset|Inställningar"

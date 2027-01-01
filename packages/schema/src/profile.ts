@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { GUILD_OPTIONS, UNIVERSITIES, UNIVERSITY_ABROAD, universityOfGuild } from "./guilds.ts";
+import { GUILD_OPTIONS, UNIVERSITY_ABROAD, universityOfGuild } from "./guilds.ts";
 import { PhotoCaption, PhotoDescription, PhotoId } from "./media.ts";
 import { Gender, HomeSummary, PlaceName } from "./onboarding.ts";
 import {
@@ -9,6 +9,7 @@ import {
   ProfileFields,
 } from "./profile-fields.ts";
 import { PromptKey } from "./prompts.ts";
+import { SCHOOLS } from "./schools.ts";
 import { CardVoice } from "./voice.ts";
 
 /**
@@ -78,6 +79,10 @@ const guildsOfNamedSchools = (fields: ProfileFields) =>
 const nameOfSchoolAbroad = (fields: ProfileFields) =>
   fields.universityAbroad === undefined || fields.university?.includes(UNIVERSITY_ABROAD) === true;
 
+/** The hobby the person typed goes with "Something else" the same way (#958). */
+const wordsOfAnotherHobby = (fields: ProfileFields) =>
+  fields.hobbyOther === undefined || fields.hobbies?.includes("other") === true;
+
 /** What the person sends: the whole profile every time, so the row is the document. */
 export const ProfileUpdate = z
   .object({
@@ -92,6 +97,12 @@ export const ProfileUpdate = z
     prompts: z.array(PromptAnswer).max(PROMPTS_MAX),
     /** The fields kept off the card (#515). Left out, what is stored stays: an app from before them must not put a hidden answer back on a card. */
     hiddenFields: z.array(HiddenField).max(HiddenField.options.length).optional(),
+    /**
+     * The app shows the level of education with a "Show on my card" box of its
+     * own (#958). One from before says under it that it is never on a card, and
+     * names the fields to hide without it: a save with no such word keeps it off.
+     */
+    educationBox: z.literal(true).optional(),
     // The special-category consent is not part of the document: it is given
     // once at the seeks step and withdrawn in Settings (the consent routes),
     // and the API reads it from the consent rows (ADR-019 §4, #204).
@@ -108,6 +119,10 @@ export const ProfileUpdate = z
   .refine((p) => nameOfSchoolAbroad(p.fields), {
     message: "a name for a school abroad that was not named",
     path: ["fields", "universityAbroad"],
+  })
+  .refine((p) => wordsOfAnotherHobby(p.fields), {
+    message: "a hobby in words without something else among the hobbies",
+    path: ["fields", "hobbyOther"],
   })
   .meta({ id: "ProfileUpdate" });
 export type ProfileUpdate = z.infer<typeof ProfileUpdate>;
@@ -197,12 +212,12 @@ export const ProfileCard = z
     voice: CardVoice.nullable().default(null),
     /**
      * What both the viewer and the subject answered (#150), from what the card shows, so never a hidden answer (#515): marked in words on the card, never a count. Empty on the owner's preview.
-     * A school and a guild both named are marked too (#677), never "another guild", which says nothing of which.
+     * A school and a guild both named are marked too (#677), never an answer that names none: "another guild", a school abroad, another vocational school, a hobby outside the list (#958).
      */
     shared: z.object({
       hobbies: z.array(z.string().max(40)).max(PROFILE_FIELDS.hobbies.options.length),
       languages: z.array(z.string().max(40)).max(PROFILE_FIELDS.languages.options.length),
-      university: z.array(z.string().max(40)).max(UNIVERSITIES.length),
+      university: z.array(z.string().max(40)).max(SCHOOLS.length),
       guild: z.array(z.string().max(80)).max(GUILD_OPTIONS.length),
     }),
   })

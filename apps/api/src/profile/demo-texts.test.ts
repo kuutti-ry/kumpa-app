@@ -24,6 +24,7 @@ describe("the words of the synthetic population", () => {
         displayName,
         bio,
         fields.occupationTitle,
+        fields.hobbyOther,
         ...prompts.map((p) => p.answer),
       ]) {
         if (text != null) expect(contactDetailsIn(text), `${person.label}: ${text}`).toBeNull();

@@ -4,11 +4,12 @@ import {
   type Completeness,
   cardFields,
   guildName,
+  isUnnamedSchool,
   PART_OF,
   type ProfileCard,
   type ProfileDocument,
   type ProfileFields,
-  UNIVERSITY_ABROAD,
+  type School,
 } from "@kuutti/schema";
 import { homeSummary, shownPlace } from "@kuutti/schema/places";
 import { AppError } from "../lib/errors.ts";
@@ -58,7 +59,9 @@ export type CardDeps = {
  * What both the viewer and the subject answered (#150): the hobbies and
  * languages the card marks as shared (#644), and a school and a guild both
  * named (#677), "another guild" never, since two of those need not be one
- * guild, and a school abroad never, for the same reason (#863). Computed at build time from the viewer's document and what the
+ * guild. Nor, for the same reason, a school abroad (#863), another vocational
+ * school or a hobby outside the list, whose words are each person's own
+ * (#958). Computed at build time from the viewer's document and what the
  * subject's card shows, so a hidden answer is never told this way (#515);
  * never stored, never a count or a score (the matching document's invariant
  * 6); nothing for the owner's own preview.
@@ -74,9 +77,9 @@ export function sharedAnswers(
   };
   if (!viewer) return { hobbies: [], languages: [], university: [], guild: [] };
   return {
-    hobbies: both("hobbies"),
+    hobbies: both("hobbies").filter((hobby) => hobby !== "other"),
     languages: both("languages"),
-    university: both("university").filter((school) => school !== UNIVERSITY_ABROAD),
+    university: both("university").filter((school) => !isUnnamedSchool(school as School)),
     guild: (subject.guild ?? []).filter(
       (guild) => guildName(guild) !== null && viewer.guild?.includes(guild),
     ),
@@ -87,9 +90,12 @@ export function sharedAnswers(
  * The card's fields: the info and hard ones (ADR-019 §2), less what the person
  * hides: the answers they keep off it (#515), each with the part of it that
  * has no box of its own (the name of a school abroad goes with the school,
- * #960), and the field of study under "hide me from my field" (#150). The one
- * reader of the hidden set: nothing in matching asks it, so a hidden answer
- * counts as a shown one does.
+ * #960, a typed hobby with the hobbies, #958), and the field of study under
+ * "hide me from my field" (#150). Less, too, what would say nothing (#958):
+ * "Prefer not to say" (`cardFields`), "Something else" among the hobbies until
+ * the person has typed what, and among the words for a gender, which the
+ * gender itself stands for. The one reader of the hidden set: nothing in
+ * matching asks it, so a hidden answer counts as a shown one does.
  */
 export function fieldsOnCard({
   fields,
@@ -101,7 +107,16 @@ export function fieldsOnCard({
     if (hiddenFields.some((key) => key === whole)) delete out[part];
   }
   if (fields.hideFromField === true) delete out.field;
+  if (out.hobbyOther === undefined) dropOther(out, "hobbies");
+  dropOther(out, "identityLabel");
   return out as ProfileFields;
+}
+
+/** The list without "Something else", and no list at all when it held nothing more. */
+function dropOther(fields: Record<string, unknown>, key: "hobbies" | "identityLabel"): void {
+  const named = ((fields[key] as string[] | undefined) ?? []).filter((o) => o !== "other");
+  if (named.length > 0) fields[key] = named;
+  else delete fields[key];
 }
 
 /** Whole years from the bank-verified year and month, by the Finnish calendar (rule 3: never a day). */

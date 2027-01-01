@@ -109,11 +109,12 @@ const declare = (app: App, headers: Headers, gender: string) =>
     headers: jsonHeaders(headers),
     body: JSON.stringify({ gender }),
   });
-/** A profile with an identity label, and a hide on it (#515). */
+/** A profile with words for a gender, and a hide on them (#515). */
 const LABELLED = {
   ...PROFILE,
-  fields: { ...PROFILE.fields, identityLabel: "genderfluid" },
+  fields: { ...PROFILE.fields, identityLabel: ["genderfluid", "questioning"] },
   hiddenFields: ["identityLabel"],
+  educationBox: true,
 };
 async function uploadPhotos(app: App, headers: Headers, n: number) {
   for (let i = 0; i < n; i += 1) {
@@ -266,7 +267,8 @@ describe("onboarding and consents", () => {
     expect(before).toMatchObject({
       state: "registered",
       complete: false,
-      missing: [...ONBOARDING_STEPS],
+      // The ages are there from the sign-in (#958).
+      missing: ONBOARDING_STEPS.filter((step) => step !== "age_window"),
       // signedInAccount registers the account as born 1990-06; the default age window is built around this.
       age: ageInYears(1990, 6, new Date()),
     });
@@ -276,7 +278,7 @@ describe("onboarding and consents", () => {
       body: JSON.stringify({ gender: "non_binary" }),
     });
     expect((await status(app, a.headers)).missing).toEqual(
-      ONBOARDING_STEPS.filter((step) => step !== "gender"),
+      ONBOARDING_STEPS.filter((step) => step !== "gender" && step !== "age_window"),
     );
     await answerUpToTheHome(app, a.headers);
     const waiting = await status(app, a.headers);
@@ -427,7 +429,8 @@ describe("onboarding and consents", () => {
     expect(profile?.bio).toBe(PROFILE.bio);
     expect((await status(app, a.headers)).gender).toBe("woman");
     // The caller's alone (rule 6).
-    expect((await profileOf(app, b.headers)).profile?.fields.identityLabel).toBe("genderfluid");
+    const label = LABELLED.fields.identityLabel;
+    expect((await profileOf(app, b.headers)).profile?.fields.identityLabel).toEqual(label);
     // What was left stays out of the log: a line of its own would say it.
     expect(JSON.stringify(logs())).not.toContain("genderfluid");
     expect(logs().filter((l) => l.msg === "gender declared")).toHaveLength(3);
@@ -450,7 +453,9 @@ describe("onboarding and consents", () => {
     await declare(app, other.headers, "woman");
     await putProfile(app, other.headers, LABELLED);
     expect((await declare(app, other.headers, "man")).status).toBe(204);
-    expect((await profileOf(app, other.headers)).profile?.fields.identityLabel).toBe("genderfluid");
+    expect((await profileOf(app, other.headers)).profile?.fields.identityLabel).toEqual(
+      LABELLED.fields.identityLabel,
+    );
 
     // The first change starts the limit, and a refusal changes nothing.
     const refused = await signedInAccount(ctx.client, "refused");
@@ -458,8 +463,8 @@ describe("onboarding and consents", () => {
     await declare(app, refused.headers, "non_binary");
     await putProfile(app, refused.headers, LABELLED);
     expect((await declare(app, refused.headers, "man")).status).toBe(429);
-    expect((await profileOf(app, refused.headers)).profile?.fields.identityLabel).toBe(
-      "genderfluid",
+    expect((await profileOf(app, refused.headers)).profile?.fields.identityLabel).toEqual(
+      LABELLED.fields.identityLabel,
     );
     expect((await status(app, refused.headers)).gender).toBe("non_binary");
   });

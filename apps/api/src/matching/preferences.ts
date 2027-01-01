@@ -1,5 +1,7 @@
 import { type Queryable, transaction } from "@kuutti/db";
 import {
+  AGE_MAX,
+  AGE_MIN,
   AgeWindow,
   Gender,
   type PreferencesResponse,
@@ -123,9 +125,28 @@ export async function savePreferences(
 }
 
 /**
+ * The ages an account begins with: every one, 18 to 99, until the person
+ * narrows them (#958; the maintainer, 31/12/2026). Written with the account
+ * itself, in the caller's transaction, so nobody is ever without ages, on
+ * whatever screen they stop.
+ */
+export async function startWithEveryAge(
+  tx: Queryable,
+  accountIds: readonly string[],
+  at: Date,
+): Promise<void> {
+  const every: AgeWindow = { min: AGE_MIN, max: AGE_MAX };
+  await tx.query(
+    `INSERT INTO preferences (account_id, field, value, mode, include_unknown, created_at, updated_at)
+     SELECT id, $2, $3::jsonb, 'hard', false, $4, $4 FROM unnest($1::uuid[]) AS id`,
+    [accountIds, AGE_WINDOW, JSON.stringify(every), at],
+  );
+}
+
+/**
  * Withdrawing the special-category consent takes the seek answer with it
  * (ADR-019 §4, #146), and a deal-breaker on a special-category field, whose
- * accepted answers say as much of the person (#960): those rows go, the age
+ * accepted answers say as much of the person (#960, #958): those rows go, the age
  * window and the other deal-breakers stay, and onboarding asks again.
  */
 export async function deleteSensitivePreferences(

@@ -130,8 +130,10 @@ const ANSWERED = {
   hasKids: "no",
   wantsKids: "want",
   smoking: "never",
+  nicotine: ["none"],
   languages: ["fi"],
   height: 170,
+  politics: ["none_of_them"],
   religion: "agnostic",
 };
 const DEAL_BREAKER_ROWS = [
@@ -139,8 +141,10 @@ const DEAL_BREAKER_ROWS = [
   KIDS,
   "Kids in the future",
   SMOKING,
+  "Vaping",
   "Languages",
   "Height",
+  "Parties",
   "Religion",
   "Distance",
 ];
@@ -458,8 +462,10 @@ describe("SeekScreen", () => {
       "/profile/deal-breakers/hasKids",
       "/profile/deal-breakers/wantsKids",
       "/profile/deal-breakers/smoking",
+      "/profile/deal-breakers/nicotine",
       "/profile/deal-breakers/languages",
       "/profile/deal-breakers/height",
+      "/profile/deal-breakers/politics",
       "/profile/deal-breakers/religion",
       "/profile/deal-breakers/distance",
     ]);

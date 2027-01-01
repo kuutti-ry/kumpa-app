@@ -35,8 +35,11 @@ describe("sectionProgress", () => {
       monogamy: { answered: 0, total: 1 },
       religion: { answered: 0, total: 1 },
       politics: { answered: 0, total: 1 },
-      lifestyle: { answered: 0, total: 6 },
       kids: { answered: 0, total: 2 },
+      smoking: { answered: 0, total: 2 },
+      drinking: { answered: 0, total: 2 },
+      exercise: { answered: 0, total: 1 },
+      pets: { answered: 0, total: 1 },
       work: { answered: 0, total: 2 },
       hobbies: { answered: 0, total: 1 },
       zodiac: { answered: 0, total: 1 },
@@ -86,9 +89,28 @@ describe("sectionProgress", () => {
   });
 
   it("counts other nicotine, smoking's companion on the later screens, like any choice (#239)", () => {
-    expect(of("lifestyle", profile({ fields: { smoking: "vaping", nicotine: ["none"] } }))).toEqual(
-      { answered: 2, total: 6 },
-    );
+    expect(of("smoking", profile({ fields: { smoking: "never" } }))).toEqual({
+      answered: 1,
+      total: 2,
+    });
+    expect(of("smoking", profile({ fields: { smoking: "never", nicotine: ["vaping"] } }))).toEqual({
+      answered: 2,
+      total: 2,
+    });
+  });
+
+  it("counts a question somebody would not answer: it has been asked (#958)", () => {
+    const refused = profile({
+      fields: { smoking: "prefer_not_to_say", hasKids: "prefer_not_to_say" },
+    });
+    expect(of("smoking", refused)).toEqual({ answered: 1, total: 2 });
+    expect(of("kids", refused)).toEqual({ answered: 1, total: 2 });
+  });
+
+  it("leaves the typed hobby out, which the hobbies' own answer holds (#958)", () => {
+    expect(
+      of("hobbies", profile({ fields: { hobbies: ["other"], hobbyOther: "Curling" } })),
+    ).toEqual({ answered: 1, total: 1 });
   });
 
   it("counts 'none of them' and a stance as answers like any other", () => {
@@ -105,6 +127,7 @@ describe("countsAsAnswer", () => {
     ["height", true],
     ["hideFromField", false],
     ["occupationTitle", false],
+    ["hobbyOther", false],
     ["university", false],
     ["guild", false],
   ] as const)("says whether %s is a gap when unanswered: %s", (field, counts) => {

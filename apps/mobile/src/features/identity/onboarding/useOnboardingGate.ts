@@ -1,5 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
+import { afterAt, endAfter } from "../after/mark";
 import { useSession } from "../session";
 import { fetchOnboarding } from "./client";
 import { forgetLetIn, wasLetIn } from "./let-in";
@@ -23,7 +24,9 @@ export type OnboardingGate =
  * complete, the screen shows none of what needs a finished account. A
  * status that cannot be read keeps the gate closed rather than open. Somebody
  * whose answer did not save came through without it (#922): home opens for them
- * as long as the terms and the privacy notice are theirs. The
+ * as long as the terms and the privacy notice are theirs. A new account whose
+ * screens after the bank are not through goes back to them, complete or not
+ * (#958); the phone forgets where it stood in them once it signs out. The
  * status is read again whenever the screen regains the focus: a consent
  * withdrawn in Settings reopens a step, and the way back to home is the
  * moment to ask it (09/10/2026, found on the simulator). What was known
@@ -42,6 +45,10 @@ export function useOnboardingGate(): OnboardingGate & {
   const [attempt, setAttempt] = useState(0);
   const [landed, setLanded] = useState(0);
   useEffect(() => onBrought(() => setLanded((n) => n + 1)), []);
+  // Home is where a sign-out ends, an erased account's too.
+  useEffect(() => {
+    if (session.status === "signed-out") void endAfter();
+  }, [session.status]);
   const read = useCallback(() => {
     if (!signedIn) {
       setGate({ status: "signed-out" });
@@ -55,11 +62,12 @@ export function useOnboardingGate(): OnboardingGate & {
     );
     const standing = async (): Promise<"complete" | "let-in" | "incomplete"> => {
       const { state, complete, missing } = await fetchOnboarding();
+      const agreed = !missing.includes("terms") && !missing.includes("privacy");
+      if (agreed && (await afterAt()) !== null) return "incomplete";
       if (state !== "registered" && complete) {
         void forgetLetIn();
         return "complete";
       }
-      const agreed = !missing.includes("terms") && !missing.includes("privacy");
       return agreed && (await wasLetIn()) ? "let-in" : "incomplete";
     };
     standing()

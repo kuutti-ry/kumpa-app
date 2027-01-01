@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { z } from "zod";
-import { GUILD_OPTIONS, UNIVERSITIES } from "./guilds.ts";
+import { GUILD_OPTIONS } from "./guilds.ts";
 import {
   BIO_MAX,
   CardPreviewResponse,
@@ -18,6 +18,7 @@ import {
 } from "./profile.ts";
 import { HiddenField, PROFILE_FIELDS, type ProfileFields } from "./profile-fields.ts";
 import { PROMPT_KEYS } from "./prompts.ts";
+import { SCHOOLS } from "./schools.ts";
 
 // The profile as written and the card as seen (#47, ADR-009): trimmed text at
 // its bounds, a bio or a placeholder, each prompt once, and a card that says
@@ -221,6 +222,33 @@ describe("the name of a school abroad in an update (#960)", () => {
   });
 });
 
+describe("a hobby in the person's own words in an update (#958)", () => {
+  const withFields = (fields: Record<string, unknown>) => ({ ...profile, fields });
+
+  it.each([
+    ["with Something else", { hobbies: ["other"], hobbyOther: "Beekeeping" }],
+    ["beside hobbies of the list", { hobbies: ["sauna", "other"], hobbyOther: "Beekeeping" }],
+    ["left out, since it is nobody's duty", { hobbies: ["other"] }],
+  ])("is taken %s", (_, fields) => {
+    expect(ProfileUpdate.parse(withFields(fields)).fields).toEqual(fields);
+  });
+
+  it.each([
+    ["without a hobby", { hobbyOther: "Beekeeping" }],
+    ["with hobbies of the list alone", { hobbies: ["sauna"], hobbyOther: "Beekeeping" }],
+  ])("is refused %s, said at the words and without repeating them", (_, fields) => {
+    const refused = issues(ProfileUpdate, withFields(fields));
+    expect(refused).toEqual([
+      {
+        code: "custom",
+        path: "fields.hobbyOther",
+        message: "a hobby in words without something else among the hobbies",
+      },
+    ]);
+    expect(JSON.stringify(refused)).not.toContain("Beekeeping");
+  });
+});
+
 describe("the profile as its owner reads it back", () => {
   const document = {
     displayName: "Aino",
@@ -398,7 +426,7 @@ describe("the card another person sees", () => {
     ],
     [
       "more shared schools than there are schools",
-      { shared: { ...card.shared, university: Array(UNIVERSITIES.length + 1).fill("aalto") } },
+      { shared: { ...card.shared, university: Array(SCHOOLS.length + 1).fill("aalto") } },
       "too_big",
     ],
     [
@@ -431,7 +459,7 @@ describe("the card another person sees", () => {
   });
 
   it("marks every school and every guild as shared (#677)", () => {
-    const all = { ...card.shared, university: [...UNIVERSITIES], guild: [...GUILD_OPTIONS] };
+    const all = { ...card.shared, university: [...SCHOOLS], guild: [...GUILD_OPTIONS] };
     expect(ProfileCard.parse({ ...card, shared: all }).shared).toEqual(all);
   });
 
@@ -480,7 +508,7 @@ describe("the hidden fields of a profile (#515)", () => {
   });
 
   it("refuses to hide what no card carries, and more than a card carries", () => {
-    expect(ProfileUpdate.safeParse({ ...update, hiddenFields: ["education"] }).success).toBe(false);
+    expect(ProfileUpdate.safeParse({ ...update, hiddenFields: ["drinking"] }).success).toBe(false);
     expect(
       ProfileUpdate.safeParse({ ...update, hiddenFields: [...HiddenField.options] }).success,
     ).toBe(true);

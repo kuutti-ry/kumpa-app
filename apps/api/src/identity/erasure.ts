@@ -6,7 +6,7 @@ import {
   type TFunction,
   voiceQuestion,
 } from "@kuutti/i18n";
-import type { AccountExport, ExportedPhotoCheck } from "@kuutti/schema";
+import type { AccountExport, DealBreakerField, ExportedPhotoCheck } from "@kuutti/schema";
 import { eraseConversationsOf, exportContacts, exportConversations } from "../chat/index.ts";
 import { AppError } from "../lib/errors.ts";
 import type { Logger } from "../lib/logger.ts";
@@ -337,6 +337,13 @@ async function exportPhotoCheck(
 /** The export's history, newest first, at most this many rows; the day's cap keeps it short. */
 const EXPORT_HISTORY_LIMIT = 1000;
 
+/** A deal-breaker as its own screen names it: as its question, but for the two that ask less than the question does (#958). */
+function dealBreakerInWords(t: TFunction, field: DealBreakerField): string {
+  return field === "nicotine" || field === "politics"
+    ? t(`profile.filterField.${field}`)
+    : t(`profile.field.${field}`);
+}
+
 /**
  * Everything Kuutti holds about the person, as of now: the document, and the
  * photo files it points to (#237). `t` is the request's language, and `locale`
@@ -512,7 +519,7 @@ export async function exportAccount(
         startedAt: day.startedAt.toISOString(),
         relaxations: day.relaxations.map((relaxation) => ({
           field: relaxation.field,
-          fieldInWords: t(`profile.field.${relaxation.field}`),
+          fieldInWords: dealBreakerInWords(t, relaxation.field),
           kind: relaxation.kind,
           kindInWords: t(`account.export.queue.relaxation.${relaxation.kind}`),
           at: relaxation.createdAt.toISOString(),
@@ -522,7 +529,9 @@ export async function exportAccount(
           reason: entry.reason,
           reasonInWords: t(`account.export.queue.reason.${entry.reason}`),
           relaxedField: entry.relaxedField,
-          relaxedFieldInWords: entry.relaxedField ? t(`profile.field.${entry.relaxedField}`) : null,
+          relaxedFieldInWords: entry.relaxedField
+            ? dealBreakerInWords(t, entry.relaxedField)
+            : null,
           seenAt: entry.seenAt?.toISOString() ?? null,
           decision: entry.decision,
           decisionInWords: entry.decision

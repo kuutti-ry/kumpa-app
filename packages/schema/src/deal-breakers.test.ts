@@ -11,7 +11,12 @@ import {
   startsWithUnknown,
 } from "./deal-breakers.ts";
 import { DISTANCE_FILTER_BANDS } from "./distance.ts";
-import { DEAL_BREAKER_FIELDS, PROFILE_FIELD_KEYS, PROFILE_FIELDS } from "./profile-fields.ts";
+import {
+  DEAL_BREAKER_FIELDS,
+  NOT_TOLD,
+  PROFILE_FIELD_KEYS,
+  PROFILE_FIELDS,
+} from "./profile-fields.ts";
 
 // Deal-breakers (#149): a whitelisted field or the distance (ADR-061 §7), a
 // bounded list of accepted answers, at most the contract's cap: one per field
@@ -32,10 +37,11 @@ describe("a deal-breaker's field", () => {
     expect(Object.keys(PROFILE_FIELDS)).not.toContain("home");
   });
 
-  it("is refused on every field the registry does not whitelist, the parties among them", () => {
+  it("is refused on every field the registry does not whitelist, the hobbies and the words for a gender among them", () => {
     const others = PROFILE_FIELD_KEYS.filter((key) => !DEAL_BREAKER_FIELDS.includes(key));
-    expect(others).not.toContain("religion");
-    expect(others).toContain("politics");
+    for (const taken of ["religion", "politics"]) expect(others).not.toContain(taken);
+    // One on the words would pick out trans people, or leave them out (the maintainer, 01/01/2027, #958).
+    for (const never of ["hobbies", "identityLabel"]) expect(others).toContain(never);
     for (const field of others) {
       expect(PROFILE_FIELDS[field].preferenceAbout, field).not.toBe("deal_breaker");
       expect(codes(DealBreakerField, field), field).toEqual(["invalid_value"]);
@@ -45,7 +51,6 @@ describe("a deal-breaker's field", () => {
 
 describe("what a deal-breaker may accept", () => {
   it("is a list's options, never its other, which names no answer two people share (#616)", () => {
-    expect(dealBreakerOptions("smoking")).toEqual(PROFILE_FIELDS.smoking.options);
     expect(PROFILE_FIELDS.languages.options).toContain("other");
     expect(dealBreakerOptions("languages")).toEqual(
       PROFILE_FIELDS.languages.options.filter((option) => option !== "other"),
@@ -54,6 +59,25 @@ describe("what a deal-breaker may accept", () => {
     expect(dealBreakerOptions("languages")).toEqual(
       expect.arrayContaining(["fse", "fss", "smn", "sms", "krl", "rmf"]),
     );
+  });
+
+  it.each(["smoking", "hasKids"] as const)(
+    "is every answer on %s but Prefer not to say, which the switch for the unanswered covers (#958)",
+    (field) => {
+      expect(PROFILE_FIELDS[field].options).toContain(NOT_TOLD);
+      expect(dealBreakerOptions(field)).toEqual(
+        PROFILE_FIELDS[field].options.filter((option) => option !== NOT_TOLD),
+      );
+    },
+  );
+
+  it("is that somebody does not vape, whatever other nicotine they use (#958)", () => {
+    expect(dealBreakerOptions("nicotine")).toEqual(["not_vaping"]);
+  });
+
+  it("is every party and none of them (#958)", () => {
+    expect(dealBreakerOptions("politics")).toEqual(PROFILE_FIELDS.politics.options);
+    expect(dealBreakerOptions("politics")).toContain("none_of_them");
   });
 
   it("is every religion but another one, no religion and spiritual among them (#960)", () => {
@@ -96,8 +120,9 @@ describe("what a deal-breaker may accept", () => {
 });
 
 describe("a new deal-breaker's word on who did not answer", () => {
-  it("lets them through on every field but smoking, where silence may mean smoking (#861)", () => {
+  it("lets them through on every field but having kids and smoking, where silence may mean yes (#861, #958)", () => {
     expect(DealBreakerField.options.filter((field) => !startsWithUnknown(field))).toEqual([
+      "hasKids",
       "smoking",
     ]);
   });
@@ -139,7 +164,7 @@ describe("the deal-breakers update", () => {
     expect(DEAL_BREAKERS_CAP).toBe(DEAL_BREAKER_FIELDS.length + 1);
     expect(DealBreakersUpdate.parse({ dealBreakers: [] })).toEqual({ dealBreakers: [] });
     const all = Array(DEAL_BREAKERS_CAP).fill(smoking);
-    expect(DealBreakersUpdate.parse({ dealBreakers: all }).dealBreakers).toHaveLength(8);
+    expect(DealBreakersUpdate.parse({ dealBreakers: all }).dealBreakers).toHaveLength(10);
   });
 
   it("refuses one more, a missing list and an extra key", () => {
@@ -160,8 +185,8 @@ describe("the stored deal-breakers", () => {
   it.each([
     [0, true],
     [2, true],
-    [8, true],
-    [9, false],
+    [10, true],
+    [11, false],
     [-1, false],
     [1.5, false],
   ])("say how many a person may have: %d is %s", (max, ok) => {

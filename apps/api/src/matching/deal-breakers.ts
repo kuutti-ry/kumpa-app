@@ -9,6 +9,7 @@ import {
   PROFILE_FIELDS,
   SPECIAL_CATEGORY_FIELDS,
   type StoredDealBreaker,
+  tells,
 } from "@kuutti/schema";
 import { z } from "zod";
 import { lockLiveAccount } from "../lib/db.ts";
@@ -38,12 +39,13 @@ export async function dealBreakersMax(db: Queryable): Promise<number> {
 }
 
 /**
- * A filter waits while the person's own answer on its field is missing: read,
- * never stored. The pool asks the same (#87). Distance has no field: it reads
- * the home everybody has, so it never waits (ADR-061 §7).
+ * A filter waits while the person's own answer on its field is missing or
+ * tells nothing (#958): read, never stored. The pool asks the same (#87).
+ * Distance has no field: it reads the home everybody has, so it never waits
+ * (ADR-061 §7).
  */
 export const pausedOf = (field: string, own: Record<string, unknown>): boolean =>
-  field !== "distance" && own[field] === undefined;
+  field !== "distance" && !tells(own[field]);
 
 /** The first accepted answer that is no option of the field, or null when every one is. */
 function invalidAccept(dealBreaker: DealBreaker): string | null {
@@ -128,11 +130,12 @@ const sameFilter = (a: DealBreaker, b: DealBreaker): boolean =>
  * person will not say about themselves is refused as `filter_unanswered`, with
  * the field, so the screen can ask for the answer instead; a paused one sent
  * back as it stands is kept, since the phone sends the whole set and a pause
- * deletes nothing (ADR-009 §1). A filter on a special-category field, religion,
- * is article 9 data of the person who sets it: set or changed only with the
- * sensitive-answers consent of the current wording, else `consent_required`
- * (ADR-019 §4, #960), and kept as it stands without it, since every save of
- * another filter sends it back. Nothing of onboarding's two rows is touched.
+ * deletes nothing (ADR-009 §1). A filter on a special-category field, religion
+ * or the parties, is article 9 data of the person who sets it: set or changed
+ * only with the sensitive-answers consent of the current wording, else
+ * `consent_required` (ADR-019 §4, #960, #958), and kept as it stands without
+ * it, since every save of another filter sends it back. Nothing of onboarding's
+ * two rows is touched.
  */
 export async function saveDealBreakers(
   db: Queryable,

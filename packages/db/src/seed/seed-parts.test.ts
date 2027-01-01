@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 import { type PersonaHistory, personaOf } from "./histories.ts";
 import { assertArtificial, type DemoPersona, personaHetu } from "./personas.ts";
 import { createRandom } from "./rng.ts";
-import { BIOS, everyText, NAMES, OCCUPATION_TITLES, PROMPT_ANSWERS } from "./words.ts";
+import {
+  BIOS,
+  everyText,
+  NAMES,
+  OCCUPATION_TITLES,
+  OTHER_HOBBIES,
+  PROMPT_ANSWERS,
+} from "./words.ts";
 
 // The small parts the demo is made of (#73, ADR-014): the century sign of a
 // persona's artificial code, a history that names nobody, the generator's
@@ -82,10 +89,11 @@ describe("the generator", () => {
 describe("every line a synthetic person can say", () => {
   const lines = everyText();
 
-  it("holds every name, title, bio and prompt answer, in every language", () => {
+  it("holds every name, title, hobby, bio and prompt answer, in every language", () => {
     const expected = [
       ...Object.values(NAMES).flat(),
       ...Object.values(OCCUPATION_TITLES).flat(),
+      ...Object.values(OTHER_HOBBIES).flat(),
       ...Object.values(BIOS).flat(),
       ...Object.values(PROMPT_ANSWERS).flatMap((answers) => Object.values(answers).flat()),
     ];

@@ -24,21 +24,23 @@ import { Platform } from "react-native";
 import { forgetRecordings, type RecordedAnswer, recordingToday } from "@/features/media";
 
 /**
- * Everything a newcomer answers before there is an account (#863, ADR-010
- * §23; the four answers of #681 before it): the name, the gender, whom one
- * seeks with the consent for sensitive answers, the ages, the home's postal
- * code with what the card shows of it, every answer of the profile with what
- * of it the card leaves out, the photos with their captions, the questions,
- * the one answered aloud (ADR-086) and the words about oneself. It all stays on this phone until the bank login
- * saves it, and nothing of it leaves the phone before: no route, no log line,
- * no Sentry report. The one exception is a photo's check where the API has it
- * on (#959, ADR-090): the picture alone is looked at there and kept by nobody
+ * Everything a newcomer answers before there is an account (#863, #958,
+ * ADR-010 §23): the name, the gender, whom one seeks with the consent for
+ * sensitive answers, the home's postal code with what the card shows of it,
+ * the answers of the profile with what of them the card leaves out, the photos
+ * with their captions and the questions. An app from before #958 asked what
+ * can wait here too, the ages, the question answered aloud (ADR-086), the words
+ * about oneself and every other answer, and what it held is saved like the
+ * rest. It all stays on this phone until the bank login saves it, and nothing
+ * of it leaves the phone before: no route, no log line, no Sentry report. The
+ * one exception is a photo's check where the API has it on (#959, ADR-090):
+ * the picture alone is looked at there and kept by nobody
  * (`media/before-bank.ts`). The answers are kept as the lock is, in this phone's
  * keychain or keystore only, readable while it is unlocked, never on another
- * phone, since whom one seeks, a religion and the parties are sensitive answers
- * (the maintainer, 18/11/2026). Neither phone's backup takes the entry: an
- * iPhone's by its accessibility, Android's by the rules expo-secure-store's
- * plugin puts in the manifest (app.json, #900). The photos are files in a
+ * phone, since whom one seeks is a sensitive answer, as a religion and the
+ * parties are (the maintainer, 18/11/2026). Neither phone's backup takes the
+ * entry: an iPhone's by its accessibility, Android's by the rules
+ * expo-secure-store's plugin puts in the manifest (app.json, #900). The photos are files in a
  * folder of the app's own cache, which no backup takes and no other app
  * reads, already resized and without their EXIF (rules/mobile.md Images);
  * the phone may clear its cache when it runs out of room, and a photo that is
@@ -65,30 +67,29 @@ export type HeldAnswers = {
   seeks?: Gender[];
   /** The consent for sensitive answers given in this run (memory only): the version read, in which language. */
   specialCategory?: SpecialCategory;
-  /** The ages one seeks: asked before the bank knows one's own, so it starts at the bounds. */
+  /** The ages one seeks, from an app that asked them here (#958). */
   ageWindow?: AgeWindow;
   postalCode?: string;
   /** The card names the home's area, and not its town (ADR-061 §3). */
   showArea?: true;
   /**
-   * The profile's answers as its document names them: what one is here for,
-   * the label after a non-binary gender (ADR-019 §1), and every optional one.
+   * The profile's answers as its document names them, the optional ones an app
+   * from before #958 asked among them.
    */
   fields?: ProfileFields;
   /** The answers the card leaves out (#515): "Show on my card" unticked. */
   hiddenFields?: HiddenField[];
+  /** The words about oneself, from an app that asked them here (#958). */
   bio?: string;
   prompts?: PromptAnswer[];
   /** The photos, in the card's order: files in the app's own folder. */
   photos?: HeldPhoto[];
   /** The photos' screen was left without the two it asks for, since the phone could not open or read them (#922). */
   withoutPhotos?: true;
-  /** The question answered aloud: a file in the app's own folder. */
+  /** The question answered aloud, from an app that asked it here (#958): a file in the app's own folder. */
   voice?: RecordedAnswer;
   /** The screen the walk stands on, so that it goes on from there; the terms once it was walked to its end. */
   step?: string;
-  /** The offer to tell more was answered "Not now": what can wait is passed. */
-  passed?: true;
   /** When the last answer was given, in milliseconds. */
   at: number;
   /**
@@ -156,11 +157,17 @@ async function readRaw(): Promise<string | null> {
   return SecureStore.getItemAsync(KEY, THIS_DEVICE);
 }
 
-/** What the store keeps of the answers: everything but the consent. */
+/**
+ * The shape the store's answers are in. What says none is from an app before
+ * #958, whose answers are read in today's words (`inTodaysWords`).
+ */
+const SHAPE = 2;
+
+/** What the store keeps of the answers: everything but the consent, with the shape they are in. */
 async function writeAnswers(answers: HeldAnswers | null): Promise<void> {
   if (answers === null) return writeRaw(null);
   const { specialCategory: _consent, ...kept } = answers;
-  return writeRaw(JSON.stringify(kept));
+  return writeRaw(JSON.stringify({ ...kept, version: SHAPE }));
 }
 
 async function writeRaw(value: string | null): Promise<void> {
@@ -184,12 +191,38 @@ const text = (value: unknown, max: number): string | undefined =>
 
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
+/** A value's keys, or none where it is no object. */
+const keysOf = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+
+/**
+ * What an app from before #958 stored, as this one would have: what migration
+ * 0033 makes of the API's own answers. One's gender in more detail was a
+ * single word, and is a list. Vaping was an answer on smoking, and is other
+ * nicotine, off the card where smoking was, so how one smokes is asked again.
+ * No card carried the level of education, and nobody was asked whether theirs
+ * may, so it stays off.
+ */
+function inTodaysWords(stored: Record<string, unknown>): Record<string, unknown> {
+  const { identityLabel: label, ...fields } = keysOf(stored.fields);
+  if (label !== undefined) fields.identityLabel = [label];
+  const hiddenFields = [...list(stored.hiddenFields), "education"];
+  if (fields.smoking === "vaping") {
+    delete fields.smoking;
+    fields.nicotine = ["vaping", ...list(fields.nicotine).filter((one) => one !== "none")];
+    if (hiddenFields.includes("smoking")) hiddenFields.push("nicotine");
+  }
+  return { ...stored, fields, hiddenFields };
+}
+
 /** Each answer of the profile on its own, and a guild only of a school that is named (#677). */
 function parseFields(stored: unknown): ProfileFields | undefined {
-  if (!stored || typeof stored !== "object" || Array.isArray(stored)) return undefined;
+  const given = keysOf(stored);
   const fields: Record<string, unknown> = {};
   for (const key of PROFILE_FIELD_KEYS) {
-    const value = (stored as Record<string, unknown>)[key];
+    const value = given[key];
     if (value === undefined) continue;
     const read = PROFILE_FIELDS[key].schema.safeParse(value);
     if (read.success && read.data !== undefined) fields[key] = read.data;
@@ -202,8 +235,10 @@ function parseFields(stored: unknown): ProfileFields | undefined {
     if (guilds.length > 0) answers.guild = guilds;
     else delete answers.guild;
   }
-  // As with a guild: the API takes no name of a school the answers do not name.
+  // As with a guild: the API takes no name of a school the answers do not name,
+  // and no hobby in words without "Something else".
   if (!answers.university?.includes(UNIVERSITY_ABROAD)) delete answers.universityAbroad;
+  if (!answers.hobbies?.includes("other")) delete answers.hobbyOther;
   return Object.keys(fields).length > 0 ? answers : undefined;
 }
 
@@ -277,7 +312,8 @@ function parse(raw: string): HeldAnswers | null {
     return null;
   }
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const stored = value as Record<string, unknown>;
+  const written = value as Record<string, unknown>;
+  const stored = written.version === undefined ? inTodaysWords(written) : written;
   if (typeof stored.at !== "number" || !Number.isFinite(stored.at)) return null;
   const answers: HeldAnswers = { at: stored.at };
   const name = text(stored.name, DISPLAY_NAME_MAX);
@@ -323,7 +359,6 @@ function parse(raw: string): HeldAnswers | null {
   if (voice !== undefined) answers.voice = voice;
   const step = text(stored.step, 40);
   if (step) answers.step = step;
-  if (stored.passed === true) answers.passed = true;
   const attempt = text(stored.attempt, 128);
   if (attempt) answers.attempt = attempt;
   return answers;

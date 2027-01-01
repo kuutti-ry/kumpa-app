@@ -7,6 +7,7 @@ import {
   DISTANCE_FILTER_BANDS,
   dealBreakerOptions,
   GENDERS,
+  NOT_TOLD,
   PROFILE_FIELD_KEYS,
   PROFILE_FIELDS,
   type ProfileFieldKey,
@@ -282,17 +283,23 @@ const SOFT_FIELDS = PROFILE_FIELD_KEYS.filter(
 const { min: HEIGHT_MIN, max: HEIGHT_MAX, relations: HEIGHT_RELATIONS } = PROFILE_FIELDS.height;
 const heightArb = fc.integer({ min: HEIGHT_MIN, max: HEIGHT_MAX });
 
-/** A few of a list's options, at least one: what a deal-breaker accepts, or the list's answer. */
-const someOf = (key: ProfileFieldKey) => {
-  const options = dealBreakerOptions(key);
-  return fc.subarray([...options], { minLength: 1, maxLength: Math.min(3, options.length) });
-};
+/** A few of these, at least one. */
+const someOf = (options: readonly string[]) =>
+  fc.subarray([...options], { minLength: 1, maxLength: Math.min(3, options.length) });
 
-/** An answer as the registry takes it: one option, for a list one or more of them, a number in its range. */
+/**
+ * An answer as the registry takes it, "Prefer not to say" and "Something else" among them: one
+ * option, for a list one or more of them or one that stands alone, a number in its range.
+ */
 const answerArb = (key: ProfileFieldKey): fc.Arbitrary<unknown> => {
   const spec = PROFILE_FIELDS[key];
   if (spec.kind === "number") return fc.integer({ min: spec.min, max: spec.max });
-  return spec.kind === "multi" ? someOf(key) : fc.constantFrom(...dealBreakerOptions(key));
+  if (spec.kind === "single") return fc.constantFrom(...spec.options);
+  if (spec.kind !== "multi") throw new Error(`no answers to draw for ${key}`);
+  const together = someOf(spec.options.filter((option) => !spec.alone.includes(option)));
+  return spec.alone.length === 0
+    ? together
+    : fc.oneof({ weight: 3, arbitrary: together }, fc.constantFrom(...spec.alone.map((o) => [o])));
 };
 /** Any of the given fields answered or left open: an open one is a missing key, as the registry reads it. */
 const answersArb = (keys: readonly ProfileFieldKey[]) =>
@@ -304,7 +311,9 @@ const bandsArb = fc
 const acceptArb = (field: DealBreakerField): fc.Arbitrary<string[]> => {
   if (field === "distance") return bandsArb;
   // A number's deal-breaker is one relation (#508), a list's as many options as one accepts.
-  return field === "height" ? fc.constantFrom(...HEIGHT_RELATIONS).map((r) => [r]) : someOf(field);
+  return field === "height"
+    ? fc.constantFrom(...HEIGHT_RELATIONS).map((r) => [r])
+    : someOf(dealBreakerOptions(field));
 };
 const dealBreakerArb: fc.Arbitrary<DealBreaker> = fc
   .constantFrom(...DealBreakerField.options)
@@ -392,6 +401,9 @@ const pairArb: fc.Arbitrary<readonly [PoolPerson, PoolPerson]> = fc
     ] as const;
   });
 
+/** Two people drawn apart, or two whom everything but their deal-breakers lets meet. */
+const twoArb = fc.oneof(pairArb, fc.tuple(personArb, personArb));
+
 /** The person with their soft answers replaced, every other answer kept. */
 const withSoft = (person: PoolPerson, soft: Record<string, unknown>): PoolPerson => {
   const rest = Object.fromEntries(
@@ -403,8 +415,93 @@ const withSoft = (person: PoolPerson, soft: Record<string, unknown>): PoolPerson
 describe("the pool, for any two people", () => {
   it("is the same asked from either side", async () => {
     await fc.assert(
-      fc.property(personArb, personArb, (a, b) => {
+      fc.property(twoArb, ([a, b]) => {
         expect(inEachOthersPool(a, b)).toBe(inEachOthersPool(b, a));
+      }),
+    );
+  });
+
+  it("is the same with Prefer not to say as with no answer, on either side and in every filter (#958)", async () => {
+    // Every field that offers it, so that a new one is held to this too.
+    const fields = PROFILE_FIELD_KEYS.filter((key) => {
+      const spec = PROFILE_FIELDS[key];
+      return spec.kind === "single" && (spec.options as readonly string[]).includes(NOT_TOLD);
+    });
+    expect(fields).toEqual(["hasKids", "smoking"]);
+    await fc.assert(
+      fc.property(
+        pairArb,
+        fc.constantFrom(...fields),
+        fc.boolean(),
+        fc.boolean(),
+        ([a, b], field, accepting, mine) => {
+          const holder: PoolPerson = {
+            ...a,
+            dealBreakers: [
+              ...a.dealBreakers.filter((d) => d.field !== field),
+              { field, accept: ["no", "never"], includeUnknown: accepting },
+            ] as DealBreaker[],
+          };
+          const answering = (person: PoolPerson, answer: unknown) => ({
+            ...person,
+            fields: { ...person.fields, [field]: answer } as ProfileFields,
+          });
+          const open = (person: PoolPerson) => {
+            const { [field]: _gone, ...fields } = person.fields;
+            return { ...person, fields: fields as ProfileFields };
+          };
+          const [told, left] = mine
+            ? [inEachOthersPool(answering(holder, NOT_TOLD), b), inEachOthersPool(open(holder), b)]
+            : [inEachOthersPool(holder, answering(b, NOT_TOLD)), inEachOthersPool(holder, open(b))];
+          expect(told).toBe(left);
+        },
+      ),
+    );
+  });
+
+  it("The words for one's gender change nobody's pool", async () => {
+    const words = fc.option(answerArb("identityLabel"), { nil: undefined });
+    const saying = (person: PoolPerson, identityLabel: unknown): PoolPerson => {
+      const { identityLabel: _was, ...fields } = person.fields;
+      return {
+        ...person,
+        fields: (identityLabel === undefined
+          ? fields
+          : { ...fields, identityLabel }) as ProfileFields,
+      };
+    };
+    await fc.assert(
+      fc.property(twoArb, words, words, ([a, b], ofA, ofB) => {
+        expect(inEachOthersPool(saying(a, ofA), saying(b, ofB))).toBe(inEachOthersPool(a, b));
+      }),
+    );
+    // Nor do they let anybody in: whom one seeks is asked of the gender alone.
+    const seeker = person("man", 30, "woman", 18, 99, "casual");
+    const other = person("non_binary", 30, "woman,man,non_binary", 18, 99, "casual");
+    for (const said of [["transfeminine"], ["non_binary"], undefined]) {
+      expect(inEachOthersPool(seeker, saying(other, said))).toBe(false);
+      expect(inEachOthersPool(saying(other, said), seeker)).toBe(false);
+      expect(inEachOthersPool({ ...seeker, seeks: ["non_binary"] }, saying(other, said))).toBe(
+        true,
+      );
+    }
+  });
+
+  it("lets through a filter on vaping exactly those who do not vape, for any other nicotine (#958)", async () => {
+    await fc.assert(
+      fc.property(answerArb("nicotine"), fc.boolean(), (nicotine, includeUnknown) => {
+        const holder: PoolPerson = {
+          ...person("woman", 30, "woman", 25, 40),
+          fields: { nicotine: ["vaping"] },
+          dealBreakers: [{ field: "nicotine", accept: ["not_vaping"], includeUnknown }],
+        };
+        const other: PoolPerson = {
+          ...person("woman", 30, "woman", 25, 40),
+          fields: { nicotine } as ProfileFields,
+        };
+        const expected = !(nicotine as string[]).includes("vaping");
+        expect(inEachOthersPool(holder, other)).toBe(expected);
+        expect(inEachOthersPool(other, holder)).toBe(expected);
       }),
     );
   });
@@ -485,7 +582,7 @@ describe("the pool, for any two people", () => {
 
   it("is the same with a paused deal-breaker as without it (#87)", async () => {
     await fc.assert(
-      fc.property(fc.oneof(pairArb, fc.tuple(personArb, personArb)), ([a, b]) => {
+      fc.property(twoArb, ([a, b]) => {
         const live = a.dealBreakers.filter((d) => !pausedOf(d.field, a.fields));
         expect(inEachOthersPool({ ...a, dealBreakers: live }, b)).toBe(inEachOthersPool(a, b));
         expect(inEachOthersPool(b, { ...a, dealBreakers: live })).toBe(inEachOthersPool(b, a));
@@ -496,7 +593,7 @@ describe("the pool, for any two people", () => {
   it("Soft preferences never take anybody out of a pool, nor bring anybody into one", async () => {
     await fc.assert(
       fc.property(
-        fc.oneof(pairArb, fc.tuple(personArb, personArb)),
+        twoArb,
         answersArb(SOFT_FIELDS),
         answersArb(SOFT_FIELDS),
         ([a, b], softA, softB) => {
@@ -596,10 +693,18 @@ describe("deal-breakers", () => {
     hasKids: "no",
     monogamy: "monogamous",
     religion: "agnostic",
+    politics: ["vihr"],
     height: 170,
   };
-  const answered = (field: string, answer: string) =>
-    answer === "nothing" ? {} : { [field]: field === "languages" ? answer.split(",") : answer };
+  const answered = (field: ProfileFieldKey, answer: string) => {
+    if (answer === "nothing") return {};
+    return { [field]: PROFILE_FIELDS[field].kind === "multi" ? answer.split(",") : answer };
+  };
+  /** The two in each other's pool or not, as both of them read it. */
+  const expectPool = (holder: PoolPerson, other: PoolPerson, expected: boolean) => {
+    expect(inEachOthersPool(holder, other)).toBe(expected);
+    expect(inEachOthersPool(other, holder)).toBe(expected);
+  };
 
   describe("A deal-breaker lets through only the answers its holder accepts, asked from either side", () => {
     it.each([
@@ -608,7 +713,6 @@ describe("deal-breakers", () => {
       ["smoking", "never,quitting", "without", "quitting", "in"],
       ["smoking", "never", "without", "nothing", "not in"],
       ["smoking", "never", "with", "nothing", "in"],
-      ["smoking", "never", "with", "vaping", "not in"],
       ["languages", "fi", "without", "sv,fi", "in"],
       ["languages", "fi,sv", "without", "en", "not in"],
       ["languages", "fi", "with", "nothing", "in"],
@@ -622,6 +726,12 @@ describe("deal-breakers", () => {
       ["religion", "atheist", "without", "lutheran", "not in"],
       ["religion", "atheist", "without", "nothing", "not in"],
       ["religion", "atheist", "with", "nothing", "in"],
+      ["politics", "vihr,vas", "without", "sdp,vas", "in"],
+      ["politics", "vihr,vas", "without", "sdp", "not in"],
+      ["politics", "vihr", "with", "none_of_them", "not in"],
+      ["politics", "none_of_them", "without", "none_of_them", "in"],
+      ["politics", "vihr", "without", "nothing", "not in"],
+      ["politics", "vihr", "with", "nothing", "in"],
     ] as const)(
       "a deal-breaker on %s accepting %s, %s people who did not answer, and the other answered %s: %s",
       (field, accept, unknown, answer, expected) => {
@@ -637,8 +747,88 @@ describe("deal-breakers", () => {
           fields: { ...second.fields, ...answered(field, answer) },
         };
         // The holder first and second: the same answer from either side.
-        expect(inEachOthersPool(holder, other)).toBe(expected === "in");
-        expect(inEachOthersPool(other, holder)).toBe(expected === "in");
+        expectPool(holder, other, expected === "in");
+      },
+    );
+  });
+
+  describe("Prefer not to say counts as no answer under a deal-breaker", () => {
+    it.each([
+      ["hasKids", "no", "without", "not in"],
+      ["hasKids", "no", "with", "in"],
+      ["smoking", "never", "without", "not in"],
+      ["smoking", "never", "with", "in"],
+    ] as const)(
+      "a deal-breaker on %s accepting %s, %s people who did not answer: %s",
+      (field, accept, unknown, expected) => {
+        const [first, second] = pair();
+        if (!first || !second) throw new Error("no pair");
+        const holder: PoolPerson = {
+          ...first,
+          fields: { ...first.fields, [field]: OWN[field] },
+          dealBreakers: [{ field, accept: [accept], includeUnknown: unknown === "with" }],
+        };
+        const silent: PoolPerson = {
+          ...second,
+          fields: { ...second.fields, [field]: NOT_TOLD },
+        };
+        expectPool(holder, silent, expected === "in");
+        expectPool(holder, second, expected === "in");
+      },
+    );
+  });
+
+  it("Preferring not to say pauses one's own deal-breaker", () => {
+    const [first, second] = pair();
+    if (!first || !second) throw new Error("no pair");
+    const holder: PoolPerson = {
+      ...first,
+      fields: { ...first.fields, hasKids: "no" },
+      dealBreakers: [{ field: "hasKids", accept: ["no"], includeUnknown: false }],
+    };
+    const parent: PoolPerson = { ...second, fields: { ...second.fields, hasKids: "yes_with_me" } };
+    expectPool(holder, parent, false);
+    const silent: PoolPerson = { ...holder, fields: { ...holder.fields, hasKids: NOT_TOLD } };
+    expectPool(silent, parent, true);
+    // Whatever they answer, it is asked again.
+    const again: PoolPerson = { ...holder, fields: { ...holder.fields, hasKids: "yes_with_me" } };
+    expectPool(again, parent, false);
+  });
+
+  describe("A deal-breaker on vaping leaves out whoever vapes, whatever else they use", () => {
+    it.each([
+      ["with", "vaping", "not in"],
+      ["with", "vaping,snus", "not in"],
+      ["with", "vaping,snus,pouches", "not in"],
+      ["without", "snus", "in"],
+      ["without", "snus,pouches", "in"],
+      ["without", "none", "in"],
+      ["without", "nothing", "not in"],
+      ["with", "nothing", "in"],
+    ] as const)(
+      "%s people who did not answer, and other nicotine %s: %s",
+      (unknown, answer, expected) => {
+        const [first, second] = pair();
+        if (!first || !second) throw new Error("no pair");
+        const dealBreakers: DealBreaker[] = [
+          { field: "nicotine", accept: ["not_vaping"], includeUnknown: unknown === "with" },
+        ];
+        // Whichever of the two holds it; the holder's own vaping is an answer, and asks nothing of them.
+        for (const [one, two] of [
+          [first, second],
+          [second, first],
+        ] as const) {
+          const holder: PoolPerson = {
+            ...one,
+            fields: { ...one.fields, nicotine: ["vaping"] },
+            dealBreakers,
+          };
+          const other: PoolPerson = {
+            ...two,
+            fields: { ...two.fields, ...answered("nicotine", answer) },
+          };
+          expectPool(holder, other, expected === "in");
+        }
       },
     );
   });

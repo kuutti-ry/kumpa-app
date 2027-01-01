@@ -7,6 +7,7 @@ import {
   type Gender,
   type ProfileFields,
   type Relaxation,
+  tells,
 } from "@kuutti/schema";
 import { pausedOf } from "./deal-breakers.ts";
 
@@ -85,18 +86,30 @@ const RELATIONS: Readonly<Record<string, (theirs: number, own: number) => boolea
 };
 
 /**
+ * What a deal-breaker asks of a whole list of answers, where accepting some of
+ * them would not say it (#958): who vapes and uses snus passes no "Doesn't
+ * vape", though snus alone does.
+ */
+const LIST_RELATIONS: Readonly<Record<string, (theirs: readonly unknown[]) => boolean>> = {
+  not_vaping: (theirs) => !theirs.includes("vaping"),
+};
+
+/**
  * Whether a deal-breaker lets an answer through (#149, the field sheet's
  * mutual rule): an accepted option, for a list such as the languages any one
- * of them, a number that stands as accepted to the holder's `own` (#508), or
- * no answer at all when the holder lets those through.
+ * of them, a list or a number that stands as accepted (to the holder's `own`,
+ * #508), or, when the holder lets those through, no answer at all or one that
+ * tells nothing (#958).
  */
 export function accepts(dealBreaker: DealBreaker, answer: unknown, own: unknown): boolean {
-  if (answer === undefined) return dealBreaker.includeUnknown;
+  if (!tells(answer)) return dealBreaker.includeUnknown;
   if (typeof answer === "number" && typeof own === "number") {
     return dealBreaker.accept.some((relation) => RELATIONS[relation]?.(answer, own));
   }
   const given: readonly unknown[] = Array.isArray(answer) ? answer : [answer];
-  return given.some((option) => (dealBreaker.accept as readonly unknown[]).includes(option));
+  return dealBreaker.accept.some(
+    (accepted) => LIST_RELATIONS[accepted]?.(given) ?? given.includes(accepted),
+  );
 }
 
 /**

@@ -29,8 +29,8 @@ const DOCUMENT: ProfileUpdate = {
   prompts: [{ key: "sunday", answer: "A long breakfast." }],
   hiddenFields: [],
 };
-/** What starts off the card while it is unanswered (#960). */
-const OFF: HiddenField[] = ["religion", "politics"];
+/** What starts off the card while it is unanswered (#960, #958). */
+const OFF: HiddenField[] = ["religion", "politics", "education"];
 /** The document as a draft holds it, and as a save sends it. */
 const DRAFT: ProfileUpdate = { ...DOCUMENT, hiddenFields: OFF };
 const stored = (document: ProfileUpdate | null, home: HomeSummary | null = null) => ({
@@ -264,7 +264,11 @@ describe("useProfile: editing and saving", () => {
     let document: ProfileUpdate = DOCUMENT;
     globalThis.fetch = jest.fn(async (input: Request | string, init?: RequestInit) => {
       const request = input instanceof Request ? input : new Request(input, init);
-      if (request.method === "PUT") document = (await request.json()) as ProfileUpdate;
+      if (request.method === "PUT") {
+        // The word of which app this is stays with the save (#958).
+        const { educationBox: _, ...sent } = (await request.json()) as ProfileUpdate;
+        document = sent;
+      }
       return json(stored(document));
     }) as unknown as typeof fetch;
     const name = await ready();
@@ -410,14 +414,20 @@ describe("useProfile: hiding an answer (#515)", () => {
     expect(result.current.dirty).toBe(false);
   });
 
-  it("starts the religion and the parties off the card while they are unanswered, and changes nothing by it (#960)", async () => {
+  it("starts the religion, the parties and the level of education off the card while they are unanswered, and changes nothing by it (#960, #958)", async () => {
     serve([
       () => json(stored({ ...DOCUMENT, fields: { politics: ["vihr"] }, hiddenFields: [] })),
-      () => json(stored({ ...DOCUMENT, fields: { religion: "agnostic", politics: ["vihr"] } })),
+      () =>
+        json(
+          stored({
+            ...DOCUMENT,
+            fields: { religion: "agnostic", politics: ["vihr"], education: "kandi" },
+          }),
+        ),
     ]);
     const { result } = await ready();
     // Whoever has answered keeps what they chose: the parties stay on the card.
-    expect(result.current.draft.hiddenFields).toEqual(["religion"]);
+    expect(result.current.draft.hiddenFields).toEqual(["religion", "education"]);
     expect(result.current.dirty).toBe(false);
     expect(result.current.changes).toEqual({});
     const { result: answered } = await ready();
@@ -630,7 +640,7 @@ describe("fillingOf: what was answered before an account, only where the documen
     ["with its answer", {}, { smoking: "never" }, { smoking: true }, { smoking: true }],
     [
       "not where the document has the answer",
-      { smoking: "vaping" },
+      { smoking: "sometimes" },
       { smoking: "never" },
       { smoking: true },
       undefined,
@@ -639,7 +649,7 @@ describe("fillingOf: what was answered before an account, only where the documen
     ["and that it is shown", {}, { smoking: "never" }, { smoking: false }, { smoking: false }],
     [
       "nor that it is shown where the document has the answer",
-      { smoking: "vaping" },
+      { smoking: "sometimes" },
       { smoking: "never" },
       { smoking: false },
       undefined,
@@ -672,6 +682,18 @@ describe("fillingOf: what was answered before an account, only where the documen
     expect(fillingOf(empty(), { fields })).toEqual({ fields });
     expect(fillingOf(empty({ fields: { university: ["abroad"] } }), { fields })).toEqual({});
   });
+
+  it("takes a typed hobby with the hobbies, and not onto hobbies the document names itself (#958)", () => {
+    const fields = { hobbies: ["other"], hobbyOther: "Curling" } as ProfileUpdate["fields"];
+    expect(fillingOf(empty(), { fields })).toEqual({ fields });
+    expect(fillingOf(empty({ fields: { hobbies: ["sauna"] } }), { fields })).toEqual({});
+  });
+
+  it("keeps a refusal the document has: who would not say has answered (#958)", () => {
+    const fields: ProfileUpdate["fields"] = { smoking: "never" };
+    const stored = empty({ fields: { smoking: "prefer_not_to_say" } });
+    expect(fillingOf(stored, { fields })).toEqual({});
+  });
 });
 
 describe("saveWhereMissing (#863)", () => {
@@ -694,6 +716,7 @@ describe("saveWhereMissing (#863)", () => {
         ...DOCUMENT,
         fields: { intent: "long_term", height: 170, smoking: "never" },
         hiddenFields: ["pets", ...OFF, "smoking"],
+        educationBox: true,
       },
     ]);
   });
@@ -709,6 +732,7 @@ describe("saveWhereMissing (#863)", () => {
         displayName: "Other",
         fields: { height: 190, smoking: "never" },
         hiddenFields: [...OFF, "smoking"],
+        educationBox: true,
       },
     ]);
   });

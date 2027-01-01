@@ -114,8 +114,6 @@ const answer = (name: string) =>
   screen.getByRole(/^(radio|checkbox)$/, { name: new RegExp(`^(✓ )?${name}$`) });
 const checked = (name: string) => answer(name).props.accessibilityState?.checked;
 
-const INTRO = "If you skip a question, it won’t appear on your card.";
-
 beforeEach(async () => {
   router.push.mockReset();
   router.replace.mockReset();
@@ -154,10 +152,13 @@ describe("screenOpen", () => {
 });
 
 describe("laterFieldsShown", () => {
-  it("draws only the half still open where both halves count and one is answered (#616)", () => {
+  it("draws other nicotine alone once smoking is answered, and both while it is not (#616, #958)", () => {
     expect(laterFieldsShown({}, "smoking", false)).toEqual(["smoking", "nicotine"]);
     expect(laterFieldsShown({ smoking: "never" }, "smoking", false)).toEqual(["nicotine"]);
-    expect(laterFieldsShown({ nicotine: ["snus"] }, "smoking", false)).toEqual(["smoking"]);
+    expect(laterFieldsShown({ nicotine: ["snus"] }, "smoking", false)).toEqual([
+      "smoking",
+      "nicotine",
+    ]);
     expect(laterFieldsShown({ smoking: "never", nicotine: ["none"] }, "smoking", false)).toEqual([
       "smoking",
       "nicotine",
@@ -215,11 +216,10 @@ describe("LaterFieldScreen", () => {
     await show(<LaterFieldScreen field="religion" />);
     await waitFor(() => expect(screen.getByText("When you have a moment")).toBeTruthy());
     expect(screen.getByText("3 of 16 answered")).toBeTruthy();
-    expect(screen.getByText(INTRO)).toBeTruthy();
     expect(answer("Atheist")).toBeTruthy();
     checkA11y();
     await press(screen.getByRole("button", { name: "Ask me later" }));
-    expect(router.push).toHaveBeenCalledWith("/profile/later/politics");
+    expect(router.push).toHaveBeenCalledWith("/profile/later/status");
     expect(puts).toEqual([]);
     await press(answer("Atheist"));
     await press(screen.getByRole("button", { name: "Continue" }));
@@ -308,19 +308,42 @@ describe("LaterFieldScreen", () => {
     await press(cardBox("Kids"));
     await press(screen.getByRole("button", { name: "Continue" }));
     expect(puts).toMatchObject([
-      { fields: { hasKids: "yes_with_me" }, hiddenFields: ["religion", "politics", "hasKids"] },
+      {
+        fields: { hasKids: "yes_with_me" },
+        // With those that start off the card (#958, #960).
+        hiddenFields: expect.arrayContaining(["religion", "politics", "education", "hasKids"]),
+      },
     ]);
     checkA11y();
   });
 
-  it("lands on the first unanswered field when the first one is answered already", async () => {
-    fakeApi(named(NEEDED_FIRST));
-    await show(<LaterFieldScreen field="height" />);
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/profile/later/religion"));
-  });
+  // Nobody who had a profile before #958 is asked these anywhere else: a card without them is shown.
+  it.each([
+    ["kids", NEEDED_FIRST, "hasKids"],
+    ["wanting them", { ...NEEDED_FIRST, hasKids: "prefer_not_to_say" }, "wantsKids"],
+    ["smoking", { ...NEEDED_FIRST, hasKids: "no", wantsKids: "not_sure" }, "smoking"],
+    [
+      "the hobbies, with smoking not told",
+      {
+        ...NEEDED_FIRST,
+        hasKids: "no",
+        wantsKids: "want",
+        smoking: "prefer_not_to_say",
+        nicotine: ["vaping"],
+      },
+      "hobbies",
+    ],
+  ])(
+    "lands on the first unanswered field when the first one is answered already: %s",
+    async (_what, answers, field) => {
+      fakeApi(named(answers));
+      await show(<LaterFieldScreen field="height" />);
+      await waitFor(() => expect(router.replace).toHaveBeenCalledWith(`/profile/later/${field}`));
+    },
+  );
 
   it("moves on past answered fields, to the next one without an answer", async () => {
-    fakeApi(named({ politics: ["kok"], smoking: "never", nicotine: ["none"] }));
+    fakeApi(named({ status: ["at_work"], field: ["tech"] }));
     await show(<LaterFieldScreen field="religion" />);
     await waitFor(() => expect(screen.getByText("2 of 16 answered")).toBeTruthy());
     expect(router.replace).not.toHaveBeenCalled();
@@ -330,46 +353,55 @@ describe("LaterFieldScreen", () => {
 
   it("asks other nicotine of someone whose smoking was answered before it existed (#239)", async () => {
     // Sanna's history: smoking answered, no other nicotine.
-    const history = { ...NEEDED_FIRST, religion: "atheist", politics: ["kok"], smoking: "never" };
+    const history = { ...NEEDED_FIRST, hasKids: "no", wantsKids: "want", smoking: "never" };
     fakeApi(named(history));
     await show(<LaterFieldScreen field="height" />);
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/profile/later/smoking"));
     expect(laterProgress(history)).toEqual({ answered: 5, total: 16 });
   });
 
-  it("keeps the intro line on the first unanswered field while it is being answered", async () => {
-    fakeApi(named(NEEDED_FIRST));
-    await show(<LaterFieldScreen field="religion" />);
-    await waitFor(() => expect(screen.getByText(INTRO)).toBeTruthy());
-    await press(answer("Atheist"));
-    expect(screen.getByText(INTRO)).toBeTruthy();
-  });
-
-  it("has only the intro's one line left of what it said, and none over a later question (#581)", async () => {
-    fakeApi(named({}));
-    await show(<LaterFieldScreen field="height" />);
-    await waitFor(() => expect(screen.getByText(INTRO)).toBeTruthy());
-    expect(screen.queryByText(/One question at a time/)).toBeNull();
-    expect(screen.queryByText(/Skip what you like/)).toBeNull();
-    fakeApi(named({}));
-    await show(<LaterFieldScreen field="smoking" />);
-    await waitFor(() => expect(answer("Never")).toBeTruthy());
-    expect(screen.queryByText(INTRO)).toBeNull();
-  });
-
   it.each([
-    ["fi-FI", "Kortillasi näkyvät vain ne tiedot, jotka itse annat."],
-    ["sv-FI", "Bara frågor du själv svarar på kan synas på kortet."],
-  ])("says the intro's line in %s", async (tag, line) => {
-    (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
-    try {
-      fakeApi(named({}));
-      await show(<LaterFieldScreen field="height" />);
-      await waitFor(() => expect(screen.getByText(line)).toBeTruthy());
-    } finally {
-      (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
-    }
-  });
+    [
+      "en-US",
+      ["Smoking", "Pick the one closest to you. Vapes, snus and pouches come next."],
+      ["Other nicotine", "Pick everything you use."],
+    ],
+    [
+      "fi-FI",
+      [
+        "Tupakointi",
+        "Valitse sinua lähin vaihtoehto. Sähkötupakasta, nuuskasta ja nikotiinipusseista kysytään seuraavaksi.",
+      ],
+      ["Muu nikotiini", "Valitse kaikki, mitä käytät."],
+    ],
+    [
+      "sv-FI",
+      [
+        "Rökning",
+        "Välj det som stämmer bäst på dig. E-cigaretter, snus och nikotinpåsar kommer härnäst.",
+      ],
+      ["Annat nikotin", "Välj allt du använder."],
+    ],
+  ])(
+    "says under each question how to fill it in, and nothing over the first, in %s (#958)",
+    async (tag, ...questions) => {
+      (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
+      try {
+        fakeApi(named({ ...NEEDED_FIRST, hasKids: "no", wantsKids: "want" }));
+        await show(<LaterFieldScreen field="smoking" />);
+        for (const [name = "", caption = ""] of questions) {
+          expect(screen.getByText(name)).toBeTruthy();
+          expect(screen.getByText(caption)).toBeTruthy();
+        }
+        const said = JSON.stringify(screen.toJSON());
+        expect(said.indexOf(questions[0]?.[1] ?? "")).toBeLessThan(
+          said.indexOf(questions[1]?.[0] ?? ""),
+        );
+      } finally {
+        (useLocales as jest.Mock).mockReturnValue([{ languageTag: "en-US" }]);
+      }
+    },
+  );
 
   describe("what it draws the answers as (#581)", () => {
     it("one answer as radios, in a group the question names", async () => {
@@ -396,7 +428,7 @@ describe("LaterFieldScreen", () => {
       await show(<LaterFieldScreen field="smoking" />);
       await waitFor(() => expect(answer("Never")).toBeTruthy());
       expect(screen.getAllByRole("radio")).toHaveLength(6);
-      expect(answerBoxes()).toHaveLength(3);
+      expect(answerBoxes()).toHaveLength(4);
     });
 
     it.each([
@@ -417,7 +449,7 @@ describe("LaterFieldScreen", () => {
     await show(<LaterFieldScreen field="wantsKids" />);
     await waitFor(() => expect(screen.getByText("Want more")).toBeTruthy());
     expect(screen.getByText("No more")).toBeTruthy();
-    expect(screen.getByText("Not sure anymore")).toBeTruthy();
+    expect(screen.getByText("Haven't decided yet")).toBeTruthy();
     expect(screen.queryByText("Want kids")).toBeNull();
     expect(laterProgress({ hasKids: "yes_with_me" })).toEqual({ answered: 1, total: 16 });
   });
@@ -436,7 +468,7 @@ describe("LaterFieldScreen", () => {
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(puts[0]).toMatchObject({ fields: { politics: ["vihr"] } });
     expect(puts[0]).not.toHaveProperty("specialCategoryConsent");
-    expect(router.push).toHaveBeenCalledWith("/profile/later/smoking");
+    expect(router.push).toHaveBeenCalledWith("/profile/later/exercise");
   });
 
   it("brings a long list ten at a time, with nothing to type into (the maintainer, 28/12/2026)", async () => {
@@ -479,7 +511,7 @@ describe("LaterFieldScreen", () => {
     await waitFor(() => expect(screen.getByText("Other nicotine")).toBeTruthy());
     // Smoking's answers are radios, other nicotine's checkboxes (#581): none of smoking's is drawn.
     expect(screen.queryAllByRole("radio")).toHaveLength(0);
-    expect(answerBoxes()).toHaveLength(3);
+    expect(answerBoxes()).toHaveLength(4);
     checkA11y();
     await press(answer("Snus"));
     // Answered on the screen, nothing comes back or goes: the screen reads the stored document.
@@ -490,12 +522,13 @@ describe("LaterFieldScreen", () => {
     expect(puts[0]).toMatchObject({ fields: { smoking: "never", nicotine: ["snus"] } });
   });
 
-  it("asks only smoking of someone who answered other nicotine alone (#616)", async () => {
-    fakeApi(named({ nicotine: ["pouches"] }));
+  it("asks smoking above other nicotine of someone who answered the second alone (#958)", async () => {
+    // Who had vaping for smoking has it under other nicotine since migration 0033.
+    fakeApi(named({ nicotine: ["vaping"] }));
     await show(<LaterFieldScreen field="smoking" />);
     await waitFor(() => expect(answer("Never")).toBeTruthy());
     expect(screen.getAllByRole("radio")).toHaveLength(6);
-    expect(answerBoxes()).toEqual([]);
+    expect(answer("Vaping")).toBeChecked();
   });
 
   it("asks other nicotine on the smoking screen, and saves both with one press (#239)", async () => {
@@ -503,19 +536,22 @@ describe("LaterFieldScreen", () => {
     await show(<LaterFieldScreen field="smoking" />);
     await waitFor(() => expect(screen.getByText("Other nicotine")).toBeTruthy());
     checkA11y();
-    await press(answer("Vaping"));
+    await press(answer("Quitting"));
     // Smoking answered on the screen stays there beside other nicotine (#616).
     expect(screen.getAllByRole("radio")).toHaveLength(6);
+    await press(answer("Vaping"));
     await press(answer("Snus"));
     await press(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(puts).toHaveLength(1));
-    expect(puts[0]).toMatchObject({ fields: { smoking: "vaping", nicotine: ["snus"] } });
+    expect(puts[0]).toMatchObject({
+      fields: { smoking: "quitting", nicotine: ["vaping", "snus"] },
+    });
   });
 
   describe("the school and the guild, beside the education (#677)", () => {
     const school = (name: string) => screen.getByRole("checkbox", { name: optionName(name) });
 
-    it("asks the school on the education's screen, the guild only once a school is named, and saves all three with one press", async () => {
+    it("asks the school once there is a level, the guild once a school is named, and saves all three with one press", async () => {
       const { puts } = fakeApi(named({}));
       await show(<LaterFieldScreen field="education" />);
       await waitFor(() => expect(answer("Master's or YAMK")).toBeTruthy());
@@ -527,7 +563,9 @@ describe("LaterFieldScreen", () => {
         "Master's or YAMK",
         "Doctorate",
       ]);
-      expect(screen.getByText("University")).toBeTruthy();
+      expect(screen.queryByText("School")).toBeNull();
+      await press(answer("Master's or YAMK"));
+      expect(screen.getByText("School")).toBeTruthy();
       expect(school("Aalto University")).toBeTruthy();
       expect(screen.queryByText("Guild or student association")).toBeNull();
       expect(screen.queryByRole("button", { name: "Fyysikkokilta (FK)" })).toBeNull();
@@ -540,7 +578,6 @@ describe("LaterFieldScreen", () => {
         await press(more().at(-1) as ReturnType<typeof screen.getByRole>);
       }
       await press(school("Fyysikkokilta (FK)"));
-      await press(answer("Master's or YAMK"));
       await press(screen.getByRole("button", { name: "Continue" }));
       await waitFor(() => expect(puts).toHaveLength(1));
       expect(puts[0]?.fields).toEqual({
@@ -573,10 +610,28 @@ describe("LaterFieldScreen", () => {
       expect(puts[0]?.fields).toEqual({ education: "kandi" });
     });
 
+    it("asks after upper secondary school for the vocational schools first, and after comprehensive school for none (#958)", async () => {
+      const { puts } = fakeApi(named({}));
+      await show(<LaterFieldScreen field="education" />);
+      await waitFor(() => expect(answer("Comprehensive school")).toBeTruthy());
+      await press(answer("Upper secondary or vocational school"));
+      expect(screen.queryByRole("checkbox", { name: optionName("Aalto University") })).toBeNull();
+      await press(school("Stadin ammattiopisto"));
+      // The universities stand behind a row under them.
+      await press(screen.getByRole("button", { name: "Other schools" }));
+      expect(school("Aalto University")).toBeTruthy();
+      await press(answer("Comprehensive school"));
+      expect(screen.queryByText("School")).toBeNull();
+      await press(screen.getByRole("button", { name: "Continue" }));
+      await waitFor(() => expect(puts).toHaveLength(1));
+      expect(puts[0]?.fields).toEqual({ education: "peruskoulu" });
+    });
+
     it("writes no school on Ask me later", async () => {
       const { puts } = fakeApi(named({}));
       await show(<LaterFieldScreen field="education" />);
-      await waitFor(() => expect(school("Aalto University")).toBeTruthy());
+      await waitFor(() => expect(answer("Doctorate")).toBeTruthy());
+      await press(answer("Doctorate"));
       await press(school("Aalto University"));
       await press(screen.getByRole("button", { name: "Ask me later" }));
       expect(puts).toEqual([]);
@@ -608,8 +663,8 @@ describe("LaterFieldScreen", () => {
 
   it("leads from the last field to the e-mail, and from an unknown one to the first", async () => {
     fakeApi(named({}));
-    await show(<LaterFieldScreen field="zodiac" />);
-    await waitFor(() => expect(screen.getByText("Corgi")).toBeTruthy());
+    await show(<LaterFieldScreen field="pets" />);
+    await waitFor(() => expect(screen.getByText("Dog")).toBeTruthy());
     await press(screen.getByRole("button", { name: "Ask me later" }));
     expect(router.push).toHaveBeenCalledWith("/account/email");
     const { unmount } = await act(async () => {
@@ -793,7 +848,7 @@ describe("LaterFieldScreen", () => {
       );
       await settle();
     });
-    expect(router.push).toHaveBeenCalledWith("/profile/later/drinking");
+    expect(router.push).toHaveBeenCalledWith("/profile/later/hobbies");
   });
 
   /**
@@ -906,7 +961,7 @@ describe("LaterFieldScreen", () => {
       await show(<LaterFieldScreen field="smoking" once />);
       await waitFor(() => expect(screen.getByText("Other nicotine")).toBeTruthy());
       expect(screen.getAllByRole("radio")).toHaveLength(6);
-      expect(answerBoxes()).toHaveLength(3);
+      expect(answerBoxes()).toHaveLength(4);
     });
 
     it("still asks before the arrow leaves an answer not saved", async () => {
@@ -923,8 +978,8 @@ describe("LaterFieldScreen", () => {
 
     it.each([
       ["the first question", "hasKids", "No kids", { hasKids: "no" }],
-      ["a question with a companion", "smoking", "Vaping", { smoking: "vaping" }],
-      ["the last question", "zodiac", "Corgi", { zodiac: "corgi" }],
+      ["a question with a companion", "smoking", "Sometimes", { smoking: "sometimes" }],
+      ["the last question", "pets", "Dog", { pets: ["dog"] }],
     ])(
       "saves %s, then goes back with nothing asked, on to no other screen",
       async (_what, field, word, fields) => {
@@ -1002,7 +1057,7 @@ describe("LaterFieldScreen", () => {
     it("goes back from the last field with every other answered too, never to the e-mail", async () => {
       const { puts } = fakeApi(named(ALL_ANSWERED));
       const popped = popping(puts);
-      await show(<LaterFieldScreen field="zodiac" once />);
+      await show(<LaterFieldScreen field="pets" once />);
       await waitFor(() => expect(screen.getByText("16 of 16 answered")).toBeTruthy());
       await press(button(SKIP));
       expect(popped).toHaveLength(1);

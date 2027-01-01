@@ -4,11 +4,13 @@ import {
   fieldAnswered,
   Gender,
   hasGuilds,
+  NOT_TOLD,
   PROFILE_FIELDS,
   PROMPTS_FOR_COMPLETENESS,
   PROMPTS_MAX,
   PreferencesUpdate,
   ProfileUpdate,
+  schoolsFor,
   universityOfGuild,
 } from "@kuutti/schema";
 import { ageFromYearMonth } from "@kuutti-ry/tunnistus-oidc/hetu";
@@ -31,6 +33,7 @@ import {
   summarise,
 } from "./population.ts";
 import { createRandom } from "./rng.ts";
+import { OTHER_HOBBIES } from "./words.ts";
 import {
   appendLoadPopulation,
   DEMO_SUBJECT_PREFIX,
@@ -289,7 +292,10 @@ describe("the synthetic population", () => {
       const profiles = generatePopulation({ size, seed }).flatMap((p) =>
         p.profile ? [p.profile.fields] : [],
       );
-      const named = profiles.filter((fields) => fields.university !== undefined);
+      // A vocational school is of another level, and has no guild: its own test is below.
+      const named = profiles.filter(
+        (fields) => fields.university !== undefined && fields.education !== "toinen_aste",
+      );
       for (const fields of named) {
         const schools = fields.university ?? [];
         expect(["kandi", "maisteri", "tohtori"], String(size)).toContain(fields.education);
@@ -347,6 +353,80 @@ describe("the synthetic population", () => {
       expect(withGuild / withGuilds.length).toBeGreaterThan(0.5);
       expect(withGuild / withGuilds.length).toBeLessThan(0.7);
     }
+  });
+
+  it("names a vocational school for some whose education ended at upper secondary, and no school for a comprehensive one (#958)", () => {
+    const profiles = generatePopulation({ size: DEMO_SIZE_MAX }).flatMap((p) =>
+      p.profile ? [p.profile.fields] : [],
+    );
+    const secondary = profiles.filter((fields) => fields.education === "toinen_aste");
+    const named = secondary.flatMap((fields) => fields.university ?? []);
+    const offered = schoolsFor("toinen_aste")?.first ?? [];
+    expect(named.filter((school) => !offered.includes(school))).toEqual([]);
+    expect(secondary.every((fields) => (fields.university?.length ?? 1) === 1)).toBe(true);
+    expect(secondary.every((fields) => fields.guild === undefined)).toBe(true);
+    // Roughly four in ten, over many schools, the first half of the list, the bigger, more often.
+    expect(named.length / secondary.length).toBeGreaterThan(0.35);
+    expect(named.length / secondary.length).toBeLessThan(0.45);
+    expect(new Set(named).size).toBeGreaterThan(30);
+    const bigger = offered.slice(0, offered.length / 2);
+    expect(named.filter((school) => bigger.includes(school)).length).toBeGreaterThan(
+      named.length * 0.7,
+    );
+    for (const fields of profiles) {
+      if (fields.education === "peruskoulu") expect(fields.university).toBeUndefined();
+    }
+  });
+
+  it("has an answer on kids, kids in the future and smoking from everybody with a profile, a few of them that they won't say (#958)", () => {
+    for (const [size, seed] of [
+      [300, undefined],
+      [1234, 7],
+      [DEMO_SIZE_MAX, undefined],
+    ] as const) {
+      const profiles = generatePopulation({ size, seed }).flatMap((p) =>
+        p.profile ? [p.profile.fields] : [],
+      );
+      for (const field of ["hasKids", "wantsKids", "smoking"] as const) {
+        const given = profiles.map((fields) => fields[field]);
+        expect(given, `${size}: ${field}`).not.toContain(undefined);
+        // Every answer there is, so that each of them is on somebody's profile.
+        expect(new Set(given), `${size}: ${field}`).toEqual(new Set(PROFILE_FIELDS[field].options));
+      }
+      for (const field of ["hasKids", "smoking"] as const) {
+        const untold = profiles.filter((fields) => fields[field] === NOT_TOLD).length;
+        expect(untold / profiles.length, `${size}: ${field}`).toBeLessThan(0.08);
+      }
+      // Vaping is other nicotine, alone and beside snus, and still left unanswered by many.
+      const nicotine = profiles.map((fields) => fields.nicotine?.join(","));
+      expect(nicotine).toEqual(
+        expect.arrayContaining(["none", "vaping", "vaping,snus", undefined]),
+      );
+    }
+  });
+
+  it("says in its own words what the other hobby is, for most who have one and nobody else (#958)", () => {
+    const made = generatePopulation({ size: DEMO_SIZE_MAX }).filter((p) => p.profile);
+    const other = made.filter((p) => p.profile?.fields.hobbies?.includes("other"));
+    const typed = made.filter((p) => p.profile?.fields.hobbyOther !== undefined);
+    expect(typed.filter((p) => !other.includes(p))).toEqual([]);
+    expect(typed.length / other.length).toBeGreaterThan(0.6);
+    expect(typed.length / other.length).toBeLessThan(0.8);
+    // In the language they read Kuutti in.
+    for (const { label, profile, consents } of typed) {
+      const language = consents[0]?.localeShown ?? "fi";
+      expect(OTHER_HOBBIES[language], label).toContain(profile?.fields.hobbyOther);
+    }
+  });
+
+  it("keeps the education off most cards, where it starts, and nothing else off any (#958)", () => {
+    const hidden = generatePopulation({ size: DEMO_SIZE_MAX }).flatMap((p) =>
+      p.profile ? [p.profile.hiddenFields] : [],
+    );
+    expect(new Set(hidden.flat())).toEqual(new Set(["education"]));
+    const shown = hidden.filter((fields) => fields.length === 0).length / hidden.length;
+    expect(shown).toBeGreaterThan(0.17);
+    expect(shown).toBeLessThan(0.23);
   });
 });
 
@@ -459,6 +539,31 @@ describe("writing the population", () => {
           });
         }
         expect(homes.some((row) => row.shows)).toBe(true);
+        // The ages for everybody, the whole range for who was never asked; whom they seek
+        // and what is off the card as they were drawn (#958).
+        const { rows: answers } = await pool.query<{
+          subject: string;
+          seeks: unknown;
+          ages: unknown;
+          hidden: string[] | null;
+        }>(
+          `SELECT i.broker_subject AS subject, s.value AS seeks, w.value AS ages,
+                  p.hidden_fields AS hidden
+           FROM account a JOIN identity i ON i.id = a.identity_id
+           LEFT JOIN preferences s ON s.account_id = a.id AND s.field = 'seeks'
+           LEFT JOIN preferences w ON w.account_id = a.id AND w.field = 'age_window'
+           LEFT JOIN profile p ON p.account_id = a.id
+           WHERE i.broker_subject LIKE $1`,
+          [`${DEMO_SUBJECT_PREFIX}%`],
+        );
+        const answered = new Map(answers.map(({ subject, ...row }) => [subject, row]));
+        for (const person of people) {
+          expect(answered.get(`${DEMO_SUBJECT_PREFIX}${person.label}`), person.label).toEqual({
+            seeks: person.preferences?.seeks ?? null,
+            ages: person.preferences?.ageWindow ?? { min: 18, max: 99 },
+            hidden: person.profile?.hiddenFields ?? null,
+          });
+        }
         expect(await count("SELECT count(*) AS n FROM account WHERE state = 'active'")).toBe(
           276 + 1,
         );

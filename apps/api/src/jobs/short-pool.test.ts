@@ -800,6 +800,51 @@ describe("relaxing a deal-breaker for the day", () => {
     expect(byPerson.get(c)?.notAnswered).toEqual(["smoking"]);
   });
 
+  test("Prefer not to say reads on a card as an answer not given", async ({ ctx }) => {
+    const { a, of } = await pondWith(
+      ctx,
+      [
+        { fields: {}, count: 1 },
+        { fields: { smoking: "prefer_not_to_say" }, count: 1 },
+      ],
+      true,
+    );
+    const [b] = of[0] ?? [];
+    const [c] = of[1] ?? [];
+    if (!b || !c) throw new Error("people not written");
+    await opens(ctx.client, a);
+    const { headers } = await signInAs(ctx.client, a);
+
+    const { entries } = await readToday(await appAt(ctx.client), headers);
+
+    const byPerson = new Map(entries?.map((entry) => [entry.card.accountId, entry]));
+    for (const person of [b, c]) {
+      expect(byPerson.get(person)?.card.fields).not.toHaveProperty("smoking");
+      expect(byPerson.get(person)?.notAnswered).toEqual(["smoking"]);
+    }
+    expect(JSON.stringify(entries)).not.toContain("prefer_not_to_say");
+  });
+
+  test("the relaxation for those who did not answer lets in who preferred not to say (#958)", async ({
+    ctx,
+  }) => {
+    const { a, of } = await pondWith(ctx, [
+      { fields: { smoking: "prefer_not_to_say" }, count: 1 },
+      { fields: { smoking: "regularly" }, count: 1 },
+    ]);
+    const [silent] = of[0] ?? [];
+    await opens(ctx.client, a);
+    const app = await appAt(ctx.client);
+    const { headers } = await signInAs(ctx.client, a);
+    expect((await readToday(app, headers)).entries).toEqual([]);
+
+    const page = await added(await relax(app, headers, UNANSWERED));
+
+    expect(page.map((entry) => [entry.card.accountId, entry.notAnswered])).toEqual([
+      [silent, ["smoking"]],
+    ]);
+  });
+
   test("A card names no deal-breaker that waits for the person's own answer", async ({ ctx }) => {
     const { a, of } = await pondWith(ctx, [{ fields: {}, count: 1 }], true);
     const [b] = of[0] ?? [];
@@ -904,6 +949,25 @@ describe("A hidden answer counts under a deal-breaker as a shown one does", () =
     await opens(ctx.client, a);
 
     expect((await queueDayOf(ctx.client, a)).map((e) => e.candidate_id)).toEqual([c]);
+  });
+});
+
+describe("a person's hidden party (#958)", () => {
+  test("A hidden party counts under a deal-breaker as a shown one does", async ({ ctx }) => {
+    const [a] = await people(ctx.client, 1, { ...HER, fields: { politics: ["vihr"] } });
+    const [b] = await people(ctx.client, 1, men({ politics: ["vihr"] }));
+    const [c] = await people(ctx.client, 1, men({ politics: ["vas"] }));
+    if (!a || !b || !c) throw new Error("people not written");
+    await dealBreaker(ctx.client, a, "politics", ["vihr"], false);
+    await hidden(ctx.client, [b, c], "politics");
+    await openMatchingHere(ctx.client);
+    await opens(ctx.client, a);
+    const { headers } = await signInAs(ctx.client, a);
+
+    const { entries } = await readToday(await appAt(ctx.client), headers);
+
+    expect(entries?.map((entry) => entry.card.accountId)).toEqual([b]);
+    expect(entries?.[0]?.card.fields).not.toHaveProperty("politics");
   });
 });
 
@@ -1452,4 +1516,34 @@ describe("the routes' edges", () => {
       },
     ]);
   });
+
+  // The two that ask less than the question on the profile does (#958).
+  test.for([
+    ["nicotine", "Vaping"],
+    ["politics", "Parties"],
+  ] as const)(
+    "the person's export calls a deal-breaker on %s what its own screen calls it",
+    async ([field, words], { ctx }) => {
+      const { a } = await pondWith(ctx, [{ fields: {}, count: 1 }]);
+      await opens(ctx.client, a);
+      const app = await appAt(ctx.client);
+      const { headers } = await signInAs(ctx.client, a);
+      await added(await relax(app, headers, UNANSWERED));
+      await ctx.client.query("UPDATE queue_relaxation SET field = $1", [field]);
+      await ctx.client.query(
+        "UPDATE queue_entry SET relaxed_field = $1, relaxed_with = ARRAY[$1]",
+        [field],
+      );
+
+      const { document } = await exportAccount(
+        { ...(await deps(ctx.client, NOON)), version: "0.0.0-test" },
+        a,
+        englishT,
+      );
+
+      const [day] = document.queue.items;
+      expect(day?.entries.map((entry) => entry.relaxedFieldInWords)).toEqual([words]);
+      expect(day?.relaxations.map((relaxation) => relaxation.fieldInWords)).toEqual([words]);
+    },
+  );
 });

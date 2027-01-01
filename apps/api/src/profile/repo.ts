@@ -10,6 +10,7 @@ import {
   type ProfileUpdate,
   PromptAnswer,
   SPECIAL_CATEGORY_FIELDS,
+  STARTS_OFF_CARD,
 } from "@kuutti/schema";
 
 // Raw parameterised SQL as in the other slices: Deps.db is the Queryable seam
@@ -102,12 +103,24 @@ export async function findProfile(db: Queryable, accountId: string): Promise<Pro
 }
 
 /**
+ * The fields a save keeps off the card, null where it names none. An app from
+ * before the level of education had its box tells the person that it is never
+ * on a card (#958): what such a one names gets the education beside it.
+ */
+const hiddenBy = ({ hiddenFields, educationBox }: ProfileUpdate): HiddenField[] | null => {
+  if (!hiddenFields) return null;
+  const hidden = hideable(hiddenFields);
+  return educationBox || hidden.includes("education") ? hidden : [...hidden, "education"];
+};
+
+/**
  * The whole document, inserted or replaced; a tombstone writes nothing (#51).
  * The account row is taken under lock first, the same lock erasure takes, so
  * a save racing an erasure either lands before the deletes or sees the
  * tombstone and writes nothing. The special-category consent is not written
  * here: it is a consent row (ADR-019 §4, #204). A save that names no hidden
- * fields leaves them as they are (#515).
+ * fields leaves them as they are (#515); the first one then hides what starts
+ * off the card, so that nothing is shown that nobody chose to show (#958).
  */
 export async function upsertProfile(
   db: Queryable,
@@ -118,7 +131,7 @@ export async function upsertProfile(
   const { rows } = await db.query<Row>(
     `WITH live AS (SELECT id FROM account WHERE id = $1 AND state <> 'deleted' FOR UPDATE)
      INSERT INTO profile (account_id, display_name, bio, fields, prompts, hidden_fields, created_at, updated_at)
-     SELECT $1, $2, $3, $4::jsonb, $5::jsonb, COALESCE($7::text[], '{}'), $6, $6
+     SELECT $1, $2, $3, $4::jsonb, $5::jsonb, COALESCE($7::text[], $8::text[]), $6, $6
      FROM live
      ON CONFLICT (account_id) DO UPDATE SET
        display_name = EXCLUDED.display_name,
@@ -135,7 +148,8 @@ export async function upsertProfile(
       JSON.stringify(update.fields),
       JSON.stringify(update.prompts),
       at,
-      update.hiddenFields ? hideable(update.hiddenFields) : null,
+      hiddenBy(update),
+      STARTS_OFF_CARD,
     ],
   );
   return rows[0] ? profileFrom(rows[0]) : null;
@@ -199,8 +213,8 @@ export async function findCardSubject(
 }
 
 /**
- * The identity label is a word for a non-binary gender (ADR-019 §1): a change
- * away from it takes the label along (#552). The caller holds the account
+ * The identity label is the words for a non-binary gender (ADR-019 §1): a
+ * change away from it takes them along (#552). The caller holds the account
  * row's lock. No profile yet, or no label, writes nothing; a hide stays, as
  * it does for every answer that goes.
  */

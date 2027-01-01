@@ -3,12 +3,14 @@ import {
   CARD_FIELD_KEYS,
   GUILD_OPTIONS,
   HIDDEN_FIELD_KEYS,
+  HOBBIES,
   PART_OF,
   PROFILE_FIELD_KEYS,
   PROFILE_FIELDS,
   type ProfileFieldKey,
   type ProfileFields,
   ProfileUpdate,
+  SCHOOLS,
   UNIVERSITIES,
 } from "@kuutti/schema";
 import * as fc from "fast-check";
@@ -504,6 +506,28 @@ describe("what both answered", () => {
     ).toEqual(["tuni"]);
   });
 
+  it("marks a vocational school both named, and never another one: two of those need not be one school (#958)", () => {
+    const both: ProfileFields = { university: ["voc_other", "voc_stadin_ao", "aalto"] };
+    expect(sharedAnswers(both, both).university).toEqual(["voc_stadin_ao", "aalto"]);
+    const other: ProfileFields = { university: ["voc_other"] };
+    expect(sharedAnswers(other, other).university).toEqual([]);
+  });
+
+  it("marks a hobby of the list both chose, and never Something else, whatever the two typed (#958)", async () => {
+    const hobbies = fc.record({
+      hobbies: fc.shuffledSubarray([...HOBBIES], { minLength: 1 }),
+      hobbyOther: fc.constantFrom("Keinukiikkuri", "Ratapölkyt"),
+    });
+    await fc.assert(
+      fc.property(hobbies, hobbies, (viewer, subject) => {
+        expect(sharedAnswers(viewer, subject).hobbies).toEqual(
+          subject.hobbies.filter((hobby) => hobby !== "other" && viewer.hobbies.includes(hobby)),
+        );
+      }),
+      { seed: 958, numRuns: 200 },
+    );
+  });
+
   it("never marks another guild as shared: two of those need not be one guild (#677)", () => {
     const both: ProfileFields = { university: ["aalto"], guild: ["aalto_other", "aalto_ky"] };
     expect(sharedAnswers(both, both)).toMatchObject({ university: ["aalto"], guild: ["aalto_ky"] });
@@ -579,7 +603,10 @@ describe("a school and a guild, over any answers (#677)", () => {
         // Both sides draw from one short pool: out of 196 guilds, two free draws would never meet.
         fc
           .record({
-            schools: some(UNIVERSITIES, 4),
+            // The two that name no one school always among them (#863, #958).
+            schools: some(SCHOOLS, 4).map((drawn) => [
+              ...new Set([...drawn, "abroad", "voc_other"]),
+            ]),
             guilds: some(GUILD_OPTIONS, 8),
           })
           .chain(({ schools, guilds }) =>
@@ -587,10 +614,12 @@ describe("a school and a guild, over any answers (#677)", () => {
           ),
         ({ viewer, subject }) => {
           const shared = sharedAnswers(viewer, subject);
-          // A school abroad names no one school, so it is never a mark (#863).
           expect(shared.university).toEqual(
             (subject.university ?? []).filter(
-              (school) => school !== "abroad" && viewer.university?.includes(school),
+              (school) =>
+                school !== "abroad" &&
+                school !== "voc_other" &&
+                viewer.university?.includes(school),
             ),
           );
           expect(shared.guild).toEqual(
@@ -610,6 +639,8 @@ describe("what the card leaves out (#515)", () => {
   /** One answer on every field of the registry, whatever its kind. */
   const answers = Object.fromEntries(
     PROFILE_FIELD_KEYS.map((key) => {
+      // A typed hobby goes with "Something else" (#958).
+      if (key === "hobbies") return [key, ["other"]];
       const spec = PROFILE_FIELDS[key];
       if (spec.kind === "single") return [key, spec.options[0]];
       if (spec.kind === "multi") return [key, [spec.options[0]]];
@@ -622,7 +653,7 @@ describe("what the card leaves out (#515)", () => {
     await fc.assert(
       fc.property(fc.subarray([...HIDDEN_FIELD_KEYS]), (hiddenFields) => {
         const onCard = fieldsOnCard({ fields: answers, hiddenFields });
-        // The name of a school abroad has no box of its own: it goes with the school's (#960).
+        // The name of a school abroad and a typed hobby have no box of their own: each goes with its question's (#960, #958).
         const hides = (key: ProfileFieldKey) => hiddenFields.includes(PART_OF[key] ?? key);
         expect(Object.keys(onCard).sort()).toEqual(
           CARD_FIELD_KEYS.filter((key) => !hides(key)).sort(),
@@ -642,6 +673,20 @@ describe("what the card leaves out (#515)", () => {
     expect(fieldsOnCard({ fields: { ...fields, hideFromField: false }, hiddenFields: [] })).toEqual(
       { field: ["tech"], intent: "casual" },
     );
+  });
+
+  it("leaves out what says nothing, and a list that has nothing else, whatever is hidden (#958)", () => {
+    const shown = (fields: ProfileFields) => fieldsOnCard({ fields, hiddenFields: [] });
+    expect(shown({ smoking: "prefer_not_to_say", hasKids: "no" })).toEqual({ hasKids: "no" });
+    expect(shown({ hobbies: ["other", "yoga"] })).toEqual({ hobbies: ["yoga"] });
+    expect(shown({ hobbies: ["other"] })).toEqual({});
+    const typed: ProfileFields = { hobbies: ["other"], hobbyOther: "Keinukiikkuri" };
+    expect(shown(typed)).toEqual(typed);
+    expect(fieldsOnCard({ fields: typed, hiddenFields: ["hobbies"] })).toEqual({});
+    expect(shown({ identityLabel: ["other"] })).toEqual({});
+    expect(shown({ identityLabel: ["agender", "other"] })).toEqual({ identityLabel: ["agender"] });
+    // Another language is an answer: the card has always said it.
+    expect(shown({ languages: ["fi", "other"] })).toEqual({ languages: ["fi", "other"] });
   });
 
   it("takes a hidden key with no answer behind it as nothing", () => {
@@ -763,6 +808,12 @@ describe("contact details in an update", () => {
     expect(
       contactDetailsInUpdate({ ...base, fields: { occupationTitle: "aino@example.fi" } }),
     ).toEqual({ field: "fields.occupationTitle", kind: "email" });
+    expect(
+      contactDetailsInUpdate({
+        ...base,
+        fields: { hobbies: ["other"], hobbyOther: "040 1234567" },
+      }),
+    ).toEqual({ field: "fields.hobbyOther", kind: "phone" });
     expect(
       contactDetailsInUpdate({
         ...base,

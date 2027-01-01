@@ -181,10 +181,11 @@ describe("SeekAgesScreen", () => {
     expect(router.back).toHaveBeenCalledTimes(1);
   });
 
-  it("has no line over the steppers: they stop at the bounds themselves, and the list says the rest (#581)", async () => {
+  it("has the question's caption over the steppers, and no other line: they stop at the bounds themselves (#581, #958)", async () => {
     await opened();
     expect(screen.queryAllByText(/./).map((node) => node.props.children)).toEqual([
       "What age range?",
+      "Set the youngest and the oldest you want to meet.",
       "Youngest",
       "25",
       "Oldest",

@@ -3,7 +3,9 @@ import {
   type HiddenField,
   type HomeSummary,
   hiddenAtStart,
+  PART_OF,
   type ProfileDocument,
+  type ProfileFieldKey,
   type ProfileFields,
   type ProfileUpdate,
 } from "@kuutti/schema";
@@ -95,8 +97,8 @@ export function withChanges(document: ProfileUpdate, changes: ProfileChanges): P
 
 /**
  * The document as a draft starts from it, and as a save puts its changes on:
- * the religion and the parties are off the card until they are answered and
- * their box is ticked (#960). In both, so that nothing looks changed before
+ * the religion, the parties and the level of education are off the card until
+ * they are answered and their box is ticked (#960, #958). In both, so that nothing looks changed before
  * the person changes it, and the first answer is saved as its box said.
  */
 const toUpdate = (profile: ProfileDocument): ProfileUpdate => ({
@@ -115,8 +117,9 @@ export const saveChanges = (changes: ProfileChanges) =>
  * Of the changes, those that fill what the document lacks, each on its own: a
  * name where there is none, an answer to a field that has none, the words
  * about oneself and the questions where the document has neither. What an
- * answer's "Show on my card" said goes with the answer, and a guild and the
- * name of a school abroad only with the schools they are of (#677, #960).
+ * answer's "Show on my card" said goes with the answer, and what belongs to
+ * another answer only with that one: a guild and the name of a school abroad
+ * with their schools (#677, #960), a typed hobby with the hobbies (#958).
  * What the document has stays as it is.
  */
 export function fillingOf(document: ProfileUpdate, changes: ProfileChanges): ProfileChanges {
@@ -137,7 +140,8 @@ export function fillingOf(document: ProfileUpdate, changes: ProfileChanges): Pro
   const hidden: Record<string, boolean> = {};
   for (const [key, value] of Object.entries(changes.fields ?? {})) {
     if (value === undefined || has[key] !== undefined) continue;
-    if ((key === "guild" || key === "universityAbroad") && has.university !== undefined) continue;
+    const whole = key === "guild" ? "university" : PART_OF[key as ProfileFieldKey];
+    if (whole !== undefined && has[whole] !== undefined) continue;
     fields[key] = value;
     const off = changes.hidden?.[key];
     if (off !== undefined) hidden[key] = off;

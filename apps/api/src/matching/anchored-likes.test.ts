@@ -54,6 +54,13 @@ const answers = (db: Queryable, who: Person, own: { key: string; answer: string 
     ]),
   ]);
 
+/** The person's hobbies, with what they typed under "Something else" when they did. */
+const hobbiesOf = (db: Queryable, who: Person, hobbies: string[], hobbyOther?: string) =>
+  db.query("UPDATE profile SET fields = fields || $2::jsonb WHERE account_id = $1", [
+    who.accountId,
+    JSON.stringify({ hobbies, hobbyOther }),
+  ]);
+
 /** The person's approved photos' ids, in the order of their card. */
 async function photosOf(db: Queryable, who: Person): Promise<string[]> {
   const { rows } = await db.query<{ id: string }>(
@@ -159,6 +166,7 @@ describe("the like names a part", () => {
       { part: 'a prompt "B" has not answered' },
       { part: "the bio of a card without one" },
       { part: 'a hobby "B" has and "A" has not' },
+      { part: "Something else among the hobbies of both" },
     ])("$part", async ({ part }, { ctx }) => {
       const [a, b] = await aAndB(ctx.client);
       const [someoneElse] = await peopleWhoFit(ctx.client, 1);
@@ -175,13 +183,12 @@ describe("the like names a part", () => {
           b.accountId,
         ]);
         anchor = { kind: "bio" };
-      } else {
-        await ctx.client.query(
-          `UPDATE profile SET fields = jsonb_set(fields, '{hobbies}', '["yoga", "chess"]')
-            WHERE account_id = $1`,
-          [b.accountId],
-        );
+      } else if (part === 'a hobby "B" has and "A" has not') {
+        await hobbiesOf(ctx.client, b, ["yoga", "chess"]);
         anchor = { kind: "shared", field: "hobbies", option: "chess" };
+      } else {
+        for (const who of [a, b]) await hobbiesOf(ctx.client, who, ["other"], "Keinukiikkuri");
+        anchor = { kind: "shared", field: "hobbies", option: "other" };
       }
 
       const answer = await decideBy(await appAt(ctx.client), a, "like", anchor);
@@ -192,6 +199,27 @@ describe("the like names a part", () => {
       expect(entry.decision).toBeNull();
       expect(entry.anchor).toEqual([null, null, null]);
     });
+  });
+
+  test("A typed hobby stands in place of Something else and is never shared", async ({ ctx }) => {
+    const [a, b] = await aAndB(ctx.client);
+    const [third] = await peopleWhoFit(ctx.client, 1);
+    if (!third) throw new Error("nobody else");
+    const c: Person = { accountId: third, headers: a.headers };
+    await hobbiesOf(ctx.client, a, ["other"], "Keinukiikkuri");
+    await hobbiesOf(ctx.client, b, ["other"], "Keinukiikkuri");
+    await hobbiesOf(ctx.client, c, ["other"]);
+    await logged(ctx.client, a.accountId, TODAY, [b.accountId, c.accountId]);
+
+    const read = await (await appAt(ctx.client)).request("/queue/today", { headers: a.headers });
+
+    const [bs, cs] = QueueResponse.parse(await read.json()).entries ?? [];
+    expect([bs?.card.accountId, cs?.card.accountId]).toEqual([b.accountId, c.accountId]);
+    expect(bs?.card.fields).toMatchObject({ hobbies: ["other"], hobbyOther: "Keinukiikkuri" });
+    expect(cs?.card.fields).not.toHaveProperty("hobbies");
+    expect(cs?.card.fields).not.toHaveProperty("hobbyOther");
+    expect(bs?.card.shared.hobbies).toEqual([]);
+    expect(cs?.card.shared.hobbies).toEqual([]);
   });
 
   test("A pass or a skip names no part", async ({ ctx }) => {

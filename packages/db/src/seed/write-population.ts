@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { PHOTOS_FOR_COMPLETENESS } from "@kuutti/schema";
+import { AGE_MAX, AGE_MIN, PHOTOS_FOR_COMPLETENESS } from "@kuutti/schema";
 import type { Queryable } from "../pool.ts";
 import { transaction } from "../pool.ts";
 import { DEMO_LABEL_PREFIX, POPULATION_CONSENTS, type SyntheticPerson } from "./population.ts";
@@ -312,30 +312,35 @@ async function insertPeople(
         ],
       );
     }
-    if (person.preferences) {
-      for (const [field, value] of [
-        ["seeks", person.preferences.seeks],
-        ["age_window", person.preferences.ageWindow],
-      ] as const) {
-        await tx.query(
-          `INSERT INTO preferences (account_id, field, value, mode, created_at, updated_at)
-             VALUES ($1, $2, $3::jsonb, 'hard', $4, $4)`,
-          [accountId, field, JSON.stringify(value), person.registeredAt],
-        );
-      }
+    // Registering saves the whole age range, before anybody is asked for theirs (#958).
+    const { seeks, ageWindow } = person.preferences ?? {
+      seeks: null,
+      ageWindow: { min: AGE_MIN, max: AGE_MAX },
+    };
+    for (const [field, value] of [
+      ["seeks", seeks],
+      ["age_window", ageWindow],
+    ] as const) {
+      if (value === null) continue;
+      await tx.query(
+        `INSERT INTO preferences (account_id, field, value, mode, created_at, updated_at)
+           VALUES ($1, $2, $3::jsonb, 'hard', $4, $4)`,
+        [accountId, field, JSON.stringify(value), person.registeredAt],
+      );
     }
     if (person.profile) {
       // The special-category consent is a consent row (written above with
       // the others), not a profile column (ADR-019 §4, #204).
       await tx.query(
         `INSERT INTO profile
-             (account_id, display_name, bio, fields, prompts, created_at, updated_at)
-           VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $6)`,
+             (account_id, display_name, bio, fields, hidden_fields, prompts, created_at, updated_at)
+           VALUES ($1, $2, $3, $4::jsonb, $5::text[], $6::jsonb, $7, $7)`,
         [
           accountId,
           person.profile.displayName,
           person.profile.bio,
           JSON.stringify(person.profile.fields),
+          person.profile.hiddenFields,
           JSON.stringify(person.profile.prompts),
           person.registeredAt,
         ],

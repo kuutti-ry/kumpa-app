@@ -107,9 +107,11 @@ describe("the profile client", () => {
       "PUT /profile",
     ]);
     expect(build).toHaveBeenCalledWith(stored.profile);
+    // With the word that this app has the education's "Show on my card" box (#958).
     expect(JSON.parse(await (seen[1] as Request).text())).toEqual({
       ...update,
       displayName: "Aino K",
+      educationBox: true,
     });
     // Before the first save nothing is stored, and the screen builds on nothing.
     const first = jest.fn(() => update);

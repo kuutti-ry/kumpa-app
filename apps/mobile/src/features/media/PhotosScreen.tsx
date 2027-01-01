@@ -424,7 +424,11 @@ export function PhotosScreen({
       <>
         <StepFrame
           title={t("onboarding.photos.title")}
-          explain={t("onboarding.photos.explain")}
+          explain={
+            list
+              ? t("profile.caption.photos", { min: PHOTOS_FOR_COMPLETENESS, max: list.maxPhotos })
+              : undefined
+          }
           scrollEnabled={drag.active === null}
           foot={
             <StepFoot

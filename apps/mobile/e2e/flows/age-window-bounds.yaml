@@ -1,18 +1,26 @@
 # The age window's bounds (AGE_MIN 18, AGE_MAX 99; #146, #861): at 99 the
-# window starts at 94 to 99, on one track with two knobs. The oldest, dragged
-# far to the left, stops at the youngest; two knobs on one spot part by the way
-# the finger goes, and to the right it is the oldest that follows, to the
-# scale's end and no further; the youngest goes down to where the scale
-# starts. A woman is not offered the identity label, and her home is an area
-# too small to keep, so the card has nothing to choose from (ADR-061 §2, §3).
+# ages are suggested as 94 to 99, on one track with two knobs. The oldest,
+# dragged far to the left, stops at the youngest; two knobs on one spot part by
+# the way the finger goes, and to the right it is the oldest that follows, to
+# the scale's end and no further; the youngest goes down to where the scale
+# starts. A woman is not asked for her gender in more detail, and her home is an
+# area too small to keep, so the card has nothing to choose from (ADR-061 §2, §3).
 # Siiri (99) is a newcomer who says she has an account, so the phone brings no
-# answers; the flow stops at the photos, so one run per `pnpm demo:reset`.
-# After the bank she reads Identity verified, and her questions come in the
-# phone's order (#863, ADR-010 §23): the name, the gender, the height, the home,
-# the education, the languages, whom she seeks, the ages, what she is here for.
+# answers and everything a card needs is asked after the bank, in the phone's
+# order and with no number (#863, #958, ADR-010 §23): the name, the gender, the
+# height, the home, the education, the languages, kids, smoking, whom she seeks,
+# what she is here for, two photos and three questions. Then, since her account
+# is new, come the twelve extra questions, of which the ages are the first.
+# A new account is what they want, and the first login makes one, so the flow
+# runs before sign-in-refusals.yaml, which signs her in too, and once per
+# `pnpm demo:reset`. The photos are two of Onni's roll that his own story does
+# not use (#560); the local check queues them.
 appId: fi.kumpa
 name: At 99 the age window starts at 94 to 99 and neither end can leave the bounds
 ---
+- addMedia:
+    - ../media/faces/onni/6.jpg
+    - ../media/faces/onni/7.jpg
 - runFlow:
     file: ../common/sign-in.yaml
     env:
@@ -35,7 +43,7 @@ name: At 99 the age window starts at 94 to 99 and neither end can leave the boun
 - tapOn: "What should we call you\\?|Miksi sinua kutsutaan\\?|Vad ska vi kalla dig\\?"
 - tapOn: "Continue|Jatka|Fortsätt"
 
-# A woman goes straight on to her height: no label step.
+# A woman goes straight on to her height: nothing more about her gender.
 - extendedWaitUntil:
     visible: "How do you describe yourself\\?|Miten kuvailet itseäsi\\?|Hur beskriver du dig själv\\?"
     timeout: 15000
@@ -44,7 +52,7 @@ name: At 99 the age window starts at 94 to 99 and neither end can leave the boun
 - extendedWaitUntil:
     visible: "How tall are you\\?|Kuinka pitkä olet\\?|Hur lång är du\\?"
     timeout: 15000
-- assertNotVisible: "Would you like to describe your gender in more detail\\?|Haluatko kuvailla sukupuoltasi tarkemmin\\?|Vill du beskriva din könsidentitet med ett ord\\?"
+- assertNotVisible: "Would you like to describe your gender in more detail\\?|Haluatko kuvailla sukupuoltasi tarkemmin\\?|Vill du beskriva din könsidentitet närmare\\?"
 - tapOn: "Continue|Jatka|Fortsätt"
 # The home. Koli has 271 people, under what is kept, so the card can only say
 # the town: with nothing to choose, the screen says what it will, and no line
@@ -73,6 +81,30 @@ name: At 99 the age window starts at 94 to 99 and neither end can leave the boun
     timeout: 15000
 - tapOn: "Finnish|Suomi|Finska"
 - tapOn: "Continue|Jatka|Fortsätt"
+# Kids, both questions, and smoking, which a newcomer's card needs since #958.
+# At 99 there may be kids who have moved out: then the second question's answers
+# read want more and no more (kids-labels.yaml).
+- extendedWaitUntil:
+    visible: "Kids|Lapset|Barn"
+    timeout: 15000
+- assertVisible: "0 of 2 answered|0 / 2 vastattu|0 av 2 besvarade"
+- tapOn: "Yes, not living with me|Kyllä, eivät asu kanssani|Ja, bor inte hos mig"
+- scrollUntilVisible:
+    element: "No more|Ei enää|Inga fler"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- tapOn: "No more|Ei enää|Inga fler"
+- tapOn:
+    text: "Continue|Jatka|Fortsätt"
+    enabled: true
+- extendedWaitUntil:
+    visible: "Smoking and nicotine|Tupakka ja nikotiini|Rökning och nikotin"
+    timeout: 15000
+- tapOn: "Never|En koskaan|Aldrig"
+- tapOn:
+    text: "Continue|Jatka|Fortsätt"
+    enabled: true
 - extendedWaitUntil:
     visible: "Who are you looking for\\?|Ketä etsit\\?|Vem söker du\\?"
     timeout: 15000
@@ -90,19 +122,53 @@ name: At 99 the age window starts at 94 to 99 and neither end can leave the boun
       text: "Continue|Jatka|Fortsätt"
       enabled: true
     timeout: 15000
-- scrollUntilVisible:
-    element: "Continue|Jatka|Fortsätt"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
 - tapOn: "Continue|Jatka|Fortsätt"
+- extendedWaitUntil:
+    visible: "What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?"
+    timeout: 15000
+- tapOn: "Something casual|Jotain rentoa|Något kravlöst"
+- tapOn: "Continue|Jatka|Fortsätt"
+# Two photos, added on the screen the profile has for them: each goes up through
+# the API as it is picked and is a tile by its number (photos-screen.yaml).
+- extendedWaitUntil:
+    visible: "Your photos|Kuvasi|Dina foton"
+    timeout: 15000
+# No step number after the bank before the extra questions (#681, #958).
+- assertNotVisible: "Photos and words \\d of \\d|Kuvat ja sanat \\d / \\d|Foton och ord \\d av \\d"
+- runFlow:
+    file: ../common/pick-photo.yaml
+    env:
+      INDEX: 0
+      MANY: true
+      LANDED: "Open photo 1|Avaa kuva 1|Öppna foto 1"
+- runFlow:
+    file: ../common/pick-photo.yaml
+    env:
+      INDEX: 1
+      MANY: true
+      LANDED: "Open photo 2|Avaa kuva 2|Öppna foto 2"
+- extendedWaitUntil:
+    visible:
+      text: "Continue|Jatka|Fortsätt"
+      enabled: true
+    timeout: 15000
+- tapOn: "Continue|Jatka|Fortsätt"
+- extendedWaitUntil:
+    visible: "Questions|Kysymykset|Frågor"
+    timeout: 15000
+- runFlow: ../common/three-questions.yaml
+- tapOn:
+    text: "Continue|Jatka|Fortsätt"
+    enabled: true
 
-# The ages, which nobody is shown: around her own age, inside the bounds, the
-# range written over the track and the scale's ends under it. Maestro reads
-# the range as drawn on Android and as said on iOS.
+# The ages, the first of the twelve extra questions and shown to nobody: five
+# years either side of her own would be 94 to 104, so the scale's end stops it
+# at 99. The range is written over the track and the scale's ends under it.
+# Maestro reads the range as drawn on Android and as said on iOS.
 - extendedWaitUntil:
     visible: "What age range\\?|Minkä ikäisiä\\?|Vilka åldrar\\?"
     timeout: 15000
+- assertVisible: "Extra questions 1 of 12|Lisäkysymykset 1 / 12|Extra frågor 1 av 12"
 - assertVisible: "94 – 99|94 to 99 years|94–99 vuotta|94 till 99 år"
 - assertVisible: "18"
 - assertVisible: "99"
@@ -137,18 +203,8 @@ name: At 99 the age window starts at 94 to 99 and neither end can leave the boun
     duration: 800
 - assertVisible: "(1[89]|[2-8]\\d|9[0-3]) – 9[5-9]|(1[89]|[2-8]\\d|9[0-3]) to 9[5-9] years|(1[89]|[2-8]\\d|9[0-3])–9[5-9] vuotta|(1[89]|[2-8]\\d|9[0-3]) till 9[5-9] år"
 - tapOn: "Continue|Jatka|Fortsätt"
+# Saved by Continue; the next of the extra questions says so by coming.
 - extendedWaitUntil:
-    visible: "What are you here for\\?|Mitä etsit täältä\\?|Vad söker du här\\?"
+    visible: "Extra questions 2 of 12|Lisäkysymykset 2 / 12|Extra frågor 2 av 12"
     timeout: 15000
-- tapOn: "Something casual|Jotain rentoa|Något kravlöst"
-- scrollUntilVisible:
-    element: "Continue|Jatka|Fortsätt"
-    direction: DOWN
-    centerElement: true
-    timeout: 60000
-- tapOn: "Continue|Jatka|Fortsätt"
-- extendedWaitUntil:
-    visible: "Two photos of you|Kaksi kuvaa sinusta|Två bilder på dig"
-    timeout: 15000
-# No step number after the bank (#681).
-- assertNotVisible: "Photos and words \\d of \\d|Kuvat ja sanat \\d / \\d|Foton och ord \\d av \\d"
+- assertVisible: "Relationship structure|Suhteen muoto|Relationsform"

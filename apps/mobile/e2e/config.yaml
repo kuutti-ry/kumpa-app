@@ -10,18 +10,21 @@ flows:
 executionOrder:
   continueOnFailure: true
   flowsOrder:
-    # Refused at the bank, and the two it lets in: Siiri at 99, Eetu at 18.
+    # Siiri, new: the questions after the bank are asked of a new account alone
+    # (#958), and the next flow's sign-in would have made hers.
+    - At 99 the age window starts at 94 to 99 and neither end can leave the bounds
+    # Refused at the bank, and the two it lets in: Siiri at 99 again, Eetu at 18.
     - The bank login refuses the banned, the recently deleted and those under 18, and lets in 18 and 99
-    # Kerttu: second, so that no cut of CI's puts her first on a fresh phone, where
+    # Kerttu: early, so that no cut of CI's puts her first on a fresh phone, where
     # the terms come before the bank and not on the welcome step the flow is for.
     # kids-labels right after her: it signs her in, her terms accepted by then.
     - A person who accepted an older wording of the terms is asked for the current one, and nothing else is asked again
-    - Once there are kids, the future-kids answers read want more, no more, not sure anymore
-    # Siiri again, and a label after non-binary.
-    - At 99 the age window starts at 94 to 99 and neither end can leave the bounds
+    - Once there are kids, the future-kids answers read want more and no more
+    # Eetu again: a label after non-binary.
     - A label chosen after non-binary shows on the card after the gender
-    # Otto, new.
-    - A newcomer answers everything before the bank, keeps it over a restart, and arrives at a finished profile
+    # Sofia, new: the reset registers Otto and not her. Her account goes in the
+    # last flow of all, which makes one if this has not run on the same database.
+    - A newcomer answers what a card needs before the bank, keeps it over a restart, and may skip the rest after it
     # Sanna: her profile and photos, the later fields, the deal-breakers, home,
     # Settings, the app's lock, the sign-in links, and logging out everywhere last.
     - The card reads down one scroll, its photos between her own words and the rest at its end, but nothing soft
@@ -78,6 +81,6 @@ executionOrder:
     # Riikka, a card of that queue, whose filters the short pool's flow changes and puts
     # back (#99, #581): after it, so that one stopping half-way takes no card from it.
     - With few people left, the queue's end offers the deal-breakers to relax for today in two groups, and reading them relaxes nothing
-    # Sofia, who tells Kuutti she found someone, then whose account goes: last.
+    # Sofia again, who tells Kuutti she found someone, then whose account goes: last.
     - I found someone tells Kuutti the reason once, thanks the person, and asks no more
     - Deleting the account asks first, signs the person out, and the next login is refused until the cooldown ends

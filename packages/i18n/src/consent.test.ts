@@ -23,7 +23,7 @@ import {
  * the website has them, and have no version here (§26).
  */
 const GOLDEN: Record<string, { version: string; hash: string }> = {
-  special_category: { version: "2026-12-1", hash: "7568eec013686f0f" },
+  special_category: { version: "2027-01-1", hash: "c2e06175bf96af2e" },
 };
 
 describe("consent versions", () => {

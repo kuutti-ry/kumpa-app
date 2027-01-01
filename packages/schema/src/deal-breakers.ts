@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { DISTANCE_FILTER_BANDS, DistanceEdges } from "./distance.ts";
-import { DEAL_BREAKER_FIELDS, PROFILE_FIELDS, type ProfileFieldKey } from "./profile-fields.ts";
+import {
+  DEAL_BREAKER_FIELDS,
+  NOT_TOLD,
+  PROFILE_FIELDS,
+  type ProfileFieldKey,
+} from "./profile-fields.ts";
 
 /**
  * Deal-breakers (#149, TD-16, the field sheet's disclose-to-filter rule):
@@ -11,7 +16,7 @@ import { DEAL_BREAKER_FIELDS, PROFILE_FIELDS, type ProfileFieldKey } from "./pro
  * both ways. `distance` is one with no field of the registry (ADR-061 §7): it
  * reads the home everybody has, so it is never paused, and it stores
  * `includeUnknown` true since nobody can leave it unanswered. One on a
- * special-category field (religion, #960) says as much as an answer there: it
+ * special-category field (religion, #960; the parties, #958) says as much as an answer there: it
  * is set and changed only under the sensitive-answers consent, and goes with it
  * (ADR-019 §4).
  */
@@ -29,35 +34,42 @@ export type DealBreakerField = z.infer<typeof DealBreakerField>;
 
 /**
  * What a deal-breaker on the field may accept: the options of a list, the
- * relations of a number (#508), the bands of the distance. Never a list's
+ * relations of a number (#508) or of a list that has some (`not_vaping`,
+ * #958), the bands of the distance. Never a list's
  * "other", which names no answer two people can be known to share: two who
  * chose Another language may speak none in common (the maintainer,
- * 07/11/2026, #616). A stored filter that accepted it reads without it, and
- * one that accepted nothing else reads as none (`dealBreakersFrom`).
+ * 07/11/2026, #616), and never "Prefer not to say", which the switch for
+ * those who did not answer covers (#958). A stored filter that accepted one
+ * reads without it, and one that accepted nothing else reads as none
+ * (`dealBreakersFrom`).
  */
 export function dealBreakerOptions(field: DealBreakerField): readonly string[] {
   if (field === "distance") return DISTANCE_FILTER_BANDS;
   const spec = PROFILE_FIELDS[field];
   if (spec.kind === "number") return spec.relations;
+  if (spec.kind === "multi" && spec.relations) return spec.relations;
   return spec.kind === "single" || spec.kind === "multi"
-    ? spec.options.filter((option) => option !== "other")
+    ? spec.options.filter((option) => option !== "other" && option !== NOT_TOLD)
     : [];
 }
 
 /**
  * Whether a new deal-breaker lets through who left its field unanswered, until
- * its switch says otherwise (TD-12, ADR-042 §8). Every field's does but
- * smoking's: no answer there may mean somebody smokes (the maintainer,
- * 29/12/2026, #861). One already set keeps what it says.
+ * its switch says otherwise (TD-12, ADR-042 §8). Every field's does but two:
+ * no answer on smoking may mean somebody smokes (the maintainer, 29/12/2026,
+ * #861), and none on having kids may mean they have (31/12/2026, #958).
+ * "Prefer not to say" is no answer here either, and goes with the same switch.
+ * One already set keeps what it says.
  */
-export const startsWithUnknown = (field: DealBreakerField): boolean => field !== "smoking";
+export const startsWithUnknown = (field: DealBreakerField): boolean =>
+  field !== "smoking" && field !== "hasKids";
 
 export const DealBreaker = z
   .object({
     field: DealBreakerField,
     /** The answers of others the person accepts; at least one, each an option of the field, and one alone on a number (the API holds that). */
     accept: z.array(z.string().min(1).max(40)).min(1).max(60),
-    /** Whether a person who left the field unanswered passes. */
+    /** Whether a person who left the field unanswered, or preferred not to say, passes. */
     includeUnknown: z.boolean(),
   })
   .strict()

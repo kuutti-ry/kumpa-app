@@ -175,19 +175,21 @@ describe("SectionScreen", () => {
 
   it("shows the section's own fields only", async () => {
     fakeApi();
-    await show(<SectionScreen section="lifestyle" />);
+    await show(<SectionScreen section="smoking" />);
     await waitFor(() => expect(screen.getByText("Smoking")).toBeTruthy());
-    expect(screen.getByText("Pets")).toBeTruthy();
-    expect(screen.queryByText("Languages")).toBeNull();
+    expect(screen.getByText("Other nicotine")).toBeTruthy();
+    expect(screen.queryByText("Drinking")).toBeNull();
     expect(screen.queryByLabelText("Name on your card")).toBeNull();
   });
 
   describe("the school and the guild, with the education (#677)", () => {
-    it("asks the school after the level, and the guild only once a school is named", async () => {
+    it("asks the school once the level says there is one, and the guild only once a school is named", async () => {
       fakeApi();
       await show(<SectionScreen section="education" />);
       await waitFor(() => expect(screen.getByText("Education level *")).toBeTruthy());
-      expect(screen.getByText("University")).toBeTruthy();
+      expect(screen.queryByText("School")).toBeNull();
+      await press(option("Master's or YAMK"));
+      expect(screen.getByText("School")).toBeTruthy();
       expect(screen.queryByText("Guild or student association")).toBeNull();
       await more();
       await press(option("Hanken School of Economics"));
@@ -202,7 +204,7 @@ describe("SectionScreen", () => {
     it("saves the school and the guild on leaving, the rest of the document with them", async () => {
       const { puts } = fakeApi({ profile: stored({ education: "maisteri" }) });
       const view = await show(<SectionScreen section="education" />);
-      await waitFor(() => expect(screen.getByText("University")).toBeTruthy());
+      await waitFor(() => expect(screen.getByText("School")).toBeTruthy());
       await press(option("Aalto University"));
       await more();
       await press(option("Teknologföreningen (TF)"));
@@ -219,17 +221,19 @@ describe("SectionScreen", () => {
     it("saves a school taken back without its guilds: an update names no guild of a school it does not name", async () => {
       const { puts } = fakeApi({
         profile: stored({
+          education: "maisteri",
           university: ["aalto", "hanken"],
           guild: ["aalto_teknologforeningen", "hanken_shs"],
         }),
       });
       const view = await show(<SectionScreen section="education" />);
-      await waitFor(() => expect(screen.getByText("University")).toBeTruthy());
+      await waitFor(() => expect(screen.getByText("School")).toBeTruthy());
       await press(option("Aalto University"));
       expect(screen.queryByRole("button", { name: "Teknologföreningen (TF)" })).toBeNull();
       await leaveAndGo(view);
       expect(puts).toHaveLength(1);
       expect((puts[0] as { fields: unknown }).fields).toEqual({
+        education: "maisteri",
         university: ["hanken"],
         guild: ["hanken_shs"],
       });
@@ -262,6 +266,51 @@ describe("SectionScreen", () => {
     },
   );
 
+  it.each([
+    ["name", "Write your first name or a nickname."],
+    ["height", "In centimetres, without shoes."],
+    ["languages", "Pick every language you could hold a conversation in."],
+    ["monogamy", "Pick the kind of relationship you want."],
+    ["religion", "Pick the one closest to your beliefs."],
+    ["exercise", "Pick how often you exercise."],
+    ["pets", "Pick the pets you have, or No pets."],
+    ["zodiac", "Pick your sign. Corgi counts."],
+    ["hobbies", "Pick as many as you like. If yours is missing, pick Something else and type it."],
+    ["bio", "Write anything the questions missed, up to 500 characters."],
+  ])(
+    "says once how to answer the %s, under the title that asks it (#958)",
+    async (section, caption) => {
+      fakeApi();
+      await show(<SectionScreen section={section} />);
+      await waitFor(() => expect(screen.getAllByText(caption)).toHaveLength(1));
+    },
+  );
+
+  it.each([
+    [
+      "smoking",
+      [
+        "Pick the one closest to you. Vapes, snus and pouches come next.",
+        "Pick everything you use.",
+      ],
+    ],
+    ["drinking", ["Pick how often you drink.", "Pick what you think about it, not what you do."]],
+    [
+      "kids",
+      [
+        "Pick the one that is true for you now.",
+        "Pick what you think today. You can change it later.",
+      ],
+    ],
+    ["politics", ["Pick every party you could vote for, or None of them."]],
+  ])("says under each question of the %s how to answer it (#958)", async (section, captions) => {
+    fakeApi();
+    await show(<SectionScreen section={section} />);
+    for (const caption of captions) {
+      await waitFor(() => expect(screen.getAllByText(caption)).toHaveLength(1));
+    }
+  });
+
   it("asks the politics by the question itself, which its title does not say (#912)", async () => {
     fakeApi();
     await show(<SectionScreen section="politics" />);
@@ -273,7 +322,9 @@ describe("SectionScreen", () => {
     fakeApi();
     await show(<SectionScreen section="prompts" />);
     await waitFor(() => expect(screen.getByText("Questions")).toBeTruthy());
-    expect(screen.getByText("Answer at least three and at most six.")).toBeTruthy();
+    expect(
+      screen.getByText("Pick 3 to 6 questions and answer each in a sentence or two."),
+    ).toBeTruthy();
     expect(screen.getByText("0 of 3 answered")).toBeTruthy();
     expect(screen.queryByText(/^Your card needs/)).toBeNull();
     expect(screen.queryByText(`* ${NEEDED}`)).toBeNull();
@@ -282,7 +333,7 @@ describe("SectionScreen", () => {
 
   it("says nothing of what the card needs in a section that holds none of it (#616)", async () => {
     fakeApi();
-    await show(<SectionScreen section="lifestyle" />);
+    await show(<SectionScreen section="smoking" />);
     await waitFor(() => expect(screen.getByText("Smoking")).toBeTruthy());
     expect(screen.queryByText(/^Your card needs/)).toBeNull();
     expect(screen.queryByText(`* ${NEEDED}`)).toBeNull();
@@ -290,13 +341,13 @@ describe("SectionScreen", () => {
 
   it("keeps the section's name and the way back pinned above its fields", async () => {
     fakeApi();
-    await show(<SectionScreen section="lifestyle" />);
+    await show(<SectionScreen section="smoking" />);
     await waitFor(() => expect(screen.getByText("Smoking")).toBeTruthy());
-    expectPinnedHeader("Lifestyle", "Back to your profile");
+    expectPinnedHeader("Smoking and nicotine", "Back to your profile");
   });
 
-  // The basics, the relationship and the beliefs were sections until #912.
-  it.each(["nonsense", "basics", "relationship", "beliefs"])(
+  // The basics, the relationship and the beliefs were sections until #912, the lifestyle until #958.
+  it.each(["nonsense", "basics", "relationship", "beliefs", "lifestyle"])(
     "sends an address that is no section to the list: %s",
     async (section) => {
       fakeApi();
@@ -343,7 +394,7 @@ describe("SectionScreen", () => {
 
   it("saves a Hide on leaving, as any other change, with the answer kept (#515)", async () => {
     const { puts } = fakeApi({ profile: stored({ smoking: "never" }) });
-    const view = await show(<SectionScreen section="lifestyle" />);
+    const view = await show(<SectionScreen section="smoking" />);
     await waitFor(() => expect(screen.getByText("Smoking")).toBeTruthy());
     await press(cardBox("Smoking"));
     // Nothing goes before the leaving: the section saves once, on leaving.
@@ -352,13 +403,13 @@ describe("SectionScreen", () => {
     expect(puts).toHaveLength(1);
     expect(puts[0]).toMatchObject({
       fields: { smoking: "never" },
-      hiddenFields: ["religion", "politics", "smoking"],
+      hiddenFields: ["religion", "politics", "education", "smoking"],
     });
   });
 
   it("saves nothing when a Hide was taken back before leaving (#515)", async () => {
     const { puts } = fakeApi({ profile: stored({ smoking: "never" }) });
-    const view = await show(<SectionScreen section="lifestyle" />);
+    const view = await show(<SectionScreen section="smoking" />);
     await waitFor(() => expect(screen.getByText("Smoking")).toBeTruthy());
     await press(cardBox("Smoking"));
     await press(cardBox("Smoking"));
@@ -643,10 +694,8 @@ describe("SectionScreen", () => {
       // The label, which says where the name is seen, and no line on the length.
       expect(screen.getByText("Name on your card")).toBeTruthy();
       expect(screen.getByLabelText("Name on your card").props.maxLength).toBe(20);
-      // An example in the empty box (#863).
-      expect(screen.getByLabelText("Name on your card").props.placeholder).toBe(
-        "First name or nickname",
-      );
+      // The caption says what to write, so the empty box does not say it again (#958).
+      expect(screen.getByLabelText("Name on your card").props.placeholder).toBeUndefined();
       expect(screen.queryByText(/How you want to be called/)).toBeNull();
     });
 
@@ -675,11 +724,11 @@ describe("SectionScreen", () => {
       expect((puts[0] as { fields: unknown }).fields).toEqual({ height: 172 });
     });
 
-    it("says of the job title only what to leave out: the field stops at its length by itself", async () => {
+    it("says of the job title what to write and what to leave out, and no length: the field stops at it by itself", async () => {
       fakeApi();
       await show(<SectionScreen section="work" />);
       await waitFor(() => expect(screen.getByLabelText("Job title")).toBeTruthy());
-      expect(screen.getByText("Leave out your employer’s name")).toBeTruthy();
+      expect(screen.getByText("Write what you do, but not who you work for.")).toBeTruthy();
       expect(screen.queryByText(/characters/)).toBeNull();
       expect(screen.getByLabelText("Job title").props.maxLength).toBe(40);
     });
@@ -688,10 +737,10 @@ describe("SectionScreen", () => {
   describe("what it draws the answers as (#581)", () => {
     it("a section of several fields, each field's options by their own kind", async () => {
       fakeApi();
-      await show(<SectionScreen section="lifestyle" />);
+      await show(<SectionScreen section="smoking" />);
       await waitFor(() => expect(screen.getByText("Smoking")).toBeTruthy());
-      expect(option("Vaping").props.accessibilityRole).toBe("radio");
-      expect(option("Dog").props.accessibilityRole).toBe("checkbox");
+      expect(option("Prefer not to say").props.accessibilityRole).toBe("radio");
+      expect(option("Snus").props.accessibilityRole).toBe("checkbox");
       expect(screen.getByLabelText("Smoking").props.accessibilityRole).toBe("radiogroup");
     });
 
@@ -748,7 +797,7 @@ describe("SectionScreen", () => {
         ? json({ error: { code: "internal_error", message: "x", requestId: "r" } }, 500)
         : json({ profile: null, completeness: { complete: false, missing }, home: null }),
     ) as unknown as typeof fetch;
-    await show(<SectionScreen section="lifestyle" />);
+    await show(<SectionScreen section="smoking" />);
     expect(screen.getByText(FAILED_TO_LOAD)).toBeTruthy();
     // Why, in words: the API answered 500.
     expect(
@@ -775,11 +824,11 @@ describe("SectionScreen", () => {
 
   it("gives a refusal it has no words for the generic line, and the close control keeps the person here", async () => {
     fakeApi({ saveStatus: 422, saveCode: "validation_failed" });
-    const view = await show(<SectionScreen section="lifestyle" />);
+    const view = await show(<SectionScreen section="smoking" />);
     await waitFor(() => expect(screen.getByText("Smoking")).toBeTruthy());
-    await press(option("Dog"));
+    await press(option("Snus"));
     await leaveAndGo(view);
-    await show(<SectionScreen section="lifestyle" />);
+    await show(<SectionScreen section="smoking" />);
     await waitFor(() =>
       expect(
         screen.getAllByText("We couldn’t save your changes. Check your answers and try again.")
@@ -800,7 +849,7 @@ describe("SectionScreen", () => {
   });
 
   describe("what one is here for, a section of its own (#542)", () => {
-    const LEAD = "Only people looking for the same thing will see your card.";
+    const LEAD = "Pick one. You will meet people looking for the same.";
     const QUESTION = "What are you here for?";
     const BACK = "Back to what you seek";
     /** An answer by its word, chosen or not: the chosen one's name carries its mark. */
@@ -808,7 +857,7 @@ describe("SectionScreen", () => {
       screen.getByRole("radio", { name: new RegExp(`^(✓ )?${name}$`) });
     const ready = () => waitFor(() => expect(option("Something casual")).toBeTruthy());
 
-    it("is titled by onboarding's question, says what the answer does, and goes back to What you seek", async () => {
+    it("is titled by onboarding's question, says how to answer it, and goes back to What you seek", async () => {
       fakeApi({ profile: stored({ intent: "casual" }) });
       await show(<SectionScreen section="intent" />);
       await ready();
@@ -824,13 +873,13 @@ describe("SectionScreen", () => {
         "fi-FI",
         "Mitä etsit täältä?",
         "Takaisin siihen, mitä etsit",
-        "Sinut näkevät vain ne, jotka etsivät samaa kuin sinä.",
+        "Valitse yksi. Tapaat ihmisiä, jotka etsivät samaa.",
       ],
       [
         "sv-FI",
         "Vad söker du här?",
         "Tillbaka till vad du söker",
-        "Du syns bara för personer som söker samma sak som du.",
+        "Välj ett alternativ. Du får träffa personer som söker samma sak.",
       ],
     ])("speaks %s", async (tag, title, back, lead) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
@@ -888,7 +937,7 @@ describe("SectionScreen", () => {
       expect(puts).toEqual([
         expect.objectContaining({
           fields: { intent: "casual" },
-          hiddenFields: ["religion", "politics", "intent"],
+          hiddenFields: ["religion", "politics", "education", "intent"],
         }),
       ]);
     });

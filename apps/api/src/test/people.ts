@@ -1,6 +1,7 @@
 import type { Queryable } from "@kuutti/db";
-import type { ProfileFields } from "@kuutti/schema";
+import { type ProfileFields, STARTS_OFF_CARD } from "@kuutti/schema";
 import { versionsInForce } from "../identity/index.ts";
+import { startWithEveryAge } from "../matching/index.ts";
 
 /**
  * Kept places of the list at known distances (ADR-061): `HOME`, Kallio, and from
@@ -75,15 +76,18 @@ const PROMPTS = ["sunday", "ask_me", "forest", "boat_name", "proud_of", "overrat
 export const promptsOf = (many: number) =>
   PROMPTS.slice(0, many).map((key) => ({ key, answer: `An answer to ${key}.` }));
 
-/** A profile, three approved photos and both hard rows for accounts that have none (`complete`). */
+/**
+ * A profile, with off its card what a first save leaves off (#958), three approved photos and both
+ * hard rows for accounts that have none (`complete`).
+ */
 export async function completeProfiles(
   db: Queryable,
   ids: readonly string[],
   options: PeopleOptions = {},
 ): Promise<void> {
   await db.query(
-    `INSERT INTO profile (account_id, display_name, bio, fields, prompts)
-     SELECT id, 'Aino', $2, $3::jsonb, $4::jsonb FROM unnest($1::uuid[]) AS id`,
+    `INSERT INTO profile (account_id, display_name, bio, fields, prompts, hidden_fields)
+     SELECT id, 'Aino', $2, $3::jsonb, $4::jsonb, $5::text[] FROM unnest($1::uuid[]) AS id`,
     [
       ids,
       options.bio === "none"
@@ -91,6 +95,7 @@ export async function completeProfiles(
         : "A bio that is long enough to count as one, by the rule of the profile.",
       JSON.stringify({ ...NEEDED, ...options.fields, intent: options.intent ?? "open_to_either" }),
       JSON.stringify(promptsOf(options.prompts ?? 3)),
+      STARTS_OFF_CARD,
     ],
   );
   await db.query(
@@ -103,7 +108,8 @@ export async function completeProfiles(
     `INSERT INTO preferences (account_id, field, value, mode, include_unknown)
      SELECT id, f.field, f.value::jsonb, 'hard', false
      FROM unnest($1::uuid[]) AS id,
-          (VALUES ('seeks', $2), ('age_window', $3)) AS f(field, value)`,
+          (VALUES ('seeks', $2), ('age_window', $3)) AS f(field, value)
+     ON CONFLICT (account_id, field) DO UPDATE SET value = EXCLUDED.value`,
     [
       ids,
       JSON.stringify(options.seeks ?? ["man"]),
@@ -151,6 +157,8 @@ export async function people(
         (b as unknown as { registered_at: Date }).registered_at.getTime(),
     )
     .map((r) => r.id);
+  // As the sign-in leaves everybody (#958); an erased account keeps no ages.
+  if (state !== "deleted") await startWithEveryAge(db, ids, new Date());
   if (options.consented) await consentsOf(db, ids);
   if (options.complete) await completeProfiles(db, ids, options);
   return ids;

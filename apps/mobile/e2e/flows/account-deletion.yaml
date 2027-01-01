@@ -1,8 +1,9 @@
 # Deleting the account (#51, TD-7, ADR-007): Settings asks first, keeping the
 # account closes the question with nothing deleted, and "Delete account"
 # erases the account at once and signs the person out. The same person's next
-# bank login is refused for the cooldown, with the date. Sofia is a newcomer:
-# her first login registers her, so the flow needs nobody else's state, and
+# bank login is refused for the cooldown, with the date. Sofia has an account
+# where onboarding.yaml ran on the same database, and where it did not this login
+# makes one; the flow reads neither, so it needs no other flow before it.
 # `pnpm demo:reset` forgets her identity, the cooldown with it.
 appId: fi.kumpa
 name: Deleting the account asks first, signs the person out, and the next login is refused until the cooldown ends

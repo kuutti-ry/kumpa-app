@@ -7,6 +7,8 @@ import {
   PROFILE_FIELDS,
   PROMPT_KEYS,
   type SharedField,
+  schoolName,
+  VOCATIONAL_SCHOOLS,
   type VoiceId,
 } from "@kuutti/schema";
 import * as fc from "fast-check";
@@ -262,5 +264,20 @@ describe("the part in the export's words", () => {
     expect(
       exportedAnchor(t.en, { kind: "shared", field: "guild", option: "helsinki_other" }).inWords,
     ).toBe("Liked what you share: Another guild");
+  });
+
+  it("names a vocational school by its own name in every language, and a university in the reader's (#958)", () => {
+    const named = (say: typeof t.en, option: string) =>
+      exportedAnchor(say, { kind: "shared", field: "university", option }).inWords;
+    for (const say of Object.values(t)) {
+      for (const school of VOCATIONAL_SCHOOLS) {
+        expect(named(say, school)).toContain(schoolName(school));
+      }
+      // The one written out, so that the names are not read from the list alone.
+      expect(named(say, "voc_stadin_ao")).toContain("Stadin ammattiopisto");
+    }
+    expect(named(t.en, "voc_other")).toBe("Liked what you share: Another vocational school");
+    expect(named(t.en, "helsinki")).toBe("Liked what you share: University of Helsinki");
+    expect(named(t.fi, "helsinki")).toContain("Helsingin yliopisto");
   });
 });

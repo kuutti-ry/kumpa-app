@@ -184,7 +184,9 @@ describe("with a recording", () => {
     const lines = serve({ voice: ANSWER });
     await renderWithTheme(<VoiceScreen />);
     await press("Record again");
-    expect(await screen.findByText("Pick a question and record up to 30 seconds.")).toBeTruthy();
+    expect(
+      await screen.findByText("Pick a question and answer it out loud, up to 30 seconds."),
+    ).toBeTruthy();
     expect(screen.getByRole("radio", { name: "✓ My worst joke" })).toBeTruthy();
     // What was answered in writing is not asked aloud.
     expect(questions()).not.toContain("My ideal Sunday");

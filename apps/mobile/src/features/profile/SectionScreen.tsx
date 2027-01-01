@@ -11,12 +11,13 @@ import { Text } from "@/components/ui/text";
 import { useT } from "@/lib/locale";
 import { RevealProvider, useReveal } from "@/lib/reveal";
 import { BioEditor } from "./BioEditor";
+import { Caption } from "./Caption";
 import { ConfirmLeaveDialog } from "./ConfirmLeave";
 import { profileErrorText } from "./errorText";
 import { FieldEditor } from "./FieldEditor";
 import { fieldLabelKey } from "./keys";
 import { NeededNote } from "./NeededNote";
-import { carriesContact, OwnWords } from "./OwnWords";
+import { carriesContact, OwnWords, writtenIn } from "./OwnWords";
 import { usePrompts } from "./PromptsEditor";
 import { promptsProgress } from "./progress";
 import {
@@ -49,7 +50,6 @@ export function NameEditor({
       <Text variant="muted">{t("profile.displayName.label")}</Text>
       <OwnWords
         accessibilityLabel={t("profile.displayName.label")}
-        placeholder={t("profile.displayName.placeholder")}
         value={value}
         maxLength={DISPLAY_NAME_MAX}
         autoCapitalize="words"
@@ -67,11 +67,7 @@ const wordsOf = (item: SectionItem, draft: ProfileUpdate): (string | null | unde
       ? [draft.bio]
       : item === "prompts"
         ? draft.prompts.map((prompt) => prompt.answer)
-        : item === "occupationTitle"
-          ? [draft.fields.occupationTitle]
-          : item === "universityAbroad"
-            ? [draft.fields.universityAbroad]
-            : [];
+        : writtenIn({ [item]: draft.fields[item] });
 
 function ItemEditor({
   item,
@@ -83,7 +79,7 @@ function ItemEditor({
   item: SectionItem;
   draft: ProfileUpdate;
   update: Update;
-  /** Its screen's own title: a field of that name does not say it again. */
+  /** Its screen's own title: a field of that name does not say it again, and its caption stands under it. */
   title: PlainMessageKey;
   /** The questions picked, or the list while there is none. */
   prompts: ReactNode;
@@ -91,15 +87,25 @@ function ItemEditor({
   const { t } = useT();
   if (item === "displayName") {
     return (
-      <NameEditor value={draft.displayName} onChange={(displayName) => update({ displayName })} />
+      <>
+        <Caption asked="name" />
+        <NameEditor value={draft.displayName} onChange={(displayName) => update({ displayName })} />
+      </>
     );
   }
-  if (item === "bio") return <BioEditor untitled draft={draft} update={update} />;
+  if (item === "bio") {
+    return (
+      <>
+        <Caption asked="bio" />
+        <BioEditor untitled draft={draft} update={update} />
+      </>
+    );
+  }
   if (item === "prompts") {
     return (
       <>
         <View className="gap-[4px]">
-          <Text>{t("profile.prompts.explain")}</Text>
+          <Caption asked="prompts" />
           <Text variant="muted" accessibilityLiveRegion="polite">
             {t("profile.later.progress", promptsProgress(draft.prompts))}
           </Text>
@@ -108,14 +114,18 @@ function ItemEditor({
       </>
     );
   }
+  const untitled = title === fieldLabelKey(item);
   return (
-    <FieldEditor
-      field={item}
-      draft={draft}
-      update={update}
-      untitled={title === fieldLabelKey(item)}
-      needed={isNeeded(item)}
-    />
+    <>
+      {untitled && <Caption asked={item} />}
+      <FieldEditor
+        field={item}
+        draft={draft}
+        update={update}
+        untitled={untitled}
+        needed={isNeeded(item)}
+      />
+    </>
   );
 }
 
@@ -124,8 +134,8 @@ function ItemEditor({
  * saves on leaving (`useSaveOnLeave`), and a refusal brings it back with the
  * draft and the reason. Not a save per tap: a refused bio is best said on the
  * screen that holds it. Each section saves only its own changes onto the
- * document as stored (useProfile). What one is here for says beside its answer what the
- * answer does, and goes back to What you seek (#542). Opened for one answer
+ * document as stored (useProfile). What one is here for goes back to What you
+ * seek (#542). Opened for one answer
  * (`once`, from a deal-breaker's row or its "Answer it"), the arrow says it
  * goes back there.
  */
@@ -216,8 +226,6 @@ export function SectionScreen({ section: id, once = false }: { section: string; 
           {profile.notice?.kind === "error" && !saidAtField && (
             <Text accessibilityLiveRegion="assertive">{profileErrorText(profile.notice, t)}</Text>
           )}
-
-          {section === INTENT_SECTION && <Text>{t("profile.seek.intent.explain")}</Text>}
 
           {/* No note on the article 9 consent over politics and religion: Settings is the
             one place that names it and takes it back (ADR-019 §4, #204, #239). */}

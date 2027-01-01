@@ -77,6 +77,8 @@ export type CastPerson = {
   home: string;
   /** The card shows the area's name, where the area is kept. */
   showsArea?: true;
+  /** The card says the level of education, which starts off it (`STARTS_OFF_CARD`, #958). */
+  showsEducation?: true;
   locale: "fi" | "sv" | "en";
   title: string;
   hobbies: NonNullable<ProfileFields["hobbies"]>;
@@ -99,7 +101,7 @@ export const CAST: readonly CastPerson[] = [
     showsArea: true,
     locale: "en",
     title: "Wedding DJ",
-    hobbies: ["making_music", "concerts", "karaoke", "board_games", "cycling"],
+    hobbies: ["making_music", "concerts", "karaoke", "board_games", "cycling", "other"],
     pets: ["cat"],
     bio: "I play weddings on Saturdays and teach physics on weekdays. Both crowds ignore me until the end, and then they want one more. In between I fix old synthesisers, burn toast and lose arguments to my cat, who has strong views about bass. I am at my best on a long walk with nowhere to be, and I will happily explain why the sky is blue while you pretend not to know.",
     prompts: [
@@ -120,6 +122,7 @@ export const CAST: readonly CastPerson[] = [
       },
     ],
     about: {
+      hobbyOther: "Old synthesisers",
       monogamy: "monogamous",
       hasKids: "no",
       wantsKids: "not_sure",
@@ -141,6 +144,7 @@ export const CAST: readonly CastPerson[] = [
     gender: "man",
     answers: MEN_FOR_MEMBERS,
     home: "33500",
+    showsEducation: true,
     locale: "fi",
     title: "Bussinkuljettaja",
     hobbies: ["fishing", "sauna", "cottage", "forest_walks", "cooking"],
@@ -172,6 +176,7 @@ export const CAST: readonly CastPerson[] = [
       exercise: "sometimes",
       status: ["at_work"],
       field: ["service", "transport"],
+      university: ["voc_tredu"],
     },
   },
   {
@@ -181,6 +186,7 @@ export const CAST: readonly CastPerson[] = [
     gender: "man",
     answers: MEN_FOR_MEMBERS,
     home: "04200",
+    showsEducation: true,
     locale: "en",
     title: "Accountant",
     hobbies: ["horses", "running", "puzzles", "cinema", "forest_walks"],
@@ -347,6 +353,7 @@ export const CAST: readonly CastPerson[] = [
       exercise: "daily",
       status: ["at_work"],
       field: ["service", "public_sector"],
+      university: ["voc_other"],
       zodiac: "taurus",
     },
   },
@@ -391,6 +398,7 @@ export const CAST: readonly CastPerson[] = [
       exercise: "daily",
       status: ["entrepreneur"],
       field: ["service"],
+      university: ["voc_redu"],
     },
   },
   {
@@ -401,6 +409,7 @@ export const CAST: readonly CastPerson[] = [
     answers: MEN_FOR_MEMBERS,
     home: "02150",
     showsArea: true,
+    showsEducation: true,
     locale: "en",
     title: "Software developer",
     hobbies: ["baking", "cycling", "programming", "chess", "reading"],
@@ -614,6 +623,7 @@ export const CAST: readonly CastPerson[] = [
       exercise: "daily",
       status: ["at_work"],
       field: ["service", "transport"],
+      university: ["voc_savon_ao"],
     },
   },
   {
@@ -704,6 +714,7 @@ export const CAST: readonly CastPerson[] = [
       exercise: "sometimes",
       status: ["entrepreneur"],
       field: ["trades", "arts"],
+      university: ["voc_axxell"],
     },
   },
   {
@@ -757,6 +768,7 @@ export const CAST: readonly CastPerson[] = [
     gender: "man",
     answers: MEN_FOR_MEMBERS,
     home: "99130",
+    showsEducation: true,
     locale: "en",
     title: "Geography teacher",
     hobbies: ["astronomy", "skiing", "photography", "hiking", "sauna"],
@@ -802,6 +814,7 @@ export const CAST: readonly CastPerson[] = [
     gender: "man",
     answers: MEN_FOR_MEMBERS,
     home: "00980",
+    showsEducation: true,
     locale: "en",
     title: "Structural engineer",
     hobbies: ["foraging", "karaoke", "cooking", "hiking", "dinner_parties"],
@@ -961,7 +974,7 @@ export const CAST: readonly CastPerson[] = [
     ],
     about: {
       monogamy: "monogamous",
-      hasKids: "yes_not_with_me",
+      hasKids: "prefer_not_to_say",
       wantsKids: "dont_want",
       smoking: "never",
       nicotine: ["none"],
@@ -1059,6 +1072,7 @@ export const CAST: readonly CastPerson[] = [
       exercise: "weekly",
       status: ["at_work"],
       field: ["trades"],
+      university: ["voc_omnia"],
       zodiac: "taurus",
     },
   },
@@ -1070,9 +1084,10 @@ export const CAST: readonly CastPerson[] = [
     gender: "woman",
     answers: WOMEN_FOR_MEMBERS,
     home: "00100",
+    showsEducation: true,
     locale: "en",
     title: "School principal",
-    hobbies: ["dance", "theatre", "travelling", "reading", "cooking"],
+    hobbies: ["dance", "theatre", "travelling", "reading", "cooking", "other"],
     pets: ["other"],
     bio: "School principal on weekdays, roller derby on Tuesdays. I am looking for somebody who laughs loudly and does not mind a goat eating their scarf. The goat is Matilda and lives at my sister's farm, where I spend most summers. I have two grown sons who think my derby name is embarrassing, which is the point. I love the theatre, overnight trains and dancing in the kitchen while dinner burns.",
     prompts: [
@@ -1093,6 +1108,7 @@ export const CAST: readonly CastPerson[] = [
       },
     ],
     about: {
+      hobbyOther: "Roller derby",
       monogamy: "monogamous",
       hasKids: "yes_not_with_me",
       wantsKids: "dont_want",
@@ -1162,7 +1178,7 @@ export const CAST: readonly CastPerson[] = [
     home: "11100",
     locale: "fi",
     title: "Rekkakuski",
-    hobbies: ["road_trips", "sauna", "dogs", "travelling", "karaoke"],
+    hobbies: ["road_trips", "sauna", "dogs", "travelling", "karaoke", "other"],
     pets: ["dog"],
     bio: "Ajan rekkaa pitkin Suomea ja chihuahua istuu kojelaudalla. Sauna, keilaus ja hyvä nauru riittävät minulle. Koira on Pirkko, ja se on nähnyt enemmän Suomea kuin useimmat ihmiset. Tunnen jokaisen huoltoaseman munkit Hangosta Utsjoelle ja osaan sanoa, missä ne ovat parhaita. Viikonloppuisin keilaan ystävien kanssa ja saunon niin pitkään, että Pirkko käy hakemassa. Etsin suoraa ja hauskaa seuraa, jolla on lämmin sydän.",
     prompts: [
@@ -1183,6 +1199,7 @@ export const CAST: readonly CastPerson[] = [
       },
     ],
     about: {
+      hobbyOther: "Keilaus",
       monogamy: "monogamous",
       hasKids: "yes_not_with_me",
       wantsKids: "dont_want",
@@ -1204,6 +1221,7 @@ export const CAST: readonly CastPerson[] = [
     gender: "woman",
     answers: WOMEN_FOR_MEMBERS,
     home: "20100",
+    showsEducation: true,
     locale: "en",
     title: "Greenhouse gardener",
     hobbies: ["gardening", "cycling", "cooking", "baking", "board_games"],
@@ -1271,7 +1289,7 @@ export const CAST: readonly CastPerson[] = [
       },
     ],
     about: {
-      identityLabel: "non_binary",
+      identityLabel: ["non_binary"],
       monogamy: "polyamorous",
       hasKids: "no",
       wantsKids: "dont_want",
@@ -1295,6 +1313,7 @@ export const CAST: readonly CastPerson[] = [
     answers: NON_BINARY_PEOPLE,
     home: "00500",
     showsArea: true,
+    showsEducation: true,
     locale: "en",
     title: "Costume maker",
     hobbies: ["theatre", "crafts", "forest_walks", "museums", "dogs"],
@@ -1318,7 +1337,7 @@ export const CAST: readonly CastPerson[] = [
       },
     ],
     about: {
-      identityLabel: "genderqueer",
+      identityLabel: ["genderqueer", "genderfluid"],
       monogamy: "monogamous",
       hasKids: "no",
       wantsKids: "not_sure",
@@ -1387,6 +1406,7 @@ export const CAST: readonly CastPerson[] = [
     gender: "man",
     answers: YOUNGER_PEOPLE,
     home: "00930",
+    showsEducation: true,
     locale: "en",
     title: "Software tester",
     hobbies: ["football", "baking", "video_games", "dogs", "cinema"],
@@ -1556,6 +1576,7 @@ export const CAST: readonly CastPerson[] = [
       exercise: "weekly",
       status: ["at_work"],
       field: ["trades"],
+      university: ["voc_tredu"],
     },
   },
   {
@@ -1638,7 +1659,7 @@ export const CAST: readonly CastPerson[] = [
       hasKids: "no",
       wantsKids: "not_sure",
       smoking: "never",
-      nicotine: ["none"],
+      nicotine: ["vaping"],
       education: "kandi",
       drinking: "rarely",
       drugsAttitude: "not_my_thing",
@@ -1769,7 +1790,7 @@ export const CAST: readonly CastPerson[] = [
       hasKids: "no",
       wantsKids: "want",
       smoking: "never",
-      nicotine: ["pouches"],
+      nicotine: ["vaping", "pouches"],
       education: "toinen_aste",
       drinking: "socially",
       drugsAttitude: "not_my_thing",
@@ -1777,6 +1798,7 @@ export const CAST: readonly CastPerson[] = [
       exercise: "weekly",
       status: ["at_work"],
       field: ["trades"],
+      university: ["voc_gradia"],
     },
   },
   // Younger women.
@@ -1819,6 +1841,7 @@ export const CAST: readonly CastPerson[] = [
       exercise: "daily",
       status: ["student"],
       field: ["science"],
+      university: ["voc_riveria"],
     },
   },
   {
@@ -1828,6 +1851,7 @@ export const CAST: readonly CastPerson[] = [
     gender: "woman",
     answers: YOUNGER_PEOPLE,
     home: "00560",
+    showsEducation: true,
     locale: "en",
     title: "Baker",
     hobbies: ["baking", "dance", "concerts", "coffee", "cinema"],
@@ -1863,6 +1887,7 @@ export const CAST: readonly CastPerson[] = [
       exercise: "weekly",
       status: ["at_work"],
       field: ["service"],
+      university: ["voc_perho"],
     },
   },
   {
@@ -1872,6 +1897,7 @@ export const CAST: readonly CastPerson[] = [
     gender: "woman",
     answers: YOUNGER_PEOPLE,
     home: "10600",
+    showsEducation: true,
     locale: "sv",
     title: "Veterinärstudent",
     hobbies: ["horses", "sailing", "swimming", "forest_walks", "baking"],
@@ -2008,6 +2034,7 @@ export const CAST: readonly CastPerson[] = [
     answers: YOUNGER_PEOPLE,
     home: "00510",
     showsArea: true,
+    showsEducation: true,
     locale: "en",
     title: "Trainee lawyer",
     hobbies: ["martial_arts", "reading", "cats", "gym", "dinner_parties"],
@@ -2057,7 +2084,7 @@ export const CAST: readonly CastPerson[] = [
     home: "04200",
     locale: "en",
     title: "Cartographer",
-    hobbies: ["running", "puzzles", "dogs", "hiking", "forest_walks"],
+    hobbies: ["running", "puzzles", "dogs", "hiking", "forest_walks", "other"],
     pets: ["dog"],
     bio: "Cartographer and orienteer, which does not stop me from getting lost. My terrier hides in the laundry. I will always know roughly where north is. At work I draw very precise maps for very patient people; at weekends I run through forests with a compass and a terrier who ignores it. I love jigsaw puzzles of maps, which my friends find hilarious. Looking for someone who enjoys a detour.",
     prompts: [
@@ -2078,6 +2105,7 @@ export const CAST: readonly CastPerson[] = [
       },
     ],
     about: {
+      hobbyOther: "Orienteering",
       monogamy: "monogamous",
       hasKids: "no",
       wantsKids: "want",
@@ -2213,7 +2241,7 @@ export const CAST: readonly CastPerson[] = [
       monogamy: "monogamous",
       hasKids: "no",
       wantsKids: "not_sure",
-      smoking: "never",
+      smoking: "prefer_not_to_say",
       nicotine: ["none"],
       education: "toinen_aste",
       drinking: "socially",
@@ -2280,6 +2308,7 @@ export function castPeople(keep: (postalCode: string) => string | null): Synthet
           ...person.about,
         },
         prompts: [...person.prompts],
+        hiddenFields: person.showsEducation ? [] : ["education"],
         specialCategoryConsentedAt: null,
       },
     };

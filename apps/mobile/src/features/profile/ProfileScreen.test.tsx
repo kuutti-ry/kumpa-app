@@ -199,7 +199,7 @@ describe("ProfileScreen", () => {
     ])("says %s, and opens its page", async (_what, voice, words) => {
       fakeApi([[]], { voice });
       await show(<ProfileScreen />);
-      await waitFor(() => expect(screen.getByText("Lifestyle")).toBeTruthy());
+      await waitFor(() => expect(screen.getByText("Hobbies")).toBeTruthy());
       expect(row().props.accessibilityHint).toBe(words);
       await press(row());
       expect(router.push).toHaveBeenCalledWith("/profile/voice");
@@ -224,7 +224,7 @@ describe("ProfileScreen", () => {
     const ready = async (home: HomeSummary | null) => {
       fakeApi([[]], { home });
       await show(<ProfileScreen />);
-      await waitFor(() => expect(screen.getByText("Lifestyle")).toBeTruthy());
+      await waitFor(() => expect(screen.getByText("Hobbies")).toBeTruthy());
     };
 
     it("opens the home's screen", async () => {
@@ -288,7 +288,7 @@ describe("ProfileScreen", () => {
   it("keeps the title, the way back and the card's button pinned above the list", async () => {
     fakeApi([["display_name", "photos"]]);
     await show(<ProfileScreen />);
-    await waitFor(() => expect(screen.getByText("Lifestyle")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Hobbies")).toBeTruthy());
     expectPinnedHeader("Your profile", "Back");
     expectPinnedHeader("Your profile", "See your card");
   });
@@ -296,7 +296,7 @@ describe("ProfileScreen", () => {
   it("has onboarding's four parts and order, a row for each page, with the voice answer and the later questions (#912)", async () => {
     fakeApi([["display_name", "photos"]]);
     await show(<ProfileScreen />);
-    await waitFor(() => expect(screen.getByText("Lifestyle")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Hobbies")).toBeTruthy());
     expect(outline()).toEqual([
       "Back",
       "See your card",
@@ -307,17 +307,20 @@ describe("ProfileScreen", () => {
       "Home",
       "Education",
       "Languages",
+      "Kids",
+      "Smoking and nicotine",
       "LOOKING FOR",
       "What you seek",
       "Relationship structure",
       "MORE ABOUT YOU",
-      "Religion",
-      "Politics",
-      "Lifestyle",
-      "Kids",
-      "Work",
       "Hobbies",
+      "Religion",
+      "Work",
+      "Drinking and drugs",
+      "Politics",
+      "Exercise",
       "Star sign",
+      "Pets",
       "PHOTOS AND WORDS",
       "Photos",
       "Questions",
@@ -341,11 +344,12 @@ describe("ProfileScreen", () => {
     const ready = async () => {
       fakeApi([[]]);
       await show(<ProfileScreen />);
-      await waitFor(() => expect(screen.getByText("Lifestyle")).toBeTruthy());
+      await waitFor(() => expect(screen.getByText("Hobbies")).toBeTruthy());
     };
     const HINTS = [
       ["Politics", "Parties you could vote for"],
-      ["Lifestyle", "Smoking, nicotine, drinking, drugs, exercise and pets"],
+      ["Smoking and nicotine", "Smoking, vaping, snus and nicotine pouches"],
+      ["Drinking and drugs", "How often you drink and your views on drug use"],
       ["Work", "Work status, field and job title"],
       ["Hobbies", "Things you like doing, as many as you like"],
     ];
@@ -363,20 +367,25 @@ describe("ProfileScreen", () => {
     it("says it after what the star means, where a row has both", async () => {
       await ready();
       expect(row("Education").props.accessibilityHint).toBe(
-        `${NEEDED}, Education level, university and guild`,
+        `${NEEDED}, Education level, school and guild`,
       );
     });
 
-    it.each(["Relationship structure", "Religion", "Kids", "Star sign", "About me"])(
-      "has none on %s, which its title says",
-      async (title) => {
-        await ready();
-        expect(row(title).props.accessibilityHint).toBeUndefined();
-      },
-    );
+    it.each([
+      "Relationship structure",
+      "Religion",
+      "Kids",
+      "Exercise",
+      "Pets",
+      "Star sign",
+      "About me",
+    ])("has none on %s, which its title says", async (title) => {
+      await ready();
+      expect(row(title).props.accessibilityHint).toBeUndefined();
+    });
 
     it.each([
-      ["Questions", "Answer at least three and at most six."],
+      ["Questions", "Pick 3 to 6 questions and answer each in a sentence or two."],
       ["Photos", "What others see first on your card"],
       ["What you seek", "Whom, what ages, what you are here for and your deal-breakers"],
     ])("has only what the star says as the hint on %s, and no line (#616)", async (title, line) => {
@@ -391,7 +400,7 @@ describe("ProfileScreen", () => {
         within(row(title))
           .getAllByText(/./, { includeHiddenElements: true })
           .map((node) => node.props.children);
-      expect(lines("Lifestyle")).toEqual(["Lifestyle", "0/6"]);
+      expect(lines("Drinking and drugs")).toEqual(["Drinking and drugs", "0/2"]);
       expect(lines("Questions")).toEqual(["Questions *", "0/3"]);
       expect(lines("Photos")).toEqual(["Photos *", "0/2"]);
       expect(lines("What you seek")).toEqual(["What you seek *", "2/3"]);
@@ -400,15 +409,15 @@ describe("ProfileScreen", () => {
     it.each([
       [
         "fi-FI",
-        "Elämäntavat",
-        "Tupakointi, nikotiini, alkoholi, huumeet, liikunta ja lemmikit",
+        "Alkoholi ja huumeet",
+        "Alkoholin käyttösi ja suhtautumisesi huumeisiin",
         "Kysymykset",
         "Tarvitaan, ennen kuin korttisi voidaan näyttää",
       ],
       [
         "sv-FI",
-        "Livsstil",
-        "Rökning, nikotin, alkohol, droger, motion och husdjur",
+        "Alkohol och droger",
+        "Hur ofta du dricker och din inställning till droger",
         "Frågor",
         "Behövs innan ditt kort kan visas",
       ],
@@ -520,7 +529,7 @@ describe("ProfileScreen", () => {
       home: { town: { fi: "Helsinki", sv: "Helsingfors" }, area: null, showArea: false },
     });
     await show(<ProfileScreen />);
-    await waitFor(() => expect(screen.getByText("Lifestyle")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Hobbies")).toBeTruthy());
     expect(screen.queryByText("Before your card can be shown")).toBeNull();
     expect(screen.queryByText(/complete/i)).toBeNull();
   });
@@ -555,7 +564,8 @@ describe("ProfileScreen", () => {
     expect(progressValue("Education")).toBe("0 of 1 answered");
     expect(progressValue("What you seek")).toBe("Done");
     expect(progressValue("Relationship structure")).toBe("Done");
-    expect(progressValue("Lifestyle")).toBe("1 of 6 answered");
+    expect(progressValue("Smoking and nicotine")).toBe("1 of 2 answered");
+    expect(progressValue("Drinking and drugs")).toBe("0 of 2 answered");
     expect(progressValue("Kids")).toBe("Done");
     expect(progressValue("Work")).toBe("1 of 2 answered");
     expect(progressValue("Questions")).toBe("1 of 3 answered");
@@ -569,11 +579,14 @@ describe("ProfileScreen", () => {
     const hidden = { includeHiddenElements: true };
     expect(screen.getAllByText(/^\d+\/\d+$/, hidden).map((node) => node.props.children)).toEqual([
       "0/1", // Education
+      "1/2", // Smoking and nicotine
       "0/1", // Religion
-      "0/1", // Politics
-      "1/6", // Lifestyle
       "1/2", // Work
+      "0/2", // Drinking and drugs
+      "0/1", // Politics
+      "0/1", // Exercise
       "0/1", // Star sign
+      "0/1", // Pets
       "1/2", // Photos
       "1/3", // Questions
     ]);
@@ -593,7 +606,7 @@ describe("ProfileScreen", () => {
     const ready = async (missing: string[], document?: Document) => {
       fakeApi([missing], { document });
       await show(<ProfileScreen />);
-      await waitFor(() => expect(screen.getByText("Lifestyle")).toBeTruthy());
+      await waitFor(() => expect(screen.getByText("Hobbies")).toBeTruthy());
     };
 
     it("opens the list", async () => {
@@ -624,7 +637,7 @@ describe("ProfileScreen", () => {
     const ready = async (gender?: string | (() => string) | "failing") => {
       fakeApi([[]], gender === undefined ? {} : { gender });
       await show(<ProfileScreen />);
-      await waitFor(() => expect(screen.getByText("Lifestyle")).toBeTruthy());
+      await waitFor(() => expect(screen.getByText("Hobbies")).toBeTruthy());
     };
 
     it("opens the gender's screen", async () => {
@@ -708,7 +721,7 @@ describe("ProfileScreen", () => {
     await waitFor(() => expect(progressValue("Photos")).toBe("Done"));
     fakeApi([[]], { photos: "failing" });
     await show(<ProfileScreen />);
-    await waitFor(() => expect(screen.getAllByText("Lifestyle").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText("Hobbies").length).toBeGreaterThan(0));
     expect(
       screen.getAllByRole("button", { name: "Photos" }).at(-1)?.props.accessibilityValue?.text,
     ).toBeUndefined();
@@ -734,7 +747,7 @@ describe("ProfileScreen", () => {
     >;
     fakeApi([[]], { document: { fields: all } });
     await show(<ProfileScreen />);
-    await waitFor(() => expect(progressValue("Lifestyle")).toBe("5 of 6 answered"));
+    await waitFor(() => expect(progressValue("Smoking and nicotine")).toBe("1 of 2 answered"));
     expect(
       screen.getByRole("button", { name: "Fill in the rest when you have a moment" }),
     ).toBeTruthy();
@@ -743,15 +756,15 @@ describe("ProfileScreen", () => {
   it("opens the photos, a section, the card from the eye, What you seek and the later questions", async () => {
     fakeApi([[]]);
     await show(<ProfileScreen />);
-    await waitFor(() => expect(screen.getByText("Lifestyle")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Hobbies")).toBeTruthy());
     await press(screen.getByRole("button", { name: "Photos" }));
-    await press(screen.getByRole("button", { name: "Lifestyle" }));
+    await press(screen.getByRole("button", { name: "Smoking and nicotine" }));
     await press(screen.getByRole("button", { name: "See your card" }));
     await press(screen.getByRole("button", { name: "What you seek" }));
     await press(screen.getByRole("button", { name: "Fill in the rest when you have a moment" }));
     expect(router.push.mock.calls.map(([path]) => path)).toEqual([
       "/photos",
-      "/profile/section/lifestyle",
+      "/profile/section/smoking",
       "/profile/card",
       "/profile/seek",
       expect.stringMatching(/^\/profile\/later\//),
@@ -796,7 +809,7 @@ describe("ProfileScreen", () => {
     ).toBeTruthy();
     failing = false;
     await press(screen.getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(screen.getByText("Lifestyle")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Hobbies")).toBeTruthy());
     // The photos failed with the profile, and are read again with it.
     expect(progressValue("Photos")).toBe("Done");
   });
@@ -818,7 +831,7 @@ describe("ProfileScreen", () => {
   it("goes back with its back button", async () => {
     fakeApi([[]]);
     await show(<ProfileScreen />);
-    await waitFor(() => expect(screen.getByText("Lifestyle")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Hobbies")).toBeTruthy());
     await press(screen.getByRole("button", { name: "Back" }));
     expect(router.back).toHaveBeenCalledTimes(1);
   });

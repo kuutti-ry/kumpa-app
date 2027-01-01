@@ -274,9 +274,9 @@ export async function giveConsent(
 /**
  * The one consent a person withdraws; terms and privacy end with the
  * account. The special-category consent takes the article 9 answers with it
- * (ADR-019 §4): whom one seeks, so onboarding asks again, a deal-breaker on
- * religion, and the politics and religion of the profile. The rows stay as
- * the record of what was agreed and when.
+ * (ADR-019 §4): whom one seeks, so onboarding asks again, the deal-breakers
+ * on religion and the parties, and the politics and religion of the profile.
+ * The rows stay as the record of what was agreed and when.
  */
 export async function withdrawConsentOf(
   deps: OnboardingDeps,
@@ -327,9 +327,9 @@ export async function declareGender(
       }
     }
     // In this transaction, so that no card says the new gender with the old
-    // word (#552). No log line of its own: it would say what was left.
+    // words (#552). No log line of its own: it would say what was left.
     // shortcut: a save from a second phone that read the profile before this
-    // commit and lands after it brings the word back, since saveProfile does
+    // commit and lands after it brings the words back, since saveProfile does
     // not ask the gender; asking it there, under the same lock, would lift it.
     if (change && before.gender === "non_binary") await clearIdentityLabel(tx, accountId, at);
     return repo.setGender(tx, accountId, gender, change ? at : null);

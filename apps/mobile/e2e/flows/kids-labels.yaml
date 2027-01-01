@@ -1,9 +1,10 @@
-# An option's text follows another answer where the sheet says so (#148):
-# once there are kids, wanting them reads "want more", "no more", "not sure
-# anymore"; the value stored is the same. Kerttu has kids, not living with
-# her, and wants no more; Sanna has none and wants kids. Read only.
+# An option's text follows another answer where the sheet says so (#148): once
+# there are kids, wanting them reads "want more" and "no more", while "haven't
+# decided yet" reads the same for everybody (#958); the value stored is the same.
+# Kerttu has kids, not living with her, and wants no more; Sanna has none and
+# wants kids. Read only.
 appId: fi.kumpa
-name: Once there are kids, the future-kids answers read want more, no more, not sure anymore
+name: Once there are kids, the future-kids answers read want more and no more
 ---
 - runFlow:
     file: ../common/sign-in.yaml
@@ -16,7 +17,7 @@ name: Once there are kids, the future-kids answers read want more, no more, not 
 - waitForAnimationToEnd
 - assertVisible: "Want more|Haluan lisää|Vill ha fler"
 - assertVisible: "✓ No more|✓ Ei enää|✓ Inga fler"
-- assertVisible: "Not sure anymore|En ole enää varma|Inte säker längre"
+- assertVisible: "Haven't decided yet|En ole vielä päättänyt|Har inte bestämt mig än"
 - assertNotVisible: "Want kids|Haluan lapsia|Vill ha barn"
 
 - runFlow: ../common/sign-in.yaml
@@ -26,4 +27,5 @@ name: Once there are kids, the future-kids answers read want more, no more, not 
     timeout: 15000
 - waitForAnimationToEnd
 - assertVisible: "✓ Want kids|✓ Haluan lapsia|✓ Vill ha barn"
+- assertVisible: "Haven't decided yet|En ole vielä päättänyt|Har inte bestämt mig än"
 - assertNotVisible: "Want more|Haluan lisää|Vill ha fler"

@@ -353,7 +353,7 @@ describe("relaxing a deal-breaker for the day (#99, ADR-042)", () => {
     expect(QueueEntry.shape.notAnswered.safeParse(["smoking", "languages"]).success).toBe(true);
     expect(QueueEntry.shape.notAnswered.safeParse(["intent"]).success).toBe(false);
     expect(card).toBeDefined();
-    expect(codes(QueueEntry.omit({ card: true }), { ...base, relaxedField: "nicotine" })).toEqual([
+    expect(codes(QueueEntry.omit({ card: true }), { ...base, relaxedField: "exercise" })).toEqual([
       "invalid_value",
     ]);
   });

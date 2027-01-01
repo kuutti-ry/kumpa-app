@@ -55,7 +55,8 @@ const SnusCan = drawn(
  * wireframe draws it. Placeholders until the designer draws the set;
  * decorative, so the words alone name the field. A religion has none, neither
  * here nor on its options (the maintainer, 27/12/2026), and the name of a
- * university abroad none, since a card shows it as its university. The distance
+ * university abroad and a typed hobby none, since a card shows them as the
+ * school and the hobby they name. The distance
  * among the deal-breakers has one, being no field of the registry (ADR-061 §7).
  */
 export const FIELD_ICONS: Readonly<Record<DealBreakerField, LucideIcon | null>> = {
@@ -71,6 +72,7 @@ export const FIELD_ICONS: Readonly<Record<DealBreakerField, LucideIcon | null>> 
   drinking: Beer,
   drugsAttitude: Pill,
   hobbies: Shapes,
+  hobbyOther: null,
   height: Ruler,
   exercise: Dumbbell,
   pets: PawPrint,

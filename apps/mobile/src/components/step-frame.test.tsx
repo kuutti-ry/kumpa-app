@@ -23,9 +23,9 @@ const press = () => jest.fn();
 const noProblems = () =>
   expect(pressables(screen.toJSON() as HostNode).flatMap(a11yProblems)).toEqual([]);
 
-/** The phone's text size, as many times the usual one; jest's own phone reads at twice it. */
-const textSize = (fontScale: number) =>
-  jest.spyOn(Dimensions, "get").mockReturnValue({ width: 390, height: 844, scale: 3, fontScale });
+/** The phone's text size, as many times the usual one, and its width; jest's own phone reads at twice it. */
+const textSize = (fontScale: number, width = 390) =>
+  jest.spyOn(Dimensions, "get").mockReturnValue({ width, height: 844, scale: 3, fontScale });
 
 const classesOf = (node: { props: Record<string, unknown> } | null) =>
   String(node?.props.className ?? "").split(" ");
@@ -74,7 +74,7 @@ describe("Where the walk stands", () => {
   it.each([
     ["about", "About you 3 of 8"],
     ["seek", "Looking for 3 of 8"],
-    ["more", "More about you 3 of 8"],
+    ["more", "Extra questions 3 of 8"],
     ["words", "Photos and words 3 of 8"],
   ] as const)("says it where it changes, counted as %s", async (kind, words) => {
     await renderWithTheme(<StepProgress step={3} total={8} kind={kind} />);
@@ -125,7 +125,7 @@ describe("A step's page", () => {
     );
     const row = screen.getByRole("button", { name: "Back" }).parent;
     if (!row) throw new Error("the way back stands in no line");
-    expect(within(row).getByText("More about you 6 of 8")).toBeTruthy();
+    expect(within(row).getByText("Extra questions 6 of 8")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Back" }));
     await fireEvent.press(within(row).getByRole("button", { name: "Ask me about height later" }));
     expect(back).toHaveBeenCalledTimes(1);
@@ -144,16 +144,50 @@ describe("A step's page", () => {
     );
     const row = screen.getByRole("button", { name: "Back" }).parent;
     if (!row) throw new Error("the way back stands in no line");
-    expect(within(row).queryByText("More about you 6 of 8")).toBeNull();
+    expect(within(row).queryByText("Extra questions 6 of 8")).toBeNull();
     expect(within(row).getByRole("button", { name: "Ask me later" })).toBeTruthy();
-    expect(screen.getAllByText("More about you 6 of 8")).toHaveLength(1);
+    expect(screen.getAllByText("Extra questions 6 of 8")).toHaveLength(1);
   });
 
-  it("lets nobody past while the step is busy", async () => {
+  // The screens after the bank are twelve (#958), and their dots take 150 points.
+  it.each([
+    ["twelve steps on a small phone", 12, 320, 1, true],
+    ["twelve on the smallest the line has room for", 12, 348, 1, false],
+    ["twelve a point narrower", 12, 347, 1, true],
+    ["twelve on a usual phone", 12, 390, 1, false],
+    ["twelve on one whose text is a little larger", 12, 375, 1.3, false],
+    ["twelve with larger text on a small phone", 12, 360, 1.3, true],
+    ["nine on a small phone", 9, 320, 1, false],
+    ["twelve with the largest text", 12, 320, 3.1, true],
+    ["twelve with the largest text on a wide phone", 12, 430, 3.1, true],
+  ])("keeps the dots inside the page: %s", async (_which, total, width, size, under) => {
+    textSize(size, width);
     await renderWithTheme(
-      <StepFrame skip={{ label: "Ask me later", disabled: true, onPress: press() }} />,
+      <StepFrame
+        back={{ label: "Back", onPress: press() }}
+        progress={{ step: 2, total, kind: "more" }}
+        skip={{ label: "Skip", onPress: press() }}
+      />,
+    );
+    const words = `Extra questions 2 of ${total}`;
+    const row = screen.getByRole("button", { name: "Back" }).parent;
+    if (!row) throw new Error("the way back stands in no line");
+    expect(within(row).queryByText(words) === null).toBe(under);
+    expect(within(row).getByRole("button", { name: "Skip" })).toBeTruthy();
+    expect(screen.getAllByText(words)).toHaveLength(1);
+    expect(dots().filled).toHaveLength(total);
+    noProblems();
+  });
+
+  it("lets nobody past or back while the step is busy", async () => {
+    await renderWithTheme(
+      <StepFrame
+        back={{ label: "Back", disabled: true, onPress: press() }}
+        skip={{ label: "Ask me later", disabled: true, onPress: press() }}
+      />,
     );
     expect(screen.getByRole("button", { name: "Ask me later" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
   });
 
   it("shows what stands in the corner only where nothing is passed", async () => {

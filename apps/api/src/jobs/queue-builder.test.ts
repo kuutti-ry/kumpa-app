@@ -1789,6 +1789,22 @@ describe("the filters across a pond's queues", () => {
     expect(candidates(await queueDayOf(ctx.client, smoker, NEXT_DAY))).toContain(holder);
   });
 
+  test("Somebody who has not answered about kids is still matched", async ({ ctx }) => {
+    await openMatchingHere(ctx.client);
+    // The phone waits for kids and smoking (#958); a profile from before, or one whose save did not land, has neither.
+    const [a] = await people(ctx.client, 1, {
+      ...ALIKE,
+      fields: { hasKids: "no", smoking: "never" },
+    });
+    const [b] = await people(ctx.client, 1, ALIKE);
+    if (!a || !b) throw new Error("people not written");
+
+    await fillAll(ctx.client, [a, b]);
+
+    expect(candidates(await queueDayOf(ctx.client, a))).toEqual([b]);
+    expect(candidates(await queueDayOf(ctx.client, b))).toEqual([a]);
+  });
+
   test("a deal-breaker on an option the registry no longer has, or a field off the whitelist, filters nothing", async ({
     ctx,
   }) => {

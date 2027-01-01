@@ -11,22 +11,27 @@ Feature: Onboarding and consents
   28/12/2026). The few words about oneself are no step. The home is
   features/pond/home.feature's (ADR-061).
 
-  The app opens on what Kumpa is, then asks a newcomer about themselves (the
-  name, the gender, the height, the home with what the card says of it, the
-  education, the languages), then whom they seek with its consent, the ages
-  and what for, offers the questions that can wait, and asks for the photos
-  and three answered questions last, all before the bank login; then the
+  The app opens on what Kumpa is, then asks a newcomer, before the bank login,
+  for what everybody is asked (#958, ADR-010 §28; the maintainer, 01/01/2027):
+  the name, the gender, the height, the home with what the card says of it, the
+  education with the school, the languages, the kids, smoking, whom they seek
+  with its consent, what for, the photos and three answered questions; then the
   terms and the privacy notice as links, then the bank (#681, #863, ADR-010
-  §22, §23; the maintainer, 28/12/2026). With no account yet the answers are
-  held on the phone alone, in its keychain for this device, bound to one bank
-  attempt and gone thirty days after the last answer; the consent for
-  sensitive answers is held in memory for this run alone, and is asked of
-  whoever is at the phone when the app comes back to it; that attempt's
-  exchange saves them through the account's own routes before the app goes
-  home. Somebody with an account goes through "I already have an account",
-  past the terms when the phone has recorded an agreement (#418, ADR-010
-  §15). Onboarding's welcome step is the fallback for consents missing after
-  the sign-in, and asks only what did not land.
+  §22, §23). The phone alone waits for the kids and for smoking: an account
+  without them is complete. The ages are 18 to 99 from the sign-in on, so
+  everybody has some. A new account is then asked the rest, the ages first and
+  then what says most on a card, each on a screen that can be skipped and is
+  saved as it is answered.
+
+  With no account yet the answers are held on the phone alone, in its keychain
+  for this device, bound to one bank attempt and gone thirty days after the
+  last answer; the consent for sensitive answers is held in memory for this run
+  alone, and is asked of whoever is at the phone when the app comes back to it;
+  that attempt's exchange saves them through the account's own routes before the
+  app goes home. Somebody with an account goes through "I already have an
+  account", past the terms when the phone has recorded an agreement (#418,
+  ADR-010 §15). Onboarding's welcome step is the fallback for consents missing
+  after the sign-in, and asks only what did not land.
 
   An answer that does not save after the bank keeps nobody out (#922, ADR-010
   §27; the maintainer, 29/12/2026). The phone keeps it and tries again by
@@ -80,8 +85,14 @@ Feature: Onboarding and consents
 
   Scenario: The account becomes active when every required answer is there
     Given a registered account that has answered nothing
-    When it gives both consents, declares a gender, gives the special-category consent, sets seeks and an age window, and gives a postal code
-    Then the status lists fewer missing steps after each answer, in the order the app asks, and the account is active at the end with the profile steps still open
+    When it gives both consents, declares a gender, gives the special-category consent, sets whom it seeks, and gives a postal code
+    Then the status lists fewer missing steps after each answer, in the order the app asks, the ages never among them, and the account is active at the end with the profile steps still open
+
+  Scenario: Everybody starts with the whole age range saved at the sign-in
+    Given a person whose personal identity code no account has
+    When they sign in with their bank
+    Then the account they get has the ages 18 to 99, and onboarding does not wait for them
+    And the next sign-in of the same person leaves the ages as they stand
 
   Scenario: The onboarding lists the profile steps, in the order the app asks them
     Given an active account whose profile is empty
@@ -89,15 +100,15 @@ Feature: Onboarding and consents
     Then the missing steps shrink to the photos and the questions, then to the questions alone, and then to none
 
   Scenario: A change away from non-binary clears the identity label
-    Given a non-binary person whose profile has an identity label and a hide on it
+    Given a non-binary person whose profile has words for their gender and a hide on them
     When they change their gender to another
-    Then the label is gone from the profile and the rest of it stays, the hide with it
+    Then the words are gone from the profile and the rest of it stays, the hide with it
 
   Scenario: The seek consent is recorded with the answer and withdrawing it blanks the seek rows
     Given an onboarded account with a politics answer on its profile
     When it withdraws the special-category consent
     Then the seek row is gone and the age window stays, the politics answer and the profile's consent are gone, and the status asks the seek step again
-    # A deal-breaker on religion goes too: features/matching/preferences.feature (#960).
+    # A deal-breaker on religion or the parties goes too: features/matching/preferences.feature (#960, #958).
 
   Scenario: Erasure removes the preferences and the consents and blanks the gender
     Given an onboarded account
@@ -117,23 +128,18 @@ Feature: Onboarding and consents
 
   Scenario: The questions before the bank are held on the phone and sent nowhere
     Given a newcomer who chose Get started
-    When they give a name, a gender, a height, a postal code, an education, a language, whom they seek with its consent, the ages, what they are here for, two photos and three answered questions
+    When they give a name, a gender, a height, a postal code, an education, a language, whether they have and want kids, how they smoke, whom they seek with its consent, what they are here for, two photos and three answered questions
     Then each answer is in this phone's keychain alone, the photos as files of the app's own, with the time of the last, and nothing of them has been sent
     And the terms come next, saying that the bank keeps the answers
 
-  Scenario: A question that can wait is left with Ask me later
-    Given a newcomer on a question the app can do without
-    When they choose Ask me later
-    Then the walk goes on and nothing they chose on that screen is held
-
-  Scenario: The offer to tell more stands before the questions that can wait
-    Given a newcomer who has said who they are and whom they seek
-    When the walk reaches the offer
-    Then Tell more leads through the questions that can wait and Not now past them
-    And the photos and three answered questions are asked either way
+  Scenario: The school is not asked after comprehensive school
+    Given a newcomer on the education
+    When they choose comprehensive school
+    Then no school is asked, and one chosen before it is taken back with its name abroad and its guild
+    And after any other level the schools that give it come first, with the rest under Other schools
 
   Scenario: A text with a way to reach the person is refused on the phone
-    Given a newcomer writing a name, a job title, an answer to a question or the words about themselves
+    Given somebody writing a name, a school abroad or an answer to a question before the bank, or a hobby, a job title or the words about themselves after it
     When the text carries a phone number, an address or a handle
     Then the screen says so and stays, and nothing of it is held
 
@@ -157,7 +163,7 @@ Feature: Onboarding and consents
   Scenario: The bank login saves the held answers right after the exchange
     Given a newcomer whose answers are bound to the bank attempt they opened
     When that attempt's code is exchanged
-    Then the terms and the privacy notice, the name, the gender, the consent, whom they seek, the ages, the home and the profile's answers and words are saved in the new account before the app goes home
+    Then the terms and the privacy notice, the name, the gender, the consent, whom they seek, the home and the profile's answers and words are saved in the new account before the app goes home
     And the answers are gone from the phone, and the photos wait to go up
 
   Scenario: The save after the bank fills only what the account lacks
@@ -165,6 +171,7 @@ Feature: Onboarding and consents
     When that attempt's code is exchanged
     Then the account's name, gender, whom they seek, ages, home, answers and words stay as they were
     And only what the account had not answered is filled from the phone
+    And ages an older version of the app held fill only the 18 to 99 that everybody starts with
 
   Scenario: Sensitive answers are saved only under the consent
     Given a newcomer whose held answers carry whom they seek, a religion and parties, and no consent
@@ -190,7 +197,7 @@ Feature: Onboarding and consents
     And Continue removes the files and leads home, which says that photos are missing
 
   Scenario: An answer that did not save after the bank keeps nobody out
-    Given a newcomer whose sign-in brought answers of which the API did not take whom they seek, the ages and the home
+    Given a newcomer whose sign-in brought answers of which the API did not take whom they seek, what for and the home
     When they go on from Identity verified
     Then none of the three is asked again, and home opens
     And the phone remembers that they came through, for as long as they are signed in
@@ -220,7 +227,25 @@ Feature: Onboarding and consents
     Given a newcomer whose sign-in brought answers from the phone
     When onboarding opens
     Then it says the identity is verified and that the age is always on the card, before anything else
-    And an account that comes back to an open step later is not told again
+    And an account that was there before, and comes back to an open step, is not told
+
+  Scenario: Each question after the bank can be skipped
+    Given somebody whose sign-in made their account, past Identity verified
+    When they skip every question that follows
+    Then each screen leads to the next with nothing saved, and the last one home
+    And somebody who signs in to an account they had is asked none of them
+
+  Scenario: Skipping the ages keeps the whole range
+    Given somebody on the ages, the first question after the bank, which suggests five years either way of their own age
+    When they skip it
+    Then the 18 to 99 saved at the sign-in stands
+    And Continue in its place saves what the screen suggests, or what they chose
+
+  Scenario: The questions after the bank go on where they stopped
+    Given a new account that answered some of the questions after the bank when the app was closed
+    When the app opens again, still signed in
+    Then the same screen stands, and what was answered before it is saved
+    And once they are through, or signed out, the questions do not come back
 
   Scenario: What a sign-in still had to save reaches nobody who signs in after it
     Given a newcomer whose code was exchanged and whose first save is still without an answer
@@ -260,9 +285,9 @@ Feature: Onboarding and consents
     Then the answers stay, and the next attempt carries them and saves them after its exchange
 
   Scenario: A walk the phone closed goes on from the screen it stood on
-    Given a newcomer who took the offer and had picked two photos when the app was closed
+    Given a newcomer who had picked two photos when the app was closed
     When they continue from the first screen
-    Then the photos stand again with both, and the questions, the voice answer and the few words about themselves follow before the terms
+    Then the photos stand again with both, and the questions in their own words follow before the terms
 
   Scenario: Held answers go thirty days after the last answer
     Given answers and photos held on the phone

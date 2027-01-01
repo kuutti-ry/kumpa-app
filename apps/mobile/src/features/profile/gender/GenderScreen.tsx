@@ -9,9 +9,10 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { Text } from "@/components/ui/text";
 import { codeOf } from "@/lib/api";
 import { useT } from "@/lib/locale";
+import { Caption } from "../Caption";
 import { ConfirmLeaveDialog } from "../ConfirmLeave";
 import { saveGender } from "../client";
-import { CardLine } from "../FieldEditor";
+import { FieldEditor } from "../FieldEditor";
 import {
   changesOf,
   type ProfileChanges,
@@ -20,15 +21,15 @@ import {
   withChanges,
 } from "../useProfile";
 import { useRefusedDraft, useSaveOnLeave } from "../useSaveOnLeave";
-import { GenderChips, IdentityLabelChips } from "./GenderChips";
+import { GenderChips } from "./GenderChips";
 import { useOwnGender } from "./useOwnGender";
 
 export const GENDER_PATH = "/profile/gender" as const;
 
-/** What was done here with the word for one's gender: chosen, taken back, on the card or off it. */
+/** What was done here with the words for one's gender: chosen, taken back, on the card or off it. */
 type WordChanges = Pick<ProfileChanges, "fields" | "hidden">;
 
-/** A refused change, held to bring its screen back: the gender, the word with it, and why. */
+/** A refused change, held to bring its screen back: the gender, the words with it, and why. */
 type HeldGender = { gender: Gender | null; word: WordChanges; code: string | undefined };
 
 /**
@@ -40,11 +41,11 @@ type HeldGender = { gender: Gender | null; word: WordChanges; code: string | und
  * date is said on arrival and another gender stays unchosen; the API's refusal
  * remains for a change made elsewhere since this screen read the answer.
  *
- * The identity label is here while non-binary is chosen (ADR-019 §1), with the
- * box that keeps it off the card: to choose one, change it or take it back, the
- * one place for it since the profile has a row for each page (#912). A change
- * away from non-binary takes the label with it on the API, which the screen
- * says beforehand.
+ * The words that say it in more detail are here while non-binary is chosen
+ * (ADR-019 §1), as many as fit (#958), with the box that keeps them off the
+ * card: the one place for them since the profile has a row for each page
+ * (#912). A change away from non-binary takes them with it on the API, which
+ * the screen says beforehand.
  */
 export function GenderScreen() {
   const { t, locale } = useT();
@@ -128,7 +129,10 @@ export function GenderScreen() {
     <SafeAreaView className="flex-1 bg-background">
       <ScreenHeader title={t("profile.gender.title")} backLabel={t("profile.section.back")} />
       <ScrollView contentContainerClassName="flex-grow gap-6 p-[20px]" alwaysBounceVertical={false}>
-        <Text>{t("profile.gender.explain")}</Text>
+        <View className="gap-[8px]">
+          <Caption asked="gender" />
+          <Text>{t("profile.gender.explain")}</Text>
+        </View>
         <GenderChips chosen={chosen} onChoose={choose} />
         {waiting && <Notice words={waiting} answer={refused} refused={refused > 0} />}
         {labelGoes && <Notice words={t("profile.gender.labelGoes")} />}
@@ -136,11 +140,7 @@ export function GenderScreen() {
           <View className="gap-4">
             <Text variant="h2">{t("onboarding.identityLabel.title")}</Text>
             <Notice words={t("profile.gender.label.explain")} />
-            <IdentityLabelChips
-              chosen={labelled.fields.identityLabel}
-              onChange={(identityLabel) => changeLabel({ fields: { identityLabel } })}
-            />
-            <CardLine field="identityLabel" draft={labelled} update={changeLabel} />
+            <FieldEditor field="identityLabel" untitled draft={labelled} update={changeLabel} />
           </View>
         )}
       </ScrollView>

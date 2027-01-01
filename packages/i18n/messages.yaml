@@ -123,19 +123,19 @@ profile.section.photos.title:
 
 profile.part.about:
   en: "About you"
-  description: "Heading over the first group of rows on the profile list (#912): name, gender, height, home, education and languages. The four headings are onboarding's four parts, in the words of its counters (onboarding.aboutProgress)."
+  description: "Heading over the first group of rows on the profile list (#912): name, gender, height, home, education, languages, kids and smoking (#958). The words of onboarding.aboutProgress."
   fi: "Sinusta"
   sv: "Om dig"
 
 profile.part.seek:
   en: "Looking for"
-  description: "Heading over the second group of rows on the profile list (#912): what the person seeks and the relationship structure. The words of onboarding.seekProgress."
+  description: "Heading over the second group of rows on the profile list (#912): whom the person seeks, what for, the ages and the relationship structure. The words of onboarding.seekProgress."
   fi: "Mitä etsit"
   sv: "Vad du söker"
 
 profile.part.more:
   en: "More about you"
-  description: "Heading over the third group of rows on the profile list (#912): religion to star sign, which nobody has to answer. The words of onboarding.moreProgress."
+  description: "Heading over the third group of rows on the profile list (#912): hobbies to pets, which nobody has to answer (#958)."
   fi: "Lisää sinusta"
   sv: "Mer om dig"
 
@@ -159,15 +159,15 @@ profile.section.prompts.title:
 
 profile.card.work:
   en: "Work and education"
-  description: "Heading near the end of a card (#644), over the work status, the field, the job title, the university and the guild."
+  description: "Heading near the end of a card (#644), over the work status, the field, the job title, the education level where the person shows it (#958), the schools and the guilds."
   fi: "Työ ja koulutus"
   sv: "Arbete och utbildning"
 
 profile.section.education.summary:
-  en: "Education level, university and guild"
+  en: "Education level, school and guild"
   description: "What a screen reader hears as the hint of the education row on the profile list (#581, #912): what its screen asks. Never drawn: the title says enough to the eye."
-  fi: "Koulutustaso, korkeakoulu ja kilta"
-  sv: "Utbildningsnivå, högskola och gille"
+  fi: "Koulutustaso, oppilaitos ja kilta"
+  sv: "Utbildningsnivå, skola och gille"
 
 profile.section.work.summary:
   en: "Work status, field and job title"
@@ -175,11 +175,17 @@ profile.section.work.summary:
   fi: "Työtilanne, ala ja tehtävänimike"
   sv: "Sysselsättning, område och yrkestitel"
 
-profile.section.lifestyle.summary:
-  en: "Smoking, nicotine, drinking, drugs, exercise and pets"
-  description: "What a screen reader hears as the hint of the lifestyle row on the profile list (#227, #581): what its screen asks. Never drawn: the title says enough to the eye."
-  fi: "Tupakointi, nikotiini, alkoholi, huumeet, liikunta ja lemmikit"
-  sv: "Rökning, nikotin, alkohol, droger, motion och husdjur"
+profile.section.smoking.summary:
+  en: "Smoking, vaping, snus and nicotine pouches"
+  description: "What a screen reader hears as the hint of the row on smoking and nicotine on the profile list (#958): what its screen asks. Never drawn: the title says enough to the eye."
+  fi: "Tupakointi, sähkötupakka, nuuska ja nikotiinipussit"
+  sv: "Rökning, e-cigaretter, snus och nikotinpåsar"
+
+profile.section.drinking.summary:
+  en: "How often you drink and your views on drug use"
+  description: "What a screen reader hears as the hint of the row on drinking and drugs on the profile list (#958): what its screen asks. Never drawn: the title says enough to the eye."
+  fi: "Alkoholin käyttösi ja suhtautumisesi huumeisiin"
+  sv: "Hur ofta du dricker och din inställning till droger"
 
 profile.section.hobbies.summary:
   en: "Things you like doing, as many as you like"
@@ -285,7 +291,7 @@ profile.field.smoking:
 
 profile.field.nicotine:
   en: "Other nicotine"
-  description: "Label of the nicotine field (#239): nicotine that is not smoked, snus and nicotine pouches; shown after smoking on the lifestyle screens, on smoking's later screen and on the card."
+  description: "Label of the nicotine field (#239, #958): nicotine that is not smoked, a vape, snus and nicotine pouches; asked right after smoking and shown after it on the card. Its deal-breaker has a name of its own, profile.filterField.nicotine."
   fi: "Muu nikotiini"
   sv: "Annat nikotin"
 
@@ -303,7 +309,7 @@ profile.field.field:
 
 profile.field.identityLabel:
   en: "Identity"
-  description: "Label of the identityLabel field of the profile registry (#145, ADR-019)."
+  description: "Label of the identityLabel field of the profile registry (#145, ADR-019; several words since #958), on the card."
   fi: "Identiteetti"
   sv: "Identitet"
 
@@ -381,15 +387,15 @@ profile.field.status:
 
 profile.field.occupationTitle:
   en: "Job title"
-  description: "Label of the occupationTitle field of the profile registry (#145, ADR-019), read on the card and the deal-breakers too; the editor's instruction is profile.text.hint (#223)."
+  description: "Label of the occupationTitle field of the profile registry (#145, ADR-019), read on the card too; how to fill it in is profile.caption.occupationTitle's."
   fi: "Tehtävänimike"
   sv: "Yrkestitel"
 
 profile.field.university:
-  en: "University"
-  description: "Label of the university field of the profile registry (#677, ADR-019 §5): the universities and universities of applied sciences of the capital area a person studies or studied at, as many as apply. Read on the card too. Finnish and Swedish use the word that covers both kinds of school."
-  fi: "Korkeakoulu"
-  sv: "Högskola"
+  en: "School"
+  description: "Label of the university field of the profile registry (#677, ADR-019 §5): the universities, the universities of applied sciences and, since #958, the vocational schools a person studies or studied at, as many as apply. Read on the card too. The word covers all three kinds."
+  fi: "Oppilaitos"
+  sv: "Skola"
 
 profile.field.universityAbroad:
   en: "Name of the university abroad"
@@ -421,11 +427,221 @@ profile.field.zodiac:
   fi: "Horoskooppimerkki"
   sv: "Stjärntecken"
 
-profile.text.hint:
-  en: "Leave out your employer’s name"
-  description: "Hint under the job title's text field: the editor's instruction, which the label no longer carries (#223), and which nothing else enforces. The field stops at its length by itself (#581). The registry's other text field, the name of a university abroad, has none."
-  fi: "Ilman työnantajan nimeä"
-  sv: "Utan arbetsgivarens namn"
+profile.field.hobbyOther:
+  en: "Your own hobby"
+  description: "Label over the text field that opens under the hobbies once Something else is chosen (#958), and the answer's name in a person's export. Nobody has to fill it in, and the card says what is typed in place of Something else."
+  fi: "Oma harrastuksesi"
+  sv: "Din egen hobby"
+
+profile.hobbyOther.placeholder:
+  en: "For example beekeeping"
+  description: "Placeholder in the empty field for a hobby the list lacks (#958). An example that is not on the list."
+  fi: "Esimerkiksi mehiläistenhoito"
+  sv: "Till exempel biodling"
+
+profile.caption.name:
+  en: "Write your first name or a nickname."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The name on the card, one answer, up to 20 characters."
+  fi: "Kirjoita etunimesi tai lempinimesi."
+  sv: "Skriv ditt förnamn eller ett smeknamn."
+
+profile.caption.gender:
+  en: "Pick the one that fits you best."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The gender, one answer of three."
+  fi: "Valitse se, joka sopii sinuun parhaiten."
+  sv: "Välj det som passar dig bäst."
+
+profile.caption.identityLabel:
+  en: "Pick all that fit, or skip this."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The gender in more detail, after Non-binary only: several answers or none, with a Skip button beside. In the profile profile.gender.label.explain stands in its place, since there is nothing to skip there."
+  fi: "Valitse kaikki sopivat tai ohita kysymys."
+  sv: "Välj allt som passar eller hoppa över frågan."
+
+profile.caption.height:
+  en: "In centimetres, without shoes."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The height, a number."
+  fi: "Senttimetreinä, ilman kenkiä."
+  sv: "I centimeter, utan skor."
+
+profile.caption.home:
+  en: "Type your postal code, then pick what others see: your town or your area."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The home in onboarding: the postal code, then a choice where the town has areas. The home screen of the profile says profile.place.othersSee instead."
+  fi: "Kirjoita postinumerosi ja valitse sitten, näkevätkö muut kaupunkisi vai alueesi."
+  sv: "Skriv ditt postnummer och välj sedan vad andra ser: din ort eller ditt område."
+
+profile.caption.education:
+  en: "Pick the highest one you have finished or are studying for."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The education level, one answer of five."
+  fi: "Valitse korkein koulutus, jonka olet suorittanut tai joka sinulla on kesken."
+  sv: "Välj den högsta utbildning du har slutfört eller går just nu."
+
+profile.caption.university:
+  en: "Add every school you study at or have studied at."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The schools, universities and vocational schools alike, as many as apply or none."
+  fi: "Lisää kaikki oppilaitokset, joissa opiskelet tai olet opiskellut."
+  sv: "Lägg till alla skolor där du studerar eller har studerat."
+
+profile.caption.universityAbroad:
+  en: "Write its full name, for example University of Tartu."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The name of a university abroad, asked once University abroad is chosen; it can be left empty."
+  fi: "Kirjoita koko nimi, esimerkiksi Tarton yliopisto."
+  sv: "Skriv hela namnet, till exempel Tartu universitet."
+
+profile.caption.guild:
+  en: "Pick every one you belong to, now or before."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The guilds and student associations of the schools named, as many as apply or none."
+  fi: "Valitse kaikki, joihin kuulut tai olet kuulunut."
+  sv: "Välj alla som du är eller har varit med i."
+
+profile.caption.languages:
+  en: "Pick every language you could hold a conversation in."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The languages, one or more."
+  fi: "Valitse kaikki kielet, joilla pystyt keskustelemaan."
+  sv: "Välj alla språk du kan föra ett samtal på."
+
+profile.caption.hasKids:
+  en: "Pick the one that is true for you now."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. Whether one has kids, one answer, Prefer not to say among them."
+  fi: "Valitse se, joka pitää paikkansa juuri nyt."
+  sv: "Välj det som stämmer för dig just nu."
+
+profile.caption.wantsKids:
+  en: "Pick what you think today. You can change it later."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. Whether one wants kids, one answer of three."
+  fi: "Valitse sen mukaan, mitä ajattelet tänään. Voit muuttaa vastausta myöhemmin."
+  sv: "Välj utifrån hur du tänker i dag. Du kan ändra svaret senare."
+
+profile.caption.smoking:
+  en: "Pick the one closest to you. Vapes, snus and pouches come next."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. Smoking, one answer, Prefer not to say among them. The question on other nicotine stands right under it."
+  fi: "Valitse sinua lähin vaihtoehto. Sähkötupakasta, nuuskasta ja nikotiinipusseista kysytään seuraavaksi."
+  sv: "Välj det som stämmer bäst på dig. E-cigaretter, snus och nikotinpåsar kommer härnäst."
+
+profile.caption.nicotine:
+  en: "Pick everything you use."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. Other nicotine than smoking: vaping, snus and pouches, as many as apply, or None of these."
+  fi: "Valitse kaikki, mitä käytät."
+  sv: "Välj allt du använder."
+
+profile.caption.seeks:
+  en: "Choose who you want to meet. You can pick more than one."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. Whom one is looking for, one to three genders, or Anyone."
+  fi: "Valitse, keitä haluat tavata. Voit valita useamman."
+  sv: "Välj vem du vill träffa. Du kan välja flera."
+
+profile.caption.intent:
+  en: "Pick one. You will meet people looking for the same."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. What one is here for, one answer, which has to match."
+  fi: "Valitse yksi. Tapaat ihmisiä, jotka etsivät samaa."
+  sv: "Välj ett alternativ. Du får träffa personer som söker samma sak."
+
+profile.caption.photos:
+  en: "Add {min, number} to {max, number} photos of you. Start with one that shows your face clearly."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The photos: {min} is how many a card needs, {max} how many it holds."
+  fi: "Lisää {min, number}–{max, number} kuvaa itsestäsi. Aloita kuvasta, jossa kasvosi näkyvät selvästi."
+  sv: "Lägg till {min, number}–{max, number} foton på dig. Börja med ett där ditt ansikte syns tydligt."
+
+profile.caption.prompts:
+  en: "Pick {min, number} to {max, number} questions and answer each in a sentence or two."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The questions answered in one's own words: {min} is how many a card needs, {max} how many it holds."
+  fi: "Valitse {min, number}–{max, number} kysymystä ja vastaa kuhunkin lauseella tai parilla."
+  sv: "Välj {min, number}–{max, number} frågor och svara på var och en med en mening eller två."
+
+profile.caption.ages:
+  en: "Set the youngest and the oldest you want to meet."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The age range, over the controls named Youngest and Oldest."
+  fi: "Valitse, minkä ikäisiä haluat tavata: nuorin ja vanhin."
+  sv: "Ställ in lägsta och högsta ålder på dem du vill träffa."
+
+profile.caption.monogamy:
+  en: "Pick the kind of relationship you want."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The relationship structure, one answer of four."
+  fi: "Valitse, millaista suhdetta toivot."
+  sv: "Välj vilken typ av förhållande du vill ha."
+
+profile.caption.voice:
+  en: "Pick a question and answer it out loud, up to {seconds, number} seconds."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The voice answer: one recording to one question, {seconds} at most."
+  fi: "Valitse kysymys ja vastaa ääneen, enintään {seconds, number} sekuntia."
+  sv: "Välj en fråga och svara med rösten, högst {seconds, number} sekunder."
+
+profile.caption.hobbies:
+  en: "Pick as many as you like. If yours is missing, pick Something else and type it."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The hobbies, several answers. It names an option by its words, profile.option.hobbies.other, which opens a text field."
+  fi: "Valitse niin monta kuin haluat. Jos omasi puuttuu, valitse ”Jotain muuta” ja kirjoita se."
+  sv: "Välj så många du vill. Om din saknas, välj ”Något annat” och skriv den."
+
+profile.caption.religion:
+  en: "Pick the one closest to your beliefs."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The religion, one answer."
+  fi: "Valitse se, joka on lähimpänä vakaumustasi."
+  sv: "Välj det som ligger närmast din övertygelse."
+
+profile.caption.status:
+  en: "Pick all that fit you now."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The work status, several answers."
+  fi: "Valitse kaikki, jotka sopivat sinuun nyt."
+  sv: "Välj allt som stämmer på dig nu."
+
+profile.caption.field:
+  en: "Pick all the fields you study or work in."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The fields of study or work, several answers."
+  fi: "Valitse kaikki alat, joita opiskelet tai joilla työskentelet."
+  sv: "Välj alla områden du studerar eller arbetar inom."
+
+profile.caption.hideFromField:
+  en: "Turn this on to stay hidden from people in the fields you picked."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The switch that hides the person from people in the same field, off to start with."
+  fi: "Ota tämä käyttöön, jos et halua näkyä valitsemiesi alojen ihmisille."
+  sv: "Slå på det här om du inte vill synas för personer inom de områden du valt."
+
+profile.caption.occupationTitle:
+  en: "Write what you do, but not who you work for."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The job title, a text of up to 40 characters. Nothing else asks people to leave the employer's name out."
+  fi: "Kirjoita, mitä teet, mutta älä työnantajasi nimeä."
+  sv: "Skriv vad du gör, men inte vem du arbetar för."
+
+profile.caption.drinking:
+  en: "Pick how often you drink."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. Drinking, one answer."
+  fi: "Valitse, kuinka usein juot alkoholia."
+  sv: "Välj hur ofta du dricker alkohol."
+
+profile.caption.drugsAttitude:
+  en: "Pick what you think about it, not what you do."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The views on drug use, one answer."
+  fi: "Valitse, mitä ajattelet asiasta, ei sitä, mitä itse teet."
+  sv: "Välj vad du tycker om det, inte vad du själv gör."
+
+profile.caption.politics:
+  en: "Pick every party you could vote for, or None of them."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The parties, several answers. It names an option by its words, profile.option.politics.none_of_them, which stands alone."
+  fi: "Valitse kaikki puolueet, joita voisit äänestää, tai ”Ei mikään näistä”."
+  sv: "Välj alla partier du kan tänka dig att rösta på, eller ”Inget av dem”."
+
+profile.caption.exercise:
+  en: "Pick how often you exercise."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. Exercise, one answer."
+  fi: "Valitse, kuinka usein liikut."
+  sv: "Välj hur ofta du motionerar."
+
+profile.caption.zodiac:
+  en: "Pick your sign. Corgi counts."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The star sign, one answer, Corgi among them."
+  fi: "Valitse merkkisi. Corgikin kelpaa."
+  sv: "Välj ditt tecken. Corgi räknas också."
+
+profile.caption.pets:
+  en: "Pick the pets you have, or No pets."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The pets, several answers. It names an option by its words, profile.option.pets.none, which stands alone."
+  fi: "Valitse lemmikkisi tai ”Ei lemmikkejä”."
+  sv: "Välj dina husdjur, eller ”Inga husdjur”."
+
+profile.caption.bio:
+  en: "Write anything the questions missed, up to {max, number} characters."
+  description: "The line under a question, on every screen that asks it (#958; the maintainer, 01/01/2027): how to fill in the answer, never why Kumpa asks. The few words about oneself, {max} characters at most, under onboarding.bio.title after the bank login and under About me in the profile."
+  fi: "Kirjoita siitä, mikä jäi kysymättä, enintään {max, number} merkkiä."
+  sv: "Skriv det som frågorna missade, högst {max, number} tecken."
 
 profile.number.unset:
   en: "No answer yet"
@@ -453,13 +669,13 @@ profile.hide.showLabel:
 
 profile.hide.hidden:
   en: "Hidden from your card."
-  description: "Under the title of a hidden answer that nothing in matching reads, such as a hobby or the parties (#515). It must not say matching uses it: it does not."
+  description: "Under the title of a hidden answer that nothing in matching reads, such as a hobby (#515). It must not say matching uses it: it does not."
   fi: "Piilotettu kortiltasi."
   sv: "Visas inte på ditt kort."
 
 profile.hide.hiddenMatching:
   en: "Hidden from your card. Still used for matching."
-  description: "Under the title of a hidden answer that matching does read: what one is here for, and the fields deal-breakers can be set on (#515)."
+  description: "Under the title of a hidden answer that matching does read: what one is here for, the education level, and the fields deal-breakers can be set on, the religion and the parties among them (#515, #958)."
   fi: "Piilotettu kortiltasi. Käytetään silti yhdistämiseen."
   sv: "Visas inte på ditt kort men används för matchning."
 
@@ -471,13 +687,13 @@ profile.hide.shown:
 
 profile.hide.never:
   en: "Never on your card. Only used for matching."
-  description: "Under the title of a field the service keeps off every card: education, drinking and the attitude to drugs (ADR-019 §2, #515). There is no Hide button on these, and this says why."
+  description: "Under the title of a field the service keeps off every card: drinking and the attitude to drugs (ADR-019 §2, #515). There is no box to tick on these, and this says why."
   fi: "Ei koskaan kortillasi. Käytetään vain yhdistämiseen."
   sv: "Visas aldrig på ditt kort. Används bara för matchning."
 
 profile.onCard.show:
   en: "Show on my card"
-  description: "A tick box under each question of the profile whose answer a card can carry (#515, #863), ticked to start with. Unticked, the answer stays off the card. The spoken label adds the question's name."
+  description: "A tick box under each question of the profile whose answer a card can carry (#515, #863), ticked to start with but for the religion, the parties and the education level (#960, #958). Unticked, the answer stays off the card. The spoken label adds the question's name."
   fi: "Näytä kortillani"
   sv: "Visa på mitt kort"
 
@@ -504,6 +720,18 @@ profile.onCard.age:
   description: "Beside an open eye on the screen right after the bank login, which is where the age comes from (#863)."
   fi: "Ikäsi on aina kortillasi"
   sv: "Din ålder står alltid på ditt kort"
+
+profile.notTold.hasKids:
+  en: "“Prefer not to say” isn’t on your card. In other people’s filters it counts as having kids."
+  description: "Under the question whether one has kids, in place of the box Show on my card, once the person prefers not to say (#958; the maintainer, 01/01/2027): a card says nothing of it, and a filter on kids leaves them out as if they had some, unless whoever set it lets such people through. It names the option by its words, profile.option.hasKids.prefer_not_to_say."
+  fi: "”En halua kertoa” ei näy kortillasi. Muiden rajauksissa se tarkoittaa, että sinulla on lapsia."
+  sv: "”Vill inte säga” syns inte på ditt kort. I andras filter räknas det som att du har barn."
+
+profile.notTold.smoking:
+  en: "“Prefer not to say” isn’t on your card. In other people’s filters it counts as smoking."
+  description: "Under the question on smoking, in place of the box Show on my card, once the person prefers not to say (#958; the maintainer, 01/01/2027): as profile.notTold.hasKids. It names the option by its words, profile.option.smoking.prefer_not_to_say."
+  fi: "”En halua kertoa” ei näy kortillasi. Muiden rajauksissa se tarkoittaa, että tupakoit."
+  sv: "”Vill inte säga” syns inte på ditt kort. I andras filter räknas det som att du röker."
 
 profile.dealBreakers.title:
   en: "Deal-breakers"
@@ -542,10 +770,10 @@ profile.dealBreakers.aboutClose:
   sv: "Stäng"
 
 profile.dealBreakers.gated:
-  en: "Answer this question before using it as a filter."
-  description: "On a deal-breaker's screen once a paused filter was taken off, or from a typed address: a deal-breaker needs the own answer (#149), and a row saying Share yours first opens the question itself (#581). Also what a save refused for the same reason says."
-  fi: "Voit asettaa rajan, kun olet itse vastannut tähän kysymykseen."
-  sv: "Svara själv på frågan innan du använder filtret."
+  en: "Share your own answer before using it as a filter."
+  description: "On a deal-breaker's screen once a paused filter was taken off, or from a typed address: a deal-breaker needs the own answer (#149), and Prefer not to say is none (#958). A row saying Share yours first opens the question itself (#581). Also what a save refused for the same reason says."
+  fi: "Voit asettaa rajan, kun olet itse kertonut vastauksesi."
+  sv: "Berätta själv först, sedan kan du använda filtret."
 
 profile.dealBreakers.answer:
   en: "Answer it"
@@ -570,6 +798,30 @@ profile.dealBreakers.includeUnknown:
   description: "Label of the switch that lets people who left the field unanswered pass, on a deal-breaker's screen (#149, ADR-042 §8; the words of #960)."
   fi: "Näytä myös ne, jotka eivät ole vastanneet tähän"
   sv: "Visa även de som inte har svarat på detta"
+
+profile.dealBreakers.includeUntold:
+  en: "Also show people who haven’t answered or prefer not to say"
+  description: "The switch of profile.dealBreakers.includeUnknown on the screens of the deal-breakers on kids and smoking (#958), whose questions can be answered with Prefer not to say: it lets both kinds of people through, and starts off."
+  fi: "Näytä myös ne, jotka eivät ole vastanneet tai eivät halua kertoa"
+  sv: "Visa även de som inte har svarat eller inte vill säga"
+
+profile.filterField.nicotine:
+  en: "Vaping"
+  description: "Name of the deal-breaker on other nicotine (#958): its row on What you seek and the title of its screen. It asks about vaping alone, never snus or pouches, so it has a name of its own."
+  fi: "Sähkötupakointi"
+  sv: "E-cigaretter"
+
+profile.filterField.politics:
+  en: "Parties"
+  description: "Name of the deal-breaker on the parties one could vote for (#958): its row on What you seek and the title of its screen. The question's own name is in the second person, profile.field.politics."
+  fi: "Puolueet"
+  sv: "Partier"
+
+profile.filterOption.nicotine.not_vaping:
+  en: "Doesn't vape"
+  description: "The one answer of the deal-breaker on vaping (#958), about somebody else: whoever picked vaping is left out, whatever else they use. Stored as not_vaping."
+  fi: "Ei käytä sähkötupakkaa"
+  sv: "Använder inte e-cigaretter"
 
 profile.dealBreakers.paused:
   en: "Paused until you answer it yourself."
@@ -638,10 +890,10 @@ profile.filterOption.wantsKids.dont_want:
   sv: "Vill inte ha barn"
 
 profile.filterOption.wantsKids.not_sure:
-  en: "Not sure"
+  en: "Hasn't decided yet"
   description: "A deal-breaker's answer about whether somebody else wants kids (#551). profile.option.wantsKids.not_sure is the person's own, in the first person; the value stored is the same."
-  fi: "Ei ole varma"
-  sv: "Inte säker"
+  fi: "Ei ole vielä päättänyt"
+  sv: "Har inte bestämt sig än"
 
 profile.seek.title:
   en: "What you seek"
@@ -673,12 +925,6 @@ profile.seek.ages.summary:
   fi: "Nuorin {min, number}, vanhin {max, number}"
   sv: "Från {min, number} till {max, number} år"
 
-profile.seek.intent.explain:
-  en: "Only people looking for the same thing will see your card."
-  description: "Lead text of the screen that changes what one is here for (#542, #581): the both-ways words beside this one-field section."
-  fi: "Sinut näkevät vain ne, jotka etsivät samaa kuin sinä."
-  sv: "Du syns bara för personer som söker samma sak som du."
-
 profile.gender.title:
   en: "Gender"
   description: "Row on the profile list and title of the screen it opens, where the person changes their gender after sign-up (#552)."
@@ -698,16 +944,16 @@ profile.gender.waiting:
   sv: "Du ändrade ditt svar nyligen. Du kan ändra det igen {date}."
 
 profile.gender.labelGoes:
-  en: "Changing your gender also clears the identity label you chose."
-  description: "Gender screen, when another gender is chosen while an identity label is stored: a change away from non-binary clears the label (#552, ADR-019 §1). The word is the one asked for under onboarding.identityLabel.title."
-  fi: "Samalla poistuu sana, jolla kuvailit sukupuoltasi."
-  sv: "Då försvinner också ordet du valde för det."
+  en: "Changing your gender also clears the identities you picked."
+  description: "Gender screen, when another gender is chosen while words for the gender in more detail are stored: a change away from non-binary clears them (#552, ADR-019 §1; several since #958). They are the ones asked for under onboarding.identityLabel.title."
+  fi: "Samalla poistuvat sanat, joilla kuvailit sukupuoltasi."
+  sv: "Då försvinner också orden du valde för det."
 
 profile.gender.label.explain:
-  en: "The word is never used for matching."
-  description: "Gender screen, under onboarding.identityLabel.title, while non-binary is chosen (#552, #912). The box under the words says whether the card shows it. There is nothing to skip here: with none chosen, none is saved. It names its subject because a screen reader hears it alone, right after a gender is pressed, and gender is what matching does use."
-  fi: "Sana ei vaikuta seuranhakuun."
-  sv: "Ordet används aldrig för matchning."
+  en: "Pick all that fit."
+  description: "Gender screen, under onboarding.identityLabel.title, while non-binary is chosen (#552, #912, #958): as profile.caption.identityLabel, without the word of skipping, since with none chosen none is saved."
+  fi: "Valitse kaikki sopivat."
+  sv: "Välj allt som passar."
 
 profile.place.title:
   en: "Home"
@@ -721,15 +967,9 @@ profile.place.back:
   fi: "Takaisin profiiliisi"
   sv: "Tillbaka till din profil"
 
-profile.place.explain:
-  en: "Kumpa uses your postal code to work out how far away people live. Others see your town or area by name. Your postal code stays private."
-  description: "Explanation over the postal code field in onboarding's home step (#514, ADR-061 §2, §3). True and short: it must not say Kuutti keeps no postal code, since a large area's code is kept. The home screen says only the second sentence, profile.place.othersSee (#581)."
-  fi: "Kumpa arvioi etäisyydet postinumeron perusteella. Muut näkevät vain kaupungin tai alueen nimen."
-  sv: "Kumpa använder ditt postnummer för att beräkna avståndet till andra. De ser namnet på din ort eller ditt område, aldrig ditt postnummer."
-
 profile.place.othersSee:
   en: "Others see your town or area by name. Your postal code stays private."
-  description: "Over the home screen (#581, ADR-061 §3): the digits are typed again here, sometimes because someone moved away from someone, and nothing else on the screen says they stay back. The second sentence of profile.place.explain, which onboarding keeps whole."
+  description: "Over the home screen (#581, ADR-061 §3): the digits are typed again here, sometimes because someone moved away from someone, and nothing else on the screen says they stay back."
   fi: "Muut näkevät vain kaupungin tai alueen nimen, eivät postinumeroasi."
   sv: "Andra ser namnet på din ort eller ditt område, aldrig ditt postnummer."
 
@@ -799,12 +1039,6 @@ profile.later.progress:
   fi: "{answered, number} / {total, number} vastattu"
   sv: "{answered, number} av {total, number} besvarade"
 
-profile.later.explain:
-  en: "If you skip a question, it won’t appear on your card."
-  description: "On the first later screen (#148, #581): the only word, before an answer is given, that a card shows what is answered. It can stand over a question that never reaches a card, which says so itself (profile.hide.never)."
-  fi: "Kortillasi näkyvät vain ne tiedot, jotka itse annat."
-  sv: "Bara frågor du själv svarar på kan synas på kortet."
-
 profile.later.skip:
   en: "Ask me later"
   description: "Button that moves to the next later screen without saving (#148)."
@@ -830,10 +1064,10 @@ profile.optionWithKids.wantsKids.dont_want:
   sv: "Inga fler"
 
 profile.optionWithKids.wantsKids.not_sure:
-  en: "Not sure anymore"
-  description: "The wants-kids answer 'not sure' when the person has kids (#148)."
-  fi: "En ole enää varma"
-  sv: "Inte säker längre"
+  en: "Haven't decided yet"
+  description: "The wants-kids answer 'not sure' when the person has kids (#148): the same words as without, which hold for more kids too (#958)."
+  fi: "En ole vielä päättänyt"
+  sv: "Har inte bestämt mig än"
 
 profile.option.intent.long_term:
   en: "Something long-term"
@@ -1006,7 +1240,7 @@ profile.option.intent.dance_partner:
 profile.option.identityLabel.agender:
   en: "Agender"
   description: "Option agender of the identityLabel field (#145 registry, ADR-019)."
-  fi: "Agender"
+  fi: "Sukupuoleton"
   sv: "Agender"
 
 profile.option.identityLabel.genderfluid:
@@ -1027,17 +1261,29 @@ profile.option.identityLabel.bigender:
   fi: "Bigender"
   sv: "Bigender"
 
-profile.option.identityLabel.two_spirit:
-  en: "Two-spirit"
-  description: "Option two_spirit of the identityLabel field (#145 registry, ADR-019)."
-  fi: "Two-spirit"
-  sv: "Two-spirit"
+profile.option.identityLabel.transfeminine:
+  en: "Transfeminine"
+  description: "Option transfeminine of the identityLabel field (#958)."
+  fi: "Transfeminiininen"
+  sv: "Transfeminin"
+
+profile.option.identityLabel.transmasculine:
+  en: "Transmasculine"
+  description: "Option transmasculine of the identityLabel field (#958)."
+  fi: "Transmaskuliininen"
+  sv: "Transmaskulin"
 
 profile.option.identityLabel.questioning:
   en: "Questioning"
   description: "Option questioning of the identityLabel field (#145 registry, ADR-019)."
   fi: "Pohdin vielä"
   sv: "Funderar ännu"
+
+profile.option.identityLabel.other:
+  en: "Something else"
+  description: "Option other of the identityLabel field (#958): a word the list lacks. Never on a card, where the gender says Non-binary."
+  fi: "Jokin muu"
+  sv: "Något annat"
 
 profile.option.identityLabel.non_binary:
   en: "Just non-binary"
@@ -1087,6 +1333,12 @@ profile.option.hasKids.yes_not_with_me:
   fi: "Kyllä, eivät asu kanssani"
   sv: "Ja, bor inte hos mig"
 
+profile.option.hasKids.prefer_not_to_say:
+  en: "Prefer not to say"
+  description: "Option prefer_not_to_say of the hasKids field (#958; the maintainer, 31/12/2026): onboarding waits for an answer, and this one tells nothing. Never on a card. profile.notTold.hasKids quotes it."
+  fi: "En halua kertoa"
+  sv: "Vill inte säga"
+
 profile.option.wantsKids.want:
   en: "Want kids"
   description: "Option want of the wantsKids field (#145 registry, ADR-019)."
@@ -1100,10 +1352,10 @@ profile.option.wantsKids.dont_want:
   sv: "Vill inte ha barn"
 
 profile.option.wantsKids.not_sure:
-  en: "Not sure"
-  description: "Option not_sure of the wantsKids field (#145 registry, ADR-019)."
-  fi: "En ole varma"
-  sv: "Inte säker"
+  en: "Haven't decided yet"
+  description: "Option not_sure of the wantsKids field (#145 registry, ADR-019; the words of #958, the maintainer, 31/12/2026)."
+  fi: "En ole vielä päättänyt"
+  sv: "Har inte bestämt mig än"
 
 profile.option.smoking.never:
   en: "Never"
@@ -1123,17 +1375,17 @@ profile.option.smoking.quitting:
   fi: "Lopettamassa"
   sv: "Håller på att sluta"
 
-profile.option.smoking.vaping:
+profile.option.smoking.prefer_not_to_say:
+  en: "Prefer not to say"
+  description: "Option prefer_not_to_say of the smoking field (#958; the maintainer, 31/12/2026): onboarding waits for an answer, and this one tells nothing. Never on a card. profile.notTold.smoking quotes it."
+  fi: "En halua kertoa"
+  sv: "Vill inte säga"
+
+profile.option.nicotine.vaping:
   en: "Vaping"
-  description: "Option vaping of the smoking field (#239): smoking an e-cigarette, a way of smoking rather than a frequency."
+  description: "Option vaping of the nicotine field (#958; an answer of the smoking question from #239 until then): an e-cigarette."
   fi: "Sähkötupakka"
   sv: "E-cigarett"
-
-profile.smoking.skipped:
-  en: "If you skip this, people who filter by smoking may not see you."
-  description: "Under the smoking question's name while it has no answer (#861): under a new deal-breaker on smoking, whoever has not answered counts as somebody who may smoke, and is left out unless the person who set it switches them on. Hence may not."
-  fi: "Jos ohitat tämän, tupakoinnin mukaan rajaavat eivät ehkä näe sinua."
-  sv: "Om du hoppar över frågan kanske de som filtrerar på rökning inte ser dig."
 
 profile.option.nicotine.snus:
   en: "Snus"
@@ -1148,10 +1400,16 @@ profile.option.nicotine.pouches:
   sv: "Nikotinpåsar"
 
 profile.option.nicotine.none:
-  en: "No snus or pouches"
-  description: "Option none of the nicotine field (#239): neither snus nor pouches; it stands alone, so choosing it clears the other two. Shown under smoking's options on the edit screen and alone under Other nicotine on the card, so it names what it refers to; must not read like smoking's Never."
-  fi: "Ei nuuskaa eikä nikotiinipusseja"
-  sv: "Varken snus eller nikotinpåsar"
+  en: "None of these"
+  description: "Option none of the nicotine field (#239, #958): no vape, snus or pouches; it stands alone, so choosing it clears the others. Last in the list they are in; a card says profile.cardOption.nicotine.none instead."
+  fi: "Ei mitään näistä"
+  sv: "Inget av dessa"
+
+profile.cardOption.nicotine.none:
+  en: "No other nicotine"
+  description: "What a card says for option none of the nicotine field (#958): the option's own words, None of these, mean nothing once the list they stood under is gone."
+  fi: "Ei muuta nikotiinia"
+  sv: "Inget annat nikotin"
 
 profile.option.education.peruskoulu:
   en: "Comprehensive school"
@@ -1905,9 +2163,21 @@ profile.option.university.novia:
 
 profile.option.university.abroad:
   en: "University abroad"
-  description: "Option abroad of the university field (#863, the maintainer's of 26/12/2026): a school outside Finland, whose name the person may type in a field of its own (#960), which the card then says in its place. The tenth in the picker, and never marked as shared on a card."
+  description: "Option abroad of the university field (#863, the maintainer's of 26/12/2026): a school outside Finland, whose name the person may type in a field of its own (#960), which the card then says in its place. Never marked as shared on a card."
   fi: "Yliopisto ulkomailla"
   sv: "Universitet utomlands"
+
+profile.option.university.voc_other:
+  en: "Another vocational school"
+  description: "Option voc_other of the university field (#958): a vocational school that is not among the 74 listed. The last of them in the picker, never marked as shared on a card. The listed ones have no texts here: each goes by its own name in every language."
+  fi: "Muu ammattikoulu"
+  sv: "Annan yrkesskola"
+
+profile.schools.other:
+  en: "Other schools"
+  description: "Heading in the school picker over the schools that fit the person's education level less well (#958): the vocational schools for a degree, the universities for a vocational education."
+  fi: "Muut oppilaitokset"
+  sv: "Andra skolor"
 
 profile.options.more:
   en: "Show more"
@@ -3239,12 +3509,6 @@ profile.prompts.changeButton:
   fi: "Vaihda kysymys"
   sv: "Byt fråga"
 
-profile.prompts.explain:
-  en: "Answer at least three and at most six."
-  description: "Under the questions' heading in onboarding (#891)."
-  fi: "Vastaa vähintään kolmeen ja enintään kuuteen."
-  sv: "Svara på minst tre och högst sex."
-
 profile.prompts.others:
   en: "Show other questions"
   description: "Accessibility label of the button in the corner of the list of questions: ten others take the place of the ten shown (#891)."
@@ -3528,7 +3792,7 @@ legal.special_category.title:
   en: "Sensitive answers"
   description: "Heading of the special-category consent (#145, ADR-019 §4): whom you seek, the parties you could vote for, your religion. Legal text: the English is the wording that counts, and the website carries both wordings as they are here."
   fi: "Arkaluonteiset tiedot"
-  consent_version: "2026-12-1"
+  consent_version: "2027-01-1"
 
 legal.special_category.summary:
   en: |-
@@ -3538,10 +3802,10 @@ legal.special_category.summary:
     - Parties you could vote for: You choose if they’re shown
     - Religion: You choose if it’s shown
 
-    Who you are looking for is used for matching and for statistics shown in the app in which no person can be identified. Religion is used for matching, whether or not it is shown: other users can filter by religion, and so can you. Another user may therefore be able to infer your religion.
+    Who you are looking for is used for matching and for statistics shown in the app in which no person can be identified. The parties you could vote for and your religion are used for matching, whether or not they are shown: other users can filter by them, and so can you. A party or a religion you have hidden still counts, and another user may therefore be able to infer it.
 
-    You can withdraw the consent at any time in the app; withdrawal erases the answers and your filter by religion. Without the consent the answers cannot be stored, and matching cannot start without the answer to who you are looking for.
-  description: "The special-category consent the person accepts by version (#145, #960, ADR-019 §4; GDPR art. 9(2)(a)). The consent itself, word for word the website's. The app draws its paragraphs, and each line of its list as the answer's name in bold with what the profile shows of it under it, so a line is '- name: what is shown' and a name has no colon."
+    You can withdraw the consent at any time in the app; withdrawal erases the answers and your filters by party and religion. Without the consent the answers cannot be stored, and matching cannot start without the answer to who you are looking for.
+  description: "The special-category consent the person accepts by version (#145, #960, #958, ADR-019 §4; GDPR art. 9(2)(a)). The consent itself, word for word the website's. The app draws its paragraphs, and each line of its list as the answer's name in bold with what the profile shows of it under it, so a line is '- name: what is shown' and a name has no colon."
   fi: |-
     Nämä vastaukset kuuluvat erityisiin henkilötietoryhmiin. Suostumuksellasi Kuutti ry saa käsitellä niitä Kumpa-sovelluksessa.
 
@@ -3549,10 +3813,10 @@ legal.special_category.summary:
     - Puolueet, joita voisit äänestää: Sinä päätät, näkyvätkö ne
     - Uskonto: Sinä päätät, näkyykö se
 
-    Sitä, kenen seuraa etsit, käytetään yhdistämiseen ja sovelluksessa näytettäviin tilastoihin, joista ketään ei voi tunnistaa. Uskontoa käytetään yhdistämiseen, näkyi se profiilissasi tai ei: muut käyttäjät voivat rajata hakuaan uskonnon mukaan, ja niin voit sinäkin. Toinen käyttäjä voi siksi pystyä päättelemään uskontosi.
+    Sitä, kenen seuraa etsit, käytetään yhdistämiseen ja sovelluksessa näytettäviin tilastoihin, joista ketään ei voi tunnistaa. Puolueita, joita voisit äänestää, ja uskontoasi käytetään yhdistämiseen, näkyivät ne profiilissasi tai eivät: muut käyttäjät voivat rajata hakuaan niiden mukaan, ja niin voit sinäkin. Myös piilottamasi puolue tai uskonto otetaan huomioon, joten toinen käyttäjä voi pystyä päättelemään sen.
 
-    Voit perua suostumuksen milloin tahansa sovelluksessa; peruminen poistaa vastaukset ja uskontoa koskevan rajauksesi. Ilman suostumusta vastauksia ei voida tallentaa, eikä yhdistäminen voi alkaa ilman vastausta siihen, kenen seuraa etsit.
-  consent_version: "2026-12-1"
+    Voit perua suostumuksen milloin tahansa sovelluksessa; peruminen poistaa vastaukset sekä puolueita ja uskontoa koskevat rajauksesi. Ilman suostumusta vastauksia ei voida tallentaa, eikä yhdistäminen voi alkaa ilman vastausta siihen, kenen seuraa etsit.
+  consent_version: "2027-01-1"
 
 settings.title:
   en: Settings
@@ -4012,10 +4276,10 @@ errors.change_too_soon:
   sv: "Du ändrade ditt svar nyligen. Du kan ändra det igen när väntetiden är över."
 
 errors.filter_unanswered:
-  en: "Answer this question before using it as a filter."
-  description: "PUT /preferences/deal-breakers (409): a deal-breaker on a field the person has not answered themselves (#149, the disclose-to-filter rule)."
-  fi: "Voit asettaa rajan, kun olet itse vastannut tähän kysymykseen."
-  sv: "Du behöver själv svara på frågan innan du kan filtrera på svaret."
+  en: "Share your own answer before using it as a filter."
+  description: "PUT /preferences/deal-breakers (409): a deal-breaker on a field the person has not answered themselves, or prefers not to say (#149, #958, the disclose-to-filter rule)."
+  fi: "Voit asettaa rajan, kun olet itse kertonut vastauksesi."
+  sv: "Berätta själv först, sedan kan du använda filtret."
 
 errors.postal_code_unknown:
   en: "We can't find that code. Choose the nearest area from the list."
@@ -4695,12 +4959,6 @@ onboarding.gender.title:
   fi: "Miten kuvailet itseäsi?"
   sv: "Hur beskriver du dig själv?"
 
-onboarding.gender.explain:
-  en: "You choose what appears on your card. This information doesn’t come from your bank."
-  description: "Gender step, under the question (#581): the bank plays no part in the answer, and others see it."
-  fi: "Valitset itse, mitä kortillasi näkyy. Tieto ei tule pankilta."
-  sv: "Du väljer själv vad som ska stå på kortet. Uppgiften kommer inte från banken."
-
 onboarding.gender.woman:
   en: "Woman"
   description: "Gender option."
@@ -4724,12 +4982,6 @@ onboarding.seeks.title:
   description: "Seeks step heading."
   fi: "Ketä etsit?"
   sv: "Vem söker du?"
-
-onboarding.seeks.explain:
-  en: "You’ll only see people of the genders you choose. Your card is only shown to people looking for someone of your gender."
-  description: "Seeks step lead text: the hard filter in both directions (rule 7)."
-  fi: "Näet vain niitä, joiden sukupuolen olet valinnut. Sinut näkevät vain ne, jotka ovat valinneet sinun sukupuolesi."
-  sv: "Du ser bara personer av de kön du valt. Du visas bara för personer som söker någon av ditt kön."
 
 onboarding.seeks.woman:
   en: "Women"
@@ -4817,19 +5069,19 @@ onboarding.name.title:
 
 onboarding.identityLabel.title:
   en: "Would you like to describe your gender in more detail?"
-  description: "Heading of the identity label step, shown after a non-binary gender only (#146), and of the same offer on the gender screen (#552)."
+  description: "Heading of the step that asks the gender in more detail, shown after a non-binary gender only (#146), and of the same offer on the gender screen (#552). Several words may be picked (#958)."
   fi: "Haluatko kuvailla sukupuoltasi tarkemmin?"
-  sv: "Vill du beskriva din könsidentitet med ett ord?"
-
-onboarding.identityLabel.explain:
-  en: "Shown on your card, never used for matching."
-  description: "Explanation under the identity label step's heading (#146, ADR-019)."
-  fi: "Sana näkyy kortillasi. Se ei vaikuta seuranhakuun."
-  sv: "Ditt svar syns på kortet men används aldrig för matchning."
+  sv: "Vill du beskriva din könsidentitet närmare?"
 
 onboarding.identityLabel.skip:
   en: "Skip"
   description: "Button of the identity label step that moves on without a label (#146)."
+  fi: "Ohita"
+  sv: "Hoppa över"
+
+onboarding.after.skip:
+  en: "Skip"
+  description: "Button on every screen after the bank login (#958), where nothing has to be answered: it goes on and saves nothing."
   fi: "Ohita"
   sv: "Hoppa över"
 
@@ -4862,12 +5114,6 @@ onboarding.intent.title:
   description: "Heading of the intent step (#146)."
   fi: "Mitä etsit täältä?"
   sv: "Vad söker du här?"
-
-onboarding.intent.explain:
-  en: "You're shown only to people who want the same thing."
-  description: "Under the intent step's heading, over its whole-width rows (#146, #147, #581): intent is a hard filter both ways."
-  fi: "Sinut näkevät vain ne, jotka etsivät samaa kuin sinä."
-  sv: "Du visas bara för dem som vill samma sak."
 
 onboarding.age.youngestDown:
   en: "Youngest, one year younger"
@@ -4918,86 +5164,128 @@ onboarding.optional:
   sv: "{total, plural, one {Frivilligt} other {Allt är frivilligt}}"
 
 onboarding.photos.title:
-  en: "Two photos of you"
-  description: "Heading of the photos step, over the grid (#146, #581)."
-  fi: "Kaksi kuvaa sinusta"
-  sv: "Två bilder på dig"
+  en: "Your photos"
+  description: "Heading of the photos step, over the grid (#146, #581). The line under it, profile.caption.photos, says how many (#958)."
+  fi: "Kuvasi"
+  sv: "Dina foton"
 
-onboarding.photos.explain:
-  en: "A photo that shows your face helps people notice your profile."
-  description: "Under the photos step's heading, over the grid (#146, #581): the honest reason, as the field sheet asks."
-  fi: "Kasvokuva auttaa muita huomaamaan profiilisi."
-  sv: "När ditt ansikte syns på bilden är det lättare att lägga märke till din profil."
+onboarding.bio.title:
+  en: "Anything we missed?"
+  description: "Title of the last screen after the bank login (#958), which takes a few words in the person's own voice. In the profile the same text is under About me, profile.section.bio.title."
+  fi: "Jäikö jotain kysymättä?"
+  sv: "Missade vi något?"
 
-onboarding.offer.title:
-  en: "Tell a little more?"
-  description: "Heading of the offer after the bank, shown once at the end of the first walk (#681, ADR-010 §22)."
-  fi: "Kerrotko vähän lisää?"
-  sv: "Vill du berätta lite mer?"
+onboarding.between.seek.title:
+  en: "Nice to meet you"
+  description: "Onboarding's first screen between two parts (#958): after the questions about the person, before whom they look for. It asks nothing."
+  fi: "Hauska tutustua"
+  sv: "Trevligt att träffas"
 
-onboarding.offer.body:
-  en: "The next questions are optional. A fuller profile helps Kumpa suggest people to meet. Your photos come after them."
-  description: "Over the optional pages of onboarding, religion to star sign: the maintainer's reason (14/11/2026), and that they can be passed at once. The photos and the questions come either way."
-  fi: "Seuraavat kysymykset ovat vapaaehtoisia. Mitä enemmän kerrot itsestäsi, sitä paremmin ehdotukset sopivat sinulle. Kuvien vuoro on niiden jälkeen."
-  sv: "De kommande frågorna är frivilliga. Ju mer du berättar, desto bättre blir förslagen. Efter dem kommer dina foton."
+onboarding.between.seek.body:
+  en: "Next, who you’d like to meet."
+  description: "Under Nice to meet you, between the questions about the person and the ones about whom they look for (#958): what comes next."
+  fi: "Seuraavaksi se, kenet sinä haluaisit tavata."
+  sv: "Härnäst: vem du skulle vilja träffa."
 
-onboarding.offer.finish:
-  en: "Tell more"
-  description: "The offer's first button (#681, ADR-010 §22): opens the profile."
-  fi: "Kerro lisää"
-  sv: "Berätta mer"
+onboarding.between.seek.picture:
+  en: "Here comes a nice hand-drawn picture about two people who haven’t met yet"
+  description: "In the frame that holds the picture's place on the screen Nice to meet you, until the designer has drawn it (#958). Goes with the drawing."
+  fi: "Tähän tulee kiva käsin piirretty kuva kahdesta ihmisestä, jotka eivät ole vielä tavanneet"
+  sv: "Här kommer en fin handritad bild av två människor som inte har träffats än"
 
-onboarding.offer.later:
-  en: "Not now"
-  description: "The offer's second button (#681, ADR-010 §22): home, as the profile is."
-  fi: "Ei nyt"
-  sv: "Inte nu"
+onboarding.between.photos.title:
+  en: "Now the fun part"
+  description: "Onboarding's second screen between two parts (#958): before the photos and the questions answered in one's own words. It asks nothing."
+  fi: "Nyt hauskaan osuuteen"
+  sv: "Nu kommer det roliga"
+
+onboarding.between.photos.body:
+  en: "Your photos, and a few questions to answer in your own words."
+  description: "Under Now the fun part (#958): what comes next, two photos at least and three questions picked from a hundred."
+  fi: "Kuvasi ja muutama kysymys, joihin vastaat omin sanoin."
+  sv: "Dina foton och några frågor som du svarar på med egna ord."
+
+onboarding.between.photos.picture:
+  en: "Here comes a nice hand-drawn picture about someone taking their eleventh selfie"
+  description: "In the frame that holds the picture's place on the screen Now the fun part, until the designer has drawn it (#958). Goes with the drawing."
+  fi: "Tähän tulee kiva käsin piirretty kuva jostakusta ottamassa yhdettätoista selfietään"
+  sv: "Här kommer en fin handritad bild av någon som tar sin elfte selfie"
+
+onboarding.between.bank.title:
+  en: "That’s your profile"
+  description: "Onboarding's last screen between two parts (#958): every question before the bank is answered, and the terms and the bank login come next. It asks nothing."
+  fi: "Profiilisi on koossa"
+  sv: "Det var din profil"
+
+onboarding.between.bank.body:
+  en: "Next, the terms and your bank ID. Everyone here has done the same."
+  description: "Under That's your profile (#958): what comes next. Not the last of it: twelve optional screens follow the bank. Everybody on Kumpa is identified with a Finnish bank ID."
+  fi: "Seuraavaksi käyttöehdot ja pankkitunnukset. Kaikki täällä ovat tehneet saman."
+  sv: "Härnäst kommer villkoren och dina bankkoder. Alla här har gjort samma sak."
+
+onboarding.between.bank.picture:
+  en: "Here comes a nice hand-drawn picture about a door being opened from the inside"
+  description: "In the frame that holds the picture's place on the screen That's your profile, until the designer has drawn it (#958). Goes with the drawing."
+  fi: "Tähän tulee kiva käsin piirretty kuva ovesta, joka avataan sisäpuolelta"
+  sv: "Här kommer en fin handritad bild av en dörr som öppnas inifrån"
 
 onboarding.aboutProgress:
   en: "About you {step, number} of {total, number}"
-  description: "Over each page of onboarding's first part, about the person: name, gender, height, home, education and languages (the maintainer, 28/12/2026). Which of them this is."
+  description: "Over each page of onboarding's first part, about the person: name, gender, the gender in more detail for non-binary people, height, home, education, languages, kids and smoking (#958). Which of them this is."
   fi: "Sinusta {step, number} / {total, number}"
   sv: "Om dig {step, number} av {total, number}"
 
 onboarding.seekProgress:
   en: "Looking for {step, number} of {total, number}"
-  description: "Over each page of onboarding's second part, about the people one looks for: gender, ages, what for and the relationship structure (the maintainer, 28/12/2026)."
+  description: "Over each page of onboarding's second part: whom one looks for and what for (#958)."
   fi: "Mitä etsit {step, number} / {total, number}"
   sv: "Vad du söker {step, number} av {total, number}"
 
 onboarding.moreProgress:
-  en: "More about you {step, number} of {total, number}"
-  description: "Over each of the optional pages after the offer to tell more: religion to star sign."
-  fi: "Lisää sinusta {step, number} / {total, number}"
-  sv: "Mer om dig {step, number} av {total, number}"
+  en: "Extra questions {step, number} of {total, number}"
+  description: "Over each of the optional screens after the bank login (#958), from the ages to the few words about oneself."
+  fi: "Lisäkysymykset {step, number} / {total, number}"
+  sv: "Extra frågor {step, number} av {total, number}"
 
 onboarding.wordsProgress:
   en: "Photos and words {step, number} of {total, number}"
-  description: "Over the last part of onboarding: the photos, the questions and the words about oneself (the maintainer, 28/12/2026)."
+  description: "Over the last part of onboarding before the bank login: the photos and the questions answered in one's own words (#958)."
   fi: "Kuvat ja sanat {step, number} / {total, number}"
   sv: "Foton och ord {step, number} av {total, number}"
 
 onboarding.about.lifestyle:
   en: "Lifestyle"
-  description: "Title of the optional screen that asks smoking, other nicotine, drinking, views on drug use, exercise and pets (#863), of its row and screen in the profile (#912), and the heading over what a card shows of them (#644)."
+  description: "Heading over what a card shows of smoking, other nicotine, exercise and pets (#644)."
   fi: "Elämäntavat"
   sv: "Livsstil"
 
 onboarding.about.kids:
   en: "Kids"
-  description: "Title of the optional screen that asks whether one has kids and whether one wants them (#863), and of its row and screen in the profile (#912)."
+  description: "Title of onboarding's screen that asks whether one has kids and whether one wants them (#863, #958), and of its row and screen in the profile (#912)."
   fi: "Lapset"
   sv: "Barn"
 
+onboarding.about.smoking:
+  en: "Smoking and nicotine"
+  description: "Title of onboarding's screen that asks smoking and other nicotine (#958), and of its row and screen in the profile."
+  fi: "Tupakka ja nikotiini"
+  sv: "Rökning och nikotin"
+
+onboarding.about.drinking:
+  en: "Drinking and drugs"
+  description: "Title of the screen after the bank login that asks drinking and the views on drug use (#958), and of its row and screen in the profile."
+  fi: "Alkoholi ja huumeet"
+  sv: "Alkohol och droger"
+
 onboarding.about.education:
   en: "Education"
-  description: "Title of the screen that asks the education, the university and the guild or student association (#863), and of its row and screen in the profile (#912)."
+  description: "Title of the screen that asks the education level, the schools and the guild or student association (#863), and of its row and screen in the profile (#912)."
   fi: "Koulutus"
   sv: "Utbildning"
 
 onboarding.about.work:
   en: "Work"
-  description: "Title of the optional screen that asks the work status, the field of study or work and the job title (#863), and of its row and screen in the profile (#912)."
+  description: "Title of the screen after the bank login that asks the work status, the field of study or work and the job title (#863, #958), and of its row and screen in the profile (#912)."
   fi: "Työ"
   sv: "Arbete"
 
@@ -5097,12 +5385,6 @@ onboarding.upload.some:
   fi: "{refused, plural, one {Yhtä kuvaa ei voitu tallentaa.} other {# kuvaa ei voitu tallentaa.}}"
   sv: "{refused, plural, one {Ett foto kunde inte sparas.} other {# foton kunde inte sparas.}}"
 
-profile.displayName.placeholder:
-  en: "First name or nickname"
-  description: "Placeholder in the empty name field (#863). The field's label is Name on your card."
-  fi: "Etunimi tai lempinimi"
-  sv: "Förnamn eller smeknamn"
-
 profile.place.codePlaceholder:
   en: "For example 00530"
   description: "Placeholder in the empty postal code field (#863): an example in the shape of a Finnish postal code."
@@ -5114,12 +5396,6 @@ profile.occupationTitle.placeholder:
   description: "Placeholder in the empty job title field (#863)."
   fi: "Esimerkiksi sairaanhoitaja"
   sv: "Till exempel sjukskötare"
-
-profile.universityAbroad.placeholder:
-  en: "For example University of Tartu"
-  description: "Placeholder in the empty field for the name of a university abroad (#960)."
-  fi: "Esimerkiksi Tarton yliopisto"
-  sv: "Till exempel Tartu universitet"
 
 profile.prompts.placeholder:
   en: "Your answer"
@@ -5609,12 +5885,6 @@ voice.title:
   description: "Heading of the page where one question is answered aloud (ADR-086), in onboarding and in the profile. The designers' words."
   fi: "Anna äänesi kuulua"
   sv: "Låt din röst höras"
-
-voice.explain:
-  en: "Pick a question and record up to {seconds, number} seconds."
-  description: "Under the heading of the voice answer (ADR-086). The designers' words."
-  fi: "Valitse kysymys ja äänitä enintään {seconds, number} sekuntia."
-  sv: "Välj en fråga och spela in högst {seconds, number} sekunder."
 
 voice.pickFirst:
   en: "Pick a question first"
@@ -8721,10 +8991,10 @@ account.specialCategory.label:
   sv: "Spara mina känsliga svar"
 
 account.specialCategory.explain:
-  en: "This covers who you’re looking for, which parties you’d consider voting for and your religion. Turning it off deletes these answers and your deal-breaker on religion, and pauses matching. You keep your profile. To start matching again, you’ll need to tell us who you’re looking for."
+  en: "This covers who you’re looking for, which parties you’d consider voting for and your religion. Turning it off deletes these answers and your deal-breakers on parties and religion, and pauses matching. You keep your profile. To start matching again, you’ll need to tell us who you’re looking for."
   description: "Explanation under the special-category switch on its screen in Settings (#146, #204, #287): the one place the consent is withdrawn, with its consequence."
-  fi: "Näitä tietoja ovat uskontosi, puolueet, joita voisit äänestää, ja se, kenen seuraa etsit. Jos poistat asetuksen käytöstä, nämä vastaukset ja uskontoa koskeva rajasi poistetaan ja seuranhaku keskeytyy. Profiilisi säilyy. Ennen kuin voit jatkaa seuranhakua, kysymme uudelleen, kenen seuraa etsit."
-  sv: "Svaren gäller vem du söker, vilka partier du kan tänka dig att rösta på och din religion. Om du stänger av det här raderas svaren och din gräns för religion, och matchningen pausas. Du har kvar din profil. Innan matchningen fortsätter får du åter svara på frågan om vem du söker."
+  fi: "Näitä tietoja ovat uskontosi, puolueet, joita voisit äänestää, ja se, kenen seuraa etsit. Jos poistat asetuksen käytöstä, nämä vastaukset sekä puolueita ja uskontoa koskevat rajasi poistetaan ja seuranhaku keskeytyy. Profiilisi säilyy. Ennen kuin voit jatkaa seuranhakua, kysymme uudelleen, kenen seuraa etsit."
+  sv: "Svaren gäller vem du söker, vilka partier du kan tänka dig att rösta på och din religion. Om du stänger av det här raderas svaren och dina gränser för partier och religion, och matchningen pausas. Du har kvar din profil. Innan matchningen fortsätter får du åter svara på frågan om vem du söker."
 
 account.email.title:
   en: "A way to stay in touch"

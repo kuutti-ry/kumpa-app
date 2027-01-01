@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { objectKey } from "../media/index.ts";
 import { prunePhotoCheckNotes } from "../safety/index.ts";
-import { signedInAccount, staffSession, withMatchingConfig } from "../test/account.ts";
+import { signedInAccount, signInAs, staffSession, withMatchingConfig } from "../test/account.ts";
 import { cardShown } from "../test/cards.ts";
 import { conversationBetween } from "../test/chat.ts";
 import { exportOf, openExport } from "../test/export.ts";
@@ -90,13 +90,8 @@ describe("account erasure", () => {
   }) => {
     const { app, store, logs } = await appWith(ctx);
     const a = await signedInAccount(ctx.client, "a");
-    const second = await signedInAccount(ctx.client, "a2");
     // The second device: another session row of the same account.
-    await ctx.client.query("UPDATE session SET account_id = $1 WHERE id = $2", [
-      a.accountId,
-      second.sessionId,
-    ]);
-    await ctx.client.query("DELETE FROM account WHERE id = $1", [second.accountId]);
+    await signInAs(ctx.client, a.accountId);
     await ctx.client.query(
       "INSERT INTO auth_request (state, nonce, platform, expires_at, account_id) VALUES ('s1', 'n1', 'ios', now() + interval '10 minutes', $1)",
       [a.accountId],

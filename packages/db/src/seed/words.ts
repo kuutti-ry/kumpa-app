@@ -124,6 +124,13 @@ export const OCCUPATION_TITLES: Readonly<Record<Language, readonly string[]>> = 
   ],
 };
 
+/** A hobby the list has no word for, in the person's own (#958): a few words at most. */
+export const OTHER_HOBBIES: Readonly<Record<Language, readonly string[]>> = {
+  fi: ["mölkky", "saappaanheitto", "geokätköily", "nukkekotien rakentaminen"],
+  sv: ["kubb", "släktforskning", "bokbinderi"],
+  en: ["beekeeping", "roller derby", "geocaching", "model railways"],
+};
+
 /** Bios. The first of each language are long enough to count for completeness, the last ones are not. */
 export const BIOS: Readonly<Record<Language, readonly string[]>> = {
   fi: [
@@ -292,6 +299,7 @@ export function everyText(): string[] {
   return [
     ...Object.values(NAMES).flat(),
     ...Object.values(OCCUPATION_TITLES).flat(),
+    ...Object.values(OTHER_HOBBIES).flat(),
     ...Object.values(BIOS).flat(),
     ...Object.values(PROMPT_ANSWERS).flatMap((byLanguage) => Object.values(byLanguage).flat()),
   ];

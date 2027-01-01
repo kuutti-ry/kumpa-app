@@ -232,6 +232,13 @@
       "when": 1798723783032,
       "tag": "0032_photo_check_before_bank_values",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798799103533,
+      "tag": "0033_onboarding_answers",
+      "breakpoints": true
     }
   ]
 }

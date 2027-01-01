@@ -17,8 +17,8 @@ const ORDER: readonly Lack[] = [
   "education",
   "languages",
   "seeks",
-  "age_window",
   "intent",
+  "age_window",
   "photos",
   "prompts",
 ];

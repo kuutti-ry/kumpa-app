@@ -467,15 +467,15 @@ describe("PhotosScreen", () => {
       await showStep();
       await screen.findByText(EXPLAIN);
       expect(drawn()).toEqual([
-        "Two photos of you",
-        "A photo that shows your face helps people notice your profile.",
+        "Your photos",
+        "Add 2 to 6 photos of you. Start with one that shows your face clearly.",
         EXPLAIN,
         "Add a photo",
         "Continue",
       ]);
       // The step's only end is Continue: no arrow back (#616).
       expect(screen.queryByRole("button", { name: "Back to your profile" })).toBeNull();
-      const heading = screen.getByRole("heading", { name: "Two photos of you" });
+      const heading = screen.getByRole("heading", { name: "Your photos" });
       expect(heading.props.role).toBe("heading");
       expect(heading.props["aria-level"]).toBe("1");
       expect(pressables(screen.toJSON() as HostNode).flatMap((node) => a11yProblems(node))).toEqual(
@@ -484,11 +484,16 @@ describe("PhotosScreen", () => {
     });
 
     it.each([
-      ["fi-FI", "Kaksi kuvaa sinusta", "Kasvokuva auttaa muita huomaamaan profiilisi.", "Jatka"],
+      [
+        "fi-FI",
+        "Kuvasi",
+        "Lisää 2–6 kuvaa itsestäsi. Aloita kuvasta, jossa kasvosi näkyvät selvästi.",
+        "Jatka",
+      ],
       [
         "sv-FI",
-        "Två bilder på dig",
-        "När ditt ansikte syns på bilden är det lättare att lägga märke till din profil.",
+        "Dina foton",
+        "Lägg till 2–6 foton på dig. Börja med ett där ditt ansikte syns tydligt.",
         "Fortsätt",
       ],
     ])("says it in %s", async (tag, question, line, onwardWord) => {
@@ -511,10 +516,7 @@ describe("PhotosScreen", () => {
       expect(screen.getByRole("heading", { name: "Your photos" })).toBeTruthy();
       expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
-      expect(screen.queryByText("Two photos of you")).toBeNull();
-      expect(
-        screen.queryByText("A photo that shows your face helps people notice your profile."),
-      ).toBeNull();
+      expect(screen.queryByText(/^Add 2 to 6 photos of you/)).toBeNull();
     });
 
     it.each<[string, boolean, string[]]>([
@@ -549,12 +551,8 @@ describe("PhotosScreen", () => {
       ]);
       await showStep();
       expect(readOnly()).toBe(true);
-      expect(drawn()).toEqual([
-        "Two photos of you",
-        "A photo that shows your face helps people notice your profile.",
-        "Add a photo",
-        "Continue",
-      ]);
+      // The line names the most photos there may be, which the list says.
+      expect(drawn()).toEqual(["Your photos", "Add a photo", "Continue"]);
       await act(async () => {
         answer();
         await settle();
@@ -2001,17 +1999,15 @@ describe("how the photo step is drawn", () => {
       ).toMatch(/\brounded-\[12px\]/),
     );
     expect(drawn()).toEqual([
-      "Two photos of you",
-      "A photo that shows your face helps people notice your profile.",
+      "Your photos",
+      "Add 2 to 3 photos of you. Start with one that shows your face clearly.",
       "Hold a photo and drag it to change the order. A new photo is checked before anyone else sees it.",
       "Hide",
       "In review",
       "Add a photo",
       "Continue",
     ]);
-    expect(screen.getByRole("heading", { name: "Two photos of you" }).props["aria-level"]).toBe(
-      "1",
-    );
+    expect(screen.getByRole("heading", { name: "Your photos" }).props["aria-level"]).toBe("1");
     expect(screen.getByRole("button", { name: "Add a photo" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Continue" })).toBeTruthy();
     expect(spokenDrawings(screen.toJSON())).toBe(0);

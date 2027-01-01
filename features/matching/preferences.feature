@@ -11,10 +11,12 @@ Feature: The hard preferences of onboarding
   oneself is the one-sidedness the design document targets. Taking the own
   answer back pauses the filter, which is read, never stored. #87 applies
   them in the pool, both ways. The one on distance (#514, ADR-061 §7) is on
-  no field: everybody has a home, so it waits for nobody's answer. The one on
-  religion (#960) says something of the person who sets it, as whom one seeks
-  does: it is set or changed only with the sensitive-answers consent of the
-  current wording, and goes when that consent is withdrawn.
+  no field: everybody has a home, so it waits for nobody's answer. The ones on
+  religion (#960) and on the parties (#958) say something of the person who
+  sets them, as whom one seeks does: they are set or changed only with the
+  sensitive-answers consent of the current wording, and go when that consent is
+  withdrawn. "Prefer not to say" is no answer of one's own, and none to accept
+  (#958).
 
   Scenario Outline: The hard rows refuse what matching cannot use
     Given a signed-in account
@@ -76,7 +78,7 @@ Feature: The hard preferences of onboarding
     Then the first change is stored, the second is refused as change_too_soon, the same gender again passes, and the onboarding status says from when
 
   Scenario Outline: A deal-breaker the rule refuses is not stored
-    Given a signed-in account that answered how it smokes, whether it has kids and its height
+    Given a signed-in account that answered how it smokes, the other nicotine, the words for its gender and its height, and preferred not to say whether it has kids
     When it sets <what>
     Then the answer is <status> and no deal-breaker is stored
 
@@ -85,8 +87,12 @@ Feature: The hard preferences of onboarding
       | one more deal-breaker than the config allows      | 400    |
       | a deal-breaker on a field outside the whitelist   | 400    |
       | a deal-breaker on a field it has not answered     | 409    |
+      | a deal-breaker on a field it preferred not to say | 409    |
       | a deal-breaker accepting an answer the field has not | 400 |
       | a deal-breaker on languages accepting another language | 400 |
+      | a deal-breaker on smoking accepting prefer not to say | 400 |
+      | a deal-breaker on other nicotine accepting one of its answers | 400 |
+      | a deal-breaker on the words for one's gender       | 400    |
       | the same field twice                              | 400    |
       | a deal-breaker on height accepting no relation of height | 400 |
       | a deal-breaker on height accepting two relations  | 400    |
@@ -112,26 +118,34 @@ Feature: The hard preferences of onboarding
     When it sets a deal-breaker on each, takes its smoking answer back, and answers again
     Then the rows are hard and read back, the smoking one is paused in between and nothing is deleted, onboarding's rows stand, the export carries them, and no accepted answer reaches a log line
 
-  Scenario Outline: A deal-breaker on religion needs the consent of the current wording
-    Given a signed-in account with an answer on religion whose sensitive-answers consent is <consent>
-    When it sets a deal-breaker on religion beside one on smoking
+  Scenario Outline: A deal-breaker on religion or the parties needs the consent of the current wording
+    Given a signed-in account with an answer on <field> whose sensitive-answers consent is <consent>
+    When it sets a deal-breaker on <field> beside one on smoking
     Then the answer is 403 consent_required and neither is stored
 
     Examples:
-      | consent                    |
-      | never given                |
-      | given for an older wording |
-      | withdrawn                  |
+      | field       | consent                    |
+      | religion    | never given                |
+      | religion    | given for an older wording |
+      | religion    | withdrawn                  |
+      | the parties | never given                |
+      | the parties | given for an older wording |
+      | the parties | withdrawn                  |
 
-  Scenario: A deal-breaker on religion stands while a new wording waits, and changes only with the consent
-    Given an account with a deal-breaker on religion and the consent given for an older wording
-    When it changes another deal-breaker, then the one on religion, then takes the one on religion off
-    Then the first is saved with religion's as it stood, the second is refused as consent_required, and the third is saved
+  Scenario Outline: A deal-breaker on a sensitive answer stands while a new wording waits, and changes only with the consent
+    Given an account with a deal-breaker on <field> and the consent given for an older wording
+    When it changes another deal-breaker, then the one on <field>, then takes the one on <field> off
+    Then the first is saved with that on <field> as it stood, the second is refused as consent_required, and the third is saved
 
-  Scenario: Withdrawing the consent takes the deal-breaker on religion and leaves the others
-    Given two accounts with the consent and deal-breakers on religion, smoking and distance
+    Examples:
+      | field       |
+      | religion    |
+      | the parties |
+
+  Scenario: Withdrawing the consent takes the deal-breakers on religion and the parties and leaves the others
+    Given two accounts with the consent and deal-breakers on religion, the parties, smoking and distance
     When one withdraws the consent
-    Then its deal-breaker on religion is gone with whom it seeks, the other two stand, and the other account's all stand
+    Then its deal-breakers on religion and the parties are gone with whom it seeks, the other two stand, and the other account's all stand
 
   Scenario: A save of a deal-breaker on religion that waited behind a withdrawal stores nothing
     Given an account with the consent, whose withdrawal holds the account row

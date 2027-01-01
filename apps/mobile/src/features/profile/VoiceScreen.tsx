@@ -1,10 +1,5 @@
 import { type PlainMessageKey, voiceQuestion } from "@kuutti/i18n";
-import {
-  VOICE_MAX_SECONDS,
-  type VoiceAnswer,
-  type VoiceQuestionKey,
-  type VoiceRejectionReason,
-} from "@kuutti/schema";
+import type { VoiceAnswer, VoiceQuestionKey, VoiceRejectionReason } from "@kuutti/schema";
 import Check from "lucide-react-native/icons/check";
 import CircleX from "lucide-react-native/icons/circle-x";
 import Hourglass from "lucide-react-native/icons/hourglass";
@@ -31,6 +26,7 @@ import { codeOf } from "@/lib/api";
 import { useT } from "@/lib/locale";
 import { RevealProvider, useReveal, useRevealOn } from "@/lib/reveal";
 import { useHapticTap } from "@/theme/haptics";
+import { Caption } from "./Caption";
 import { ConfirmLeaveDialog, useConfirmLeave } from "./ConfirmLeave";
 import { fetchProfile } from "./client";
 
@@ -49,7 +45,7 @@ const REJECTED_TEXT: Record<VoiceRejectionReason, PlainMessageKey> = {
 };
 
 /** The API's refusals of a recording that say what to do about it; anything else is asked for again. */
-const REFUSED_TEXT: ReadonlyMap<string, PlainMessageKey> = new Map([
+export const VOICE_REFUSALS: ReadonlyMap<string, PlainMessageKey> = new Map([
   ["voice_too_short", "errors.voice_too_short"],
   ["voice_too_long", "errors.voice_too_long"],
   ["voice_unsupported", "errors.voice_unsupported"],
@@ -129,7 +125,7 @@ export function VoiceScreen() {
     try {
       await work();
     } catch (error) {
-      setRefusal(REFUSED_TEXT.get(codeOf(error) ?? "") ?? "load.failed.press");
+      setRefusal(VOICE_REFUSALS.get(codeOf(error) ?? "") ?? "load.failed.press");
     } finally {
       setBusy(false);
     }
@@ -196,9 +192,7 @@ export function VoiceScreen() {
           </>
         ) : (
           <>
-            <Text variant="muted" className="text-option">
-              {t("voice.explain", { seconds: VOICE_MAX_SECONDS })}
-            </Text>
+            <Caption asked="voice" />
             <RevealProvider value={reveal}>
               <VoiceRecorder
                 question={question}

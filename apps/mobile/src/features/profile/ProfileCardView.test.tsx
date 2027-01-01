@@ -111,7 +111,7 @@ describe("ProfileCardView", () => {
           card={{
             ...bare,
             gender: "non_binary",
-            fields: { identityLabel: "genderfluid" },
+            fields: { identityLabel: ["genderfluid"] },
             place,
             bio: "Long walks.",
           }}
@@ -136,6 +136,23 @@ describe("ProfileCardView", () => {
       expect(screen.getAllByTestId("card-line-dot", { includeHiddenElements: true })).toHaveLength(
         3,
       );
+    });
+
+    // Since #958 a person says as many as fit.
+    it("says every word the person has for their gender, and none for Something else: the gender has said it", async () => {
+      const line = async (identityLabel: ProfileCard["fields"]["identityLabel"]) => {
+        await renderWithTheme(
+          <ProfileCardView card={{ ...bare, gender: "non_binary", fields: { identityLabel } }} />,
+        );
+        return texts(screen.toJSON()).slice(1);
+      };
+      expect(await line(["agender", "questioning"])).toEqual([
+        "Non-binary",
+        "Agender",
+        "Questioning",
+      ]);
+      expect(await line(["other", "transfeminine"])).toEqual(["Non-binary", "Transfeminine"]);
+      expect(await line(["other"])).toEqual(["Non-binary"]);
     });
 
     it("draws no dot beside a word alone (#644)", async () => {
@@ -656,7 +673,7 @@ describe("ProfileCardView", () => {
         .getAllByTestId(/^chip-/)
         .map((chip) => String(chip.props.testID).replace(/^chip-|\..*$/g, ""));
       // A school abroad is one chip, in the name the person gave it (#960).
-      const inAnother = ["identityLabel", "universityAbroad"];
+      const inAnother = ["identityLabel", "universityAbroad", "hobbyOther"];
       expect(drawn.sort()).toEqual(
         CARD_FIELD_KEYS.filter((key) => !inAnother.includes(key)).sort(),
       );
@@ -764,7 +781,7 @@ describe("ProfileCardView", () => {
         expect(heardChips()).toEqual([
           "Looking for: Something long-term",
           "Job title: Architect",
-          "University: Aalto University",
+          "School: Aalto University",
           "Hanken School of Economics",
           "Guild or student association: Fyysikkokilta (FK)",
           "Another guild",
@@ -791,7 +808,7 @@ describe("ProfileCardView", () => {
           />,
         );
         expect(heardChips().slice(2)).toEqual([
-          "University: Aalto University",
+          "School: Aalto University",
           "Hanken School of Economics, shared",
           "Guild or student association: Fyysikkokilta (FK), shared",
           "Another guild",
@@ -807,14 +824,14 @@ describe("ProfileCardView", () => {
         await renderWithTheme(
           <ProfileCardView card={{ ...bare, fields: { university: ["metropolia"] } }} />,
         );
-        expect(heardChips()).toEqual(["University: Metropolia University of Applied Sciences"]);
+        expect(heardChips()).toEqual(["School: Metropolia University of Applied Sciences"]);
       });
 
       it.each([
         [
           "fi-FI",
           [
-            "Korkeakoulu: Aalto-yliopisto",
+            "Oppilaitos: Aalto-yliopisto",
             "Kilta tai ainejärjestö: Fyysikkokilta (FK)",
             "Muu kilta",
           ],
@@ -822,7 +839,7 @@ describe("ProfileCardView", () => {
         [
           "sv-FI",
           [
-            "Högskola: Aalto-universitetet",
+            "Skola: Aalto-universitetet",
             "Gille eller ämnesförening: Fyysikkokilta (FK)",
             "Annat gille",
           ],
@@ -846,6 +863,98 @@ describe("ProfileCardView", () => {
           }
         },
       );
+    });
+
+    it("names a vocational school by its own name, and one not on the list by a word (#958)", async () => {
+      await renderWithTheme(
+        <ProfileCardView card={{ ...bare, fields: { university: ["voc_omnia", "voc_other"] } }} />,
+      );
+      expect(heardChips()).toEqual(["School: Omnia", "Another vocational school"]);
+    });
+
+    it("says the level of education before the school, once its owner shows it (#958)", async () => {
+      await renderWithTheme(
+        <ProfileCardView
+          card={{
+            ...bare,
+            fields: { university: ["aalto"], education: "maisteri", occupationTitle: "Architect" },
+          }}
+        />,
+      );
+      expect(texts(screen.toJSON())).toEqual([
+        "Aino, 36",
+        "Work and education",
+        "Architect",
+        "Master's or YAMK",
+        "Aalto University",
+      ]);
+      expect(heardChips()[1]).toBe("Education level: Master's or YAMK");
+    });
+
+    it("says a typed hobby in the person's words in place of Something else, and nothing without them (#958)", async () => {
+      const hobbies: ProfileCard["fields"]["hobbies"] = ["yoga", "other"];
+      await renderWithTheme(
+        <ProfileCardView card={{ ...bare, fields: { hobbies, hobbyOther: "Curling" } }} />,
+      );
+      expect(texts(screen.toJSON())).toEqual(["Aino, 36", "Hobbies", "Yoga", "Curling"]);
+      await renderWithTheme(<ProfileCardView card={{ ...bare, fields: { hobbies } }} />);
+      expect(texts(screen.toJSON())).toEqual(["Aino, 36", "Hobbies", "Yoga"]);
+      // Alone and unnamed, it leaves no heading over nothing either.
+      await renderWithTheme(<ProfileCardView card={{ ...bare, fields: { hobbies: ["other"] } }} />);
+      expect(texts(screen.toJSON())).toEqual(["Aino, 36"]);
+    });
+
+    it("says no nicotine in words that stand without the question's list, and vaping as it is (#958)", async () => {
+      await renderWithTheme(
+        <ProfileCardView card={{ ...bare, fields: { smoking: "never", nicotine: ["none"] } }} />,
+      );
+      expect(texts(screen.toJSON())).toEqual([
+        "Aino, 36",
+        "Never",
+        "Lifestyle",
+        "No other nicotine",
+      ]);
+      await renderWithTheme(
+        <ProfileCardView card={{ ...bare, fields: { nicotine: ["vaping", "snus"] } }} />,
+      );
+      expect(texts(screen.toJSON()).slice(2)).toEqual(["Vaping", "Snus"]);
+    });
+
+    // The API sends none (#958); a card that had one all the same says nothing of it.
+    it("never says that somebody would rather not say", async () => {
+      await renderWithTheme(
+        <ProfileCardView
+          card={{
+            ...bare,
+            fields: {
+              hasKids: "prefer_not_to_say",
+              smoking: "prefer_not_to_say",
+              wantsKids: "want",
+            },
+          }}
+        />,
+      );
+      expect(texts(screen.toJSON())).toEqual(["Aino, 36", "Want kids"]);
+    });
+
+    it("keeps the parties and the religion at the card's end, though each can be a deal-breaker (#960, #958)", async () => {
+      await renderWithTheme(
+        <ProfileCardView
+          card={{
+            ...bare,
+            fields: { politics: ["vihr"], religion: "agnostic", nicotine: ["snus"], height: 171 },
+          }}
+        />,
+      );
+      expect(texts(screen.toJSON())).toEqual([
+        "Aino, 36",
+        "171\u00a0cm",
+        "Lifestyle",
+        "Snus",
+        "Beliefs",
+        "Greens",
+        "Agnostic",
+      ]);
     });
 
     it("draws what one does now and the field of study or work as chips of their own, each heard with its question once (#863)", async () => {

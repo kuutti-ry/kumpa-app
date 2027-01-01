@@ -80,7 +80,10 @@ export function saveProfile(
     // The generated body type spells the strict objects with an index signature
     // the zod type has no room for; the contract is the zod schema (ADR-003).
     const { data, error, response } = await api.PUT("/profile", {
-      body: build(profile) as unknown as ApiComponents["schemas"]["ProfileUpdate"],
+      body: {
+        ...build(profile),
+        educationBox: true,
+      } as unknown as ApiComponents["schemas"]["ProfileUpdate"],
     });
     if (!data) throw failed(response, error, "profile save");
     return readAnswer(ProfileResponse, data);

@@ -1,9 +1,9 @@
-import { GENDERS, type Gender, PROFILE_FIELDS, type ProfileFields } from "@kuutti/schema";
+import { GENDERS, type Gender } from "@kuutti/schema";
 import { View } from "react-native";
 import { Choice } from "@/components/Choice";
 import { useT } from "@/lib/locale";
 import { useHapticTap } from "@/theme/haptics";
-import { genderKey, optionKey } from "../keys";
+import { genderKey } from "../keys";
 
 /** The three genders as whole-width rows (#581): the gender step's and the gender screen's (#146, #552). */
 export function GenderChips({
@@ -30,38 +30,6 @@ export function GenderChips({
           onPress={() => {
             tap();
             onChoose(option);
-          }}
-        />
-      ))}
-    </View>
-  );
-}
-
-/** The identity label as whole-width rows (#581), where a second press takes it back (#146, #552). */
-export function IdentityLabelChips({
-  chosen,
-  onChange,
-}: {
-  chosen: ProfileFields["identityLabel"];
-  onChange: (label: ProfileFields["identityLabel"]) => void;
-}) {
-  const { t } = useT();
-  const tap = useHapticTap();
-  return (
-    <View
-      accessibilityRole="radiogroup"
-      accessibilityLabel={t("onboarding.identityLabel.title")}
-      className="gap-[10px]"
-    >
-      {PROFILE_FIELDS.identityLabel.options.map((option) => (
-        <Choice
-          key={option}
-          row
-          label={t(optionKey("identityLabel", option))}
-          chosen={chosen === option}
-          onPress={() => {
-            tap();
-            onChange(chosen === option ? undefined : option);
           }}
         />
       ))}
