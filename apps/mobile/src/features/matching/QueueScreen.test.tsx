@@ -2,7 +2,17 @@ import type { ProfileCard, QueueEntry, QueueResponse } from "@kuutti/schema";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { useLocales } from "expo-localization";
 import * as SecureStore from "expo-secure-store";
-import { AccessibilityInfo, AppState, Dimensions, Platform, StyleSheet, View } from "react-native";
+import {
+  AccessibilityInfo,
+  AppState,
+  Dimensions,
+  Platform,
+  type StyleProp,
+  StyleSheet,
+  View,
+  type ViewStyle,
+} from "react-native";
+import { savePreferences } from "@/features/profile";
 import { clearSession, saveSession } from "@/lib/session";
 import { a11yProblems, type HostNode, noProblems, pressables } from "@/test/a11y";
 import { FAILED_TO_LOAD } from "@/test/failed";
@@ -19,8 +29,9 @@ import { QueueScreen } from "./QueueScreen";
 // own words, the way into What you seek, and every refusal of the routes said:
 // a day that ended, a card gone, the day's likes and cards used up, a like that
 // made a match, too many conversations waiting. The likes left are said beside
-// the buttons, and a fish, which counts in them, goes while one is left, or on a
-// card already liked (#503). A new day is never touched by the old day's answers,
+// the card's reason, and a star (`fish` in the contract), which counts in them,
+// goes from the first photo's corner while one is left, or on a card already
+// liked (#503). A new day is never touched by the old day's answers,
 // and a queue left open past midnight is read anew.
 
 const {
@@ -50,6 +61,17 @@ const NOON = Date.parse("2026-10-20T09:00:00Z");
 const CONVERSATION = "3f9a2c1e-5b7d-4f01-8a2b-1c3d4e5f6a70";
 const PHOTO = "0b1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a01" as ProfileCard["photos"][number]["id"];
 
+const FACE = {
+  blurhash: "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
+  width: 800,
+  height: 1067,
+  caption: null,
+  description: null,
+};
+/** The first photo of the card at a place. */
+const PHOTO_OF = (n: number) =>
+  `0b1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3c0${n}` as ProfileCard["photos"][number]["id"];
+
 function card(n: number, name: string): ProfileCard {
   return {
     accountId: `6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4${n}`,
@@ -57,7 +79,7 @@ function card(n: number, name: string): ProfileCard {
     age: { years: 30 + n, verifiedByBank: true },
     gender: null,
     place: null,
-    photos: [],
+    photos: [{ ...FACE, id: PHOTO_OF(n) }],
     fields: {},
     bio: null,
     prompts: [],
@@ -115,6 +137,13 @@ function api(answer: Answer = () => undefined, read: QueueResponse = READ) {
     if (call.path.endsWith("/decision"))
       return json({ match: null, later: null, fishToSend: true, likesLeft: 10, yourTurn: 0 });
     if (call.path === "/blocks") return noContent();
+    if (call.path.startsWith("/photos/")) {
+      return json({
+        url: "https://media.kuutti.test/card.webp",
+        variant: call.path.split("/")[3],
+        expiresAt: "2030-01-01T00:15:00.000Z",
+      });
+    }
     return refusal("not_found", 404);
   }) as unknown as typeof fetch;
   return {
@@ -144,10 +173,30 @@ const press = async (name: string) => {
   await settle();
 };
 const heading = (name: string) => screen.getByRole("heading", { name });
+type HostNodeLike = { props: { className?: string; style?: StyleProp<ViewStyle> } };
+const disc = (name: string) => screen.getByRole("button", { name }).children[0] as HostNodeLike;
 /** A round button's disc, whose fill and shape are the button's (Kumpa, the HS design). */
-const discOf = (name: string) =>
-  String((screen.getByRole("button", { name }).children[0] as HostNodeLike).props.className);
-type HostNodeLike = { props: { className?: string } };
+const discOf = (name: string) => String(disc(name).props.className);
+/** The fill a round button's disc is drawn with. */
+const fillOf = (name: string) =>
+  discOf(name)
+    .split(" ")
+    .filter((each) => /^bg-/.test(each));
+/** Whether a control stands inside the view of a test id. */
+const standsIn = (testID: string, name: string) => {
+  for (let node = screen.getByRole("button", { name }).parent; node; node = node.parent) {
+    if (node.props.testID === testID) return true;
+  }
+  return false;
+};
+/** The buttons that carry the check of a choice that stands, which a screen reader hears as selected. */
+const checked = () =>
+  screen
+    .getAllByRole("button")
+    .filter((button) =>
+      within(button).queryByTestId("decision-stands", { includeHiddenElements: true }),
+    )
+    .map((button) => button.props.accessibilityLabel);
 const announced = () =>
   (AccessibilityInfo.announceForAccessibility as jest.Mock).mock.calls.map(([words]) => words);
 /** The app's AppState listeners, while subscribed. */
@@ -255,6 +304,13 @@ describe("the queue", () => {
     await show();
     await press("Back to home");
     expect(router.back).toHaveBeenCalled();
+  });
+
+  it("leads to the profile from the person's own photo in the header (the maintainer, 01/01/2027)", async () => {
+    api();
+    await show();
+    await press("Your profile");
+    expect(router.push.mock.calls).toEqual([["/profile"]]);
   });
 
   it("takes an answer with nothing undecided in it for the queue's end, so that no answer can read on by itself", async () => {
@@ -476,6 +532,24 @@ describe("the queue", () => {
     expect(sent.decisions()).toEqual([`${DAY}/1 like`, `${DAY}/1 pass`]);
   });
 
+  it.each(["Pass", "Later", "Like"])(
+    "marks %s with a check on the card Undo brings back with it, until another is pressed (the maintainer, 01/01/2027)",
+    async (name) => {
+      const other = name === "Like" ? "Pass" : "Like";
+      api();
+      await show();
+      await press(name);
+      expect(checked()).toEqual([]);
+      await press("Undo your last decision");
+      expect(checked()).toEqual([name]);
+      await press(other);
+      expect(heading("Katja, 32")).toBeTruthy();
+      expect(checked()).toEqual([]);
+      await press("Undo your last decision");
+      expect(checked()).toEqual([other]);
+    },
+  );
+
   it("says that a like which made a match stays, when changing it is refused, and goes on", async () => {
     api((call) =>
       call.path === `/queue/${DAY}/entries/2/decision` &&
@@ -510,17 +584,17 @@ describe("the queue", () => {
     const buttons = screen
       .getAllByRole("button")
       .map((button) => button.props.accessibilityLabel)
-      .filter((label) => ["Send a flower", "Pass", "Like"].includes(label));
-    expect(buttons).toEqual(["Send a flower", "Pass", "Like"]);
+      .filter((label) => ["Shoot a star", "Pass", "Like"].includes(label));
+    expect(buttons).toEqual(["Shoot a star", "Pass", "Like"]);
     noProblems();
-    await press("Send a flower");
+    await press("Shoot a star");
     expect(heading("Minna, 34")).toBeTruthy();
     await press("Undo your last decision");
     expect(
-      screen.getByText("You sent this person a flower. You can change that until midnight."),
+      screen.getByText("You sent this person a star. You can take it back until midnight."),
     ).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "Send a flower" }).props.accessibilityState,
+      screen.getByRole("button", { name: "Shoot a star" }).props.accessibilityState,
     ).toMatchObject({ selected: true });
     expect(sent.decisions()).toEqual([`${DAY}/2 fish`]);
   });
@@ -529,9 +603,9 @@ describe("the queue", () => {
     ["liked the reader", 10, "liked_you", "Liked you"],
     ["liked the reader", 1, "liked_you", "Liked you"],
     ["liked the reader", 0, "liked_you", "Liked you"],
-    ["sent the reader a fish", 10, "fish", "Sent you a flower"],
-    ["sent the reader a fish", 1, "fish", "Sent you a flower"],
-    ["sent the reader a fish", 0, "fish", "Sent you a flower"],
+    ["sent the reader a fish", 10, "fish", "Sent you a star"],
+    ["sent the reader a fish", 1, "fish", "Sent you a star"],
+    ["sent the reader a fish", 0, "fish", "Sent you a star"],
   ] as const)(
     "offers no fish on a card that %s, which a like answers, at %i likes left (ADR-039 §2)",
     async (_what, likesLeft, reason, label) => {
@@ -545,7 +619,7 @@ describe("the queue", () => {
       await show();
       expect(screen.getByText(label)).toBeTruthy();
       expect(screen.getByRole("button", { name: "Like" })).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "Send a flower" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Shoot a star" })).toBeNull();
     },
   );
 
@@ -561,9 +635,9 @@ describe("the queue", () => {
     const buttons = screen
       .getAllByRole("button")
       .map((button) => button.props.accessibilityLabel)
-      .filter((label) => ["Send a flower", "Pass", "Like"].includes(label));
+      .filter((label) => ["Shoot a star", "Pass", "Like"].includes(label));
     expect(buttons).toEqual(["Pass", "Like"]);
-    expect(screen.queryByText(/flower/i)).toBeNull();
+    expect(screen.queryByText(/star/i)).toBeNull();
     noProblems();
   });
 
@@ -590,19 +664,20 @@ describe("the queue", () => {
       },
     );
     await show();
-    await press("Send a flower");
+    await press("Shoot a star");
     expect(heading("Minna, 34")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Send a flower" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Shoot a star" })).toBeNull();
     noProblems();
     // The card that holds the fish reads it back, selected, and it can be changed.
     await press("Undo your last decision");
     expect(heading("Katja, 32")).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "Send a flower" }).props.accessibilityState,
+      screen.getByRole("button", { name: "Shoot a star" }).props.accessibilityState,
     ).toMatchObject({ selected: true });
+    await press("Take it back");
     await press("Like");
     expect(heading("Minna, 34")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Send a flower" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Shoot a star" })).toBeTruthy();
     expect(sent.decisions()).toEqual([`${DAY}/2 fish`, `${DAY}/2 like`]);
   });
 
@@ -615,17 +690,17 @@ describe("the queue", () => {
       { day: DAY, entries: [entry(2, "Katja")], fishToSend: true, likesLeft: 10, yourTurn: 0 },
     );
     await show();
-    await press("Send a flower");
-    expect(screen.getByText("You cannot send a flower just now.")).toBeTruthy();
+    await press("Shoot a star");
+    expect(screen.getByText("You cannot send a star just now.")).toBeTruthy();
     expect(heading("Katja, 32")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Send a flower" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Shoot a star" })).toBeNull();
     await press("Like");
     expect(screen.getByText("That's everybody for now.")).toBeTruthy();
   });
 
   it.each([
-    ["fi-FI", "Lähetä kukka", "Et voi lähettää kukkaa juuri nyt."],
-    ["sv-FI", "Skicka en blomma", "Du kan inte skicka en blomma just nu."],
+    ["fi-FI", "Lähetä tähdenlento", "Et voi lähettää tähdenlentoa juuri nyt."],
+    ["sv-FI", "Skicka ett stjärnfall", "Du kan inte skicka ett stjärnfall just nu."],
   ])(
     "says a fish that cannot go in %s, in the fewest words (#581)",
     async (languageTag, fish, words) => {
@@ -1373,11 +1448,11 @@ describe("reading on past the last card (ADR-062 §1)", () => {
     const next = { ...page(entry(2, "Katja")), fishToSend: false, likesLeft: 3 };
     api(reading(page(entry(1, "Henna")), next));
     await show();
-    expect(screen.getByRole("button", { name: "Send a flower" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Shoot a star" })).toBeTruthy();
     await press("Pass");
     expect(heading("Katja, 32")).toBeTruthy();
     expect(screen.getByText("3 likes left today")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Send a flower" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Shoot a star" })).toBeNull();
   });
 
   it("keeps Undo's last card through the read, and a change of it goes on to the next card", async () => {
@@ -1817,7 +1892,7 @@ describe("the your-turn limit (ADR-062 §5)", () => {
 
   it.each([
     ["like", "Like"],
-    ["fish", "Send a flower"],
+    ["fish", "Shoot a star"],
   ] as const)(
     "refuses a %s in words with the number, and the card stays for Pass and Later",
     async (kind, button) => {
@@ -1829,7 +1904,7 @@ describe("the your-turn limit (ADR-062 §5)", () => {
       expect(heading("Katja, 32")).toBeTruthy();
       // Nothing was spent, and nothing about the card has changed.
       expect(screen.getByText("10 likes left today")).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Send a flower" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Shoot a star" })).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Undo your last decision" })).toBeNull();
       noProblems();
       await press("Later");
@@ -2005,7 +2080,9 @@ describe("where the decision buttons sit (#82)", () => {
     likesLeft: 10,
     yourTurn: 0,
   };
-  const CONTROLS = ["Undo your last decision", "Send a flower", "Later", "Pass", "Like"];
+  /** The three in the order they stand in the one-handed column, Like nearest the thumb. */
+  const COLUMN = ["Later", "Pass", "Like"];
+  const CONTROLS = ["Shoot a star", "Undo your last decision", ...COLUMN];
   /** The queue's own controls, in the order a screen reader meets them. */
   const controls = () =>
     screen
@@ -2014,21 +2091,7 @@ describe("where the decision buttons sit (#82)", () => {
       .filter((label) => CONTROLS.includes(label));
   const column = () => screen.queryByTestId("queue-one-handed");
   /** Whether a control is inside the one-handed column. */
-  const inColumn = (name: string) => {
-    for (let node = screen.getByRole("button", { name }).parent; node; node = node.parent) {
-      if (node.props.testID === "queue-one-handed") return true;
-    }
-    return false;
-  };
-  /** Whether a control is in the row with the likes left and the fish, which wraps. */
-  const inRow = (name: string) => {
-    for (let node = screen.getByRole("button", { name }).parent; node; node = node.parent) {
-      if (node.props.testID === "queue-likes-row") return true;
-    }
-    return false;
-  };
-  /** The classes of the row that holds the likes left and the fish: justified to the hand's side. */
-  const onTheHandsSide = () => screen.getByTestId("queue-likes-row").props.className;
+  const inColumn = (name: string) => standsIn("queue-one-handed", name);
   const placed = async (choice: object | null) => {
     if (choice) store.set(KEY, JSON.stringify(choice));
     api(undefined, STRANGERS);
@@ -2036,24 +2099,23 @@ describe("where the decision buttons sit (#82)", () => {
     await settle();
   };
 
-  it("places Pass at the left and Like at the right for the right hand, the default, Later after them, with the fish above at the right", async () => {
+  it("places Pass, Later and Like from the left in one row for the right hand, the default, the star on the card before them", async () => {
     await placed(null);
-    expect(controls()).toEqual(["Send a flower", "Pass", "Like", "Later"]);
+    expect(controls()).toEqual(["Shoot a star", "Pass", "Later", "Like"]);
     expect(column()).toBeNull();
-    expect(onTheHandsSide()).toMatch(/\bjustify-end\b/);
-    expect(onTheHandsSide()).not.toMatch(/\bflex-row-reverse\b/);
-    expect(inRow("Send a flower")).toBe(true);
-    expect(inRow("Later")).toBe(false);
+    for (const name of COLUMN) expect(standsIn("queue-row", name)).toBe(true);
+    // The star scrolls with the card, and floats with none of the three.
+    expect(standsIn("queue-float", "Shoot a star")).toBe(false);
     await press("Pass");
     // Undo stays in the header, above the card, as before.
     expect(controls()).toEqual([
       "Undo your last decision",
-      "Send a flower",
+      "Shoot a star",
       "Pass",
-      "Like",
       "Later",
+      "Like",
     ]);
-    expect(inColumn("Undo your last decision")).toBe(false);
+    expect(standsIn("queue-float", "Undo your last decision")).toBe(false);
     noProblems();
   });
 
@@ -2061,29 +2123,16 @@ describe("where the decision buttons sit (#82)", () => {
   const atFontScale = (fontScale: number) =>
     jest.spyOn(Dimensions, "get").mockReturnValue({ width: 375, height: 812, scale: 3, fontScale });
 
-  it.each([
-    ["the default size", 1, true],
-    ["just under 130 %", 1.29, true],
-    ["130 %", 1.3, false],
-    // What Android sends: its scale is a float (1.2999999523).
-    ["130 % as Android sends it", Math.fround(1.3), false],
-    ["iOS's largest standard size", 1.353, false],
-    ["the app's largest", 2, false],
-  ] as const)(
-    "draws Undo in the header at %s (x%s) with its word: %s, and always with its label and target",
-    async (_size, fontScale, worded) => {
-      atFontScale(fontScale);
-      await placed(null);
-      await press("Pass");
-      const undo = screen.getByRole("button", { name: "Undo your last decision" });
-      expect(within(undo).queryByText("Undo") !== null).toBe(worded);
-      expect(undo.props.className).toMatch(worded ? /\bpx-\[24px\]/ : /(^| )p-\[8px\]/);
-      expect(inColumn("Undo your last decision")).toBe(false);
-      noProblems();
-      await press("Undo your last decision");
-      expect(heading("Katja, 32")).toBeTruthy();
-    },
-  );
+  it("draws Undo in the header as its icon alone, at the default text size too, with its label and target", async () => {
+    atFontScale(1);
+    await placed(null);
+    await press("Pass");
+    const undo = screen.getByRole("button", { name: "Undo your last decision" });
+    expect(within(undo).queryByText(/./)).toBeNull();
+    noProblems();
+    await press("Undo your last decision");
+    expect(heading("Katja, 32")).toBeTruthy();
+  });
 
   it("keeps Undo's word one-handed at the largest text, where it has the thumb's room", async () => {
     atFontScale(2);
@@ -2094,16 +2143,10 @@ describe("where the decision buttons sit (#82)", () => {
     expect(within(undo).getByText("Undo")).toBeTruthy();
   });
 
-  it("mirrors them for the left hand: Later at the left, then Like, Pass at the right, the fish on the left", async () => {
+  it("mirrors them for the left hand: Like at the left, then Later and Pass, the star where it was", async () => {
     await placed({ hand: "left" });
-    expect(controls()).toEqual(["Send a flower", "Later", "Like", "Pass"]);
-    expect(onTheHandsSide()).toMatch(/\bjustify-end\b/);
-    expect(onTheHandsSide()).toMatch(/\bflex-row-reverse\b/);
-    expect(inRow("Send a flower")).toBe(true);
-    expect(inRow("Later")).toBe(false);
-    // Each keeps its own fill: Like the salmon, Pass the card's white.
-    expect(discOf("Like")).toMatch(/\bbg-primary\b/);
-    expect(discOf("Pass")).toMatch(/\bbg-card\b/);
+    expect(controls()).toEqual(["Shoot a star", "Like", "Later", "Pass"]);
+    for (const name of COLUMN) expect(standsIn("queue-row", name)).toBe(true);
     noProblems();
   });
 
@@ -2111,20 +2154,14 @@ describe("where the decision buttons sit (#82)", () => {
     ["right", /\bself-end\b/],
     ["left", /\bself-start\b/],
   ] as const)(
-    "puts Undo, the fish, Later, Pass and Like in one column on the %s, one-handed, Undo down from the header",
+    "puts Undo, Later, Pass and Like in one column on the %s, one-handed, Undo down from the header and the star left on the card",
     async (hand, side) => {
       await placed({ hand, oneHanded: true });
       expect(column()?.props.className).toMatch(side);
-      expect(controls()).toEqual(["Send a flower", "Later", "Pass", "Like"]);
+      expect(controls()).toEqual(["Shoot a star", ...COLUMN]);
       await press("Pass");
-      expect(controls()).toEqual([
-        "Undo your last decision",
-        "Send a flower",
-        "Later",
-        "Pass",
-        "Like",
-      ]);
-      for (const name of CONTROLS) expect(inColumn(name)).toBe(true);
+      expect(controls()).toEqual(CONTROLS);
+      for (const name of CONTROLS) expect(inColumn(name)).toBe(name !== "Shoot a star");
       noProblems();
       // And it still undoes.
       await press("Undo your last decision");
@@ -2172,55 +2209,26 @@ describe("where the decision buttons sit (#82)", () => {
     expect(column()).toBeNull();
   });
 
-  /** Whether the likes-left line is inside the one-handed column. */
-  const lineInColumn = () => {
-    for (let node = screen.getByText("10 likes left today").parent; node; node = node.parent) {
-      if (node.props.testID === "queue-one-handed") return true;
-    }
-    return false;
-  };
+  const PLACEMENTS = [
+    ["the right hand", { hand: "right", oneHanded: false }],
+    ["the left hand", { hand: "left", oneHanded: false }],
+    ["the right hand, one-handed", { hand: "right", oneHanded: true }],
+    ["the left hand, one-handed", { hand: "left", oneHanded: true }],
+  ] as const;
 
-  it.each([
-    ["the right hand", { hand: "right" }, /\btext-right\b/],
-    ["the left hand", { hand: "left" }, /^(?!.*\btext-right\b)/],
-  ] as const)(
-    "says the likes left on the hand's side for %s, ahead of the buttons",
-    async (_, choice, side) => {
-      await placed(choice);
-      const line = screen.getByText("10 likes left today");
-      expect(line.props.className).toMatch(side);
-      expect(within(screen.getByTestId("queue-likes-row")).getByText("10 likes left today")).toBe(
-        line,
-      );
-      expect(column()).toBeNull();
-      const tree = JSON.stringify(screen.toJSON());
-      expect(tree.indexOf("10 likes left today")).toBeLessThan(tree.indexOf("Send a flower"));
+  it.each(PLACEMENTS)(
+    "says the likes left in a tag beside the card's reason, wherever the buttons are: %s",
+    async (_, placement) => {
+      await placed(placement);
+      const reason = screen.getByText("Matches your filters");
+      const beside = within(reason.parent as never).getByText("10 likes left today");
+      // The same tag as the reason's, so neither stands out.
+      for (const each of String(reason.props.className).split(" ")) {
+        expect(String(beside.props.className).split(" ")).toContain(each);
+      }
+      expect(within(screen.getByTestId("queue-float")).queryByText(/likes? left/)).toBeNull();
     },
   );
-
-  it.each([
-    ["right", /\btext-right\b/],
-    ["left", /^(?!.*\btext-right\b)/],
-  ] as const)("says the likes left in the column on the %s, one-handed", async (hand, side) => {
-    await placed({ hand, oneHanded: true });
-    expect(lineInColumn()).toBe(true);
-    expect(screen.getByText("10 likes left today").props.className).toMatch(side);
-  });
-
-  it("leaves the fish out of the column on a card that answers a like", async () => {
-    store.set(KEY, JSON.stringify({ oneHanded: true }));
-    api(undefined, {
-      day: DAY,
-      entries: [entry(1, "Henna", "liked_you")],
-      fishToSend: true,
-      likesLeft: 10,
-      yourTurn: 0,
-    });
-    await show();
-    await settle();
-    expect(controls()).toEqual(["Later", "Pass", "Like"]);
-    expect(inColumn("Like")).toBe(true);
-  });
 
   // The marks Like and Pass carry (#520): a style changes those two icons and
   // nothing else, wherever the buttons sit.
@@ -2236,62 +2244,40 @@ describe("where the decision buttons sit (#82)", () => {
     };
     return search(screen.toJSON() as HostNode, false);
   };
-  const outlines = (name: string) => inside(name, "RNSVGPath").map((path) => String(path.props.d));
-  const OWN_ICON = /^(?!M23 12a11 )/;
+  /** What an icon is drawn with: its paths, and its circles by their radius. */
+  const outlines = (name: string) => [
+    ...inside(name, "RNSVGPath").map((path) => String(path.props.d)),
+    ...inside(name, "RNSVGCircle").map((circle) => `circle ${circle.props.r}`),
+  ];
 
   describe.each([
-    ["Kuutti's own marks", "kuutti", OWN_ICON, OWN_ICON],
+    ["Kuutti's own marks, a heart and a cross", "kuutti", /^M2 9\.5a5\.5/, /^M18 6 6 18$/],
     // Like on the mark that confirms, ✕ or A; Pass on the one that goes back, ○ or B.
-    ["the shapes", "shapes", /^M23 12a11 .+ZM12 10\.59L/, /^M23 12a11 .+ZM18\.5 12a6\.5/],
-    ["the letters", "letters", /^M23 12a11 .+ZM11\.06 5\.65A/, /^M23 12a11 .+ZM7 6A1/],
+    ["the shapes", "shapes", /^M5 5L19 19M19 5L5 19$/, /^circle /],
+    ["the letters", "letters", /^M5\.5 20L12 4L/, /^M6\.5 4H12\.5A/],
   ] as const)("with %s", (_style, style, likeMark, passMark) => {
-    it.each([
-      [
-        "the right hand",
-        { hand: "right", oneHanded: false },
-        ["Send a flower", "Pass", "Like", "Later"],
-      ],
-      [
-        "the left hand",
-        { hand: "left", oneHanded: false },
-        ["Send a flower", "Later", "Like", "Pass"],
-      ],
-      [
-        "the right hand, one-handed",
-        { hand: "right", oneHanded: true },
-        ["Send a flower", "Later", "Pass", "Like"],
-      ],
-      [
-        "the left hand, one-handed",
-        { hand: "left", oneHanded: true },
-        ["Send a flower", "Later", "Pass", "Like"],
-      ],
-    ] as const)(
+    it.each(PLACEMENTS)(
       "keeps each button's shape, word, place and spoken name for %s",
-      async (_place, placement, order) => {
+      async (_place, placement) => {
         await placed({ ...placement, style });
-        expect(controls()).toEqual(order);
+        const row =
+          placement.hand === "right" ? ["Pass", "Later", "Like"] : ["Like", "Later", "Pass"];
+        expect(controls()).toEqual(["Shoot a star", ...(placement.oneHanded ? COLUMN : row)]);
         const like = screen.getByRole("button", { name: "Like" });
         const pass = screen.getByRole("button", { name: "Pass" });
-        if (placement.oneHanded) {
-          expect(like.props.className).toMatch(/\brounded-full\b/);
-          expect(pass.props.className).not.toMatch(/\brounded-full\b/);
-          expect(pass.props.className).toMatch(/\brounded-\[16px\]/);
-        } else {
-          for (const [name, fill] of [
-            ["Like", /\bbg-primary\b/],
-            ["Pass", /\bbg-card\b/],
-          ] as const) {
-            expect(discOf(name)).toMatch(/\brounded-full\b/);
-            expect(discOf(name)).toMatch(fill);
-          }
+        for (const [name, fill] of [
+          ["Like", "bg-primary"],
+          ["Pass", "bg-card"],
+        ] as const) {
+          expect(discOf(name)).toMatch(/\brounded-full\b/);
+          expect(fillOf(name)).toEqual([fill]);
         }
         expect(within(like).getByText("Like")).toBeTruthy();
         expect(within(pass).getByText("Pass")).toBeTruthy();
         expect(outlines("Like")[0]).toMatch(likeMark);
         expect(outlines("Pass")[0]).toMatch(passMark);
         // The mark is silent: the word is what a screen reader meets.
-        expect(screen.queryByRole("image")).toBeNull();
+        for (const button of [like, pass]) expect(within(button).queryByRole("image")).toBeNull();
         expect(inside("Like", "RNSVGSvgView")[0]?.props.accessibilityElementsHidden).toBe(true);
         expect(inside("Pass", "RNSVGSvgView")[0]?.props.accessibilityElementsHidden).toBe(true);
         noProblems();
@@ -2299,50 +2285,48 @@ describe("where the decision buttons sit (#82)", () => {
     );
   });
 
-  it.each(["right", "left"] as const)(
-    "draws Later as a white button for the %s hand, one-handed: its word with no icon, and the full target",
-    async (hand) => {
-      await placed({ hand, oneHanded: true });
-      const later = screen.getByRole("button", { name: "Later" });
-      expect(String(later.props.className).split(" ")).toEqual(
-        expect.arrayContaining(["bg-card", "border-stroke"]),
-      );
-      expect(within(later).getByText("Later")).toBeTruthy();
-      expect(inside("Later", "RNSVGSvgView")).toEqual([]);
-      noProblems();
-    },
-  );
-
-  it.each(["right", "left"] as const)(
-    "draws Later as a round button with a star for the %s hand, not filled as Like is",
-    async (hand) => {
-      await placed({ hand });
+  it.each(PLACEMENTS)(
+    "draws Later as a round button with a bookmark, in a colour between Pass's and Like's, for %s",
+    async (_, placement) => {
+      await placed(placement);
       expect(discOf("Later")).toMatch(/\brounded-full\b.*\bborder-stroke\b/);
-      expect(discOf("Later")).toMatch(/\bbg-card\b/);
-      expect(discOf("Later")).not.toMatch(/\bbg-primary\b/);
-      const [star] = inside("Later", "RNSVGSvgView");
-      expect(star?.props.accessibilityElementsHidden).toBe(true);
+      expect(fillOf("Later")).toEqual(["bg-chip-2"]);
+      expect(outlines("Later")).toEqual([expect.stringMatching(/^M17 3a2 2 0 0 1 2 2v15/)]);
+      expect(inside("Later", "RNSVGSvgView")[0]?.props.accessibilityElementsHidden).toBe(true);
       expect(within(screen.getByRole("button", { name: "Later" })).getByText("Later")).toBeTruthy();
       noProblems();
     },
   );
 
+  it("gives the three one size, and the one-handed column's a smaller one, Undo's the same", async () => {
+    await placed(null);
+    const room = (name: string) => screen.getByRole("button", { name }).props.className;
+    expect(new Set(COLUMN.map(room)).size).toBe(1);
+    for (const name of COLUMN) expect(discOf(name)).toMatch(/\bw-full\b/);
+
+    await placed({ oneHanded: true });
+    await press("Pass");
+    const width = (name: string) => StyleSheet.flatten(disc(name).props.style)?.width;
+    expect(["Undo your last decision", ...COLUMN].map(width)).toEqual([56, 56, 56, 56]);
+  });
+
   it.each(["shapes", "letters"])(
-    "leaves the fish and Undo their own icons with the %s",
+    "leaves the star, Later and Undo their own icons with the %s",
     async (style) => {
       await placed(null);
       await press("Pass");
-      const own = [outlines("Send a flower"), outlines("Undo your last decision")];
-      expect(own.flat()).not.toEqual([]);
+      const OTHERS = ["Shoot a star", "Later", "Undo your last decision"];
+      const own = OTHERS.map(outlines);
+      for (const icon of own) expect(icon).not.toEqual([]);
       await placed({ style });
       await press("Pass");
-      expect([outlines("Send a flower"), outlines("Undo your last decision")]).toEqual(own);
+      expect(OTHERS.map(outlines)).toEqual(own);
     },
   );
 
   it.each([
     ["on the round buttons", {}, 34],
-    ["beside the word, one-handed", { oneHanded: true }, 20],
+    ["on the column's smaller ones, one-handed", { oneHanded: true }, 25],
   ])(
     "keeps the mark's size %s at the largest text, the buttons' targets with it",
     async (_where, placement, size) => {
@@ -2457,7 +2441,7 @@ describe("the likes left (#524, ADR-036 §6)", () => {
     const line = screen.getByText("10 likes left today");
     expect(line.props.accessibilityLiveRegion).toBeUndefined();
     expect(line.props.role).toBeUndefined();
-    expect(line.props.className).toMatch(/\btext-muted-foreground\b/);
+    expect(line.props.className).toMatch(/\btext-secondary-foreground\b/);
     await press("Like");
     expect(screen.getByText("9 likes left today")).toBeTruthy();
     expect(announced()).toEqual([]);
@@ -2498,14 +2482,14 @@ describe("the likes left (#524, ADR-036 §6)", () => {
 
 describe("the fish and the day's likes (#503, the maintainer's of 01/11/2026)", () => {
   const STRANGERS = { day: DAY, entries: [entry(2, "Katja"), entry(4, "Minna")], yourTurn: 0 };
-  const ALL = ["Send a flower", "Pass", "Like", "Later"];
-  const NO_FISH = ["Pass", "Like", "Later"];
+  const ALL = ["Shoot a star", "Pass", "Later", "Like"];
+  const NO_FISH = ["Pass", "Later", "Like"];
   /** What the decision bar offers, in the order a screen reader meets it. */
   const bar = () =>
     screen
       .getAllByRole("button")
       .map((button) => button.props.accessibilityLabel as string)
-      .filter((label) => ALL.includes(label));
+      .filter((label) => [...ALL, "Take it back", "Keep it"].includes(label));
   const selected = (name: string) =>
     screen.getByRole("button", { name }).props.accessibilityState?.selected;
   /** The API's decisions: each leaves these likes, the fish as `fishToSend` says. */
@@ -2551,9 +2535,9 @@ describe("the fish and the day's likes (#503, the maintainer's of 01/11/2026)", 
     expect(screen.getByText(NONE_LEFT)).toBeTruthy();
     expect(bar()).toEqual(ALL);
     expect(selected("Like")).toBe(true);
-    expect(selected("Send a flower")).toBe(false);
+    expect(selected("Shoot a star")).toBe(false);
     noProblems();
-    await press("Send a flower");
+    await press("Shoot a star");
     expect(heading("Minna, 34")).toBeTruthy();
     expect(sent.decisions()).toEqual([`${DAY}/2 like`, `${DAY}/2 fish`]);
   });
@@ -2566,16 +2550,17 @@ describe("the fish and the day's likes (#503, the maintainer's of 01/11/2026)", 
     async (_what, fishToSend) => {
       const sent = api(leaving(0, fishToSend), { ...STRANGERS, fishToSend: true, likesLeft: 1 });
       await show();
-      await press("Send a flower");
+      await press("Shoot a star");
       expect(heading("Minna, 34")).toBeTruthy();
       expect(bar()).toEqual(NO_FISH);
       await press("Undo your last decision");
       expect(heading("Katja, 32")).toBeTruthy();
-      expect(bar()).toEqual(ALL);
-      expect(selected("Send a flower")).toBe(true);
-      expect(selected("Like")).toBe(false);
-      expect(selected("Pass")).toBe(false);
+      expect(bar()).toEqual(["Shoot a star", "Take it back", "Keep it"]);
+      expect(selected("Shoot a star")).toBe(true);
       noProblems();
+      await press("Take it back");
+      expect(bar()).toEqual(ALL);
+      for (const name of ALL) expect(selected(name)).toBe(false);
       await press("Like");
       expect(sent.decisions()).toEqual([`${DAY}/2 fish`, `${DAY}/2 like`]);
     },
@@ -2651,7 +2636,7 @@ describe("the fish and the day's likes (#503, the maintainer's of 01/11/2026)", 
     },
   );
 
-  it.each(["Like", "Send a flower"])(
+  it.each(["Like", "Shoot a star"])(
     "takes the fish away when %s finds the day's likes spent on another phone",
     async (name) => {
       api((call) => (isA(call, "like", "fish") ? usedUp() : undefined), {
@@ -2673,6 +2658,257 @@ describe("the fish and the day's likes (#503, the maintainer's of 01/11/2026)", 
       noProblems();
     },
   );
+});
+
+describe("the shooting star (the maintainer, 01/01/2027)", () => {
+  const KEY = "kuutti.preference.decisionButtons";
+  const UNDO = "Undo your last decision";
+  const TWO: QueueResponse = { ...READ, entries: [entry(2, "Katja"), entry(4, "Minna")] };
+  /** What can be decided on the card, in the order a screen reader meets it. */
+  const offered = () =>
+    screen
+      .getAllByRole("button")
+      .map((button) => button.props.accessibilityLabel as string)
+      .filter((label) =>
+        ["Shoot a star", "Pass", "Later", "Like", "Take it back", "Keep it"].includes(label),
+      );
+  const star = () => screen.getByRole("button", { name: "Shoot a star" });
+
+  it("is a round silver button on the first photo's corner, its icon alone", async () => {
+    const first = entry(2, "Katja");
+    const photos = [...first.card.photos, { ...FACE, id: PHOTO }];
+    api(undefined, { ...READ, entries: [{ ...first, card: { ...first.card, photos } }] });
+    await show();
+    expect(within(star()).queryByText(/./)).toBeNull();
+    expect(String(star().props.className).split(" ")).toEqual(
+      expect.arrayContaining(["rounded-full", "bg-silver"]),
+    );
+    // The corner's own view, in the first photo's, which holds no other photo.
+    const place = within(star().parent?.parent as never);
+    expect(place.getByRole("button", { name: "Photo 1 of 2" })).toBeTruthy();
+    expect(place.queryByRole("button", { name: "Photo 2 of 2" })).toBeNull();
+    noProblems();
+  });
+
+  it.each([
+    ["the right hand", {}, ["Take it back", "Keep it"]],
+    ["the left hand", { hand: "left" }, ["Keep it", "Take it back"]],
+    ["the right hand, one-handed", { oneHanded: true }, ["Take it back", "Keep it"]],
+    ["the left hand, one-handed", { hand: "left", oneHanded: true }, ["Take it back", "Keep it"]],
+  ])(
+    "has two buttons in place of the three once it stands, after its Undo, for %s",
+    async (_, choice, order) => {
+      store.set(KEY, JSON.stringify(choice));
+      api(undefined, TWO);
+      await show();
+      await settle();
+      await press("Shoot a star");
+      await press(UNDO);
+      expect(offered()).toEqual(["Shoot a star", ...order]);
+      expect(checked()).toEqual(["Shoot a star"]);
+      for (const name of order) {
+        expect(standsIn("queue-float", name)).toBe(true);
+        expect(standsIn("queue-one-handed", name)).toBe("oneHanded" in choice);
+      }
+      noProblems();
+    },
+  );
+
+  it.each(["Take it back", "Shoot a star"])(
+    "%s brings the three back and the star with them, says how it comes back, and sends nothing by itself",
+    async (name) => {
+      const sent = api(undefined, TWO);
+      await show();
+      await press("Shoot a star");
+      await press(UNDO);
+      await press(name);
+      expect(heading("Katja, 32")).toBeTruthy();
+      expect(offered()).toEqual(["Shoot a star", "Pass", "Later", "Like"]);
+      expect(star().props.accessibilityState).toMatchObject({ selected: false });
+      expect(checked()).toEqual([]);
+      const line = screen.getByText("Choose Pass, Later or Like to get your star back.");
+      expect(line.props.accessibilityLiveRegion).toBe("polite");
+      expect(screen.queryByText(/^You sent this person a star/)).toBeNull();
+      // The star stands at the API until another choice replaces it.
+      expect(sent.decisions()).toEqual([`${DAY}/2 fish`]);
+
+      await press("Later");
+      expect(heading("Minna, 34")).toBeTruthy();
+      expect(sent.decisions()).toEqual([`${DAY}/2 fish`, `${DAY}/2 skip`]);
+    },
+  );
+
+  it.each([
+    ["Keep it", []],
+    // Taken back and shot again: the same star.
+    ["Shoot a star", ["Take it back"]],
+  ] as const)(
+    "%s goes on to the next card with the star sent, which stands again after Undo",
+    async (name, before) => {
+      const sent = api(undefined, TWO);
+      await show();
+      await press("Shoot a star");
+      await press(UNDO);
+      for (const each of before) await press(each);
+      await press(name);
+      expect(heading("Minna, 34")).toBeTruthy();
+      expect(sent.decisions().at(-1)).toBe(`${DAY}/2 fish`);
+      await press(UNDO);
+      expect(offered()).toEqual(["Shoot a star", "Take it back", "Keep it"]);
+      expect(
+        screen.getByText("You sent this person a star. You can take it back until midnight."),
+      ).toBeTruthy();
+    },
+  );
+
+  it.each([
+    [
+      "fi-FI",
+      "Lähetä tähdenlento",
+      "Kumoa viimeisin valintasi",
+      "Peru",
+      "Pidä",
+      "Lähetit tälle henkilölle tähdenlennon. Voit perua sen keskiyöhön asti.",
+      "Valitse Ohita, Myöhemmin tai Tykkää, niin saat tähdenlennon takaisin.",
+    ],
+    [
+      "sv-FI",
+      "Skicka ett stjärnfall",
+      "Ångra ditt senaste val",
+      "Ta tillbaka",
+      "Behåll",
+      "Du skickade ett stjärnfall till den här personen. Du kan ta tillbaka det fram till midnatt.",
+      "Välj Hoppa över, Senare eller Gilla så får du tillbaka stjärnfallet.",
+    ],
+  ])("says it all in %s", async (languageTag, shoot, undo, takeBack, keep, sent, back) => {
+    (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
+    api(undefined, TWO);
+    await show();
+    await press(shoot);
+    await press(undo);
+    expect(screen.getByText(sent)).toBeTruthy();
+    expect(screen.getByRole("button", { name: keep })).toBeTruthy();
+    await press(takeBack);
+    expect(screen.getByText(back)).toBeTruthy();
+  });
+
+  it("keeps the three, with the star not back, while the choice that replaces it goes and when it fails", async () => {
+    let refuse: (answer: Response) => void = () => undefined;
+    const sent = api(
+      (call) =>
+        (call.body as { decision?: string } | undefined)?.decision === "pass"
+          ? new Promise<Response>((resolve) => {
+              refuse = resolve;
+            })
+          : undefined,
+      TWO,
+    );
+    await show();
+    await press("Shoot a star");
+    await press(UNDO);
+    await press("Take it back");
+    await press("Pass");
+    const back = "Choose Pass, Later or Like to get your star back.";
+    expect(offered()).toEqual(["Shoot a star", "Pass", "Later", "Like"]);
+    expect(screen.getByText(back)).toBeTruthy();
+
+    await act(async () => refuse(refusal("internal", 500)));
+    await settle();
+    expect(heading("Katja, 32")).toBeTruthy();
+    expect(offered()).toEqual(["Shoot a star", "Pass", "Later", "Like"]);
+    expect(checked()).toEqual([]);
+    expect(screen.getByText(back)).toBeTruthy();
+    expect(sent.decisions()).toEqual([`${DAY}/2 fish`, `${DAY}/2 pass`]);
+  });
+
+  it("is said to be back to an iPhone's screen reader, which has no live regions", async () => {
+    api(undefined, TWO);
+    await show();
+    await press("Shoot a star");
+    await press(UNDO);
+    (AccessibilityInfo.announceForAccessibility as jest.Mock).mockClear();
+    await press("Take it back");
+    expect(announced()).toEqual(["Choose Pass, Later or Like to get your star back."]);
+  });
+});
+
+describe("the queue after something of the profile was saved (ADR-062 §8, rule 7; the maintainer, 01/01/2027)", () => {
+  /** Away to the profile, `there`, and back. */
+  const awayAnd = async (there: () => Promise<unknown> = async () => undefined) => {
+    await act(async () => blurQueue());
+    await act(async () => {
+      await there().catch(() => undefined);
+    });
+    await act(async () => focusQueue());
+    await settle();
+  };
+  const PREFERENCES = { seeks: ["woman" as const], ageWindow: { min: 30, max: 40 } };
+  const withoutKatja = (answer: () => Response): Answer => {
+    let reads = 0;
+    return (call) => {
+      if (call.method === "PUT") return answer();
+      if (call.path !== "/queue/today") return undefined;
+      reads += 1;
+      return json(
+        reads === 1
+          ? { ...READ, entries: [entry(2, "Katja"), entry(4, "Minna")] }
+          : { ...READ, entries: [entry(4, "Minna")] },
+      );
+    };
+  };
+
+  it("shows nobody the new filter leaves out, though their card was on the phone", async () => {
+    jest.spyOn(Date, "now").mockReturnValue(NOON);
+    const sent = api(withoutKatja(() => json(PREFERENCES)));
+    await show();
+    expect(heading("Katja, 32")).toBeTruthy();
+    await awayAnd(() => savePreferences(PREFERENCES));
+    expect(heading("Minna, 34")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Katja, 32" })).toBeNull();
+    expect(sent.reads()).toBe(2);
+
+    // Once for the save: coming back again reads nothing.
+    await awayAnd();
+    expect(sent.reads()).toBe(2);
+  });
+
+  it("asks for the cards only once the save has gone through", async () => {
+    jest.spyOn(Date, "now").mockReturnValue(NOON);
+    let saved: (answer: Response) => void = () => undefined;
+    const answers = withoutKatja(() => json(PREFERENCES));
+    const sent = api((call) =>
+      call.method === "PUT"
+        ? new Promise<Response>((resolve) => {
+            saved = resolve;
+          })
+        : answers(call),
+    );
+    await show();
+    await act(async () => blurQueue());
+    const save = savePreferences(PREFERENCES);
+    await act(async () => focusQueue());
+    await settle();
+    expect(screen.getByText("Loading…")).toBeTruthy();
+    expect(sent.reads()).toBe(1);
+    await act(async () => {
+      saved(json(PREFERENCES));
+      await save;
+    });
+    await settle();
+    expect(heading("Minna, 34")).toBeTruthy();
+    expect(sent.reads()).toBe(2);
+  });
+
+  it("keeps the card and what Undo brings back when nothing was saved", async () => {
+    jest.spyOn(Date, "now").mockReturnValue(NOON);
+    const sent = api(undefined, { ...READ, entries: [entry(2, "Katja"), entry(4, "Minna")] });
+    await show();
+    await press("Pass");
+    await awayAnd();
+    expect(heading("Minna, 34")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Undo your last decision" })).toBeTruthy();
+    expect(sent.reads()).toBe(1);
+  });
 });
 
 describe("how far each person lives (#514, ADR-061 §5)", () => {
@@ -3227,7 +3463,6 @@ describe("undoing a relaxation from a card (#99, ADR-042 §6)", () => {
 });
 
 describe("Later and the Later list (#681, the maintainer's of 18/11/2026)", () => {
-  const KEY = "kuutti.preference.decisionButtons";
   const FIRST = "Saved to your Later list. Only you can see it.";
   const FULL = "Your Later list is full, so this person will come back another day.";
   const STRANGERS: QueueResponse = {
@@ -3325,21 +3560,7 @@ describe("Later and the Later list (#681, the maintainer's of 18/11/2026)", () =
     expect(sent.decisions()).toEqual([`${DAY}/2 skip`]);
   });
 
-  it.each([
-    ["the right hand", {}],
-    ["the left hand", { hand: "left" }],
-    ["one hand", { oneHanded: true }],
-  ])("draws no star on a card, for %s: Later is the way to the list", async (_, choice) => {
-    store.set(KEY, JSON.stringify(choice));
-    api(undefined, STRANGERS);
-    await show();
-    await settle();
-    expect(screen.queryByRole("button", { name: /star/i })).toBeNull();
-    expect(screen.getByRole("button", { name: "Later" })).toBeTruthy();
-    noProblems();
-  });
-
-  it("takes no star off when Undo brings back a card Later put on the list", async () => {
+  it("takes nobody off the list when Undo brings back a card Later put on it", async () => {
     const { calls } = api(later("listed"), STRANGERS);
     await show();
     await press("Later");
@@ -3396,31 +3617,27 @@ describe("the buttons floating over the card (#681, the maintainer's of 18/11/20
     },
   );
 
-  /** The fill a button is drawn with: what stands behind its words over any photo. */
-  const fillOf = (name: string) =>
-    String(screen.getByRole("button", { name }).props.className)
-      .split(" ")
-      .filter((each) => /^bg-/.test(each));
-
-  it("gives each button of the column a fill of its own, one-handed, so it reads over any photo", async () => {
-    store.set(KEY, JSON.stringify({ oneHanded: true }));
-    api(undefined, STRANGERS);
-    await show();
-    expect(fillOf("Like")).toEqual(["bg-primary"]);
-    expect(fillOf("Send a flower")).toEqual(["bg-secondary"]);
-    for (const name of ["Pass", "Later"]) expect(fillOf(name)).toEqual(["bg-card"]);
-  });
-
-  it("gives the flower a fill of its own and each round button's word the ground's, so they read over any photo", async () => {
-    api(undefined, STRANGERS);
-    await show();
-    expect(fillOf("Send a flower")).toEqual(["bg-secondary"]);
-    for (const name of ["Pass", "Like", "Later"]) {
-      const word = within(screen.getByRole("button", { name })).getByText(name).parent;
-      expect(word?.props.className).toMatch(/\bbg-background\b/);
-      expect(word?.props.className).toMatch(/\brounded-full\b/);
-    }
-  });
+  it.each([
+    ["in the row", {}],
+    ["in the one-handed column", { oneHanded: true }],
+  ])(
+    "gives each button %s a fill of its own and its word the ground's, so they read over any photo",
+    async (_, choice) => {
+      store.set(KEY, JSON.stringify(choice));
+      api(undefined, STRANGERS);
+      await show();
+      for (const [name, fill] of [
+        ["Pass", "bg-card"],
+        ["Later", "bg-chip-2"],
+        ["Like", "bg-primary"],
+      ] as const) {
+        expect(fillOf(name)).toEqual([fill]);
+        const word = within(screen.getByRole("button", { name })).getByText(name).parent;
+        expect(word?.props.className).toMatch(/\bbg-background\b/);
+        expect(word?.props.className).toMatch(/\brounded-/);
+      }
+    },
+  );
 
   it("leaves no room under the queue's end, where nothing floats", async () => {
     api(undefined, { ...STRANGERS, entries: [] });
@@ -3444,7 +3661,7 @@ describe("the buttons floating over the card (#681, the maintainer's of 18/11/20
   });
 });
 
-describe("the queue's end and the Later list (#681)", () => {
+describe("the queue's end and Your choices (#681; the maintainer, 01/01/2027)", () => {
   const PERSON = {
     id: "7a1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a01",
     name: "Katja",
@@ -3459,12 +3676,12 @@ describe("the queue's end and the Later list (#681)", () => {
     yourTurn: 0,
   };
 
-  it("offers the Later list where the queue ends while it shows somebody, in the queue's place", async () => {
+  it("offers Your choices where the queue ends while it shows somebody, in the queue's place", async () => {
     api((call) => (call.path === "/stars" ? json({ items: [PERSON] }) : undefined), END);
     await show();
 
     expect(screen.getByText("That's everybody for now.")).toBeTruthy();
-    await press("Later list");
+    await press("Your choices");
 
     expect(router.replace).toHaveBeenCalledWith("/stars");
     expect(router.push).not.toHaveBeenCalledWith("/stars");
@@ -3474,12 +3691,12 @@ describe("the queue's end and the Later list (#681)", () => {
   it.each([
     ["shows nobody", () => json({ items: [] })],
     ["cannot be read", () => refusal("internal", 500)],
-  ])("offers no way to the list where the queue ends when the list %s", async (_, answer) => {
-    api((call) => (call.path === "/stars" ? answer() : undefined), END);
+  ])("offers no way to them where the queue ends when the list %s", async (_, answer) => {
+    api((call) => (["/stars", "/likes"].includes(call.path) ? answer() : undefined), END);
     await show();
 
     expect(screen.getByText("That's everybody for now.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Later list" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Your choices" })).toBeNull();
   });
 });
 
@@ -3501,7 +3718,7 @@ describe("a card opened from the Later list (#575, ADR-064 §2, #681)", () => {
     await renderWithTheme(<QueueScreen star={STAR_ID} />);
     await settle();
   };
-  const BACK = "Back to Later list";
+  const BACK = "Back to your choices";
 
   it("shows that one card under the list's name, reports it seen, and reads no queue", async () => {
     const { seen, reads } = api(opening());
@@ -3510,7 +3727,8 @@ describe("a card opened from the Later list (#575, ADR-064 §2, #681)", () => {
     expect(heading("Katja, 39")).toBeTruthy();
     expect(screen.getByText("Seen before")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Later" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /star/i })).toBeNull();
+    // It spends what a card of the queue spends, the star among it.
+    expect(screen.getByRole("button", { name: "Shoot a star" })).toBeTruthy();
     expect(screen.getByRole("button", { name: BACK })).toBeTruthy();
     expect(seen()).toEqual([9]);
     expect(reads()).toBe(0);
@@ -3711,7 +3929,7 @@ describe("a match as a hello", () => {
     api(matchOn(2));
     await show();
     await press("Pass");
-    await press("Send a flower");
+    await press("Shoot a star");
     expect(heading("Well, hello!")).toBeTruthy();
     expect(screen.getByRole("image", { name: "You and Katja" })).toBeTruthy();
   });
@@ -3779,6 +3997,10 @@ describe("a match as a hello", () => {
   };
   const onlyWaiting = () => json({ photos: [waiting], maxPhotos: 6, tips: [], fishSpecies: null });
 
+  /** The URLs asked of a photo in the card's size: the corner's own photo is a thumb, whatever its state. */
+  const cardsAsked = (sent: ReturnType<typeof api>, id: string) =>
+    sent.calls.filter((call) => call.path === `/photos/${id}/card`);
+
   it("shows no photo of the reader's while none of theirs has passed the check, and asks for no URL", async () => {
     const sent = api((call) => (call.path === "/photos" ? onlyWaiting() : matchOn(1)(call)));
     await show();
@@ -3786,7 +4008,7 @@ describe("a match as a hello", () => {
     await settle();
     expect(heading("Well, hello!")).toBeTruthy();
     expect(screen.queryByLabelText("You", hidden)).toBeNull();
-    expect(sent.calls.filter((call) => call.path.startsWith("/photos/"))).toEqual([]);
+    expect(cardsAsked(sent, WAITING)).toEqual([]);
   });
 
   it("lets the reader's photos arrive after the hello was left, and shows nothing of them", async () => {
@@ -3804,7 +4026,7 @@ describe("a match as a hello", () => {
     });
     await settle();
     expect(screen.queryByLabelText("You", hidden)).toBeNull();
-    expect(sent.calls.filter((call) => call.path.startsWith("/photos/"))).toEqual([]);
+    expect(cardsAsked(sent, WAITING)).toEqual([]);
   });
 
   /** How far each of the two faces stands from where it ends, as the views carry it now. */
@@ -3863,8 +4085,8 @@ describe("a match as a hello", () => {
   });
 });
 
-// Kumpa since the HS design (20/11/2026): the card is a poster and Pass, Like
-// and Later are round buttons with their words under them.
+// Kumpa since the HS design (20/11/2026): the card is a poster and Pass, Later
+// and Like are round buttons with their words under them.
 describe("the poster and its round buttons", () => {
   it("shows the poster card with its reason and decides each with a round button", async () => {
     const sent = api();
@@ -3875,9 +4097,9 @@ describe("the poster and its round buttons", () => {
       .getAllByRole("button")
       .map((button) => button.props.accessibilityLabel)
       .filter((label) => label === "Like" || label === "Pass" || label === "Later");
-    expect(decisions).toEqual(["Pass", "Like", "Later"]);
+    expect(decisions).toEqual(["Pass", "Later", "Like"]);
     // Each round button's word is inside its press: one target, one name.
-    for (const name of ["Pass", "Like", "Later"]) {
+    for (const name of ["Pass", "Later", "Like"]) {
       const button = screen.getByRole("button", { name });
       expect(within(button).getByText(name, { includeHiddenElements: true })).toBeTruthy();
     }
@@ -3890,44 +4112,40 @@ describe("the poster and its round buttons", () => {
     expect(sent.decisions()).toEqual([`${DAY}/1 like`, `${DAY}/2 pass`]);
   });
 
-  /** A round button, its words, and the margin and touches of the room they stand in. */
+  /** A round button, its words, and how far past the disc the room they stand in reaches, and its touches. */
   const roundButton = (name: string) => {
     const button = screen.getByRole("button", { name });
     const words = within(button).getAllByText(/\S/, { includeHiddenElements: true });
-    let room = {};
+    let room = { reach: 0, pointerEvents: undefined };
     for (let node = words[0]?.parent; node && node !== button; node = node.parent) {
-      const reach = /(?:^|\s)(-mx-\S+)/.exec(String(node.props.className ?? ""))?.[1];
-      if (reach) room = { reach, pointerEvents: node.props.pointerEvents };
+      const reach = /(?:^|\s)-mx-\[(\d+)px\]/.exec(String(node.props.className ?? ""))?.[1];
+      if (reach) room = { reach: Number(reach), pointerEvents: node.props.pointerEvents };
     }
-    return { button, words, room };
+    return { button, words, ...room };
   };
 
   // No word under a round button breaks in the middle, at any text size (#753,
   // #467). A test cannot measure text, so it holds what frees the words: each
-  // disc keeps its width and its target, the words at the row's ends may take
-  // the row's gap on each side of their discs while Like's keeps to its own, so
-  // two words never meet, and each word is a line of its own, which shrinks
-  // only when it alone is wider than its room.
+  // disc keeps its width and its target, a word may take some of the row's gap
+  // on each side of its disc, less than half, so two words never meet, and each
+  // word is a line of its own, which shrinks only when it alone is wider than
+  // its room.
   it.each([
-    ["en-US", "Pass", "Like", "Later"],
-    ["fi-FI", "Ohita", "Tykkää", "Myöhemmin"],
-    ["sv-FI", "Hoppa över", "Gilla", "Senare"],
+    ["en-US", "Pass", "Later", "Like"],
+    ["fi-FI", "Ohita", "Myöhemmin", "Tykkää"],
+    ["sv-FI", "Hoppa över", "Senare", "Gilla"],
   ] as const)(
     "gives each round button's word room past its disc in %s, broken only between words",
-    async (languageTag, pass, like, later) => {
+    async (languageTag, ...names) => {
       (useLocales as jest.Mock).mockReturnValue([{ languageTag }]);
       api();
       await show();
-      const row = roundButton(like).button.parent;
-      expect(row?.props.className).toMatch(/\bflex-row\b/);
-      expect(row?.props.className).not.toMatch(/\bflex-wrap\b/);
-      const gap = /(?:^|\s)gap-(\S+)/.exec(String(row?.props.className))?.[1];
-      for (const [name, reach] of [
-        [pass, `-mx-${gap}`],
-        [like, undefined],
-        [later, `-mx-${gap}`],
-      ] as const) {
-        const { button, words, room } = roundButton(name);
+      const row = screen.getByTestId("queue-row");
+      expect(row.props.className).toMatch(/\bflex-row\b/);
+      expect(row.props.className).not.toMatch(/\bflex-wrap\b/);
+      const gap = Number(/(?:^|\s)gap-\[(\d+)px\]/.exec(String(row.props.className))?.[1]);
+      for (const name of names) {
+        const { button, words, reach, pointerEvents } = roundButton(name);
         expect(button.props.className).toMatch(/\bmax-w-\[92px\]/);
         expect(StyleSheet.flatten(button.props.style)).toMatchObject({
           minHeight: TOUCH_TARGET,
@@ -3937,7 +4155,9 @@ describe("the poster and its round buttons", () => {
         for (const word of words) {
           expect(word.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
         }
-        expect(room).toEqual(reach ? { reach, pointerEvents: "box-none" } : {});
+        expect(reach).toBeGreaterThan(0);
+        expect(reach * 2).toBeLessThan(gap);
+        expect(pointerEvents).toBe("box-none");
       }
       noProblems();
     },
@@ -3989,7 +4209,7 @@ describe("a like that names a part of the card (#463, ADR-077)", () => {
     await press(PROMPT);
     expect(line()).toBe("Liking their answer to: My ideal Sunday");
     expect(hintOf("Like")).toBe("Liking their answer to: My ideal Sunday");
-    expect(hintOf("Send a flower")).toBe("Liking their answer to: My ideal Sunday");
+    expect(hintOf("Shoot a star")).toBe("Liking their answer to: My ideal Sunday");
     expect(
       screen.getByRole("button", { name: "Clear the part you selected for your like" }),
     ).toBeTruthy();
@@ -4053,7 +4273,7 @@ describe("a like that names a part of the card (#463, ADR-077)", () => {
     ]);
   });
 
-  it("names the part in a flower too, and nothing in a pass or Later", async () => {
+  it("names the part in a star too, and nothing in a pass or Later", async () => {
     const sent = api(
       undefined,
       queueOf(
@@ -4064,7 +4284,7 @@ describe("a like that names a part of the card (#463, ADR-077)", () => {
     );
     await show();
     await press("Long walks.");
-    await press("Send a flower");
+    await press("Shoot a star");
     await press("Long walks.");
     await press("Pass");
     await press("Long walks.");

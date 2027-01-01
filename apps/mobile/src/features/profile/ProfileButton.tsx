@@ -7,7 +7,7 @@ import { Icon } from "@/components/ui/icon";
 import { listPhotos, PhotoImage } from "@/features/media";
 import { useT } from "@/lib/locale";
 import { onSessionChange } from "@/lib/session";
-import { DECORATIVE, TOUCH_TARGET } from "@/theme/a11y";
+import { TOUCH_TARGET, UNSPOKEN } from "@/theme/a11y";
 import { useHapticTap } from "@/theme/haptics";
 import { HARD_SHADOW, useHardShadow } from "@/theme/shadow";
 
@@ -86,7 +86,7 @@ export function ProfileButton() {
       >
         {photo ? (
           // The button says where it leads, once.
-          <View style={FILL} {...DECORATIVE}>
+          <View style={FILL} {...UNSPOKEN}>
             <PhotoImage
               id={photo.id}
               variant="thumb"

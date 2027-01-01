@@ -122,6 +122,10 @@ function api(...answers: Array<() => Response>) {
   globalThis.fetch = jest.fn(async (input: Request | string, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(input, init);
     const url = new URL(request.url);
+    // The header's own photo reads beside the list and is none of its reads.
+    if (url.pathname === "/photos") {
+      return json({ photos: [], maxPhotos: 6, tips: [], fishSpecies: null });
+    }
     asked.push({ path: url.pathname, query: url.search });
     const answer = answers[Math.min(asked.length - 1, answers.length - 1)];
     if (!answer) throw new Error("no answer");
@@ -312,6 +316,13 @@ describe("the list of conversations", () => {
       noProblems();
     },
   );
+
+  it("leads to the profile from the person's own photo in the header (the maintainer, 01/01/2027)", async () => {
+    api(() => json(LIST));
+    await renderWithTheme(<ConversationsScreen />);
+    await userEvent.setup().press(screen.getByRole("button", { name: "Your profile" }));
+    expect(router.push.mock.calls).toEqual([["/profile"]]);
+  });
 
   it("says why it did not load, and reads again on Try again", async () => {
     api(

@@ -239,7 +239,7 @@ describe("Kumpa", () => {
     expect(said()).toEqual([
       "Kumpa?",
       "Your Later list is in order.",
-      "Back to Later list",
+      "Back to your choices",
       "Start again",
     ]);
     expect(screen.getByText("Your Later list is in order.").props.accessibilityLiveRegion).toBe(
@@ -249,7 +249,7 @@ describe("Kumpa", () => {
     noProblems();
 
     // The header's arrow and the button under the line, the same words.
-    const backs = screen.getAllByRole("button", { name: "Back to Later list" });
+    const backs = screen.getAllByRole("button", { name: "Back to your choices" });
     expect(backs).toHaveLength(2);
     await act(async () => {
       fireEvent.press(backs[1] as never);
@@ -292,7 +292,7 @@ describe("Kumpa", () => {
     expect(said()).toEqual([
       "Kumpa?",
       "Your Later list is in order.",
-      "Back to Later list",
+      "Back to your choices",
       "Start again",
     ]);
     expect(store.has(KEY)).toBe(false);
@@ -371,10 +371,10 @@ describe("Kumpa", () => {
     expect(screen.getByRole("button", { name: "Henna, 31" })).toBeTruthy();
   });
 
-  it("leads back to the Later list from its arrow", async () => {
+  it("leads back to Your choices from its arrow", async () => {
     api(list(HENNA, KATJA));
     await show();
-    await press("Back to Later list");
+    await press("Back to your choices");
     expect(router.back).toHaveBeenCalledTimes(1);
   });
 });

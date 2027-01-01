@@ -11,6 +11,7 @@ import ConversationRoute from "../app/chats/[id]";
 import ConversationsRoute from "../app/chats/index";
 import ChatPhotoRoute from "../app/chats/photo/[messageId]";
 import IndexRoute from "../app/index";
+import LikedCardRoute from "../app/likes/[day]/[position]";
 import OnboardingRoute from "../app/onboarding";
 import PhotoZoomRoute from "../app/photos/[id]";
 import PhotosRoute from "../app/photos/index";
@@ -124,6 +125,7 @@ jest.mock("@/features/matching", () => {
   return {
     KumpaScreen: probe("KumpaScreen"),
     LaterOrderAtSignOut: probe("LaterOrderAtSignOut"),
+    LikedCardScreen: probe("LikedCardScreen"),
     QueueScreen: probe("QueueScreen"),
     ChoicesScreen: probe("ChoicesScreen"),
   };
@@ -269,6 +271,14 @@ describe("one conversation, /chats/[id]", () => {
     params(given);
     await render(<ConversationRoute />);
     expect(propsOf("ConversationScreen")).toEqual({ id });
+  });
+});
+
+describe("the card of somebody liked, /likes/[day]/[position]", () => {
+  it("hands the screen the like's day and its place as a number", async () => {
+    params({ day: "2026-12-31", position: "7" });
+    await render(<LikedCardRoute />);
+    expect(propsOf("LikedCardScreen")).toEqual({ day: "2026-12-31", position: 7 });
   });
 });
 

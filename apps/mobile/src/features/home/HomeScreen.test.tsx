@@ -34,7 +34,7 @@ const { __router: router } = jest.requireMock("expo-router") as {
 function topRow(): HostNode[] {
   const find = (node: HostNode | string): HostNode | null => {
     if (typeof node === "string") return null;
-    if (String(node.props.className ?? "").startsWith("flex-row justify-end")) return node;
+    if (/^flex-row .*\bjustify-between\b/.test(String(node.props.className ?? ""))) return node;
     for (const child of node.children ?? []) {
       const found = find(child);
       if (found) return found;
@@ -62,6 +62,21 @@ const lackingPhotos = {
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+/** The API with matching open, and the people of Your choices as given. */
+const answering =
+  (given: {
+    state?: GateResponse["state"];
+    stars: readonly unknown[];
+    likes: readonly unknown[];
+  }) =>
+  async (input: Request | string) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    if (url.pathname === "/ponds/counter") return json(counter);
+    if (url.pathname === "/gate") return json({ state: given.state ?? "open" });
+    if (url.pathname === "/stars") return json({ items: given.stars });
+    if (url.pathname === "/likes") return json({ items: given.likes });
+    return json({ error: { code: "not_found" } }, 404);
+  };
 const token = (seed: string) => (seed + "x".repeat(43)).slice(0, 43);
 const tokens = {
   sessionId: "6f1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a4b",
@@ -111,11 +126,32 @@ describe("HomeScreen", () => {
   it.each([
     ["a dev build", false],
     ["the store's build", true],
-  ])("has the gear alone above the screen, at the right, in %s (#511, #861)", async (_, store) => {
-    mockProduction = store;
-    await renderWithTheme(<HomeScreen />);
-    expect(topRow().map((place) => place.props.accessibilityLabel)).toEqual(["Settings"]);
-  });
+  ])(
+    "has the settings at the top left and the person's own photo at the top right, and nothing else there, in %s (#511, #861; the maintainer, 01/01/2027)",
+    async (_, store) => {
+      mockProduction = store;
+      await renderWithTheme(<HomeScreen />);
+      expect(topRow().map((place) => place.props.accessibilityLabel)).toEqual([
+        "Settings",
+        "Your profile",
+      ]);
+    },
+  );
+
+  /** How many ways to the profile the screen has under its two corners. */
+  const waysInside = () =>
+    screen.queryAllByRole("button", { name: "Your profile" }).length -
+    topRow().filter((place) => place.props.accessibilityLabel === "Your profile").length;
+
+  // The profile is for whoever has finished the start; the settings' way out is for everybody.
+  it.each(["checking", "unknown", "incomplete"] as const)(
+    "has no photo in its corner while the gate is %s, and the settings all the same",
+    async (status) => {
+      mockGate = { status };
+      await renderWithTheme(<HomeScreen />);
+      expect(topRow().map((place) => place.props.accessibilityLabel)).toEqual(["Settings"]);
+    },
+  );
 
   it("offers to check again when the account setup could not be read, and shows nothing that needs it", async () => {
     mockGate = { status: "unknown" };
@@ -123,7 +159,7 @@ describe("HomeScreen", () => {
     expect(screen.getByText(FAILED_TO_LOAD)).toBeTruthy();
     fireEvent.press(screen.getByRole("button", { name: "Try again" }));
     expect(mockRetry).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("button", { name: "Your profile" })).toBeNull();
+    expect(waysInside()).toBe(0);
     expect(screen.queryByText("People on Kumpa")).toBeNull();
   });
 
@@ -180,8 +216,8 @@ describe("HomeScreen", () => {
     expect(within(card).getByText("Complete your profile before you start matching.")).toBeTruthy();
     expect(within(card).queryByText("Conversations")).toBeNull();
     expect(within(card).queryByText("People on Kumpa")).toBeNull();
-    // One way to the profile, not one in the card and another after it.
-    expect(screen.getAllByRole("button", { name: "Your profile" })).toHaveLength(1);
+    // One way to the profile under the corners, not one in the card and another after it.
+    expect(waysInside()).toBe(1);
     await userEvent.setup().press(within(card).getByRole("button", { name: "Your profile" }));
     expect(router.push).toHaveBeenCalledWith("/profile");
     expect(pressables(screen.toJSON() as HostNode).flatMap((node) => a11yProblems(node))).toEqual(
@@ -222,7 +258,7 @@ describe("HomeScreen", () => {
     expect(screen.queryByText("Complete your profile before you start matching.")).toBeNull();
     expect(screen.queryByText("At least 2 approved photos")).toBeNull();
     expect(screen.queryByRole("button", { name: "See people" })).toBeNull();
-    expect(screen.getAllByRole("button", { name: "Your profile" })).toHaveLength(1);
+    expect(waysInside()).toBe(1);
   });
 
   it.each([
@@ -248,27 +284,56 @@ describe("HomeScreen", () => {
     },
   );
 
-  it("offers the people the person starred beside the way to the queue, once matching is open and while there are any (#575)", async () => {
-    const answering = (items: unknown[]) => async (input: Request | string) => {
-      const url = new URL(input instanceof Request ? input.url : input);
-      if (url.pathname === "/ponds/counter") return json(counter);
-      if (url.pathname === "/gate") return json({ state: "open" });
-      if (url.pathname === "/stars") return json({ items });
-      return json({ error: { code: "not_found" } }, 404);
-    };
-    (globalThis.fetch as jest.Mock).mockImplementation(answering([]));
+  it("leaves the way to the profile to the corner once the profile lacks nothing", async () => {
     await renderWithTheme(<HomeScreen />);
-    await screen.findByRole("button", { name: "See people" });
-    expect(screen.queryByRole("button", { name: "Later list" })).toBeNull();
+    await screen.findByText("Your profile is finished. Matching has not opened yet.");
+    expect(waysInside()).toBe(0);
+  });
 
-    (globalThis.fetch as jest.Mock).mockImplementation(
-      answering([
-        { id: "7a1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a01", name: "Katja", age: 44, photo: null },
-      ]),
-    );
+  const STARRED = {
+    id: "7a1c1c4e-9a8e-4a0b-9c3a-0c8d1e2f3a01",
+    name: "Katja",
+    age: 44,
+    photo: null,
+  };
+  const LIKED = {
+    day: "2027-01-01",
+    position: 2,
+    name: "Minna",
+    age: 28,
+    photo: null,
+    star: false,
+  };
+
+  it.each([
+    ["somebody only on the Later list", [STARRED], []],
+    ["somebody only liked", [], [LIKED]],
+  ])(
+    "offers Your choices in the matching card once it is open, with %s (#575; the maintainer, 01/01/2027)",
+    async (_, stars, likes) => {
+      (globalThis.fetch as jest.Mock).mockImplementation(answering({ stars, likes }));
+      await renderWithTheme(<HomeScreen />);
+      const way = await screen.findByRole("button", { name: "Your choices" });
+      const card = screen.getByRole("button", { name: "See people" }).parent;
+      expect(within(card as never).getByRole("button", { name: "Your choices" })).toBe(way);
+      await userEvent.setup().press(way);
+      expect(router.push.mock.calls).toEqual([["/stars"]]);
+    },
+  );
+
+  it.each([
+    ["nobody in either part", "open", [], []],
+    ["matching not open, whoever is there", "closed", [STARRED], [LIKED]],
+  ] as const)("offers no Your choices with %s", async (_, state, stars, likes) => {
+    (globalThis.fetch as jest.Mock).mockImplementation(answering({ state, stars, likes }));
     await renderWithTheme(<HomeScreen />);
-    await userEvent.setup().press(await screen.findByRole("button", { name: "Later list" }));
-    expect(router.push).toHaveBeenCalledWith("/stars");
+    await screen.findByText(
+      state === "open"
+        ? "Matching is open for you."
+        : "Your profile is finished. Matching has not opened yet.",
+    );
+    await screen.findByText("People on Kumpa");
+    expect(screen.queryByRole("button", { name: "Your choices" })).toBeNull();
   });
 
   it("offers notifications in the gate card once matching is open, never before (#102)", async () => {
@@ -331,15 +396,14 @@ describe("HomeScreen", () => {
     it("has what there is to do first and how many are on Kuutti last, once matching is open", async () => {
       answering("open");
       await renderWithTheme(<HomeScreen />);
-      await screen.findByRole("button", { name: "Later list" });
+      await screen.findByRole("button", { name: "Your choices" });
       await screen.findByText(COUNTER);
       // Each way on before the counter, the offer of notifications inside the gate card.
       const order = [
         "Matching is open for you.",
         "See people",
-        "Later list",
+        "Your choices",
         "Get notifications from Kumpa?",
-        "Your profile",
         "Conversations",
         COUNTER,
       ];
@@ -347,10 +411,7 @@ describe("HomeScreen", () => {
     });
 
     it.each([
-      [
-        "closed",
-        ["Your profile is finished. Matching has not opened yet.", "Your profile", "Conversations"],
-      ],
+      ["closed", ["Your profile is finished. Matching has not opened yet.", "Conversations"]],
       [
         "incomplete",
         [
@@ -396,9 +457,10 @@ describe("HomeScreen", () => {
     expect(await screen.findByText("A name on the card")).toBeTruthy();
     expect(screen.getByText("At least 2 approved photos")).toBeTruthy();
     expect(await screen.findByText("People on Kumpa")).toBeTruthy();
-    for (const name of ["Your profile", /^Conversations/, "Settings"]) {
+    for (const name of [/^Conversations/, "Settings"]) {
       expect(await screen.findByRole("button", { name })).toBeTruthy();
     }
+    expect(waysInside()).toBe(1);
     // The name that waited on the phone is saved: the card says so without a step off the screen.
     missing = ["photos"];
     mockLanded = 1;
@@ -411,7 +473,7 @@ describe("HomeScreen", () => {
     mockGate = { status: "incomplete" };
     await renderWithTheme(<HomeScreen />);
     expect(screen.queryByText("People on Kumpa")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Your profile" })).toBeNull();
+    expect(waysInside()).toBe(0);
   });
 
   it("says that it is checking while the status is in flight", async () => {
