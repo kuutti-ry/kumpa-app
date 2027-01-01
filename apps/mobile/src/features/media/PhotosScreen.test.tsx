@@ -1691,12 +1691,12 @@ describe("PhotosScreen", () => {
     const KEEPS = "Two photos need to stay visible. Add another before you hide this one.";
 
     it.each([
-      ["en-US", "Hide photo 2", "Show photo 2", "Hidden"],
-      ["fi-FI", "Piilota kuva 2", "Näytä kuva 2", "Piilotettu"],
-      ["sv-FI", "Dölj foto 2", "Visa foto 2", "Dolt"],
+      ["en-US", "Hide photo 2", "Show photo 2, now hidden"],
+      ["fi-FI", "Piilota kuva 2", "Näytä kuva 2, nyt piilotettu"],
+      ["sv-FI", "Dölj foto 2", "Visa foto 2, nu dolt"],
     ])(
       "takes an approved photo out of others' sight and brings it back with the eye on it, said in %s and written nowhere (the maintainer, 01/01/2027)",
-      async (tag, hide, showIt, word) => {
+      async (tag, hide, showIt) => {
         (useLocales as jest.Mock).mockReturnValue([{ languageTag: tag }]);
         const asked: [string, boolean][] = [];
         fetchMock([
@@ -1709,7 +1709,6 @@ describe("PhotosScreen", () => {
         ]);
         try {
           await show(<PhotosScreen />);
-          expect(button(hide).props.accessibilityValue?.text).toBeUndefined();
           const words = drawn();
           await press(button(hide));
           expect(asked).toEqual([[photo(2).id, true]]);
@@ -1718,7 +1717,8 @@ describe("PhotosScreen", () => {
           expect(screen.queryByTestId("photo-hidden-1")).toBeNull();
           expect(screen.queryByRole("button", { name: hide })).toBeNull();
           expect(button(showIt).props.accessibilityState?.disabled).toBe(false);
-          expect(button(showIt).props.accessibilityValue).toEqual({ text: word });
+          // Never as a value, which Android would go on saying once the photo is shown again.
+          expect(button(showIt).props.accessibilityValue?.text).toBeUndefined();
           expect(drawn()).toEqual(words);
           expect(pressables(screen.toJSON() as HostNode).flatMap((n) => a11yProblems(n))).toEqual(
             [],

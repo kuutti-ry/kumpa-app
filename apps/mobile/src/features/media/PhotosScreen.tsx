@@ -302,10 +302,11 @@ export function PhotosScreen({
                     {photo.state === "approved" && (
                       <PhotoButton
                         kind={photo.hidden ? "show" : "hide"}
+                        // That it is hidden is said in the label, not as a value: Android keeps
+                        // saying a value that has gone (BaseViewManager, RN 0.86).
                         label={t(photo.hidden ? "photos.showLabel" : "photos.hideLabel", {
                           position: index + 1,
                         })}
-                        value={photo.hidden ? t("photos.state.hidden") : undefined}
                         disabled={busy}
                         onPress={() => {
                           tap();

@@ -5505,12 +5505,6 @@ photos.state.pending:
   fi: "Tarkistuksessa"
   sv: "Under granskning"
 
-photos.state.hidden:
-  en: "Hidden"
-  description: "Photos screen, what a screen reader says of a hidden photo's crossed-out eye: nobody else sees the photo, and it keeps its place (the maintainer, 28/12/2026 and 01/01/2027)."
-  fi: "Piilotettu"
-  sv: "Dolt"
-
 photos.hideLabel:
   en: "Hide photo {position, number}"
   description: "Accessibility label of the open eye on an approved photo, which takes the photo out of others' sight and keeps it here; {position} is the photo's place in the order."
@@ -5518,10 +5512,10 @@ photos.hideLabel:
   sv: "Dölj foto {position, number}"
 
 photos.showLabel:
-  en: "Show photo {position, number}"
-  description: "Accessibility label of the crossed-out eye on a hidden photo, which puts the photo back in others' sight; {position} is the photo's place in the order."
-  fi: "Näytä kuva {position, number}"
-  sv: "Visa foto {position, number}"
+  en: "Show photo {position, number}, now hidden"
+  description: "Accessibility label of the crossed-out eye on a hidden photo, which puts the photo back in others' sight: what the press does, then how the photo is now; {position} is the photo's place in the order."
+  fi: "Näytä kuva {position, number}, nyt piilotettu"
+  sv: "Visa foto {position, number}, nu dolt"
 
 photos.state.rejected:
   en: Not accepted

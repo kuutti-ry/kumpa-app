@@ -1051,7 +1051,6 @@ export type MessageParams = {
   "photos.remove.confirm": Record<never, never>;
   "photos.remove.title": Record<never, never>;
   "photos.showLabel": { "position": number };
-  "photos.state.hidden": Record<never, never>;
   "photos.state.pending": Record<never, never>;
   "photos.state.rejected": Record<never, never>;
   "photos.title": Record<never, never>;

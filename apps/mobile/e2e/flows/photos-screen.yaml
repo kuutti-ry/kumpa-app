@@ -38,18 +38,17 @@ name: A photo opens full size and back, one is hidden and shown again, and remov
     timeout: 15000
 
 # Hidden from the card and still here. Its button is an eye on the photo, crossed
-# out while nobody else sees it, with no word drawn (the maintainer, 01/01/2027):
-# Android says its value after its label, and iOS is asked for the value alone.
+# out while nobody else sees it, with no word drawn (the maintainer, 01/01/2027);
+# its label says that the photo is hidden, and stops saying so once it is shown.
 - tapOn: "Hide photo 1|Piilota kuva 1|Dölj foto 1"
 - extendedWaitUntil:
-    visible: "(Show photo 1|Näytä kuva 1|Visa foto 1)(, .*)?"
+    visible: "Show photo 1, now hidden|Näytä kuva 1, nyt piilotettu|Visa foto 1, nu dolt"
     timeout: 15000
-- assertVisible: "((Show photo 1|Näytä kuva 1|Visa foto 1), )?(Hidden|Piilotettu|Dolt)"
-- tapOn: "(Show photo 1|Näytä kuva 1|Visa foto 1)(, .*)?"
+- tapOn: "Show photo 1, now hidden|Näytä kuva 1, nyt piilotettu|Visa foto 1, nu dolt"
 - extendedWaitUntil:
     visible: "Hide photo 1|Piilota kuva 1|Dölj foto 1"
     timeout: 15000
-- assertNotVisible: "((Show photo 1|Näytä kuva 1|Visa foto 1), )?(Hidden|Piilotettu|Dolt)"
+- assertNotVisible: "Show photo 1, now hidden|Näytä kuva 1, nyt piilotettu|Visa foto 1, nu dolt"
 
 # The caption's button is the small plus on the photo, a tick once there is one,
 # with no words drawn (#959): Android says its value after its label (the

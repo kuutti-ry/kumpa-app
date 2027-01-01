@@ -74,8 +74,7 @@ it("has an open eye while others see the photo and a crossed one while they don'
   const open = strokes();
   // The pupil, which the crossed one has lost to the stroke over it.
   expect(open).toContain("RNSVGCircle");
-  await draw("show", { value: "Hidden" });
-  expect(corner().props.accessibilityValue).toEqual({ text: "Hidden" });
+  await draw("show");
   expect(strokes()).not.toContain("RNSVGCircle");
   expect(strokes().length).toBeGreaterThan(open.length);
   noProblems();

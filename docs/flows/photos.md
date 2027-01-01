@@ -460,7 +460,7 @@ flowchart TB
 92. Would the approved photos a card needs (step 37) stay in sight without this one? Yes: 94. No: 93.
 93. The app says "Two photos need to stay visible. Add another before you hide this one." under the photo, and nothing is changed. The flow ends here.
 94. The API hides the photo. From then on nobody but its owner and the moderators is given it, on a card, in a list of people or by its own address, though a link handed out before works out its short while, and it does not count among the photos a card needs. It keeps its place, its caption and its description, and the moderators see it as before, marked as hidden.
-95. The app dims the photo at its place in the order and crosses its eye out, heard as "Show photo 2" and "Hidden". No tip asks for more photos because of it (step 36).
+95. The app dims the photo at its place in the order and crosses its eye out, heard as "Show photo 2, now hidden". No tip asks for more photos because of it (step 36).
 96. The person presses the crossed-out eye, whenever they like.
 97. The API gives the photo to others again; showing one is never refused.
 98. The card has the photo again, at its place. The flow ends here.
