@@ -41,7 +41,7 @@
     "@rn-primitives/portal": "1.5.3",
     "@rn-primitives/slot": "1.5.2",
     "@rn-primitives/switch": "1.5.2",
-    "@sentry/react-native": "~8.36.0",
+    "@sentry/react-native": "~8.41.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "expo": "~57.0.34",
@@ -82,12 +82,12 @@
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.2",
     "react-native-svg": "15.15.4",
-    "react-native-web": "^0.21.4",
+    "react-native-web": "^0.22.0",
     "react-native-worklets": "0.10.1",
     "tailwind-merge": "3.7.3"
   },
   "devDependencies": {
-    "@expo/fingerprint": "0.21.10",
+    "@expo/fingerprint": "0.22.0",
     "@kuutti/notices": "workspace:*",
     "@react-native/jest-preset": "^0.86.3",
     "@testing-library/react-native": "^14.1.1",
