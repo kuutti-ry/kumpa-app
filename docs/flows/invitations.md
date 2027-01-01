@@ -54,23 +54,23 @@ flowchart TB
 ```mermaid
 flowchart TB
   accTitle: Inviting a friend, part 2: the night counts it
-  accDescr: The first night the friend’s profile is complete, the invitation counts. The inviter gets a notice. A friend who earns flowers also gets a notice. The app spends flowers from invitations after the regular allowance runs out.
+  accDescr: The first night the friend’s profile is complete, the invitation counts. The inviter gets a notice. A friend who earns stars also gets a notice. The app spends stars from invitations after the regular allowance runs out.
   subgraph person["The person"]
     s12["Chooses Got it, and the notice leaves home"]
-    s14(["The app uses flowers from invitations after the regular allowance runs out"])
+    s14(["The app uses stars from invitations after the regular allowance runs out"])
   end
   subgraph app["The app"]
     s10["Shows the person, on home under Notices: A friend used your invitation, with what it earned"]
-    s11["Shows the friend, while invitation_reward gives them a flower: Your invitation reward"]
+    s11["Shows the friend, while invitation_reward gives them a star: Your invitation reward"]
   end
   subgraph other["The other person"]
     s7["Finishes their profile"]
     s13["Chooses Got it"]
-    s15(["The friend uses flowers the same way"])
+    s15(["The friend uses stars the same way"])
   end
   subgraph night["The night's jobs"]
     s8{{"Waits for the first night the friend's profile is complete"}}
-    s9["Counts the invitation once and awards flowers according to invitation_reward"]
+    s9["Counts the invitation once and awards stars according to invitation_reward"]
   end
   s7 --> s8
   s8 --> s9
@@ -88,13 +88,13 @@ Only an invitation whose code a friend used comes this far.
 
 7. The friend finishes their profile: every step onboarding asks, with approved photos and the current consents ([Onboarding](onboarding.md), [Photos](photos.md)).
 8. The night's jobs wait for the first night the friend's profile and onboarding are complete, by the test People uses, whether or not matching has opened. The count runs as a batch at night, so its moment tells the person neither which friend it was nor how far the friend got. A friend suspended or banned is not complete while it stands, so their invitation waits.
-9. The night counts the invitation once: the person earns the flowers `invitation_reward` gives the inviter that night, and the friend the flowers it gives the friend. An invitation whose inviter deleted their account before it counted still counts, for the friend alone: they get their flowers and their notice, and nothing tells them the inviter left. A friend who deletes their account before this night takes the invitation they used with them, uncounted. Then 10 for the person and 11 for the friend.
+9. The night counts the invitation once: the person earns the stars `invitation_reward` gives the inviter that night, and the friend the stars it gives the friend. An invitation whose inviter deleted their account before it counted still counts, for the friend alone: they get their stars and their notice, and nothing tells them the inviter left. A friend who deletes their account before this night takes the invitation they used with them, uncounted. Then 10 for the person and 11 for the friend.
 10. On the person's home screen, under "Notices", the app says "A friend used your invitation": "Somebody you invited has finished their profile." and what it earned, or "Thank you for inviting them." when it earned nothing; never who ([Notifications and notices](notifications.md)). There is no push.
-11. A friend who earns a flower sees "Your invitation reward" and "The invitation earned you a flower." The notice leaves out the inviter’s name. There is no push.
+11. A friend who earns a star sees "Your invitation reward" and "The invitation earned you a star." The notice leaves out the inviter’s name. There is no push.
 12. The person chooses "Got it", and the notice leaves home.
 13. The friend chooses "Got it".
-14. The app shows no count of them while it has no Invitations. Once the person has used the regular `fish_budget` for `fish_window_days`, the next flower comes from this balance automatically. Sending it still uses one of the day’s likes. Changing the decision that day returns the flower. Liking someone back uses no flower. See [People](queue.md).
-15. The same rules apply to the friend’s flowers.
+14. The app shows no count of them while it has no Invitations. Once the person has used the regular `fish_budget` for `fish_window_days`, the next star comes from this balance automatically. Sending it still uses one of the day’s likes. Changing the decision that day returns the star. Liking someone back uses no star. See [People](queue.md).
+15. The same rules apply to the friend’s stars.
 
 ## Where it lives
 
@@ -125,3 +125,4 @@ Only an invitation whose code a friend used comes this far.
 - 2026-12-29 (#911): the privacy notice's or the terms' version before is enough for a code while it still counts.
 - 2026-12-29 (#911): a code needs the terms and the privacy notice in force, the newest on the website, and no version before them.
 - 2027-01-01 (#973): the app stops making, sharing and taking codes for now: onboarding asks for none, Settings has no Invitations, and a link only opens the app. The API and the night are as they were.
+- 2027-01-01 (#975): what an invitation earns is called a star, where it was a flower; the rule is the same.

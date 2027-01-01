@@ -76,7 +76,7 @@ flowchart TB
 8. The same digits: 9, and "A passcode is set." is heard. Two that differ: "The passcodes didn’t match. Choose a passcode again.": 7.
 9. The lock is on. It is kept on this phone only, never in a backup, and the passcode only as a salted hash, never the digits. Nothing of it reaches the API, the export or the account.
 10. While the lock is on, the person can choose under "Lock again after Kumpa has been in the background": "Straight away" or one of the minutes offered, the shortest of them at first.
-11. The lock is on, and part 2 is what it does; the Lock row says On, and "Change the passcode" and "Remove the passcode" show that a passcode is set. On the offer, "Not now" has become "Done", which goes home.
+11. The lock is on, and part 2 is what it does; the Lock row says On, and "Change the passcode" and "Remove the passcode" show that a passcode is set. On the offer, "Not now" has become "Done", and either goes home, with the questions before the offer no longer behind it.
 12. Still on with the other way in: 11. Neither the face nor a passcode left: 13.
 13. The lock is off and removed from the phone; the Lock row says Off.
 14. The person logs out, or the session ends another way: Log out everywhere from another phone, a break, a sanction, deleting the account, a session the API ended, or the lock's own way out (step 27); see [Signing in](sign-in.md#part-2-sessions-and-logging-out). The lock goes with the session: 13. The next sign-in starts unlocked, and the person turns the lock on again if they want it.
@@ -167,3 +167,4 @@ flowchart TB
 - 2026-10-30 (#505, PR #539): an iPhone that does not let Kuutti use Face ID is said so, in Settings with the way to the phone's settings and on the lock, rather than taken for a phone without any.
 - 2026-11-16 (#700, PR #701): the lock, its offer and its settings name the app Kumpa.
 - 2026-12-25 (#55): the lock screen explains how to sign in with a bank ID instead and what happens to the lock after sign-out.
+- 2027-01-01 (#975): the offer goes home with the questions before it gone, so Android's back button does not return to them.

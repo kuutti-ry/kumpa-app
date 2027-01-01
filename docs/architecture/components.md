@@ -166,13 +166,13 @@ Code inside each app is organised by slice, never by layer (`.claude/rules/layou
 | rewards | yes | yes | no directory | no | light, light, none |
 | notifications | yes | yes | yes: announcements to everybody | yes | light, light, announcements |
 
-Besides the slices, the API has `health/`, `jobs/` (the nightly timer, and what reads across slices: the pond counter and the invitation count, which the night runs, and who of a pond is complete, the queue's builder and the Later list, which the routes ask), `lib/` and `test/`; the phone app has `home/` and `settings/` among its features, and `src/lib/`; the admin panel has `src/lib/` and `src/components/ui/` (shadcn/ui's components, ADR-050).
+Besides the slices, the API has `health/`, `jobs/` (the nightly timer, and what reads across slices: the pond counter and the invitation count, which the night runs, and who of a pond is complete, the queue's builder, the Later list and a person's own likes, which the routes ask), `lib/` and `test/`; the phone app has `home/` and `settings/` among its features, and `src/lib/`; the admin panel has `src/lib/` and `src/components/ui/` (shadcn/ui's components, ADR-050).
 
 1. **identity**: the bank login, accounts, sessions, re-registration, taking a break, staff sessions. In all three apps; specs in `features/identity`.
 2. **profile**: onboarding, profile fields and prompts, completeness. API and phone app.
 3. **media**: the photo pipeline, the voice answer, signed URLs, the automatic checks and the human queues. In all three apps (the admin panel's photo queue and its voice answers); specs in `features/media`.
 4. **pond**: the one pond, a person's home (ADR-061), the pond counter, and the switch that opens matching. In all three apps (the admin panel's Matching screen); specs in `features/pond`.
-5. **matching**: the queue and its day's log, deal-breakers, likes, the fish, the match. API and phone app; specs in `features/matching`.
+5. **matching**: the queue and its day's log, deal-breakers, likes and the list of one's own, the fish, the Later list, the match. API and phone app; specs in `features/matching`.
 6. **chat**: conversations, messages, the socket, contacts shared, the archive. API and phone app; specs in `features/chat`.
 7. **safety**: reports, blocks, sanctions, the audit log, the automatic shadow bans, velocity. In all three apps; the admin panel's screens are in this slice, but for the staff sign-in, the photo queue, the voice answers, the Matching switch and the announcements. Specs in `features/safety`.
 8. **rewards**: invitations and the reward ledger. API; the phone app has no part of it for now (ADR-044 §14).

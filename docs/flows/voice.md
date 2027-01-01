@@ -66,7 +66,7 @@ flowchart TB
 
 ### Steps
 
-1. In onboarding the page is one of the extra questions a new account is asked after the bank ([Onboarding](onboarding.md), step 80), whose button says "Skip" until there is a recording, and goes on. On the profile it is the row "Voice answer" under "Questions", which says the question answered, or "Not recorded"; its page says whether the recording is in review, on the card or not accepted.
+1. In onboarding the page is one of the extra questions a new account is asked after the bank ([Onboarding](onboarding.md), step 80), whose button says "Skip" until there is a recording, and goes on. On the profile it is the row "Voice answer" under "Questions", which says the question answered, or "Not recorded"; its page says whether the recording is in review, on the card or not accepted, and by itself when the machine's check ends (step 23).
 2. "Let them hear you": "Pick a question and answer it out loud, up to 30 seconds." Six questions, each a row with a circle, since one is answered; the button with two arrows in a circle in the corner, "Show other questions" to a screen reader, as the written questions have it, brings six others in their place, in an order this phone draws once and keeps. The designers' seven come before the rest. A question answered in writing is not among them. Under them the recorder: a round button, the time and what to do next.
 3. The person picks one, and the page moves so that the recorder is in view. Until then the recorder says "Pick a question first" and does nothing. Picking another later keeps a recording already made.
 4. The person taps the button, and taps it again to stop.
@@ -129,14 +129,14 @@ flowchart TB
 20. Yes: 17. No: 21. Either is written to the audit log.
 21. "Reject…" asks for a reason, chosen on purpose: contact details, hateful or degrading, sexual content, a threat, not the person's own voice, nothing to hear, or other. An approved recording is taken down the same way from the person's page or from a report ([Moderation](moderation.md), steps 25 and 83).
 22. The night rejects what waited longer than `photo_queue_reject_days`, as it does photos.
-23. The profile's page says which it is, and a rejection says why in words from a list and never what was heard. The person may record again at any time, and "Remove" takes the recording off at once.
+23. The profile's page says which it is, and a rejection says why in words from a list and never what was heard. While the machine is still listening, the open page asks again every few seconds for about a minute, so that somebody who has just saved a recording sees "On your card" come by itself; one that goes on to a moderator stays in review. The person may record again at any time, and "Remove" takes the recording off at once.
 
 ## Part 3: on the card
 
 ```mermaid
 flowchart TB
   accTitle: The voice answer, part 3: on the card
-  accDescr: On the card the approved recording stands among the person's own words with its question, a play button and its length. A press asks the API for a link, which it gives to somebody the card was shown to while no block stands between them. The other person may name the voice answer in a like, or point at it in a report.
+  accDescr: On the card the approved recording comes first of the person's own words, with its question, a play button and its length. A press asks the API for a link, which it gives to somebody the card was shown to while no block stands between them. The other person may name the voice answer in a like, or point at it in a report.
   subgraph other["The other person"]
     s24(["Scrolls to the voice answer on the card"])
     s25["Presses play"]
@@ -160,13 +160,13 @@ flowchart TB
 
 ### Steps
 
-24. The voice answer takes its turn between the photos, after the first question answered in writing and before the bio: the question, a play button and the length. What is said is written nowhere.
+24. The voice answer comes first of the person's own words, right after the key answers and before the bio: the question, a play button and the length. What is said is written nowhere.
 25. Nothing plays, and nothing is asked for, before the press.
 26. Asked at each new link. No: 28. Yes: 27.
 27. The link works for fifteen minutes. Who asked, for which recording and when is kept for a year, then the night deletes it.
 28. The press can be made again.
 29. The recording plays with the ringer off too, and stops as the person leaves the card or the app.
-30. A tap on the voice answer marks it for the like or the flower ([People](queue.md), step 16), and its owner reads "Liked your voice answer". "Block or report" lets a report point at it ([Report and block](report-and-block.md)).
+30. A tap on the voice answer marks it for the like or the star ([People](queue.md), step 16), and its owner reads "Liked your voice answer". "Block or report" lets a report point at it ([Report and block](report-and-block.md)).
 
 ## Where it lives
 
@@ -183,3 +183,4 @@ flowchart TB
 - 2026-12-29 (#922): a recording that does not go up after the bank is tried again by itself, and no longer lost after the second try.
 - 2027-01-01 (#958): in onboarding the voice answer is recorded after the bank, as one of the extra questions, and goes up on Continue; nothing is recorded before there is an account. Other questions come with the written questions' button, two arrows in a circle, where words stood under the list.
 - 2027-01-01 (#973): six questions at a time in place of seven, so that the recorder is in sight without scrolling on an average phone.
+- 2027-01-01 (#975): on the card the voice answer and the bio come first of the person's own words, right after the key answers. The profile's page says by itself when the machine has approved a recording just saved.

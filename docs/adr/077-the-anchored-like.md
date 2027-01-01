@@ -52,3 +52,4 @@ What this must not become: a comment, which row 464 refuses (a like carries no t
 - 2026-11-26 (#463): written and built as above, stacked on #754.
 - 2026-12-28 (ADR-009 §5 as amended that day): §1's bio is the person's own words alone, since the ready lines are gone. A like that named a ready line reads as a plain liked-you, as one does whose part has gone from the card (§2).
 - 2026-12-29 (ADR-086 §6): the voice answer is a part a like or a flower may name, by its id, so that a new recording is another part. It is read under keys of its own (`likedYourVoice`, `voiceAnchors`), since the apps installed refuse a kind they do not know (ADR-082).
+- 2027-01-01 (#975): no point changes. The flower this record names is shown as a star a person shoots, a button on the card's first photo and no longer beside Like (ADR-039, History of that day), and it names the picked part as before. The line that says the part, with Clear, floats above the three decisions.

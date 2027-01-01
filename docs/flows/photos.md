@@ -193,7 +193,7 @@ flowchart TB
     s37{"The approved photos a finished profile needs, and the rest done?"}
   end
   subgraph other["The other person"]
-    s41["Meets the card in People or the Later list, its approved photos down the card"]
+    s41["Meets the card in People or Your choices, its approved photos down the card"]
     s42(["Is given the thumb and the card size of a card they were shown, never the full size"])
   end
   s33 --> s34
@@ -217,7 +217,7 @@ flowchart TB
 38. "Your profile" lists what is missing under "Before your card can be shown", the approved photos among it, and so does "Your card" over the card; home's matching card says "Complete your profile before you start matching." over the same lines, with "Your profile" on it. Once the photos sent will be enough when their check is over, the line reads "Your photos are in review", and home, with nothing else missing, says "Your profile is finished. Your photos are in review." in place of the lines.
 39. The person adds more photos (part 1) or waits for those in review. The flow ends here.
 40. Home's matching card asks again whenever home or the app comes to the front, so nothing waits for the night: "Your profile is finished. Matching has not opened yet." until an admin opens matching, then "Matching is open for you." with "See people" ([People on Kumpa](people-on-kuutti.md#part-1-what-home-shows)). "Your card" now says "This is what others see."
-41. Once matching is open, the card, with its approved photos only, comes into the People of whoever it fits, both ways, and into the Later list of whoever put the person there ([the queue](queue.md#part-2-a-card-and-its-decision), [the Later list](queue.md#part-4-the-later-list)): the photos down the card in the person's order, each asked for only when it first comes into sight. The first of them is also the person's face in a conversation list ([Chat](chat.md)), and a row of the Later list shows the first approved photo the viewer was shown.
+41. Once matching is open, the card, with its approved photos only, comes into the People of whoever it fits, both ways, and into the Later list of whoever put the person there ([the queue](queue.md#part-2-a-card-and-its-decision), [the Later list](queue.md#part-4-the-later-list)): the photos down the card in the person's order, each asked for only when it first comes into sight. The first of them is also the person's face in a conversation list ([Chat](chat.md)), and a row of Your choices, the Later list and the people liked alike, shows the first approved photo the viewer was shown. To the person, their own first photo is the round button at the top right of the main screens, the way to their profile, and there one that is still being checked stands where none is approved.
 42. Another person is given the thumb and the card size of an approved photo on a card the server showed them, while its owner is active and no block stands between the two, each fetch counted against the day's `photo_fetches_per_day` for its size, and never the full size, which is the owner's alone ([ADR-056](../adr/056-attestation-later-no-screenshot-notice.md) §3). A photo taken down (part 7), refused, removed or hidden by its owner (part 8) is given to nobody from then on, and the photos of an owner on a break, shadow-banned, suspended or banned are given to nobody meanwhile. The flow ends here.
 
 ## Part 5: captions, order, full size, descriptions and removing
@@ -523,3 +523,4 @@ flowchart TB
 - 2026-12-31 (#959): the buttons on a photo are icons on the picture, a cross that removes it and a pencil for its caption, in place of the caption's words under it; and a photo picked alone can be cut to the card's shape and turned before it goes up.
 - 2027-01-01 (#958): onboarding's photos step says how many photos to add and to start with one that shows the face clearly.
 - 2027-01-01 (#973): an eye on the photo hides it and shows it again, in place of the words under it, and the caption's button is a small plus; a picture the person has among their photos is not added twice.
+- 2027-01-01 (#975): the person's own first photo stands at the top right of the main screens, and a card's further photos at even distances down it.
